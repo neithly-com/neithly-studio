@@ -50,10 +50,10 @@ export const preferencesSchema = z.object({
   pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]).catch(50),
   sidebar: z.enum(["open", "closed"]).catch("open"),
   /**
-   * The view a workflow file opens in, in the editor (ADR 0019): the Pile by default, the one the
-   * big test preferred; a view chosen once stays.
+   * The view a workflow file opens in, in the editor (ADR 0019): the flowchart by default, as the
+   * owner asked after the tests of December 2026; a view chosen once stays.
    */
-  editorView: z.enum(["organigram", "pile", "code"]).catch("pile"),
+  editorView: z.enum(["organigram", "pile", "code"]).catch("organigram"),
   /** The view an event file opens in (V3-evenement-table): its form by default. */
   eventView: z.enum(["form", "code"]).catch("form"),
   /** The view a table file opens in (gardening test of 2026-12-14, J3): its form by default. */

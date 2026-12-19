@@ -621,7 +621,10 @@ type Clicks = (readonly [role: "button" | "tab" | "menuitem", name: string | Reg
 /** What opens in the view of a file: each part of a workflow, what is set on a column or a field. */
 const IN_FILES: Record<string, Record<string, Clicks>> = {
   [WORKFLOW]: {
-    "its flowchart": [
+    // The view it opens in: the page as it shows.
+    "its flowchart": [],
+    "the parts of its stack": [
+      ["button", "Stack"],
       ["button", /^order /],
       ["button", /^label /],
       ["button", /^cool_down /],

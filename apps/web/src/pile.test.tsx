@@ -576,16 +576,22 @@ describe("the pile of a workflow", () => {
       .not.toBeInTheDocument();
   });
 
-  it("is the view a workflow opens in when none was chosen, each view named beside its icon", async () => {
+  it("is one click away from the flowchart, the view a workflow opens in when none was chosen, each view named beside its icon", async () => {
     // A first visit: the preferences at their defaults.
     const screen = await renderApp(`/projects/boutique/editor?path=${SHIP_ORDER}`);
-    await expect.element(screen.getByRole("list", { name: "Pile de ship-order" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("group", { name: "Organigramme de ship-order" }))
+      .toBeVisible();
     const views = screen.getByRole("group", { name: "Vue du workflow" });
     await expect
-      .element(views.getByRole("button", { name: "Pile", exact: true }))
+      .element(views.getByRole("button", { name: "Organigramme", exact: true }))
       .toHaveAttribute("aria-pressed", "true");
     // An icon each, which is not read: the names stay what the buttons are called.
     expect(views.element().querySelectorAll("button > svg[aria-hidden='true']")).toHaveLength(3);
+    expect(getPreferences().editorView).toBe("organigram");
+
+    await views.getByRole("button", { name: "Pile", exact: true }).click();
+    await expect.element(screen.getByRole("list", { name: "Pile de ship-order" })).toBeVisible();
     expect(getPreferences().editorView).toBe("pile");
   });
 

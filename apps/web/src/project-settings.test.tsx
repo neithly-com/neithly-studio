@@ -173,13 +173,13 @@ describe("the settings of a project", () => {
         .elements()
         .map((view) => view.textContent),
     ).toEqual(["Organigramme", "Pile", "Code"]);
-    // The Pile, the view of the editor until one is chosen.
-    await expect.element(views.getByRole("radio", { name: "Pile" })).toBeChecked();
+    // The flowchart, the view of the editor until one is chosen.
+    await expect.element(views.getByRole("radio", { name: "Organigramme" })).toBeChecked();
 
     await views.getByRole("radio", { name: "Code" }).click();
 
     await expect.element(views.getByRole("radio", { name: "Code" })).toBeChecked();
-    await expect.element(views.getByRole("radio", { name: "Pile" })).not.toBeChecked();
+    await expect.element(views.getByRole("radio", { name: "Organigramme" })).not.toBeChecked();
     expect(getPreferences().editorView).toBe("code");
     await expect
       .element(views)

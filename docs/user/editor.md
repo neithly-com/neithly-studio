@@ -27,6 +27,9 @@ What makes a file an element is the end of its name:
 
 ## Visual views
 
+A workflow opens in its flowchart, until you choose another view: the one you choose last is kept,
+in this browser.
+
 The flowchart and the stack are read from the code, and written back to it. The tool changes only
 the lines concerned, and keeps your comments and your formatting.
 
