@@ -5,7 +5,8 @@ This page makes a project, adds a workflow to it and runs it. The tool must be
 
 ## 1. Create the project
 
-1. On the home page, choose **New project** and give it a name.
+1. On the home page, choose **New project**, right of the search (or the last card, **Create a
+   project**), and give it a name.
 2. Keep **Start from scratch**. The tool writes a starter repository on its own server. You can link
    it to GitHub or another host now, or later in the project settings.
 3. Keep the first application: an API.

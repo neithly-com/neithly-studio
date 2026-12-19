@@ -8,7 +8,7 @@ import { useListProjects } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
 import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { HeaderAction, PageHeader } from "#src/components/page-header";
+import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { ProjectCard } from "#src/components/project-card";
 import { buttonVariants } from "#src/components/ui/button";
@@ -39,16 +39,8 @@ function ProjectsPage() {
   return (
     <>
       <PageTitle parts={[t("common:nav.projects")]} />
-      <PageHeader
-        crumbs={[{ label: t("common:nav.projects") }]}
-        actions={
-          <HeaderAction
-            icon={<Plus aria-hidden />}
-            label={t("common:actions.newProject")}
-            link={newProjectLink()}
-          />
-        }
-      />
+      {/* Its main action is right of its search (docs/dev/interface.md), not up here. */}
+      <PageHeader crumbs={[{ label: t("common:nav.projects") }]} />
       <PageBody>
         <PageHeading>{t("common:nav.projects")}</PageHeading>
         <StaleNotice query={projects} why={toolFailed()}>
@@ -238,27 +230,32 @@ function ProjectList({ projects }: { projects: Project[] }) {
             ))}
           </div>
         )}
-        {groups.length > 0 && (
-          <div className="ml-auto flex items-center gap-2">
-            <label htmlFor={`${id}-group`} className="text-sm text-muted-foreground">
-              {t("common:fields.group")}
-            </label>
-            <Select
-              id={`${id}-group`}
-              value={group ?? ""}
-              onChange={(event) =>
-                filter({ group: event.target.value === "" ? undefined : event.target.value })
-              }
-            >
-              <option value="">{t("home.allGroups")}</option>
-              {groups.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </Select>
-          </div>
-        )}
+        <div className="ml-auto flex items-center gap-3">
+          {groups.length > 0 && (
+            <div className="flex items-center gap-2">
+              <label htmlFor={`${id}-group`} className="text-sm text-muted-foreground">
+                {t("common:fields.group")}
+              </label>
+              <Select
+                id={`${id}-group`}
+                value={group ?? ""}
+                onChange={(event) =>
+                  filter({ group: event.target.value === "" ? undefined : event.target.value })
+                }
+              >
+                <option value="">{t("home.allGroups")}</option>
+                {groups.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          <Link {...newProjectLink()} className={buttonVariants()}>
+            <Plus aria-hidden /> {t("common:actions.newProject")}
+          </Link>
+        </div>
       </div>
       {shown.length === 0 ? (
         <p className="text-muted-foreground">
@@ -271,9 +268,9 @@ function ProjectList({ projects }: { projects: Project[] }) {
           />
         </p>
       ) : sections === undefined ? (
-        <CardGrid projects={shown} heading="h2" />
+        <CardGrid projects={shown} heading="h2" create />
       ) : (
-        sections.map((section) => (
+        sections.map((section, index) => (
           <section
             key={section.name ?? ""}
             aria-label={
@@ -294,7 +291,11 @@ function ProjectList({ projects }: { projects: Project[] }) {
                 </span>
               </span>
             </h2>
-            <CardGrid projects={section.projects} heading="h3" />
+            <CardGrid
+              projects={section.projects}
+              heading="h3"
+              create={index === sections.length - 1}
+            />
           </section>
         ))
       )}
@@ -304,14 +305,35 @@ function ProjectList({ projects }: { projects: Project[] }) {
 
 /**
  * Cards of 20rem at least (300 px at the console's text of 15 px), as many as fit side by side:
- * three to a row on a laptop, one on a phone; a lone card keeps its width.
+ * three to a row on a laptop, one on a phone; a lone card keeps its width. The last grid of the
+ * page ends with the place of the next project (`create`).
  */
-function CardGrid({ projects, heading }: { projects: Project[]; heading: "h2" | "h3" }) {
+function CardGrid({
+  projects,
+  heading,
+  create = false,
+}: {
+  projects: Project[];
+  heading: "h2" | "h3";
+  create?: boolean;
+}) {
+  const { t } = useTranslation("projects");
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
       {projects.map((project) => (
         <ProjectCard key={project.id} project={project} heading={heading} />
       ))}
+      {create && (
+        <li className="flex min-h-40 min-w-0">
+          <Link
+            {...newProjectLink()}
+            className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-sm font-medium text-muted-foreground transition-colors outline-none hover:border-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus aria-hidden className="size-5" />
+            {t("home.create")}
+          </Link>
+        </li>
+      )}
     </ul>
   );
 }
