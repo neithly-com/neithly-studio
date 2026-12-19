@@ -5,7 +5,7 @@ import {
   type SchemaField,
   type SchemaShape,
 } from "@repo/element-index";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,7 +24,7 @@ import {
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { FieldError } from "#src/components/ui/field";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
@@ -618,15 +618,13 @@ function EditRow({
         </td>
         <td className={cn(cell, "px-1")}>
           <div className="flex h-7 items-center">
-            <IconButton
+            <RemoveButton
               label={t("field.remove", { name })}
-              className="size-6"
+              className="size-6 [&_svg]:size-3.5"
               disabled={disabled || removing}
               aria-describedby={described(removeError)}
               onClick={() => void remove()}
-            >
-              <Trash2 className="size-3.5" />
-            </IconButton>
+            />
           </div>
         </td>
       </tr>

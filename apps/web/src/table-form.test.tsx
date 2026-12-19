@@ -24,6 +24,15 @@ const repository: Repository = {
 };
 const SOON = { timeout: 5000 };
 
+/** The colour of what deletes, as the page computes it. */
+function destructive() {
+  const probe = document.body.appendChild(document.createElement("span"));
+  probe.className = "text-destructive";
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}
+
 const CHANTIERS = "packages/db/src/tables/chantiers.table.ts";
 const CLIENTS = "packages/db/src/tables/clients.table.ts";
 /** A table whose columns are constrained (J23), one rule of the code among its checks. */
@@ -417,7 +426,11 @@ describe("the form of a table", () => {
     await columns.getByRole("checkbox", { name: "Facultatif : adresse" }).click();
     await expect.poll(() => formats.at(-1), SOON).toContain("  adresse: text().notNull(),\n");
 
-    await columns.getByRole("button", { name: "Retirer la colonne urgent" }).click();
+    const remove = columns.getByRole("button", { name: "Retirer la colonne urgent" });
+    // A red trash, never a cross (docs/dev/interface.md).
+    expect(remove.element().querySelector("svg[class*='lucide-trash']")).not.toBeNull();
+    expect(getComputedStyle(remove.element()).color).toBe(destructive());
+    await remove.click();
     await expect.poll(() => formats.at(-1), SOON).not.toContain("urgent");
     // `boolean` goes from the imports with its last column.
     expect(formats.at(-1)).toContain(

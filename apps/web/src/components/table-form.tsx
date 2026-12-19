@@ -1,7 +1,7 @@
 import type { IndexedTable, TableColumn, TableEdit, TableReference } from "@repo/element-index";
 import { isSqlName } from "@repo/element-index";
 import type { OldVersionColumn } from "@repo/schemas";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -30,7 +30,7 @@ import {
 } from "#src/components/table-columns";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
-import { IconButton } from "#src/components/ui/icon-button";
+import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
 import { listOf } from "#src/lib/format";
@@ -491,14 +491,12 @@ function ColumnLine({
       </td>
       <td className="px-1 py-1">
         {!key && (
-          <IconButton
+          <RemoveButton
             type="button"
             label={t("column.remove", { name: column.name })}
             disabled={disabled}
             onClick={() => void onRemove()}
-          >
-            <X aria-hidden />
-          </IconButton>
+          />
         )}
       </td>
     </tr>

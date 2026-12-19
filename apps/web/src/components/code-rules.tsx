@@ -1,5 +1,5 @@
 import type { CodeRule, RuleEdit } from "@repo/element-index";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { type KeyboardEvent, useCallback, useId, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -7,7 +7,7 @@ import { ExpressionField } from "#src/components/organigram/expression-field";
 import { SettingField, useCommit, writeFailed } from "#src/components/organigram/part-settings";
 import { Button } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
-import { IconButton } from "#src/components/ui/icon-button";
+import { RemoveButton } from "#src/components/ui/icon-button";
 import { cn } from "#src/lib/utils";
 
 // The rules in code of a field or of a schema (G3, « Contraintes en code »). A rule that only
@@ -140,14 +140,12 @@ function Rule({
       <div className="flex min-h-6 items-center justify-between gap-2">
         <span className="truncate font-mono text-xs">{rule.name}</span>
         {checking && (
-          <IconButton
+          <RemoveButton
             label={t("rules.remove", { number })}
-            className="size-6 shrink-0"
+            className="size-6 shrink-0 [&_svg]:size-3.5"
             disabled={disabled || removing}
             onClick={() => void remove()}
-          >
-            <Trash2 className="size-3.5" />
-          </IconButton>
+          />
         )}
       </div>
       {checking === undefined ? (

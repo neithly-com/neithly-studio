@@ -1,5 +1,5 @@
 import { NEW_FIELD_TYPES, type NewFieldType } from "@repo/element-index";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   type Dispatch,
   type ReactNode,
@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 
 import { ChoiceValues } from "#src/components/table-columns";
 import { Button } from "#src/components/ui/button";
-import { IconButton } from "#src/components/ui/icon-button";
+import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { wordsOf } from "#src/lib/type-words";
@@ -128,13 +128,11 @@ export function FieldRows({
                 </option>
               ))}
             </Select>
-            <IconButton
+            <RemoveButton
               type="button"
               label={words.remove(row.name.trim() || String(at + 1))}
               onClick={() => removeRow(at)}
-            >
-              <X aria-hidden />
-            </IconButton>
+            />
           </div>
           {/* Its values, as a column's: typed one by one under its row. */}
           {row.type === "enum" && (

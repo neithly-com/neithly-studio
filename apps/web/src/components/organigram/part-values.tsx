@@ -55,7 +55,7 @@ import { methodTone } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { FieldDescription, FieldError } from "#src/components/ui/field";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { menuItem } from "#src/components/ui/menu";
 import { Segmented } from "#src/components/ui/segmented";
@@ -2156,14 +2156,12 @@ function WhereEditor({
             onChoose={(next) => compare(operatorOf(next) ?? condition.operator)}
           />
           {!readOnly && removable && (
-            <IconButton
+            <RemoveButton
               label={t("filter.remove", { column })}
               className="mt-5"
               disabled={disabled || busy}
               onClick={() => void takeOff(index, group)}
-            >
-              <X aria-hidden />
-            </IconButton>
+            />
           )}
         </div>
         {!NO_VALUE.has(operator) && (
