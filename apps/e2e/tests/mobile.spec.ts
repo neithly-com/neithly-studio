@@ -70,7 +70,8 @@ test.describe("the navigation, below 1024 px", BELOW_1024, () => {
     paths,
     openConsole,
   }) => {
-    await openConsole(paths.home);
+    // A page of a project, whose environment the navigation shows.
+    await openConsole(paths.shop);
     await page.getByRole("button", { name: "Ouvrir la navigation" }).tap();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
     await drawer.getByRole("link", { name: "Runs" }).tap();
