@@ -80,17 +80,19 @@ export function useEnvironmentHealth(place: EnvironmentPlace | undefined) {
 /**
  * The project and the environment the sidebar is about: those of the page, else the last ones
  * visited, else the first project and its Dev. A page with no environment keeps the one visited
- * last.
+ * last, but the list of the projects, which is about none of them: the project is left there.
  */
 export function useSidebarPlace() {
   const projects = useListProjects();
   const slugs = useParams({ strict: false }) as { project?: string; environment?: string };
   const last = usePreference((preferences) => preferences.lastPlace);
+  const onList = useMatch({ from: "/", shouldThrow: false }) !== undefined;
   const list = projects.data?.projects ?? [];
-  const project =
-    list.find((candidate) => candidate.slug === slugs.project) ??
-    list.find((candidate) => candidate.slug === last?.project) ??
-    list[0];
+  const project = onList
+    ? undefined
+    : (list.find((candidate) => candidate.slug === slugs.project) ??
+      list.find((candidate) => candidate.slug === last?.project) ??
+      list[0]);
   const environment =
     project?.environments.find((candidate) => candidate.slug === slugs.environment) ??
     (last?.project === project?.slug
@@ -110,7 +112,12 @@ export function SidebarPlace({ rail }: { rail: boolean }) {
   // Its applications are its folders apps/*: read again as its pages open.
   useApplicationsRead(project?.id);
   if (!project) {
-    return null;
+    // On the list of the projects, the menu alone: to open one, as from any page.
+    return list.length > 0 ? (
+      <div className={cn("flex flex-col gap-0.5", rail && "items-center")}>
+        <ProjectPicker projects={list} rail={rail} />
+      </div>
+    ) : null;
   }
   return (
     <div className={cn("flex flex-col gap-0.5", rail && "items-center")}>
@@ -187,11 +194,13 @@ function ProjectPicker({
   projects,
   rail,
 }: {
-  project: Project;
+  /** None on the list of the projects, where no project is the current one. */
+  project?: Project;
   projects: Project[];
   rail: boolean;
 }) {
   const { t } = useTranslation("shell");
+  const name = project?.name ?? t("place.chooseProject");
   return (
     <MenuRoot>
       <Menu.Trigger
@@ -201,10 +210,21 @@ function ProjectPicker({
           rail ? RAIL_ITEM : "w-full px-2 py-1.5 text-left",
         )}
       >
-        <ProjectMark project={project} />
+        {project ? (
+          <ProjectMark project={project} />
+        ) : (
+          <FolderOpen aria-hidden className="text-muted-foreground" />
+        )}
         {/* Cut in a narrow sidebar: whole in its tooltip. */}
-        <span title={project.name} className={cn("min-w-0 flex-1 truncate", rail && "sr-only")}>
-          {project.name}
+        <span
+          title={name}
+          className={cn(
+            "min-w-0 flex-1 truncate",
+            !project && "text-muted-foreground",
+            rail && "sr-only",
+          )}
+        >
+          {name}
         </span>
         {!rail && <ChevronsUpDown aria-hidden className="text-muted-foreground" />}
       </Menu.Trigger>
@@ -219,7 +239,7 @@ function ProjectPicker({
             <span title={item.name} className="min-w-0 flex-1 truncate">
               {item.name}
             </span>
-            {item.id === project.id && (
+            {item.id === project?.id && (
               <Check aria-label={t("place.currentProject")} className="size-4" />
             )}
           </Menu.Item>

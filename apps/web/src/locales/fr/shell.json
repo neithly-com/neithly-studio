@@ -15,6 +15,7 @@
   },
   "place": {
     "switchProject": "Changer de projet",
+    "chooseProject": "Choisir un projet",
     "currentProject": "Projet courant",
     "allProjects": "Tous les projets",
     "newProject": "Nouveau projet",
