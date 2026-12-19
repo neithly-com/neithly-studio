@@ -127,6 +127,28 @@ describe("the console in the sidebar", () => {
       .toBeVisible();
   });
 
+  it("leaves the project on the list of the projects, and finds its environment again from there", async () => {
+    const screen = await renderApp("/projects/boutique/environments/production");
+    const sidebar = sidebarOf(screen);
+    await expect.element(sidebar.getByRole("button", { name: /^Boutique/ })).toBeVisible();
+
+    await sidebar.getByRole("button", { name: /^Boutique/ }).click();
+    await screen.getByRole("menuitem", { name: "Tous les projets" }).click();
+
+    await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+    await expect.element(sidebar.getByRole("button", { name: "Choisir un projet" })).toBeVisible();
+    expect(sidebar.getByRole("link", { name: "Vue du projet" }).query()).toBeNull();
+    expect(
+      sidebar.getByRole("button", { name: "Production, environnement de la console" }).query(),
+    ).toBeNull();
+
+    await sidebar.getByRole("button", { name: "Choisir un projet" }).click();
+    await screen.getByRole("menuitem", { name: "Boutique" }).click();
+    await expect
+      .element(sidebar.getByRole("button", { name: "Production, environnement de la console" }))
+      .toBeVisible();
+  });
+
   // A visit to Production turned the test mode of the editor to it, which has none (first pass
   // of the staging test of 2026-12-13): the environment tested last is kept apart.
   it("keeps apart the environment with a test mode visited last, which Production is not", async () => {

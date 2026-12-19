@@ -186,6 +186,18 @@ const settled = () =>
     .poll(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition))
     .toEqual([]);
 
+/** The page as it is, read in the dark theme then in the light one. */
+async function readsInBothThemes() {
+  for (const theme of ["dark", "light"] as const) {
+    setPreferences({ theme });
+    await expect
+      .poll(() => document.documentElement.classList.contains("dark"))
+      .toBe(theme === "dark");
+    await settled();
+    expect(unreadable(document.body), theme).toEqual([]);
+  }
+}
+
 const STATUSES = [
   "pending",
   "running",
@@ -275,23 +287,20 @@ describe("the shell", () => {
       await screen.unmount();
     }
 
-    const screen = await renderApp("/");
-    // The sidebar with the applications in their state, and the badge of their failures.
+    // The cards with the states of their environments.
+    const list = await renderApp("/");
+    await expect
+      .element(list.getByRole("link", { name: /^Local : 3 échoués en 24 h/ }))
+      .toBeVisible();
+    await readsInBothThemes();
+    await list.unmount();
+    // The sidebar of a project, with the applications in their state and the badge of their
+    // failures: the list of the projects is about none of them.
+    const screen = await renderApp("/projects/boutique", { keepPreferences: true });
     await expect
       .element(screen.getByRole("navigation", { name: "Navigation" }).getByText("API principale"))
       .toBeVisible();
-    // The cards with the states of their environments.
-    await expect
-      .element(screen.getByRole("link", { name: /^Local : 3 échoués en 24 h/ }))
-      .toBeVisible();
-    for (const theme of ["dark", "light"] as const) {
-      setPreferences({ theme });
-      await expect
-        .poll(() => document.documentElement.classList.contains("dark"))
-        .toBe(theme === "dark");
-      await settled();
-      expect(unreadable(document.body), theme).toEqual([]);
-    }
+    await readsInBothThemes();
   });
 
   it("draws a switch that is off at 3:1 against its surface, in both themes", async () => {
@@ -572,7 +581,7 @@ describe("the shell", () => {
   });
 
   it("folds the sidebar to an icon rail, each icon named, and keeps it so after a reload", async () => {
-    let screen = await renderApp("/");
+    let screen = await renderApp("/projects/boutique");
     const sidebar = () => screen.getByRole("navigation", { name: "Navigation" });
     await expect.element(sidebar().getByRole("link", { name: "Vue du projet" })).toBeVisible();
     const open = sidebar().element().getBoundingClientRect().width;
@@ -595,7 +604,7 @@ describe("the shell", () => {
 
     // The page opened again, over what the viewer kept.
     await screen.unmount();
-    screen = await renderApp("/", { keepPreferences: true });
+    screen = await renderApp("/projects/boutique", { keepPreferences: true });
     await expect
       .element(screen.getByRole("button", { name: "Déplier la barre latérale" }))
       .toBeVisible();

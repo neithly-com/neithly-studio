@@ -74,8 +74,8 @@ const inside = (container: Element) => container.contains(document.activeElement
 describe("the navigation on a phone", () => {
   it("is a drawer opened from the header, which takes the focus and keeps Tab inside", async () => {
     await screenOf(390, 844);
-    const screen = await renderApp("/");
-    await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+    const screen = await renderApp("/settings");
+    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
     // No sidebar beside the page, nor any of its reads.
     expect(screen.getByRole("navigation", { name: "Navigation" }).elements()).toEqual([]);
 
@@ -96,7 +96,7 @@ describe("the navigation on a phone", () => {
 
   it("closes on a link, the focus on the heading of the new page", async () => {
     await screenOf(390, 844);
-    const screen = await renderApp("/");
+    const screen = await renderApp("/settings");
     await screen.getByRole("button", { name: "Ouvrir la navigation" }).click();
     const drawer = screen.getByRole("dialog", { name: "Navigation" });
 
@@ -109,7 +109,7 @@ describe("the navigation on a phone", () => {
 
   it("leaves the keys of the page working once it is gone: its focus is not kept in a dialog", async () => {
     await screenOf(390, 844);
-    const screen = await renderApp("/");
+    const screen = await renderApp("/settings");
     await screen.getByRole("button", { name: "Ouvrir la navigation" }).click();
     const drawer = screen.getByRole("dialog", { name: "Navigation" });
     await drawer.getByRole("link", { name: "Vue du projet" }).click();
@@ -184,7 +184,7 @@ describe("the navigation on a phone", () => {
 
   it("shows everything, whatever fold of the sidebar the viewer keeps", async () => {
     await screenOf(390, 844);
-    const screen = await renderApp("/");
+    const screen = await renderApp("/settings");
     setPreferences({ sidebar: "closed" });
 
     await screen.getByRole("button", { name: "Ouvrir la navigation" }).click();
