@@ -75,11 +75,6 @@ export function withKnownTrigger<T extends IndexedElement>(
   ) as T;
 }
 
-/** The identity of an element: what it is, then its name in the code. */
-export function identityOf(element: IndexedElement) {
-  return element.kind === "workflow" || element.kind === "function" ? element.slug : element.name;
-}
-
 /** A trigger as the reader and the API both give it. */
 type Trigger =
   | { type: "http"; method?: string; path?: string }
@@ -157,27 +152,13 @@ export function TriggerChip({
     : null;
 }
 
-/** In the header of an element file: its kind, its identity, its name and, for a workflow, its trigger. */
+/**
+ * In the header of an element file, for a workflow, how it starts. Its kind, its identity and its
+ * name are not repeated there: the name of the file and the views under it already say them.
+ */
 export function ElementHeading({ element }: { element: IndexedElement }) {
-  const identity = identityOf(element);
-  const label =
-    element.kind === "workflow" || element.kind === "function" ? element.name : undefined;
   return (
     <span className="flex min-w-0 items-center gap-2" data-element={element.kind}>
-      <span className="shrink-0 rounded border bg-muted px-1.5 text-xs font-medium">
-        {KIND_WORDS[element.kind]}
-      </span>
-      {/* Cut when the row is short, a few letters kept to hover: whole on hover. */}
-      {identity !== undefined && (
-        <span className="min-w-[3ch] truncate font-mono text-xs" title={identity}>
-          {identity}
-        </span>
-      )}
-      {label !== undefined && (
-        <span className="min-w-[3ch] truncate text-xs text-muted-foreground" title={label}>
-          {label}
-        </span>
-      )}
       <TriggerChip element={element} shrinks />
     </span>
   );

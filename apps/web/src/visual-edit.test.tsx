@@ -6764,14 +6764,14 @@ ${shape}
     await expect.element(screen.getByRole("group", { name: "Vue du workflow" })).toBeVisible();
   });
 
-  it("keeps some of a workflow's slug and name in sight at the narrowest editor, whole on hover", async () => {
+  it("keeps its file and the trigger of a workflow in sight at the narrowest editor, whole on hover", async () => {
     await browser.viewport(1024, 768);
     onTestFinished(() => browser.viewport(1280, 800));
     const { drafts } = keepDrafts();
     // Started by an event, then by a route.
-    for (const [path, text, names] of [
-      [PAY_ORDER, PAY, ["pay-order", "Payer une commande"]],
-      [CHARGE_ORDER, CHARGE, ["charge-order", "Débiter une commande"]],
+    for (const [path, text, slug] of [
+      [PAY_ORDER, PAY, "pay-order"],
+      [CHARGE_ORDER, CHARGE, "charge-order"],
     ] as const) {
       // Without a draft, then with one, whose controls take room in the row.
       for (const drafted of [false, true]) {
@@ -6814,13 +6814,9 @@ ${shape}
           // The narrowest editor, then a little wider: the room the row leaves the chip grows.
           for (let width = 1024; width <= 1120; width += 8) {
             await browser.viewport(width, 768);
-            const at = `${names[0]}, ${drafted ? "draft" : "no draft"}, ${view}, ${width} px`;
+            const at = `${slug}, ${drafted ? "draft" : "no draft"}, ${view}, ${width} px`;
             // Cut, but drawn: a hover gives the rest. The folder gives way first.
             expect(seen(row.firstElementChild!), `${at}: the file`).toBeGreaterThanOrEqual(32);
-            for (const title of names) {
-              const name = heading.querySelector(`[title="${title}"]`)!;
-              expect(seen(name), `${at}: ${title}`).toBeGreaterThanOrEqual(16);
-            }
             // The chip is whole, or out of sight: never a sliver of it. Its event keeps three
             // letters at least, or goes, its icon left; its route is never under three letters.
             const chip = heading.querySelector<HTMLElement>('[title^="Lancé par"]')!;
@@ -6870,16 +6866,11 @@ ${shape}
     expect(file.getAttribute("title")).toBe(PAY_ORDER);
     const letters = (3 * folder.scrollWidth) / folder.textContent!.length;
     const event = heading.querySelector('[title^="Lancé par"] > .truncate')!;
-    const names = [
-      file,
-      heading.querySelector('[title="pay-order"]')!,
-      heading.querySelector('[title="Payer une commande"]')!,
-      event,
-    ];
+    const names = [file, event];
     const { top } = file.getBoundingClientRect();
     const states = new Set<string>();
     // From a row with no room for it to one with all it needs.
-    for (let width = 1180; width <= 1460; width += 4) {
+    for (let width = 1024; width <= 1260; width += 4) {
       await browser.viewport(width, 800);
       const at = `${width} px`;
       // The names keep their line, the folder there or not.
@@ -6892,15 +6883,16 @@ ${shape}
       // In sight, three letters at least: never one alone, which would read as a word.
       expect(shown.width, at).toBeGreaterThanOrEqual(letters - 0.5);
       states.add(folder.scrollWidth > folder.clientWidth ? "cut" : "whole");
-      // The folder gives way first: the name of the file, its slug, its name and its event are
-      // whole while it is there.
+      // The folder gives way first: the name of the file and its event are whole while it is
+      // there.
       for (const whole of names) {
         expect(whole.scrollWidth, `${at}: ${whole.textContent}`).toBeLessThanOrEqual(
           whole.clientWidth,
         );
       }
     }
-    expect([...states]).toEqual(["gone", "cut", "whole"]);
+    // With only its trigger beside it, the folder keeps room even at the narrowest editor.
+    expect([...states]).toEqual(["cut", "whole"]);
   });
 
   it("writes its name, and says nothing when a run that fails undoes, the default", async () => {
