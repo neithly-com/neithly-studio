@@ -132,7 +132,8 @@ test.describe("the navigation, below 1024 px", BELOW_1024, () => {
     paths,
     openConsole,
   }) => {
-    await openConsole(paths.home, { preferences: { sidebar: "closed" } });
+    // A page of a project: the list of the projects shows none in the navigation.
+    await openConsole(paths.shop, { preferences: { sidebar: "closed" } });
     await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(0);
     expect(await box(page.locator("main"))).toMatchObject({ left: 0 });
     await page.getByRole("button", { name: "Ouvrir la navigation" }).tap();
