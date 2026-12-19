@@ -1,7 +1,9 @@
+import { Trash2 } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import { Button } from "#src/components/ui/button";
 import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/keymap";
+import { cn } from "#src/lib/utils";
 
 /**
  * A button that shows only an icon: `label` is its name, for a screen reader and a tooltip. The
@@ -30,5 +32,20 @@ export function IconButton({
       title={title ?? (shortcut ? `${label} (${keyLabel(KEYMAP[shortcut].keys)})` : label)}
       {...props}
     />
+  );
+}
+
+/**
+ * The button that deletes or removes what it stands beside (docs/dev/interface.md): a red trash,
+ * never a cross, which closes or clears. Its label says what goes: « Retirer la colonne total ».
+ */
+export function RemoveButton({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof IconButton>, "children" | "variant">) {
+  return (
+    <IconButton className={cn("text-destructive hover:text-destructive", className)} {...props}>
+      <Trash2 aria-hidden />
+    </IconButton>
   );
 }

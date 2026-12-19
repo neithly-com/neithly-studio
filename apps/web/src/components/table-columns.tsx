@@ -22,7 +22,7 @@ import { useTranslation, Trans } from "react-i18next";
 
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
@@ -234,9 +234,7 @@ export function ColumnRowFields({
             components={{ hidden: <span className="sr-only" /> }}
           />
         </label>
-        <IconButton type="button" label={t("column.remove", { name: said })} onClick={onRemove}>
-          <X aria-hidden />
-        </IconButton>
+        <RemoveButton type="button" label={t("column.remove", { name: said })} onClick={onRemove} />
       </div>
       {hasOptions && (
         <div className="flex flex-col gap-1.5 border-l-2 pl-3 text-xs text-muted-foreground">
