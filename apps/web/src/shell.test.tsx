@@ -324,7 +324,7 @@ describe("the header", () => {
     await expect.element(crumbs.getByText("Tableau de bord")).toBeVisible();
     expect(crumbs.getByRole("link", { name: "Projets" }).elements()).toEqual([]);
     await expect
-      .element(screen.getByRole("main").getByRole("link", { name: "Réglages" }))
+      .element(screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }))
       .toBeVisible();
     // Everything in it is inside it, nothing pushed out at the right.
     for (const element of header.querySelectorAll("a, button, [aria-current]")) {

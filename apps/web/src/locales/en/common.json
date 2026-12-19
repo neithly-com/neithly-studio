@@ -5,6 +5,7 @@
     "mergeRequests": "Merge requests",
     "editor": "Editor",
     "projectSettings": "Project settings",
+    "environmentSettings": "Environment settings",
     "dashboard": "Dashboard",
     "monitoring": "Monitoring",
     "flow": "Flow",

@@ -25,7 +25,7 @@ function EnvironmentSettingsPage() {
   const crumbs = environmentCrumbs(
     ids,
     { project: project?.name, environment: environment?.name, missing },
-    { label: t("common:nav.settings") },
+    { label: t("common:nav.environmentSettings") },
   );
 
   if (!project || !environment) {
@@ -41,7 +41,7 @@ function EnvironmentSettingsPage() {
 
   return (
     <>
-      <PageTitle parts={[t("common:nav.settings"), environment.name, project.name]} />
+      <PageTitle parts={[t("common:nav.environmentSettings"), environment.name, project.name]} />
       <PageHeader crumbs={crumbs} environment={environment} />
       <PageBody width="form" className="gap-6">
         <div className="flex flex-col gap-1">

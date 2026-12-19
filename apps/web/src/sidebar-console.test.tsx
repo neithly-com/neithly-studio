@@ -58,7 +58,7 @@ describe("the console in the sidebar", () => {
       .element(sidebar.getByRole("link", { name: "Événements" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/events");
     await expect
-      .element(sidebar.getByRole("link", { name: "Réglages de Local" }))
+      .element(sidebar.getByRole("link", { name: "Réglages de l'environnement" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/settings");
     // How it is doing, then in the order of a chain: what runs, what links them, what they keep,
     // how it is set.
@@ -74,7 +74,7 @@ describe("the console in the sidebar", () => {
       "Runs",
       "Événements",
       "Base de données",
-      "Réglages de Local",
+      "Réglages de l'environnement",
     ]);
   });
 
