@@ -388,7 +388,7 @@ export function FilePane({
   // Drafts included: what a creation just saved is known before its commit.
   const index = useIndexWithDrafts(project.id, branch);
   const read = useElementFile(path, shown);
-  // Once per reading: the marks of the code are drawn again only when the outline changes.
+  // Once per reading: what reads the outline reads it again only when it changes.
   const elementFile = useMemo(
     () =>
       read && {
@@ -1797,8 +1797,6 @@ export function FilePane({
                       ? { client: languageServer.client, path, languageId }
                       : undefined
                   }
-                  outline={outline}
-                  onOpenPart={openPartOf}
                   onChange={onChange}
                   onCursor={setCursor}
                   onErrors={(count) => {

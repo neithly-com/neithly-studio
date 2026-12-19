@@ -974,16 +974,14 @@ ADR 0027: kept in memory by each API, following OpenTelemetry.
 | E     | A file that is not a workflow has no flowchart. The Code view fills its panel, and the page keeps no empty gutter.                                                                                                                                           | covered: `web/organigram.test.tsx`                                                                                                                                                    |
 | E     | Scroll bars are thin and follow the theme.                                                                                                                                                                                                                   | missing                                                                                                                                                                               |
 
-## The stack of a workflow, and the marks in its code
+## The stack of a workflow, and its code
 
 | Cond. | Expected                                                                                                                      | Status and test                                                 |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | N     | The same file as a list from the trigger to the end: blocks fold, conditions are in words, and a click opens the same drawer. | covered: `web/pile.test.tsx`, `web/visual-edit.test.tsx`        |
 | N     | The value of a simple constant is shown on its name, and a click goes to its declaration.                                     | covered: `web/pile.test.tsx`, `element-index/constants.test.ts` |
-| N     | In the Code view, each part has its icon in the margin, with a card on hover.                                                 | covered: `web/pile.test.tsx`                                    |
+| N     | The Code view is code alone: no mark, card or bar on the parts of the workflow.                                               | covered: `web/pile.test.tsx`                                    |
 | B     | A value that is not simple shows no constant.                                                                                 | covered: `element-index/constants.test.ts`, `web/pile.test.tsx` |
-| I     | Typing moves the marks with the text.                                                                                         | covered: `web/pile.test.tsx`                                    |
-| E     | The marks of a folded part are not shown.                                                                                     | covered: `web/pile.test.tsx`                                    |
 | E     | The draft of an imported constant, and a folder's `index.ts`, are not read.                                                   | missing: a choice of this first version                         |
 
 ## Writing in the code of a workflow
