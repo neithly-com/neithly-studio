@@ -83,7 +83,7 @@ function ApplicationPage() {
         actions={
           <HeaderAction
             icon={<Settings aria-hidden />}
-            label={t("common:nav.settings")}
+            label={t("common:nav.environmentSettings")}
             link={environmentSettingsLink(place)}
           />
         }

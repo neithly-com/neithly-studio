@@ -47,7 +47,8 @@ its [conventions](your-code.md#conventions).
 | `staging` | Staging       | A promotion of `dev`        |
 | `main`    | Production    | A promotion of `staging`    |
 
-This is the default. Change the branch of an environment in its settings. The branch of a
+This is the default. Change the branch of an environment in its settings (**Environment settings**,
+in the navigation). The branch of a
 **protected** environment is read-only in the editor.
 
 ## Merge requests

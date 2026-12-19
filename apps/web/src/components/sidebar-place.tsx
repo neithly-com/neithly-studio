@@ -404,8 +404,7 @@ function EnvironmentGroup({
       <PlaceLink
         link={environmentSettingsLink(place)}
         icon={<SlidersHorizontal aria-hidden />}
-        label={t("common:nav.settings")}
-        name={t("projects:matrix.settingsOf", { name: environment.name })}
+        label={t("common:nav.environmentSettings")}
         rail={rail}
       />
       {shown.length > 0 && (
