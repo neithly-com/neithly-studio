@@ -48,16 +48,24 @@ const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
   (result.content as { text: string }[])[0]!.text;
 
 describe("the tools", () => {
-  it("offers the seven reading tools, each marked read only", async () => {
+  it("offers the reading tools, each marked read only", async () => {
     const { client } = await connect(() => json({}));
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual([
+      "compare_branches",
+      "get_guide",
       "get_run",
       "list_applications",
+      "list_branches",
+      "list_directory",
+      "list_drafts",
+      "list_files",
       "list_projects",
       "list_routes",
       "list_runs",
       "list_workflows",
+      "read_file",
+      "read_index",
       "read_logs",
     ]);
     expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);

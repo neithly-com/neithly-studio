@@ -54,3 +54,44 @@ it the tools that act on runs and workflows, the same actions as the buttons of 
 The key must be of a Developer or an Admin account, and not read only: a Reader is refused by the tool, whatever the
 assistant asks. These actions change a running environment, so give them only to an assistant you
 trust with it.
+
+## Writing code
+
+With writes allowed, the assistant works on the code as you do in the editor: it changes files on a
+branch as drafts, then commits them. It may work on any branch except those of a protected
+environment, which the tool refuses.
+
+| Tool                                                         | What it does                                                         |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `list_branches`, `list_files`, `list_directory`, `read_file` | Read the repository (`read_file` gives the draft first)              |
+| `list_drafts`, `read_index`                                  | What is not committed yet; the elements and the problems of a branch |
+| `write_file`                                                 | Creates or replaces a file; TypeScript is formatted, then checked    |
+| `move_file`, `delete_file`                                   | Moves or deletes a file, as drafts                                   |
+| `commit_changes`                                             | Commits the drafts, with the account as the author                   |
+| `create_branch`, `compare_branches`, `merge_branches`        | Branches, as in the editor                                           |
+
+Each `write_file` is read again by the checks of the editor and answers with their problems, with
+the place and the sentence you would see: the assistant can correct them. Code that cannot even be
+parsed is refused with the formatter's message, and nothing is saved.
+
+## Creating elements
+
+The same generators as the **new workflow / event / function / table** windows of the editor, with
+writes allowed. They find the module, the schema and the controller as the windows do, write all
+the files together as drafts, and answer with the editor's problems, if any.
+
+| Tool              | What it creates                                                     |
+| ----------------- | ------------------------------------------------------------------- |
+| `create_table`    | A table, its columns and relations (by the name of the other table) |
+| `create_event`    | An event and its payload                                            |
+| `create_function` | A function, for steps that several workflows share                  |
+| `create_workflow` | A workflow started by a request (with its route) or by an event     |
+
+Then the assistant fills the steps of a workflow with `write_file` and commits.
+
+## The guide
+
+Ask your assistant to read the guide first: the MCP resource `nocode://guide/build-an-app`, or the
+tool `get_guide` for assistants that show tools only. It holds the layout of a project, the steps to
+follow, the conventions of workflows and tables with examples, and what the checks of the editor
+reject.
