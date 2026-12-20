@@ -707,5 +707,40 @@
   "writeFailed": "This change could not be written: make it in the Code view.",
   "run": {
     "unreached": "Not reached"
+  },
+  "virtual": {
+    "title": "Computed columns",
+    "add": "Add a computed column",
+    "name": "Name of the column",
+    "expression": "Expression",
+    "hint": "Written over the columns: first_name || ' ' || last_name. Text, numbers, + - * / %, || and lower, upper, concat, coalesce, length, abs, round.",
+    "addThis": "Add",
+    "remove": "Remove the computed column {{name}}",
+    "kind": "Kind",
+    "kinds": {
+      "concat": "Join text",
+      "calc": "Calculate",
+      "advanced": "Advanced (an expression)",
+      "date": "Date"
+    },
+    "column": "A column",
+    "text": "A text",
+    "number": "A number",
+    "operator": "Operator {{place}}",
+    "pieceKind": "Piece {{place}}",
+    "pieceValue": "Value of piece {{place}}",
+    "addPiece": "Add a piece",
+    "removePiece": "Remove piece {{place}}",
+    "dateKind": "What to compute",
+    "dateOf": "Date",
+    "dateTo": "Other date",
+    "days": "Number of days",
+    "dates": {
+      "year": "Year of a date",
+      "month": "Month of a date",
+      "day": "Day of a date",
+      "days_between": "Days between two dates",
+      "add_days": "A date some days later"
+    }
   }
 }

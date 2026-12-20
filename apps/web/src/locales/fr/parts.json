@@ -714,5 +714,40 @@
   "writeFailed": "Cette modification n'a pas pu s'écrire : faites-la dans la vue Code.",
   "run": {
     "unreached": "Pas atteint"
+  },
+  "virtual": {
+    "title": "Colonnes calculées",
+    "add": "Ajouter une colonne calculée",
+    "name": "Nom de la colonne",
+    "expression": "Expression",
+    "hint": "Écrite sur les colonnes : prenom || ' ' || nom. Texte, nombres, + - * / %, || et lower, upper, concat, coalesce, length, abs, round.",
+    "addThis": "Ajouter",
+    "remove": "Retirer la colonne calculée {{name}}",
+    "kind": "Type",
+    "kinds": {
+      "concat": "Concaténer",
+      "calc": "Calcul",
+      "advanced": "Avancé (une expression)",
+      "date": "Date"
+    },
+    "column": "Une colonne",
+    "text": "Un texte",
+    "number": "Un nombre",
+    "operator": "Opérateur {{place}}",
+    "pieceKind": "Élément {{place}}",
+    "pieceValue": "Valeur de l'élément {{place}}",
+    "addPiece": "Ajouter un élément",
+    "removePiece": "Retirer l'élément {{place}}",
+    "dateKind": "Quoi calculer",
+    "dateOf": "Date",
+    "dateTo": "Autre date",
+    "days": "Nombre de jours",
+    "dates": {
+      "year": "Année d'une date",
+      "month": "Mois d'une date",
+      "day": "Jour d'une date",
+      "days_between": "Jours entre deux dates",
+      "add_days": "Une date quelques jours plus tard"
+    }
   }
 }

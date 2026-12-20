@@ -1061,6 +1061,94 @@ return orderRow;`);
     expect(formats).toHaveLength(2);
   });
 
+  it("adds a column a read computes, from a name and an expression, and takes it off (#519)", async () => {
+    const types = { id: "uuid", status: "text", total_cents: "integer" };
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: Object.entries(types).map(([name, type]) => ({ name, type, at: AT })),
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    await drawer.getByRole("button", { name: "Ajouter une colonne calculée" }).click();
+    await drawer.getByRole("textbox", { name: "Nom de la colonne" }).fill("double");
+    await drawer.getByRole("combobox", { name: "Type" }).selectOptions("Avancé (une expression)");
+    await drawer.getByRole("textbox", { name: "Expression" }).fill("total_cents * 2");
+    await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("double: sql<number>`${ordersTable.total_cents} * 2`");
+    expect(formats.at(-1)).toMatch(/import \{[^}]*\bsql\b[^}]*\} from "drizzle-orm";/);
+    // Said back, with a trash.
+    await drawer.getByRole("button", { name: "Retirer la colonne calculée double" }).click(SOON);
+    await expect.poll(() => formats.at(-1), SOON).not.toContain("double:");
+  });
+
+  it("builds a computed column from pieces, without typing an expression (#519)", async () => {
+    const types = { id: "uuid", status: "text", total_cents: "integer" };
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: Object.entries(types).map(([name, type]) => ({ name, type, at: AT })),
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    await drawer.getByRole("button", { name: "Ajouter une colonne calculée" }).click();
+    await drawer.getByRole("textbox", { name: "Nom de la colonne" }).fill("label");
+    // Joined text, the default kind: a column, then a text.
+    await drawer.getByRole("combobox", { name: "Valeur de l'élément 1" }).selectOptions("status");
+    await drawer.getByRole("combobox", { name: "Élément 2" }).selectOptions("Un texte");
+    await drawer.getByRole("textbox", { name: "Valeur de l'élément 2" }).fill("!");
+    await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("label: sql<string>`${ordersTable.status} || '!'`");
+  });
+
+  it("builds a date computed column from lists (#519)", async () => {
+    const types = { id: "uuid", created_at: "timestamp", total_cents: "integer" };
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: Object.entries(types).map(([name, type]) => ({ name, type, at: AT })),
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    await drawer.getByRole("button", { name: "Ajouter une colonne calculée" }).click();
+    await drawer.getByRole("textbox", { name: "Nom de la colonne" }).fill("label");
+    await drawer.getByRole("combobox", { name: "Type" }).selectOptions("Date");
+    await drawer
+      .getByRole("combobox", { name: "Quoi calculer" })
+      .selectOptions("Une date quelques jours plus tard");
+    await drawer.getByRole("combobox", { name: "Date", exact: true }).selectOptions("created_at");
+    await drawer.getByRole("textbox", { name: "Nombre de jours" }).fill("7");
+    await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("label: sql<string>`(${ordersTable.created_at} + 7 * interval '1 day')`");
+  });
+
   it("gives back the fields of a write checked in its drawer, in its returning (« Champs rendus »)", async () => {
     served.chargeOrder = STOCK.replace(
       'await this.db.update(ordersTable).set({ status: "paid" }).where(eq(ordersTable.id, orderId));',

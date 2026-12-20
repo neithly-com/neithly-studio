@@ -189,6 +189,11 @@ export interface DbOperation {
    */
   kept?: string[] | { code: string };
   /**
+   * A read whose `select` computes columns (#519): `full: sql<string>\`${t.first} || ' ' || ${t.last}\``,
+   * each by its name and its expression over the columns (`first || ' ' || last`), and the code as written.
+   */
+  virtual?: VirtualColumn[];
+  /**
    * A write with `returning`: the columns of each row it gives back, each under its own name
    * (`returning({ id: t.id })`); `all` for all of them (`returning()`); its code when written
    * otherwise. Absent when the write gives nothing back.
@@ -573,6 +578,13 @@ export interface IndexedEvent {
   fields: string[];
   /** Its schema read field by field; none when it is not written as a `z.object({ … })`. */
   schema?: SchemaShape;
+}
+
+/** A column a read computes: its name, what it says over the columns, and its code. */
+export interface VirtualColumn {
+  name: string;
+  expression: string;
+  code: string;
 }
 
 export interface IndexedTable {
