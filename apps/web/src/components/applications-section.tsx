@@ -16,6 +16,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { byGroup } from "#src/lib/application-groups";
+import { usePressToDrag } from "#src/lib/press-to-drag";
 import { cn } from "#src/lib/utils";
 
 /** A group of the table: a name, or the applications on their own (`null`). */
@@ -722,6 +723,7 @@ function MoveHandle({
 }) {
   const { t } = useTranslation(["projects", "common"]);
   const here = application.group ?? null;
+  const press = usePressToDrag();
   return (
     <PopoverRoot>
       <Popover.Trigger
@@ -737,7 +739,9 @@ function MoveHandle({
         }
         // It opens on a click alone, which a drag never makes.
         draggable
+        onPointerDown={press.onPointerDown}
         onDragStart={(event) => {
+          if (!press.allows(event)) return;
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData("text/plain", application.name);
           // The whole row goes with the pointer, not only its handle.

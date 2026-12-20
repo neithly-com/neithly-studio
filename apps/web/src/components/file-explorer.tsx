@@ -78,6 +78,7 @@ import { wordsOf } from "#src/i18n/words";
 import { copyAndAnnounce } from "#src/lib/clipboard";
 import { fileName, folderOf, isSecondary, readOnlyReason } from "#src/lib/files";
 import { usePreference } from "#src/lib/preferences";
+import { usePressToDrag } from "#src/lib/press-to-drag";
 import { cn } from "#src/lib/utils";
 
 type TreeEntry = RepositoryTree["entries"][number];
@@ -740,6 +741,8 @@ export function FileExplorer({
   const movedTo = useRef<string>(undefined);
   // The file dragged from its row, and the folder it would go to, the root being "".
   const [dragging, setDragging] = useState<string>();
+  // One press at a time in the tree: its start says whether the drag of its row may begin.
+  const press = usePressToDrag();
   const [dropOn, setDropOn] = useState<string>();
   const [notice, setNotice] = useState<MoveNotice>();
   const shownNotice = notice?.branch === branch ? notice : undefined;
@@ -1010,9 +1013,11 @@ export function FileExplorer({
             title={submodule ? t("explorer.submodule") : entry.path}
             style={indent}
             draggable={draggable || undefined}
+            onPointerDown={draggable ? press.onPointerDown : undefined}
             onDragStart={
               draggable
                 ? (event) => {
+                    if (!press.allows(event)) return;
                     event.dataTransfer.effectAllowed = "move";
                     event.dataTransfer.setData("text/plain", entry.path);
                     setDragging(entry.path);
