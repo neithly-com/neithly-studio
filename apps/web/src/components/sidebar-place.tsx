@@ -22,12 +22,14 @@ import {
   Workflow,
   Zap,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useListProjects, useReadEnvironmentHealth } from "#src/api/generated/api";
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
+import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { ProjectMark } from "#src/components/place-mark";
+import { useWriteProject } from "#src/components/project-writes";
 import { MenuPopup, MenuRoot, menuItem, PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
 import { i18n } from "#src/i18n/i18n";
@@ -365,6 +367,11 @@ function EnvironmentGroup({
   const { t } = useTranslation(["shell", "common", "projects"]);
   const place = placeOf(project, environment);
   const health = useEnvironmentHealth(place);
+  // Without a repository, no folder to make: its applications come with it, as in the settings.
+  const read = useApplicationsRead(project.id).data;
+  const canCreate = read !== undefined && read.problem !== "no_repository";
+  const [creating, setCreating] = useState(false);
+  const write = useWriteProject();
   // An application whose folder is gone was removed, or is on its way out: the settings still
   // list it, to be deleted, but there is nothing left to open (#460). One to come is shown.
   const shown = project.applications.filter(
@@ -485,6 +492,23 @@ function EnvironmentGroup({
           ))}
         </>
       )}
+      {canCreate && (
+        <button
+          type="button"
+          title={rail ? t("projects:applications.new") : undefined}
+          onClick={() => setCreating(true)}
+          className={cn(ROW, rail ? RAIL_ITEM : "px-2 py-1.5", "mt-1 text-muted-foreground")}
+        >
+          <Plus aria-hidden />
+          <span className={cn(rail && "sr-only")}>{t("projects:applications.new")}</span>
+        </button>
+      )}
+      <NewApplicationDialog
+        project={project}
+        open={creating}
+        onOpenChange={setCreating}
+        write={write}
+      />
     </>
   );
 }
