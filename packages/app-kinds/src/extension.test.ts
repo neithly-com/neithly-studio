@@ -72,3 +72,49 @@ describe("an extension", () => {
     expect(withExtensions(APP_KINDS, [{ folder: "astro", manifest: astro }]).problems).toEqual([]);
   });
 });
+
+describe("the toolchain of an extension", () => {
+  const uv = {
+    name: "uv",
+    version: "0.14.0",
+    env: { UV_PYTHON_DOWNLOADS: "never" },
+    downloads: {
+      "linux-x64": {
+        url: "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz",
+        sha256: "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
+        bin: "uv-x86_64-unknown-linux-gnu",
+      },
+    },
+  };
+  const withTool = (tool: unknown) => ({
+    ...django,
+    appKind: { ...django.appKind, toolchain: [tool] },
+  });
+
+  it("comes with the kind it brings", () => {
+    const { kinds } = withExtensions(APP_KINDS, [{ folder: "django", manifest: withTool(uv) }]);
+    expect(kinds.at(-1)?.toolchain).toEqual([uv]);
+  });
+
+  // What the executor downloads and runs: checked, over https, unpacked where it says.
+  it("refuses a download over http, without its SHA-256, or a folder out of its archive", () => {
+    const download = uv.downloads["linux-x64"];
+    for (const changed of [
+      { ...download, url: "http://example.com/uv.tar.gz" },
+      { ...download, sha256: "abc" },
+      { ...download, bin: "../../bin" },
+      { ...download, bin: "/usr/bin" },
+    ]) {
+      const tool = { ...uv, downloads: { "linux-x64": changed } };
+      expect(extensionSchema.safeParse(withTool(tool)).success).toBe(false);
+    }
+  });
+
+  it("refuses to set the PATH or HOME of the commands", () => {
+    for (const name of ["PATH", "HOME"]) {
+      expect(extensionSchema.safeParse(withTool({ ...uv, env: { [name]: "/x" } })).success).toBe(
+        false,
+      );
+    }
+  });
+});
