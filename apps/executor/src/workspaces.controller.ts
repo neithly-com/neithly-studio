@@ -299,6 +299,8 @@ const jobSchema = z.discriminatedUnion("kind", [
       .object({ savedAt: z.iso.datetime(), changes: z.array(changeSchema).min(1).max(1000) })
       .optional(),
   }),
+  // The tests of the branch, run as a CI would run them.
+  z.object({ kind: z.literal("tests"), branch: z.string().min(1).max(200) }),
   // The migrations drizzle-kit writes, committed on the branch by the author given.
   z.object({
     kind: z.literal("migrations"),
@@ -339,7 +341,7 @@ const jobSchema = z.discriminatedUnion("kind", [
 ]);
 const jobsQuery = z.object({
   branch: z.string().min(1).max(200).optional(),
-  kind: z.enum(["checks", "dev", "migrations", "lockfile"]).optional(),
+  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile"]).optional(),
 });
 
 const devSchema = z.object({
@@ -644,6 +646,8 @@ export class WorkspacesController {
     switch (body.kind) {
       case "checks":
         return this.workspaces.startChecks(projectId, body);
+      case "tests":
+        return this.workspaces.startTests(projectId, body);
       case "migrations":
         return this.workspaces.startMigrations(projectId, body);
       case "lockfile":

@@ -56,6 +56,7 @@ request of its own when nothing is built yet.
 | [0039](0039-accounts.md)                              | Accounts, sessions and roles                                    | accepted, built in steps (#569)       |
 | [0040](0040-updating-the-tool.md)                     | Updating the tool itself: a published image, a version check    | accepted, built in steps              |
 | [0041](0041-api-routes.md)                            | API routes made of actions, protected by a key of the app       | accepted, access built (#557)         |
+| [0042](0042-running-the-tests.md)                     | Running the tests of a project from the editor                  | accepted, API built (#564)            |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).

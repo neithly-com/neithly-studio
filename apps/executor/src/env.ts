@@ -48,6 +48,9 @@ export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
       PNPM: z.string().default("pnpm"),
       // What checks a project once installed, after `pnpm`: its CI, as ADR 0019 has it.
       CHECK_ARGS: z.string().default("turbo run typecheck lint --output-logs=errors-only"),
+      // What runs the tests of a project once installed, after `pnpm`: the generated tests and
+      // those the project wrote (ADR 0042).
+      TEST_ARGS: z.string().default("turbo run test --output-logs=errors-only"),
       // The longest a step of a job (an install, the checks) may run.
       JOB_STEP_TIMEOUT_MS: z.coerce
         .number()

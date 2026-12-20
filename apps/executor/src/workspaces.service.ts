@@ -616,6 +616,31 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return job;
   }
 
+  /**
+   * Runs the tests of a branch as the checks are run: its head in a folder of its own, installed,
+   * then `TEST_ARGS`. A job like the others: one of a project at a time, in the background, its
+   * output kept. The drafts are not tested: the tests run on what is committed.
+   */
+  async startTests(projectId: string, input: { branch: string }) {
+    const branch = branchName(input.branch);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch, "tests");
+    this.board.add(projectId, job);
+    const work = this.workFolder(projectId, branch);
+    void this.locks.run(`${projectId}#work`, () =>
+      this.runJob(projectId, job, {
+        checkout: () => this.checkout(projectId, job, work),
+        install: (live) => this.install(projectId, work, live),
+        tests: (live) =>
+          this.pnpm(projectId, work, this.env.TEST_ARGS.split(/\s+/).filter(Boolean), {}, live),
+      }),
+    );
+    return job;
+  }
+
   async jobs(projectId: string, branch: string | undefined, kind?: Job["kind"]) {
     validProjectId(projectId);
     const jobs = this.board.list(

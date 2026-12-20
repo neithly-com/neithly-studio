@@ -7561,6 +7561,32 @@ describe("the checks of a project", () => {
     await api().get(`/projects/${bare.id}/repository/jobs`).expect(404);
   });
 
+  it("starts the tests of a branch when asked, and refuses what is not there", async () => {
+    const { id } = await started();
+    const { body } = await api()
+      .post(`/projects/${id}/repository/tests`)
+      .send({ branch: "main" })
+      .expect(202);
+    expect(body).toMatchObject({ kind: "tests", branch: "main", status: "queued" });
+    expect(body.steps.map((step: { name: string }) => step.name)).toEqual([
+      "checkout",
+      "install",
+      "tests",
+    ]);
+    const { body: listed } = await api()
+      .get(`/projects/${id}/repository/jobs?kind=tests`)
+      .expect(200);
+    expect(listed.jobs).toHaveLength(1);
+    await api().post(`/projects/${id}/repository/tests`).send({ branch: "nope" }).expect(404);
+    await api().post(`/projects/${id}/repository/tests`).send({ branch: "-x" }).expect(400);
+
+    const { body: bare } = await api()
+      .post("/projects")
+      .send({ name: "Sans dépôt", applications: [] })
+      .expect(201);
+    await api().post(`/projects/${bare.id}/repository/tests`).send({ branch: "main" }).expect(404);
+  });
+
   // The owner, 2026-12-13: « Vérifier » checks the drafts, not only the commit.
   it("checks the drafts of the branch over its head when asked, the commit alone otherwise", async () => {
     const { id, head } = await started();
