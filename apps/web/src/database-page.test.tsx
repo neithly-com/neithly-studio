@@ -583,9 +583,10 @@ describe("the rows of a table, written from the tab Données", () => {
   it("shows a row in JSON, and sends what is typed there", async () => {
     const screen = await renderApp(page);
 
-    await screen.getByRole("button", { name: `Voir la ligne ${ORDER} en JSON` }).click();
+    await screen.getByRole("button", { name: `Ouvrir la ligne ${ORDER}` }).click();
     const panel = screen.getByRole("region", { name: `Ligne ${ORDER}` });
     const sides = panel.getByRole("group", { name: "Vue de la ligne" });
+    await sides.getByRole("button", { name: "JSON" }).click();
     await expect
       .element(sides.getByRole("button", { name: "JSON" }))
       .toHaveAttribute("aria-pressed", "true");
@@ -1623,9 +1624,9 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
   async function openBulk() {
     const screen = await renderApp(page);
     await expect.element(screen.getByText(ORDER)).toBeVisible();
-    await screen.getByRole("button", { name: "Ajouter en lot" }).click();
-    const dialog = screen.getByRole("dialog", { name: "Ajouter des lignes à orders" });
-    return { screen, dialog, field: dialog.getByRole("textbox", { name: "Lignes à ajouter" }) };
+    await screen.getByRole("button", { name: "Importer" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Importer des lignes dans orders" });
+    return { screen, dialog, field: dialog.getByRole("textbox", { name: "Lignes à importer" }) };
   }
 
   it("adds rows copied from a spreadsheet, shown before anything is sent (revision 15)", async () => {
@@ -1641,7 +1642,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     await expect.element(preview.getByText("défaut")).toBeVisible();
     expect(sent).toEqual([]);
 
-    await dialog.getByRole("button", { name: "Ajouter les 2 lignes" }).click();
+    await dialog.getByRole("button", { name: "Importer les 2 lignes" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
     await expect.element(screen.getByText("2 lignes ajoutées.")).toBeVisible();
     expect(sent).toEqual([
@@ -1659,6 +1660,44 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     await expect.poll(() => asked.filter((call) => call.table === "orders").length).toBe(2);
   });
 
+  it("imports the inserts of a SQL file for the table, read as rows", async () => {
+    const { dialog, field } = await openBulk();
+
+    await dialog
+      .getByLabelText("Choisir un fichier")
+      .upload(
+        new File(
+          [
+            `INSERT INTO public."orders" (product_id, quantity, status) VALUES ('${PRODUCT}', 2, 'it''s paid'), ('${BENCH}', 1, NULL);`,
+          ],
+          "orders.sql",
+        ),
+      );
+    await expect.element(field).toHaveValue(expect.stringContaining(`${BENCH},1,`));
+    await expect
+      .element(dialog.getByText("2 lignes lues en CSV, à ajouter telles que ci-dessous."))
+      .toBeVisible();
+    await expect.element(dialog.getByText("it's paid")).toBeVisible();
+  });
+
+  it("says a SQL file with no insert for the table, and a spreadsheet it does not read", async () => {
+    const { dialog } = await openBulk();
+
+    await dialog
+      .getByLabelText("Choisir un fichier")
+      .upload(new File(["INSERT INTO other (a) VALUES (1);"], "x.sql"));
+    await expect
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent("Aucun INSERT INTO orders (colonnes) VALUES trouvé dans ce fichier.");
+
+    await dialog.getByLabelText("Choisir un fichier").upload(new File(["x"], "sheet.xlsx"));
+    await expect
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent(
+        "Un fichier de tableur n'est pas encore lu : enregistrez la feuille en CSV, ou copiez ses cellules dans le champ.",
+      );
+  });
+
   it("adds the rows of a list in JSON, their values as they are", async () => {
     const { dialog, field } = await openBulk();
 
@@ -1666,7 +1705,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     await expect
       .element(dialog.getByText("1 ligne lue en JSON, à ajouter telles que ci-dessous."))
       .toBeVisible();
-    await dialog.getByRole("button", { name: "Ajouter la ligne" }).click();
+    await dialog.getByRole("button", { name: "Importer la ligne" }).click();
 
     await expect
       .poll(() => sent)
@@ -1695,13 +1734,15 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     await expect
       .element(dialog.getByText(/^Ligne 1, colonne created_at : « 14\/2026 » n'est pas une date\./))
       .toBeVisible();
-    await expect.element(dialog.getByRole("button", { name: "Ajouter les lignes" })).toBeDisabled();
+    await expect
+      .element(dialog.getByRole("button", { name: "Importer les lignes" }))
+      .toBeDisabled();
     expect(sent).toEqual([]);
   });
 
   it("says what is wrong with what is pasted, and sends nothing", async () => {
     const { dialog, field } = await openBulk();
-    const add = dialog.getByRole("button", { name: "Ajouter les lignes" });
+    const add = dialog.getByRole("button", { name: "Importer les lignes" });
 
     await field.fill("product_id;nope\nabc;1");
     await expect.element(dialog.getByText("Colonne inconnue de orders : nope.")).toBeVisible();
@@ -1736,7 +1777,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
 
     const pasted = `product_id,quantity\n${PRODUCT},2\n${BENCH},\n`;
     await field.fill(pasted);
-    await dialog.getByRole("button", { name: "Ajouter les 2 lignes" }).click();
+    await dialog.getByRole("button", { name: "Importer les 2 lignes" }).click();
 
     await expect
       .element(dialog.getByRole("alert"))
@@ -1759,7 +1800,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     const { screen, dialog, field } = await openBulk();
 
     await field.fill(orders(250));
-    await dialog.getByRole("button", { name: "Ajouter les 250 lignes" }).click();
+    await dialog.getByRole("button", { name: "Importer les 250 lignes" }).click();
 
     await expect.element(dialog).not.toBeInTheDocument();
     await expect.element(screen.getByText("250 lignes ajoutées.")).toBeVisible();
@@ -1791,7 +1832,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     );
 
     await field.fill(orders(250));
-    await dialog.getByRole("button", { name: "Ajouter les 250 lignes" }).click();
+    await dialog.getByRole("button", { name: "Importer les 250 lignes" }).click();
 
     await expect
       .element(dialog.getByRole("alert"))
@@ -1809,7 +1850,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     sent = [];
     batchWrites();
     await field.fill(orders(150, 101).replace(",145\n", ",7\n"));
-    await dialog.getByRole("button", { name: "Ajouter les 150 lignes" }).click();
+    await dialog.getByRole("button", { name: "Importer les 150 lignes" }).click();
     await expect.element(screen.getByText("150 lignes ajoutées.")).toBeVisible();
     expect(quantities()).toEqual([
       ["101", "200"],
@@ -1830,7 +1871,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     );
 
     await field.fill(orders(250));
-    await dialog.getByRole("button", { name: "Ajouter les 250 lignes" }).click();
+    await dialog.getByRole("button", { name: "Importer les 250 lignes" }).click();
 
     await expect
       .element(dialog.getByRole("alert"))
@@ -1859,7 +1900,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     );
 
     await field.fill(orders(250));
-    await dialog.getByRole("button", { name: "Ajouter les 250 lignes" }).click();
+    await dialog.getByRole("button", { name: "Importer les 250 lignes" }).click();
     await expect.element(dialog.getByText("100 lignes ajoutées sur 250…")).toBeVisible();
     await dialog.getByRole("button", { name: "Arrêter" }).click();
     answer();
