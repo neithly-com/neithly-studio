@@ -44,7 +44,8 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 - Open a card to see its detail: the tools it downloads on first need (Python, uv…), where it comes
   from, the applications that use it. When its repository has a newer version, **Update** installs
   it: the applications already made keep their code.
-- **Uninstall** is refused while an application uses it: remove the application first.
+- **Uninstall** is refused while an application uses it: remove the application first. The tools
+  it downloaded are removed with it, unless another extension uses them.
 - An application whose extension is not installed is named by its family alone, and Dev does not
   start it: its deploy says so. Import the extension again to run it.
 

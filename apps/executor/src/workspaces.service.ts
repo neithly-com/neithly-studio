@@ -326,6 +326,21 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return this.toolchains.environment(tools, baseEnv(checkout).PATH!, live);
   }
 
+  /**
+   * Removes the tools of the extensions that are gone (ADR 0036): the API asks after it installs
+   * or removes one, and the executor does it as it starts, for what was removed while it was
+   * down. A tool of an extension still installed stays, whatever its version.
+   */
+  async pruneToolchains() {
+    this.extensions.forget();
+    const tools = this.extensions.read().kinds.flatMap((kind) => kind.toolchain ?? []);
+    const removed = await this.toolchains.prune(tools);
+    if (removed.length > 0) {
+      this.logger.log(`Tools no extension names any more removed: ${removed.join(", ")}`);
+    }
+    return { removed };
+  }
+
   async onModuleInit() {
     await mkdir(this.root, { recursive: true });
     // As an old .env of a checkout has it: the projects in the repository of the platform.
@@ -350,6 +365,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       { flag: "wx", mode: 0o755 },
     );
     await chmod(this.askpass, 0o755);
+    // The tools of an extension removed while the executor was down.
+    this.pruneToolchains().catch((error: Error) =>
+      this.logger.warn(`The tools of the extensions gone were not removed: ${error.message}`),
+    );
     // The users of the projects live in the container: a new one makes them again first.
     await this.isolation.restore(this.root, (message) => this.logger.warn(message));
     // Dev runs again as it was, from what its last deploy built: in the background, but in the

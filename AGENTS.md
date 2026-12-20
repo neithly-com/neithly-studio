@@ -23,7 +23,7 @@ A project is what users build in the console, with its environments and runs
   per project, read and committed through a closed list of routes that only the API calls, with
   `EXECUTOR_SECRET`; in the image, each project's commands run as a system user of its own.
   It also runs Dev, and the language servers of the editor (the project's own `tsc --lsp`, and
-  a guest's from its kind, over a WebSocket the API relays), and installs the tools a guest's kind needs (`TOOLCHAINS_DIR`).
+  a guest's from its kind, over a WebSocket the API relays), installs the tools a guest's kind needs (`TOOLCHAINS_DIR`), and removes those no extension names.
 - `apps/supervisor` the process of the tool's single image (ADR 0021, root `Dockerfile`): it
   makes the secrets in `/data`, starts Postgres, Valkey, the executor, the API and Caddy, and
   restarts any that stops. No dependency: Node runs its `src` as is.
