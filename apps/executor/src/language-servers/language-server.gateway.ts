@@ -109,6 +109,7 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
           match[1]!,
           url.searchParams.get("branch") ?? "",
           url.searchParams.get("app") ?? undefined,
+          url.searchParams.get("server") === "lint" ? "lint" : "typescript",
         );
       });
     });
@@ -121,13 +122,19 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
     projectId: string,
     branch: string,
     app: string | undefined,
+    tool: "typescript" | "lint",
   ) {
     if (!hasSecret(request.headers.authorization, this.env.EXECUTOR_SECRET)) {
       ws.close(CLOSE.unauthorized, "unauthorized");
       return;
     }
     try {
-      const { server, folder } = await this.workspaces.startLanguageServer(projectId, branch, app);
+      const { server, folder } = await this.workspaces.startLanguageServer(
+        projectId,
+        branch,
+        app,
+        tool,
+      );
       if (ws.readyState !== ws.OPEN) {
         server.kill();
         return;

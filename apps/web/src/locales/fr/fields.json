@@ -92,11 +92,12 @@
     "filledByDatabase": "remplie par la base",
     "for": "Par défaut<hidden> pour {{name}}</hidden>",
     "writeDay": "Le jour de l'écriture",
-    "writeMoment": "L'heure de l'écriture"
+    "writeMoment": "L'heure de l'écriture",
+    "done": "Terminé avec la valeur par défaut de {{name}}"
   },
   "table": {
     "rules": "Règles écrites dans le code",
-    "rulesHint": "Le formulaire ne les écrit pas : elles se changent dans la vue Code.",
+    "rulesHint": "Une règle écrite dans le code peut être retirée ici ; elle se change dans la vue Code.",
     "time": "heure",
     "relation": "relation vers {{table}}",
     "arrayOf": "tableau de {{type}}",
@@ -107,6 +108,15 @@
     "usedByVersions_one": "La colonne {{column}} est utilisée par {{versions}} : ses runs pas finis échoueraient. Retirez d'abord cette version, quand plus aucun run ne l'utilise.",
     "usedByVersions_many": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise.",
     "usedByVersions_other": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise."
+  },
+  "indexes": {
+    "title": "Unicité et index",
+    "unique": "Unique sur",
+    "index": "Index sur",
+    "kind": "Genre",
+    "add": "Ajouter une unicité ou un index",
+    "addThis": "Ajouter",
+    "remove": "Retirer celui sur {{columns}}"
   },
   "tableDoc": {
     "label": "Nom affiché",
@@ -132,7 +142,9 @@
     "new": "nouvelle",
     "optionalOf": "Facultatif<hidden> : {{name}}</hidden>",
     "toTable": "Vers la table<hidden> pour {{name}}</hidden>",
-    "example": "commande_id"
+    "example": "commande_id",
+    "baseName": "colonne",
+    "describe": "Détailler une nouvelle colonne"
   },
   "values": {
     "of": "Valeurs de {{name}}",
@@ -222,5 +234,14 @@
     "label": "Type",
     "hint": "Les lignes déjà là sont converties au commit : sa fenêtre dit ce qu'elles perdent.",
     "change": "Changer le type"
+  },
+  "rowCheck": {
+    "add": "Ajouter une contrainte sur la ligne",
+    "title": "Contrainte sur la ligne",
+    "name": "Nom de la contrainte",
+    "expression": "Expression",
+    "hint": "Écrite sur value : value.maximum >= value.minimum * 2. Nombres, texte, + - * / %, comparaisons, && || et !.",
+    "addThis": "Ajouter",
+    "remove": "Retirer la contrainte {{name}}"
   }
 }

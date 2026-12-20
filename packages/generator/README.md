@@ -67,7 +67,7 @@ written in a project. JSON takes no comments: `JSON_SHARES` says what goes, and 
   shared ones with what they were (`before`), from which their writer merges them.
 
 A file that only one piece needs is listed in `PATHS` with its owners (`!engine` for a file that only a
-project without the engine has); the lean admin API of an API with no engine is `admin/lean-admin.ts`.
+project without the engine has); the lean admin API of an API with no engine is `admin/process/lean-admin.ts`.
 
 ## What is written
 
