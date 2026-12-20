@@ -3,9 +3,9 @@ import { z } from "zod";
 import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
 
 /**
- * An extension (ADR 0036): a folder whose `extension.json` says its type, then what that type
- * needs. Every extension, whatever its type, has this one format and is installed in one place;
- * `app-kind`, a kind of application in another language than TypeScript, is the first type.
+ * An extension (ADR 0036, 0051): a folder whose `extension.json` says its kind, then what that kind
+ * needs. Every extension, whatever its kind, has this one format and is installed in one place;
+ * `app-kind`, a kind of application in another language than TypeScript, is the first kind.
  */
 
 /** Lowercase words joined by dashes: what an extension, and the kind it brings, is known by. */
@@ -48,60 +48,245 @@ const tool = z.object({
   ),
 });
 
-const appKindExtension = z.object({
+/** What an extension of kind `app-kind` brings: a kind of application, its tools and its server. */
+const appKindBlock = z
+  .object({
+    family: z.enum(APPLICATION_FAMILIES),
+    language: z.string().regex(ID),
+    capabilities: z.array(z.enum(CAPABILITIES)),
+    run: z
+      .object({
+        built: z.string().min(1),
+        start: command,
+        migrate: z.object({ requires: z.string().min(1), command }).optional(),
+      })
+      .optional(),
+    toolchain: z.array(tool).optional(),
+    languageServer: z
+      .object({
+        command,
+        languageId: z.string().regex(ID),
+        extensions: z.array(z.string().regex(/^[a-z0-9]+$/)).min(1),
+      })
+      .optional(),
+  })
+  // The console asks a family what it can do: every API serves the admin API, every API runs.
+  .refine((kind) => kind.family !== "api" || kind.capabilities.includes("admin"), {
+    message: "An API serves the admin API: its capabilities list admin",
+  })
+  .refine((kind) => kind.family !== "api" || kind.run !== undefined, {
+    message: "An API says how Dev runs it",
+  })
+  // It starts once the folder is built: what says it is.
+  .refine((kind) => kind.languageServer === undefined || kind.run !== undefined, {
+    message: "A kind with a language server says how its folder is built (run.built)",
+  });
+
+/** The manifest of ADR 0036, before ADR 0051: no `manifest`, a `type`, a short id. Still read. */
+const manifest1 = z.object({
   id: z.string().regex(ID).max(40),
   name: z.string().min(1).max(60),
   version: z.string().min(1).max(40),
   /** One sentence, shown on its card. */
   description: z.string().max(200).optional(),
   type: z.literal("app-kind"),
-  appKind: z
-    .object({
-      family: z.enum(APPLICATION_FAMILIES),
-      language: z.string().regex(ID),
-      capabilities: z.array(z.enum(CAPABILITIES)),
-      run: z
-        .object({
-          built: z.string().min(1),
-          start: command,
-          migrate: z.object({ requires: z.string().min(1), command }).optional(),
-        })
-        .optional(),
-      toolchain: z.array(tool).optional(),
-      languageServer: z
-        .object({
-          command,
-          languageId: z.string().regex(ID),
-          extensions: z.array(z.string().regex(/^[a-z0-9]+$/)).min(1),
-        })
-        .optional(),
-    })
-    // The console asks a family what it can do: every API serves the admin API, every API runs.
-    .refine((kind) => kind.family !== "api" || kind.capabilities.includes("admin"), {
-      message: "An API serves the admin API: its capabilities list admin",
-    })
-    .refine((kind) => kind.family !== "api" || kind.run !== undefined, {
-      message: "An API says how Dev runs it",
-    })
-    // It starts once the folder is built: what says it is.
-    .refine((kind) => kind.languageServer === undefined || kind.run !== undefined, {
-      message: "A kind with a language server says how its folder is built (run.built)",
-    }),
+  appKind: appKindBlock,
 });
 
-// One branch per type. `module` (functions, workflows and nodes added to a project, #659) is the
-// next one planned.
-export const extensionSchema = z.discriminatedUnion("type", [appKindExtension]);
+/** The owner of its GitHub repository, then its name: `neithly-com/fastapi`. */
+const QUALIFIED_ID = /^[A-Za-z0-9-]{1,39}\/[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+/** SemVer, as its release is tagged. */
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
+const label = z.object({ en: z.string().min(1).max(80), fr: z.string().min(1).max(80) });
+const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
+
+/**
+ * A setting asked at install (ADR 0051). Only a boolean or a choice changes the plan; a string, a
+ * number or a secret becomes an environment variable, so the plans of a version stay few.
+ */
+const settingSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("boolean"),
+    default: z.boolean().optional(),
+    label: label.optional(),
+  }),
+  z
+    .object({
+      type: z.literal("choice"),
+      options: z.array(z.string().regex(ID)).min(2).max(16),
+      default: z.string().optional(),
+      label: label.optional(),
+    })
+    .refine((choice) => choice.default === undefined || choice.options.includes(choice.default), {
+      message: "The default is one of the options",
+    }),
+  z.object({
+    type: z.literal("string"),
+    env: z.string().regex(ENV_NAME),
+    default: z.string().max(1000).optional(),
+    label: label.optional(),
+  }),
+  z.object({
+    type: z.literal("number"),
+    env: z.string().regex(ENV_NAME),
+    default: z.number().optional(),
+    label: label.optional(),
+  }),
+  z.object({
+    type: z.literal("secret"),
+    env: z.string().regex(ENV_NAME),
+    /** Generated at install, that many random bytes, when the person gives none. */
+    generate: z.number().int().min(16).max(128).optional(),
+    label: label.optional(),
+  }),
+]);
+export type ExtensionSetting = z.infer<typeof settingSchema>;
+
+/** The most combinations of plan settings a version may have: past it, a setting is a variable. */
+export const MAX_PLANS = 32;
+
+/** What its plan settings make: the product of the options of each. */
+export function planCount(settings: Record<string, ExtensionSetting>) {
+  return Object.values(settings).reduce(
+    (count, setting) =>
+      setting.type === "boolean"
+        ? count * 2
+        : setting.type === "choice"
+          ? count * setting.options.length
+          : count,
+    1,
+  );
+}
+
+const url = z.url({ protocol: /^https$/ });
+
+/** What every manifest 2 has, whatever its kind (ADR 0051). */
+const common = {
+  manifest: z.literal(2),
+  id: z.string().regex(QUALIFIED_ID).max(81),
+  name: z.string().min(1).max(60),
+  version: z.string().regex(SEMVER).max(40),
+  /** One sentence, shown on its card. */
+  description: z.string().min(1).max(200).optional(),
+  categories: z.array(z.string().regex(ID)).max(5).optional(),
+  keywords: z.array(z.string().min(1).max(30)).max(20).optional(),
+  author: z.string().min(1).max(100).optional(),
+  /** An SPDX id. */
+  license: z
+    .string()
+    .regex(/^[A-Za-z0-9.+ ()-]+$/)
+    .max(100)
+    .optional(),
+  repository: url.optional(),
+  homepage: url.optional(),
+  icon: inside.optional(),
+  banner: inside.optional(),
+  screenshots: z.array(inside).max(10).optional(),
+  docs: z
+    .object({
+      readme: inside.optional(),
+      changelog: inside.optional(),
+      /** The README in another language, by its code: `{ "fr": "README.fr.md" }`. */
+      locales: z.record(z.string().regex(/^[a-z]{2}$/), inside).optional(),
+    })
+    .optional(),
+  engines: z
+    .object({
+      /** The versions of the tool that can install it. */
+      nocode: z.string().min(1).max(100).optional(),
+      /** The version of the plan format its plans follow. */
+      plan: z
+        .string()
+        .regex(/^[1-9]\d*$/)
+        .optional(),
+    })
+    .optional(),
+  /** The kinds of application it can be added to; the others are greyed out. */
+  targets: z.array(z.string().regex(ID)).optional(),
+  settings: z.record(z.string().regex(/^[a-z][A-Za-z0-9]*$/), settingSchema).optional(),
+  /** What it touches, shown before it is installed. */
+  permissions: z
+    .object({
+      tables: z.array(z.string().regex(/^[a-z][a-z0-9_]*$/)).optional(),
+      routes: z.array(z.string().regex(/^(GET|POST|PUT|PATCH|DELETE) \/\S*$/)).optional(),
+      env: z.array(z.string().regex(ENV_NAME)).optional(),
+      network: z.array(z.string().regex(/^[a-z0-9.-]+$/)).optional(),
+    })
+    .optional(),
+};
+
+const manifest2 = z
+  .discriminatedUnion("kind", [
+    z.object({ ...common, kind: z.literal("app-kind"), appKind: appKindBlock }),
+  ])
+  .superRefine((extension, context) => {
+    const prefix = `${slugOf(extension.id).toUpperCase().replaceAll("-", "_")}_`;
+    for (const [key, setting] of Object.entries(extension.settings ?? {})) {
+      if ("env" in setting && !setting.env.startsWith(prefix)) {
+        context.addIssue({
+          code: "custom",
+          path: ["settings", key, "env"],
+          message: `A variable of the extension starts with ${prefix}`,
+        });
+      }
+    }
+    if (planCount(extension.settings ?? {}) > MAX_PLANS) {
+      context.addIssue({
+        code: "custom",
+        path: ["settings"],
+        message: `At most ${MAX_PLANS} combinations of booleans and choices: make the others variables`,
+      });
+    }
+  });
+
+/** The last segment of an id: the folder of the extension, and the id of the kind it brings. */
+export function slugOf(id: string) {
+  return id.slice(id.lastIndexOf("/") + 1);
+}
+
+/** The newest manifest this tool reads. */
+export const MANIFEST_VERSION = 2;
+
+/**
+ * An `extension.json`, of manifest 1 or 2, read as one shape: a manifest 1 becomes a manifest 2 of
+ * the same kind, its id kept short since its owner is not in it. One newer than the tool is
+ * refused rather than half read.
+ */
+export const extensionSchema = z.unknown().transform((manifest, context) => {
+  const version = (manifest as { manifest?: unknown } | null)?.manifest;
+  if (typeof version === "number" && version > MANIFEST_VERSION) {
+    context.addIssue({
+      code: "custom",
+      path: ["manifest"],
+      message: `Manifest ${version} needs a newer version of the tool, which reads up to ${MANIFEST_VERSION}`,
+    });
+    return z.NEVER;
+  }
+  // Read by the version it says, so that its issues are those of that version, not of a union.
+  const read =
+    version === undefined
+      ? manifest1
+          .transform(({ type, ...rest }) => ({ manifest: 2 as const, kind: type, ...rest }))
+          .safeParse(manifest)
+      : manifest2.safeParse(manifest);
+  if (!read.success) {
+    for (const issue of read.error.issues) {
+      context.addIssue({ code: "custom", path: issue.path, message: issue.message });
+    }
+    return z.NEVER;
+  }
+  return { ...read.data, slug: slugOf(read.data.id) };
+});
 export type Extension = z.infer<typeof extensionSchema>;
 
 /**
- * The kind an extension of type `app-kind` brings. It is never told by its dependencies: a folder
+ * The kind an extension of kind `app-kind` brings. It is never told by its dependencies: a folder
  * is of it only when its `package.json` names it (`"nocode": { "kind": "<id>" }`).
  */
 export function kindOfExtension(extension: Extension): AppKind {
   const { family, language, capabilities, run, toolchain, languageServer } = extension.appKind;
   return {
-    id: extension.id,
+    id: extension.slug,
     label: extension.name,
     family,
     language,

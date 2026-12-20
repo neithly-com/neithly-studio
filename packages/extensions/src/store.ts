@@ -68,9 +68,9 @@ export class ExtensionStore {
     this.cache = undefined;
   }
 
-  /** The extension of an id, if installed. */
-  find(id: string) {
-    return this.read().extensions.find((each) => each.extension.id === id);
+  /** The extension of a slug (the last segment of its id), if installed. */
+  find(slug: string) {
+    return this.read().extensions.find((each) => each.extension.slug === slug);
   }
 
   private load(): Installed {
@@ -105,8 +105,8 @@ export class ExtensionStore {
         problem(`${SOURCE_FILE}: ${issuesOf(from.error)}`);
         continue;
       }
-      if (kinds.some((kind) => kind.id === parsed.data.id)) {
-        problem(`a kind ${parsed.data.id} is known already`);
+      if (kinds.some((kind) => kind.id === parsed.data.slug)) {
+        problem(`a kind ${parsed.data.slug} is known already`);
         continue;
       }
       const kind = kindOfExtension(parsed.data);

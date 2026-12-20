@@ -77,7 +77,8 @@
     "done": "Copied"
   },
   "drawer": {
-    "resize": "Drag to resize, double-click to restore the original width"
+    "resize": "Drag to resize, double-click to restore the original width",
+    "resizeHeight": "Drag to resize, double-click to restore the original height"
   },
   "sortBy": "Sort by {{label}}",
   "stale": {
