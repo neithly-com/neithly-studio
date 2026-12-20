@@ -67,4 +67,17 @@ describe("the API of an account", () => {
     await createApi({ url: "http://t.test" }, fetchImpl).get("/x", { a: "1", b: undefined, c: 2 });
     expect(calls[0]!.url.search).toBe("?a=1&c=2");
   });
+
+  it("sends an action once, with its body and the key, and does not send it again on a 401", async () => {
+    const { calls, fetchImpl } = fake(() => json({ message: "Sign in first" }, { status: 401 }));
+    const api = createApi({ url: "http://t.test", key: "nck_abc" }, fetchImpl);
+    await expect(api.send("PUT", "/x/enabled", { enabled: true })).rejects.toThrow(
+      /NOCODE_API_KEY/,
+    );
+    expect(calls).toHaveLength(1);
+    const headers = new Headers(calls[0]!.init?.headers);
+    expect(headers.get("authorization")).toBe("Bearer nck_abc");
+    expect(headers.get("content-type")).toBe("application/json");
+    expect(calls[0]!.init?.body).toBe('{"enabled":true}');
+  });
 });

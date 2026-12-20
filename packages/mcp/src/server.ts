@@ -22,10 +22,11 @@ const environmentPath = (project: string, environment: string) =>
 
 /**
  * The tools of the server (ADR 0050): each one reads one route of the API and gives its answer
- * as JSON. They only read, which they say to the client (`readOnlyHint`); the account the server
- * signs in as sets what they may read.
+ * as JSON. The read tools say so to the client (`readOnlyHint`); the account the server signs in
+ * as sets what they may read. The write tools exist only with `writes` (NOCODE_ALLOW_WRITES), and
+ * the API still refuses them to a reader.
  */
-export function createServer(api: Api) {
+export function createServer(api: Api, { writes = false }: { writes?: boolean } = {}) {
   const server = new McpServer({ name: "nocode", version: "0.1.0" });
 
   function read(
@@ -46,6 +47,33 @@ export function createServer(api: Api) {
           const [path, query] = route(input as Input);
           const body = await api.get(path, query);
           return { content: [{ type: "text" as const, text: JSON.stringify(body, null, 2) }] };
+        } catch (error) {
+          if (!(error instanceof ApiError)) throw error;
+          return { isError: true, content: [{ type: "text" as const, text: error.message }] };
+        }
+      },
+    );
+  }
+
+  function act(
+    name: string,
+    description: string,
+    shape: z.ZodRawShape,
+    route: (input: Input) => [string, ("POST" | "PUT")?, unknown?],
+  ) {
+    if (!writes) return;
+    server.registerTool(
+      name,
+      {
+        description: `${description} Changes the environment: needs the role Developer or Admin.`,
+        inputSchema: shape,
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      },
+      async (input) => {
+        try {
+          const [path, method = "POST", body] = route(input as Input);
+          const answer = await api.send(method, path, body);
+          return { content: [{ type: "text" as const, text: JSON.stringify(answer, null, 2) }] };
         } catch (error) {
           if (!(error instanceof ApiError)) throw error;
           return { isError: true, content: [{ type: "text" as const, text: error.message }] };
@@ -127,6 +155,54 @@ export function createServer(api: Api) {
         query,
       ];
     },
+  );
+
+  const run = (input: Input, action: string) =>
+    `${environmentPath(at(input, "projectId"), at(input, "environmentId"))}/applications/${at(input, "applicationId")}/runs/${at(input, "runId")}/${action}`;
+  const runShape = {
+    projectId,
+    environmentId,
+    applicationId,
+    runId: id.describe("The id of the run, from list_runs"),
+  };
+  act(
+    "cancel_run",
+    "Cancels a run: nothing is undone, a run in flight finishes its step first.",
+    runShape,
+    (input) => [run(input, "cancel")],
+  );
+  act("pause_run", "Pauses a run: a run in flight finishes its step first.", runShape, (input) => [
+    run(input, "pause"),
+  ]);
+  act("resume_run", "Resumes a paused run.", runShape, (input) => [run(input, "resume")]);
+  act("retry_run", "Retries a failed run from the step that failed.", runShape, (input) => [
+    run(input, "retry"),
+  ]);
+  act(
+    "relaunch_run",
+    "Starts a new run with the same input as this one, and gives its id.",
+    runShape,
+    (input) => [run(input, "relaunch")],
+  );
+  act(
+    "set_workflow_enabled",
+    "Cuts a workflow (it takes no new run) or lets it go on again.",
+    {
+      projectId,
+      environmentId,
+      applicationId,
+      workflow: z
+        .string()
+        .min(1)
+        .max(200)
+        .describe("The slug of the workflow, from list_workflows"),
+      enabled: z.boolean(),
+    },
+    (input) => [
+      `${environmentPath(at(input, "projectId"), at(input, "environmentId"))}/applications/${at(input, "applicationId")}/workflows/${encodeURIComponent(at(input, "workflow"))}/enabled`,
+      "PUT",
+      { enabled: input.enabled },
+    ],
   );
 
   return server;

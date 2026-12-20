@@ -2,7 +2,7 @@
 
 The tool has an MCP server, `nocode-mcp`, that lets an AI assistant (Claude, the agent of your
 editor) read your projects: their applications, workflows, routes, runs and logs. It only reads,
-with the rights of the account you give it. It writes nothing.
+with the rights of the account you give it. By default it writes nothing.
 
 ## What the assistant can read
 
@@ -36,3 +36,21 @@ same menu when you stop using it: it stops working at once. The menu shows when 
 used.
 
 Keep the key out of files you commit.
+
+## Letting it act
+
+By default the assistant only reads. Set `NOCODE_ALLOW_WRITES=true` in the same environment to give
+it the tools that act on runs and workflows, the same actions as the buttons of a run:
+
+| Tool                   | What it does                                            |
+| ---------------------- | ------------------------------------------------------- |
+| `cancel_run`           | Cancels a run (a run in flight finishes its step first) |
+| `pause_run`            | Pauses a run                                            |
+| `resume_run`           | Resumes a paused run                                    |
+| `retry_run`            | Retries a failed run from the step that failed          |
+| `relaunch_run`         | Starts a new run with the same input                    |
+| `set_workflow_enabled` | Cuts a workflow (no new run) or lets it go on again     |
+
+The key must be of a Developer or an Admin account, and not read only: a Reader is refused by the tool, whatever the
+assistant asks. These actions change a running environment, so give them only to an assistant you
+trust with it.

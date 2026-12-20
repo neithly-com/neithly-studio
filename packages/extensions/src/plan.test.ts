@@ -23,7 +23,12 @@ const basicAuth: Plan = {
     { op: "provider", kind: "auth", name: "basic", file: "src/basic.provider.ts" },
     { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
     { op: "node", file: "src/create-user.node.ts", category: "auth" },
-    { op: "hook", at: "api.imports@1", import: "BasicAuthModule", from: "@ext/basic-auth/nestjs" },
+    {
+      op: "hook",
+      at: "api.imports@1",
+      import: "BasicAuthModule",
+      from: "@repo/basic-auth/src/module",
+    },
   ],
 };
 
@@ -46,7 +51,7 @@ describe("the plan of an extension", () => {
       withOperation({ op: "files", paths: ["/etc/passwd"] }),
       withOperation({ op: "files", paths: ["src\\..\\x.ts"] }),
       withOperation({ op: "files", paths: ["./src/x.ts"] }),
-      withOperation({ op: "hook", at: "anywhere", import: "X", from: "@ext/basic-auth" }),
+      withOperation({ op: "hook", at: "anywhere", import: "X", from: "@repo/basic-auth" }),
       withOperation({ op: "hook", at: "api.imports@1", import: "X", from: "lodash" }),
     ]) {
       expect(planSchema.safeParse(plan).success).toBe(false);
@@ -73,10 +78,10 @@ describe("the plan of an extension", () => {
 
   it("says a hook into another extension's package, and a route or table there twice", () => {
     const other = planSchema.parse(
-      withOperation({ op: "hook", at: "api.imports@1", import: "X", from: "@ext/stripe" }),
+      withOperation({ op: "hook", at: "api.imports@1", import: "X", from: "@repo/stripe" }),
     );
     expect(problemsOfPlan(other, "basic-auth")).toEqual([
-      "operations.8.from: a hook imports from the package of the extension, @ext/basic-auth",
+      "operations.8.from: a hook imports from the package of the extension, @repo/basic-auth",
     ]);
     const twice = planSchema.parse(
       withOperation({

@@ -15,24 +15,26 @@ const addressOf = (input: Parameters<typeof fetch>[0]) =>
 
 interface Call {
   method: string;
+  body: string | null;
   url: URL;
   authorization: string | null;
 }
 
 /** The server and a client wired together, over a fake API that records what it is asked. */
-async function connect(answer: (url: URL) => Response) {
+async function connect(answer: (url: URL) => Response, options: { writes?: boolean } = {}) {
   const calls: Call[] = [];
   const fetchImpl: typeof fetch = async (input, init) => {
     const url = new URL(addressOf(input));
     calls.push({
       method: init?.method ?? "GET",
+      body: typeof init?.body === "string" ? init.body : null,
       url,
       authorization: new Headers(init?.headers).get("authorization"),
     });
     return answer(url);
   };
   const api = createApi({ url: "http://tool.test/", key: "nck_token" }, fetchImpl);
-  const server = createServer(api);
+  const server = createServer(api, options);
   const client = new Client({ name: "test", version: "0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -126,5 +128,68 @@ describe("the tools", () => {
     });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toBe("The tool answered 404: No such project");
+  });
+});
+
+describe("the tools that act", () => {
+  const base = { projectId: PROJECT, environmentId: ENV, applicationId: APP };
+  const WRITES = [
+    "cancel_run",
+    "pause_run",
+    "relaunch_run",
+    "resume_run",
+    "retry_run",
+    "set_workflow_enabled",
+  ];
+
+  it("are not offered unless the owner allows writes", async () => {
+    const { client } = await connect(() => json({}));
+    const { tools } = await client.listTools();
+    expect(tools.some((tool) => WRITES.includes(tool.name))).toBe(false);
+  });
+
+  it("are offered with writes allowed, none of them marked read only", async () => {
+    const { client } = await connect(() => json({}), { writes: true });
+    const { tools } = await client.listTools();
+    const acting = tools.filter((tool) => WRITES.includes(tool.name));
+    expect(acting.map((tool) => tool.name).toSorted()).toEqual(WRITES);
+    expect(acting.every((tool) => tool.annotations?.readOnlyHint === false)).toBe(true);
+    expect(acting.every((tool) => tool.description?.includes("Developer or Admin"))).toBe(true);
+  });
+
+  it("send one POST per action, to the route of the run, once", async () => {
+    const { client, calls } = await connect(() => json({ ok: true }), { writes: true });
+    await client.callTool({ name: "retry_run", arguments: { ...base, runId: RUN } });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: "POST", body: null });
+    expect(calls[0]!.url.pathname).toBe(
+      `/projects/${PROJECT}/environments/${ENV}/applications/${APP}/runs/${RUN}/retry`,
+    );
+  });
+
+  it("cut a workflow with a PUT whose body says whether it is enabled", async () => {
+    const { client, calls } = await connect(() => json({ slug: "ship", enabled: false }), {
+      writes: true,
+    });
+    await client.callTool({
+      name: "set_workflow_enabled",
+      arguments: { ...base, workflow: "ship order", enabled: false },
+    });
+    expect(calls[0]).toMatchObject({ method: "PUT", body: '{"enabled":false}' });
+    expect(calls[0]!.url.pathname).toBe(
+      `/projects/${PROJECT}/environments/${ENV}/applications/${APP}/workflows/ship%20order/enabled`,
+    );
+  });
+
+  it("say what the tool refused, as a reader is refused", async () => {
+    const { client } = await connect(() => json({ message: "A reader may only read" }, 403), {
+      writes: true,
+    });
+    const result = await client.callTool({
+      name: "cancel_run",
+      arguments: { ...base, runId: RUN },
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toBe("The tool answered 403: A reader may only read");
   });
 });

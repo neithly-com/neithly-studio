@@ -141,6 +141,7 @@ export function ExtensionsView({
       {opened !== undefined && extensions.data !== undefined && (
         <ExtensionPanel
           extension={extensions.data.extensions.find((each) => each.id === opened)}
+          project={project}
           onClose={() => onFilters({ extension: undefined })}
         />
       )}
