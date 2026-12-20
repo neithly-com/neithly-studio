@@ -175,6 +175,10 @@ function argumentsFit(
   return true;
 }
 
+/** What a calculation over a column can be: Drizzle's `sum`, `avg`, `min` and `max`. */
+export const AGGREGATES = ["sum", "avg", "min", "max"] as const;
+export type Aggregate = (typeof AGGREGATES)[number];
+
 /** `count(…)` or `sum(…)` of Drizzle, as the file imports it. */
 function drizzleCall(
   node: SyntaxNode | undefined,
@@ -201,7 +205,7 @@ function aggregateOf(
   table: SyntaxNode | undefined,
   source: Source,
   imports: Record<string, string>,
-): { operation: "count" } | { operation: "sum"; column: string } | undefined {
+): { operation: "count" } | { operation: "sum"; column: string; function: Aggregate } | undefined {
   const [object, ...more] = select ? argumentsOf(select) : [];
   const [property, ...others] =
     object?.name === "ObjectExpression" ? object.getChildren("Property") : [];
@@ -214,6 +218,8 @@ function aggregateOf(
   }
   const callee = value.name === "CallExpression" ? calleeOf(value) : undefined;
   const summed = callee?.name === "MemberExpression" ? callee.firstChild : null;
+  const named = summed?.name === "CallExpression" ? calleeOf(summed) : undefined;
+  const asked = named?.name === "VariableName" ? source.of(named) : "";
   const [number, ...rest] = argumentsOf(value);
   if (
     callee?.lastChild?.name !== "PropertyName" ||
@@ -222,14 +228,15 @@ function aggregateOf(
     source.of(number) !== "Number" ||
     rest.length > 0 ||
     !summed ||
-    !drizzleCall(summed, "sum", source, imports)
+    !AGGREGATES.includes(asked as Aggregate) ||
+    !drizzleCall(summed, asked, source, imports)
   ) {
     return undefined;
   }
   const [column, ...beyond] = argumentsOf(summed);
   const path = source.path(column);
   return path?.length === 2 && path[0] === source.of(table) && beyond.length === 0
-    ? { operation: "sum", column: path[1] as string }
+    ? { operation: "sum", column: path[1] as string, function: asked as Aggregate }
     : undefined;
 }
 
@@ -605,7 +612,12 @@ export function dbOperationOf(
             : "all",
         }
       : {}),
-    ...(aggregate?.operation === "sum" ? { summed: aggregate.column } : {}),
+    ...(aggregate?.operation === "sum"
+      ? {
+          summed: aggregate.column,
+          ...(aggregate.function === "sum" ? {} : { aggregate: aggregate.function }),
+        }
+      : {}),
     ...(isCount(count) ? { limit: count } : {}),
     ...(isCount(skipped) ? { offset: skipped } : {}),
     ...(order
