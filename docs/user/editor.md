@@ -16,7 +16,7 @@ nothing is lost.
 
 The explorer shows the project by its elements (workflows, functions, events, tables) or by its
 files. Right-click a folder to create something in it or to delete it, a file to rename, move or
-delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. A folder that holds nothing but an empty `.gitkeep` loses it at the commit that adds a file to it, and gets one back when the commit deletes its last file, so that git keeps the folder. **Collapse all**, at the head of the explorer, folds every folder, and the **+** next to it creates a workflow, a function, an event or a table. Search looks through the whole branch. The system files, the configuration of the tools
+delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. A folder that holds nothing but an empty `.gitkeep` loses it at the commit that adds a file to it, and gets one back when the commit deletes its last file, so that git keeps the folder. **Collapse all**, at the head of the explorer, folds every folder, and the **+** next to it creates a workflow, a function, an event or a table. Search looks through the whole branch, and shows each line it finds in the colours of its file. The system files, the configuration of the tools
 and the packages that run the engine, are greyed: the **Secondary files** setting hides them or shows them
 as the others. The settings page also says the view each kind of file opens in (workflows, events,
 tables, CSV and Markdown files), until you choose another one in the editor.
@@ -55,7 +55,7 @@ Code view. Nothing is lost by switching views.
 
 The condition of an If has two sides, **As code** and **Form**: the form lists comparisons joined by _and_ or _or_, and is offered when the condition is made of such comparisons. Each group has its own _and_/_or_ switch; **Add a group** nests one in another (three levels at most, each with a border of its own colour), and the grip beside a condition or a group drags it to another place, in its group or in another.
 
-A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A block of code, and a step written as code, show their code in colour there, with an **Open in the editor** button that goes to it in the Code view. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
+A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A block of code, and a step written as code, show their code in colour there, with an **Open in the editor** button that goes to it in the Code view. The groups of parameters there (the fields kept, the inputs, the filter) fold when you click their title, and stay folded for the next node, in this browser. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
 menu key on it, to **Open** it, **Rename** it, **See in the code** where it is written, or
 **Delete** it. Renaming and deleting open its drawer on its name or on the question that asks you to
 confirm the deletion.
@@ -100,6 +100,8 @@ renamed with the tool, in its form or in the Code view: the tool keeps its value
 **Uniqueness and indexes** lists what covers several columns: _Unique over nom, ville_ forbids two rows with the same pair, an index makes searches on its columns faster. Add one by ticking its columns; remove one with its trash can. They are written as the third argument of the table in the code.
 
 **A constraint over the row** compares columns of the same row, like a maximum that must stay above a minimum. Type its name and an expression over `value` (`value.maximum >= value.minimum * 2`), with numbers, text, `+ - * / %`, comparisons, `&&`, `||` and `!`; the field proposes the columns after `value.`. It is written as a named `check` of the table, and listed under _Rules written in the code_, where its trash can takes it off.
+
+In the constraints of a text field, **Format** offers the usual formats (email, URL, UUID, date, IP…) and **Custom**: only Custom shows the **Pattern** field, a regular expression. A format and a pattern do not go together, so picking one removes the other.
 A table, and each column (with its book button), has a display name and documentation. They are kept in the code as comment lines above it (`// @name Invoices` for the name), so the Code view and the form agree.
 A new column can be a list of values of its type: tick **A list of values**. A list has no default value, and a relation cannot be a list.
 

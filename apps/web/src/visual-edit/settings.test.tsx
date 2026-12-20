@@ -259,6 +259,10 @@ ${shape}
     await expect.poll(() => formats.at(-1), SOON).toContain("note: z.string().max(80).optional(),");
     await note.getByRole("combobox", { name: "Format" }).selectOptions("Email");
     await expect.poll(() => formats.at(-1), SOON).toContain("note: z.email().max(80).optional(),");
+    // The pattern belongs to the custom format (#534): a standard one shows none.
+    expect(note.getByRole("textbox", { name: "Motif" }).elements()).toHaveLength(0);
+    await note.getByRole("combobox", { name: "Format" }).selectOptions("Personnalisé");
+    await expect.poll(() => formats.at(-1), SOON).toContain("note: z.string().max(80).optional(),");
     // Typed without its slashes, the pattern gets them.
     const pattern = note.getByRole("textbox", { name: "Motif" });
     // The write of the format is still on its way: the field is read only until it lands.
@@ -268,7 +272,7 @@ ${shape}
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("note: z.email().max(80).regex(/^[a-z.@]+$/).optional(),");
+      .toContain("note: z.string().max(80).regex(/^[a-z.@]+$/).optional(),");
     await expect
       .element(fields.getByRole("row", { name: /^note/ }).getByText("motif"), SOON)
       .toBeVisible();

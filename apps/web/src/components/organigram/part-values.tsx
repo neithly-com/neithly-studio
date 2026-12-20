@@ -39,6 +39,7 @@ import {
   useFieldsOf,
 } from "#src/components/organigram/expression-completion";
 import { ExpressionField } from "#src/components/organigram/expression-field";
+import { GroupBody, GroupHeading, useGroupOpen } from "#src/components/organigram/group-heading";
 import { DB_CONNECTIVES, DB_SYMBOLS, tableOfStep } from "#src/components/organigram/outline-words";
 import {
   ChoiceSelect,
@@ -1353,135 +1354,135 @@ export function FieldsEditor({
     focusTo.current = { to: "add" };
   };
   const waiting = addBusy || added !== undefined || removing !== undefined;
+  const [open, toggle] = useGroupOpen("fields");
   return (
     <section ref={section} aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <h3 id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
-          {label}
-        </h3>
-        {action}
-      </div>
-      {hint !== undefined && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}
-      {fields && "code" in fields ? (
-        <InCode code={fields.code} then={t("inCode.it")} />
-      ) : (
-        <>
-          {list.map((field, index) => (
-            <div
-              key={field.name}
-              data-field={field.name}
-              className="flex items-start gap-1 rounded-md border p-2"
-            >
-              <div className="min-w-0 flex-1">
+      <GroupHeading id={id} open={open} onToggle={toggle} action={action}>
+        {label}
+      </GroupHeading>
+      <GroupBody id={id} open={open}>
+        {hint !== undefined && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}
+        {fields && "code" in fields ? (
+          <InCode code={fields.code} then={t("inCode.it")} />
+        ) : (
+          <>
+            {list.map((field, index) => (
+              <div
+                key={field.name}
+                data-field={field.name}
+                className="flex items-start gap-1 rounded-md border p-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <ValueEditor
+                    label={field.name}
+                    value={field.value}
+                    expected={fieldOf?.(field.name)}
+                    names={names}
+                    inputFields={inputFields}
+                    disabled={disabled || removing === field.name}
+                    complete={completeFor?.(field.name)}
+                    onShowCode={showFor?.(field.name)}
+                    onCommit={(value) => onSet(field.name, value)}
+                  />
+                </div>
+                {!readOnly && (
+                  <IconButton
+                    label={words.takeOff(field.name)}
+                    data-take-off=""
+                    disabled={waiting || disabled}
+                    onClick={() =>
+                      void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
+                    }
+                  >
+                    <Trash2 aria-hidden className="text-destructive" />
+                  </IconButton>
+                )}
+              </div>
+            ))}
+            {adding !== undefined ? (
+              <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
+                <NamesField
+                  inputRef={nameInput}
+                  groups={suggest(free)}
+                  openOnClick
+                  value={adding}
+                  aria-label={words.name}
+                  placeholder={words.name}
+                  className="font-mono"
+                  readOnly={addBusy || added !== undefined}
+                  onChange={(name) => setAdding(name)}
+                  onKeyDown={(event, state) => {
+                    if (event.key === "Enter" && !state.highlighted) event.preventDefault();
+                    if (event.key === "Escape" && !waiting) {
+                      // Échap gives up the field, and leaves the drawer open.
+                      event.preventDefault();
+                      event.stopPropagation();
+                      cancel();
+                    }
+                  }}
+                />
                 <ValueEditor
-                  label={field.name}
-                  value={field.value}
-                  expected={fieldOf?.(field.name)}
+                  // Its control follows the field named: it opens again on that of a boolean, a list
+                  // of values or a date once the name is one, whatever was typed for another.
+                  key={startOf(fieldOf?.(adding.trim())) ?? ""}
+                  label={adding.trim() || t("value.label")}
+                  value={undefined}
+                  expected={fieldOf?.(adding.trim())}
                   names={names}
                   inputFields={inputFields}
-                  disabled={disabled || removing === field.name}
-                  complete={completeFor?.(field.name)}
-                  onShowCode={showFor?.(field.name)}
-                  onCommit={(value) => onSet(field.name, value)}
-                />
-              </div>
-              {!readOnly && (
-                <IconButton
-                  label={words.takeOff(field.name)}
-                  data-take-off=""
-                  disabled={waiting || disabled}
-                  onClick={() =>
-                    void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
-                  }
-                >
-                  <Trash2 aria-hidden className="text-destructive" />
-                </IconButton>
-              )}
-            </div>
-          ))}
-          {adding !== undefined ? (
-            <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
-              <NamesField
-                inputRef={nameInput}
-                groups={suggest(free)}
-                openOnClick
-                value={adding}
-                aria-label={words.name}
-                placeholder={words.name}
-                className="font-mono"
-                readOnly={addBusy || added !== undefined}
-                onChange={(name) => setAdding(name)}
-                onKeyDown={(event, state) => {
-                  if (event.key === "Enter" && !state.highlighted) event.preventDefault();
-                  if (event.key === "Escape" && !waiting) {
-                    // Échap gives up the field, and leaves the drawer open.
-                    event.preventDefault();
-                    event.stopPropagation();
-                    cancel();
-                  }
-                }}
-              />
-              <ValueEditor
-                // Its control follows the field named: it opens again on that of a boolean, a list
-                // of values or a date once the name is one, whatever was typed for another.
-                key={startOf(fieldOf?.(adding.trim())) ?? ""}
-                label={adding.trim() || t("value.label")}
-                value={undefined}
-                expected={fieldOf?.(adding.trim())}
-                names={names}
-                inputFields={inputFields}
-                disabled={disabled || added !== undefined}
-                complete={completeFor?.(adding.trim())}
-                onCommit={async (value) => {
-                  const name = adding.trim();
-                  if (name === "") return words.unnamed;
-                  if (list.some((field) => same(field.name, name))) return words.exists;
-                  const refused = refuse?.(name);
-                  if (refused !== undefined) return refused;
-                  setAddBusy(true);
-                  try {
-                    const why = await onSet(name, value);
-                    if (why === undefined) {
-                      setAdded(name);
-                      focusTo.current = { to: "field", name };
+                  disabled={disabled || added !== undefined}
+                  complete={completeFor?.(adding.trim())}
+                  onCommit={async (value) => {
+                    const name = adding.trim();
+                    if (name === "") return words.unnamed;
+                    if (list.some((field) => same(field.name, name))) return words.exists;
+                    const refused = refuse?.(name);
+                    if (refused !== undefined) return refused;
+                    setAddBusy(true);
+                    try {
+                      const why = await onSet(name, value);
+                      if (why === undefined) {
+                        setAdded(name);
+                        focusTo.current = { to: "field", name };
+                      }
+                      return why;
+                    } finally {
+                      setAddBusy(false);
                     }
-                    return why;
-                  } finally {
-                    setAddBusy(false);
-                  }
-                }}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="self-start"
-                disabled={addBusy || added !== undefined}
-                onClick={cancel}
-              >
-                {t("common:actions.cancel")}
-              </Button>
-            </div>
-          ) : (
-            !readOnly && (
-              <Button
-                ref={addButton}
-                variant="ghost"
-                size="sm"
-                className="self-start"
-                disabled={removing !== undefined || disabled}
-                onClick={() => {
-                  setAdding(startEmpty ? "" : (free[0] ?? ""));
-                  setError(undefined);
-                  focusTo.current = { to: "name" };
-                }}
-              >
-                <Plus aria-hidden /> {words.add}
-              </Button>
-            )
-          )}
-        </>
-      )}
-      <FieldError className="text-xs">{error}</FieldError>
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="self-start"
+                  disabled={addBusy || added !== undefined}
+                  onClick={cancel}
+                >
+                  {t("common:actions.cancel")}
+                </Button>
+              </div>
+            ) : (
+              !readOnly && (
+                <Button
+                  ref={addButton}
+                  variant="ghost"
+                  size="sm"
+                  className="self-start"
+                  disabled={removing !== undefined || disabled}
+                  onClick={() => {
+                    setAdding(startEmpty ? "" : (free[0] ?? ""));
+                    setError(undefined);
+                    focusTo.current = { to: "name" };
+                  }}
+                >
+                  <Plus aria-hidden /> {words.add}
+                </Button>
+              )
+            )}
+          </>
+        )}
+        <FieldError className="text-xs">{error}</FieldError>
+      </GroupBody>
     </section>
   );
 }
@@ -1922,40 +1923,43 @@ function CallInputs({
 }) {
   const { t } = useTranslation("parts");
   const id = useId();
+  const [open, toggle] = useGroupOpen("inputs");
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <h3 id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
+      <GroupHeading id={id} open={open} onToggle={toggle}>
         {t("inputs.title")}
-      </h3>
-      {"code" in inputs ? (
-        <InCode code={inputs.code} then={t("inCode.them")} />
-      ) : (
-        <>
-          {ofFunction && inputs.values.every((input) => input.name === undefined) && (
-            <p className="-mt-1 text-xs text-muted-foreground">{t("inputs.byPlace")}</p>
-          )}
-          {inputs.values.map((input, index) => (
-            <div key={index} data-input={index} className="rounded-md border p-2">
-              {/*
-               * Its control follows the type of its parameter (P15), which can come after its
-               * value: a function's, once the index of the project is read.
-               */}
-              <ValueEditor
-                key={input.type ?? ""}
-                label={inputLabel(input, index)}
-                value={input.value}
-                expected={parameterValueType(input.type)}
-                names={names}
-                inputFields={inputFields}
-                hint={inputHint(input)}
-                disabled={disabled}
-                {...placed(places, (value) => ({ kind: "argument", ...part, index, value }))}
-                onCommit={(value) => onEdit({ kind: "argument", ...part, index, value })}
-              />
-            </div>
-          ))}
-        </>
-      )}
+      </GroupHeading>
+      <GroupBody id={id} open={open}>
+        {"code" in inputs ? (
+          <InCode code={inputs.code} then={t("inCode.them")} />
+        ) : (
+          <>
+            {ofFunction && inputs.values.every((input) => input.name === undefined) && (
+              <p className="-mt-1 text-xs text-muted-foreground">{t("inputs.byPlace")}</p>
+            )}
+            {inputs.values.map((input, index) => (
+              <div key={index} data-input={index} className="rounded-md border p-2">
+                {/*
+                 * Its control follows the type of its parameter (P15), which can come after its
+                 * value: a function's, once the index of the project is read.
+                 */}
+                <ValueEditor
+                  key={input.type ?? ""}
+                  label={inputLabel(input, index)}
+                  value={input.value}
+                  expected={parameterValueType(input.type)}
+                  names={names}
+                  inputFields={inputFields}
+                  hint={inputHint(input)}
+                  disabled={disabled}
+                  {...placed(places, (value) => ({ kind: "argument", ...part, index, value }))}
+                  onCommit={(value) => onEdit({ kind: "argument", ...part, index, value })}
+                />
+              </div>
+            ))}
+          </>
+        )}
+      </GroupBody>
     </section>
   );
 }
@@ -2450,119 +2454,122 @@ function WhereEditor({
   };
   // One condition on its way at a time: the buttons to add come back once it is written.
   const canAdd = !readOnly && adding === undefined;
+  const [open, toggle] = useGroupOpen("filter");
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <h3 id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
+      <GroupHeading id={id} open={open} onToggle={toggle}>
         {t("filter.title")}
-      </h3>
-      <p className="-mt-1 text-xs text-muted-foreground">
-        {writes
-          ? t(operation === "delete" ? "filter.deletes" : "filter.updates")
-          : operation === "list"
-            ? t("filter.list")
-            : operation === "count"
-              ? t("filter.count")
-              : operation === "sum"
-                ? t("filter.sum")
-                : t("filter.read")}
-        {items.length > 1 && ` ${t("filter.levels")}`}
-      </p>
-      {/* An update added from the menu starts so: it changes no row before a column is given. */}
-      {writes && items.length === 0 && "conditions" in where && (
-        <p className="flex items-start gap-1.5 text-xs text-status-waiting">
-          <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-          {operation === "delete" ? t("filter.deletesAll") : t("filter.updatesAll")}
+      </GroupHeading>
+      <GroupBody id={id} open={open}>
+        <p className="-mt-1 text-xs text-muted-foreground">
+          {writes
+            ? t(operation === "delete" ? "filter.deletes" : "filter.updates")
+            : operation === "list"
+              ? t("filter.list")
+              : operation === "count"
+                ? t("filter.count")
+                : operation === "sum"
+                  ? t("filter.sum")
+                  : t("filter.read")}
+          {items.length > 1 && ` ${t("filter.levels")}`}
         </p>
-      )}
-      {holdsNoRow && first && !("connective" in first) && (
-        <p className="text-xs text-muted-foreground">
-          {t("filter.holdsNoRow", { column: first.column })}
-        </p>
-      )}
-      {"code" in where ? (
-        <InCode code={where.code} then={t("inCode.them")} />
-      ) : (
-        <>
-          {items.map((item, at) => (
-            <Fragment key={at}>
-              {at > 0 && joiner(t("filter.link", { first: at, second: at + 1 }), connective)}
-              {"connective" in item ? (
-                <div
-                  role="group"
-                  aria-label={t("filter.group", { number: groupNumbers[at] })}
-                  className="flex flex-col gap-2 rounded-md border border-l-4 border-l-primary/40 p-2"
-                >
-                  <span aria-hidden className="text-xs font-medium text-muted-foreground">
-                    {t("filter.group", { number: groupNumbers[at] })}
-                  </span>
-                  {item.conditions.map((condition, index) => (
-                    <Fragment key={index}>
-                      {index > 0 &&
-                        joiner(
-                          t("filter.linkInGroup", {
-                            first: index,
-                            second: index + 1,
-                            group: groupNumbers[at],
-                          }),
-                          item.connective,
-                          at,
-                        )}
-                      {conditionRow(
-                        condition,
-                        index,
-                        at,
-                        !(lastOne && item.conditions.length === 1),
-                      )}
-                    </Fragment>
-                  ))}
-                  {adding?.into === at
-                    ? addForm(adding)
-                    : canAdd && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="self-start"
-                          disabled={disabled || busy}
-                          onClick={() => start(at)}
-                        >
-                          <Plus aria-hidden /> {t("filter.addToGroup")}
-                        </Button>
-                      )}
-                </div>
-              ) : (
-                conditionRow(item, at, undefined, !lastOne)
-              )}
-            </Fragment>
-          ))}
-          {adding && (adding.into === undefined || adding.into === "new")
-            ? addForm(adding)
-            : canAdd && (
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    ref={addButton}
-                    variant="ghost"
-                    size="sm"
-                    disabled={disabled || busy}
-                    onClick={() => start()}
+        {/* An update added from the menu starts so: it changes no row before a column is given. */}
+        {writes && items.length === 0 && "conditions" in where && (
+          <p className="flex items-start gap-1.5 text-xs text-status-waiting">
+            <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+            {operation === "delete" ? t("filter.deletesAll") : t("filter.updatesAll")}
+          </p>
+        )}
+        {holdsNoRow && first && !("connective" in first) && (
+          <p className="text-xs text-muted-foreground">
+            {t("filter.holdsNoRow", { column: first.column })}
+          </p>
+        )}
+        {"code" in where ? (
+          <InCode code={where.code} then={t("inCode.them")} />
+        ) : (
+          <>
+            {items.map((item, at) => (
+              <Fragment key={at}>
+                {at > 0 && joiner(t("filter.link", { first: at, second: at + 1 }), connective)}
+                {"connective" in item ? (
+                  <div
+                    role="group"
+                    aria-label={t("filter.group", { number: groupNumbers[at] })}
+                    className="flex flex-col gap-2 rounded-md border border-l-4 border-l-primary/40 p-2"
                   >
-                    <Plus aria-hidden /> {t("filter.add")}
-                  </Button>
-                  {items.length > 0 && (
+                    <span aria-hidden className="text-xs font-medium text-muted-foreground">
+                      {t("filter.group", { number: groupNumbers[at] })}
+                    </span>
+                    {item.conditions.map((condition, index) => (
+                      <Fragment key={index}>
+                        {index > 0 &&
+                          joiner(
+                            t("filter.linkInGroup", {
+                              first: index,
+                              second: index + 1,
+                              group: groupNumbers[at],
+                            }),
+                            item.connective,
+                            at,
+                          )}
+                        {conditionRow(
+                          condition,
+                          index,
+                          at,
+                          !(lastOne && item.conditions.length === 1),
+                        )}
+                      </Fragment>
+                    ))}
+                    {adding?.into === at
+                      ? addForm(adding)
+                      : canAdd && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="self-start"
+                            disabled={disabled || busy}
+                            onClick={() => start(at)}
+                          >
+                            <Plus aria-hidden /> {t("filter.addToGroup")}
+                          </Button>
+                        )}
+                  </div>
+                ) : (
+                  conditionRow(item, at, undefined, !lastOne)
+                )}
+              </Fragment>
+            ))}
+            {adding && (adding.into === undefined || adding.into === "new")
+              ? addForm(adding)
+              : canAdd && (
+                  <div className="flex flex-wrap gap-1">
                     <Button
+                      ref={addButton}
                       variant="ghost"
                       size="sm"
-                      title={t("filter.groupHint", { word: DB_CONNECTIVES[OTHER[connective]] })}
                       disabled={disabled || busy}
-                      onClick={() => start("new")}
+                      onClick={() => start()}
                     >
-                      <Plus aria-hidden /> {t("filter.addGroup")}
+                      <Plus aria-hidden /> {t("filter.add")}
                     </Button>
-                  )}
-                </div>
-              )}
-        </>
-      )}
-      <FieldError className="text-xs">{error}</FieldError>
+                    {items.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title={t("filter.groupHint", { word: DB_CONNECTIVES[OTHER[connective]] })}
+                        disabled={disabled || busy}
+                        onClick={() => start("new")}
+                      >
+                        <Plus aria-hidden /> {t("filter.addGroup")}
+                      </Button>
+                    )}
+                  </div>
+                )}
+          </>
+        )}
+        <FieldError className="text-xs">{error}</FieldError>
+      </GroupBody>
     </section>
   );
 }
@@ -2688,6 +2695,7 @@ function KeptFields({
 }) {
   const { t } = useTranslation("parts");
   const id = useId();
+  const [groupOpen, toggleGroup] = useGroupOpen("kept");
   const [error, setError] = useState<string>();
   // « Aucun »: nothing checked, nothing written yet.
   const [none, setNone] = useState(false);
@@ -2750,82 +2758,88 @@ function KeptFields({
   return (
     <div
       role="group"
-      aria-labelledby={`${id}-label`}
+      aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-shape`}
       className="flex flex-col gap-1.5"
     >
-      <div className="flex items-center gap-2">
-        <span id={`${id}-label`} className="text-xs font-medium text-muted-foreground">
-          {writes ? t("kept.returned") : t("kept.kept")}
-        </span>
-        {!readOnly && shown.length > 0 && (
-          <span className="ml-auto flex items-center gap-1">
-            <Button
-              variant="link"
-              size="xs"
-              disabled={locked || (kept === undefined && !none)}
-              onClick={() => void write(columns)}
-            >
-              {t("kept.all")}
-            </Button>
-            <Button
-              variant="link"
-              size="xs"
-              disabled={locked || none}
-              onClick={() => setNone(true)}
-            >
-              {t("kept.none")}
-            </Button>
-          </span>
-        )}
-      </div>
-      {shown.length > 0 ? (
-        // Drawn as the object the step gives back: its braces around the columns kept (#519).
-        <div className="flex flex-col rounded-md border bg-muted/30 px-2 py-1 font-mono text-sm">
-          <span aria-hidden className="text-muted-foreground">
-            {"{"}
-          </span>
-          <ul className="flex flex-col border-l pl-3">
-            {shown.map((column) => (
-              <li key={column}>
-                <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
-                  <Checkbox
-                    checked={checked.has(column)}
-                    disabled={locked}
-                    onChange={(event) => toggle(column, event.target.checked)}
-                  />
-                  {column}
-                  {types[column] && (
-                    <span className="text-xs text-muted-foreground">{types[column]}</span>
-                  )}
-                </label>
-              </li>
-            ))}
-          </ul>
-          <span aria-hidden className="text-muted-foreground">
-            {"}"}
-          </span>
-        </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t("kept.unknown")}</p>
-      )}
-      <p id={`${id}-shape`} className="text-xs text-muted-foreground">
-        {shape.length > 0 ? (
-          <>
-            <Trans
-              t={t}
-              i18nKey={many ? "kept.eachRow" : "kept.oneRow"}
-              values={{ shape: `{ ${shape.join(", ")} }` }}
-              components={{ code: <code className="font-mono text-foreground" /> }}
-            />
-          </>
-        ) : writes ? (
-          t("kept.noneReturned")
+      <GroupHeading
+        id={id}
+        open={groupOpen}
+        onToggle={toggleGroup}
+        action={
+          !readOnly && shown.length > 0 ? (
+            <span className="ml-auto flex items-center gap-1">
+              <Button
+                variant="link"
+                size="xs"
+                disabled={locked || (kept === undefined && !none)}
+                onClick={() => void write(columns)}
+              >
+                {t("kept.all")}
+              </Button>
+              <Button
+                variant="link"
+                size="xs"
+                disabled={locked || none}
+                onClick={() => setNone(true)}
+              >
+                {t("kept.none")}
+              </Button>
+            </span>
+          ) : undefined
+        }
+      >
+        {writes ? t("kept.returned") : t("kept.kept")}
+      </GroupHeading>
+      <GroupBody id={id} open={groupOpen}>
+        {shown.length > 0 ? (
+          // Drawn as the object the step gives back: its braces around the columns kept (#519).
+          <div className="flex flex-col rounded-md border bg-muted/30 px-2 py-1 font-mono text-sm">
+            <span aria-hidden className="text-muted-foreground">
+              {"{"}
+            </span>
+            <ul className="flex flex-col border-l pl-3">
+              {shown.map((column) => (
+                <li key={column}>
+                  <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
+                    <Checkbox
+                      checked={checked.has(column)}
+                      disabled={locked}
+                      onChange={(event) => toggle(column, event.target.checked)}
+                    />
+                    {column}
+                    {types[column] && (
+                      <span className="text-xs text-muted-foreground">{types[column]}</span>
+                    )}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <span aria-hidden className="text-muted-foreground">
+              {"}"}
+            </span>
+          </div>
         ) : (
-          t("kept.noneKept")
+          <p className="text-xs text-muted-foreground">{t("kept.unknown")}</p>
         )}
-      </p>
-      {error && <FieldError>{error}</FieldError>}
+        <p id={`${id}-shape`} className="text-xs text-muted-foreground">
+          {shape.length > 0 ? (
+            <>
+              <Trans
+                t={t}
+                i18nKey={many ? "kept.eachRow" : "kept.oneRow"}
+                values={{ shape: `{ ${shape.join(", ")} }` }}
+                components={{ code: <code className="font-mono text-foreground" /> }}
+              />
+            </>
+          ) : writes ? (
+            t("kept.noneReturned")
+          ) : (
+            t("kept.noneKept")
+          )}
+        </p>
+        {error && <FieldError>{error}</FieldError>}
+      </GroupBody>
     </div>
   );
 }
