@@ -1289,6 +1289,7 @@ describe("the checks of a branch", () => {
       // The pnpm that runs these tests: an executable of its own, on Windows too.
       PNPM: process.env.npm_execpath ?? "pnpm",
       CHECK_ARGS: "run check",
+      TEST_ARGS: "run test",
     });
   });
 
@@ -1317,6 +1318,52 @@ describe("the checks of a branch", () => {
     expect(existsSync(join(work, "check.mjs"))).toBe(true);
     expect(existsSync(join(work, "node_modules"))).toBe(true);
   }, 120_000);
+
+  it("runs the tests of a branch as a job of its own, and keeps what they wrote", async () => {
+    const files = {
+      ...PROJECT,
+      "package.json": JSON.stringify({
+        name: "essai",
+        private: true,
+        scripts: { check: "node check.mjs", test: "node test.mjs" },
+      }),
+      "test.mjs": 'console.log("2 tests passés");\n',
+    };
+    const { id, head } = await project(files);
+    const { body: started } = await call("post", `/v1/projects/${id}/jobs`)
+      .send({ kind: "tests", branch: "main" })
+      .expect(202);
+    expect(started).toMatchObject({ kind: "tests", branch: "main" });
+
+    const job = await ended(id, started.id);
+    expect(job).toMatchObject({ status: "passed", commit: head });
+    expect(job.steps.map((step: { name: string }) => step.name)).toEqual([
+      "checkout",
+      "install",
+      "tests",
+    ]);
+    expect(job.steps[2].output).toContain("2 tests passés");
+
+    // Told apart from the checks when listed.
+    const { body: listed } = await call("get", `/v1/projects/${id}/jobs?kind=tests`).expect(200);
+    expect(listed.jobs.map((item: { id: string }) => item.id)).toEqual([started.id]);
+
+    const failing = await project({
+      ...files,
+      "test.mjs": "console.error('1 test en échec');\nprocess.exit(1);\n",
+    });
+    const { body: second } = await call("post", `/v1/projects/${failing.id}/jobs`)
+      .send({ kind: "tests", branch: "main" })
+      .expect(202);
+    const failed = await ended(failing.id, second.id);
+    expect(failed.status).toBe("failed");
+    expect(failed.steps[2]).toMatchObject({ status: "failed", exitCode: 1 });
+    expect(failed.steps[2].output).toContain("1 test en échec");
+
+    await call("post", `/v1/projects/${id}/jobs`)
+      .send({ kind: "tests", branch: "nope" })
+      .expect(404);
+  }, 180_000);
 
   it("says why the checks failed", async () => {
     const { id } = await project({ ...PROJECT, "state.txt": "cassé\n" });

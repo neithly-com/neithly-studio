@@ -5,7 +5,7 @@ import type { MigrationWarning } from "#src/migration-warnings";
 
 /**
  * What a job does, step after step. The checks: the folder of the branch, its install, its
- * checks. A deploy of Dev: the same folder and install, the build, the database and Valkey of
+ * checks. The tests: the same folder and install, then the tests of the project. A deploy of Dev: the same folder and install, the build, the database and Valkey of
  * the project, its migrations, then the start of its applications. The migrations: the same folder
  * and install, drizzle-kit, then a commit of what it wrote. The lockfile: the folder, the versions
  * pnpm resolves, then a commit of `pnpm-lock.yaml`.
@@ -14,6 +14,7 @@ export type StepName =
   | "checkout"
   | "install"
   | "checks"
+  | "tests"
   | "build"
   | "database"
   | "migrate"
@@ -22,10 +23,11 @@ export type StepName =
   | "lock"
   | "commit";
 
-export type JobKind = "checks" | "dev" | "migrations" | "lockfile";
+export type JobKind = "checks" | "tests" | "dev" | "migrations" | "lockfile";
 
 const STEPS: Record<JobKind, StepName[]> = {
   checks: ["checkout", "install", "checks"],
+  tests: ["checkout", "install", "tests"],
   dev: ["checkout", "install", "build", "database", "migrate", "start"],
   migrations: ["checkout", "install", "generate", "commit"],
   lockfile: ["checkout", "lock", "commit"],
