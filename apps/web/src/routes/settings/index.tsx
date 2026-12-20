@@ -22,6 +22,57 @@ import {
 } from "#src/lib/preferences";
 import { describe, useNow } from "#src/lib/time";
 
+/** The view each kind of file opens in, in the editor, until one is chosen there. */
+const VIEWS = [
+  {
+    key: "editorView",
+    label: "editor.views.editorView.label",
+    hint: "editor.views.editorView.hint",
+    choices: [
+      ["organigram", "editor.views.editorView.choices.organigram"],
+      ["pile", "editor.views.editorView.choices.pile"],
+      ["code", "editor.views.editorView.choices.code"],
+    ],
+  },
+  {
+    key: "eventView",
+    label: "editor.views.eventView.label",
+    hint: "editor.views.eventView.hint",
+    choices: [
+      ["form", "editor.views.eventView.choices.form"],
+      ["code", "editor.views.eventView.choices.code"],
+    ],
+  },
+  {
+    key: "tableView",
+    label: "editor.views.tableView.label",
+    hint: "editor.views.tableView.hint",
+    choices: [
+      ["form", "editor.views.tableView.choices.form"],
+      ["code", "editor.views.tableView.choices.code"],
+    ],
+  },
+  {
+    key: "csvView",
+    label: "editor.views.csvView.label",
+    hint: "editor.views.csvView.hint",
+    choices: [
+      ["table", "editor.views.csvView.choices.table"],
+      ["source", "editor.views.csvView.choices.source"],
+    ],
+  },
+  {
+    key: "markdownView",
+    label: "editor.views.markdownView.label",
+    hint: "editor.views.markdownView.hint",
+    choices: [
+      ["split", "editor.views.markdownView.choices.split"],
+      ["source", "editor.views.markdownView.choices.source"],
+      ["preview", "editor.views.markdownView.choices.preview"],
+    ],
+  },
+] as const;
+
 export const Route = createFileRoute("/settings/")({
   component: SettingsPage,
 });
@@ -186,6 +237,16 @@ function SettingsPage() {
               ]}
             />
           </Setting>
+          {VIEWS.map(({ key, label, hint, choices }) => (
+            <Setting key={key} label={t(label)} hint={t(hint)}>
+              <Segmented
+                label={t(label)}
+                value={preferences[key]}
+                onChange={(next) => setPreferences({ [key]: next })}
+                options={choices.map(([value, words]) => ({ value, label: t(words) }))}
+              />
+            </Setting>
+          ))}
         </Section>
 
         <Section title={t("commits.title")}>
