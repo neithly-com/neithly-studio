@@ -560,6 +560,8 @@
   "settings": {
     "unit": "{{name}}: unit",
     "identifier": "Identifier",
+    "documentation": "Documentation",
+    "documentationHint": "Written as comments above the step in the code: what it is for, in a few lines.",
     "identifierHint": "Its name in the log; a step written as a method changes its name with its calls.",
     "ofFunction": "The settings of this step are those of its function, in its file.",
     "attempts": "Attempts",

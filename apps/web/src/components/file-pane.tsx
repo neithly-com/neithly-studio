@@ -1813,6 +1813,7 @@ export function FilePane({
               locked={mergeLocked}
               values={values}
               text={outline?.text}
+              path={path}
               action={visual.action}
               openFor={openFor && openFor.serial === visual.serial ? openFor.why : undefined}
             />
