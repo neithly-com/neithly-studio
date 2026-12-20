@@ -566,6 +566,8 @@
   "settings": {
     "unit": "{{name}} : unité",
     "identifier": "Identifiant",
+    "documentation": "Documentation",
+    "documentationHint": "Écrite en commentaires au-dessus de l'étape dans le code : à quoi elle sert, en quelques lignes.",
     "identifierHint": "Son nom dans le journal ; une étape en méthode change de nom avec ses appels.",
     "ofFunction": "Les réglages de cette étape sont ceux de sa fonction, dans son fichier.",
     "attempts": "Essais",

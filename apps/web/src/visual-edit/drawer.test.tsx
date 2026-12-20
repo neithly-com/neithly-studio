@@ -51,6 +51,23 @@ describe("the drawer writes the settings of a part in the code", () => {
     await expect.poll(() => saves.at(-1), SOON).toContain("@Step({ attempts: 5 })");
   });
 
+  it("writes the documentation of a step as comments above its call, in the code (#515)", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    const documentation = drawer.getByRole("textbox", { name: "Documentation" });
+    await expect.element(documentation).toHaveValue("");
+
+    await documentation.fill("Imprime l'étiquette.\nUne seule fois.");
+    await userEvent.tab();
+
+    await expect.poll(() => formats.at(-1), SOON).toContain("// Imprime l'étiquette.\n");
+    expect(formats.at(-1)).toContain("// Une seule fois.");
+    await expect
+      .element(drawer.getByRole("textbox", { name: "Documentation" }), SOON)
+      .toHaveValue("Imprime l'étiquette.\nUne seule fois.");
+  });
+
   it("says why an edit cannot be made, and leaves the code as it was", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
