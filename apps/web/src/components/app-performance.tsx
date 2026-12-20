@@ -193,6 +193,19 @@ function Measures({ data }: { data: AdminMetrics }) {
     () => process.cpu.map((value) => (value === null ? null : value * 100)),
     [process.cpu],
   );
+  // The event loop is Node's: an app of another language measures none (ADR 0032).
+  const loop =
+    process.eventLoopP50 &&
+    process.eventLoopP99 &&
+    process.current.eventLoopP50 !== undefined &&
+    process.current.eventLoopP99 !== undefined
+      ? {
+          p50: process.eventLoopP50,
+          p99: process.eventLoopP99,
+          p50Now: process.current.eventLoopP50,
+          p99Now: process.current.eventLoopP99,
+        }
+      : undefined;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs text-muted-foreground">
@@ -206,7 +219,7 @@ function Measures({ data }: { data: AdminMetrics }) {
           }}
         />
       </p>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className={cn("grid gap-4", loop ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
         <ProcessPanel
           title={t("performance.memory")}
           icon={MemoryStick}
@@ -214,11 +227,15 @@ function Measures({ data }: { data: AdminMetrics }) {
           format={megabytes}
           lines={[
             { name: t("performance.memoryTotal"), values: process.rss, now: process.current.rss },
-            {
-              name: t("performance.memoryHeap"),
-              values: process.heapUsed,
-              now: process.current.heapUsed,
-            },
+            ...(process.heapUsed && process.current.heapUsed !== undefined
+              ? [
+                  {
+                    name: t("performance.memoryHeap"),
+                    values: process.heapUsed,
+                    now: process.current.heapUsed,
+                  },
+                ]
+              : []),
           ]}
         />
         <ProcessPanel
@@ -230,20 +247,18 @@ function Measures({ data }: { data: AdminMetrics }) {
             { name: t("performance.ofACore"), values: percents, now: process.current.cpu * 100 },
           ]}
         />
-        <ProcessPanel
-          title={t("performance.eventLoop")}
-          icon={Gauge}
-          labels={labels}
-          format={delay}
-          lines={[
-            {
-              name: t("performance.medianDelay"),
-              values: process.eventLoopP50,
-              now: process.current.eventLoopP50,
-            },
-            { name: "p99", values: process.eventLoopP99, now: process.current.eventLoopP99 },
-          ]}
-        />
+        {loop && (
+          <ProcessPanel
+            title={t("performance.eventLoop")}
+            icon={Gauge}
+            labels={labels}
+            format={delay}
+            lines={[
+              { name: t("performance.medianDelay"), values: loop.p50, now: loop.p50Now },
+              { name: "p99", values: loop.p99, now: loop.p99Now },
+            ]}
+          />
+        )}
       </div>
       <Panel level={3} title={t("performance.routes")} icon={Waypoints}>
         <Routes data={data} />

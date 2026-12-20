@@ -155,6 +155,16 @@ models, the shared libraries, the engine, the reading of the code by the editor 
 - **Not yet**: the language server of Python in the editor; what the overview shows of an API with
   no runs (today the sentence that says its runs are not counted).
 
+## A guest measures what both languages have (20 December 2026)
+
+- **`metrics` in the FastAPI model**: its requests by route as declared (`/orders/{id}`), their
+  errors and durations in the bounds of OpenTelemetry, its memory (RSS) and its share of one core,
+  by minute and by hour, as the APIs of the tool measure them.
+- **The heap and the event loop are Node's**: `heapUsed` and `eventLoopP50`/`eventLoopP99` are
+  optional in the measures, and the console draws only what an app gives.
+- **No row in `wf.instances`** for a guest: it runs no workflow (decided with the owner: a guest
+  starts one by calling an API of the tool over HTTP).
+
 ## Consequences
 
 - A new kind is an entry in `APP_KINDS` and its tests, then the steps above for what it brings.

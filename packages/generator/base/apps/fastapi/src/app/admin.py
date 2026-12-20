@@ -10,12 +10,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.logs import LEVELS, MAX_BYTES, MAX_LINE, MAX_LINES, kept
+from app.metrics import WINDOWS, Metrics
 from app.settings import settings
 
 REVISION = 20
-FEATURES = ["meta", "meta.app", "meta.instance", "meta.commit", "logs", "explicit"]
+FEATURES = ["meta", "meta.app", "meta.instance", "meta.commit", "metrics", "logs", "explicit"]
 INSTANCE = str(uuid.uuid4())
-STARTED_AT = datetime.now(UTC).isoformat()
+STARTED = datetime.now(UTC)
+STARTED_AT = STARTED.isoformat()
+# What this process measures of itself, from its start (see app.metrics).
+METRICS = Metrics(STARTED)
 MAX_READ = 500
 
 
@@ -52,6 +56,12 @@ def make_router(app_id: str) -> APIRouter:
             "startedAt": STARTED_AT,
             "instance": {"id": INSTANCE},
         }
+
+    @router.get("/metrics")
+    def admin_read_metrics(
+        window: Annotated[str, Query(pattern="^(" + "|".join(WINDOWS) + ")$")] = "1h",
+    ):
+        return {"instance": {"id": INSTANCE}, **METRICS.read(window)}
 
     @router.get("/logs")
     def admin_read_logs(

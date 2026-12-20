@@ -82,7 +82,9 @@ def setup(level: str) -> None:
     kept.setFormatter(formatter)
     root = logging.getLogger()
     root.handlers = [out, kept]
-    root.setLevel({"warn": "WARNING", "fatal": "CRITICAL", "trace": "DEBUG"}.get(level, level).upper())
+    root.setLevel(
+        {"warn": "WARNING", "fatal": "CRITICAL", "trace": "DEBUG"}.get(level, level).upper()
+    )
     # Uvicorn writes through the root logger, in the same lines.
     for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
         logging.getLogger(name).handlers = []
