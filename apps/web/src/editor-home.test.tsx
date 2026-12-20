@@ -240,18 +240,17 @@ describe("the home of the editor", () => {
       .toBeVisible();
   });
 
-  it("offers the first application of a project that holds its core alone, and only then", async () => {
+  it("offers no first application to a project that has one", async () => {
     const screen = await renderApp(editor);
     await expect
       .element(screen.getByRole("region", { name: "Pas encore d'application" }))
       .not.toBeInTheDocument();
-    // Left mounted, the first page would read the project without an application too, and the
-    // card would be twice on the screen.
-    await screen.unmount();
+  });
 
+  it("offers the first application of a project that holds its core alone", async () => {
     project = { ...project, applications: [] };
-    const alone = await renderApp(editor);
-    const card = alone.getByRole("region", { name: "Pas encore d'application" });
+    const screen = await renderApp(editor);
+    const card = screen.getByRole("region", { name: "Pas encore d'application" });
     await expect.element(card).toBeVisible();
     await expect.element(card.getByRole("link", { name: "Nouvelle application" })).toBeVisible();
   });

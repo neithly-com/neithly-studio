@@ -10,10 +10,10 @@ on:
   create:
   issues:
     types: [opened, reopened, transferred, labeled, unlabeled]
-  # Once the workflow changes on dev, every open issue goes into the project.
+  # Every push to a long-lived branch (a promotion is a fast-forward, with no pull request) reads
+  # the whole project again from where the code is.
   push:
-    branches: [dev]
-    paths: [scripts/project-status.ts, .github/workflows/project-status.yml]
+    branches: [dev, staging, main]
   pull_request:
     types: [opened, reopened, ready_for_review, closed]
     branches: [dev, staging, main]
@@ -23,9 +23,10 @@ permissions:
   issues: write
   pull-requests: read
 
-# Two events of one issue keep their order.
+# The events of one issue or pull request keep their order, and one never replaces another: the
+# runs of a push read everything again, so a push replaced by a newer one loses nothing.
 concurrency:
-  group: project-status
+  group: project-status-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -35,10 +36,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The whole history: the script asks which branch holds a commit.
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/project-status.ts
-          sparse-checkout-cone-mode: false
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
