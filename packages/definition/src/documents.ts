@@ -59,20 +59,24 @@ export const eventSchema = z.strictObject({
   payload: fieldsSchema,
 });
 
+// Whole segments, each a literal or a :parameter. Express throws on much else (`?`, `+`, `(`,
+// a lone `:`), and the generated API would then not start.
+const routePath = z
+  .string()
+  .regex(/^\/((?:[\w.~-]+|:[a-z][a-z0-9_]*)(?:\/|$))*$/, "Expected a path such as /orders/:id");
+
+/**
+ * Who may call a route (ADR 0041): `key` wants the key of the app in `x-api-key`, `public` answers
+ * anyone. Left out, `public`: documents written before the access existed keep working.
+ */
+const routeAccess = z.enum(["key", "public"]);
+
 const triggerSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("http"),
     method: httpMethod,
-    // Whole segments, each a literal or a :parameter. Express throws on much else (`?`, `+`, `(`,
-    // a lone `:`), and the generated API would then not start.
-    path: z
-      .string()
-      .regex(/^\/((?:[\w.~-]+|:[a-z][a-z0-9_]*)(?:\/|$))*$/, "Expected a path such as /orders/:id"),
-    /**
-     * Who may call the route (ADR 0041): `key` wants the key of the app in `x-api-key`, `public`
-     * answers anyone. Left out, `public`: documents written before the access existed keep working.
-     */
-    access: z.enum(["key", "public"]).optional(),
+    path: routePath,
+    access: routeAccess.optional(),
   }),
   z.strictObject({ type: z.literal("event"), event: eventName }),
 ]);
@@ -98,6 +102,26 @@ export const workflowSchema = z.strictObject({
   response: valueSchema.optional(),
 });
 
+/**
+ * `routes/<id>.json` (ADR 0045): an API route made of actions, without a workflow. Its actions are
+ * the steps of a request: nothing in it is durable, so nothing waits, retries, undoes or loops.
+ */
+export const routeSchema = z.strictObject({
+  id: slug,
+  version,
+  label,
+  /** Its documentation, in Markdown, given to its route in the OpenAPI of the API. */
+  description: z.string().max(MAX_DESCRIPTION).optional(),
+  module,
+  method: httpMethod,
+  path: routePath,
+  access: routeAccess.optional(),
+  /** What the path, the query and the body bring, as the input of a workflow route does. */
+  input: fieldsSchema.optional(),
+  actions: stepsSchema,
+  response: valueSchema.optional(),
+});
+
 const jsonSchemaObject = z.looseObject({
   type: z.literal("object"),
   properties: z.record(z.string(), z.unknown()),
@@ -119,4 +143,5 @@ export type App = z.infer<typeof appSchema>;
 export type Table = z.infer<typeof tableSchema>;
 export type Event = z.infer<typeof eventSchema>;
 export type Workflow = z.infer<typeof workflowSchema>;
+export type Route = z.infer<typeof routeSchema>;
 export type Block = z.infer<typeof blockSchema>;

@@ -248,7 +248,7 @@ function readFixtures(versioned: "before" | "after"): Documents {
     throw new Error(`The fixtures cannot be read: ${JSON.stringify(issues)}`);
   }
   const fixture = (file: string): unknown => JSON.parse(readFileSync(join(FIXTURES, file), "utf8"));
-  const both = (kind: Exclude<keyof Documents, "project">) => [
+  const both = (kind: Exclude<keyof Documents, "project" | "routes">) => [
     ...boutique.documents[kind],
     ...operations.documents[kind],
   ];

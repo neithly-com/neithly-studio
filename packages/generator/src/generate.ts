@@ -6,6 +6,7 @@ import {
   type Event,
   type Issue,
   parseDefinition,
+  routeAsWorkflow,
   servingApp,
   type Workflow,
 } from "@repo/definition";
@@ -193,7 +194,8 @@ export function generate(
   const apps = parsed.apps.toSorted(byId);
   const tables = parsed.tables.toSorted(byId);
   const events = parsed.events.toSorted(byId);
-  const workflows = parsed.workflows.toSorted(byId);
+  // A route is written as the HTTP workflow it reads as, until the generator writes its own (ADR 0045).
+  const workflows = [...parsed.workflows, ...parsed.routes.map(routeAsWorkflow)].toSorted(byId);
   const blocks = parsed.blocks.toSorted(byId);
 
   const refused = [

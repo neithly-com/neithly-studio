@@ -136,6 +136,38 @@ afterEach(() => {
 });
 
 describe("generate", () => {
+  it("writes a route made of actions as it writes an HTTP workflow, with its access (ADR 0045)", () => {
+    const documents = boutique();
+    documents.routes = [
+      {
+        id: "get-order",
+        version: 1,
+        module: "orders",
+        method: "GET",
+        path: "/orders/:id",
+        access: "key",
+        input: { id: { type: "uuid" } },
+        actions: [
+          {
+            id: "order",
+            op: "db.get",
+            table: "orders",
+            where: { id: { ref: "input.id" } },
+            or_fail: { status: 404 },
+          },
+        ],
+        response: { ref: "order" },
+      },
+    ];
+
+    const { files } = generate(documents);
+    const controller = contentOf(files, `${ORDERS}/orders.controller.ts`);
+
+    expect(files.map((file) => file.path)).toContain(`${ORDERS}/workflows/get-order.workflow.ts`);
+    expect(controller).toContain("@ForKey()");
+    expect(controller).toContain("this.workflows.run(GetOrderWorkflow, params)");
+  });
+
   it("writes the files of the project, in the same order every time", () => {
     const first = generate(boutique()).files.map((file) => file.path);
     const documents = boutique();

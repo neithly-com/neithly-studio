@@ -67,6 +67,7 @@ export function readDefinition(directory: string): ReadDefinition {
       tables: readFolder("data"),
       events: readFolder("events"),
       workflows: readFolder("workflows"),
+      routes: readFolder("routes"),
       blocks: readFolder("blocks"),
     },
     issues,

@@ -1,6 +1,6 @@
 # 0041. API routes made of actions
 
-Date: 20 December 2026. Status: accepted on 20 December 2026. Access built (#557); routes made of actions not built (#556).
+Date: 20 December 2026. Status: accepted on 20 December 2026. Access built (#557); routes made of actions in ADR 0045 (#556).
 Settles the two points left open in section 11 of `docs/nocode/design.md`.
 
 ## Context
