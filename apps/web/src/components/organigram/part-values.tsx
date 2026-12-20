@@ -2776,23 +2776,32 @@ function KeptFields({
         )}
       </div>
       {shown.length > 0 ? (
-        <ul className="flex flex-col">
-          {shown.map((column) => (
-            <li key={column}>
-              <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
-                <Checkbox
-                  checked={checked.has(column)}
-                  disabled={locked}
-                  onChange={(event) => toggle(column, event.target.checked)}
-                />
-                {column}
-                {types[column] && (
-                  <span className="text-xs text-muted-foreground">{types[column]}</span>
-                )}
-              </label>
-            </li>
-          ))}
-        </ul>
+        // Drawn as the object the step gives back: its braces around the columns kept (#519).
+        <div className="flex flex-col rounded-md border bg-muted/30 px-2 py-1 font-mono text-sm">
+          <span aria-hidden className="text-muted-foreground">
+            {"{"}
+          </span>
+          <ul className="flex flex-col border-l pl-3">
+            {shown.map((column) => (
+              <li key={column}>
+                <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
+                  <Checkbox
+                    checked={checked.has(column)}
+                    disabled={locked}
+                    onChange={(event) => toggle(column, event.target.checked)}
+                  />
+                  {column}
+                  {types[column] && (
+                    <span className="text-xs text-muted-foreground">{types[column]}</span>
+                  )}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <span aria-hidden className="text-muted-foreground">
+            {"}"}
+          </span>
+        </div>
       ) : (
         <p className="text-xs text-muted-foreground">{t("kept.unknown")}</p>
       )}
@@ -2887,7 +2896,7 @@ function DatabaseValues({
             value={table}
             options={choices.map((choice) => choice.name)}
             disabled={disabled}
-            className="w-48"
+            className="w-full"
             tone={() => "font-mono"}
             onChoose={(name) => {
               const next = choices.find((choice) => choice.name === name);
