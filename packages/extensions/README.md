@@ -17,6 +17,8 @@ extension (ADR 0036):
 
 - `@repo/extensions/extension`: the format of an `extension.json` (`extensionSchema`) and the kind
   it brings (`kindOfExtension`).
+- `@repo/extensions/plan`: the format of a plan (`planSchema`), what is wrong with one beyond its
+  shape (`problemsOfPlan`), and the name of the plan of some settings (`planKey`), ADR 0051.
 - `@repo/extensions/store`: `ExtensionStore`, the extensions imported into a folder, Node only.
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
 
