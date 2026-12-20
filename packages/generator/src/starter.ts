@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { relative } from "node:path";
 
 import { schemaSource } from "./assembly";
 import type { GeneratedFile } from "./generate";
 import {
-  BASE,
   baseFiles,
   baseOf,
   type BaseOptions,
@@ -14,10 +13,6 @@ import {
 } from "./monorepo";
 import { type Piece, withNeeds } from "./pieces";
 import { formatFiles } from "./project";
-
-/** The kinds of application in another language than TypeScript that the base has a model of. */
-export const GUEST_KINDS = ["fastapi"] as const;
-export type GuestKind = (typeof GUEST_KINDS)[number];
 
 /** What a project is made of: its pieces (those they need come with them), and its APIs. */
 export interface ProjectShape {
@@ -202,18 +197,16 @@ export async function toolFiles(
 }
 
 /**
- * The files of an application of a guest kind (ADR 0032), in `apps/<app>`: its model in
- * `base/apps/<kind>`, with the names of the project and of the app put in. It brings its own
- * libraries in its folder, so no piece of the project comes with it.
+ * The files of an application of a guest kind (ADR 0032), in `apps/<app>`: the folder `model` of
+ * its extension, with the names of the project and of the app put in. It brings its own libraries
+ * in its folder, so no piece of the project comes with it.
  */
 export function guestApplicationFiles(
   title: string,
-  kind: GuestKind,
+  model: string,
   app: { id: string; port: number },
-  { base = BASE }: Pick<BaseOptions, "base"> = {},
 ): GeneratedFile[] {
   const name = checkedName(title);
-  const model = join(base, "apps", kind);
   return baseFiles(model).map((path) => ({
     path: `apps/${app.id}/${relative(model, path).replaceAll("\\", "/")}`,
     content: readFileSync(path, "utf8")

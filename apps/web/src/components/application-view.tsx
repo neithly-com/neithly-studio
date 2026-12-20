@@ -24,7 +24,7 @@ import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { DaysUnread, useWorkflowDays, WorkflowRows } from "#src/components/workflows-list";
 import { i18n } from "#src/i18n/i18n";
 import { filedBy } from "#src/lib/application-groups";
-import { awaitsTheTool, frameworkOf, useApplicationsRead } from "#src/lib/applications-read";
+import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import { problemSaid, staleHealth, unverified, uncountedOf, upOf } from "#src/lib/environment";
 import { formatCount, listOf } from "#src/lib/format";
 import { type EnvironmentPlace, environmentSettingsLink, runsLink } from "#src/lib/links";
@@ -123,7 +123,7 @@ export function ApplicationView({
   );
   const mine = health.data?.applications.find((item) => item.applicationId === application.id);
   const look = lookOf(deployment !== undefined, mine, health.isError);
-  const framework = frameworkOf(useApplicationsRead(project.id).data, application.id);
+  const framework = useFrameworkOf(project.id)(application.id);
   // An app that lists what it serves and leaves out workflows (an API of another language, ADR
   // 0032) has no tab for them; one that lists nothing is an API of the tool, which runs them.
   const runsWorkflows =

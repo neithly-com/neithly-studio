@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import fastapiExtension from "../extensions/fastapi/extension.json";
+import { withExtensions } from "./extension";
 import {
   APP_KINDS,
   APPLICATION_FAMILIES,
@@ -76,11 +78,14 @@ describe("how Dev runs a kind", () => {
   });
 });
 
+/** The built-in kinds and FastAPI, the extension the tool ships with. */
+const { kinds } = withExtensions(APP_KINDS, [{ folder: "fastapi", manifest: fastapiExtension }]);
+
 describe("kindOfManifest", () => {
   it("takes the kind a manifest names, before its dependencies", () => {
-    expect(kindOfManifest({ nocode: { kind: "fastapi" }, scripts: { dev: "uv run" } })?.id).toBe(
-      "fastapi",
-    );
+    expect(
+      kindOfManifest({ nocode: { kind: "fastapi" }, scripts: { dev: "uv run" } }, kinds)?.id,
+    ).toBe("fastapi");
     expect(
       kindOfManifest({ nocode: { kind: "vite" }, dependencies: { "@nestjs/core": "12" } })?.id,
     ).toBe("vite");
@@ -97,13 +102,17 @@ describe("kindOfManifest", () => {
   });
 
   it("never takes a guest by its dependencies alone", () => {
-    expect(kindOfManifest({ dependencies: { fastapi: "1" } })).toBeUndefined();
+    expect(kindOfManifest({ dependencies: { fastapi: "1" } }, kinds)).toBeUndefined();
+  });
+
+  it("knows only the guests of the extensions it is given", () => {
+    expect(kindOfManifest({ nocode: { kind: "fastapi" } })).toBeUndefined();
   });
 });
 
 describe("a guest kind", () => {
   it("runs its API in Python with uv, and serves the admin API", () => {
-    const fastapi = APP_KINDS.find((kind) => kind.id === "fastapi")!;
+    const fastapi = kinds.find((kind) => kind.id === "fastapi")!;
     expect(fastapi).toMatchObject({ family: "api", language: "python", capabilities: ["admin"] });
     expect(fastapi.run?.start).toEqual(["uv", "run", "--no-sync", "python", "-m", "app"]);
     expect(fastapi.run?.migrate).toBeUndefined();

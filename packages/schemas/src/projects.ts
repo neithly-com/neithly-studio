@@ -392,11 +392,23 @@ export const applicationSchema = z.object({
 const PORT = { error: () => say("common.port") };
 
 /**
- * The kinds of `@repo/app-kinds` the console can make an API of: the tool's own, NestJS, and a
- * guest, FastAPI (ADR 0032), each from its model in the generator.
+ * A kind of application the tool knows (ADR 0032): built in (TypeScript's), or brought by an
+ * extension installed.
  */
-export const NEW_APPLICATION_KINDS = ["nestjs", "fastapi"] as const;
-export type NewApplicationKind = (typeof NEW_APPLICATION_KINDS)[number];
+export const appKindSchema = z.object({
+  /** What a `package.json` names it by (`"nocode": { "kind": "<id>" }`). */
+  id: z.string(),
+  /** That of its framework, the same in every language. */
+  label: z.string(),
+  family: applicationTypeSchema,
+  language: z.string(),
+  /** Brought by an extension, not built in. */
+  extension: z.boolean(),
+  /** « Nouvelle application » can make an API of it. */
+  newApplication: z.boolean(),
+});
+export const appKindsSchema = z.object({ kinds: z.array(appKindSchema) });
+export type AppKindItem = z.infer<typeof appKindSchema>;
 
 /**
  * A new application of a project (« Nouvelle application », F-application-nouvelle): its folder
@@ -407,8 +419,11 @@ export const createApplicationSchema = z.object({
   /** Its folder in `apps/`. */
   slug: slug(true),
   type: z.literal("api"),
-  /** The model it is made from; NestJS when not said, as before there was a choice. */
-  kind: z.enum(NEW_APPLICATION_KINDS).default("nestjs"),
+  /**
+   * The kind it is made from, one whose `newApplication` is true; NestJS when not said, as before
+   * there was a choice.
+   */
+  kind: z.string().min(1).max(40).default("nestjs"),
   /** Where it listens on a developer's machine: the PORT of its `.env.example`. */
   port: z.int(PORT).min(1024, PORT).max(65_535, PORT),
   branch: branchNameSchema,

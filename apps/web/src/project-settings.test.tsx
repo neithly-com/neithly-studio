@@ -1231,7 +1231,7 @@ describe("the settings of a project", () => {
       ]);
     });
 
-    it("makes a FastAPI application when its model is chosen, and says what it brings", async () => {
+    it("makes a FastAPI application when the model of its extension is chosen, and says what it brings", async () => {
       const sent = serveRepository();
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
@@ -1245,7 +1245,9 @@ describe("the settings of a project", () => {
         .element(dialog.getByRole("radio", { name: /^API \(NestJS\)/ }))
         .not.toBeChecked();
       await expect
-        .element(dialog.getByText(/^Crée apps\/facturation à partir du modèle FastAPI\./))
+        .element(
+          dialog.getByText(/^Crée apps\/facturation à partir du modèle de l'extension FastAPI\./),
+        )
         .toBeVisible();
       await dialog.getByRole("button", { name: "Créer l'application" }).click();
 

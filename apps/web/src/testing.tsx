@@ -150,6 +150,37 @@ const fallbacks = [
   http.get("*/projects/:projectId/environments/:environmentId/health", () =>
     HttpResponse.json(health),
   ),
+  // The kinds the tool knows: its own, and FastAPI, as its extension brings it (ADR 0032).
+  http.get("*/app-kinds", () =>
+    HttpResponse.json({
+      kinds: [
+        {
+          id: "nestjs",
+          label: "NestJS",
+          family: "api",
+          language: "typescript",
+          extension: false,
+          newApplication: true,
+        },
+        {
+          id: "vite",
+          label: "Vite",
+          family: "web",
+          language: "typescript",
+          extension: false,
+          newApplication: false,
+        },
+        {
+          id: "fastapi",
+          label: "FastAPI",
+          family: "api",
+          language: "python",
+          extension: true,
+          newApplication: true,
+        },
+      ],
+    }),
+  ),
   // No description of any API: what they serve is not told.
   http.get("*/projects/:projectId/environments/:environmentId/plan", () =>
     HttpResponse.json({ applications: [] }),

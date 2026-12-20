@@ -23,7 +23,7 @@ import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { PLACE_ICON } from "#src/lib/appearance";
 import { byGroup } from "#src/lib/application-groups";
-import { awaitsTheTool, frameworkOf, useApplicationsRead } from "#src/lib/applications-read";
+import { awaitsTheTool, useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
 import { problemSaid } from "#src/lib/environment";
 import { listOf } from "#src/lib/format";
 import {
@@ -95,6 +95,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
   const healths = useHealths(project);
   const plans = usePlans(project);
   const read = useApplicationsRead(project.id).data;
+  const frameworkOf = useFrameworkOf(project.id);
   // Those on their own, then each group under its name: in the table and in the cards.
   const groups = byGroup(project.applications);
   return (
@@ -300,11 +301,9 @@ export function ProjectMatrix({ project }: { project: Project }) {
                     </td>
                     <td className="px-3 py-2">
                       {application.type === "web" ? "Web" : "API"}
-                      {frameworkOf(read, application.id) !== undefined && (
-                        <span className="block text-xs text-muted-foreground">
-                          {frameworkOf(read, application.id)}
-                        </span>
-                      )}
+                      <span className="block text-xs text-muted-foreground">
+                        {frameworkOf(application.id)}
+                      </span>
                     </td>
                     <td className="px-3 py-2">{application.group ?? "—"}</td>
                     <td className="px-3 py-2">{described?.serves ?? "—"}</td>

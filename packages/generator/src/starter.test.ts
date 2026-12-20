@@ -82,7 +82,16 @@ describe("applicationFiles", () => {
 
 describe("guestApplicationFiles", () => {
   it("is the model of its kind in the folder of the app, named, and nothing else", () => {
-    const files = guestApplicationFiles("Ma Boutique", "fastapi", { id: "billing", port: 3002 });
+    const model = join(
+      import.meta.dirname,
+      "..",
+      "..",
+      "app-kinds",
+      "extensions",
+      "fastapi",
+      "model",
+    );
+    const files = guestApplicationFiles("Ma Boutique", model, { id: "billing", port: 3002 });
     const byPath = new Map(files.map((file) => [file.path, file.content]));
 
     expect(files.every((file) => file.path.startsWith("apps/billing/"))).toBe(true);

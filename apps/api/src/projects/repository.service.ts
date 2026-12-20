@@ -24,7 +24,6 @@ import type {
   formatFileSchema,
   MigrationHint,
   deleteBranchSchema,
-  NewApplicationKind,
   newBranchSchema,
   Repository,
   RepositoryHost,
@@ -37,6 +36,7 @@ import type { FormatConfig } from "oxfmt";
 import type { z } from "zod";
 
 import { DB } from "#src/database";
+import { INSTALLED_KINDS } from "#src/extensions/extensions";
 import { isForeignKeyViolation, isUniqueViolation } from "#src/postgres-errors";
 import { bestEffort, messageOf } from "#src/projects/background";
 import {
@@ -246,7 +246,7 @@ export class RepositoryService {
    */
   async applicationFiles(
     projectId: string,
-    app: { id: string; port: number; kind: NewApplicationKind },
+    app: { id: string; port: number; kind: string },
     others: readonly string[],
   ) {
     try {
@@ -254,7 +254,11 @@ export class RepositoryService {
       const project = await this.project(projectId);
       const title = projectName(project.name) === "" ? project.slug : project.name;
       if (app.kind !== "nestjs") {
-        return guestApplicationFiles(title, app.kind, app, { base: this.base });
+        const model = INSTALLED_KINDS.models.get(app.kind);
+        if (model === undefined) {
+          throw new ExecutorError(400, "invalid", `No kind ${app.kind} to make an application of`);
+        }
+        return guestApplicationFiles(title, model, app);
       }
       return await applicationFiles(title, app, others, { base: this.base });
     } catch (error) {

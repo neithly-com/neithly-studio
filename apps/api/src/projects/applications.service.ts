@@ -14,6 +14,7 @@ import { and, asc, eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import { DB } from "#src/database";
+import { INSTALLED_KINDS } from "#src/extensions/extensions";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { type FolderRead, readFolder } from "#src/projects/application-folders";
 import { DevService } from "#src/projects/dev.service";
@@ -133,7 +134,7 @@ export class ApplicationsService {
         } catch (error) {
           if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
         }
-        return readFolder(entry.name, manifest);
+        return readFolder(entry.name, manifest, INSTALLED_KINDS.kinds);
       }),
     );
     return folders.filter((folder) => folder !== undefined);

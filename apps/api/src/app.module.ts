@@ -9,6 +9,7 @@ import { LoggerModule } from "nestjs-pino";
 
 import { DatabaseModule } from "#src/database";
 import { type ApiEnv, ENV, EnvModule } from "#src/env";
+import { ExtensionsModule } from "#src/extensions/extensions.module";
 import { HealthModule } from "#src/health/health.module";
 import { ProjectsModule } from "#src/projects/projects.module";
 import { ValkeyModule } from "#src/valkey";
@@ -25,6 +26,7 @@ import { WorkflowsModule } from "#src/workflows/workflows.module";
     ValkeyModule,
     WorkflowsModule,
     HealthModule,
+    ExtensionsModule,
     ProjectsModule,
   ],
   providers: [

@@ -1,17 +1,13 @@
-import { APP_KINDS } from "@repo/schemas";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import {
   getListProjectsQueryKey,
   getReadApplicationsQueryKey,
+  useListAppKinds,
   useReadApplications,
 } from "#src/api/generated/api";
-import type {
-  ApplicationsRead,
-  Environment,
-  ProjectApplicationsItem,
-} from "#src/api/generated/api.schemas";
+import type { Environment, ProjectApplicationsItem } from "#src/api/generated/api.schemas";
 import { i18n } from "#src/i18n/i18n";
 
 /** How long a read of the folders `apps/*` stands before a page reads them again. */
@@ -56,10 +52,21 @@ export function awaitsTheTool(
 }
 
 /**
- * The name of the framework of an application, as its code says it (« NestJS », « FastAPI »,
- * « Vite »): undefined until a read found its folder, or for a kind this console does not know.
+ * The kinds of application the tool knows, built in and from its extensions (ADR 0032): read once,
+ * they change only as the tool restarts.
  */
-export function frameworkOf(read: ApplicationsRead | undefined, applicationId: string) {
-  const kind = read?.kinds[applicationId];
-  return APP_KINDS.find((candidate) => candidate.id === kind)?.label;
+export const useAppKinds = () => useListAppKinds({ query: { staleTime: Infinity, retry: false } });
+
+/**
+ * The name of the framework of each application of a project, as its code says it (« NestJS »,
+ * « FastAPI », « Vite »): undefined until a read found its folder, or for a kind the tool does not
+ * know (an extension removed).
+ */
+export function useFrameworkOf(projectId: string) {
+  const read = useApplicationsRead(projectId).data;
+  const kinds = useAppKinds().data?.kinds;
+  return (applicationId: string) => {
+    const kind = read?.kinds[applicationId];
+    return kinds?.find((candidate) => candidate.id === kind)?.label;
+  };
 }
