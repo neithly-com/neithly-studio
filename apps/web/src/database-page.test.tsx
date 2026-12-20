@@ -1620,6 +1620,34 @@ describe("what deleting a row does to the rows that point at it", () => {
 });
 
 // Rows were added one at a time only (gardening test of 2026-12-13, J11).
+describe("the views of a table", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("keeps the sort of a table under a name, applies it again, and removes it", async () => {
+    const screen = await renderApp(page);
+    const quantity = screen.getByRole("columnheader", { name: /quantity/ });
+    await screen.getByRole("button", { name: "Trier par quantity" }).click();
+    await expect.element(quantity).toHaveAttribute("aria-sort", "ascending");
+
+    await screen.getByRole("button", { name: /^Vues/ }).click();
+    const views = screen.getByRole("dialog", { name: "Vues de orders" });
+    await views.getByRole("textbox", { name: "Nom de la vue" }).fill("Par quantité");
+    await views.getByRole("button", { name: "Enregistrer la vue" }).click();
+    await expect.element(views.getByRole("button", { name: "Par quantité" })).toBeVisible();
+
+    // Another sort, then the view: back to the sort it kept.
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("button", { name: "Trier par quantity" }).click();
+    await expect.element(quantity).toHaveAttribute("aria-sort", "descending");
+    await screen.getByRole("button", { name: /^Vues/ }).click();
+    await views.getByRole("button", { name: "Par quantité" }).click();
+    await expect.element(quantity).toHaveAttribute("aria-sort", "ascending");
+
+    await views.getByRole("button", { name: "Retirer la vue Par quantité" }).click();
+    await expect.element(views.getByText("Aucune vue enregistrée", { exact: false })).toBeVisible();
+  });
+});
+
 describe("the tables of the database, on its home", () => {
   it("shows a card per table, searched over the free width, and opens the rows of one", async () => {
     const screen = await renderApp(base);
