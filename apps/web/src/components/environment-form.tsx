@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { getListProjectsQueryKey, saveEnvironment } from "#src/api/generated/api";
+import { getListProjectsQueryKey, saveEnvironment, useGetRepository } from "#src/api/generated/api";
 import type { Environment, Project, Projects } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
 import {
@@ -34,6 +34,7 @@ import { Button, buttonVariants } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
@@ -126,6 +127,10 @@ export function EnvironmentForm({
   const [name, setName] = useState(environment.name);
   const [look, setLook] = useState({ icon: environment.icon, color: environment.color });
   const [branch, setBranch] = useState(environment.branch ?? "");
+  // The branches the repository has: a choice when they are known, a free field otherwise (no
+  // repository yet, or it cannot be read).
+  const repository = useGetRepository(project.id);
+  const knownBranches = repository.data?.workspace?.branches.map((each) => each.name) ?? [];
   const [protectedBranch, setProtectedBranch] = useState(environment.protected);
   // Dev (ADR 0020): the executor deploys it; its addresses and keys are the tool's own.
   const byTool = environment.deployedByTool;
@@ -408,20 +413,44 @@ export function EnvironmentForm({
             <div className="grid gap-4 @lg/page:grid-cols-2">
               <Field data-invalid={errors.branch !== undefined}>
                 <FieldLabel htmlFor={`${id}-branch`}>{t("form.branch")}</FieldLabel>
-                <Input
-                  id={`${id}-branch`}
-                  value={branch}
-                  placeholder={byTool ? "dev" : "main"}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="font-mono"
-                  aria-invalid={errors.branch !== undefined}
-                  aria-describedby={`${id}-branch-description`}
-                  onChange={(event) => {
-                    setBranch(event.target.value);
-                    setSaved(false);
-                  }}
-                />
+                {knownBranches.length > 0 ? (
+                  <Select
+                    id={`${id}-branch`}
+                    value={branch}
+                    className="font-mono"
+                    aria-invalid={errors.branch !== undefined}
+                    aria-describedby={`${id}-branch-description`}
+                    onChange={(changed) => {
+                      setBranch(changed.target.value);
+                      setSaved(false);
+                    }}
+                  >
+                    <option value="">{t("form.branchNone")}</option>
+                    {branch !== "" && !knownBranches.includes(branch) && (
+                      <option value={branch}>{t("form.branchMissing", { branch })}</option>
+                    )}
+                    {knownBranches.map((known) => (
+                      <option key={known} value={known}>
+                        {known}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  <Input
+                    id={`${id}-branch`}
+                    value={branch}
+                    placeholder={byTool ? "dev" : "main"}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="font-mono"
+                    aria-invalid={errors.branch !== undefined}
+                    aria-describedby={`${id}-branch-description`}
+                    onChange={(event) => {
+                      setBranch(event.target.value);
+                      setSaved(false);
+                    }}
+                  />
+                )}
                 <FieldDescription id={`${id}-branch-description`}>
                   {t("form.branchHint")}
                 </FieldDescription>
