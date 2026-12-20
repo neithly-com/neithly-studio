@@ -63,6 +63,7 @@ export const project: Project = {
         {
           applicationId: MAIN_API,
           url: "http://localhost:3000",
+          connected: true,
           keySetAt: "2026-11-10T09:00:00.000Z",
         },
       ],
@@ -82,6 +83,7 @@ export const project: Project = {
         {
           applicationId: MAIN_API,
           url: "https://api.boutique.example",
+          connected: true,
           keySetAt: "2026-11-10T09:01:00.000Z",
         },
       ],

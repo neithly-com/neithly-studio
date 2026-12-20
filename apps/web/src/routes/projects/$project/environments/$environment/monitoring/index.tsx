@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { usePlace } from "#src/components/environment-state";
 import { MissingEnvironment } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { Monitoring } from "#src/components/monitoring";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
@@ -12,7 +13,7 @@ import type { EnvironmentPlace } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/monitoring/")({
-  component: MonitoringPage,
+  component: GatedMonitoringPage,
 });
 
 /**
@@ -68,5 +69,14 @@ function MonitoringPage() {
         />
       </PageBody>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedMonitoringPage() {
+  return (
+    <LocalGated page="monitoring">
+      <MonitoringPage />
+    </LocalGated>
   );
 }

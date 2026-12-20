@@ -39,7 +39,14 @@ const boutique: Project = {
       ? {
           ...environment,
           readByBrowser: true,
-          deployments: [{ applicationId: MAIN_API, url: "http://localhost:3000", keySetAt: null }],
+          deployments: [
+            {
+              applicationId: MAIN_API,
+              url: "http://localhost:3000",
+              connected: true,
+              keySetAt: null,
+            },
+          ],
         }
       : environment,
   ),
@@ -69,7 +76,7 @@ const withSite: Project = {
           ...environment,
           deployments: [
             ...environment.deployments,
-            { applicationId: SITE, url: PAGE, keySetAt: null },
+            { applicationId: SITE, url: PAGE, connected: true, keySetAt: null },
           ],
         }
       : environment,
@@ -124,12 +131,61 @@ beforeEach(() => {
 });
 
 describe("Local, read by this browser", () => {
+  it("shows its pages, until it is linked, as the setup alone, which asks nothing of Local", async () => {
+    const screen = await renderApp(`${page}/runs`);
+    await expect
+      .element(screen.getByRole("heading", { name: "Relier votre projet local" }))
+      .toBeVisible();
+    expect(screen.getByRole("heading", { level: 1 }).query()).toBeNull();
+    // The page says no error of its own (the sidebar keeps the state of each application).
+    expect(
+      screen
+        .getByRole("main")
+        .getByText(/Clé refusée/)
+        .query(),
+    ).toBeNull();
+    expect(toLocal).toEqual([]);
+    expect(toTool).toEqual([]);
+
+    await screen.getByRole("link", { name: "Le relier depuis le tableau de bord" }).click();
+    const card = screen.getByRole("region", { name: "Relier votre projet local" });
+    await card.getByLabelText("Collez la clé d'administration locale").fill(KEY);
+    await card.getByRole("button", { name: "Relier" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
+      .toBeVisible();
+  });
+
+  it("shows what linking is, then its three steps in order, the key last", async () => {
+    const screen = await renderApp(page);
+    const card = screen.getByRole("region", { name: "Relier votre projet local" });
+    await expect
+      .element(
+        card.getByRole("img", {
+          name: "Votre machine, reliée à ce navigateur par sa clé d'administration locale",
+        }),
+      )
+      .toBeVisible();
+    const steps = card.getByRole("listitem").elements();
+    expect(steps.map((step) => step.firstElementChild?.textContent)).toEqual(["1", "2", "3"]);
+    expect(steps[1]?.textContent).toContain("Autorisez ce site à lire votre machine");
+    // The field of the key is in the last step, its label its title.
+    expect(
+      steps[2]?.contains(card.getByLabelText("Collez la clé d'administration locale").element()),
+    ).toBe(true);
+    // Until it is linked, the page is the card alone: no heading, the card in its middle.
+    expect(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }).query()).toBeNull();
+    const box = card.element().getBoundingClientRect();
+    const main = document.querySelector("main")!.getBoundingClientRect();
+    expect(Math.abs(box.left + box.width / 2 - (main.left + main.width / 2))).toBeLessThan(2);
+  });
+
   it("links the project on this machine with its key, kept in this browser only", async () => {
     const screen = await renderApp(page);
     const card = screen.getByRole("region", { name: "Relier votre projet local" });
     await expect.element(card.getByText("API principale sur le port 3000.")).toBeVisible();
 
-    const field = card.getByLabelText("3. Collez la clé d'administration locale");
+    const field = card.getByLabelText("Collez la clé d'administration locale");
     await field.fill("trop courte");
     await card.getByRole("button", { name: "Relier" }).click();
     await expect.element(card.getByText(/32 caractères au moins/)).toBeVisible();
@@ -138,6 +194,9 @@ describe("Local, read by this browser", () => {
     await card.getByRole("button", { name: "Relier" }).click();
     await expect
       .element(screen.getByText(/Sur votre machine · lu par ce navigateur sur/))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
       .toBeVisible();
     await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
 
@@ -158,7 +217,7 @@ describe("Local, read by this browser", () => {
     const card = screen.getByRole("region", { name: "Relier votre projet local" });
 
     await expect
-      .element(card.getByText("1. Mettez le projet sur votre machine, puis lancez-le"))
+      .element(card.getByText("Mettez le projet sur votre machine, puis lancez-le"))
       .toBeVisible();
     await expect
       .element(card.getByText(/Son code n'est que sur le serveur d'exécution/))
@@ -179,7 +238,7 @@ describe("Local, read by this browser", () => {
     await expect.element(card.getByText(/sans les changements pas encore commités/)).toBeVisible();
     // The other steps keep their place.
     await expect
-      .element(card.getByLabelText("3. Collez la clé d'administration locale"))
+      .element(card.getByLabelText("Collez la clé d'administration locale"))
       .toBeVisible();
   });
 
@@ -190,7 +249,7 @@ describe("Local, read by this browser", () => {
     const screen = await renderApp(page);
     const card = screen.getByRole("region", { name: "Relier votre projet local" });
 
-    await expect.element(card.getByText("1. Lancez votre projet sur votre machine")).toBeVisible();
+    await expect.element(card.getByText("Lancez votre projet sur votre machine")).toBeVisible();
     await expect.element(card.getByText("pnpm dev", { exact: true })).toBeVisible();
     expect(card.getByRole("link", { name: "Relier un dépôt distant" }).query()).toBeNull();
     expect(card.getByRole("link", { name: /^Télécharger le code/ }).query()).toBeNull();
@@ -213,7 +272,7 @@ describe("Local, read by this browser", () => {
     observer.observe(main, { childList: true, subtree: true, characterData: true });
     onTestFinished(() => observer.disconnect());
 
-    await card.getByLabelText("3. Collez la clé d'administration locale").fill(KEY);
+    await card.getByLabelText("Collez la clé d'administration locale").fill(KEY);
     await card.getByRole("button", { name: "Relier" }).click();
 
     const applications = screen.getByRole("region", { name: "Applications" });

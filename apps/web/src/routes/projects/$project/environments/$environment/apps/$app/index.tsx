@@ -6,6 +6,7 @@ import { z } from "zod";
 import { APPLICATION_TABS, ApplicationView } from "#src/components/application-view";
 import { usePlace } from "#src/components/environment-state";
 import { BackLink, Loading, PageLoadError, PageState } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
   validateSearch: z.object({
     tab: z.enum(APPLICATION_TABS).optional().catch(undefined),
   }),
-  component: ApplicationPage,
+  component: GatedApplicationPage,
 });
 
 /** An application of the project in an environment. */
@@ -104,5 +105,14 @@ function ApplicationPage() {
         />
       </PageBody>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedApplicationPage() {
+  return (
+    <LocalGated page="applications">
+      <ApplicationPage />
+    </LocalGated>
   );
 }

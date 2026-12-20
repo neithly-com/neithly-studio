@@ -21,7 +21,7 @@ import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { awaitsTheTool } from "#src/lib/applications-read";
 import { isOutboxLate } from "#src/lib/engine";
-import { problemSaid, uncountedOf } from "#src/lib/environment";
+import { connectedDeployments, problemSaid, uncountedOf } from "#src/lib/environment";
 import { formatCount, listOf } from "#src/lib/format";
 import {
   applicationLink,
@@ -362,7 +362,7 @@ export function ApplicationCards({
       </h2>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
         {project.applications.map((application) => {
-          const deployment = environment?.deployments.find(
+          const deployment = (environment ? connectedDeployments(environment) : []).find(
             (candidate) => candidate.applicationId === application.id,
           );
           const state = health.applications.find((item) => item.applicationId === application.id);

@@ -17,6 +17,9 @@ forms; this guide says how they look and respond.
 - A detail opened from a list is a side panel. A list whose items have no detail says so; it does
   not open nothing.
 - Every panel that can change size is resized by dragging its border, and keeps its size.
+- A page that waits for a setup (Local not linked, a project with no repository) shows that setup
+  alone, centred in the page, with no page title; the dashboard of Local shows its steps, its other
+  pages the way to it (`LocalGated`).
 
 ## Controls
 

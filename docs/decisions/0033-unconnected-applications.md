@@ -1,7 +1,7 @@
 # 0033. Applications not connected to the tool
 
-Date: 20 December 2026. Status: accepted on 20 December 2026, not built yet (epic #610, features
-#611 and #612). Completes ADR 0017 and ADR 0022: a connected application keeps what they say.
+Date: 20 December 2026. Status: accepted on 20 December 2026, built (epic #610, features #611 and
+#612). Completes ADR 0017 and ADR 0022: a connected application keeps what they say.
 
 ## Context
 
@@ -30,6 +30,12 @@ API (ADR 0022, 0024, 0027): such an application would only show errors.
 - A public address for each application: an internal API must not have to be exposed.
 
 ## Consequences
+
+- A deployment holds `connected` (true by default): the settings of an environment save it, only
+  for an environment whose addresses its developer gives. Dev, deployed by the tool on its own
+  server, keeps every application connected.
+- The key of the environment is sealed for the addresses of its connected APIs only: one not
+  connected takes no key and no connection test.
 
 - The reading of an environment (`@repo/environment-reader`) skips the applications not connected.
 - The generator gives each application the secret and a client to call the others (#612).

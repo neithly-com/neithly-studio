@@ -35,7 +35,16 @@
     "upcomingHint": "Coming soon: its code is waiting for a commit or a merge",
     "failures_one": "{{state}} in {{environment}}, {{count, number}} failure in 24 h",
     "failures_other": "{{state}} in {{environment}}, {{count, number}} failures in 24 h",
-    "stateIn": "{{state}} in {{environment}}"
+    "stateIn": "{{state}} in {{environment}}",
+    "notConnectedIn": "Not connected to the tool in {{environment}}",
+    "notConnectedHint": "Not connected: it runs where the tool does not reach it, so it has no console.",
+    "facts": {
+      "kind": "Kind",
+      "address": "Address",
+      "branch": "Branch",
+      "noBranch": "none set",
+      "environment": "Environment"
+    }
   },
   "palette": {
     "actions": {

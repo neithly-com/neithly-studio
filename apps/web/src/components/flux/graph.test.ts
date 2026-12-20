@@ -66,6 +66,7 @@ function graphOf(applications: Application[]): FluxGraph {
     deployments: applications.map((application, index) => ({
       applicationId: application.id,
       url: `http://localhost:${3000 + index}`,
+      connected: true,
       keySetAt: null,
     })),
   };
