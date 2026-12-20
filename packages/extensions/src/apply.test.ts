@@ -6,6 +6,8 @@ import {
   type InstallInput,
   LOCK_FILE,
   planInstall,
+  planOverrides,
+  planRemove,
   readLock,
   withExtensionsModule,
 } from "./apply";
@@ -277,5 +279,141 @@ describe("the files the tool writes for the extensions", () => {
     const text = appRegistry({ version: 1, extensions: {} }, "api", false);
     expect(text).toContain("export const EXTENSIONS: InstalledExtension[] = [\n];");
     expect(text).not.toContain("#src/database");
+  });
+});
+
+describe("removing a module", () => {
+  const installed = () => applied(PROJECT, install(PROJECT).changes);
+
+  it("takes away its package and what links the project to it, and keeps its tables", () => {
+    const once = installed();
+    const result = planRemove({
+      slug: "basic-auth",
+      deleteTables: false,
+      projectFile: (path) => once[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(result.problems).toEqual([]);
+    expect(result.tables).toEqual([{ name: "basic_auth_users", kept: true }]);
+    expect(Object.keys(after).filter((path) => path.startsWith("packages/basic-auth/"))).toEqual(
+      [],
+    );
+    expect(after["packages/db/src/kept/basic-auth/users.table.ts"]).toBe(
+      EXTENSION_FILES["src/users.table.ts"],
+    );
+    expect(after["packages/db/src/extensions.ts"]).toContain(
+      `export * from "./kept/basic-auth/users.table";`,
+    );
+    expect(after["packages/db/src/extensions.ts"]).not.toContain("@repo/basic-auth");
+    expect(JSON.parse(after["packages/db/package.json"]!).dependencies).toEqual({
+      "@repo/extension-sdk": "workspace:*",
+    });
+    expect(JSON.parse(after["apps/api/package.json"]!).dependencies).not.toHaveProperty(
+      "@repo/basic-auth",
+    );
+    expect(after["apps/api/.env.example"]).toBe("PORT=3000\n");
+    expect(after["apps/api/src/extensions.ts"]).not.toContain("basic");
+    const lock = readLock(after[LOCK_FILE]);
+    expect(lock.extensions).toEqual({});
+    expect(lock.kept).toEqual({
+      "basic-auth": { tables: [{ name: "basic_auth_users", file: "src/users.table.ts" }] },
+    });
+  });
+
+  it("takes its kept tables back when added again", () => {
+    const once = installed();
+    const removed = applied(
+      once,
+      planRemove({ slug: "basic-auth", deleteTables: false, projectFile: (path) => once[path] })
+        .changes,
+    );
+    const again = applied(removed, install(removed).changes);
+
+    expect(again["packages/db/src/kept/basic-auth/users.table.ts"]).toBeUndefined();
+    expect(again["packages/db/src/extensions.ts"]).toBe(once["packages/db/src/extensions.ts"]);
+    expect(readLock(again[LOCK_FILE]).kept).toBeUndefined();
+  });
+
+  it("drops its tables with it when asked", () => {
+    const once = installed();
+    const result = planRemove({
+      slug: "basic-auth",
+      deleteTables: true,
+      projectFile: (path) => once[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(result.tables).toEqual([{ name: "basic_auth_users", kept: false }]);
+    expect(Object.keys(after).some((path) => path.includes("kept/"))).toBe(false);
+    expect(after["packages/db/src/extensions.ts"]).not.toContain("users.table");
+    expect(readLock(after[LOCK_FILE]).kept).toBeUndefined();
+  });
+
+  it("says a module the branch does not have", () => {
+    expect(
+      planRemove({ slug: "basic-auth", deleteTables: false, projectFile: (path) => PROJECT[path] })
+        .problems,
+    ).toEqual(["The branch has no extension basic-auth"]);
+  });
+});
+
+describe("overriding the routes of a module", () => {
+  it("keeps them in the lock file and the lists of the apps, and through an update", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const result = planOverrides({
+      slug: "basic-auth",
+      overrides: {
+        "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } },
+        "POST /auth/register": {},
+      },
+      projectFile: (path) => once[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(result.problems).toEqual([]);
+    expect(result.changes.map((change) => change.path).sort()).toEqual([
+      "apps/api/src/extensions.ts",
+      LOCK_FILE,
+    ]);
+    expect(readLock(after[LOCK_FILE]).extensions["basic-auth"]?.overrides).toEqual({
+      "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } },
+    });
+    expect(after["apps/api/src/extensions.ts"]).toContain(`"path":"/login"`);
+
+    const updated = install(after, { extension: { ...basicAuth, version: "1.1.0" } });
+    expect(
+      readLock(applied(after, updated.changes)[LOCK_FILE]).extensions["basic-auth"]?.overrides,
+    ).toEqual({ "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } } });
+  });
+
+  it("drops the override of a route a new version no longer has, and says so", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const after = applied(
+      once,
+      planOverrides({
+        slug: "basic-auth",
+        overrides: { "POST /auth/register": { access: "key" } },
+        projectFile: (path) => once[path],
+      }).changes,
+    );
+    const result = install(after, { plan: plan(false), settings: { registration: false } });
+    expect(result.warnings).toContain(
+      "POST /auth/register is gone from this version: its override goes too",
+    );
+    expect(result.lock.extensions["basic-auth"]?.overrides).toEqual({});
+  });
+
+  it("refuses a route the module does not have, and two routes on one path", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const overrides = (value: Record<string, { path?: `/${string}` }>) =>
+      planOverrides({ slug: "basic-auth", overrides: value, projectFile: (path) => once[path] })
+        .problems;
+    expect(overrides({ "GET /nowhere": { path: "/x" } })).toEqual([
+      "basic-auth has no route GET /nowhere",
+    ]);
+    expect(overrides({ "POST /auth/register": { path: "/auth/login" } })).toEqual([
+      "POST /auth/register and POST /auth/login would both answer POST /auth/login",
+    ]);
   });
 });

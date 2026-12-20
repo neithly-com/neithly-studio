@@ -4,9 +4,11 @@ import {
   type ConditionGroup,
   type ConditionLeaf,
   conditionTree,
+  MAX_CONDITION_DEPTH,
+  moveCondition,
   writeCondition,
 } from "@repo/element-index";
-import { Plus } from "lucide-react";
+import { GripVertical, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,6 +17,7 @@ import { FieldError } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
+import { cn } from "#src/lib/utils";
 
 // The condition of an If as a form (#518): comparisons of two pieces of code, joined by and or
 // or. Each change writes the whole condition from its tree; what the form cannot say (a call, a
@@ -77,16 +80,122 @@ export function ConditionForm({
       setBusy(false);
     }
   };
-  const group = (level: ConditionGroup, path: number[]) => (
+  // A border per level of group, so that a group in a group reads as one.
+  const BORDERS = ["border-sky-500/60", "border-amber-500/60", "border-emerald-500/60"];
+  // What is being dragged, by its path: dropped on a row, it moves to sit before it.
+  const [dragged, setDragged] = useState<number[]>();
+  const drop = (to: number[]) => {
+    const from = dragged;
+    setDragged(undefined);
+    if (!from) return;
+    const next = moveCondition(tree, from, to);
+    if (next) void write(next);
+  };
+  const dragProps = (here: number[]) => ({
+    draggable: !(disabled || busy),
+    onDragStart: (event: React.DragEvent) => {
+      event.stopPropagation();
+      event.dataTransfer.effectAllowed = "move";
+      setDragged(here);
+    },
+    onDragEnd: () => setDragged(undefined),
+    onDragOver: (event: React.DragEvent) => {
+      if (dragged) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    onDrop: (event: React.DragEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      drop(here);
+    },
+  });
+  const connective = (level: ConditionGroup, here: number[]) =>
+    level.items.length > 1 ? (
+      <Select
+        aria-label={t("conditionForm.connective")}
+        value={level.connective}
+        disabled={disabled || busy}
+        wrapperClassName="w-24"
+        onChange={(event) =>
+          void write(
+            here.length === 0
+              ? { ...tree, connective: event.target.value as "and" | "or" }
+              : replaced(tree, here, { ...level, connective: event.target.value as "and" | "or" }),
+          )
+        }
+      >
+        <option value="and">{t("connectives.and")}</option>
+        <option value="or">{t("connectives.or")}</option>
+      </Select>
+    ) : null;
+  const adders = (level: ConditionGroup, here: number[], depth: number) => {
+    const add = (item: Item) =>
+      void write(
+        here.length === 0
+          ? { ...tree, items: [...tree.items, item] }
+          : replaced(tree, here, { ...level, items: [...level.items, item] }),
+      );
+    const leaf: ConditionLeaf = { left: "value", operator: "===", right: "null" };
+    return (
+      <div className="flex items-center gap-2">
+        {connective(level, here)}
+        <Button variant="ghost" size="sm" disabled={disabled || busy} onClick={() => add(leaf)}>
+          <Plus aria-hidden /> {t("conditionForm.add")}
+        </Button>
+        {depth < MAX_CONDITION_DEPTH && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={disabled || busy}
+            onClick={() =>
+              add({ connective: level.connective === "and" ? "or" : "and", items: [leaf, leaf] })
+            }
+          >
+            <Plus aria-hidden /> {t("conditionForm.addGroup")}
+          </Button>
+        )}
+      </div>
+    );
+  };
+  const group = (level: ConditionGroup, path: number[], depth: number) => (
     <div className="flex flex-col gap-2">
       {level.items.map((item, index) => {
         const here = [...path, index];
         return "items" in item ? (
-          <div key={index} className="rounded-md border border-dashed p-2">
-            {group(item, here)}
+          <div
+            key={index}
+            role="group"
+            aria-label={t("conditionForm.group")}
+            className={cn("flex flex-col gap-2 rounded-md border-2 p-2", BORDERS[depth % 3])}
+            {...dragProps(here)}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <GripVertical
+                aria-hidden
+                className="size-4 shrink-0 cursor-grab text-muted-foreground"
+              />
+              <RemoveButton
+                label={t("conditionForm.removeGroup")}
+                disabled={disabled || busy}
+                onClick={() => void write(replaced(tree, here, undefined))}
+              />
+            </div>
+            {group(item, here, depth + 1)}
+            {adders(item, here, depth + 1)}
           </div>
         ) : (
-          <div key={index} data-condition={index} className="flex items-start gap-2">
+          <div
+            key={index}
+            data-condition={index}
+            className="flex items-start gap-2"
+            {...dragProps(here)}
+          >
+            <GripVertical
+              aria-hidden
+              className="mt-2 size-4 shrink-0 cursor-grab text-muted-foreground"
+            />
             <Input
               aria-label={t("conditionForm.left")}
               className="min-w-0 flex-1 font-mono"
@@ -140,36 +249,8 @@ export function ConditionForm({
   );
   return (
     <div className="flex flex-col gap-2">
-      {group(tree, [])}
-      <div className="flex items-center gap-2">
-        {tree.items.length > 1 && (
-          <Select
-            aria-label={t("conditionForm.connective")}
-            value={tree.connective}
-            disabled={disabled || busy}
-            wrapperClassName="w-24"
-            onChange={(event) =>
-              void write({ ...tree, connective: event.target.value as "and" | "or" })
-            }
-          >
-            <option value="and">{t("connectives.and")}</option>
-            <option value="or">{t("connectives.or")}</option>
-          </Select>
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={disabled || busy}
-          onClick={() =>
-            void write({
-              ...tree,
-              items: [...tree.items, { left: "value", operator: "===", right: "null" }],
-            })
-          }
-        >
-          <Plus aria-hidden /> {t("conditionForm.add")}
-        </Button>
-      </div>
+      {group(tree, [], 0)}
+      {adders(tree, [], 0)}
       <FieldError className="text-xs">{error}</FieldError>
     </div>
   );

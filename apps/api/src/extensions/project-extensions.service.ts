@@ -10,6 +10,8 @@ import {
   type LockedExtension,
   LOCK_FILE,
   planInstall,
+  planOverrides,
+  planRemove,
   readLock,
   SDK_FOLDER,
 } from "@repo/extensions/apply";
@@ -21,7 +23,14 @@ import {
   readExtensionFile,
   readPlan,
 } from "@repo/extensions/store";
-import type { AddExtension, ExtensionPreview, ProjectExtensions } from "@repo/schemas";
+import type {
+  AddExtension,
+  ExtensionPreview,
+  ExtensionRemoval,
+  ProjectExtensions,
+  RemoveProjectExtension,
+  SetRouteOverrides,
+} from "@repo/schemas";
 
 import { GitHub } from "#src/extensions/github";
 import { ApplicationsService } from "#src/projects/applications.service";
@@ -102,6 +111,20 @@ export class ExtensionNotAdded extends ConflictException {
   }
 }
 
+/** Why a module cannot be removed: the API says it as `problem`, with the list of reasons. */
+export class ExtensionNotRemoved extends ConflictException {
+  constructor(message: string, problems: string[]) {
+    super({ statusCode: 409, problem: "extension_not_removed", message, problems });
+  }
+}
+
+/** Why routes of a module cannot be overridden so. */
+export class RoutesNotChanged extends ConflictException {
+  constructor(message: string, problems: string[]) {
+    super({ statusCode: 409, problem: "routes_not_changed", message, problems });
+  }
+}
+
 const isMissing = (error: unknown) =>
   error instanceof ExecutorError && error.problem === "not_found";
 
@@ -139,6 +162,7 @@ export class ProjectExtensionsService {
         settings: locked.settings,
         tables: locked.tables.map((table) => table.name),
         routes: locked.routes.map(({ method, path }) => ({ method, path })),
+        overrides: locked.overrides,
       })),
     };
   }
@@ -188,10 +212,7 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new ExtensionNotAdded(`${installed.extension.name} cannot be added`, result.problems);
     }
-    const { branches } = await this.executor.describeWorkspace(projectId);
-    const taken = new Set(branches.map((branch) => branch.name));
-    let name = `${BRANCH_PREFIX}${slug}`;
-    for (let next = 2; taken.has(name); next++) name = `${BRANCH_PREFIX}${slug}-${next}`;
+    const name = await this.freeBranch(projectId, `${BRANCH_PREFIX}${slug}`);
     const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
     const committed = await this.repositories.commit(projectId, {
       branch: created.name,
@@ -201,9 +222,130 @@ export class ProjectExtensionsService {
           ? `feat: add the extension ${installed.extension.id} ${installed.extension.version}`
           : `feat: update the extension ${installed.extension.id} to ${installed.extension.version}`,
       author: PLATFORM_AUTHOR,
-      changes: result.changes,
+      changes: await this.formatted(projectId, body.branch, result.changes),
     });
     return { branch: committed.branch, commit: committed.commit };
+  }
+
+  /** What removing the module of `slug` from a branch would write. */
+  async previewRemoval(
+    projectId: string,
+    slug: string,
+    body: RemoveProjectExtension,
+  ): Promise<ExtensionRemoval> {
+    const result = await this.removal(projectId, slug, body);
+    const existing = await this.existingOf(
+      projectId,
+      body.branch,
+      result.changes.filter((change) => change.content !== null).map((change) => change.path),
+    );
+    return {
+      files: result.changes.map((change) => ({
+        path: change.path,
+        change:
+          change.content === null ? "removed" : existing.has(change.path) ? "changed" : "added",
+      })),
+      tables: result.tables,
+      problems: result.problems,
+      warnings: result.warnings,
+    };
+  }
+
+  /** Removes the module of `slug` on a new branch from `body.branch`, to merge from the editor. */
+  async remove(projectId: string, slug: string, body: RemoveProjectExtension) {
+    // Its rows go with the next migration: the name typed again says it was meant.
+    if (body.deleteTables && body.confirm !== slug) {
+      throw new ExtensionNotRemoved(`Type ${slug} to delete its tables`, [
+        `confirm is not ${slug}`,
+      ]);
+    }
+    const result = await this.removal(projectId, slug, body);
+    if (result.problems.length > 0) {
+      throw new ExtensionNotRemoved(`${slug} cannot be removed`, result.problems);
+    }
+    const name = await this.freeBranch(projectId, `${BRANCH_PREFIX}${slug}-removal`);
+    const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
+    const committed = await this.repositories.commit(projectId, {
+      branch: created.name,
+      parent: created.head,
+      message: body.deleteTables
+        ? `feat: remove the extension ${slug} and its tables`
+        : `feat: remove the extension ${slug}, keeping its tables`,
+      author: PLATFORM_AUTHOR,
+      changes: await this.formatted(projectId, body.branch, result.changes),
+    });
+    return { branch: committed.branch, commit: committed.commit };
+  }
+
+  /**
+   * Changes the path, access or rate limit of routes of a module on a branch of its own: the lock
+   * file and the lists of its apps, never its files.
+   */
+  async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
+    const project = await this.projectFiles(projectId, body.branch, slug, []);
+    const result = planOverrides({
+      slug,
+      overrides: body.overrides,
+      projectFile: (path) => project.get(path),
+    });
+    if (result.problems.length > 0) {
+      throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
+    }
+    const name = await this.freeBranch(projectId, `${BRANCH_PREFIX}${slug}-routes`);
+    const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
+    const committed = await this.repositories.commit(projectId, {
+      branch: created.name,
+      parent: created.head,
+      message: `feat: change the routes of the extension ${slug}`,
+      author: PLATFORM_AUTHOR,
+      changes: await this.formatted(projectId, body.branch, result.changes),
+    });
+    return { branch: committed.branch, commit: committed.commit };
+  }
+
+  private async removal(projectId: string, slug: string, body: RemoveProjectExtension) {
+    const project = await this.projectFiles(projectId, body.branch, slug, []);
+    return planRemove({
+      slug,
+      deleteTables: body.deleteTables,
+      projectFile: (path) => project.get(path),
+    });
+  }
+
+  /**
+   * The changes as the project's formatter leaves them: the tool writes its files in one line where
+   * it can, and the project's `format:check` must pass on the branch as it is merged. A file oxfmt
+   * refuses is written as it is.
+   */
+  private async formatted(
+    projectId: string,
+    branch: string,
+    changes: { path: string; content: string | null }[],
+  ) {
+    return Promise.all(
+      changes.map(async (change) => {
+        if (change.content === null || !/\.(ts|json)$/.test(change.path)) return change;
+        try {
+          const { content } = await this.repositories.format(projectId, {
+            branch,
+            path: change.path,
+            content: change.content,
+          });
+          return { ...change, content };
+        } catch {
+          return change;
+        }
+      }),
+    );
+  }
+
+  /** `name`, or the first of `name-2`, `name-3`… that the repository does not have. */
+  private async freeBranch(projectId: string, name: string) {
+    const { branches } = await this.executor.describeWorkspace(projectId);
+    const taken = new Set(branches.map((branch) => branch.name));
+    let free = name;
+    for (let next = 2; taken.has(free); next++) free = `${name}-${next}`;
+    return free;
   }
 
   private async work(projectId: string, slug: string, body: AddExtension) {

@@ -159,5 +159,40 @@
     "sameVersion": "Version {{version}} is already on {{branch}}: this applies the settings chosen.",
     "conflicts_one": "You and the new version changed the same lines of {{count}} file: it is written with both, to settle in the editor before you merge the branch.",
     "conflicts_other": "You and the new version changed the same lines of {{count}} files: they are written with both, to settle in the editor before you merge the branch."
+  },
+  "remove": {
+    "open": "Remove from {{project}}",
+    "title": "Remove {{name}} from {{project}}",
+    "files_one": "{{count}} file of the module goes, on a new branch from {{branch}}, with what links the project to it.",
+    "files_other": "{{count}} files of the module go, on a new branch from {{branch}}, with what links the project to it.",
+    "tablesKept": "Its tables stay, with their rows: {{tables}}. Added again, the module finds them.",
+    "tablesDropped": "Its tables go: {{tables}}. The next migration drops them, with their rows.",
+    "deleteTables": "Delete its tables and their rows too",
+    "typeName": "Type {{name}} to delete its tables.",
+    "back": "Back",
+    "busy": "Removing…",
+    "confirm": "Remove on a new branch",
+    "failed": "The module was not removed: {{reason}}",
+    "done": "{{name}} is removed on the branch {{branch}}. Review it and merge it from the editor."
+  },
+  "routes": {
+    "open": "Routes",
+    "title": "Routes of {{name}} in {{project}}",
+    "hint": "Change the path, who may call or the rate limit of a route. Left blank, a field keeps what the module says. An update of the module keeps these changes.",
+    "path": "Path",
+    "access": "Access",
+    "accessOwn": "As the module says",
+    "accessPublic": "Anyone",
+    "accessKey": "The key of the API",
+    "accessUser": "A user signed in",
+    "rateLimit": "Rate limit",
+    "requests": "Requests allowed for {{route}}",
+    "seconds": "Window in seconds for {{route}}",
+    "per": "per",
+    "secondsUnit": "s",
+    "confirm": "Save on a new branch",
+    "busy": "Saving…",
+    "failed": "The routes were not changed: {{reason}}",
+    "done": "The routes of {{name}} are changed on the branch {{branch}}. Review it and merge it from the editor."
   }
 }

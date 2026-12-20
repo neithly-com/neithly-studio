@@ -3,7 +3,7 @@
 | Kind                  | Where                                            | Needs                         |
 | --------------------- | ------------------------------------------------ | ----------------------------- |
 | Units                 | `*.test.ts` beside the code                      | Nothing                       |
-| API, engine, executor | `apps/api`, `apps/executor`, `packages/workflow` | `pnpm infra:up` (or `:local`) |
+| API, engine, executor | `apps/api`, `apps/executor`                      | `pnpm infra:up` (or `:local`) |
 | Console               | `apps/web`, in Chromium, the API replaced by MSW | Playwright's Chromium         |
 | End to end            | `apps/e2e`, in Chromium, WebKit and Firefox      | `pnpm infra:up`, a build      |
 | Generated project     | `check-project`                                  | Docker, several minutes       |

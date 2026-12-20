@@ -130,6 +130,7 @@ function withOldHello(route: string, files = ["src/hello.route.ts"]) {
 function service(project: Record<string, string> = PROJECT, downloads: string[] = []) {
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
   const branches: { name: string; from: string }[] = [];
+  const formatted: string[] = [];
   const executor = {
     file: async (_: string, __: string, path: string) => {
       if (!(path in project)) throw new ExecutorError(404, "not_found", `No ${path}`);
@@ -161,6 +162,11 @@ function service(project: Record<string, string> = PROJECT, downloads: string[] 
       commits.push(input);
       return { branch: input.branch, commit: "c2", parent: "h1", pushed: false };
     },
+    // Records what goes through the project's formatter, and gives it back as it is.
+    format: async (_: string, body: { path: string; content: string }) => {
+      formatted.push(body.path);
+      return { content: body.content };
+    },
   };
   const applications = {
     read: async () => ({
@@ -174,6 +180,7 @@ function service(project: Record<string, string> = PROJECT, downloads: string[] 
   return {
     commits,
     branches,
+    formatted,
     extensions: new ProjectExtensionsService(
       instance(),
       applications as unknown as ApplicationsService,
@@ -235,6 +242,16 @@ describe("adding a module to a project", () => {
       id: "alice/hello",
       apps: ["api"],
     });
+  });
+
+  it("formats the TypeScript and JSON it writes with the project's formatter before committing", async () => {
+    const { extensions, formatted, commits } = service();
+    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    expect(formatted).toContain("apps/api/src/app.module.ts");
+    expect(formatted).toContain("apps/api/src/extensions.ts");
+    expect(formatted).toContain(LOCK_FILE);
+    expect(formatted.every((path) => /\.(ts|json)$/.test(path))).toBe(true);
+    expect(commits[0]!.changes.map((change) => change.path).sort()).toEqual([...formatted].sort());
   });
 
   it("refuses an application of another kind, and an extension the instance does not have", async () => {
@@ -320,6 +337,92 @@ describe("updating a module of a project", () => {
     await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
     const written = commits[0]!.changes.map((change) => change.content ?? "").join("");
     expect(written).not.toContain("not for the project");
+  });
+});
+
+describe("removing a module from a project", () => {
+  /** The project once `hello` is added, as the commit of the add leaves it. */
+  async function withHello() {
+    const { extensions, commits } = service();
+    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    const project = { ...PROJECT };
+    for (const change of commits[0]!.changes) {
+      if (change.content === null) delete project[change.path];
+      else project[change.path] = change.content;
+    }
+    return project;
+  }
+
+  it("shows what goes, then commits it on a branch of its own", async () => {
+    const { extensions, commits, branches } = service(await withHello());
+    const preview = await extensions.previewRemoval("p", "hello", {
+      branch: "main",
+      deleteTables: false,
+    });
+    expect(preview.problems).toEqual([]);
+    expect(preview.files).toContainEqual({
+      path: "packages/hello/src/hello.route.ts",
+      change: "removed",
+    });
+    expect(commits).toEqual([]);
+
+    const removed = await extensions.remove("p", "hello", { branch: "main", deleteTables: false });
+    expect(branches).toEqual([{ name: "ext/hello-removal", from: "main" }]);
+    expect(removed.branch).toBe("ext/hello-removal");
+    const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!;
+    expect(readLock(lock.content!).extensions).toEqual({});
+    expect(commits[0]).toMatchObject({
+      message: "feat: remove the extension hello, keeping its tables",
+    });
+  });
+
+  it("deletes the tables only with the name typed again, and refuses a module the branch lacks", async () => {
+    const { extensions, commits } = service(await withHello());
+    await expect(
+      extensions.remove("p", "hello", { branch: "main", deleteTables: true, confirm: "Hello" }),
+    ).rejects.toMatchObject({ response: { problem: "extension_not_removed" } });
+    await expect(
+      service().extensions.remove("p", "hello", { branch: "main", deleteTables: false }),
+    ).rejects.toMatchObject({
+      response: { problems: ["The branch has no extension hello"] },
+    });
+    expect(commits).toEqual([]);
+    await extensions.remove("p", "hello", { branch: "main", deleteTables: true, confirm: "hello" });
+    expect(commits[0]).toMatchObject({
+      message: "feat: remove the extension hello and its tables",
+    });
+  });
+});
+
+describe("overriding the routes of a module", () => {
+  it("commits the overrides on a branch of its own, and lists them", async () => {
+    const { extensions, commits } = service();
+    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    const project = { ...PROJECT };
+    for (const change of commits[0]!.changes)
+      if (change.content) project[change.path] = change.content;
+
+    const routes = service(project);
+    const done = await routes.extensions.setOverrides("p", "hello", {
+      branch: "main",
+      overrides: { "GET /hello": { path: "/hi", access: "user" } },
+    });
+    expect(done.branch).toBe("ext/hello-routes");
+    expect(routes.commits[0]!.changes.map((change) => change.path).sort()).toEqual([
+      "apps/api/src/extensions.ts",
+      LOCK_FILE,
+    ]);
+    const lock = routes.commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!;
+    const listed = await service({ ...project, [LOCK_FILE]: lock }).extensions.list("p", "main");
+    expect(listed.extensions[0]?.overrides).toEqual({
+      "GET /hello": { path: "/hi", access: "user" },
+    });
+    await expect(
+      routes.extensions.setOverrides("p", "hello", {
+        branch: "main",
+        overrides: { "GET /nowhere": { path: "/x" } },
+      }),
+    ).rejects.toMatchObject({ response: { problem: "routes_not_changed" } });
   });
 });
 

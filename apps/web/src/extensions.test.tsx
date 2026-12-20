@@ -469,6 +469,141 @@ describe("adding a module to a project", () => {
     });
   });
 
+  it("removes it from the branch, its tables kept unless its name is typed again", async () => {
+    const removals: unknown[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "main",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: { registration: true, session: "token" },
+              tables: ["basic_auth_users"],
+              routes: [],
+            },
+          ],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, installed: "1.0.0" }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/removal/preview", async ({ request }) => {
+        const { deleteTables } = (await request.json()) as { deleteTables: boolean };
+        return HttpResponse.json({
+          files: [
+            { path: "packages/basic-auth/src/login.route.ts", change: "removed" },
+            { path: "packages/basic-auth/package.json", change: "removed" },
+            { path: "nocode.extensions.json", change: "changed" },
+          ],
+          tables: [{ name: "basic_auth_users", kept: !deleteTables }],
+          problems: [],
+          warnings: [],
+        });
+      }),
+      http.post("*/projects/:projectId/extensions/:id/removal", async ({ request }) => {
+        removals.push(await request.json());
+        return HttpResponse.json(
+          { branch: "ext/basic-auth-removal", commit: "e".repeat(40) },
+          { status: 201 },
+        );
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await screen.getByRole("button", { name: "Retirer de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Retirer Basic Auth de Boutique" });
+    await expect.element(dialog.getByText(/Ses tables restent, avec leurs lignes/)).toBeVisible();
+    await expect.element(dialog.getByText(/2 fichiers du module partent/)).toBeVisible();
+
+    await dialog
+      .getByRole("checkbox", { name: "Supprimer aussi ses tables et leurs lignes" })
+      .click();
+    await expect.element(dialog.getByText(/La prochaine migration les supprime/)).toBeVisible();
+    const confirm = dialog.getByRole("button", { name: "Retirer sur une nouvelle branche" });
+    await expect.element(confirm).toBeDisabled();
+    await dialog
+      .getByRole("textbox", { name: "Tapez basic-auth pour supprimer ses tables." })
+      .fill("basic-auth");
+    await confirm.click();
+
+    await expect
+      .element(dialog.getByText(/est retiré sur la branche ext\/basic-auth-removal/))
+      .toBeVisible();
+    expect(removals).toEqual([{ branch: "main", deleteTables: true, confirm: "basic-auth" }]);
+  });
+
+  it("changes the routes of a module on the branch, keeping blank what the module says", async () => {
+    const saved: unknown[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "main",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: { registration: true, session: "token" },
+              tables: ["basic_auth_users"],
+              routes: [
+                { method: "POST", path: "/auth/login" },
+                { method: "GET", path: "/auth/me" },
+              ],
+              overrides: { "GET /auth/me": { access: "key" } },
+            },
+          ],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, installed: "1.0.0" }),
+      ),
+      http.put("*/projects/:projectId/extensions/:id/overrides", async ({ request }) => {
+        saved.push(await request.json());
+        return HttpResponse.json(
+          { branch: "ext/basic-auth-routes", commit: "f".repeat(40) },
+          { status: 201 },
+        );
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await screen.getByRole("button", { name: "Routes" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
+    const paths = dialog.getByRole("textbox", { name: "Chemin" });
+    await paths.first().fill("/login");
+    await dialog
+      .getByRole("textbox", { name: "Requêtes permises pour POST /auth/login" })
+      .fill("3");
+    await dialog
+      .getByRole("textbox", { name: "Fenêtre en secondes pour POST /auth/login" })
+      .fill("60");
+    await dialog.getByRole("button", { name: "Enregistrer sur une nouvelle branche" }).click();
+
+    await expect
+      .element(dialog.getByText(/sont changées sur la branche ext\/basic-auth-routes/))
+      .toBeVisible();
+    expect(saved).toEqual([
+      {
+        branch: "main",
+        overrides: {
+          "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } },
+          "GET /auth/me": { access: "key" },
+        },
+      },
+    ]);
+  });
+
   it("asks to open a project first, and a repository for the project", async () => {
     worker.use(getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }));
     const outside = await renderApp("/extensions?extension=basic-auth");
