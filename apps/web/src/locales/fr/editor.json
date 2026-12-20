@@ -198,6 +198,7 @@
     "explorer": "Explorateur",
     "explorerWidth": "Largeur de l'explorateur",
     "panes": "Volets de l'explorateur",
+    "collapseAll": "Tout replier",
     "elementsOnly": "Éléments seulement",
     "protectedBranch": "branche protégée",
     "sides": {

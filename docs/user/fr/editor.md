@@ -7,7 +7,7 @@ serveur, et entre dans le dépôt quand vous commitez.
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
-fichier de le renommer, de le déplacer ou de le supprimer. La recherche parcourt toute la branche.
+fichier de le renommer, de le déplacer ou de le supprimer. **Tout replier**, en tête de l'explorateur, referme tous les dossiers. La recherche parcourt toute la branche.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
 grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres.
 
