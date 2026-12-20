@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import type { MigrationHint, MigrationQuestion } from "#src/migration-hints";
-import type { MigrationWarning } from "#src/migration-warnings";
+import type { MigrationHint, MigrationQuestion } from "#src/migrations/migration-hints";
+import type { MigrationWarning } from "#src/migrations/migration-warnings";
 
 /**
  * What a job does, step after step. The checks: the folder of the branch, its install, its

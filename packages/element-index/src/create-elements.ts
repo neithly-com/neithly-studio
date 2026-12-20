@@ -101,6 +101,8 @@ export interface NewColumn {
   values?: string[];
   /** The table a relation points at. */
   references?: TableReference;
+  /** A list of values of its type (`.array()` of Postgres), not a relation, with no default. */
+  array?: boolean;
 }
 
 export interface NewTable {
@@ -339,6 +341,8 @@ export function checkNewColumn(column: NewColumn): string | undefined {
   if (type === "relation" && column.references === undefined) {
     return say("create.relationNoTable", { name });
   }
+  if (column.array && type === "relation") return say("create.arrayOfRelation", { name });
+  if (column.array && column.default !== undefined) return say("create.arrayDefault", { name });
   if (column.default === undefined) return undefined;
   const written = newDefault(column, column.default);
   if (!written) {
@@ -439,6 +443,7 @@ export function columnCode(column: NewColumn, table: string): ColumnCode {
     pg.push(COLUMN_TYPES[column.type].pg);
     call = COLUMN_TYPES[column.type].call;
   }
+  if (column.array) call += ".array()";
   if (!column.optional) call += ".notNull()";
   const written = column.default === undefined ? undefined : newDefault(column, column.default);
   if (written && "call" in written) call += `.${written.call}`;

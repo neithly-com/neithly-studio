@@ -1209,6 +1209,38 @@ describe("several apps", () => {
     expect(contentOf(files, `${ORDERS}/orders.module.ts`)).not.toContain("OrdersShippingModule");
   });
 
+  it("writes a shared type as a schema, in its app or, when several use it, in the package", () => {
+    const address = {
+      id: "address",
+      version: 1,
+      module: "orders",
+      label: "Where to deliver",
+      fields: { street: { type: "string" }, city: { type: "string", optional: true } },
+    };
+    const alone = withShipping();
+    alone.types = [address];
+    const kept = generate(alone).files;
+    const type = contentOf(kept, `${ORDERS}/types/address.type.ts`);
+    expect(type).toContain("export const addressSchema = z.object(");
+    expect(type).toContain("export type Address = z.infer<typeof addressSchema>;");
+    expect(kept.map((file) => file.path)).not.toContain(
+      "packages/orders/src/types/address.type.ts",
+    );
+
+    const shared = withShipping();
+    shared.types = [address];
+    shared.events.push({
+      id: "shipping.noted",
+      version: 1,
+      module: "orders/shipping",
+      payload: {},
+      uses: ["address"],
+    });
+    const files = generate(shared).files.map((file) => file.path);
+    expect(files).toContain("packages/orders/src/types/address.type.ts");
+    expect(files).not.toContain(`${ORDERS}/types/address.type.ts`);
+  });
+
   it("puts the events two apps use in the package of their module, and imports them from it", () => {
     const { files } = generate(withShipping());
     const paths = files.map((file) => file.path);

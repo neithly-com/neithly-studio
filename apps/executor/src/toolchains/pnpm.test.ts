@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
 
 import { runCommand } from "#src/command";
-import { pnpmCommand } from "#src/pnpm";
+import { pnpmCommand } from "#src/toolchains/pnpm";
 
 describe("how the executor starts pnpm", () => {
   it("starts the pnpm that runs it on Windows, where pnpm on the PATH is a .cmd", () => {

@@ -1,7 +1,11 @@
 import type { TableColumn } from "@repo/element-index";
 import { describe, expect, it } from "vitest";
 
-import { columnValueType, parameterValueType } from "#src/components/organigram/value-types";
+import {
+  columnValueType,
+  fitsType,
+  parameterValueType,
+} from "#src/components/organigram/value-types";
 
 const at = { from: 0, to: 1, line: 1, endLine: 1 };
 const column = (type: string, more: Partial<TableColumn> = {}): TableColumn => ({
@@ -94,5 +98,21 @@ describe("what a value given to a parameter is, as its type is written (P15)", (
       "",
     ])
       expect(parameterValueType(type), String(type)).toBeUndefined();
+  });
+});
+
+describe("which names fit a field by their type (#516)", () => {
+  it("holds back a name of another known type, and nothing else", () => {
+    expect(fitsType("string", { type: "text" })).toBe(true);
+    expect(fitsType("number", { type: "text" })).toBe(false);
+    expect(fitsType("boolean", { type: "number" })).toBe(false);
+    expect(fitsType("number", { type: "number" })).toBe(true);
+    expect(fitsType("string[]", { type: "text", array: true })).toBe(true);
+    expect(fitsType("string", { type: "text", array: true })).toBe(false);
+    // An unknown type of a name, or of the field, holds nothing back.
+    expect(fitsType("Order", { type: "text" })).toBe(true);
+    expect(fitsType("number", { type: "date" })).toBe(true);
+    expect(fitsType(undefined, { type: "text" })).toBe(true);
+    expect(fitsType("number", undefined)).toBe(true);
   });
 });
