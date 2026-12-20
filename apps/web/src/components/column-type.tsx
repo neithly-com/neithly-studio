@@ -124,8 +124,14 @@ function TypeForm({
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
   const references = tables.find((table) => table.name === target);
+  // A list of choices stays what it is while its values change: a value dropped from it fails the
+  // migration if a row holds it, which the window of the commit says.
+  const valuesChanged =
+    now === "enum" &&
+    type === "enum" &&
+    values.join("\u0000") !== (column.values ?? []).join("\u0000");
   const ready =
-    type !== now &&
+    (type !== now || valuesChanged) &&
     (type !== "enum" || values.length > 0) &&
     (type !== "relation" || references !== undefined);
 
@@ -188,13 +194,15 @@ function TypeForm({
             <Target said={column.name} value={target} tables={tables} onChange={setTarget} />
           </div>
         ))}
-      <p className="text-xs text-muted-foreground">{t("type.hint")}</p>
+      <p className="text-xs text-muted-foreground">
+        {now === "enum" && type === "enum" ? t("type.valuesHint") : t("type.hint")}
+      </p>
       <FieldError id={`${id}-error`} className="text-xs">
         {error}
       </FieldError>
       <div className="flex justify-end">
         <Button type="submit" size="sm" disabled={disabled || sending || !ready}>
-          {t("type.change")}
+          {now === "enum" && type === "enum" ? t("type.saveValues") : t("type.change")}
         </Button>
       </div>
     </form>

@@ -22,7 +22,8 @@ export type Trigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event?: string; reference?: Reference }
   | { type: "manual" }
-  | { type: "unknown" };
+  /** Another kind of start, with the `type` the code writes for it when it is a string. */
+  | { type: "unknown"; kind?: string };
 
 /** An option of a part the reader reads as a literal. */
 export type CodeOption = "attempts" | "backoff" | "duration" | "timeout" | "status" | "message";

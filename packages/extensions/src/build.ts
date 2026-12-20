@@ -1,0 +1,162 @@
+import { matchesGlob } from "node:path";
+
+import { type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+
+/**
+ * What `nocode extension build` makes of the sources of a module (ADR 0051): a plan per combination
+ * of its boolean and choice settings, found as the SDK says. The files are its sources, read
+ * without running them, but for `extension.ts`, whose conditions are functions: its caller
+ * evaluates it and gives what `defineExtension` returned.
+ */
+
+type SettingDefinition =
+  | { type: "boolean"; default?: boolean }
+  | { type: "choice"; options: readonly string[]; default?: string }
+  | { type: "string" | "number"; env: string; default?: string | number }
+  | { type: "secret"; env: string };
+
+type Condition = (context: { settings: Record<string, unknown>; target: string }) => boolean;
+
+/** What `defineExtension` gives, as far as the plans need it. */
+export interface BuildDefinition {
+  id: string;
+  targets?: readonly string[];
+  settings?: Record<string, SettingDefinition>;
+  include?: Record<string, Condition>;
+  exclude?: readonly string[];
+}
+
+export interface BuiltPlan {
+  key: string;
+  plan: Plan;
+}
+
+/** The files of a module that are not code to copy: its manifest, its plans, its docs, its assets. */
+const NOT_COPIED = [
+  "extension.ts",
+  "extension.json",
+  "plans/**",
+  "docs/**",
+  "assets/**",
+  "*.md",
+  "LICENSE*",
+  "package.json",
+  "tsconfig.json",
+];
+
+/** The values each plan setting takes: a boolean both, a choice each of its options. */
+export function planCombinations(settings: BuildDefinition["settings"] = {}) {
+  const names = Object.keys(settings)
+    .filter((name) => settings[name]!.type === "boolean" || settings[name]!.type === "choice")
+    .sort();
+  let combinations: Record<string, boolean | string>[] = [{}];
+  for (const name of names) {
+    const definition = settings[name]!;
+    const values: (boolean | string)[] =
+      definition.type === "choice" ? [...definition.options] : [false, true];
+    combinations = combinations.flatMap((done) =>
+      values.map((value) => ({ ...done, [name]: value })),
+    );
+  }
+  return combinations;
+}
+
+/** The values of every setting for a combination: the defaults of those that are not in a plan. */
+function settingsFor(
+  settings: BuildDefinition["settings"] = {},
+  combination: Record<string, boolean | string>,
+) {
+  return Object.fromEntries(
+    Object.entries(settings).map(([name, definition]) => [
+      name,
+      name in combination
+        ? combination[name]
+        : "default" in definition
+          ? definition.default
+          : undefined,
+    ]),
+  );
+}
+
+/** The first string a key is given in the call of `define…` of a file: `method: "POST"`. */
+function given(text: string, key: string) {
+  return new RegExp(`\\b${key}\\s*:\\s*["'\`]([^"'\`]+)["'\`]`).exec(text)?.[1];
+}
+
+/** The name of the table a `*.table.ts` declares: `snakeCase.table("basic_auth_users", …)`. */
+const tableName = (text: string) =>
+  /\b(?:pgTable|\.table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
+
+const byPath = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The plans of a module, with what could not be read in its files, one line each. */
+export function buildPlans(
+  definition: BuildDefinition,
+  files: Readonly<Record<string, string>>,
+): { plans: BuiltPlan[]; problems: string[] } {
+  const problems: string[] = [];
+  const target = definition.targets?.[0] ?? "";
+  const sources = Object.keys(files)
+    .filter((path) => !NOT_COPIED.some((pattern) => matchesGlob(path, pattern)))
+    .filter((path) => !(definition.exclude ?? []).some((pattern) => matchesGlob(path, pattern)))
+    .sort(byPath);
+  for (const pattern of Object.keys(definition.include ?? {})) {
+    if (!sources.some((path) => matchesGlob(path, pattern))) {
+      problems.push(`include: ${pattern} names no file of the extension`);
+    }
+  }
+
+  const plans = planCombinations(definition.settings).map((combination): BuiltPlan => {
+    const settings = settingsFor(definition.settings, combination);
+    const copied = sources.filter((path) =>
+      Object.entries(definition.include ?? {}).every(
+        ([pattern, condition]) => !matchesGlob(path, pattern) || condition({ settings, target }),
+      ),
+    );
+    const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
+    const operations: PlanOperation[] = [{ op: "files", paths: copied }];
+    for (const file of of(".table.ts")) {
+      const name = tableName(files[file]!);
+      if (name === undefined) problems.push(`${file}: no table name written as a string`);
+      else operations.push({ op: "table", name, file });
+    }
+    for (const definitionOf of Object.values(definition.settings ?? {})) {
+      if (!("env" in definitionOf)) continue;
+      if (definitionOf.type === "secret") {
+        operations.push({ op: "env", name: definitionOf.env, secret: true });
+      } else {
+        operations.push({
+          op: "env",
+          name: definitionOf.env,
+          ...(definitionOf.default === undefined ? {} : { default: String(definitionOf.default) }),
+        });
+      }
+    }
+    for (const file of of(".provider.ts")) {
+      const kind = given(files[file]!, "kind");
+      const name = given(files[file]!, "name");
+      if (kind === undefined || name === undefined) {
+        problems.push(`${file}: its kind and its name are not written as strings`);
+      } else operations.push({ op: "provider", kind, name, file });
+    }
+    for (const file of of(".node.ts")) {
+      const category = given(files[file]!, "category");
+      if (category === undefined) problems.push(`${file}: its category is not written as a string`);
+      else operations.push({ op: "node", file, category });
+    }
+    for (const file of of(".route.ts")) {
+      const method = given(files[file]!, "method");
+      const path = given(files[file]!, "path");
+      if (method === undefined || path === undefined) {
+        problems.push(`${file}: its method and its path are not written as strings`);
+      } else {
+        operations.push({ op: "route", method: method as "GET", path, file });
+      }
+    }
+    return {
+      key: planKey(combination),
+      plan: { plan: PLAN_VERSION, settings: combination, operations },
+    };
+  });
+  return { plans, problems: [...new Set(problems)] };
+}

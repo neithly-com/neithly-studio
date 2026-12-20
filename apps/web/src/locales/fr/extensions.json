@@ -5,11 +5,6 @@
     "installed": "Installées",
     "discover": "Découvrir"
   },
-  "discover": {
-    "soon": "Bientôt",
-    "title": "La marketplace arrive",
-    "text": "Les extensions officielles, communautaires et certifiées seront listées ici. D'ici là, importez-en une depuis un dépôt GitHub public."
-  },
   "search": "Rechercher une extension",
   "filters": {
     "label": "Filtrer les extensions",
@@ -77,6 +72,7 @@
     "updating": "Mise à jour…",
     "updateHint": "Les applications existantes gardent leur code : seules les nouvelles et les outils suivent.",
     "upToDate": "À jour",
+    "newestNeedsTool": "La {{version}}, dernière version, demande une version plus récente de l'outil.",
     "checking": "Recherche d'une version plus récente…",
     "checkFailed": "Impossible de chercher une version plus récente : {{reason}}",
     "updated": "Mise à jour vers {{version}}.",
@@ -95,7 +91,7 @@
   },
   "importDialog": {
     "title": "Importer une extension",
-    "hint": "Depuis un dossier d'un dépôt GitHub public qui contient un <code>extension.json</code>.",
+    "hint": "Depuis un dossier d'un dépôt GitHub public qui contient un <code>extension.json</code>. Une extension importée ainsi est marquée « Non listée ».",
     "repository": "Dépôt",
     "repositoryPlaceholder": "propriétaire/nom ou son adresse GitHub",
     "read": "Lire",
@@ -116,8 +112,11 @@
     "problems": {
       "invalid_extension": "Son extension.json ne suit pas le format.",
       "built_in": "L'outil a déjà ce type d'application.",
-      "id_taken": "Une extension de cet identifiant vient d'un autre dépôt."
+      "id_taken": "Une extension de cet identifiant vient d'un autre dépôt.",
+      "kind_taken": "Un type d'application de ce nom vient d'une autre extension.",
+      "tool_too_old": "Cette extension demande une version plus récente de l'outil : mettez d'abord l'outil à jour."
     },
+    "compatible": "Installer plutôt la {{version}}, que cette version de l'outil accepte",
     "refusals": {
       "repository_not_found": "Ce dépôt n'existe pas, ou n'est pas public.",
       "ref_not_found": "Cette version n'existe pas dans le dépôt.",
@@ -201,5 +200,54 @@
     "busy": "Enregistrement…",
     "failed": "Les routes n'ont pas été changées : {{reason}}",
     "done": "Les routes de {{name}} sont changées sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur."
+  },
+  "market": {
+    "loading": "Lecture de la marketplace…",
+    "failed": "La marketplace n'a pas pu être lue. Une extension peut toujours être importée depuis son dépôt GitHub.",
+    "stale": "La marketplace ne répond pas : voici la liste qu'elle a donnée",
+    "search": "Chercher dans la marketplace",
+    "importUnlisted": "Importer depuis GitHub",
+    "none": "La marketplace ne liste encore aucune extension.",
+    "noMatch": "Aucune extension de la marketplace ne correspond.",
+    "by": "Par {{author}}",
+    "installed": "Installée",
+    "updatable": "Mise à jour {{version}} disponible",
+    "shelves": {
+      "official": "Officielle",
+      "verified": "Vérifiée",
+      "community": "Communauté"
+    },
+    "unlisted": "Non listée",
+    "unlistedHint": "Importée depuis son dépôt : la marketplace ne la liste pas, et personne ne l'a vérifiée.",
+    "revokedChip": "Version retirée",
+    "revoked": "La marketplace a retiré la version {{version}} : mettez-la à jour ou désinstallez-la.",
+    "revokedUsed_one": "La marketplace a retiré la version {{version}}, qu'utilise {{count}} application : mettez-la à jour.",
+    "revokedUsed_other": "La marketplace a retiré la version {{version}}, qu'utilisent {{count}} applications : mettez-la à jour.",
+    "revokedUsed_many": "La marketplace a retiré la version {{version}}, qu'utilisent {{count}} applications : mettez-la à jour.",
+    "page": {
+      "install": "Installer la {{version}}",
+      "update": "Mettre à jour vers la {{version}}",
+      "upToDate": "La version {{version}} est installée.",
+      "noneOffered": "Aucune version de cette extension ne peut être installée par cette version de l'outil.",
+      "newerNeedsTool": "La version {{latest}} demande un outil plus récent : cet outil installe la {{offered}}.",
+      "asks": "Ce qu'elle demande",
+      "asksNothing": "Elle ne déclare aucune table, route, variable ni adresse.",
+      "permissions": {
+        "tables": "Table",
+        "routes": "Route",
+        "env": "Variable",
+        "network": "Adresse"
+      },
+      "versions": "Versions",
+      "revoked": "Retirée",
+      "screenshots": "Captures d'écran",
+      "screenshot": "Capture {{number}}",
+      "readme": "Documentation",
+      "readmeLoading": "Lecture de son README…",
+      "readmeFailed": "Son README n'a pas pu être lu.",
+      "noReadme": "Elle n'a pas de README.",
+      "changelog": "Journal des changements",
+      "source": "Depuis {{repository}}, dossier {{path}}"
+    }
   }
 }
