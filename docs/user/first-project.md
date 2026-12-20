@@ -37,7 +37,7 @@ deploys Dev again.
 
 ## 4. Run it
 
-Choose **Test** at the top of the editor, then Dev. Pick your workflow, fill in the request and
+Choose **Open the test mode** at the top of the editor, then Dev. Pick your workflow, fill in the request and
 send it. The answer shows under the request.
 
 A workflow that responds in the request leaves no run. To see a durable run, create a workflow

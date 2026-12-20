@@ -122,7 +122,7 @@
     "titleIn": "Test mode · {{environment}}",
     "title": "Test mode",
     "leave": "Leave the test mode",
-    "enter": "Test"
+    "enter": "Open the test mode"
   },
   "route": {
     "narrow": "To do on a wider screen: the editor needs at least 1,024 pixels of width. The console is still available here.",

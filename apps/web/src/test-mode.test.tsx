@@ -1105,12 +1105,12 @@ describe("Local in the state of the project, in the header of the editor", () =>
     await expect.element(badge).toBeVisible();
     await expect.element(badge).toHaveAttribute("href", "/projects/boutique/environments/local");
     await expect
-      .element(screen.getByRole("link", { name: "Tester" }))
+      .element(screen.getByRole("link", { name: "Ouvrir le mode test" }))
       .toHaveAttribute("href", "/projects/boutique/editor?test=true");
     expect(toTool).toEqual([]);
   });
 
-  it("says Local does not answer, where, and what to start; « Tester » stays off and says why", async () => {
+  it("says Local does not answer, where, and what to start; « Ouvrir le mode test » stays off and says why", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/*`, () => HttpResponse.error()));
     const screen = await renderApp(editor);
@@ -1119,11 +1119,11 @@ describe("Local in the state of the project, in the header of the editor", () =>
       name: "Local éteint : Local ne répond pas sur http://localhost:3000 : lancez pnpm dev.",
     });
     await expect.element(badge).toHaveTextContent("Local éteint");
-    const test = screen.getByRole("button", { name: "Tester" });
+    const test = screen.getByRole("button", { name: "Ouvrir le mode test" });
     await expect.element(test).toHaveAttribute("aria-disabled", "true");
     await expect.element(test).toHaveAccessibleDescription("Lancez Local (pnpm dev) pour tester.");
     // A button that does nothing, no more a link to the test mode.
-    expect(screen.getByRole("link", { name: "Tester" }).query()).toBeNull();
+    expect(screen.getByRole("link", { name: "Ouvrir le mode test" }).query()).toBeNull();
   });
 
   it("lets the test mode be left while Local does not answer", async () => {
@@ -1137,13 +1137,13 @@ describe("Local in the state of the project, in the header of the editor", () =>
       .toHaveAttribute("href", "/projects/boutique/editor");
   });
 
-  it("says this browser has no key of Local yet, the way to its dashboard; « Tester » says why", async () => {
+  it("says this browser has no key of Local yet, the way to its dashboard; « Ouvrir le mode test » says why", async () => {
     const screen = await renderApp(editor);
 
     const badge = statusOf(screen).getByRole("link", { name: /^Local non relié : / });
     await expect.element(badge).toHaveTextContent("Local non relié");
     await expect.element(badge).toHaveAttribute("href", "/projects/boutique/environments/local");
-    const test = screen.getByRole("button", { name: "Tester" });
+    const test = screen.getByRole("button", { name: "Ouvrir le mode test" });
     await expect.element(test).toHaveAttribute("aria-disabled", "true");
     await expect
       .element(test)
@@ -1152,13 +1152,13 @@ describe("Local in the state of the project, in the header of the editor", () =>
       );
   });
 
-  it("lets « Tester » open on Production's console, for the environment tested last", async () => {
+  it("lets « Ouvrir le mode test » open on Production's console, for the environment tested last", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     lastVisited("production", "local");
     const screen = await renderApp(editor, { keepPreferences: true });
 
-    await expect.element(screen.getByRole("link", { name: "Tester" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Tester" }).query()).toBeNull();
+    await expect.element(screen.getByRole("link", { name: "Ouvrir le mode test" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Ouvrir le mode test" }).query()).toBeNull();
   });
 });
 
@@ -1273,15 +1273,15 @@ describe("the test mode of Dev, through the tool", () => {
     await expect.element(screen.getByText(/Dev se redéploie à chaque commit/)).toBeVisible();
   });
 
-  it("lets « Tester » open on Dev, whatever Local does", async () => {
+  it("lets « Ouvrir le mode test » open on Dev, whatever Local does", async () => {
     worker.use(http.get(`${ADMIN}/*`, () => HttpResponse.error()));
     const screen = await renderApp("/projects/boutique/editor");
     await expect
-      .element(screen.getByRole("link", { name: "Tester" }))
+      .element(screen.getByRole("link", { name: "Ouvrir le mode test" }))
       .toHaveAttribute("href", "/projects/boutique/editor?test=true");
   });
 
-  it("has none on a Dev marked protected, which keeps its data: « Tester » off, and why", async () => {
+  it("has none on a Dev marked protected, which keeps its data: « Ouvrir le mode test » off, and why", async () => {
     worker.use(
       getListProjectsMockHandler({
         projects: [
@@ -1296,7 +1296,7 @@ describe("the test mode of Dev, through the tool", () => {
     );
     const screen = await renderApp("/projects/boutique/editor");
 
-    const test = screen.getByRole("button", { name: "Tester" });
+    const test = screen.getByRole("button", { name: "Ouvrir le mode test" });
     await expect.element(test).toHaveAttribute("aria-disabled", "true");
     await expect
       .element(test)
