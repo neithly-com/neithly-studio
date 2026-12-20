@@ -915,6 +915,15 @@ ADR 0027: kept in memory by each API, following OpenTelemetry.
 | P     | What cannot be read, or is still being checked, says why, and keeps what it showed.                               | covered: `web/monitoring.test.tsx`                                                                                     |
 | E     | The page fits every width, with the keyboard, and passes axe.                                                     | covered: `web/monitoring.test.tsx`, `e2e/tests/layout.spec.ts`, `e2e/tests/a11y.spec.ts`, `e2e/tests/keyboard.spec.ts` |
 
+## The user guide in the console
+
+| Cond. | Expected                                                                                                                                                                    | Status and test                                                    |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| N     | The guide opens from the sidebar and from the « ? » of a page, at its section, in the language of the console; its links stay in the console.                               | covered: `web/help.test.tsx`, `web/components/guide/guide.test.ts` |
+| B     | A language without a translation shows the English. Each translated page has the sections of the English one, and each link and help button leads to a section that exists. | covered: `web/components/guide/guide.test.ts`                      |
+| I     | A page the guide does not have: "Page not found".                                                                                                                           | covered: `web/help.test.tsx`                                       |
+| E     | The image builds the console with the guide, and the CI tests the console when only the guide changes.                                                                      | covered: `scripts/ci-changes.test.ts`; by hand: `docker build`     |
+
 ## The versions of a workflow, read in its code
 
 `packages/element-index` reads the code without running it.

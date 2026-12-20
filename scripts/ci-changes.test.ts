@@ -37,6 +37,8 @@ describe("plan", () => {
   it("reads Markdown that an app imports or copies as code", () => {
     expect(plan(["apps/web/src/locales/fr/versions.md"], BOTH).e2e).toBe(true);
     expect(plan(["packages/generator/base/README.md"], NONE).code).toBe(true);
+    // The user guide, which the console shows: turbo reads it as a file of the root.
+    expect(plan(["docs/user/fr/runs.md"], NONE)).toEqual({ code: true, web: true, e2e: false });
   });
 
   it("runs everything when the CI, the catalog or the lockfile changes", () => {

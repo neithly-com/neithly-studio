@@ -154,6 +154,7 @@
     "versions": {
       "name": "Versions",
       "title": "How versions work"
-    }
+    },
+    "open": "Open the help of this page"
   }
 }

@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  anchorOf,
+  GUIDE_PAGES,
+  type GuidePage,
+  guideLinks,
+  guidePage,
+  headingLevelsOf,
+  linksOf,
+  sectionsOf,
+} from "#src/components/guide/guide";
+import { HELP_OF } from "#src/components/guide/help-button";
+import { LANGUAGE_CODES } from "#src/i18n/languages";
+
+// The user guide in the console (#567): every page in every language, with the same sections, so
+// that a help button lands on its section whatever the language shown.
+
+const PAGES: GuidePage[] = ["README", ...GUIDE_PAGES];
+
+describe("the user guide", () => {
+  it.each(PAGES)("has %s in every language, with the sections of the English one", (page) => {
+    const english = headingLevelsOf(page, "en");
+    expect(english?.length).toBeGreaterThan(0);
+    for (const language of LANGUAGE_CODES) {
+      expect(headingLevelsOf(page, language), language).toEqual(english);
+    }
+  });
+
+  it("names each section by the anchor GitHub gives it", () => {
+    expect(anchorOf("Read a run")).toBe("read-a-run");
+    expect(anchorOf("1. Create the project")).toBe("1-create-the-project");
+    expect(anchorOf("Staging and Production")).toBe("staging-and-production");
+    expect(sectionsOf("runs")).toContain("the-database");
+  });
+
+  it("keeps the anchors of English in a translation, section for section", () => {
+    const french = guidePage("runs", "fr");
+
+    expect(french.title).toBe("Runs et monitoring");
+    expect(french.ids).toEqual(sectionsOf("runs"));
+  });
+
+  it("falls back on English for a language that has no translation", () => {
+    expect(guidePage("runs", "xx").title).toBe("Runs and monitoring");
+  });
+
+  it.each(Object.entries(HELP_OF))("leads the help of %s to a section that exists", (_, help) => {
+    expect([undefined, ...sectionsOf(help.page)]).toContain(help.section);
+  });
+
+  it("keeps each link between its pages in the console, to a section that exists", () => {
+    for (const page of PAGES) {
+      for (const language of LANGUAGE_CODES) {
+        for (const href of linksOf(page, language)) {
+          if (/^(https?:|mailto:)/.test(href)) continue;
+          const link = guideLinks(href);
+          expect(link, `${language}/${page}: ${href}`).toBeDefined();
+          const [target, section] = href.replace(/\.md/, "").split("#");
+          if (section !== undefined) {
+            expect(sectionsOf(target as GuidePage), `${language}/${page}: ${href}`).toContain(
+              section,
+            );
+          }
+        }
+      }
+    }
+  });
+});

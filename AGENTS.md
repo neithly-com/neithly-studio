@@ -128,7 +128,8 @@ declared in `definitions.ts`, `engine.runSync` runs one in a request.
   moves rows and is written by hand (`drizzle-kit generate --custom`, ADR 0017): another needs
   the owner's approval.
 - Everything in English: code, comments, commits, pull requests, documentation. A change that a
-  user sees updates `docs/user` with it.
+  user sees updates `docs/user` with it, and its translation in `docs/user/fr`: the console shows
+  the guide in its languages, and a test fails on a page whose sections differ from the English.
 
 ## Working method
 

@@ -37,6 +37,8 @@ forms; this guide says how they look and respond.
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
 - A button says what it does: "Open test mode", not "Test".
+- The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in
+  `components/guide/help-button.tsx`). A new page adds its line there.
 
 ## Status and colors
 
