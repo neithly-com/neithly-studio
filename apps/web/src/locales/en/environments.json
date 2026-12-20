@@ -197,39 +197,46 @@
     "started": "· started <when/>"
   },
   "local": {
-    "keyInvalid": "The ADMIN_API_KEY key from the .env of an application: at least 32 characters, without spaces",
-    "notKept": "This browser keeps nothing: allow storage for this site, then try again.",
-    "title": "Link your local project",
-    "hint": "Local is the project that runs on your machine. This browser reads it directly on <code>localhost</code>: its data does not go through the tool's server.",
-    "steps": {
-      "getAndStart": "Put the project on your machine, then start it",
-      "start": "Start your project on your machine",
-      "allow": "Allow this site to read your machine",
-      "key": "Paste the local admin key"
-    },
-    "withoutRemote": "Its code is only on the tool's execution server: your machine cannot get it as is. Download it, or link it to a remote repository (GitHub, GitLab…) and clone that repository on your machine. Then, in its folder:",
-    "download": "Download the code of {{branch}} (.zip)",
-    "linkRemote": "Link a remote repository",
-    "archiveHint": "The archive holds the committed code of {{branch}}, without the changes not committed yet.",
-    "onPort": "{{name}} on port {{port}}",
-    "ports": "{{list}}.",
-    "allowHint": "Your browser will ask you once for access to the local network: accept it.",
-    "link": "Link",
-    "keyHint": "<code>ADMIN_API_KEY</code>, in the <code>.env</code> of your applications. It stays in this browser: the tool's server never sees it.",
+    "title": "Start your local project",
+    "hint": "Local is the project that runs on your computer. The desktop app starts it and reads it directly on <code>localhost</code>: its data does not go through the tool's server.",
     "yours": "Your local project",
     "readAtHint": "Local is read by this browser at {{addresses}}",
     "readAt": "On your machine · read by this browser at <addresses/>",
-    "forgetHint": "Forget the local admin key kept in this browser: you will have to paste it again",
-    "forget": "Forget the key of this browser",
     "silent": "Your local project is not responding",
-    "silentHint": "Nothing responds at <addresses/>. Run <code>pnpm dev</code>, then Try again.",
+    "silentHint": "Nothing responds at <addresses/>. Start Local above, then Try again.",
     "tried": "Tried <when/>.",
-    "firstTime": "The first time, run <code>pnpm install</code> and <code>pnpm bootstrap</code> before it.",
     "illustration": "Your machine, linked to this browser by its local admin key",
     "unlinked": {
-      "title": "Link your local project",
-      "hint": "This browser does not have the key of your local project yet. Link it from its dashboard, then this page reads it.",
-      "action": "Link it from the dashboard"
+      "title": "Start your local project",
+      "hint": "Local is not started yet. Start it from its dashboard, then this page reads it.",
+      "action": "Start it from the dashboard"
+    },
+    "desktop": {
+      "title": "Start Local from this app",
+      "hint": "The app runs the clone of your project on this computer (pnpm install, pnpm bootstrap, then pnpm dev) and links it for you. It stops with the app.",
+      "states": {
+        "stopped": "Stopped",
+        "preparing": "Preparing the project…",
+        "running": "Running",
+        "failed": "Failed"
+      },
+      "start": "Start Local",
+      "stop": "Stop Local",
+      "change": "Choose another folder",
+      "folder": "Folder:",
+      "output": "What it wrote",
+      "problems": {
+        "folder": "This folder is not a project: it has no package.json.",
+        "docker": "Docker does not answer. Start Docker, then try again.",
+        "key": "The project wrote no admin key. Run pnpm bootstrap in its folder, then try again.",
+        "exit": "A command failed. Its last lines are below."
+      }
+    },
+    "desktopOnly": {
+      "title": "Local runs in the desktop app",
+      "hint": "Local is the project on your computer. It is only available in the desktop application, which starts it and links it for you.",
+      "action": "Get the desktop app",
+      "switch": "Local is available in the desktop app"
     }
   }
 }
