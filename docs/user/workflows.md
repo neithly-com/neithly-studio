@@ -22,7 +22,7 @@ For long work started by a request, let the request emit an event, and respond a
 | **If**, **For each**, **Repeat** | Choose and loop                                                    |
 | **Sleep**                        | Pauses the run, for minutes or for months, without using a process |
 | **Wait**                         | Waits for an event, for a limited time                             |
-| **Emit**                         | Emits an event                                                     |
+| **Emit**                         | Emits an event, which its drawer can change for another one        |
 | **Try**, **Fail**, **Return**    | Handle a failure, refuse, or end with a value                      |
 | **Transaction**                  | Several writes to the database: all of them, or none               |
 | **Group**, **Undo**              | Undo the completed steps of a group, or of the whole run           |

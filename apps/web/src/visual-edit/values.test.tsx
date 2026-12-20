@@ -45,6 +45,20 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     return { screen, drawer, sent, orderId };
   };
 
+  it("changes the event an emission sends, among those of its application (#525)", async () => {
+    const { drawer } = await emission();
+    const chosen = drawer.getByRole("combobox", { name: "Événement" });
+    await expect.element(chosen).toHaveValue("shipping.failed");
+    expect(
+      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
+    ).toEqual(expect.arrayContaining(["order.paid", "order.shipped"]));
+    await chosen.selectOptions("order.paid");
+    // Written by its name, as the code wrote the old one; the data sent stay.
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('await emit("order.paid", { order_id: input.order_id });');
+  });
+
   it("writes the condition of an if, and refuses a name the code does not have there", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();

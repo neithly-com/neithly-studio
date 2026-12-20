@@ -29,6 +29,7 @@ import {
 } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import type { KnownEvent } from "#src/components/organigram/add-part-menu";
 import {
   ANY_FIELD,
   type Complete,
@@ -95,6 +96,8 @@ export interface ValuesContext {
   columnType?: ((node: OutlineNode, column: string) => ValueType | undefined) | undefined;
   /** The tables a database step can name instead of its own, as the index knows them. */
   tables?: readonly KnownTable[] | undefined;
+  /** The events of the application an « Émettre » can send instead of its own. */
+  events?: readonly KnownEvent[] | undefined;
   /** What TypeScript proposes in an expression, at the first of its places the writer takes. */
   completeAt?: CompleteAt | undefined;
   /** Opens the Code view at a value, at the first of its places the writer takes. */
@@ -2990,28 +2993,48 @@ export function PartValues({
       ) : null;
     case "emit":
       return (
-        <FieldsOrJson
-          label={t("payload")}
-          written={node.payload}
-          words={WHOLE_WORDS.payload}
-          editor={{
-            known: context.eventFields(node),
-            fieldOf: (name) => context.eventField?.(node, name),
-            names,
-            inputFields,
-            readOnly,
-            disabled,
-            ...fieldsPlaced(context, part, "payload"),
-            onSet: (name, value) => onEdit({ kind: "field", ...part, in: "payload", name, value }),
-          }}
-          complete={context.completeAt?.((value) => ({
-            kind: "whole",
-            ...part,
-            in: "payload",
-            value,
-          }))}
-          onWrite={(value) => onEdit({ kind: "whole", ...part, in: "payload", value })}
-        />
+        <div className="flex flex-col gap-4">
+          {/* Its event, among those of the application; one the code gives otherwise (by a
+              definition the index does not name) stays as the code has it. */}
+          {node.event !== undefined && context.events && context.events.length > 0 && (
+            <EmittedChoice
+              event={node.event}
+              events={context.events}
+              disabled={disabled || readOnly}
+              onChoose={(event) =>
+                onEdit({
+                  kind: "emit-event",
+                  ...part,
+                  event: { local: event.local, from: event.from },
+                  name: event.name,
+                })
+              }
+            />
+          )}
+          <FieldsOrJson
+            label={t("payload")}
+            written={node.payload}
+            words={WHOLE_WORDS.payload}
+            editor={{
+              known: context.eventFields(node),
+              fieldOf: (name) => context.eventField?.(node, name),
+              names,
+              inputFields,
+              readOnly,
+              disabled,
+              ...fieldsPlaced(context, part, "payload"),
+              onSet: (name, value) =>
+                onEdit({ kind: "field", ...part, in: "payload", name, value }),
+            }}
+            complete={context.completeAt?.((value) => ({
+              kind: "whole",
+              ...part,
+              in: "payload",
+              value,
+            }))}
+            onWrite={(value) => onEdit({ kind: "whole", ...part, in: "payload", value })}
+          />
+        </div>
       );
     case "wait":
       return (
@@ -3090,4 +3113,32 @@ export function PartValues({
     default:
       return null;
   }
+}
+
+/** The event an « Émettre » sends, changed among those of its application (#525). */
+function EmittedChoice({
+  event,
+  events,
+  disabled,
+  onChoose,
+}: {
+  event: string;
+  events: readonly KnownEvent[];
+  disabled: boolean;
+  onChoose: (event: KnownEvent) => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation("parts");
+  return (
+    <ChoiceSelect
+      label={t("choice.event")}
+      value={event}
+      options={events.map((known) => known.name)}
+      disabled={disabled}
+      className="w-80 max-w-full font-mono"
+      onChoose={(name) => {
+        const known = events.find((candidate) => candidate.name === name);
+        return known ? onChoose(known) : Promise.resolve(t("workflow.unknownEvent"));
+      }}
+    />
+  );
 }
