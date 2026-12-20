@@ -61,6 +61,12 @@ const REVIEWED = new Map([
       "20261214112943_unique_energizer (ADR 0022); a key not yet moved to its environment is " +
       "lost on purpose (the owner's choice, 14 December 2026), and is given again",
   ],
+  [
+    "20261220140010_drop_merge_requests",
+    "drops merge_requests, the requests the tool kept (ADR 0029, replaced by the merges of " +
+      "ADR 0048): their rows and merge records are lost on purpose (the owner's choice, 20 " +
+      "December 2026); the commits of a merge stay in the repository",
+  ],
 ]);
 
 const migrations = join(import.meta.dirname, "..", "migrations");
