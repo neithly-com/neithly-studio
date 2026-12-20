@@ -200,7 +200,7 @@
     "copyIdempotencyKey": "Copier la clé d'idempotence",
     "copyWorker": "Copier le worker",
     "none": "aucune",
-    "worker": "Worker · bail",
+    "worker": "Worker · réservation",
     "turn": "Attend son tour après"
   },
   "oldVersion": {

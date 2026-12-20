@@ -58,7 +58,7 @@ describe("the overview of an environment", () => {
     await expect.element(section.getByText("worker-1")).toBeVisible();
     expect(value("Émissions à distribuer")).toMatch(/^2la plus vieille il y a 1 seconde$/);
     expect(value("Réveils en retard (plus de 5 s)")).toMatch(/^1dû il y a 2 minutes$/);
-    expect(value("Baux en cours")).toBe("2");
+    expect(value("Runs réservés")).toBe("2");
     expect(value("Attentes ouvertes")).toBe("1");
     await expect.element(section.getByRole("listitem")).toHaveTextContent("worker-1 · 2 runs");
   });
