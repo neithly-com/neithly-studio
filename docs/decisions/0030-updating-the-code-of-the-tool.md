@@ -66,6 +66,16 @@ tool, or write the text.
 - The `generate` command and its three-way merge, by a definition in JSON, do not change: they serve
   the checks of the generator.
 
+### Read before merging (#580)
+
+The window of the update tells, before the branch is made, what the update touches, grouped by
+what the files are part of (the engine of the workflows, the admin API, the migrations of the
+tables of the engine, the configuration, the rest), since when the project has not had the tool's
+code (the date of the commit of the tool found in the history of the branch, `since`), and for each
+group what taking it or not means. A conflict, or a migration, is flagged as a higher risk. The
+groups are told by the path of each file, in the console: the executor sends the dates and the files
+and nothing else.
+
 ## Set aside
 
 - **Writing to the branch without a request:** a change of the engine is read again and checked.

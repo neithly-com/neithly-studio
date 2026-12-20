@@ -120,3 +120,9 @@ branche.
 Un projet contient sa propre copie du moteur de workflows et de l'API d'administration. Quand
 l'outil en apporte une nouvelle version, **Réglages du projet › Dépôt** propose la mise à jour. Elle
 vient comme une branche à relire et fusionner, et garde ce que vous avez changé.
+
+Avant que la branche soit faite, la fenêtre dit ce que la mise à jour touche, par sorte de fichier (le
+moteur de workflows, l'API d'administration, les migrations de la base, la configuration, les autres
+fichiers), depuis quand le projet n'a pas le code de l'outil, et, pour chaque sorte, ce que veut dire
+la prendre ou non. Elle signale un risque plus élevé quand des fichiers ont été changés par vous et
+par l'outil, ou quand une migration de la base l'accompagne.

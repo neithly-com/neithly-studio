@@ -115,3 +115,8 @@ there. A merge deploys nothing by itself: your hosting does, as it follows the b
 A project holds its own copy of the workflow engine and of the admin API. When the tool brings a new
 version of them, **Project settings › Repository** offers the update. It comes as a branch to review and merge,
 and keeps what you changed.
+
+Before the branch is made, the window says what the update touches, by kind of file (the workflow
+engine, the admin API, database migrations, configuration, other files), since when the project has
+not had the tool's code, and, for each kind, what taking it or not means. It flags a higher risk when
+files were changed by you and by the tool, or when a database migration comes with it.
