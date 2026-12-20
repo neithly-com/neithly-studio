@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { GithubSection } from "#src/components/accounts/github-section";
 import { PasskeysSection } from "#src/components/accounts/passkeys-section";
+import { DesktopDownload } from "#src/components/desktop-download";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -278,6 +279,7 @@ function SettingsPage() {
         <PasskeysSection />
         <GithubSection />
         <VersionSection />
+        <DesktopDownload />
 
         <Section title={t("keyboard.title")}>
           <Setting label={t("keyboard.shortcuts")} hint={t("keyboard.shortcutsHint")}>

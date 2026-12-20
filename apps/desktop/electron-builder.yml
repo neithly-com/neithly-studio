@@ -8,14 +8,18 @@ files:
   - dist/**
   - package.json
 npmRebuild: false
-artifactName: nocode-${version}-${os}-${arch}.${ext}
+# Named without the version, so that releases/latest/download/<name> is a link that never changes
+# (the console links it).
 win:
   target: nsis
+  artifactName: nocode-windows.${ext}
 mac:
   target: dmg
+  artifactName: nocode-macos.${ext}
   category: public.app-category.developer-tools
 linux:
   target: AppImage
+  artifactName: nocode-linux.${ext}
   category: Development
 nsis:
   oneClick: false

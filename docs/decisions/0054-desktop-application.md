@@ -27,6 +27,10 @@ console is tested on (Playwright), so nothing in the console has to change for a
   a second launch brings the first window forward.
 - **Two scripts, bundled by Rspack into `dist/`**, as `nocode-mcp` is (ADR 0044): the installer
   holds no `node_modules`, and the `#src` imports and the types need no Node that strips them.
+- **The console links the installers.** They are named without the version (`nocode-windows.exe`,
+  `nocode-macos.dmg`, `nocode-linux.AppImage`), so `releases/latest/download/<name>` never changes;
+  the settings of a browser offer them, the system of the browser first. The DMG is for Apple
+  silicon only (the runner `macos-latest`); an Intel Mac builds the application from source.
 - **Installers by `electron-builder`**: NSIS for Windows, DMG for macOS, AppImage for Linux, each
   built on its own system by `.github/workflows/desktop.yml`. `release.yml` calls it and attaches
   the installers to the GitHub Release; run by hand, it keeps them as artifacts.
