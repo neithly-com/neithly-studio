@@ -35,6 +35,7 @@
     "instances_other": "{{count, number}} instances running",
     "revision": "Revision {{revision}} of the admin API",
     "none": "The project has no applications.",
+    "behind": "<code>{{branch}}</code> has moved on: <code>{{commit}}</code> is not deployed here yet. This environment is updated by hand, with your host.",
     "checked": "Checked",
     "application": "Application",
     "addAddressOf": "Add the address of {{name}}",
