@@ -55,6 +55,11 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   `ext/<nom>-removal` : son paquet et ce qui relie le projet à lui. Ses tables restent, avec leurs
   lignes, pour qu'un nouvel ajout les retrouve. Pour les supprimer aussi, cochez la case et tapez
   son nom : la prochaine migration les supprime.
+- **Routes**, à côté, change le chemin, qui peut appeler (tout le monde, la clé de l'API, un
+  utilisateur connecté) et la limite de débit de chaque route du module, sur une nouvelle branche
+  `ext/<nom>-routes`. Un champ laissé vide garde ce que dit le module. Ces changements vivent dans
+  `nocode.extensions.json`, pas dans les fichiers du module : une mise à jour les garde, sauf pour
+  une route que la nouvelle version n'a plus.
 - **Importer une extension** lit un dépôt GitHub public, comme
   `neithly-com/nocode-platform-extensions`, à sa dernière version ou à celle que vous choisissez, et
   liste les extensions qu'il contient, chacune par son dossier (FastAPI est `app-kinds/fastapi`).
