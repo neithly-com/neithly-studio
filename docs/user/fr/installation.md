@@ -112,6 +112,15 @@ et se retrouve connectée. **Liens en attente** liste les liens qui attendent, e
 révoqué. **Retirer** déconnecte une personne tout de suite et ferme son compte ; ce qu'elle a fait
 dans les projets reste.
 
+## 6. Se connecter avec une clé d'accès
+
+Dans **Préférences**, **Clés d'accès** liste les clés d'accès de votre compte. Donnez un nom à l'une
+(l'appareil, par exemple) et choisissez **Faire une clé d'accès** : le navigateur demande votre
+empreinte, votre visage, un code ou votre gestionnaire de mots de passe. Sur l'écran de connexion,
+**Se connecter avec une clé d'accès** vous connecte ensuite sans mot de passe à taper. Une clé d'accès
+ne sert qu'à l'adresse de l'outil où elle a été faite, en HTTPS (ou sur localhost) : si l'outil change
+de nom, refaites vos clés d'accès, et connectez-vous en attendant avec votre mot de passe.
+
 ## 7. Se connecter avec GitHub
 
 Facultatif. Dans GitHub, **Settings → Developer settings → OAuth Apps → New OAuth App** : donnez le

@@ -110,6 +110,15 @@ opens it, gives a name, an email address and a password, and is signed in. **Pen
 the links that wait, and each can be revoked. **Remove** signs a person out at once and closes their
 account; what they did in the projects stays.
 
+## 6. Sign in with a passkey
+
+In **Preferences**, **Passkeys** lists the passkeys of your account. Give one a name (the device, say)
+and choose **Make a passkey**: the browser asks for your fingerprint, your face, a PIN or your
+password manager. On the sign-in screen, **Sign in with a passkey** then signs you in with no password
+to type. A passkey works only at the address of the tool where it was made, over HTTPS (or on
+localhost): if the tool moves to another name, make your passkeys again, and sign in with your
+password meanwhile.
+
 ## 7. Sign in with GitHub
 
 Optional. In GitHub, **Settings → Developer settings → OAuth Apps → New OAuth App**: give any name,

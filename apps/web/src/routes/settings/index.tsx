@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { PasskeysSection } from "#src/components/accounts/passkeys-section";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -212,6 +213,7 @@ function SettingsPage() {
           </Setting>
         </Section>
 
+        <PasskeysSection />
         <VersionSection />
 
         <Section title={t("keyboard.title")}>

@@ -99,5 +99,25 @@
       "available": "Released <when/>.",
       "availableUndated": "A newer version is out."
     }
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "hint": "Sign in with this device or your password manager, with no password to type. A passkey works at the address of the tool where it was made.",
+    "unavailable": "This browser cannot make a passkey: it needs the tool at an HTTPS address, or at localhost.",
+    "loading": "Reading the passkeys…",
+    "loadError": "The passkeys could not be read.",
+    "none": "No passkey yet.",
+    "created": "Made on {{date}}",
+    "used": "last used on {{date}}",
+    "neverUsed": "never used",
+    "name": "Name of the passkey",
+    "namePlaceholder": "My phone",
+    "make": "Make a passkey",
+    "made": "The passkey {{name}} is made.",
+    "remove": "Remove the passkey {{name}}",
+    "removed": "The passkey {{name}} is removed.",
+    "removeFailed": "The passkey could not be removed: {{reason}}",
+    "cancelled": "The passkey was not made: the request was closed or ended.",
+    "failed": "The passkey could not be made: {{reason}}"
   }
 }
