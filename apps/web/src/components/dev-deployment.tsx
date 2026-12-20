@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CircleCheck, CirclePause, CircleX, LoaderCircle, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -17,6 +17,7 @@ import type { DevStateApplicationsItem as DevApplication } from "#src/api/genera
 import { JobDialog, running, STEP_NAMES } from "#src/components/checks-status";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
@@ -241,7 +242,7 @@ export function DevDeployment({
 
           {checksFailed && deployed !== null && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <CircleX aria-hidden className="size-4 text-destructive" />
+              <JobStatusIcon state="failed" />
               <span className="text-destructive">
                 <Trans
                   t={t}
@@ -279,7 +280,7 @@ export function DevDeployment({
 
           {job !== null && held && (
             <div className="flex items-start gap-2">
-              <CirclePause aria-hidden className="mt-0.5 size-4 shrink-0 text-status-waiting" />
+              <JobStatusIcon state="held" className="mt-0.5" />
               <p>
                 <Trans
                   t={t}
@@ -320,7 +321,7 @@ export function DevDeployment({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {deploying ? (
                 <>
-                  <LoaderCircle aria-hidden className="size-4 animate-spin text-muted-foreground" />
+                  <JobStatusIcon state="running" />
                   <span role="status">
                     {t("dev.deploying", {
                       step: STEP_NAMES[runningStep?.name ?? "checkout"].toLowerCase(),
@@ -329,7 +330,7 @@ export function DevDeployment({
                 </>
               ) : job.status === "passed" ? (
                 <>
-                  <CircleCheck aria-hidden className="size-4 text-status-completed" />
+                  <JobStatusIcon state="passed" />
                   <span>
                     <Trans
                       t={t}
@@ -340,7 +341,7 @@ export function DevDeployment({
                 </>
               ) : (
                 <>
-                  <CircleX aria-hidden className="size-4 text-destructive" />
+                  <JobStatusIcon state="failed" />
                   <span>
                     {failedStep
                       ? t("dev.failedAt", { step: STEP_NAMES[failedStep.name].toLowerCase() })
