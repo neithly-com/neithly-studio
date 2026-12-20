@@ -56,6 +56,13 @@ Python files of a FastAPI application are coloured too, and their errors come fr
 FastAPI extension brings. Pyright reads the libraries the application installed, so it waits until
 the branch is installed, as the status bar says. It reads the other Python files as committed.
 
+## Documentation
+
+The documentation of the project is its `README.md` and the Markdown files of `docs/`, as GitHub
+shows them. The home of the editor lists its pages; **New page** makes one in `docs/` from its title.
+A Markdown file opens with its source and its preview side by side. In the preview, a link to another
+page (`[Install](setup.md)`, from the folder of the page) opens it in the editor.
+
 ## Tables
 
 Add a column, choose its type, its default and its constraints. You never write the migration:

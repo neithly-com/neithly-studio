@@ -82,7 +82,7 @@ import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
-import { MarkdownPreview } from "#src/components/markdown-preview";
+import { MarkdownPreview, pageLinks } from "#src/components/markdown-preview";
 import {
   AddPartMenu,
   type KnownEvent,
@@ -1702,7 +1702,13 @@ export function FilePane({
           <CsvTable text={text} name={fileName(path)} />
         </div>
       )}
-      {markdownOnly && <MarkdownPreview text={text} className="flex-1" />}
+      {markdownOnly && (
+        <MarkdownPreview
+          text={text}
+          className="flex-1"
+          links={pageLinks(project.slug, branch, path)}
+        />
+      )}
       {codeHidden && chart && (
         <div className="relative min-h-0 flex-1">
           {/* Behind another tab, the chart waits: each write of a setting or of the documentation
@@ -1839,6 +1845,7 @@ export function FilePane({
             <MarkdownPreview
               text={text}
               className="flex-1 border-t @2xl:border-t-0 @2xl:border-l"
+              links={pageLinks(project.slug, branch, path)}
             />
           )}
         </div>

@@ -81,9 +81,9 @@ export function headingLevelsOf(page: GuidePage, language: string) {
 
 /** Every link of a page of the guide, in a language: what a test checks leads somewhere. */
 export function linksOf(page: GuidePage, language: string) {
-  return [...(sourceOf(page, language) ?? "").matchAll(/\]\(([^)\s]+)\)/g)].map(
-    (match) => match[1]!,
-  );
+  // A link written as code (`[Install](setup.md)`) is an example, not a link.
+  const text = (sourceOf(page, language) ?? "").replaceAll(/`[^`\n]*`/g, "");
+  return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1]!);
 }
 
 /** The anchors of the sections of a page: where a help button may lead. */

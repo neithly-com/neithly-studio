@@ -946,6 +946,14 @@ ADR 0027: kept in memory by each API, following OpenTelemetry.
 | P     | What cannot be read, or is still being checked, says why, and keeps what it showed.                               | covered: `web/monitoring.test.tsx`                                                                                     |
 | E     | The page fits every width, with the keyboard, and passes axe.                                                     | covered: `web/monitoring.test.tsx`, `e2e/tests/layout.spec.ts`, `e2e/tests/a11y.spec.ts`, `e2e/tests/keyboard.spec.ts` |
 
+## The documentation of a project
+
+| Cond. | Expected                                                                                                                                                                                                             | Status and test                                                                     |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| N     | The home of the editor lists the README and the pages of `docs/`, drafts included; « New page » writes `docs/<title>.md` as a draft and opens it; a link of the preview to another page opens it on the same branch. | covered: `web/markdown-file.test.tsx`, `web/components/documentation/pages.test.ts` |
+| B     | A link is read from the folder of its page; one above the root, to a web address or to another kind of file is left to the browser.                                                                                  | covered: `web/components/documentation/pages.test.ts`                               |
+| I     | A title with no letter or digit, or the name of a file the branch has: refused, with the reason.                                                                                                                     | covered: `web/markdown-file.test.tsx`, `web/components/documentation/pages.test.ts` |
+
 ## The user guide in the console
 
 | Cond. | Expected                                                                                                                                                                    | Status and test                                                    |

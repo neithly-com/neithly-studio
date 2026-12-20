@@ -57,6 +57,14 @@
     "job": {
       "atStep": "{{state}}: {{step}}",
       "held": "Deployment held, <when/>: the migration of the database could not be written."
+    },
+    "docs": {
+      "title": "Documentation",
+      "pages": "Pages of the documentation",
+      "none": "No page yet. The README at the root and the Markdown files of docs/ make the documentation of the project.",
+      "new": "New page",
+      "loading": "Reading the pages…",
+      "unread": "The pages of the branch could not be read."
     }
   },
   "branch": {

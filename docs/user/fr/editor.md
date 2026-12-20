@@ -54,6 +54,19 @@ La vue Code a la complétion, les erreurs, **Aller à la définition**, **Trouve
 installés, ce que l'outil fait de lui-même. Le panneau Problèmes rassemble ce qui ne va pas dans le
 projet.
 
+Les fichiers Python d'une application FastAPI sont colorés eux aussi, et leurs erreurs viennent de
+Pyright, que l'extension FastAPI apporte. Pyright lit les bibliothèques que l'application a
+installées : il attend donc que la branche soit installée, comme la barre d'état le dit. Il lit les
+autres fichiers Python tels qu'ils sont commités.
+
+## Documentation
+
+La documentation du projet, c'est son `README.md` et les fichiers Markdown de `docs/`, tels que GitHub
+les montre. L'accueil de l'éditeur liste ses pages ; **Nouvelle page** en crée une dans `docs/` à
+partir de son titre. Un fichier Markdown s'ouvre avec sa source et son aperçu côte à côte. Dans
+l'aperçu, un lien vers une autre page (`[Installer](setup.md)`, depuis le dossier de la page) l'ouvre
+dans l'éditeur.
+
 ## Tables
 
 Ajoutez une colonne, choisissez son type, sa valeur par défaut et ses contraintes. Vous n'écrivez

@@ -2,6 +2,7 @@ import { kindOfPath } from "@repo/element-index";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
+  BookOpen,
   CircleCheck,
   CircleDashed,
   CirclePause,
@@ -17,14 +18,21 @@ import {
 import { type ReactNode, useId } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
-import { getReadRepositoryTreeQueryOptions, useListJobs, useReadDev } from "#src/api/generated/api";
+import {
+  getReadRepositoryTreeQueryOptions,
+  useListJobs,
+  useReadDev,
+  useReadRepositoryFiles,
+} from "#src/api/generated/api";
 import type { DraftsDraftsItem, Job, Project } from "#src/api/generated/api.schemas";
 import { BranchMenu } from "#src/components/branch-menu";
 import { running, STEP_NAMES } from "#src/components/checks-status";
+import { docPagesOf, filesWithDrafts } from "#src/components/documentation/pages";
 import { KIND_WORDS } from "#src/components/element-heading";
 import { ElementIndexPanel } from "#src/components/element-index";
 import { fileIconOf } from "#src/components/file-explorer";
 import { GoneBranchDrafts } from "#src/components/gone-branch-drafts";
+import { Loading } from "#src/components/load-state";
 import { PageHeading } from "#src/components/page-heading";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Time } from "#src/components/time";
@@ -124,6 +132,70 @@ function Card({
       </h2>
       {children}
     </section>
+  );
+}
+
+/**
+ * The pages of the project's documentation (#566): the README, then `docs/`, as the branch and its
+ * drafts have them, each a link to its file; and the button of a new one.
+ */
+function DocPages({
+  project,
+  branch,
+  drafts,
+  creationRefused,
+  onNewPage,
+}: {
+  project: Project;
+  branch: string;
+  drafts: readonly DraftsDraftsItem[] | undefined;
+  creationRefused: boolean;
+  onNewPage: () => void;
+}) {
+  const { t } = useTranslation("editor");
+  const files = useReadRepositoryFiles(project.id, { branch }, { query: { staleTime: 30_000 } });
+  const pages = files.data ? docPagesOf([...filesWithDrafts(files.data.paths, drafts)]) : undefined;
+  return (
+    <>
+      {pages === undefined ? (
+        files.isError ? (
+          <p className="text-sm text-muted-foreground">{t("home.docs.unread")}</p>
+        ) : (
+          <Loading>{t("home.docs.loading")}</Loading>
+        )
+      ) : pages.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("home.docs.none")}</p>
+      ) : (
+        <ul aria-label={t("home.docs.pages")} className="-mx-2 flex flex-col gap-0.5">
+          {pages.map((page) => (
+            <li key={page}>
+              <Link
+                {...projectEditorLink(project.slug, { branch, path: page })}
+                title={page}
+                className={cn(ROW_LINK, "items-center gap-2")}
+              >
+                {iconOf(page)}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-mono text-sm">{fileName(page)}</span>
+                  <span className="truncate font-mono text-xs text-muted-foreground">
+                    {placeOf(page)}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
+        disabled={creationRefused}
+        onClick={onNewPage}
+      >
+        <BookOpen aria-hidden /> {t("home.docs.new")}
+      </Button>
+    </>
   );
 }
 
@@ -349,6 +421,7 @@ export function EditorHome({
   onNewFunction,
   onNewEvent,
   onNewTable,
+  onNewPage,
   onRetire,
 }: {
   project: Project;
@@ -367,6 +440,8 @@ export function EditorHome({
   onNewFunction: () => void;
   onNewEvent: () => void;
   onNewTable: () => void;
+  /** « Nouvelle page » of the documentation (#566). */
+  onNewPage: () => void;
   /** « Retirer » a version kept beside its workflow: its deletion asked, then a draft. */
   onRetire?: (path: string) => void;
 }) {
@@ -549,6 +624,16 @@ export function EditorHome({
                 {dev && <DevState project={project} environment={dev} />}
                 <ChecksState projectId={project.id} branch={branch} />
               </dl>
+            </Card>
+
+            <Card title={t("home.docs.title")}>
+              <DocPages
+                project={project}
+                branch={branch}
+                drafts={drafts}
+                creationRefused={creationRefused}
+                onNewPage={onNewPage}
+              />
             </Card>
 
             <Card title={t("home.create.title")}>

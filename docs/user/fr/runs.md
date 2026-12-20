@@ -27,6 +27,12 @@ et son erreur. Les noms qui ressemblent à des secrets (`password`, `token`, `ap
 dans les entrées des étapes. Les autres valeurs sont montrées telles quelles : ne journalisez pas ce
 que personne ne doit lire.
 
+**Organigramme** et **Pile**, à côté de **Chronologie**, posent le run sur le code de sa propre
+version, tel que la branche de l'environnement l'a (ou le dernier commit qui l'avait, pour une
+ancienne version) : chaque étape dit si elle est faite, en cours, échouée ou pas encore atteinte. Un
+clic sur une étape que le run a traversée ouvre son détail, comme dans la chronologie. Sans dépôt
+dans l'outil, seule la chronologie lit le run.
+
 Quand l'application s'arrête au milieu d'une étape, l'étape tourne à nouveau à son prochain
 démarrage. La page dit combien de fois, car un e-mail ou un paiement a pu partir deux fois. Une étape
 qui arrête ou fige l'application trois fois de suite échoue, pour que l'application puisse de
