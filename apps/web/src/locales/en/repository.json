@@ -109,8 +109,9 @@
       "type": "To confirm, type the name of the branch: <b>{{name}}</b>",
       "deleting": "Deleting…"
     },
-    "atHost": "At the host",
-    "hostUnknown": "Not read",
+    "hostUnknown": "Host: not read",
+    "hostProtected": "Protected at the host",
+    "hostUnprotected": "Not protected at the host",
     "hostOpen": "The host does not protect it: a push is not refused there."
   },
   "conflicts": {

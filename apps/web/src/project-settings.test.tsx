@@ -2148,7 +2148,7 @@ describe("the branches of the environments", () => {
     await expect
       .element(row("Production"))
       .toMatchTextContent(/L'hébergeur ne la protège pas : un push n'y est pas refusé\./);
-    await expect.element(row("Dev").getByRole("cell").nth(3)).toMatchTextContent(/Non lue/);
+    await expect.element(row("Dev")).toMatchTextContent(/Hébergeur : non lue/);
     await expect
       .element(row("Dev"))
       .toMatchTextContent(/the token cannot read the protection of branches/);

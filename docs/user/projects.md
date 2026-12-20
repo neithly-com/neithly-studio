@@ -78,10 +78,10 @@ in the navigation). The branch of a
 **protected** environment is read-only in the editor.
 
 With a remote on GitHub or GitLab, **Project settings › Repository** also says, for each environment
-branch, whether the host protects it: the tool asks the API of the host, with the token of the
+branch, under its own answer, whether the host protects it: the tool asks the API of the host, with the token of the
 remote, and never changes a rule there. A branch the tool protects and the host leaves open is
 flagged, since the host is where a push is refused. A token that cannot read protections shows
-"Not read", with the reason; other hosts show a dash.
+"Host: not read", with the reason; other hosts show nothing.
 
 ## Merging branches
 

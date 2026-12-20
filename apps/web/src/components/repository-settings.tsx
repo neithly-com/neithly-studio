@@ -366,14 +366,13 @@ function EnvironmentBranches({
       <h3 id={`${id}-title`} className="text-sm font-semibold">
         {t("branches.ofEnvironments")}
       </h3>
-      {/* At 320 px, its four columns hold beside each other with these gaps. */}
+      {/* At 320 px, its four columns hold beside each other with these gaps: what the host says goes under the tool's own answer, not in a column. */}
       <table aria-labelledby={`${id}-title`} className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
           <tr>
             <th className="py-1 pr-2 font-medium">{t("common:words.environment")}</th>
             <th className="py-1 pr-2 font-medium">{t("common:fields.branch")}</th>
             <th className="py-1 pr-2 font-medium">{t("branches.protected")}</th>
-            <th className="py-1 pr-2 font-medium">{t("branches.atHost")}</th>
             <th className="py-1 font-medium">
               <span className="sr-only">{t("branches.setting")}</span>
             </th>
@@ -404,8 +403,6 @@ function EnvironmentBranches({
               </td>
               <td className="py-1.5 pr-2">
                 {environment.protected ? t("common:yes") : t("common:no")}
-              </td>
-              <td className="py-1.5 pr-2">
                 <ProtectedAtHost
                   project={project}
                   branch={environment.branch}
@@ -465,29 +462,25 @@ function ProtectedAtHost({
     { branch: branch ?? "" },
     { query: { enabled, retry: false, staleTime: 60_000 } },
   );
-  if (!enabled) return <span className="text-muted-foreground">—</span>;
-  if (read.isPending) return <span className="text-muted-foreground">…</span>;
+  if (!enabled || read.isPending) return null;
   const state = read.data?.state;
   if (state === undefined || state === "unknown") {
     return (
-      <span className="text-muted-foreground">
+      <span className="block text-xs text-muted-foreground">
         {t("branches.hostUnknown")}
-        {read.data?.reason !== undefined && (
-          <span className="block text-xs">{read.data.reason}</span>
-        )}
+        {read.data?.reason !== undefined && <span className="block">{read.data.reason}</span>}
       </span>
     );
   }
-  if (state === "unsupported" || state === "no_remote") {
-    return <span className="text-muted-foreground">—</span>;
-  }
+  if (state === "unsupported" || state === "no_remote") return null;
   return (
-    <>
-      {state === "protected" ? t("common:yes") : t("common:no")}
-      {state === "unprotected" && toolProtects && (
-        <span className="block text-xs text-muted-foreground">{t("branches.hostOpen")}</span>
-      )}
-    </>
+    <span className="block text-xs text-muted-foreground">
+      {state === "protected"
+        ? t("branches.hostProtected")
+        : toolProtects
+          ? t("branches.hostOpen")
+          : t("branches.hostUnprotected")}
+    </span>
   );
 }
 
