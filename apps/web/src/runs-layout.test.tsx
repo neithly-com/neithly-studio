@@ -74,6 +74,14 @@ describe("the runs on a phone", () => {
       .toBeVisible();
     await userEvent.keyboard("{Escape}");
 
+    // A right-click on the card: the same menu, and the card stays where it is.
+    await card.click({ button: "right" });
+    await expect
+      .element(browser.getByRole("menuitem", { name: "Seulement fulfill-order" }))
+      .toBeVisible();
+    expect(screen.router.state.location.pathname).toBe(page);
+    await userEvent.keyboard("{Escape}");
+
     await card.click();
     await expect.poll(() => screen.router.state.location.pathname).toBe(`${page}/${RUN}`);
   });

@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
-import { type RowMenuHandle, RowMenuTrigger } from "#src/components/runs/run-row-menu";
+import { openRowMenu, type RowMenuHandle, RowMenuTrigger } from "#src/components/runs/run-row-menu";
 import { RunStatusIcon, statusClass } from "#src/components/status";
 import { Elapsed, Time } from "#src/components/time";
 import type { Change } from "#src/lib/changes";
@@ -69,7 +69,7 @@ export function RunCards({
       {runs.map((run) => {
         const asleep = (run.status === "sleeping" || run.status === "waiting") && run.wakeAt;
         return (
-          <li key={run.id} ref={keepFocus} className="relative">
+          <li key={run.id} ref={keepFocus} className="relative" onContextMenu={openRowMenu}>
             <Link
               {...runLink({ ...ids, runId: run.id })}
               data-run={run.id}
