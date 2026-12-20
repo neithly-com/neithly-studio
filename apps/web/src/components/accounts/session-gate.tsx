@@ -45,7 +45,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
 }
 
 /** The frame of both screens: an icon, a title and a hint over the form, in the middle. */
-function Screen({
+export function Screen({
   icon,
   title,
   hint,

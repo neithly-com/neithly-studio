@@ -1,6 +1,7 @@
 import code from "@repo/element-index/words.json";
 import forms from "@repo/schemas/words.json";
 
+import accounts from "../locales/en/accounts.json";
 import application from "../locales/en/application.json";
 import checks from "../locales/en/checks.json";
 import common from "../locales/en/common.json";
@@ -32,6 +33,7 @@ import workflows from "../locales/en/workflows.json";
 
 /** The English texts, by part (`code` and `forms` are kept with the package that says them): their keys are those TypeScript accepts (i18next.d.ts). */
 export const SOURCE_WORDS = {
+  accounts,
   application,
   checks,
   code,
