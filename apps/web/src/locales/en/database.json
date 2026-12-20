@@ -122,7 +122,7 @@
   "table": "Table",
   "rows": {
     "add": "Add a row",
-    "addMany": "Add in bulk",
+    "import": "Import",
     "loading": "Reading the rows…",
     "stale": "The rows could not be refreshed: the page shows the last reading.",
     "of": "Rows of {{name}}",
@@ -131,8 +131,6 @@
     "pick": "Select the row {{name}}",
     "openNamed": "Open the row {{name}}",
     "open": "Open the row",
-    "jsonNamed": "See the row {{name}} in JSON",
-    "json": "See the row in JSON",
     "noMatch": "No row passes these filters.",
     "pages": "Pages of rows",
     "previous": "Previous page",
@@ -166,9 +164,9 @@
     "left_other": "The other {{count, number}} are still there.",
     "partly_one": "{{count, number}} row was added and is no longer in the field.",
     "partly_other": "{{count, number}} rows were added and are no longer in the field.",
-    "title": "Add rows to <code>{{table}}</code>",
-    "hint": "Paste a JSON list of objects, or rows copied from a spreadsheet or a CSV, with the names of the columns on the first line. A missing column or an empty cell takes its default value. A date is written 2026-12-05 or 05/12/2026 (day, month, year). Up to {{packet}} rows, all of them are added or none. Beyond that, they go in batches of {{packet}}, in order: adding stops at the first batch refused, and the rows of the batches before it stay in the table.",
-    "field": "Rows to add",
+    "title": "Import rows into <code>{{table}}</code>",
+    "hint": "Choose a file (CSV, TXT, JSON or SQL) or paste a JSON list of objects, or rows copied from a spreadsheet or a CSV, with the names of the columns on the first line. A SQL file gives its INSERT INTO of this table. A missing column or an empty cell takes its default value. A date is written 2026-12-05 or 05/12/2026 (day, month, year). Up to {{packet}} rows, all of them are added or none. Beyond that, they go in batches of {{packet}}, in order: adding stops at the first batch refused, and the rows of the batches before it stay in the table.",
+    "field": "Rows to import",
     "progress_one": "{{count, number}} row added of {{total, number}}…",
     "progress_other": "{{count, number}} rows added of {{total, number}}…",
     "nothing": "Nothing pasted.",
@@ -185,9 +183,11 @@
     "stop": "Stop",
     "stopping": "Stopping…",
     "adding": "Adding…",
-    "add_one": "Add the row",
-    "add_other": "Add the {{count, number}} rows",
-    "addRows": "Add the rows"
+    "add_one": "Import the row",
+    "add_other": "Import the {{count, number}} rows",
+    "addRows": "Import the rows",
+    "file": "Choose a file",
+    "sheet": "A spreadsheet file is not read yet: save the sheet as CSV, or copy its cells into the field."
   },
   "pasted": {
     "notJson": "This JSON cannot be read: {{why}}",
@@ -202,7 +202,9 @@
     "tooMany_one": "{{max, number}} rows at most at a time: {{count, number}} is pasted.",
     "tooMany_other": "{{max, number}} rows at most at a time: {{count, number}} are pasted.",
     "unknown_one": "Unknown column of {{table}}: {{names}}.",
-    "unknown_other": "Unknown columns of {{table}}: {{names}}."
+    "unknown_other": "Unknown columns of {{table}}: {{names}}.",
+    "sqlColumns": "The INSERT statements of the file do not name the same columns.",
+    "sqlNone": "No INSERT INTO {{table}} (columns) VALUES found in this file."
   },
   "notANumber": {
     "integer": "A whole number: 25.",

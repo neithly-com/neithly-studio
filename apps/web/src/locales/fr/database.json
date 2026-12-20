@@ -131,7 +131,7 @@
   "table": "Table",
   "rows": {
     "add": "Ajouter une ligne",
-    "addMany": "Ajouter en lot",
+    "import": "Importer",
     "loading": "Lecture des lignes…",
     "stale": "Les lignes n'ont pas pu être relues : la page montre la dernière lecture.",
     "of": "Lignes de {{name}}",
@@ -140,8 +140,6 @@
     "pick": "Choisir la ligne {{name}}",
     "openNamed": "Ouvrir la ligne {{name}}",
     "open": "Ouvrir la ligne",
-    "jsonNamed": "Voir la ligne {{name}} en JSON",
-    "json": "Voir la ligne en JSON",
     "noMatch": "Aucune ligne ne passe ces filtres.",
     "pages": "Pages de lignes",
     "previous": "Page précédente",
@@ -181,9 +179,9 @@
     "partly_one": "{{count, number}} ligne est ajoutée et n'est plus dans le champ.",
     "partly_many": "{{count, number}} lignes sont ajoutées et ne sont plus dans le champ.",
     "partly_other": "{{count, number}} lignes sont ajoutées et ne sont plus dans le champ.",
-    "title": "Ajouter des lignes à <code>{{table}}</code>",
-    "hint": "Collez une liste JSON d'objets, ou des lignes copiées d'un tableur ou d'un CSV, les noms des colonnes en première ligne. Une colonne absente ou une cellule vide prend sa valeur par défaut. Une date s'écrit 2026-12-05 ou 05/12/2026 (jour, mois, année). Jusqu'à {{packet}} lignes, elles sont ajoutées toutes ou aucune. Au-delà, elles partent par paquets de {{packet}}, dans l'ordre : l'ajout s'arrête au premier paquet refusé, et les lignes des paquets d'avant restent dans la table.",
-    "field": "Lignes à ajouter",
+    "title": "Importer des lignes dans <code>{{table}}</code>",
+    "hint": "Choisissez un fichier (CSV, TXT, JSON ou SQL), ou collez une liste JSON d'objets, ou des lignes copiées d'un tableur ou d'un CSV, les noms des colonnes en première ligne. Un fichier SQL donne ses INSERT INTO de cette table. Une colonne absente ou une cellule vide prend sa valeur par défaut. Une date s'écrit 2026-12-05 ou 05/12/2026 (jour, mois, année). Jusqu'à {{packet}} lignes, elles sont ajoutées toutes ou aucune. Au-delà, elles partent par paquets de {{packet}}, dans l'ordre : l'ajout s'arrête au premier paquet refusé, et les lignes des paquets d'avant restent dans la table.",
+    "field": "Lignes à importer",
     "progress_one": "{{count, number}} ligne ajoutée sur {{total, number}}…",
     "progress_many": "{{count, number}} lignes ajoutées sur {{total, number}}…",
     "progress_other": "{{count, number}} lignes ajoutées sur {{total, number}}…",
@@ -204,10 +202,12 @@
     "stop": "Arrêter",
     "stopping": "Arrêt…",
     "adding": "Ajout…",
-    "add_one": "Ajouter la ligne",
+    "add_one": "Importer la ligne",
     "add_many": "Ajouter les {{count, number}} lignes",
-    "add_other": "Ajouter les {{count, number}} lignes",
-    "addRows": "Ajouter les lignes"
+    "add_other": "Importer les {{count, number}} lignes",
+    "addRows": "Importer les lignes",
+    "file": "Choisir un fichier",
+    "sheet": "Un fichier de tableur n'est pas encore lu : enregistrez la feuille en CSV, ou copiez ses cellules dans le champ."
   },
   "pasted": {
     "notJson": "Ce JSON ne se lit pas : {{why}}",
@@ -224,7 +224,9 @@
     "tooMany_other": "{{max, number}} lignes au plus à la fois : {{count, number}} sont collées.",
     "unknown_one": "Colonne inconnue de {{table}} : {{names}}.",
     "unknown_many": "Colonnes inconnues de {{table}} : {{names}}.",
-    "unknown_other": "Colonnes inconnues de {{table}} : {{names}}."
+    "unknown_other": "Colonnes inconnues de {{table}} : {{names}}.",
+    "sqlColumns": "Les INSERT du fichier ne nomment pas les mêmes colonnes.",
+    "sqlNone": "Aucun INSERT INTO {{table}} (colonnes) VALUES trouvé dans ce fichier."
   },
   "notANumber": {
     "integer": "Un nombre entier : 25.",

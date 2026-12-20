@@ -4,14 +4,14 @@ import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  getCompareMergeRequestQueryKey,
-  getGetMergeConflictQueryOptions,
+  getCompareBranchesQueryKey,
+  getGetBranchConflictQueryOptions,
   getGetRepositoryQueryKey,
-  getListMergeConflictsQueryKey,
-  resolveMergeConflicts,
-  useListMergeConflicts,
+  getListBranchConflictsQueryKey,
+  resolveBranchConflicts,
+  useListBranchConflicts,
 } from "#src/api/generated/api";
-import type { MergeRequest, Project } from "#src/api/generated/api.schemas";
+import type { Project } from "#src/api/generated/api.schemas";
 import {
   type Choice,
   type Choices,
@@ -36,22 +36,26 @@ import { setPreferences, usePreference } from "#src/lib/preferences";
  * mistake, it opens again on them. The branch of a protected environment takes no commit: where to
  * settle them is said instead.
  */
-export function ResolveConflicts({
+export function ResolveBranchConflicts({
   project,
-  request,
+  source,
+  target,
   focusAfter,
+  onSettled,
 }: {
   project: Project;
-  request: MergeRequest;
+  source: string;
+  target: string;
   /** What takes the focus once they are settled, and the button with them. */
   focusAfter: RefObject<HTMLElement | null>;
+  /** Called once the merge commit is made: the comparison is read again. */
+  onSettled?: () => void;
 }) {
   const { t } = useTranslation("repository");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [choices, setChoices] = useState<Choices>(new Map());
   const settled = useRef(false);
-  const { source, target } = request;
   const environment = project.environments.find((one) => one.protected && one.branch === source);
   if (environment) {
     return <p>{t("conflicts.protected", { source, target, environment: environment.name })}</p>;
@@ -79,13 +83,15 @@ export function ResolveConflicts({
         </div>
         <Conflicts
           project={project}
-          request={request}
+          source={source}
+          target={target}
           choices={choices}
           onChoose={(file, choice) => setChoices((current) => withChoice(current, file, choice))}
           busy={busy}
           onBusy={setBusy}
           onSettled={() => {
             settled.current = true;
+            onSettled?.();
             setOpen(false);
             // Once the dialog is gone, and the button that opened it: after this frame.
             requestAnimationFrame(() => focusAfter.current?.focus());
@@ -98,7 +104,8 @@ export function ResolveConflicts({
 
 function Conflicts({
   project,
-  request,
+  source,
+  target,
   choices,
   onChoose,
   busy,
@@ -106,7 +113,8 @@ function Conflicts({
   onSettled,
 }: {
   project: Project;
-  request: MergeRequest;
+  source: string;
+  target: string;
   choices: Choices;
   onChoose: (file: ConflictFile, choice: Choice) => void;
   busy: boolean;
@@ -118,9 +126,8 @@ function Conflicts({
   const savedAuthor = usePreference((preferences) => preferences.author);
   const [author, setAuthor] = useState(savedAuthor);
   const [failure, setFailure] = useState<string>();
-  const { source, target, number } = request;
   // Never from the cache: either branch may have moved since it was last read.
-  const read = useListMergeConflicts(project.id, number, { query: { gcTime: 0 } });
+  const read = useListBranchConflicts(project.id, { source, target }, { query: { gcTime: 0 } });
 
   if (read.data === undefined) {
     return read.isError ? (
@@ -147,11 +154,15 @@ function Conflicts({
     onBusy(true);
     setPreferences({ author });
     try {
-      await resolveMergeConflicts(project.id, number, {
-        expected: { source: read.data.source.head, target: read.data.target.head },
-        author,
-        files: chosenFiles(files, choices),
-      });
+      await resolveBranchConflicts(
+        project.id,
+        {
+          expected: { source: read.data.source.head, target: read.data.target.head },
+          author,
+          files: chosenFiles(files, choices),
+        },
+        { source, target },
+      );
       onSettled();
     } catch (error) {
       const problem = (error as { info?: { problem?: string } }).info?.problem;
@@ -163,13 +174,13 @@ function Conflicts({
             : repositoryRefusal(error),
       );
       void queryClient.invalidateQueries({
-        queryKey: getListMergeConflictsQueryKey(project.id, number),
+        queryKey: getListBranchConflictsQueryKey(project.id, { source, target }),
       });
     } finally {
       onBusy(false);
       // Refused, the tool may have taken the branches of the remote: read again either way.
       void queryClient.invalidateQueries({
-        queryKey: getCompareMergeRequestQueryKey(project.id, number),
+        queryKey: getCompareBranchesQueryKey(project.id, { source, target }),
       });
       void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(project.id) });
     }
@@ -191,7 +202,9 @@ function Conflicts({
         sides={sides}
         choices={choices}
         onChoose={onChoose}
-        texts={(file) => getGetMergeConflictQueryOptions(project.id, number, { path: file.path })}
+        texts={(file) =>
+          getGetBranchConflictQueryOptions(project.id, { source, target, path: file.path })
+        }
         locked={busy}
       />
       {!isSigned(savedAuthor) && <CommitAuthorFields author={author} onChange={setAuthor} />}

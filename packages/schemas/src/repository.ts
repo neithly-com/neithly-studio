@@ -126,8 +126,6 @@ export const branchDeletionSchema = z.object({
   commits: z.object({ total: z.int(), items: z.array(branchCommitSchema) }),
   /** The drafts kept on it: they stay, as those of any branch that is gone (ADR 0019). */
   drafts: z.int(),
-  /** The open merge requests it is the source or the target of: to merge or close first. */
-  requests: z.array(z.int()),
 });
 
 /**
@@ -343,8 +341,6 @@ export const REPOSITORY_PROBLEMS = [
   "default_branch",
   /** An environment runs the branch: it changes branch first. */
   "branch_of_environment",
-  /** An open merge request starts from the branch, or leads to it. */
-  "branch_in_request",
   /** The branch has commits no other branch has: deleted only when told so. */
   "branch_not_merged",
   /** The history of the migrations is not as the tool knows it: it repairs none of it. */
@@ -373,23 +369,6 @@ export const REPOSITORY_PROBLEMS = [
   "migration_writing",
   /** It could not be written, and the target is the branch of a protected environment. */
   "migration_unwritten",
-  /** A merge request open already brings this source into this target. */
-  "merge_request_exists",
-  /** The merge request is merged or closed. */
-  "merge_request_closed",
-  /** The merge is from before the tool kept the commits it was made on: what it brought is lost. */
-  "merge_not_kept",
-  /**
-   * The host refused the token its requests: a token that may push but not open or merge them, a
-   * limit of calls reached, a repository it does not show to this token.
-   */
-  "host_forbidden",
-  /** The host refused to open or merge a request: its message, as it gave it. */
-  "host_refused",
-  /** The host has no target branch: a request into it waits until it is made. */
-  "target_absent",
-  /** A request from a branch of another repository (a fork): the tool has not its branch. */
-  "fork_request",
   /** The formatter cannot read the code: `said` is why, in its own words. */
   "unformatted",
   /** Code nested too deep for the formatter. */
@@ -1194,54 +1173,6 @@ export const migrationCheckSchema = z.object({
   message: z.string().optional(),
 });
 
-export const mergeRequestStateSchema = z.enum(["open", "merged", "closed"]);
-
-/** A merge request the tool keeps (ADR 0029): of a project without a remote, or a git server's. */
-export const mergeRequestSchema = z.object({
-  /** In its project, from 1. */
-  number: z.int(),
-  title: z.string(),
-  source: z.string(),
-  target: z.string(),
-  state: mergeRequestStateSchema,
-  author: z.object({ name: z.string(), email: z.string() }),
-  createdAt: datetime,
-  mergedAt: datetime.nullable(),
-  closedAt: datetime.nullable(),
-  /**
-   * Who merged it, and how its target moved; null until it is merged. `host`: merged by its host,
-   * by a button of its own, which may squash or rebase. A login there has no e-mail.
-   */
-  merge: z
-    .object({
-      by: z.object({ name: z.string(), email: z.string() }),
-      commit: z.string(),
-      method: z.enum(["fast_forward", "merge_commit", "created", "host"]),
-    })
-    .nullable(),
-  /** Its page at its host, for a request the host keeps. */
-  url: z.string().optional(),
-});
-
-/** The open ones first, then the others, each the newest first. */
-export const mergeRequestsSchema = z.object({ requests: z.array(mergeRequestSchema) });
-
-export const newMergeRequestSchema = z
-  .object({
-    title: z
-      .string()
-      .trim()
-      .min(1, { error: () => say("request.title") })
-      .max(200, { error: () => say("common.maxCharacters", { max: "200" }) }),
-    source: branchNameSchema,
-    target: branchNameSchema,
-    author: authorSchema,
-  })
-  .refine((request) => request.source !== request.target, {
-    error: () => say("request.sameBranch"),
-    path: ["target"],
-  });
-
 /**
  * A merge on the heads the page showed: if either branch moved since, it is refused and the page
  * reads them again. `target: null` makes an absent target.
@@ -1343,8 +1274,6 @@ export const toolCodeSchema = z.object({
   merge: z.object({ base: z.string(), update: z.string() }).nullable(),
   files: branchComparisonSchema.shape.files,
   conflicts: mergeConflictsSchema.shape.files,
-  /** An update of the branch that waits for its merge. */
-  request: z.int().nullable(),
 });
 
 const toolCodeMergeSchema = z.object({
@@ -1361,22 +1290,13 @@ export const toolCodeConflictQuerySchema = toolCodeMergeSchema.extend({
 /** The update of a branch, on the head the page showed, each file in conflict settled. */
 export const updateToolCodeSchema = toolCodeMergeSchema.extend({
   author: authorSchema,
-  /** The title of its request, in the language of who asks; English without one. */
-  title: z.string().trim().min(1).max(200).optional(),
   files: z.array(resolveConflictsSchema.shape.files.element).max(1000),
 });
 
-/** The branch of the update and its request; or, with none, why it could not be opened. */
+/** The branch of the update, made at the commit given. */
 export const updatedToolCodeSchema = z.object({
   branch: z.string(),
   commit: z.string(),
-  request: z.int().nullable(),
-  refusal: repositoryErrorSchema.pick({ problem: true, said: true }).nullable(),
-});
-
-export const mergeRequestParamsSchema = z.object({
-  projectId: z.uuid(),
-  number: z.coerce.number().int().min(1).max(2_147_483_647),
 });
 
 export type ToolCode = z.infer<typeof toolCodeSchema>;
@@ -1385,4 +1305,3 @@ export type MergeConflict = z.infer<typeof mergeConflictSchema>;
 export type MigrationCheck = z.infer<typeof migrationCheckSchema>;
 export type BranchDeletion = z.infer<typeof branchDeletionSchema>;
 export type BranchComparison = z.infer<typeof branchComparisonSchema>;
-export type MergeRequest = z.infer<typeof mergeRequestSchema>;

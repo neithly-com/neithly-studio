@@ -17,7 +17,7 @@ flowchart LR
 | Folder            | Role                                                                                   |
 | ----------------- | -------------------------------------------------------------------------------------- |
 | `apps/web`        | The console: React, TanStack Router and Query, Tailwind, Base UI, CodeMirror           |
-| `apps/api`        | Projects, environments, drafts, merge requests. The only one that writes to PostgreSQL |
+| `apps/api`        | Projects, environments, drafts, branch merges. The only one that writes to PostgreSQL  |
 | `apps/executor`   | Git, the checks, Dev and the language server: everything that runs the user's code     |
 | `apps/supervisor` | Starts and restarts everything in the single Docker image                              |
 | `apps/updater`    | Optional container that replaces the tool by its newer image, with a backup (ADR 0046) |

@@ -7,10 +7,6 @@
     "git": "Serveur git sans interface"
   },
   "refusal": {
-    "forbidden": "L'hébergeur refuse. Le jeton doit pouvoir lire, ouvrir et fusionner ses demandes de fusion : remplacez-le s'il ne le peut pas.",
-    "forbiddenSaying": "L'hébergeur refuse : « {{said}} ». Le jeton doit pouvoir lire, ouvrir et fusionner ses demandes de fusion : remplacez-le s'il ne le peut pas.",
-    "refused": "L'hébergeur a refusé, sans dire pourquoi. Rien n'a changé.",
-    "refusedSaying": "L'hébergeur a refusé : « {{said}} ». Rien n'a changé.",
     "executorUnavailable": "Le serveur d'exécution ne répond pas : réessayez dans un instant.",
     "remoteAuth": "Le dépôt distant refuse le jeton : il doit pouvoir lire et pousser sur ce dépôt.",
     "remoteUnavailable": "Le dépôt distant ne répond pas : vérifiez son adresse.",
@@ -27,11 +23,8 @@
     "fileExists": "Ce fichier existe déjà sur la branche, ou en brouillon.",
     "draftMoved": "Le brouillon a été enregistré ailleurs entre-temps (un autre onglet, ou une autre personne) : recommencez.",
     "devUnavailable": "Le serveur d'exécution n'a pas de base pour Dev : réglez DEV_DATABASE_URL et DEV_VALKEY_URL.",
-    "targetAbsent": "La cible n'existe pas chez l'hébergeur : une demande a besoin d'une branche cible. Créez-la d'abord.",
-    "forkRequest": "Cette demande vient d'un fork, la branche d'un autre dépôt : elle se relit et se fusionne chez l'hébergeur.",
     "defaultBranch": "La branche par défaut ne se supprime pas : le dépôt part d'elle.",
     "environmentBranch": "Un environnement suit cette branche : changez d'abord la branche de l'environnement.",
-    "requestBranch": "Une demande de fusion est ouverte sur cette branche : fusionnez-la ou fermez-la d'abord.",
     "notMerged": "La branche a reçu un commit qu'aucune autre n'a : relisez ce qu'elle contient avant de la supprimer.",
     "migrationsUnreadable": "L'outil ne sait pas lire l'historique des migrations : un « snapshot.json » manque, ou vient d'une autre version de drizzle-kit. Réparez-le sur votre poste.",
     "migrationWriting": "L'outil écrit encore la migration du dernier changement de tables : attendez quelques secondes, puis recommencez.",
@@ -88,7 +81,7 @@
     "ofEnvironments": "Branches des environnements",
     "protected": "Protégé",
     "setting": "Réglage",
-    "absentUntilPromotion": "absente : créée à la première promotion",
+    "absentUntilMerge": "absente : créée par la première fusion dedans",
     "absent": "absente du dépôt",
     "hint": "La branche et la protection se règlent dans le formulaire de chaque environnement. Une branche protégée s'ouvre en lecture seule dans l'éditeur.",
     "unreadable": "Le serveur d'exécution ne répond pas : les branches ne se lisent pas pour l'instant.",
@@ -116,9 +109,6 @@
       "drafts_many": "{{count, number}} brouillons y sont gardés : l'éditeur propose ensuite de les déplacer vers une autre branche, ou de les abandonner.",
       "drafts_other": "{{count, number}} brouillons y sont gardés : l'éditeur propose ensuite de les déplacer vers une autre branche, ou de les abandonner.",
       "remote": "Elle est supprimée du dépôt distant aussi.",
-      "inRequest_one": "La demande de fusion {{requests}} est ouverte sur cette branche : fusionnez-la ou fermez-la d'abord.",
-      "inRequest_many": "Les demandes de fusion {{requests}} sont ouvertes sur cette branche : fusionnez-les ou fermez-les d'abord.",
-      "inRequest_other": "Les demandes de fusion {{requests}} sont ouvertes sur cette branche : fusionnez-les ou fermez-les d'abord.",
       "type": "Pour confirmer, tapez le nom de la branche : <b>{{name}}</b>",
       "deleting": "Suppression…"
     }
@@ -171,15 +161,14 @@
   },
   "toolCode": {
     "title": "Code de l'outil",
-    "hint": "L'outil a écrit le moteur des workflows, l'API d'administration et la configuration du projet. Quand il les fait évoluer, une demande de fusion apporte le nouveau code en gardant vos changements.",
+    "hint": "L'outil a écrit le moteur des workflows, l'API d'administration et la configuration du projet. Quand il les fait évoluer, une branche apporte le nouveau code en gardant vos changements.",
     "open": "Mettre à jour le code de l'outil",
-    "description": "L'outil compare ce qu'il avait écrit, ce qu'il écrit aujourd'hui et ce que vous en avez fait. Le résultat va sur une branche à part, avec une demande de fusion à relire : rien ne change avant.",
+    "description": "L'outil compare ce qu'il avait écrit, ce qu'il écrit aujourd'hui et ce que vous en avez fait. Le résultat va sur une branche à part, que vous relisez et fusionnez : rien ne change avant.",
     "branch": "Branche à mettre à jour",
     "reading": "Comparaison avec le code d'aujourd'hui…",
     "unreadable": "Le code de l'outil n'a pas pu se comparer. {{reason}}",
     "upToDate": "Le code de l'outil est à jour sur {{branch}}.",
     "foreign": "L'outil n'a pas écrit le code de {{branch}} : le dépôt existait avant d'être relié. Il ne sait pas ce qui y vient de lui, et ne le met pas à jour.",
-    "waiting": "Une mise à jour de {{branch}} attend déjà : <request>demande #{{number}}</request>. Fusionnez-la, ou fermez-la pour en refaire une.",
     "files_one": "{{count, number}} fichier change sans conflit",
     "files_many": "{{count, number}} de fichiers changent sans conflit",
     "files_other": "{{count, number}} fichiers changent sans conflit",
@@ -195,11 +184,11 @@
     "version": "la version de l'outil",
     "ofProject": "{{branch}} (votre version)",
     "ofTool": "La version de l'outil aujourd'hui",
-    "save": "Ouvrir la demande de fusion",
-    "saving": "Ouverture…",
+    "save": "Faire la branche",
+    "saving": "Création…",
     "moved": "{{branch}} a changé entre-temps : la comparaison est refaite. Vos choix tiennent pour les fichiers restés les mêmes ; vérifiez les autres.",
-    "notOpened": "La branche {{branch}} est prête, mais sa demande de fusion n'a pas pu s'ouvrir. {{reason}} Ouvrez-la vous-même depuis les demandes de fusion.",
-    "toRequests": "Voir les demandes de fusion"
+    "made": "La branche {{branch}} est prête. Relisez-la dans l'éditeur, puis fusionnez-la depuis le menu des branches.",
+    "toEditor": "Ouvrir {{branch}} dans l'éditeur"
   },
   "convention": {
     "kinds": {

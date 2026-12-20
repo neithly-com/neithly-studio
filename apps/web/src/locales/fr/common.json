@@ -2,7 +2,6 @@
   "nav": {
     "settings": "Réglages",
     "project": "Vue du projet",
-    "mergeRequests": "Demandes de fusion",
     "editor": "Éditeur",
     "projectSettings": "Réglages du projet",
     "environmentSettings": "Réglages de l'environnement",

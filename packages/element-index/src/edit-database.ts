@@ -67,6 +67,9 @@ export function editDatabase(writer: Writer, edit: DatabaseEdit) {
     case "summed":
       setSummed(writer, edit);
       break;
+    case "aggregate":
+      setAggregate(writer, edit);
+      break;
     case "offset":
       setOffset(writer, edit);
       break;
@@ -91,6 +94,25 @@ function setSummed(writer: Writer, edit: Extract<DatabaseEdit, { kind: "summed" 
   const name = summed ? argumentsOf(summed)[0]?.lastChild : undefined;
   if (name?.name !== "PropertyName") refuse(SUMMED_BY_A_TOTAL());
   writer.change(name.from, name.to, column);
+}
+
+/**
+ * How a calculation goes: the Drizzle function its `select` calls (`sum`, `avg`, `min`, `max`),
+ * with its import, the old one going when nothing else reads it.
+ */
+function setAggregate(writer: Writer, edit: Extract<DatabaseEdit, { kind: "aggregate" }>) {
+  const { syntax } = databaseStep(writer, edit.at, edit.undo, SUMMED_BY_A_TOTAL());
+  if (syntax.operation !== "sum") refuse(SUMMED_BY_A_TOTAL());
+  const select = syntax.calls.get("select") as SyntaxNode;
+  const property = argumentsOf(select)[0]?.getChild("Property");
+  const value = property ? writer.source.entry(property)?.value : undefined;
+  const summed = value ? calleeOf(value)?.firstChild : undefined;
+  const name = summed ? calleeOf(summed) : undefined;
+  if (name?.name !== "VariableName") refuse(SUMMED_BY_A_TOTAL());
+  const old = writer.source.of(name);
+  if (old === edit.function) return;
+  writer.change(name.from, name.to, edit.function);
+  swapImport(writer, old, edit.function, DRIZZLE_MODULE, [{ from: name.from, to: name.to }]);
 }
 
 /**
