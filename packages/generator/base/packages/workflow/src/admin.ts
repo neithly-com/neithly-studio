@@ -34,7 +34,7 @@ export const MAX_RUNS = 100;
  * The revision of version 1 this engine serves. A revision only adds: a client reads `features`
  * before it asks for what an older project would not know, and would answer as if unasked.
  */
-export const ADMIN_REVISION = 21;
+export const ADMIN_REVISION = 22;
 
 /** What each revision adds to the one before, by name: revision 1, then 2, 3, 4, 5, 6, 7, 8, 9 and 10. */
 export const ADMIN_FEATURES = [
@@ -101,6 +101,8 @@ export const ADMIN_FEATURES = [
   // Revision 21: which of the variables asked for the app has no value, by name, never a value
   // (`/admin/v1/variables?names=`).
   "variables",
+  // Revision 22: the statistics count the workflows run in the request too (`wf.sync_counts`).
+  "stats.requests",
 ] as const;
 
 /** Revision 8: the sizes of the buckets the statistics count in, in seconds. */
@@ -363,6 +365,15 @@ function ofWorkflows(workflow: StatWindow["workflow"]) {
   return workflows.length === 0
     ? sql`and false`
     : sql`and r.workflow_id in (select id from wf.workflows where slug in ${[...workflows]})`;
+}
+
+/** The counters of the workflows run in the request, of the slugs a window names. */
+function ofSlugs(workflow: StatWindow["workflow"]) {
+  const workflows = listOf(workflow);
+  if (workflows === undefined) {
+    return sql``;
+  }
+  return workflows.length === 0 ? sql`and false` : sql`and c.slug in ${[...workflows]}`;
 }
 
 /**
@@ -704,6 +715,21 @@ export function createAdmin(
           ${ofWorkflows(filter.workflow)}
         group by 1, 2, 3
       `);
+      // Revision 22: those run in the request, counted by 5 minutes.
+      const requests = await db.execute<{
+        workflow: string;
+        bucket: number;
+        completed: number;
+        failed: number;
+      }>(sql`
+        select c.slug as workflow, ${bucketOf(window, sql`c.at`)} as bucket,
+          sum(c.completed)::int as completed, sum(c.failed)::int as failed
+        from wf.sync_counts c
+        where c.at >= ${window.from.toISOString()}
+          and c.at < ${window.to.toISOString()}
+          ${ofSlugs(filter.workflow)}
+        group by 1, 2
+      `);
       const workflows = new Map<string, Record<RunOutcome, number[]>>();
       for (const row of rows) {
         let counts = workflows.get(row.workflow);
@@ -717,6 +743,20 @@ export function createAdmin(
           workflows.set(row.workflow, counts);
         }
         addTo(counts[outcomeOf(row.status)], row.bucket, row.runs);
+      }
+      for (const row of requests.rows) {
+        let counts = workflows.get(row.workflow);
+        if (!counts) {
+          counts = {
+            completed: zeros(window),
+            failed: zeros(window),
+            cancelled: zeros(window),
+            unfinished: zeros(window),
+          };
+          workflows.set(row.workflow, counts);
+        }
+        addTo(counts.completed, row.bucket, row.completed);
+        addTo(counts.failed, row.bucket, row.failed);
       }
       return {
         from: window.from,

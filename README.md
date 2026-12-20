@@ -24,7 +24,7 @@ without losing your application.
   edit made in one view changes the file, and code written by hand shows up in the others.
 - **Durable workflows.** A run survives a crash or a restart, sleeps for days, waits for an event,
   retries a step and undoes what it did.
-- **Git from the start.** Branches, drafts, commits, checks, merge requests and conflicts, with or
+- **Git from the start.** Branches, drafts, commits, checks, merges and conflicts, with or
   without a remote on GitHub, GitLab, Gitea or Forgejo.
 - **Environments.** Local on your machine, Dev built and run by the tool at each commit, Staging and
   Production wherever you host them.
@@ -86,8 +86,7 @@ password, a token or an API key there.
 ## Status
 
 The tool is young and changes often. Its database migrates itself at each start, so back it up
-before an update. Support for GitLab, Gitea and Forgejo merge requests is written and tested against
-fakes, not yet against real servers. What is being built and what comes next is in the
+before an update. What is being built and what comes next is in the
 [roadmap](ROADMAP.md).
 
 ## Licence

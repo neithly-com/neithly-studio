@@ -83,6 +83,7 @@
     "unfollowed": "Aucun environnement ne la suit.",
     "ofRepository": "Branches du dépôt",
     "createFrom": "Créer une branche depuis…",
+    "mergeInto": "Fusionner dans une autre branche…",
     "working": "branche de travail",
     "change": "Changer de branche",
     "named": "Branche : {{branch}}",
@@ -130,7 +131,8 @@
     "function": "Nouvelle fonction",
     "event": "Nouvel événement",
     "table": "Nouvelle table",
-    "file": "Nouveau fichier"
+    "file": "Nouveau fichier",
+    "menu": "Créer un élément"
   },
   "test": {
     "noEnvironment": "Ce projet n'a pas d'environnement à tester.",
@@ -204,7 +206,6 @@
     "explorerWidth": "Largeur de l'explorateur",
     "panes": "Volets de l'explorateur",
     "collapseAll": "Tout replier",
-    "elementsOnly": "Éléments seulement",
     "protectedBranch": "branche protégée",
     "sides": {
       "files": "Fichiers",
@@ -532,6 +533,9 @@
     "one": "Commiter {{path}}",
     "toMerge": "À fusionner dans l'éditeur",
     "toResolve": "Conflits à résoudre",
+    "previous": "Changement précédent",
+    "next": "Changement suivant",
+    "position": "{{current}} sur {{total}}",
     "differences": "Différences",
     "discard": "Abandonner ce changement",
     "draftGone": "Ce brouillon n'existe plus : il a été commité ou abandonné entre-temps.",

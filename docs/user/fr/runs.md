@@ -67,7 +67,7 @@ elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry]
 ## La base de données
 
 **Base de données** montre les tables et leurs lignes. Un tri et des filtres peuvent être gardés en **vue** de la table, sous un nom, et réappliqués d'un clic (gardée dans ce navigateur). Les lignes peuvent être ajoutées, changées et
-supprimées, une par une ou en lot. Il n'y a pas d'annulation.
+supprimées, une par une, ou importées ensemble depuis un fichier (CSV, TXT, JSON ou les `INSERT` d'un fichier SQL) ou depuis des cellules collées. Une ligne s'ouvre dans un panneau, en formulaire ou en JSON. Il n'y a pas d'annulation.
 
 Un environnement protégé est ici en lecture seule. Ailleurs, une API qui tourne en production
 n'accepte les écritures qu'avec `ADMIN_DATA_WRITES=on` dans son environnement.
