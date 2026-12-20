@@ -73,6 +73,10 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
         .regex(/^[0-9a-f]{40}$/)
         .optional(),
       TOOL_CHANNEL: z.string().optional(),
+      // The OAuth App of the owner, to sign in with GitHub (ADR 0039). Both, or none: without them
+      // the button is not offered. Its callback is `<the address of the tool>/api/session/github/callback`.
+      GITHUB_CLIENT_ID: z.string().min(1).optional(),
+      GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
       // `off`: never ask GitHub whether a newer version is out, for an instance kept offline.
       UPDATE_CHECK: z.enum(["on", "off"]).default("on"),
       // The branch whose newer versions are told, over the image's own: `main` follows releases.

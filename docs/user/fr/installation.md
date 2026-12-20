@@ -71,6 +71,8 @@ Aucun n'est obligatoire. À son premier démarrage, l'outil crée ses secrets et
 | `LOG_LEVEL`             | Le niveau des journaux : `info` par défaut                                                                                                                                      |
 | `UPDATE_CHECK`          | `off` : l'outil ne demande jamais à GitHub si une version plus récente est sortie. Sans internet, il n'affiche rien de toute façon                                              |
 | `UPDATE_CHANNEL`        | La branche dont l'outil signale les nouvelles versions, à la place de celle de son image : `staging`, `dev`…                                                                    |
+| `GITHUB_CLIENT_ID`      | Avec `GITHUB_CLIENT_SECRET` : l'OAuth App qui permet de se connecter avec GitHub (voir « Se connecter avec GitHub » plus bas). Sans elles, le bouton n'est pas montré           |
+| `GITHUB_CLIENT_SECRET`  | Le secret de cette OAuth App. Gardez-le hors du dépôt                                                                                                                           |
 
 Derrière une plateforme qui tient déjà les ports 80 et 443 (Coolify, Dokploy…), laissez
 `SITE_ADDRESS` de côté, envoyez la plateforme vers le port 80 du conteneur, et mettez le domaine dans
@@ -109,6 +111,22 @@ et prend fin après 7 jours. La personne l'ouvre, donne un nom, une adresse e-ma
 et se retrouve connectée. **Liens en attente** liste les liens qui attendent, et chacun peut être
 révoqué. **Retirer** déconnecte une personne tout de suite et ferme son compte ; ce qu'elle a fait
 dans les projets reste.
+
+## 7. Se connecter avec GitHub
+
+Facultatif. Dans GitHub, **Settings → Developer settings → OAuth Apps → New OAuth App** : donnez le
+nom que vous voulez, votre site comme page d'accueil et, comme URL de rappel d'autorisation, l'adresse
+de l'outil suivie de `/api/session/github/callback` (par exemple
+`https://outil.exemple.com/api/session/github/callback`). Copiez l'identifiant client, faites un secret
+client, et donnez les deux à l'outil sous les noms `GITHUB_CLIENT_ID` et `GITHUB_CLIENT_SECRET`, puis
+redémarrez-le.
+
+L'écran de connexion propose alors **Se connecter avec GitHub**. Un compte GitHub est relié à un
+compte par son propriétaire, jamais par déduction : connecté, ouvrez **Préférences**, **GitHub**, et
+choisissez **Relier GitHub** ; ou choisissez **Rejoindre avec GitHub** sur une invitation, qui fait le
+compte à partir de votre nom GitHub et de votre adresse e-mail vérifiée, sans mot de passe. Un compte
+GitHub que personne n'a relié ne connecte rien. Un compte fait avec GitHub n'a pas de mot de passe :
+faites une clé d'accès avant d'en détacher GitHub.
 
 ## Ce qui tourne dans le conteneur
 
