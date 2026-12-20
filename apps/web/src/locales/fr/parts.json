@@ -531,6 +531,10 @@
     "all": "Toutes",
     "hint": "Le journal du run garde les lignes que l'étape rend. Vide : toutes."
   },
+  "problem": {
+    "error": "Erreur : {{text}}",
+    "warning": "Avertissement : {{text}}"
+  },
   "givesCount": "Elle rend leur nombre : 0 quand aucune ligne ne remplit ses conditions.",
   "givesTotal": "Elle rend le total de la colonne : 0 quand aucune ligne ne remplit ses conditions.",
   "payload": "Données envoyées",

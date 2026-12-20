@@ -525,6 +525,10 @@
     "all": "All",
     "hint": "The log of the run keeps the rows the step returns. Empty: all of them."
   },
+  "problem": {
+    "error": "Error: {{text}}",
+    "warning": "Warning: {{text}}"
+  },
   "givesCount": "It returns their number: 0 when no row meets its conditions.",
   "givesTotal": "It returns the total of the column: 0 when no row meets its conditions.",
   "payload": "Data sent",
