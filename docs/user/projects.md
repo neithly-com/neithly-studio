@@ -5,7 +5,7 @@ A project is one git repository. The tool keeps its own copy of it, with or with
 ## Applications
 
 Each folder of `apps/` is an application. An **API** runs NestJS and the workflow engine, or
-FastAPI; a **website** is built with Vite. A project holds 12 at most.
+FastAPI; a **website** is built with Vite. A project holds 12 at most. The project page shows each application in each environment: the head of an environment gives its name (a link to its dashboard), the branch it follows and a lock when it is protected; an API shows the commit it runs, linked to its page at the host of the remote when the tool knows it.
 
 Add an API from the project page, or with **New application**, under the applications in the sidebar once the project has a repository: it goes into your changes, as drafts, and exists once committed.
 Choose its model: **NestJS**, with workflows, events and tables, or one an extension brings, such

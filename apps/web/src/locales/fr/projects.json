@@ -29,6 +29,9 @@
     "openedOn": "Ouvert le <date/>"
   },
   "matrix": {
+    "protected": "Environnement protégé",
+    "branchOf": "Branche suivie",
+    "commit": "Commit",
     "title": "Applications et environnements",
     "application": "Application",
     "settingsOf": "Réglages de {{name}}",
