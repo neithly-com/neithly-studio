@@ -9,9 +9,9 @@ export const ALL_PIECES: ReadonlySet<Piece> = new Set<Piece>(["api", "database",
 
 /** What each piece cannot do without: the engine writes its runs, and an API runs them. */
 const NEEDS: Record<Piece, readonly Piece[]> = {
-  // The admin module and the health of the model read the database and the engine: until they are
-  // split, an API brings both (ADR 0025, first stage).
-  api: ["database", "engine"],
+  // An API alone has no database, no queue and no workflow: its admin API answers `meta` and `app`
+  // and the process routes, its health has no probe.
+  api: [],
   database: [],
   engine: ["api", "database"],
 };
@@ -36,7 +36,28 @@ export function withNeeds(pieces: Iterable<Piece>): ReadonlySet<Piece> {
  * The folders and files of the base that come with a piece, or with any of several. Every other
  * path is the core's: a new one at the root of the base is in every project unless listed here.
  */
-const PATHS: readonly [path: string, owners: readonly Piece[]][] = [
+const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][] = [
+  // What an API holds only with the database or the engine comes first: the first match wins.
+  ["apps/api/src/database.ts", ["database"]],
+  ["apps/api/src/database.test.ts", ["database"]],
+  ["apps/api/src/database-errors.ts", ["database"]],
+  ["apps/api/src/database-errors.test.ts", ["engine"]],
+  ["apps/api/src/migrate.ts", ["database"]],
+  ["apps/api/src/admin/data.ts", ["database"]],
+  ["apps/api/src/admin/data.test.ts", ["engine"]],
+  ["apps/api/src/admin/data.controller.ts", ["database"]],
+  ["apps/api/src/admin/lean-admin.ts", ["!engine"]],
+  ["apps/api/src/admin/lean-admin.test.ts", ["!engine"]],
+  ["apps/api/src/telemetry.test.ts", ["engine"]],
+  ["apps/api/src/valkey.ts", ["engine"]],
+  ["apps/api/src/valkey.test.ts", ["engine"]],
+  ["apps/api/src/workflows", ["engine"]],
+  ["apps/api/src/admin/actions.controller.ts", ["engine"]],
+  ["apps/api/src/admin/actions.test.ts", ["engine"]],
+  ["apps/api/src/admin/test.controller.ts", ["engine"]],
+  ["apps/api/src/admin/test-mode.test.ts", ["engine"]],
+  ["apps/api/src/admin/admin.test.ts", ["engine"]],
+  ["apps/api/src/admin/app-description.test.ts", ["engine"]],
   [".dockerignore", ["api"]],
   ["apps", ["api"]],
   ["docker", ["database"]],
@@ -50,10 +71,14 @@ const PATHS: readonly [path: string, owners: readonly Piece[]][] = [
   ["tooling/vitest-config", ["api", "database"]],
 ];
 
+/** Whether `pieces` holds the owner `piece`, or lacks it when written `!piece`. */
+const ownedBy = (piece: string, pieces: ReadonlySet<Piece>) =>
+  piece.startsWith("!") ? !pieces.has(piece.slice(1) as Piece) : pieces.has(piece as Piece);
+
 /** Whether a project with `pieces` has the file `path` of the base. */
 export function hasPath(path: string, pieces: ReadonlySet<Piece>) {
   const owned = PATHS.find(([owner]) => path === owner || path.startsWith(`${owner}/`));
-  return owned === undefined || owned[1].some((piece) => pieces.has(piece));
+  return owned === undefined || owned[1].some((piece) => ownedBy(piece, pieces));
 }
 
 /**

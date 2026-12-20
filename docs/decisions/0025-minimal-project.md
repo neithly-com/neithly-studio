@@ -138,9 +138,13 @@ The work is done in this order, each stage leaving today's projects intact:
    likewise. `check-project` checks the core alone, the core with the database, the core with an API,
    then the full project. The tests of the generator cover each combination.
 
-   Done on 16 December 2026 for the core alone and the core with the database. To do: the API alone
-   and its admin module. Until then an API brings the database and the engine. Nothing calls
-   `projectFiles` yet: the tool still creates full projects.
+   Done on 16 December 2026 for the core alone and the core with the database, and on 20 December
+   for the API alone: an application brings the `api` piece and nothing else. The admin module splits
+   by piece: an API with no engine answers `meta` and `app`, the metrics, the logs and the variables
+   (`lean-admin.ts`), lists what it serves in `meta.features` with `explicit` (ADR 0032, so no
+   contract changes), and its health has no probe. `check-project` checks it. Nothing calls
+   `projectFiles` yet: the tool still creates full projects, and `generateMonorepo` keeps all the
+   pieces unless told otherwise.
 
 2. **The executor and the API of the tool.** The jobs skip what the project does not have (the
    migration, the database of Dev, the start without an API). "New project" can create a project

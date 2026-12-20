@@ -1,6 +1,8 @@
+// piece:engine
 import type { EventDefinition, WorkflowDefinition, WorkflowTrigger } from "@repo/workflow";
 
 import type { DescribedWorkflow, WorkflowRoute } from "#src/workflows/workflow.decorator";
+// end piece:engine
 
 /**
  * Which app of the project this is, as its definition says: `src/identity.ts`, which the
@@ -15,6 +17,7 @@ export interface Identity {
   serves: { root: boolean; modules: readonly string[] };
 }
 
+// piece:engine
 /**
  * What starts a version, in a shape a client writes in words: the route of an HTTP trigger, the
  * event of an event trigger, the type alone otherwise.
@@ -40,6 +43,22 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** Each name once, in order: the same emission may sit in two branches. */
 const names = (list: readonly string[] | undefined) => [...new Set(list ?? [])].toSorted(byText);
 
+// end piece:engine
+
+// piece:!engine
+/** The app as its admin API describes it: with no engine, it has no workflow and no event. */
+export function describeApp(identity: Identity) {
+  return {
+    id: identity.id,
+    port: identity.port,
+    serves: { root: identity.serves.root, modules: [...identity.serves.modules] },
+    workflows: [],
+    events: [],
+  };
+}
+// end piece:!engine
+
+// piece:engine
 /**
  * The app as its admin API describes it: which app of the project it is, the workflows it runs and
  * the versions it keeps for their runs, what starts them, what they emit and wait for, and the
@@ -89,3 +108,4 @@ export function describeApp(
       .toSorted((a, b) => byText(a.name, b.name)),
   };
 }
+// end piece:engine

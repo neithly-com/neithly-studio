@@ -58,12 +58,16 @@ several pieces share, comments on lines of their own hold the share of each:
 written in a project. JSON takes no comments: `JSON_SHARES` says what goes, and the catalog of
 `pnpm-workspace.yaml` keeps only the versions a package uses.
 
-- `projectFiles(title, { pieces, apps })` gives a project of any shape. With an application, it is the whole
-  base.
+- `projectFiles(title, { pieces, apps })` gives a project of any shape. An application brings the `api`
+  piece alone: no database, queue or workflow engine unless `pieces` names them. Its admin API then
+  answers `meta` (with `explicit` among its features, ADR 0032), `app`, the metrics, the logs and the
+  variables, and its health has no probe. `generateMonorepo` (from a definition) keeps all the pieces unless
+  `options.pieces` says otherwise: a project that has them keeps them.
 - `pieceFiles(title, piece, has, apps)` gives what a piece adds to a project: the files it lacks, and the
   shared ones with what they were (`before`), from which their writer merges them.
 
-For now an API brings the database and the engine, as its admin module reads both.
+A file that only one piece needs is listed in `PATHS` with its owners (`!engine` for a file that only a
+project without the engine has); the lean admin API of an API with no engine is `admin/lean-admin.ts`.
 
 ## What is written
 
