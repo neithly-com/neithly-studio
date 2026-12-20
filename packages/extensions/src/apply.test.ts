@@ -6,6 +6,7 @@ import {
   type InstallInput,
   LOCK_FILE,
   planInstall,
+  planOverrides,
   planRemove,
   readLock,
   withExtensionsModule,
@@ -354,5 +355,65 @@ describe("removing a module", () => {
       planRemove({ slug: "basic-auth", deleteTables: false, projectFile: (path) => PROJECT[path] })
         .problems,
     ).toEqual(["The branch has no extension basic-auth"]);
+  });
+});
+
+describe("overriding the routes of a module", () => {
+  it("keeps them in the lock file and the lists of the apps, and through an update", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const result = planOverrides({
+      slug: "basic-auth",
+      overrides: {
+        "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } },
+        "POST /auth/register": {},
+      },
+      projectFile: (path) => once[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(result.problems).toEqual([]);
+    expect(result.changes.map((change) => change.path).sort()).toEqual([
+      "apps/api/src/extensions.ts",
+      LOCK_FILE,
+    ]);
+    expect(readLock(after[LOCK_FILE]).extensions["basic-auth"]?.overrides).toEqual({
+      "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } },
+    });
+    expect(after["apps/api/src/extensions.ts"]).toContain(`"path":"/login"`);
+
+    const updated = install(after, { extension: { ...basicAuth, version: "1.1.0" } });
+    expect(
+      readLock(applied(after, updated.changes)[LOCK_FILE]).extensions["basic-auth"]?.overrides,
+    ).toEqual({ "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } } });
+  });
+
+  it("drops the override of a route a new version no longer has, and says so", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const after = applied(
+      once,
+      planOverrides({
+        slug: "basic-auth",
+        overrides: { "POST /auth/register": { access: "key" } },
+        projectFile: (path) => once[path],
+      }).changes,
+    );
+    const result = install(after, { plan: plan(false), settings: { registration: false } });
+    expect(result.warnings).toContain(
+      "POST /auth/register is gone from this version: its override goes too",
+    );
+    expect(result.lock.extensions["basic-auth"]?.overrides).toEqual({});
+  });
+
+  it("refuses a route the module does not have, and two routes on one path", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const overrides = (value: Record<string, { path?: `/${string}` }>) =>
+      planOverrides({ slug: "basic-auth", overrides: value, projectFile: (path) => once[path] })
+        .problems;
+    expect(overrides({ "GET /nowhere": { path: "/x" } })).toEqual([
+      "basic-auth has no route GET /nowhere",
+    ]);
+    expect(overrides({ "POST /auth/register": { path: "/auth/login" } })).toEqual([
+      "POST /auth/register and POST /auth/login would both answer POST /auth/login",
+    ]);
   });
 });
