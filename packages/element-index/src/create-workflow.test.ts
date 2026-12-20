@@ -8,7 +8,9 @@ import {
   controllerOf,
   createWorkflow,
   decoratorPathOf,
+  guardPathOf,
   type NewWorkflow,
+  servesKey,
   servesOperations,
   slugOf,
   type WrittenFile,
@@ -780,5 +782,39 @@ export class WorkflowsModule {}
     expect(refusal(notify(POST), module, { ...listed, listed: false })).toBe(
       `${CONTROLLER} exists without being in the controllers of the module: add the route in the Code view.`,
     );
+  });
+});
+
+describe("the access of a new HTTP route (ADR 0041)", () => {
+  const keyed = (access?: "key" | "public"): NewWorkflow["trigger"] => ({
+    ...(POST as Extract<NewWorkflow["trigger"], { type: "http" }>),
+    ...(access === undefined ? {} : { access }),
+  });
+  const controllerOfCreation = (trigger: NewWorkflow["trigger"], keyedProject: boolean) =>
+    written(notify(trigger), { path: ORDERS, text: ordersModule }, listed, {
+      keyed: keyedProject,
+    })[2]!.text;
+
+  it("writes @ForKey() on a route of access key, and imports it from the guard", () => {
+    const text = controllerOfCreation(keyed("key"), true);
+
+    expect(text).toContain('import { ForKey } from "#src/apps/api-key.guard";');
+    expect(text).toMatch(/@Post\("\/notify-carrier"\)\n\s+@ForKey\(\)\n\s+async notifyCarrier/);
+  });
+
+  it("writes nothing for a public route, a route that says nothing, or a project without ForKey", () => {
+    for (const text of [
+      controllerOfCreation(keyed("public"), true),
+      controllerOfCreation(keyed(), true),
+      controllerOfCreation(keyed("key"), false),
+    ]) {
+      expect(text).not.toContain("ForKey");
+    }
+  });
+
+  it("knows a guard that serves ForKey, and where it is", () => {
+    expect(servesKey("export const ForKey = () => applyDecorators();")).toBe(true);
+    expect(servesKey("export class ApiKeyGuard {}")).toBe(false);
+    expect(guardPathOf("apps/api/src/orders/workflows")).toBe("apps/api/src/apps/api-key.guard.ts");
   });
 });

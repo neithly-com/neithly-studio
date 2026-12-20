@@ -24,6 +24,12 @@
     "method": "Method",
     "path": "Path",
     "response": "Response",
+    "access": "Access",
+    "accesses": { "key": "Protected by the key", "public": "Public" },
+    "accessHints": {
+      "key": "A call needs the key of the API in the x-api-key header.",
+      "public": "Anyone who knows the address can call it."
+    },
     "noContent": "What the workflow returns is not sent.",
     "defaultStatus": "{{status}} by default for a {{method}}.",
     "noEvents": "This application has no event.",
