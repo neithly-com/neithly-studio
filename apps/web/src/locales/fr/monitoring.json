@@ -36,6 +36,7 @@
     "instances_other": "{{count, number}} instances en marche",
     "revision": "Révision {{revision}} de l'API d'administration",
     "none": "Le projet n'a aucune application.",
+    "behind": "<code>{{branch}}</code> a avancé : <code>{{commit}}</code> n'est pas encore déployé ici. Cet environnement se met à jour à la main, avec votre hébergeur.",
     "checked": "Vérifiées",
     "application": "Application",
     "addAddressOf": "Ajouter l'adresse {{name, of}}",
