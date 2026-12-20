@@ -108,7 +108,15 @@
     "usedByVersions_many": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise.",
     "usedByVersions_other": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise."
   },
+  "tableDoc": {
+    "label": "Nom affiché",
+    "doc": "Documentation",
+    "labelOf": "Nom affiché de {{name}}",
+    "docOf": "Documentation de {{name}}",
+    "open": "Documentation de {{name}}"
+  },
   "column": {
+    "array": "Une liste de valeurs : {{name}}",
     "newOne": "Nouvelle colonne",
     "addThis": "Ajouter",
     "add": "Ajouter une colonne",

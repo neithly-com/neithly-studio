@@ -1,10 +1,11 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { ListPlus } from "lucide-react";
+import { Upload } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { readBulkRows, ROWS_PER_REQUEST, rowsLeft } from "#src/components/database/bulk-rows";
+import { sqlToCsv } from "#src/components/database/import-sql";
 import { RELATIONS_REVISION } from "#src/components/database/relations";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
@@ -25,7 +26,7 @@ function said(value: unknown) {
 }
 
 /**
- * « Ajouter des lignes » to a table at once (gardening test of 2026-12-13, J11): a list in JSON,
+ * The « Importer » of a table at once (gardening test of 2026-12-13, J11): a list in JSON,
  * or rows copied from a spreadsheet or a CSV, read as they are pasted and shown before anything
  * is sent; then sent together, all added or none (revision 15). More than 100 go by the hundred
  * (K18), in their order, until one is refused: those in leave the field, which keeps the others.
@@ -60,6 +61,7 @@ export function BulkRowsDialog({
   const [stopping, setStopping] = useState(false);
   const stop = useRef(false);
   const [failure, setFailure] = useState<string>();
+  const chooser = useRef<HTMLInputElement>(null);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -81,6 +83,23 @@ export function BulkRowsDialog({
     },
     [],
   );
+
+  /** A file in the field: its text, or the CSV of the inserts of a SQL file. */
+  const fromFile = async (file: File) => {
+    setFailure(undefined);
+    if (/\.xlsx?$/i.test(file.name)) {
+      setFailure(t("bulk.sheet"));
+      return;
+    }
+    const read = await file.text();
+    if (/\.sql$/i.test(file.name)) {
+      const csv = sqlToCsv(read, table.name);
+      if ("error" in csv) setFailure(csv.error);
+      else setText(csv.csv);
+      return;
+    }
+    setText(read);
+  };
 
   const add = async () => {
     if (!ready) return;
@@ -137,6 +156,29 @@ export function BulkRowsDialog({
           <Dialog.Description className="text-sm text-muted-foreground">
             {t("bulk.hint", { packet: ROWS_PER_REQUEST })}
           </Dialog.Description>
+          <div>
+            <input
+              ref={chooser}
+              type="file"
+              accept=".csv,.tsv,.txt,.json,.sql,.xlsx,.xls"
+              aria-label={t("bulk.file")}
+              className="sr-only"
+              tabIndex={-1}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void fromFile(file);
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={sending !== undefined}
+              onClick={() => chooser.current?.click()}
+            >
+              <Upload aria-hidden /> {t("bulk.file")}
+            </Button>
+          </div>
           <label htmlFor={id} className="sr-only">
             {t("bulk.field")}
           </label>
@@ -262,7 +304,7 @@ export function BulkRowsDialog({
         )}
         {able && (
           <Button disabled={!ready || sending !== undefined} onClick={() => void add()}>
-            <ListPlus aria-hidden />{" "}
+            <Upload aria-hidden />{" "}
             {sending
               ? t("bulk.adding")
               : ready

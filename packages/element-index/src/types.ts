@@ -580,6 +580,9 @@ export interface IndexedTable {
   at: Location;
   declaredAs?: string;
   name?: string;
+  /** Its display name (`// @name Invoices`) and its documentation, the comment above it (#531). */
+  label?: string;
+  doc?: string;
   columns: TableColumn[];
   /** The checks of the table that are not a column's constraints the form writes: the code's. */
   checks?: TableCheck[];
@@ -602,6 +605,9 @@ export interface ColumnSize {
  */
 export interface TableColumn {
   name: string;
+  /** Its display name and its documentation, as a table has them (#531). */
+  label?: string;
+  doc?: string;
   type: string;
   at: Location;
   values?: string[];

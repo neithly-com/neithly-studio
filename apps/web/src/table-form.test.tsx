@@ -441,6 +441,24 @@ describe("the form of a table", () => {
       .toEqual(["id", "nom", "adresse", "statut", "client_id", "created_at"]);
   });
 
+  it("(#531) writes the display name and the documentation of a table and of a column", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("textbox", { name: "Nom affiché de chantiers" }).fill("Sites");
+    await userEvent.keyboard("{Tab}");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("// @name Sites\nexport const chantiersTable");
+
+    await screen.getByRole("button", { name: "Documentation de nom" }).click();
+    await screen
+      .getByRole("textbox", { name: "Documentation de nom", exact: true })
+      .fill("Shown on quotes.");
+    await userEvent.keyboard("{Tab}");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("  // Shown on quotes.\n  nom: text().notNull(),");
+  });
+
   it("refuses to take off a column an old version of a workflow still uses (step 9)", async () => {
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>
@@ -510,6 +528,18 @@ describe("the form of a table", () => {
         rowsOf(screen.getByRole("table", { name: "Colonnes de chantiers" }).element()).at(-2),
       )
       .toEqual(["montant", "décimal", false, ""]);
+  });
+
+  it("(#530) adds a column that is a list of values", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Ajouter une colonne" }).click(SOON);
+    const added = screen.getByRole("form", { name: "Nouvelle colonne" });
+    await added.getByRole("textbox", { name: "Nom de la colonne 8" }).fill("etiquettes");
+    await added.getByRole("checkbox", { name: "Une liste de valeurs : etiquettes" }).click();
+    await added.getByRole("button", { name: "Ajouter" }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("  etiquettes: text().array().notNull(),\n  created_at:");
   });
 
   it("renames a column and the code that reads it through TypeScript, at its name", async () => {

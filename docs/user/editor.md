@@ -86,6 +86,9 @@ after the commit, the tool generates it with drizzle-kit and commits it in turn.
 have been renamed rather than deleted and created, it asks you. It does not ask about a column you
 renamed with the tool, in its form or in the Code view: the tool keeps its values.
 
+A table, and each column (with its book button), has a display name and documentation. They are kept in the code as comment lines above it (`// @name Invoices` for the name), so the Code view and the form agree.
+A new column can be a list of values of its type: tick **A list of values**. A list has no default value, and a relation cannot be a list.
+
 Renaming a column, or a field of an event, also renames it in the code that reads it, in every
 application: each file changed becomes a draft. When something has to be written by hand, the tool
 gives the file and the line. TypeScript must be ready, as the status bar says.
@@ -116,3 +119,12 @@ in the background, and Dev is deployed again.
 The tests run when you ask: the badge of the tests, next to that of the checks, runs those of the
 branch (the ones the generator wrote and yours) and shows how they ended, with their output under
 "See the details". They run on what is committed, not on the drafts.
+
+## Merge branches
+
+The branch menu has **Merge into another branch…**. Choose the branch to merge into: the dialog says
+what the merge does (a fast-forward, a merge commit, nothing to merge), how many commits it brings,
+and lists the files that both branches changed, which it does not merge: **Settle the conflicts** keeps one side of each or lets you write the text, and saves it as one commit on the branch you merge. The merge is made with git, on
+the commits the dialog showed: if either branch moved meanwhile, it is refused and you check again.
+With a remote repository, the tool fetches the branches first and pushes the merged one. When the
+branch is an environment's protected branch, type the name of the environment to confirm.
