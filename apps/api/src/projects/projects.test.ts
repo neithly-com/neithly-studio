@@ -807,6 +807,7 @@ describe("the projects of the platform and their environments", () => {
         name: "Boutique",
         icon: null,
         color: null,
+        banner: null,
         description: "",
         tags: [],
         group: null,
