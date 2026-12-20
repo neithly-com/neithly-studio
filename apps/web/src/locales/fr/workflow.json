@@ -34,7 +34,6 @@
       "draining": "en vidage"
     },
     "title": "Versions",
-    "how": "Comment marchent les versions",
     "its": "Ses versions",
     "version": "Version",
     "stateLabel": "État",
@@ -70,8 +69,7 @@
     "startedBy": "Lancé par",
     "emits": "Émet",
     "waitsFor": "Attend",
-    "nobodyEmits": ", qu'aucun workflow décrit n'émet",
-    "seeInFlow": "Le voir dans le flux"
+    "nobodyEmits": ", qu'aucun workflow décrit n'émet"
   },
   "runs": {
     "loading": "Lecture de ses runs…",
@@ -101,5 +99,8 @@
     "hint": "Ses runs ne comptent plus dans les graphiques du tableau de bord et du Monitoring, dans chaque environnement du projet. Ils restent dans la liste des runs et sur cette page.",
     "failed": "Le réglage n'a pas pu s'enregistrer : réessayez."
   },
-  "loadFailed": "Le workflow n'a pas pu se charger."
+  "loadFailed": "Le workflow n'a pas pu se charger.",
+  "options": {
+    "title": "Options"
+  }
 }

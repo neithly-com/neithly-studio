@@ -149,6 +149,7 @@
     "copyEmission": "Copy the id of the emission received",
     "timedOut": "none: timed out",
     "match": "What the event must contain",
+    "errorTab": "Error",
     "itsError": "Its error",
     "nothingElse": "The log of the run kept nothing else of this step."
   },
@@ -235,6 +236,7 @@
     "badLink": "This link points to no run: its id is not valid.",
     "title": "Run {{id}}",
     "loadFailed": "The run could not be loaded.",
+    "openWorkflow": "Open the workflow {{workflow}}",
     "inList": "In the list",
     "missing": "Run not found",
     "back": "Back to the runs",

@@ -103,6 +103,7 @@ import { Organigram } from "#src/components/organigram/organigram";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
 import type { KnownTable, ValuesContext } from "#src/components/organigram/part-values";
 import { Pile } from "#src/components/organigram/pile";
+import { RouteAccess } from "#src/components/organigram/route-access";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { columnValueType, summable } from "#src/components/organigram/value-types";
@@ -2052,6 +2053,17 @@ export function FilePane({
                 onRule={onRule}
                 onAddRule={onAddRule}
                 onOpen={onOpen}
+                routeAccess={
+                  index.drafts && (
+                    <RouteAccess
+                      projectId={project.id}
+                      branch={branch}
+                      drafts={index.drafts}
+                      workflow={workflow}
+                      locked={locked}
+                    />
+                  )
+                }
               />
             </Tabs.Panel>
             {/* Mounted behind the other tabs: what is typed, and waits to be written, stays. Not

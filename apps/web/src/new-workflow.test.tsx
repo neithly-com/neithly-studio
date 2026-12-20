@@ -777,3 +777,58 @@ describe("a new workflow", () => {
     await expect.element(dialog).toBeVisible();
   });
 });
+
+// Who may call the route of a workflow, from its settings (ADR 0041): `@ForKey()` on the method of
+// the controller that runs it, which a creation writes and this changes.
+describe("the access of the route of a workflow", () => {
+  const GUARD = "apps/api/src/apps/api-key.guard.ts";
+  const known = {
+    ...index,
+    elements: index.elements.map((element) =>
+      element.kind === "workflow" && element.slug === "checkout"
+        ? { ...element, declaredAs: "CheckoutWorkflow" }
+        : element,
+    ),
+  };
+
+  const open = async (guard: boolean) => {
+    if (guard) files[GUARD] = "export const ForKey = () => applyDecorators();\n";
+    worker.use(http.get("*/projects/:projectId/repository/index", () => HttpResponse.json(known)));
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("tab", { name: "Réglages" }).click();
+    return screen;
+  };
+
+  it("protects a public route with the key, and makes it public again, in its controller", async () => {
+    const screen = await open(true);
+    try {
+      const access = screen.getByRole("combobox", { name: "Accès" });
+      await expect.element(access, SOON).toHaveValue("public");
+
+      await access.selectOptions("key");
+
+      await expect
+        .poll(() => batches.at(-1)?.find((d) => d.path === CONTROLLER), SOON)
+        .toBeTruthy();
+      const protectedText = batches.at(-1)!.find((d) => d.path === CONTROLLER)!.content;
+      expect(protectedText).toContain('@Post("/checkout")\n  @ForKey()');
+      expect(protectedText).toContain('import { ForKey } from "#src/apps/api-key.guard";');
+      await expect.element(access, SOON).toHaveValue("key");
+
+      await access.selectOptions("public");
+
+      await expect
+        .poll(() => batches.at(-1)!.find((d) => d.path === CONTROLLER)?.content, SOON)
+        .not.toContain("ForKey");
+    } finally {
+      delete files[GUARD];
+    }
+  });
+
+  it("offers nothing in a project that has no key", async () => {
+    const screen = await open(false);
+
+    await expect.element(screen.getByRole("group", { name: "Route", exact: true })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Accès" }).elements()).toHaveLength(0);
+  });
+});

@@ -137,14 +137,7 @@ const worker = mockApi(
 const local = "/projects/boutique/environments/local";
 
 describe("the page of a workflow", () => {
-  it("says what starts it and what it waits for, what it did, its versions and its last runs", async () => {
-    let asked: URLSearchParams | undefined;
-    worker.use(
-      http.get("*/projects/:projectId/environments/:environmentId/runs", ({ request }) => {
-        asked = new URL(request.url).searchParams;
-        return HttpResponse.json(runs);
-      }),
-    );
+  it("says what starts it and what it waits for, what it did in five figures, its versions, and no tab of runs", async () => {
     const screen = await renderApp(`${local}/workflows/ship-order`);
 
     await expect
@@ -165,19 +158,17 @@ describe("the page of a workflow", () => {
     await expect.element(activity.getByText("Lancés en 24 h")).toBeVisible();
     await expect.element(activity.getByText("5", { exact: true })).toBeVisible();
 
+    // No tab of the last runs, no « see it in the flow »: its runs are one link away.
+    expect(screen.getByRole("tab", { name: "Derniers runs" }).elements()).toEqual([]);
+    expect(screen.getByRole("link", { name: "Le voir dans le flux" }).elements()).toEqual([]);
+    await expect
+      .element(activity.getByRole("link", { name: "Tous ses runs" }))
+      .toHaveAttribute("href", `${local}/runs?workflow=ship-order`);
+    // Five figures, side by side: the lists of terms are tiles, one each.
+    expect(activity.element().querySelectorAll("dl > div")).toHaveLength(5);
     await screen.getByRole("tab", { name: /^Versions/ }).click();
     const versions = screen.getByRole("region", { name: "Versions" });
     await expect.element(versions.getByRole("cell", { name: /^v1/ })).toBeVisible();
-
-    await screen.getByRole("tab", { name: "Derniers runs" }).click();
-    await expect.poll(() => screen.router.state.location.search).toEqual({ tab: "runs" });
-    const last = screen.getByRole("region", { name: "Derniers runs" });
-    await expect
-      .element(last.getByRole("link", { name: "Tous ses runs" }))
-      .toHaveAttribute("href", `${local}/runs?workflow=ship-order`);
-    await expect.element(last.getByRole("link").nth(1)).toBeVisible();
-    expect(asked?.get("workflow")).toBe("ship-order");
-    expect(asked?.get("limit")).toBe("10");
   });
 
   it("says the state of each version and its runs not finished, from revision 14 (ADR 0022)", async () => {
@@ -312,9 +303,10 @@ describe("the page of a workflow", () => {
       ["Étape label supprimée, étape notify supprimée", expect.stringMatching(/^abc1234 · /)],
       ["Première version", expect.stringMatching(/^9f8e7d6 · /)],
     ]);
-    await expect
-      .element(screen.getByRole("link", { name: "Comment marchent les versions" }))
-      .toHaveAttribute("href", "/help/versions");
+    // The link to « how versions work » is gone from the tab.
+    expect(screen.getByRole("link", { name: "Comment marchent les versions" }).elements()).toEqual(
+      [],
+    );
     // The branch the environment deploys: Local names none, so the default branch.
     expect(Object.fromEntries(asked!)).toEqual({ branch: "main", slug: "ship-order" });
   });
@@ -497,7 +489,7 @@ export class ShipOrderWorkflow {
         return HttpResponse.json({ workflows: [...hidden].toSorted() });
       }),
     );
-    const screen = await renderApp(`${local}/workflows/ship-order`);
+    const screen = await renderApp(`${local}/workflows/ship-order?tab=options`);
     const setting = screen.getByRole("region", { name: "Statistiques" });
     const toggle = setting.getByRole("switch", { name: "Masquer des statistiques" });
     await expect.element(toggle).not.toBeChecked();
@@ -516,7 +508,7 @@ export class ShipOrderWorkflow {
         HttpResponse.json({ message: "down" }, { status: 503 }),
       ),
     );
-    const screen = await renderApp(`${local}/workflows/ship-order`);
+    const screen = await renderApp(`${local}/workflows/ship-order?tab=options`);
     const setting = screen.getByRole("region", { name: "Statistiques" });
     const toggle = setting.getByRole("switch", { name: "Masquer des statistiques" });
     await expect.element(toggle).toBeEnabled();
@@ -655,16 +647,12 @@ export class ShipOrderWorkflow {
     expect(doc.getByText(/L'API ne documente pas la route/).elements()).toEqual([]);
   });
 
-  it("says a workflow has no documentation written", async () => {
+  it("draws no tab of documentation for a workflow with none written, and falls back to its overview", async () => {
     const screen = await renderApp(`${local}/workflows/ship-order?tab=documentation`);
 
-    await expect
-      .element(
-        screen
-          .getByRole("region", { name: "Documentation" })
-          .getByText(/^Pas de documentation écrite/),
-      )
-      .toBeVisible();
+    await expect.element(screen.getByRole("tab", { name: /^Versions/ })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Documentation" }).elements()).toEqual([]);
+    await expect.element(screen.getByRole("region", { name: "Ce qu'il fait" })).toBeVisible();
   });
 
   it("says when no API describes it and the database does not know it", async () => {
@@ -799,7 +787,7 @@ export class ShipOrderWorkflow {
       .toBeVisible();
   });
 
-  it("reads its last runs only once their tab is shown", async () => {
+  it("reads no list of runs for its page: the activity says what it needs", async () => {
     let asked = 0;
     worker.use(
       http.get("*/projects/:projectId/environments/:environmentId/runs", () => {
@@ -812,13 +800,6 @@ export class ShipOrderWorkflow {
       .element(screen.getByRole("region", { name: "Activité" }).getByText("Lancés en 24 h"))
       .toBeVisible();
     expect(asked).toBe(0);
-
-    await screen.getByRole("tab", { name: "Derniers runs" }).click();
-
-    await expect
-      .element(screen.getByRole("region", { name: "Derniers runs" }).getByRole("link").nth(1))
-      .toBeVisible();
-    expect(asked).toBe(1);
   });
 
   it("keeps its activity when a later check of the environment fails, and says so", async () => {

@@ -270,6 +270,7 @@ export function WorkflowSettings({
   onRule,
   onAddRule,
   onOpen,
+  routeAccess,
 }: {
   workflow: IndexedWorkflow;
   /** The event that starts it, as the index of the branch knows it. */
@@ -291,6 +292,8 @@ export function WorkflowSettings({
   onAddRule?: AddRule | undefined;
   /** Opens a file of the branch in the editor. */
   onOpen?: ((path: string) => void) | undefined;
+  /** Who may call its route, where its controller says it and can be changed (ADR 0041). */
+  routeAccess?: ReactNode;
 }) {
   const { t } = useTranslation(["parts", "workflows"]);
   const { trigger } = workflow;
@@ -333,6 +336,7 @@ export function WorkflowSettings({
           onEdit={onEdit}
         />
         {trigger.type === "http" && <RouteOf trigger={trigger} />}
+        {trigger.type === "http" && routeAccess}
       </Card>
       <Card
         icon={LogIn}

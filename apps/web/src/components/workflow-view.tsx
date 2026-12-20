@@ -6,7 +6,6 @@ import { useTranslation, Trans } from "react-i18next";
 
 import {
   useGetRepository,
-  useListEnvironmentRuns,
   useListEnvironmentWorkflows,
   useReadApplicationRoutes,
   useReadElementIndex,
@@ -34,7 +33,7 @@ import {
   WorkflowSwitch,
 } from "#src/components/run/run-actions";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
-import { RunStatusLabel, STATUS_TEXT, TONE_SURFACE } from "#src/components/status";
+import { STATUS_TEXT, TONE_SURFACE } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
 import { InlineCode } from "#src/components/ui/inline-code";
@@ -51,16 +50,13 @@ import {
   unverified,
   upOf,
 } from "#src/lib/environment";
-import { formatCount, listOfNodes, shortId } from "#src/lib/format";
+import { formatCount, listOfNodes } from "#src/lib/format";
 import { useHiddenStats, useToggleHiddenStats } from "#src/lib/hidden-stats";
 import {
   applicationLink,
   type EnvironmentPlace,
-  fluxLink,
   projectEditorLink,
-  runLink,
   runsLink,
-  versionsHelpLink,
   workflowLink,
 } from "#src/lib/links";
 import { usePhone } from "#src/lib/media";
@@ -120,11 +116,8 @@ function Heard({
 }
 
 /** The parts of the page of a workflow. */
-export const WORKFLOW_TABS = ["overview", "documentation", "runs", "versions"] as const;
+export const WORKFLOW_TABS = ["overview", "documentation", "versions", "options"] as const;
 export type WorkflowTab = (typeof WORKFLOW_TABS)[number];
-
-/** How many of its last runs the page lists. */
-export const LAST_RUNS = 10;
 
 /** The check of the environment, as the page reads it. */
 type HealthCheck = ReturnType<typeof useEnvironmentHealth>;
@@ -174,6 +167,16 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
       <dt className="text-muted-foreground">{term}</dt>
       <dd className="min-w-0">{children}</dd>
     </>
+  );
+}
+
+/** A figure of the activity of a workflow, under its name, in a tile. */
+function Kpi({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 rounded-lg border bg-card px-3 py-2">
+      <dt className="text-xs text-muted-foreground">{term}</dt>
+      <dd className="min-w-0 text-base">{children}</dd>
+    </div>
   );
 }
 
@@ -335,16 +338,6 @@ export function WorkflowView({
               )}
             </dl>
             <WorkflowSteps project={project} environment={environment} slug={slug} />
-            {row && (
-              <p className="text-sm">
-                <Link
-                  {...fluxLink(place, { sel: row.key })}
-                  className={cn("hit-area", sentenceLink)}
-                >
-                  {t("does.seeInFlow")}
-                </Link>
-              </p>
-            )}
           </section>
           {durable && (
             <section aria-labelledby="activity" className="flex flex-col gap-2">
@@ -369,57 +362,67 @@ export function WorkflowView({
               ) : (
                 <>
                   <StaleNotice query={workflows}>{t("activity.stale")}</StaleNotice>
-                  <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-                    {read.recent && (
-                      <>
-                        <Fact term={t("dashboard:tiles.startedIn", { hours: read.recent.hours })}>
-                          <span className="font-mono">{formatCount(read.recent.runs)}</span>
-                        </Fact>
-                        <Fact term={t("dashboard:tiles.failedIn", { hours: read.recent.hours })}>
-                          {read.recent.failed > 0 ? (
-                            <Link
-                              {...runsLink(place, { workflow: slug, status: "failed" })}
-                              className={cn("hit-area font-mono underline", STATUS_TEXT.failed)}
-                            >
-                              {formatCount(read.recent.failed)}
-                            </Link>
-                          ) : (
-                            <span className="font-mono">0</span>
-                          )}
-                        </Fact>
-                      </>
-                    )}
-                    <Fact term={t("activity.unfinished")}>
+                  {/* Five figures side by side: how many started and failed lately, how many
+                      are unfinished, and when it last ran and last failed. */}
+                  <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 xl:grid-cols-5">
+                    <Kpi term={t("dashboard:tiles.startedIn", { hours: read.recent?.hours ?? 0 })}>
+                      <span className="font-mono">{formatCount(read.recent?.runs ?? 0)}</span>
+                    </Kpi>
+                    <Kpi term={t("dashboard:tiles.failedIn", { hours: read.recent?.hours ?? 0 })}>
+                      {read.recent && read.recent.failed > 0 ? (
+                        <Link
+                          {...runsLink(place, { workflow: slug, status: "failed" })}
+                          className={cn("hit-area font-mono underline", STATUS_TEXT.failed)}
+                        >
+                          {formatCount(read.recent.failed)}
+                        </Link>
+                      ) : (
+                        <span className="font-mono">0</span>
+                      )}
+                    </Kpi>
+                    <Kpi term={t("activity.unfinished")}>
                       <span className="font-mono">{formatCount(active ?? 0)}</span>
-                    </Fact>
-                    {late && (
-                      <Fact term={t("application:late")}>
-                        <span className="text-status-waiting">
-                          <Trans
-                            t={t}
-                            i18nKey="activity.lateRuns"
-                            count={late.runs}
-                            components={{ when: <Time value={late.oldest} /> }}
-                          />
-                        </span>
-                      </Fact>
-                    )}
-                    <Fact term={t("activity.lastRun")}>
+                    </Kpi>
+                    <Kpi term={t("activity.lastRun")}>
                       <Time value={read.lastRunAt ?? null} />
-                    </Fact>
-                    <Fact term={t("activity.lastFailure")}>
+                    </Kpi>
+                    <Kpi term={t("activity.lastFailure")}>
                       <Time value={read.lastFailedAt ?? null} />
-                    </Fact>
+                    </Kpi>
                   </dl>
+                  {late && (
+                    <p className="text-sm text-status-waiting">
+                      {t("application:late")}:{" "}
+                      <Trans
+                        t={t}
+                        i18nKey="activity.lateRuns"
+                        count={late.runs}
+                        components={{ when: <Time value={late.oldest} /> }}
+                      />
+                    </p>
+                  )}
+                  <p className="text-sm">
+                    <Link
+                      {...runsLink(place, { workflow: slug })}
+                      className={cn("hit-area", sentenceLink)}
+                    >
+                      {t("runs.all")}
+                    </Link>
+                  </p>
                 </>
               )}
             </section>
           )}
-          <StatisticsSetting projectId={project.id} slug={slug} />
         </>
       ),
     },
-    {
+  ];
+  // Only a workflow that has some: a written description, or a route to call.
+  const documented =
+    described?.description || httpTriggerOf(described && currentVersionOf(described));
+  // A description that could not be read is said in its tab, with the way to read it again.
+  if (plan.data ? documented : plan.isError) {
+    tabs.push({
       value: "documentation",
       label: t("documentation.title"),
       content: (
@@ -431,13 +434,6 @@ export function WorkflowView({
           place={place}
         />
       ),
-    },
-  ];
-  if (durable) {
-    tabs.push({
-      value: "runs",
-      label: t("runs.title"),
-      content: <LastRuns slug={slug} place={place} health={health} environment={environment} />,
     });
   }
   tabs.push({
@@ -476,13 +472,13 @@ export function WorkflowView({
             </div>
           ))}
         <Versions numbers={numbers} described={described} read={read} history={history.data} />
-        <p className="text-sm">
-          <Link {...versionsHelpLink()} className={textLink}>
-            {t("versions.how")}
-          </Link>
-        </p>
       </section>
     ),
+  });
+  tabs.push({
+    value: "options",
+    label: t("options.title"),
+    content: <StatisticsSetting projectId={project.id} slug={slug} />,
   });
   // A tab it has not: its overview.
   const shown = tabs.some((item) => item.value === tab) ? tab : "overview";
@@ -712,79 +708,6 @@ function WorkflowDocumentation({
             ) : (
               <Loading>{t("route.loading")}</Loading>
             ))}
-        </>
-      )}
-    </section>
-  );
-}
-
-/** Its last runs, read once this part is shown, and while the environment answers. */
-function LastRuns({
-  slug,
-  place,
-  health,
-  environment,
-}: {
-  slug: string;
-  place: EnvironmentPlace;
-  health: HealthCheck;
-  environment: Environment;
-}) {
-  const { t } = useTranslation("workflow");
-  const runs = useListEnvironmentRuns(
-    place.projectId,
-    place.environmentId,
-    { workflow: slug, limit: LAST_RUNS },
-    { query: { ...environmentQuery, enabled: upOf(health) !== undefined } },
-  );
-  if (!lastUpOf(health.data)) {
-    return <Unreachable health={health} environment={environment} />;
-  }
-  return (
-    <section aria-labelledby="last-runs" className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-end gap-3">
-        <h2 id="last-runs" className="sr-only">
-          {t("runs.title")}
-        </h2>
-        <Link
-          {...runsLink(place, { workflow: slug })}
-          className={cn("hit-area text-sm", sentenceLink)}
-        >
-          {t("runs.all")}
-        </Link>
-      </div>
-      {!runs.data ? (
-        runs.isError ? (
-          <LoadError onRetry={runs.refetch}>{t("runs.unread")}</LoadError>
-        ) : health.isError ? (
-          // Not read while the check fails: the check is what to try again.
-          <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
-        ) : (
-          <Loading>{t("runs.loading")}</Loading>
-        )
-      ) : (
-        <>
-          <StaleNotice query={runs}>{t("runs.stale")}</StaleNotice>
-          {runs.data.runs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("runs.none")}</p>
-          ) : (
-            <ul className="flex flex-col divide-y rounded-xl border">
-              {runs.data.runs.map((run) => (
-                <li key={run.id}>
-                  <Link
-                    {...runLink({ ...place, runId: run.id })}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm hover:bg-row-hover pointer-coarse:min-h-11"
-                  >
-                    <RunStatusLabel status={run.status} className="min-w-36" />
-                    <Time value={run.createdAt} />
-                    <span className="font-mono text-xs text-muted-foreground">
-                      v{run.version} · {shortId(run.id)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
         </>
       )}
     </section>

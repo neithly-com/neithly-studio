@@ -6,7 +6,6 @@ import {
   defaultStatusOf,
   isSlug,
   decoratorPathOf,
-  guardPathOf,
   NEW_ROUTE_ACCESSES,
   NEW_ROUTE_METHODS,
   NEW_ROUTE_STATUSES,
@@ -16,12 +15,11 @@ import {
   type NewWorkflow,
   pathParametersOf,
   sameRoute,
-  servesKey,
   servesOperations,
   slugOf,
   workflowPathOf,
 } from "@repo/element-index";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, FilePlus, Globe, Workflow, Zap } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
@@ -35,6 +33,7 @@ import {
   settledFile,
   sourceOf,
   useNearestModule,
+  useServesKey,
   useSourceFolders,
 } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
@@ -173,18 +172,12 @@ export function NewWorkflowDialog({
         : { type: "event", event: event ?? { name: "", variable: "", path: "" } },
   };
   // Whether the project serves `ForKey`: one made before it has no key to ask for.
-  const guard = guardPathOf(workflow.folder);
-  const keyed =
-    useQuery({
-      queryKey: ["new-workflow", "guard", projectId, branch, guard],
-      queryFn: () =>
-        readShown(projectId, branch, guard).then(
-          (shown) => shown !== null && servesKey(shown.text),
-          () => false,
-        ),
-      enabled: open && trigger === "http",
-      staleTime: 30_000,
-    }).data === true;
+  const keyed = useServesKey({
+    projectId,
+    branch,
+    folder: workflow.folder,
+    enabled: open && trigger === "http",
+  });
   const file = workflowPathOf(workflow);
   const takenBy = workflows.find((known) => known.slug === slug);
   const routeTakenBy =
