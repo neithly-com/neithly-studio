@@ -360,6 +360,14 @@
     "unavailable": "TypeScript ne répond pas.",
     "closed": "TypeScript s'est arrêté."
   },
+  "pythonServer": {
+    "connecting": "Pyright démarre…",
+    "ready": "Pyright prêt",
+    "not-installed": "Pyright attend l'installation de l'application : lancez les vérifications de la branche.",
+    "busy": "Trop d'éditeurs ouverts sur ce projet : fermez-en un.",
+    "unavailable": "Pyright ne répond pas.",
+    "closed": "Pyright s'est arrêté."
+  },
   "links": {
     "workflow": "Workflow",
     "workflows": "Workflows",

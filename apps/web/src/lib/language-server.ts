@@ -8,12 +8,16 @@ import { OpenFiles } from "#src/lib/open-files";
  */
 export const ROOT = "file:///projet/";
 
-/** Where the language server of a branch is: a WebSocket of the API (ADR 0019). */
-export function languageServerUrl(projectId: string, branch: string) {
+/**
+ * Where the language server of a branch is: a WebSocket of the API (ADR 0019). With `app`, the
+ * one the kind of that folder of `apps/` brings, a guest's (ADR 0032).
+ */
+export function languageServerUrl(projectId: string, branch: string, app?: string) {
   const base = new URL(env.VITE_API_URL.replace(/\/*$/, "/"), window.location.href);
   base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
   const url = new URL(`projects/${projectId}/repository/lsp`, base);
   url.searchParams.set("branch", branch);
+  if (app !== undefined) url.searchParams.set("app", app);
   return url.toString();
 }
 
@@ -80,14 +84,19 @@ export class LanguageServerClient {
   /** What it reads as the console has it: the file shown, and the drafts of the others. */
   readonly files = new OpenFiles((method, params) => this.notify(method, params));
 
-  constructor(url: string, createSocket: (url: string) => WebSocket = (to) => new WebSocket(to)) {
+  constructor(
+    url: string,
+    createSocket: (url: string) => WebSocket = (to) => new WebSocket(to),
+    /** The folder it reads as its workspace: the branch, or the application of a guest. */
+    root = ROOT,
+  ) {
     this.socket = createSocket(url);
     this.ready = new Promise((resolve, reject) => {
       this.socket.addEventListener("open", () => {
         this.request("initialize", {
           processId: null,
-          rootUri: ROOT,
-          workspaceFolders: [{ uri: ROOT, name: "projet" }],
+          rootUri: root,
+          workspaceFolders: [{ uri: root, name: "projet" }],
           clientInfo: { name: "No-code tool" },
           capabilities: {
             general: { positionEncodings: ["utf-16"] },

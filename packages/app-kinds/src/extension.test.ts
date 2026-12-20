@@ -118,3 +118,37 @@ describe("the toolchain of an extension", () => {
     }
   });
 });
+
+describe("the language server of an extension", () => {
+  const server = {
+    command: ["pyright-langserver", "--stdio"],
+    languageId: "python",
+    extensions: ["py"],
+  };
+  const withServer = (languageServer: unknown) => ({
+    ...django,
+    appKind: { ...django.appKind, languageServer },
+  });
+
+  it("comes with the kind it brings", () => {
+    const { kinds } = withExtensions(APP_KINDS, [
+      { folder: "django", manifest: withServer(server) },
+    ]);
+    expect(kinds.at(-1)?.languageServer).toEqual(server);
+  });
+
+  it("needs a command, files, and a folder that says it is built", () => {
+    for (const manifest of [
+      withServer({ ...server, command: [] }),
+      withServer({ ...server, extensions: [] }),
+      withServer({ ...server, extensions: [".py"] }),
+      // A site Dev does not run: nothing says when its folder is built.
+      {
+        ...django,
+        appKind: { family: "web", language: "python", capabilities: [], languageServer: server },
+      },
+    ]) {
+      expect(extensionSchema.safeParse(manifest).success).toBe(false);
+    }
+  });
+});

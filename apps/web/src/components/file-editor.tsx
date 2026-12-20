@@ -36,13 +36,19 @@ import { changeBetween } from "#src/lib/change-between";
 import type { Position } from "#src/lib/completion-items";
 import { type FileLanguage, lineEndings } from "#src/lib/files";
 import type { LanguageServerClient } from "#src/lib/language-server";
-import { dockerfileLanguage, envLanguage, sqlLanguage } from "#src/lib/stream-languages";
+import type { LanguageId } from "#src/lib/open-files";
+import {
+  dockerfileLanguage,
+  envLanguage,
+  pythonLanguage,
+  sqlLanguage,
+} from "#src/lib/stream-languages";
 
 /** The language server of a file: its client, the path it names it by, its language. */
 interface FileLanguageServer {
   client: LanguageServerClient;
   path: string;
-  languageId: "typescript" | "typescriptreact" | "javascript" | "javascriptreact";
+  languageId: LanguageId;
 }
 
 function serverOf(server: FileLanguageServer | undefined): Extension {
@@ -74,6 +80,8 @@ function languageOf(language: FileLanguage): Extension {
       return dockerfileLanguage;
     case "sql":
       return sqlLanguage;
+    case "python":
+      return pythonLanguage;
     // A CSV is read as a table beside its source (V3-fichier-ordinaire); its source is text.
     case "csv":
     case "text":

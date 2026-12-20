@@ -671,6 +671,19 @@ The project's own `tsc --lsp`, in the executor, relayed by the API.
 | C     | Three connections per project. A file is opened once. A question that no longer serves is cancelled.                                                                      | covered: `web/lib/open-files.test.ts`, `executor/language-server.test.ts`, `web/language-server.test.tsx`                                            |
 | S     | Another site or another host does not connect; the secret goes alone or as `Bearer`; a hover is shown as text.                                                            | covered: `api/projects/projects.test.ts`, `executor/language-server.test.ts`, `executor/workspaces.test.ts`, `web/language-server.test.tsx`          |
 
+### The language server of a guest
+
+The `languageServer` of a guest's extension (Pyright for FastAPI), one per application folder.
+
+| Cond. | Expected                                                                                                        | Status and test                                                                          |
+| ----- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| N     | A Python file is coloured, its errors come from Pyright, which runs in its application folder with its `.venv`. | covered: `executor/guest-language-server.test.ts`, `web/python-language-server.test.tsx` |
+| N     | The API names the application to the executor.                                                                  | covered: `api/projects/projects.test.ts`                                                 |
+| N     | Pyright on a FastAPI app of the image.                                                                          | manual                                                                                   |
+| I     | A folder name with a dot first, a slash or `..` is refused; a kind with no server, or no folder, is said.       | covered: `executor/guest-language-server.test.ts`                                        |
+| P     | An application not yet built waits for its install.                                                             | covered: `executor/guest-language-server.test.ts`                                        |
+| I     | An extension's language server needs `run.built`, and file extensions without a dot.                            | covered: `app-kinds/extension.test.ts`                                                   |
+
 ## The commands of the Code view
 
 | Cond. | Expected                                                                                                                                                                                                                                                                                                                  | Status and test                                                                                                                                                          |
