@@ -1,8 +1,8 @@
 # 0050. An MCP server for AI assistants
 
 Date: 20 December 2026. Status: accepted on 20 December 2026 (the owner approved the official SDK as
-a dependency and a start read only). The read tools are built (#574); the write tools and the
-assistant inside the console are not.
+a dependency and a start read only). The read tools and the first write tools are built (#574); the
+assistant inside the console is not.
 
 ## Context
 
@@ -25,6 +25,12 @@ the way assistants call tools.
 - **Read only, for now**: `list_projects`, `list_applications`, `list_workflows`, `list_routes`,
   `list_runs`, `get_run`, `read_logs`. Every tool is marked `readOnlyHint`, and the API client has
   no verb but GET (apart from the sign in).
+- **Write tools, off unless the owner turns them on** (`NOCODE_ALLOW_WRITES=true`): `cancel_run`,
+  `pause_run`, `resume_run`, `retry_run`, `relaunch_run` and `set_workflow_enabled`, the actions of
+  ADR 0028. Without the variable they are not even offered to the assistant. With it, each is one
+  call of the API, sent once, and the API's own rule holds: a reader is refused (403), a developer
+  and an admin may act. Their descriptions say they change the environment, and none is marked read
+  only. They change no data of the tool: nothing is deleted, no table row or file is touched.
 - **The ids are the ones the API gives** (uuids, from `list_projects`): a tool takes them as uuids,
   so that nothing but an id is put in a path.
 
@@ -40,8 +46,7 @@ the way assistants call tools.
 
 ## Left for the next pieces
 
-- Write tools (create a run action, retry, edit a draft), which ask the role Developer or Admin:
-  the API already refuses a reader, and the tools say in their description what they change.
+- More write tools (edit a draft, commit, insert rows), each with the role it needs.
 - Tokens of an account, for accounts that sign in by passkey or GitHub only (they have no password
   to give the server, so they use `NOCODE_SESSION` until then).
 - The assistant inside the console.

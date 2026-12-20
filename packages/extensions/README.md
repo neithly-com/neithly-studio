@@ -31,6 +31,8 @@ extension (ADR 0036):
   which `app.module.ts` imports once. The API commits it on a branch `ext/<slug>`. Installed
   again, a file the person changed is kept or listed in `merges`, which the API merges from the
   version installed before (`baseFile`).
+  `planRemove` is the reverse, but for the tables: kept in `packages/db/src/kept/<slug>/` unless
+  asked, so that the next migration drops nothing.
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
 
 The official extensions live in `neithly-com/nocode-platform-extensions`, not here.

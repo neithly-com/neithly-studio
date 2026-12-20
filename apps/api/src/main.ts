@@ -5,14 +5,12 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { SwaggerModule } from "@nestjs/swagger";
 import type { Db } from "@repo/db";
-import type { Engine } from "@repo/workflow";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 import { AppModule } from "#src/app.module";
 import { configureApp, createOpenApiDocument } from "#src/app.setup";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
-import { ENGINE } from "#src/workflows/workflows.module";
 
 const app = configureApp(
   await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true }),
@@ -34,12 +32,6 @@ async function step(check: string, run: () => Promise<unknown>) {
 await step("that Postgres is up and DATABASE_URL", () =>
   migrate(app.get<Db>(DB), { migrationsFolder: join(import.meta.dirname, "migrations") }),
 );
-
-await step("that Postgres is up", async () => {
-  const engine = app.get<Engine>(ENGINE);
-  await engine.sync();
-  await engine.start();
-});
 
 SwaggerModule.setup("docs", app, createOpenApiDocument(app));
 const { PORT, HOST } = app.get<ApiEnv>(ENV);

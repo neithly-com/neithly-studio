@@ -42,7 +42,6 @@ health, variables, actions on runs) and `dev/` (the Dev server). What serves the
 | `packages/environment-reader`           | Reads the admin API of an environment, from the API or from the browser    |
 | `packages/generator`                    | The starter project (`base/`), and what the tool writes in a project       |
 | `packages/definition`                   | The no-code definition format, and its validation                          |
-| `packages/workflow`                     | The durable engine. Generated projects have a copy of their own            |
 | `packages/words`                        | The sentences said by packages, by key, in the language shown              |
 | `packages/db`, `queue`, `env`, `logger` | The tables, Valkey and BullMQ, the configuration, the logs                 |
 

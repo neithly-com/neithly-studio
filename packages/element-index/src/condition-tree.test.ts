@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { conditionTree, writeCondition } from "./condition-tree";
+import {
+  conditionDepth,
+  conditionTree,
+  MAX_CONDITION_DEPTH,
+  moveCondition,
+  writeCondition,
+} from "./condition-tree";
 
 describe("a condition as a form says it (#518)", () => {
   it("reads one comparison as a group of one", () => {
@@ -45,5 +51,36 @@ describe("a condition as a form says it (#518)", () => {
 
   it("reads == as ===, as the writer writes it", () => {
     expect(writeCondition(conditionTree("a == 1")!)).toBe("a === 1");
+  });
+});
+
+describe("moving a condition in its tree (#517)", () => {
+  const moved = (code: string, from: number[], to: number[]) => {
+    const next = moveCondition(conditionTree(code)!, from, to);
+    return next && writeCondition(next);
+  };
+
+  it("moves an item within its group, the target read as it was before the move", () => {
+    expect(moved("a === 1 && b === 2 && c === 3", [0], [3])).toBe("b === 2 && c === 3 && a === 1");
+    expect(moved("a === 1 && b === 2 && c === 3", [2], [0])).toBe("c === 3 && a === 1 && b === 2");
+  });
+
+  it("moves an item into another group, and a group with its items", () => {
+    expect(moved("a === 1 && (b === 2 || c === 3)", [0], [1, 2])).toBe(
+      "(b === 2 || c === 3 || a === 1)",
+    );
+    expect(moved("a === 1 && d === 4 && (b === 2 || c === 3)", [2], [0])).toBe(
+      "(b === 2 || c === 3) && a === 1 && d === 4",
+    );
+  });
+
+  it("refuses a group into itself, and a tree deeper than the form draws", () => {
+    expect(moved("(a === 1 || b === 2) && c === 3", [0], [0, 1])).toBeUndefined();
+    expect(MAX_CONDITION_DEPTH).toBe(3);
+    const deep = conditionTree("a === 1 && (b === 2 || (c === 3 && (d === 4 || e === 5)))")!;
+    expect(conditionDepth(deep)).toBe(4);
+    expect(
+      moveCondition(conditionTree("x === 1 && (b === 2 || (c === 3 && d === 4))")!, [0], [1, 1, 0]),
+    ).toBeDefined();
   });
 });

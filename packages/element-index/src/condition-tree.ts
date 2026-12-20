@@ -107,3 +107,74 @@ export function writeCondition(group: ConditionGroup): string {
     )
     .join(join);
 }
+
+/** The deepest a group may sit in the form: more is written in the Code view (#517). */
+export const MAX_CONDITION_DEPTH = 3;
+
+/** How deep a tree goes: a group of conditions is 1, one with a group in it 2. */
+export function conditionDepth(item: ConditionLeaf | ConditionGroup): number {
+  return "items" in item ? 1 + Math.max(0, ...item.items.map(conditionDepth)) : 0;
+}
+
+/** The item of a tree at `path`, a list of indexes from its root. */
+export function conditionAt(
+  group: ConditionGroup,
+  path: readonly number[],
+): ConditionLeaf | ConditionGroup | undefined {
+  let item: ConditionLeaf | ConditionGroup | undefined = group;
+  for (const index of path) {
+    if (!item || !("items" in item)) return undefined;
+    item = item.items[index];
+  }
+  return item;
+}
+
+function withItems(
+  group: ConditionGroup,
+  path: readonly number[],
+  change: (items: (ConditionLeaf | ConditionGroup)[]) => void,
+): ConditionGroup {
+  if (path.length === 0) {
+    const items = [...group.items];
+    change(items);
+    return { ...group, items };
+  }
+  const [index, ...rest] = path;
+  const items = [...group.items];
+  const child = items[index!];
+  if (child && "items" in child) items[index!] = withItems(child, rest, change);
+  return { ...group, items };
+}
+
+/**
+ * The tree with the item at `from` moved to sit at `to`: its place among the items of the group
+ * `to` names, as it is before the move. Not into itself, nor deeper than the form draws; the tree
+ * as it was then (undefined).
+ */
+export function moveCondition(
+  group: ConditionGroup,
+  from: readonly number[],
+  to: readonly number[],
+): ConditionGroup | undefined {
+  const moving = conditionAt(group, from);
+  if (!moving || from.length === 0 || to.length === 0) return undefined;
+  // Into itself: its own path is the start of the target's.
+  if (from.every((index, at) => to[at] === index) && to.length >= from.length) return undefined;
+  const target = [...to];
+  const depth = from.length - 1;
+  // Taken out first: an item before the target in the same group moves the target up by one.
+  if (
+    target.length > depth &&
+    from.slice(0, depth).every((index, at) => target[at] === index) &&
+    from[depth]! < target[depth]!
+  ) {
+    target[depth] = target[depth]! - 1;
+  }
+  const without = withItems(group, from.slice(0, -1), (items) => {
+    items.splice(from.at(-1)!, 1);
+  });
+  const moved = withItems(without, target.slice(0, -1), (items) => {
+    items.splice(target.at(-1)!, 0, moving);
+  });
+  return conditionDepth(moved) > MAX_CONDITION_DEPTH ? undefined : moved;
+}

@@ -45,7 +45,7 @@ A project is what users build in the console, with its environments and runs
   and what is wrong. The executor indexes a branch with it; the console reads again the file it
   opens. Browser-safe, parsed with Lezer.
 - `packages/mcp` the `nocode-mcp` command (ADR 0050): an MCP server over stdio that reads the projects,
-  workflows, routes, runs and logs through the API, with the rights of one account. Read only.
+  workflows, routes, runs and logs through the API, with the rights of one account. Read only unless `NOCODE_ALLOW_WRITES=true`.
 - `packages/words` how a package says a sentence by its key, in the language the console shows.
 - `packages/extensions` the extensions of the tool (ADR 0036): the format of an `extension.json`,
   the store of those imported, and the kinds of application (ADR 0032): how a folder of `apps/` is
@@ -61,10 +61,9 @@ A project is what users build in the console, with its environments and runs
 The queue: Valkey and BullMQ; `packages/queue` (`defineJob`, connection helpers),
 `apps/api/src/valkey.ts`.
 
-The workflows: the durable workflow engine in `packages/workflow` (usage in its README, decisions
-in ADR 0016). Its tables, in the Postgres schema `wf`, are exported by `@repo/db` and share its
-migrations. `apps/api/src/workflows` gives the API its `ENGINE`: workflows and events are
-declared in `definitions.ts`, `engine.runSync` runs one in a request.
+The workflows: the platform has no engine of its own (ADR 0056). The durable workflow engine is
+the one every generated project holds, in `packages/generator/base/packages/workflow` (usage in its
+README, decisions in ADR 0016); its tests run in the generated project (`check-project`).
 
 ## Commands
 
