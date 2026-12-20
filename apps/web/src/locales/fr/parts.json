@@ -33,7 +33,8 @@
       "events": "Événements",
       "end": "Fin",
       "workflows": "Workflows du projet",
-      "functions": "Fonctions du projet"
+      "functions": "Fonctions du projet",
+      "nodes": "Extensions · {{category}}"
     },
     "kinds": {
       "read": {
@@ -130,6 +131,11 @@
         "label": "Échouer",
         "does": "Arrête le run en échec, avec un code et un message. Dans un Essayer, le run passe à « En cas d'échec ».",
         "when": "pour refuser une entrée, ou un cas qui ne doit pas arriver."
+      },
+      "node": {
+        "label": "Lancer un nœud d'extension",
+        "does": "Lance un nœud d'un module installé dans le projet, comme une étape de ce workflow.",
+        "when": "Quand le module {{extension}} fait ce dont l'étape a besoin : son tiroir donne son entrée, et ce qu'il donne est gardé sous le nom de l'étape."
       }
     },
     "launches": "Lance {{workflow}} sans attendre sa fin, en émettant {{event}}, l'événement sur lequel il démarre : ce que l'émission envoie est son entrée.",
@@ -149,7 +155,8 @@
       "event": "l'application n'a pas d'événement.",
       "table": "le projet n'a pas de table.",
       "workflow": "aucun autre workflow de l'application ne démarre sur un événement sans revenir à celui-ci.",
-      "function": "aucun module de ce workflow ne fournit de fonction qui ait une étape."
+      "function": "aucun module de ce workflow ne fournit de fonction qui ait une étape.",
+      "node": "le projet n'a pas de nœud de module."
     },
     "missing": {
       "table": "Le projet n'a pas encore de table : créez-en une, le nœud l'utilisera.",
@@ -165,6 +172,7 @@
   },
   "choice": {
     "event": "Événement",
+    "kind": "Type de départ",
     "table": "Table",
     "function": "Fonction"
   },
@@ -691,6 +699,7 @@
     "web": "Adresse web…",
     "text": "texte"
   },
+  "codeOpen": "Ouvrir dans l'éditeur",
   "codeHint": "Entrée commence une ligne ; Ctrl Entrée l'écrit, comme quitter le champ ; Échap remet le code.",
   "expression": {
     "none": "Aucune proposition ici.",

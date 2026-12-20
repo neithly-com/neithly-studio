@@ -13,6 +13,7 @@ import { Reflector } from "@nestjs/core";
 import type { Account } from "@repo/schemas";
 
 import { AccountsService } from "#src/accounts/accounts.service";
+import { ApiKeysService } from "#src/accounts/api-keys.service";
 import { sessionTokenOf } from "#src/accounts/session-cookie";
 
 const OPEN = "accounts:open";
@@ -34,7 +35,17 @@ export const ForReaders = () => SetMetadata(READERS, true);
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** The account a request is signed in with, which the guard puts on it. */
-export type SignedInRequest = IncomingMessage & { account?: Account };
+export type SignedInRequest = IncomingMessage & {
+  account?: Account;
+  /** The request came with an API key (ADR 0051), not a session. */
+  viaKey?: boolean;
+};
+
+/** The API key a request carries in `Authorization: Bearer <key>`, if any. */
+export function keyOf(request: Pick<IncomingMessage, "headers">) {
+  const match = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization ?? "");
+  return match?.[1];
+}
 
 /**
  * Who the request is, from its cookie: a provider of its own, so that the tests of the other
@@ -42,10 +53,21 @@ export type SignedInRequest = IncomingMessage & { account?: Account };
  */
 @Injectable()
 export class SessionReader {
-  constructor(@Inject(AccountsService) private readonly accounts: AccountsService) {}
+  constructor(
+    @Inject(AccountsService) private readonly accounts: AccountsService,
+    @Inject(ApiKeysService) private readonly keys: ApiKeysService,
+  ) {}
 
-  /** The account of the request, `"none yet"` while the tool has no account, or undefined. */
-  async read(request: Pick<IncomingMessage, "headers">): Promise<Account | "none yet" | undefined> {
+  /**
+   * The account of the request, `"none yet"` while the tool has no account, or undefined. A key
+   * is read before a cookie, and a key that opens nothing is no session either: a revoked key is
+   * refused, not quietly replaced by a cookie.
+   */
+  async read(
+    request: Pick<IncomingMessage, "headers">,
+  ): Promise<(Account & { viaKey?: true }) | "none yet" | undefined> {
+    const key = keyOf(request);
+    if (key !== undefined) return this.keys.accountOf(key);
     const account = await this.accounts.accountOf(sessionTokenOf(request));
     if (account) return account;
     return (await this.accounts.hasAccounts()) ? undefined : "none yet";
@@ -82,6 +104,11 @@ export class SignedInGuard implements CanActivate {
       return true;
     }
     request.account = who;
+    request.viaKey = "viaKey" in who && who.viaKey === true;
+    if (admin && request.viaKey) {
+      // The people and their invitations are not for a key: a leaked key must not grow its reach.
+      throw new ForbiddenException("An API key cannot do this");
+    }
     if (admin && who.role !== "admin") {
       throw new ForbiddenException("Only an admin may do this");
     }

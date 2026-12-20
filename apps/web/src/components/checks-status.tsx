@@ -3,7 +3,6 @@ import { Popover } from "@base-ui/react/popover";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  CircleCheck,
   CirclePause,
   CircleX,
   Database,
@@ -47,6 +46,7 @@ import { blockingMigration, RemoveMigrationsDialog } from "#src/components/block
 import { Loading } from "#src/components/load-state";
 import { badgeClassName, type Tone } from "#src/components/project-status";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
@@ -419,22 +419,19 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
                 <span className="text-muted-foreground">{t("none")}</span>
               ) : running(latest) ? (
                 <>
-                  <LoaderCircle
-                    aria-hidden
-                    className="size-3.5 animate-spin text-muted-foreground"
-                  />
+                  <JobStatusIcon state="running" className="size-3.5" />
                   <span>{runningText(latest)}</span>
                 </>
               ) : latest.status === "passed" ? (
                 <>
-                  <CircleCheck aria-hidden className="size-3.5 text-status-completed" />
+                  <JobStatusIcon state="passed" className="size-3.5" />
                   <span>
                     {passedText(latest)} <Time value={latest.endedAt} />
                   </span>
                 </>
               ) : (
                 <>
-                  <CircleX aria-hidden className="size-3.5 text-destructive" />
+                  <JobStatusIcon state="failed" className="size-3.5" />
                   <span>{failedText(latest)}</span>
                 </>
               )}
@@ -1283,7 +1280,7 @@ export function MigrationsStatus({
               {warnings.length > 0 ? (
                 <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
               ) : (
-                <CircleCheck aria-hidden className="size-3.5 text-status-completed" />
+                <JobStatusIcon state="passed" className="size-3.5" />
               )}
               <span>
                 {commit === undefined ? (
@@ -1306,7 +1303,7 @@ export function MigrationsStatus({
               {refused || conflict ? (
                 <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
               ) : (
-                <CircleX aria-hidden className="size-3.5 text-destructive" />
+                <JobStatusIcon state="failed" className="size-3.5" />
               )}
               <span>
                 {refused

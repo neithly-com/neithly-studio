@@ -240,3 +240,67 @@ describe("the console in the sidebar", () => {
       .not.toBeInTheDocument();
   });
 });
+
+describe("the project menu of the sidebar (NAV-1)", () => {
+  /** Seven projects, named p1 to p7, each with Local and Dev. */
+  const many = Array.from({ length: 7 }, (_, index) => ({
+    ...boutique,
+    id: `0198f0b2-0000-7000-8000-00000000b00${index}`,
+    slug: `p${index + 1}`,
+    name: `Projet ${index + 1}`,
+  }));
+
+  it("lists the five projects opened last, the latest first, each on the environment last used", async () => {
+    worker.use(getListProjectsMockHandler({ projects: many }));
+    const opened = (day: number) => new Date(Date.UTC(2026, 11, day)).toISOString();
+    setPreferences({
+      opened: { [many[2]!.id]: opened(20), [many[5]!.id]: opened(19), [many[0]!.id]: opened(18) },
+      lastEnvironments: { p3: "dev", p6: "local", p1: "disparu" },
+    });
+    const screen = await renderApp("/projects/p1", { keepPreferences: true });
+    await sidebarOf(screen).getByRole("button", { name: "Projet 1" }).click();
+
+    const items = screen.getByRole("menuitem");
+    await expect.poll(() => items.elements().length).toBeGreaterThanOrEqual(5);
+    const listed = items
+      .elements()
+      .filter((item) => item.querySelector("span[title^='Projet']"))
+      .map((item) => [
+        item.querySelector("span[title]")?.getAttribute("title"),
+        item.getAttribute("href"),
+      ]);
+    expect(listed.slice(0, 3)).toEqual([
+      // The page itself, opened just now, whose kept environment is gone: its own page.
+      ["Projet 1", "/projects/p1"],
+      ["Projet 3", "/projects/p3/environments/dev"],
+      ["Projet 6", "/projects/p6/environments/local"],
+    ]);
+    // Never more than five, whatever the list.
+    expect(listed).toHaveLength(5);
+  });
+
+  it("files the projects of a group under its name, those of none first (PRJ-3)", async () => {
+    const grouped = many.map((project, index) => ({
+      ...project,
+      group: index === 2 || index === 5 ? "Clients" : null,
+    }));
+    worker.use(getListProjectsMockHandler({ projects: grouped }));
+    const opened = (day: number) => new Date(Date.UTC(2026, 11, day)).toISOString();
+    setPreferences({ opened: { [grouped[2]!.id]: opened(20), [grouped[5]!.id]: opened(19) } });
+    const screen = await renderApp("/projects/p1", { keepPreferences: true });
+    await sidebarOf(screen).getByRole("button", { name: "Projet 1" }).click();
+
+    const menu = screen.getByRole("menu");
+    await expect.element(menu.getByText("Clients", { exact: true })).toBeVisible();
+    const text = (menu.element() as HTMLElement).innerText;
+    // Those on their own come before the heading, the group's projects after it.
+    expect(text.indexOf("Projet 1")).toBeLessThan(text.indexOf("Clients"));
+    expect(text.indexOf("Clients")).toBeLessThan(text.indexOf("Projet 3"));
+    expect(text.indexOf("Projet 3")).toBeLessThan(text.indexOf("Projet 6"));
+  });
+
+  it("remembers the environment of a project when its pages are visited", async () => {
+    await renderApp("/projects/boutique/environments/production");
+    await expect.poll(() => getPreferences().lastEnvironments).toEqual({ boutique: "production" });
+  });
+});

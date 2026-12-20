@@ -58,7 +58,7 @@ que vous changez dans la vue Code. Rien n'est perdu en changeant de vue.
 
 La condition d'un Si a deux côtés, **En code** et **Formulaire** : le formulaire liste des comparaisons reliées par _et_ ou _ou_, et il est proposé quand la condition est faite de telles comparaisons. Chaque groupe a son propre interrupteur _et_/_ou_ ; **Ajouter un groupe** en imbrique un dans un autre (trois niveaux au plus, chacun avec une bordure de sa couleur), et la poignée à côté d'une condition ou d'un groupe la glisse ailleurs, dans son groupe ou dans un autre.
 
-Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
+Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Un bloc de code, et une étape écrite en code, y montrent leur code en couleur, avec un bouton **Ouvrir dans l'éditeur** qui mène à lui dans la vue Code. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
 nœud, ou appuyez sur la touche menu dessus, pour l'**Ouvrir**, le **Renommer**, le **Voir dans le
 code** là où il est écrit, ou le **Supprimer**. Renommer et supprimer ouvrent son tiroir sur son nom
 ou sur la question qui vous demande de confirmer la suppression.
@@ -67,6 +67,8 @@ Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus 
 déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
 
 L'étape qui additionne une colonne en donne aussi la moyenne, la plus petite ou la plus grande valeur : choisissez le **Calcul** dans son tiroir.
+
+L'onglet **Réglages** d'un workflow montre ce qui le lance. Un départ par événement se change en choisissant un autre événement ; tout autre départ écrit `trigger: { type: "…" }` (http, cron, table, discord) se change dans la liste **Type de départ**, qui réécrit ce `type` et rien d'autre.
 
 ## Vue Code
 
@@ -118,7 +120,9 @@ d'état.
 Le crayon à côté du type d'une colonne le change : choisissez le nouveau type, avec les valeurs d'une
 liste ou la table vers laquelle pointe une relation. Le reste de la colonne reste tel quel ; sa
 valeur par défaut reste quand le nouveau type la comprend de la même façon (un nombre, l'heure de
-l'écriture), et part sinon. La clé d'une table se change dans la vue Code.
+l'écriture), et part sinon. Sur une liste de choix, il modifie aussi les valeurs et garde le type :
+retirer une valeur que porte une ligne fait échouer la migration, ce que la fenêtre du commit dit.
+La clé d'une table se change dans la vue Code.
 
 Supprimer une table ou une colonne supprime ses données dès que la migration est appliquée. Changer
 le type d'une colonne peut changer ses valeurs pour de bon : un décimal devenu entier est arrondi, et

@@ -49,6 +49,8 @@ export const preferencesSchema = z.object({
   shortcuts: z.boolean().catch(true),
   pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]).catch(50),
   sidebar: z.enum(["open", "closed"]).catch("open"),
+  /** The projects of the home page as cards or as a list (PRJ-1): the choice stays. */
+  projectsView: z.enum(["cards", "list"]).catch("cards"),
   /**
    * The view a workflow file opens in, in the editor (ADR 0019): the flowchart by default, as the
    * owner asked after the tests of December 2026; a view chosen once stays.
@@ -87,6 +89,20 @@ export const preferencesSchema = z.object({
     .catch({}),
   /** The project and the environment visited last: the sidebar of a page with none shows them. */
   lastPlace: z.object({ project: z.string(), environment: z.string() }).nullable().catch(null),
+  /**
+   * The environment each project was last worked in, by project slug, which the project menu of
+   * the sidebar opens it on (NAV-1): a value that does not read is dropped alone.
+   */
+  lastEnvironments: z
+    .record(z.string(), z.unknown())
+    .transform((places) =>
+      Object.fromEntries(
+        Object.entries(places).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      ),
+    )
+    .catch({}),
   /**
    * The project and the environment with a test mode, Local or Dev, visited last: the test mode
    * drives it while the console shows Staging or Production, which have none.

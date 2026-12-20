@@ -2,6 +2,10 @@
 
 Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans remote.
 
+## La page des projets
+
+La page d'accueil liste les projets en **Cartes** ou en **Liste**, une ligne chacun avec ses étiquettes, ce à quoi il sert, ses environnements et la date de son ouverture ici. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux affichages.
+
 ## Applications
 
 Chaque dossier de `apps/` est une application. Une **API** fait tourner NestJS et le moteur de
@@ -28,6 +32,10 @@ Pour retirer une application :
 L'outil trouve aussi les applications que vous ajoutez vous-même au dépôt. Il les lit sur la branche
 par défaut et sur la branche de Dev. Quand il ne reconnaît pas un dossier, il dit pourquoi dans les
 réglages du projet.
+
+## Le menu des projets
+
+Le menu des projets de la barre latérale liste les cinq projets ouverts en dernier, ceux d'un groupe sous son nom, et ouvre chacun sur l'environnement que vous y avez utilisé en dernier. **Tous les projets** mène aux autres.
 
 ## Extensions
 

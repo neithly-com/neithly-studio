@@ -552,6 +552,47 @@ export const ordersTable = snakeCase.table("orders", {
 
     expect(read.elements[0]).toMatchObject({ slug: "ship-order" });
   });
+
+  it("reads the node of a module: its name in both languages, its category, icon and input", () => {
+    const path = "packages/neithly-com--basic-auth/src/hash-password.node.ts";
+    const read = readFile(
+      path,
+      `import { defineNode } from "@repo/extension-sdk";
+import { z } from "zod";
+
+import { hashPassword } from "./password";
+
+export default defineNode({
+  name: { en: "Hash a password", fr: "Chiffrer un mot de passe" },
+  description: "Gives the hash to keep instead of the password.",
+  category: "auth",
+  icon: "key-round",
+  input: z.object({ password: z.string().min(8) }),
+  output: z.object({ hash: z.string() }),
+  run: async ({ password }) => ({ hash: await hashPassword(password) }),
+});
+`,
+    );
+    expect(read.problems).toEqual([]);
+    expect(read.elements).toEqual([
+      expect.objectContaining({
+        kind: "node",
+        path,
+        extension: "neithly-com--basic-auth",
+        slug: "hash-password",
+        label: { en: "Hash a password", fr: "Chiffrer un mot de passe" },
+        description: {
+          en: "Gives the hash to keep instead of the password.",
+          fr: "Gives the hash to keep instead of the password.",
+        },
+        category: "auth",
+        icon: "key-round",
+        schema: { fields: [expect.objectContaining({ name: "password", type: "text" })] },
+      }),
+    ]);
+    // Written otherwise than as a default export of defineNode: nothing to offer.
+    expect(readFile(path, "export const node = 1;\n").elements).toEqual([]);
+  });
 });
 
 describe("indexProject", () => {
