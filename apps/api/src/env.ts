@@ -65,6 +65,21 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       EXTENSIONS_DIR: z.string().default(defaultExtensionsDir()),
       EXECUTOR_SECRET:
         runtimeEnv.NODE_ENV === "production" ? executorSecret : executorSecret.optional(),
+      // What the image is (ADR 0040), given by the workflow that publishes it: an image built by
+      // hand, or the tool run from a clone, has none and does not know its version.
+      TOOL_VERSION: z.string().optional(),
+      TOOL_COMMIT: z
+        .string()
+        .regex(/^[0-9a-f]{40}$/)
+        .optional(),
+      TOOL_CHANNEL: z.string().optional(),
+      // `off`: never ask GitHub whether a newer version is out, for an instance kept offline.
+      UPDATE_CHECK: z.enum(["on", "off"]).default("on"),
+      // The branch whose newer versions are told, over the image's own: `main` follows releases.
+      UPDATE_CHANNEL: z
+        .string()
+        .regex(/^[A-Za-z0-9._/-]{1,200}$/)
+        .optional(),
     },
     runtimeEnv,
     emptyStringAsUndefined: true,

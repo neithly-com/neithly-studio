@@ -210,4 +210,17 @@ describe("services", () => {
       "public",
     );
   });
+
+  it("give the API what the image is, and the settings of its check, to it alone", () => {
+    const image = {
+      TOOL_VERSION: "v2026.12.20",
+      TOOL_COMMIT: "a".repeat(40),
+      TOOL_CHANNEL: "main",
+      UPDATE_CHECK: "off",
+      UPDATE_CHANNEL: "staging",
+    };
+    expect(service("api", image).env).toMatchObject(image);
+    expect(service("api").env).not.toHaveProperty("TOOL_COMMIT");
+    expect(service("executor", image).env).not.toHaveProperty("TOOL_COMMIT");
+  });
 });

@@ -80,6 +80,21 @@ how it is checked, that each cited test exists and that each test is cited.
 | N     | A release publishes the image at its tag and at `latest`; a push to `staging` or `dev` at the name of the branch; each image carries its version, commit and channel.                        | by hand: `.github/workflows/image.yml`, `docker inspect` of a pulled image |
 | E     | A fork publishes no image.                                                                                                                                                                   | by condition in `image.yml`                                                |
 
+## The version of the tool
+
+`GET /tool/version`, ADR 0040.
+
+| Cond. | Expected                                                                                                                                                         | Status and test                                                                                                   |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| N     | On `main`, a release newer than the running one is told, with its notes and the image to pull; the latest release, an older one or none is current.              | covered: `api/tool/tool-version.service.test.ts`, `api/tool/tool.controller.test.ts`                              |
+| N     | On another branch, its commits since the running one are told, newest first, at most 20, with their number. `UPDATE_CHANNEL` takes over the branch of the image. | covered: `api/tool/tool-version.service.test.ts`                                                                  |
+| B     | The releases of a day are ordered by their number (`.10` after `.9`).                                                                                            | covered: `api/tool/tool-version.service.test.ts`                                                                  |
+| I     | A value of `UPDATE_CHECK`, `UPDATE_CHANNEL` or `TOOL_COMMIT` it cannot use stops the API at its start.                                                           | covered: `api/env.test.ts`                                                                                        |
+| P     | Offline, an error of GitHub, or a branch it does not know: `unreachable`, never an error, and asked again an hour later.                                         | covered: `api/tool/tool-version.service.test.ts`                                                                  |
+| X     | The visits that come together make one request; an answer stands a day.                                                                                          | covered: `api/tool/tool-version.service.test.ts`                                                                  |
+| E     | `UPDATE_CHECK=off`, or a tool built by hand that does not know its version: GitHub is never asked. The image gives the API its version, and only to it.          | covered: `api/tool/tool-version.service.test.ts`, `api/tool/tool.controller.test.ts`, `supervisor/config.test.ts` |
+| S     | Nothing about the instance is sent: no token, no identifier, a fixed User-Agent.                                                                                 | covered by reading: `api/tool/tool-version.service.ts`                                                            |
+
 ## Health and life cycle
 
 | Cond. | Expected                                                                                                                                                                                              | Status and test                                                         |

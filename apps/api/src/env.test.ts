@@ -26,6 +26,20 @@ function refused(runtimeEnv: RuntimeEnv) {
 }
 
 describe("the environment of the API", () => {
+  it("checks for a newer version of the tool by default, and refuses a setting it cannot use", () => {
+    expect(apiEnv(needed).UPDATE_CHECK).toBe("on");
+    expect(
+      Object.keys(
+        refused({
+          ...needed,
+          UPDATE_CHECK: "never",
+          TOOL_COMMIT: "abc",
+          UPDATE_CHANNEL: "a b",
+        }),
+      ).toSorted(),
+    ).toEqual(["TOOL_COMMIT", "UPDATE_CHANNEL", "UPDATE_CHECK"]);
+  });
+
   it("listens on this machine only, unless told otherwise", () => {
     expect(apiEnv(needed).HOST).toBe("127.0.0.1");
     expect(apiEnv({ ...needed, HOST: "0.0.0.0" }).HOST).toBe("0.0.0.0");

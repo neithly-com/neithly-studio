@@ -69,6 +69,8 @@ None is required. At its first start, the tool makes its secrets and its databas
 | `ALLOWED_HOSTS`         | Other names the tool responds to, separated by commas, such as the name of the server in your VPN. It refuses a page served under any other name, against DNS rebinding |
 | `ENVIRONMENT_ADDRESSES` | `public`: the tool only connects to environments on the internet, never to the server or its network. `any` by default                                                  |
 | `LOG_LEVEL`             | The level of the logs: `info` by default                                                                                                                                |
+| `UPDATE_CHECK`          | `off`: the tool never asks GitHub whether a newer version is out. Without internet, it shows nothing anyway                                                             |
+| `UPDATE_CHANNEL`        | The branch whose newer versions the tool tells, over that of its image: `staging`, `dev`…                                                                               |
 
 Behind a platform that already holds ports 80 and 443 (Coolify, Dokploy…), leave `SITE_ADDRESS` out,
 send the platform to port 80 of the container, and put the domain in `ALLOWED_HOSTS`. The platform
