@@ -198,6 +198,16 @@ The setting `oneAtATime` (ADR 0031). Its engine tests run in a generated project
 | B     | The limits of a duration and of `min` and `max`. A reference reaches only what is available at its place, and what the operation returns.                                                        | covered: `definition/definition.test.ts` |
 | I     | A malformed document, an unknown name, a duplicate, a misplaced operation (`sleep` in HTTP, `rollback` outside a `catch`) or an ambiguous application is refused, with its place and its reason. | covered: `definition/definition.test.ts` |
 
+## The routes made of actions
+
+`packages/definition`, `routes/<id>.json` (ADR 0045).
+
+| Cond. | Expected                                                                                                                                        | Status and test                      |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| N     | A route of actions is valid, and so is a project with no route. It comes back in the definition, and reads as the workflow of one HTTP trigger. | covered: `definition/routes.test.ts` |
+| B     | Two routes, or a route and a workflow, on one path of one app (case, final slash and parameter names aside) are refused.                        | covered: `definition/routes.test.ts` |
+| I     | An action that waits, loops, retries or undoes, an unknown table, an unknown path parameter, a path Express would throw on, a duplicate id.     | covered: `definition/routes.test.ts` |
+
 ## Generating a project
 
 The platform never runs generated code: `pnpm --filter @repo/generator check-project` generates the monorepo of the fixtures apart, and runs its full check.

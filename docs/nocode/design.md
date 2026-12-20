@@ -953,6 +953,8 @@ The final mock-up (60 screens) comes before the development.
       execute an HTTP workflow and return its result (`this.workflows.run`), since a durable
       workflow is not waited for in a request (ADR 0019).
 
+    The document of a route and the actions it allows: ADR 0045.
+
     Settled by ADR 0041: a key per application sent as `x-api-key`, with a public option per route;
     404 when the row read is missing, 400 with the detail for a refused body.
 
