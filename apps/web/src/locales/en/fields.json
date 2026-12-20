@@ -107,6 +107,13 @@
     "usedByVersions_one": "The column {{column}} is used by {{versions}}: its unfinished runs would fail. First remove this version, once no run uses it any more.",
     "usedByVersions_other": "The column {{column}} is used by {{versions}}: their unfinished runs would fail. First remove these versions, once no run uses them any more."
   },
+  "tableDoc": {
+    "label": "Display name",
+    "doc": "Documentation",
+    "labelOf": "Display name of {{name}}",
+    "docOf": "Documentation of {{name}}",
+    "open": "Documentation of {{name}}"
+  },
   "column": {
     "array": "A list of values: {{name}}",
     "newOne": "New column",

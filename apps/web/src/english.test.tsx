@@ -673,7 +673,7 @@ const PAGES: {
   })),
   // Its data, with the panel of a row, a new one, the filters and what is pasted; then its schema
   // and its engine.
-  ...[undefined, /^Open the row/, "Add a row", "Add in bulk", "Filter"].map((opens) => ({
+  ...[undefined, /^Open the row/, "Add a row", "Import", "Filter"].map((opens) => ({
     path: `/projects/${project.slug}/environments/${local.slug}/database`,
     heading: "Database",
     given: rows,

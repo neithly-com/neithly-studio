@@ -34,6 +34,11 @@
     "remoteRefused": "The remote repository refused the merged branch: nothing is merged. Its rules (a hook, a protection) say why.",
     "conflict": "Some files change on both sides: the merge wrote nothing."
   },
+  "branchMerge": {
+    "title": "Merge {{source}} into another branch",
+    "target": "Into the branch",
+    "alone": "The repository has no other branch to merge into."
+  },
   "back": "Back",
   "effect": {
     "fast_forward": "The target moves forward to the last commit of the source, with no new commit: it has nothing the source does not have.",
