@@ -39,6 +39,9 @@ forms; this guide says how they look and respond.
   (`usePressToDrag`, `lib/press-to-drag.ts`).
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
+- Code is in colour wherever it is shown: the editors, the search results, the fenced blocks of a
+  Markdown text (by their language), the JSON of a log line (`CodeTokens`). Chart lines that tell
+  series apart take `theme.series`, never a status colour, which would say an outcome.
 - A button says what it does: "Open test mode", not "Test".
 - The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in
   `components/guide/help-button.tsx`). A new page adds its line there.
