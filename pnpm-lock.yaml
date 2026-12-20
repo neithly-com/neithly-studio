@@ -505,6 +505,9 @@ importers:
       '@repo/environment-reader':
         specifier: workspace:*
         version: link:../../packages/environment-reader
+      '@repo/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
       '@repo/extensions':
         specifier: workspace:*
         version: link:../../packages/extensions

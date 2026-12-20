@@ -39,6 +39,18 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 - **Extensions**, en bas de la barre latérale, montre chaque extension de l'instance en carte : qui
   est derrière (officielle ou communauté), ce qu'elle apporte, sa version, et combien d'applications
   s'en servent. Avec un projet ouvert, celles qu'utilisent ses applications viennent en premier.
+- Un **module** est une extension d'une autre sorte : au lieu d'un type d'application, il ajoute du
+  code aux applications d'un type (NestJS), comme des routes, des tables ou une façon de se
+  connecter. Sa carte nomme les types auxquels il s'ajoute.
+- Avec un projet ouvert, le panneau d'un module propose **Ajouter aux applications de** ce projet :
+  choisissez les applications (celles d'un autre type sont grisées) et ses réglages, et la fenêtre
+  montre ce qu'il écrirait : fichiers, tables, routes, variables. Il s'ajoute sur une nouvelle
+  branche, `ext/<nom>`, que vous relisez et fusionnez depuis l'éditeur comme toute branche.
+- Un module déjà sur la branche par défaut s'ouvre avec ses applications et ses réglages : la même
+  fenêtre le met à jour vers la version de l'instance, ou applique de nouveaux réglages. Un fichier
+  que vous avez modifié garde votre changement là où la nouvelle version n'y touche pas ; là où les
+  deux ont changé les mêmes lignes, il est écrit avec les deux, entre marqueurs de conflit, et la
+  fenêtre le liste : réglez-le dans l'éditeur avant de fusionner la branche.
 - **Importer une extension** lit un dépôt GitHub public, comme
   `neithly-com/nocode-platform-extensions`, à sa dernière version ou à celle que vous choisissez, et
   liste les extensions qu'il contient, chacune par son dossier (FastAPI est `app-kinds/fastapi`).
