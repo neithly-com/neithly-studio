@@ -13,6 +13,7 @@ import {
   getReadEnvironmentHealthMockHandler,
   getReadEnvironmentPlanMockHandler,
   getReadEnvironmentRunStatsMockHandler,
+  getRenameApplicationMockHandler,
 } from "#src/api/generated/api.msw";
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { POLL_MS } from "#src/lib/polling";
@@ -209,6 +210,54 @@ describe("the page of an application", () => {
       expect.stringMatching(/^ship-order/),
       expect.stringMatching(/^fulfill-order/),
     ]);
+  });
+
+  // VP-4: the name and the group of an application, from its own page.
+  it("renames the application and files it in a group from its tab of settings", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      getRenameApplicationMockHandler(async ({ request, params }) => {
+        const body = (await request.json()) as { name: string; group: string | null };
+        sent.push(body);
+        const current = project.applications.find((one) => one.id === params.applicationId)!;
+        return { ...current, ...body };
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    await expect
+      .element(screen.getByRole("tab", { name: "Réglages", exact: true }))
+      .toHaveAttribute("aria-selected", "true");
+    const name = screen.getByRole("textbox", { name: "Nom" });
+    await expect.element(name).toHaveValue(project.applications[0]!.name);
+    await expect.element(screen.getByText("apps/api", { exact: true }).first()).toBeVisible();
+
+    await userEvent.fill(name, "API de la boutique");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => sent).toEqual([{ name: "API de la boutique", group: null }]);
+    await expect.element(screen.getByText("Enregistré.")).toBeVisible();
+
+    // Nothing sent for a name left as it was.
+    await userEvent.fill(name, "API de la boutique");
+    await userEvent.keyboard("{Enter}");
+    expect(sent).toHaveLength(1);
+  });
+
+  it("refuses an empty name in the field, without sending it", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      getRenameApplicationMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return project.applications[0]!;
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    const name = screen.getByRole("textbox", { name: "Nom" });
+    await expect.element(name).toBeVisible();
+
+    await userEvent.fill(name, "");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
+    expect(sent).toEqual([]);
   });
 
   it("puts each part of an API in a tab, the chosen one in its address, the arrows and Enter going from one to the next", async () => {
