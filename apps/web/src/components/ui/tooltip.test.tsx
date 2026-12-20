@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import { X } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import { userEvent } from "vitest/browser";
 
 import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -44,5 +45,24 @@ describe("the tooltips and the notch of a popover", () => {
     await expect.element(screen.getByText("contenu")).toBeVisible();
     const popup = document.querySelector('[role="dialog"]');
     expect(popup?.querySelector("[data-side]")).not.toBeNull();
+  });
+
+  it("lets Escape through to what is open under it, once the tooltip is shown", async () => {
+    const screen = await render(
+      <Tooltip content="Une aide">
+        <Button>Aide</Button>
+      </Tooltip>,
+    );
+    await screen.getByRole("button").hover();
+    await expect.element(screen.getByText("Une aide"), { timeout: 3000 }).toBeVisible();
+    // What listens on the page, as a menu or a pane under the tip does.
+    const reached = new Promise<boolean>((resolve) => {
+      document.addEventListener("keydown", (event) => resolve(event.key === "Escape"), {
+        once: true,
+      });
+    });
+    await userEvent.keyboard("{Escape}");
+    expect(await reached).toBe(true);
+    await expect.poll(() => screen.getByText("Une aide").query()).toBeNull();
   });
 });

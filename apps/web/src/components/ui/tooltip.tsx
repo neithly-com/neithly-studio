@@ -18,7 +18,13 @@ export function Tooltip({
   children: ReactElement<Record<string, unknown>>;
 }) {
   return (
-    <TooltipPrimitive.Root>
+    <TooltipPrimitive.Root
+      // Escape closes the tooltip and goes on to what is open under it (a menu, a drawer, a pane):
+      // a tip must never take the key from the one thing the viewer means to close.
+      onOpenChange={(_open, details) => {
+        if (details.reason === "escape-key") details.allowPropagation();
+      }}
+    >
       <TooltipPrimitive.Trigger render={children} />
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Positioner
