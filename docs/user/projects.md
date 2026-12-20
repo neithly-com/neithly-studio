@@ -39,6 +39,10 @@ shown again. To use merge requests, the token must also be able to read, open an
 You can also start a project from an existing repository, made by the tool or written by hand with
 its [conventions](your-code.md#conventions).
 
+At the top of each page of a project, a badge says whether the execution server answers, and another
+whether a remote is linked. A click on the server's badge shows the default branch, the number of
+branches, the remote and when it was last read, with a link to the repository settings.
+
 ## Branches
 
 | Branch    | Followed by   | Where its changes come from |
