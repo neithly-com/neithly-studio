@@ -1,17 +1,19 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { EXTENSION_TIERS } from "@repo/schemas";
 import type { LinkProps } from "@tanstack/react-router";
-import { Compass, Filter, PackagePlus, Puzzle, Search } from "lucide-react";
+import { Filter, PackagePlus, Puzzle, Search } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { useListExtensions } from "#src/api/generated/api";
-import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
+import { useListExtensions, useListMarketplace } from "#src/api/generated/api";
+import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
 import { ExtensionCard } from "#src/components/extensions/extension-card";
 import { ExtensionPanel } from "#src/components/extensions/extension-panel";
 import { ImportExtensionDialog } from "#src/components/extensions/import-extension-dialog";
-import { QueryState, StaleNotice, StateBlock, toolFailed } from "#src/components/load-state";
+import { listingOf } from "#src/components/extensions/listing";
+import { MarketplaceView } from "#src/components/extensions/marketplace";
+import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { TabList } from "#src/components/ui/page-tabs";
@@ -52,7 +54,8 @@ function matches(extension: ExtensionItem, words: string[]) {
  * The extensions of the instance (ADR 0032), in cards: a search, the import right of it, chips by
  * who stands behind them and what they bring, then the cards; the detail of one in a side panel.
  * Under a project (`project`), those its applications use come first, in a section of their own.
- * A second tab, « Découvrir », keeps the place of the marketplace to come.
+ * A second tab, « Découvrir », is the marketplace (ADR 0051): each installed extension it does not
+ * list is marked « non listée », and one whose version it revoked says so.
  */
 export function ExtensionsView({
   project,
@@ -69,6 +72,8 @@ export function ExtensionsView({
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   const extensions = useListExtensions();
+  // Read once for both tabs; a registry that does not answer leaves the installed ones as they are.
+  const marketplace = useListMarketplace({ query: { retry: false } });
   const [tab, setTab] = useState<"installed" | "discover">("installed");
   const [importing, setImporting] = useState(false);
   const opened = filters.extension;
@@ -98,6 +103,7 @@ export function ExtensionsView({
                 <Installed
                   extensions={data.extensions}
                   unread={data.unread}
+                  marketplace={marketplace.data}
                   project={project}
                   filters={filters}
                   onFilters={onFilters}
@@ -109,25 +115,13 @@ export function ExtensionsView({
           </div>
         </Tabs.Panel>
         <Tabs.Panel value="discover" className="outline-none">
-          <StateBlock
-            icon={Compass}
-            className="py-10"
-            heading={
-              <h2 className="flex items-center gap-2 text-base font-semibold">
-                {t("discover.title")}
-                <span className="rounded-full bg-primary/10 px-2 text-xs leading-5 font-medium text-primary">
-                  {t("discover.soon")}
-                </span>
-              </h2>
-            }
-            actions={
-              <Button onClick={() => setImporting(true)}>
-                <PackagePlus aria-hidden /> {t("import")}
-              </Button>
-            }
-          >
-            <p>{t("discover.text")}</p>
-          </StateBlock>
+          <MarketplaceView
+            onImport={() => setImporting(true)}
+            onInstalled={(extension) => {
+              setTab("installed");
+              onFilters({ extension: extension.id });
+            }}
+          />
         </Tabs.Panel>
       </Tabs.Root>
       <ImportExtensionDialog
@@ -141,6 +135,7 @@ export function ExtensionsView({
       {opened !== undefined && extensions.data !== undefined && (
         <ExtensionPanel
           extension={extensions.data.extensions.find((each) => each.id === opened)}
+          marketplace={marketplace.data}
           project={project}
           onClose={() => onFilters({ extension: undefined })}
         />
@@ -152,6 +147,7 @@ export function ExtensionsView({
 function Installed({
   extensions,
   unread,
+  marketplace,
   project,
   filters,
   onFilters,
@@ -160,6 +156,7 @@ function Installed({
 }: {
   extensions: ExtensionItem[];
   unread: number;
+  marketplace: Marketplace | undefined;
   project: Project | undefined;
   filters: ExtensionsSearch;
   onFilters: (change: Partial<ExtensionsSearch>) => void;
@@ -202,6 +199,7 @@ function Installed({
           link={linkTo(extension.id)}
           current={filters.extension === extension.id}
           heading={heading}
+          listing={listingOf(extension, marketplace)}
         />
       ))}
     </ul>

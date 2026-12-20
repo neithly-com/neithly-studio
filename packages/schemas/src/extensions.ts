@@ -60,7 +60,13 @@ export const EXTENSION_TIERS = ["official", "community"] as const;
 export const EXTENSION_KINDS = ["app-kind", "module"] as const;
 
 /** Why an extension of a repository cannot be installed, as the console says it. */
-export const EXTENSION_REFUSALS = ["invalid_extension", "built_in", "id_taken"] as const;
+export const EXTENSION_REFUSALS = [
+  "invalid_extension",
+  "built_in",
+  "id_taken",
+  "kind_taken",
+  "tool_too_old",
+] as const;
 
 /** An application of a project whose kind an extension brings. */
 export const extensionUseSchema = z.object({
@@ -140,6 +146,11 @@ export const extensionSourcesSchema = z.object({
       problem: z.enum(EXTENSION_REFUSALS).nullable(),
       /** The version installed of the same extension, from this repository. */
       installed: z.string().nullable(),
+      /**
+       * When this tool is too old for it: the newest earlier tag whose version it accepts, to
+       * install instead, if there is one among the recent tags.
+       */
+      compatible: z.object({ ref: z.string(), version: z.string() }).nullable(),
     }),
   ),
 });
@@ -150,6 +161,86 @@ export const installExtensionSchema = z.object({
   ref: gitRef,
 });
 export type InstallExtension = z.infer<typeof installExtensionSchema>;
+
+// ----- The marketplace (ADR 0051) -----
+
+/** A version of an extension as the registry lists it, pinned to the commit of its release. */
+export const marketplaceVersionSchema = z.object({
+  version: z.string(),
+  tag: z.string(),
+  commit: z.string(),
+  published: z.string().nullable(),
+  /** Taken back by the registry: still listed, never offered. */
+  revoked: z.boolean(),
+  /** Checked by hand by the maintainers of the registry. */
+  verified: z.boolean(),
+  targets: z.array(z.string()),
+  permissions: z.record(z.string(), z.array(z.string())),
+  engines: z.record(z.string(), z.string()),
+  docs: z.object({
+    icon: z.string().nullable(),
+    banner: z.string().nullable(),
+    screenshots: z.array(z.string()),
+    readme: z.string().nullable(),
+    changelog: z.string().nullable(),
+    /** The README in other languages, by their code. */
+    locales: z.record(z.string(), z.string()),
+  }),
+});
+
+export const MARKETPLACE_BADGES = ["official", "verified"] as const;
+
+export const marketplaceItemSchema = z.object({
+  /** `owner/name`. */
+  id: z.string(),
+  /** Its id in the instance, once installed. */
+  key: z.string(),
+  kind: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  author: z.string().nullable(),
+  categories: z.array(z.string()),
+  license: z.string().nullable(),
+  homepage: z.string().nullable(),
+  repository: z.string(),
+  path: z.string(),
+  icon: z.string().nullable(),
+  badges: z.array(z.enum(MARKETPLACE_BADGES)),
+  /** Not counted yet. */
+  installs: z.number().nullable(),
+  /** The newest version not revoked. */
+  latest: z.string(),
+  /** The newest version not revoked that this tool accepts: the one offered. */
+  offered: z.string().nullable(),
+  versions: z.array(marketplaceVersionSchema),
+  /** The version installed in the instance from this listing, if any. */
+  installed: z.string().nullable(),
+});
+export type MarketplaceItem = z.infer<typeof marketplaceItemSchema>;
+
+export const marketplaceSchema = z.object({
+  extensions: z.array(marketplaceItemSchema),
+  /** When the registry was read. */
+  fetchedAt: z.string(),
+  /** The registry did not answer: this is the last list it gave. */
+  stale: z.boolean(),
+});
+
+export const marketplaceDocsQuerySchema = z.object({
+  version: z.string().regex(/^\d+\.\d+\.\d+$/),
+  language: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .optional(),
+});
+
+/** The README of a version, in the language asked when it has it, and its changelog. */
+export const marketplaceDocsSchema = z.object({
+  readme: z.string().nullable(),
+  /** The language of the README given. */
+  language: z.string().nullable(),
+  changelog: z.string().nullable(),
+});
 
 // ----- The modules of a project (ADR 0051) -----
 

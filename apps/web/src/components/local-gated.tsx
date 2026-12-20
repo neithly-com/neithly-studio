@@ -7,6 +7,8 @@ import { LinkIllustration, useLocalKey } from "#src/components/local-link";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { buttonVariants } from "#src/components/ui/button";
+import { inDesktop } from "#src/lib/desktop";
+import { DESKTOP_APP_URL } from "#src/lib/desktop";
 import { overviewLink } from "#src/lib/links";
 
 /** The pages of an environment that read it, by their name in the navigation. */
@@ -34,6 +36,7 @@ export function LocalGated({ page, children }: { page: GatedPage; children: Reac
   if (!project || !environment || !place || !environment.readByBrowser || key !== null) {
     return children;
   }
+  const desktop = inDesktop();
   const name = t(`common:nav.${page}`);
   const crumbs = environmentCrumbs(
     place,
@@ -51,13 +54,21 @@ export function LocalGated({ page, children }: { page: GatedPage; children: Reac
         <LinkIllustration label={t("local.illustration")} />
         <section aria-labelledby={id} className="flex max-w-md flex-col items-center gap-2">
           <h2 id={id} className="text-lg font-semibold">
-            {t("local.unlinked.title")}
+            {t(desktop ? "local.unlinked.title" : "local.desktopOnly.title")}
           </h2>
-          <p className="text-sm text-muted-foreground">{t("local.unlinked.hint")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t(desktop ? "local.unlinked.hint" : "local.desktopOnly.hint")}
+          </p>
         </section>
-        <Link {...overviewLink(place)} className={buttonVariants()}>
-          {t("local.unlinked.action")}
-        </Link>
+        {desktop ? (
+          <Link {...overviewLink(place)} className={buttonVariants()}>
+            {t("local.unlinked.action")}
+          </Link>
+        ) : (
+          <a href={DESKTOP_APP_URL} target="_blank" rel="noreferrer" className={buttonVariants()}>
+            {t("local.desktopOnly.action")}
+          </a>
+        )}
       </PageBody>
     </>
   );

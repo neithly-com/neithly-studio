@@ -1,5 +1,5 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { AppWindow, FolderOpen, Wrench } from "lucide-react";
+import { AppWindow, FolderOpen, Link2, TriangleAlert, Wrench } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
@@ -9,6 +9,7 @@ import {
   projectsOf,
   TierBadge,
 } from "#src/components/extensions/extension-look";
+import type { listingOf } from "#src/components/extensions/listing";
 import { textLink } from "#src/components/ui/text-link";
 import { cn } from "#src/lib/utils";
 
@@ -22,12 +23,15 @@ export function ExtensionCard({
   link,
   current,
   heading: Heading = "h2",
+  listing,
 }: {
   extension: ExtensionItem;
   link: LinkProps;
   /** Its panel is the one open. */
   current: boolean;
   heading?: "h2" | "h3";
+  /** What the marketplace says of it, once read. */
+  listing?: ReturnType<typeof listingOf>;
 }) {
   const { t } = useTranslation("extensions");
   const color = colorOf(extension);
@@ -82,6 +86,21 @@ export function ExtensionCard({
           {extension.family !== null && (
             <li className="rounded-md border px-1.5 leading-5">
               {t(`family.${extension.family}`)}
+            </li>
+          )}
+          {listing?.revoked && (
+            <li className="inline-flex items-center gap-1 rounded-md bg-destructive/10 px-1.5 leading-5 font-medium text-destructive">
+              <TriangleAlert aria-hidden className="size-3" />
+              {t("market.revokedChip")}
+            </li>
+          )}
+          {listing?.listed === false && (
+            <li
+              className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 leading-5 text-muted-foreground"
+              title={t("market.unlistedHint")}
+            >
+              <Link2 aria-hidden className="size-3" />
+              {t("market.unlisted")}
             </li>
           )}
           {extension.tools.length > 0 && (
