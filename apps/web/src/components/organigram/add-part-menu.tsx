@@ -197,7 +197,7 @@ const namedOf = (kind: Kind) => {
 
 /**
  * What the menu offers, in the groups of P7: each kind the writer adds, and after « Appels » the
- * workflows and the functions of the project, each its own item. A transaction: not yet, the
+ * workflows and the functions of the project, found by their name. A transaction: not yet, the
  * writer does not add one.
  */
 const CATALOGUE: readonly { id: Section; kinds: readonly Kind[] }[] = [
@@ -718,17 +718,18 @@ export function AddPartMenu({
   const workflow = workflows.find((known) => known.slug === workflowSlug) ?? workflows[0];
   const step = functions.find((known) => stepName(known) === stepChosen) ?? functions[0];
   const creates = create !== undefined;
-  // After « Appels », the workflows and the functions of the project, each one click
-  // (V3-ajouter-etape).
+  // After « Appels », the workflows and the functions of the project, each one click once a
+  // word finds it. Without words, « Lancer un workflow » and « Appeler une fonction » stand for
+  // them, and choose one in their preview: a project with many would bury the other kinds.
   const catalogue = useMemo(
     () =>
       CATALOGUE.flatMap(({ id: section, kinds }) => [
-        { label: t(`add.groups.${section}`), items: kinds.map(itemOf) },
+        { label: t(`add.groups.${section}`), items: kinds.map(itemOf), byName: false },
         ...(section === "calls" && workflows.length > 0
-          ? [{ label: t("add.groups.workflows"), items: workflows.map(launching) }]
+          ? [{ label: t("add.groups.workflows"), items: workflows.map(launching), byName: true }]
           : []),
         ...(section === "calls" && functions.length > 0
-          ? [{ label: t("add.groups.functions"), items: functions.map(calling) }]
+          ? [{ label: t("add.groups.functions"), items: functions.map(calling), byName: true }]
           : []),
       ]),
     [workflows, functions, t],
@@ -804,6 +805,7 @@ export function AddPartMenu({
 
   // The items that go here, those the field finds.
   const groups = catalogue
+    .filter((group) => !group.byName || words !== "")
     .map((group) => ({
       label: group.label,
       items: group.items.flatMap((item) => {
