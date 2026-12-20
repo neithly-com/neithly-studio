@@ -22,6 +22,7 @@ import {
   SidebarPlace,
   useSidebarPlace,
 } from "#src/components/sidebar-place";
+import { NewerVersionLink } from "#src/components/tool-version/newer-version-link";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
 import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/keymap";
@@ -261,6 +262,7 @@ function SidebarContent({
           label={t("common:nav.guide")}
           rail={rail}
         />
+        <NewerVersionLink rail={rail} />
         <PlaceLink
           link={settingsLink()}
           icon={<Settings aria-hidden />}

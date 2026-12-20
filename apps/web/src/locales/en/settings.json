@@ -5,21 +5,38 @@
     "title": "Display",
     "language": "Language",
     "theme": "Theme",
-    "themes": { "dark": "Dark", "light": "Light", "system": "System" },
+    "themes": {
+      "dark": "Dark",
+      "light": "Light",
+      "system": "System"
+    },
     "density": "Table density",
-    "densities": { "compact": "Compact", "comfort": "Comfortable" },
+    "densities": {
+      "compact": "Compact",
+      "comfort": "Comfortable"
+    },
     "textSize": "Text size",
-    "textSizes": { "small": "Small", "medium": "Medium", "large": "Large" }
+    "textSizes": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    }
   },
   "dates": {
     "title": "Dates",
     "format": "Format",
     "formatLabel": "Date format",
-    "formats": { "relative": "Relative", "absolute": "Absolute" },
+    "formats": {
+      "relative": "Relative",
+      "absolute": "Absolute"
+    },
     "example": "Example: {{date}}",
     "timeZone": "Time zone",
     "timeZoneLabel": "Time zone of the dates",
-    "timeZones": { "local": "Local", "utc": "UTC" },
+    "timeZones": {
+      "local": "Local",
+      "utc": "UTC"
+    },
     "exactOnHover": "Hover over any date to see its exact value, in local time and UTC.",
     "exactWithAbsolute": "The “Absolute” format shows every date in full, in this time zone."
   },
@@ -39,7 +56,11 @@
     "title": "Editor",
     "secondaryFiles": "Secondary files",
     "secondaryFilesHint": "In the explorer: the configuration of the tools wherever it is, the tooling, docker, scripts and .github folders, the packages that run the engine, the lockfile, migrations and .d.ts files. When hidden, the open file and files with a draft still show.",
-    "secondaryFilesChoices": { "normal": "Normal", "dimmed": "Dimmed", "hidden": "Hidden" }
+    "secondaryFilesChoices": {
+      "normal": "Normal",
+      "dimmed": "Dimmed",
+      "hidden": "Hidden"
+    }
   },
   "commits": {
     "title": "Commits",
@@ -53,5 +74,30 @@
     "shortcutsHint": "j, k, c, g then r… Ctrl and ⌘ shortcuts always work. Turn this off if an assistive technology uses these keys.",
     "on": "On",
     "off": "Off"
+  },
+  "version": {
+    "title": "Version of the tool",
+    "loading": "Reading the version…",
+    "loadError": "The version of the tool could not be read.",
+    "running": "Running version",
+    "follows": "It follows the branch {{channel}}.",
+    "source": "Built from its source: it does not know its version. Update it from its source.",
+    "unknown": "unknown",
+    "newer": "Newer version",
+    "notes": "What changed",
+    "commits_one": "{{count, number}} change since this version",
+    "commits_other": "{{count, number}} changes since this version",
+    "moreCommits_one": "And {{count, number}} more.",
+    "moreCommits_other": "And {{count, number}} more.",
+    "howTo": "To update",
+    "thenRun": "Then run the same <code>docker run</code> as at the start, as the <guide>installation guide</guide> says.",
+    "checks": {
+      "off": "The check is turned off on this instance.",
+      "source": "Not checked: this tool does not know its version.",
+      "unreachable": "GitHub could not be reached, so nothing is known. Last tried <when/>.",
+      "current": "This is the latest version. Checked <when/>.",
+      "available": "Released <when/>.",
+      "availableUndated": "A newer version is out."
+    }
   }
 }
