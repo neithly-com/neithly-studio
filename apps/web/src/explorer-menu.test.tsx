@@ -10,6 +10,7 @@ import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
+import { pressToDrag } from "#src/lib/press-to-drag";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -107,6 +108,12 @@ const draftBody = (path: string, draft: Saved) => ({
   path,
   ...draft,
   updatedAt: "2026-12-07T10:00:00.000Z",
+});
+
+// Playwright's drag presses and moves at once: no press time, as a drag by a script. The press
+// a drag waits for (#474) has its own tests, in explorer-menu.test.tsx.
+beforeEach(() => {
+  pressToDrag.delay = 0;
 });
 
 const worker = mockApi(
@@ -1592,6 +1599,34 @@ describe("« Renommer » and « Déplacer vers… » in the explorer", () => {
       .element(screen.getByRole("treeitem", { name: "archive", exact: true }), SOON)
       .toHaveAttribute("aria-expanded", "true");
     await expect.element(row(screen, "label-order.ts, ajouté"), SOON).toHaveFocus();
+  });
+
+  it("starts a drag only after a press of 200 ms: a click that slips moves nothing (#474)", async () => {
+    pressToDrag.delay = 200;
+    const screen = await renderApp(editor);
+    await openBilling(screen);
+    const file = row(screen, "label-order.ts").element();
+    const press = () => file.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    const drag = () => {
+      const event = new DragEvent("dragstart", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: new DataTransfer(),
+      });
+      file.dispatchEvent(event);
+      return event;
+    };
+
+    press();
+    expect(drag().defaultPrevented).toBe(true);
+    await expect.element(row(screen, "label-order.ts")).not.toHaveClass(/opacity-60/);
+
+    press();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(drag().defaultPrevented).toBe(false);
+    await expect.element(row(screen, "label-order.ts")).toHaveClass(/opacity-60/);
+    file.dispatchEvent(new DragEvent("dragend", { bubbles: true }));
+    expect(moves).toEqual([]);
   });
 
   it("moves a file dropped on a folder, or under the rows to the root", async () => {

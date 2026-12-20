@@ -1,6 +1,6 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { type Locator, page as browser, userEvent } from "vitest/browser";
 
 import {
@@ -17,6 +17,7 @@ import type {
   Repository,
 } from "#src/api/generated/api.schemas";
 import { getPreferences } from "#src/lib/preferences";
+import { pressToDrag } from "#src/lib/press-to-drag";
 import {
   linkedRepository,
   LOCAL,
@@ -56,6 +57,12 @@ const boutique: Project = {
       : environment,
   ),
 };
+
+// Playwright's drag presses and moves at once: no press time, as a drag by a script. The press
+// a drag waits for (#474) has its own tests, in explorer-menu.test.tsx.
+beforeEach(() => {
+  pressToDrag.delay = 0;
+});
 
 const worker = mockApi(getListProjectsMockHandler({ projects: [boutique] }));
 

@@ -32,7 +32,8 @@ forms; this guide says how they look and respond.
   switch keeps its own size.
 - A right click on a row of a table, a node or an item of a list opens the same menu as its "⋯"
   button.
-- Dragging starts after a short press, about 150 ms, so that a click is never taken for a drag.
+- Dragging starts after a short press, 200 ms, so that a click is never taken for a drag
+  (`usePressToDrag`, `lib/press-to-drag.ts`).
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
 - A button says what it does: "Open test mode", not "Test".
