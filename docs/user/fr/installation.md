@@ -63,16 +63,17 @@ sa version : mettez-la à jour depuis ses sources.
 
 Aucun n'est obligatoire. À son premier démarrage, l'outil crée ses secrets et sa base de données.
 
-| Variable                | Effet                                                                                                                                                                           |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SITE_ADDRESS`          | Le domaine de l'outil, qui pointe vers le serveur. Caddy obtient son certificat HTTPS. Sans lui, l'outil répond en http sur le port 80                                          |
-| `ALLOWED_HOSTS`         | D'autres noms auxquels l'outil répond, séparés par des virgules, comme le nom du serveur dans votre VPN. Il refuse une page servie sous tout autre nom, contre le DNS rebinding |
-| `ENVIRONMENT_ADDRESSES` | `public` : l'outil ne se connecte qu'à des environnements sur internet, jamais au serveur ni à son réseau. `any` par défaut                                                     |
-| `LOG_LEVEL`             | Le niveau des journaux : `info` par défaut                                                                                                                                      |
-| `UPDATE_CHECK`          | `off` : l'outil ne demande jamais à GitHub si une version plus récente est sortie. Sans internet, il n'affiche rien de toute façon                                              |
-| `UPDATE_CHANNEL`        | La branche dont l'outil signale les nouvelles versions, à la place de celle de son image : `staging`, `dev`…                                                                    |
-| `GITHUB_CLIENT_ID`      | Avec `GITHUB_CLIENT_SECRET` : l'OAuth App qui permet de se connecter avec GitHub (voir « Se connecter avec GitHub » plus bas). Sans elles, le bouton n'est pas montré           |
-| `GITHUB_CLIENT_SECRET`  | Le secret de cette OAuth App. Gardez-le hors du dépôt                                                                                                                           |
+| Variable                        | Effet                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_ADDRESS`                  | Le domaine de l'outil, qui pointe vers le serveur. Caddy obtient son certificat HTTPS. Sans lui, l'outil répond en http sur le port 80                                          |
+| `ALLOWED_HOSTS`                 | D'autres noms auxquels l'outil répond, séparés par des virgules, comme le nom du serveur dans votre VPN. Il refuse une page servie sous tout autre nom, contre le DNS rebinding |
+| `ENVIRONMENT_ADDRESSES`         | `public` : l'outil ne se connecte qu'à des environnements sur internet, jamais au serveur ni à son réseau. `any` par défaut                                                     |
+| `LOG_LEVEL`                     | Le niveau des journaux : `info` par défaut                                                                                                                                      |
+| `UPDATE_CHECK`                  | `off` : l'outil ne demande jamais à GitHub si une version plus récente est sortie. Sans internet, il n'affiche rien de toute façon                                              |
+| `UPDATE_CHANNEL`                | La branche dont l'outil signale les nouvelles versions, à la place de celle de son image : `staging`, `dev`…                                                                    |
+| `UPDATER_URL`, `UPDATER_SECRET` | L'updater à côté de l'outil et son secret, ensemble : ils activent le bouton de mise à jour de la console (voir « Depuis la console » plus bas)                                 |
+| `GITHUB_CLIENT_ID`              | Avec `GITHUB_CLIENT_SECRET` : l'OAuth App qui permet de se connecter avec GitHub (voir « Se connecter avec GitHub » plus bas). Sans elles, le bouton n'est pas montré           |
+| `GITHUB_CLIENT_SECRET`          | Le secret de cette OAuth App. Gardez-le hors du dépôt                                                                                                                           |
 
 Derrière une plateforme qui tient déjà les ports 80 et 443 (Coolify, Dokploy…), laissez
 `SITE_ADDRESS` de côté, envoyez la plateforme vers le port 80 du conteneur, et mettez le domaine dans
@@ -168,6 +169,35 @@ docker rm -f nocode
 Puis lancez le même `docker run` qu'au début. Le volume `nocode-data` garde tout. Tirez le tag dont
 vous êtes parti : `staging`, `dev` ou une version. Une image construite vous-même se met à jour avec
 `git pull`, puis `docker build -t nocode .`, à la place de `docker pull`.
+
+### Depuis la console
+
+Facultatif. Un conteneur **updater** à côté de l'outil le remplace pour vous, quand un admin choisit
+**Mettre à jour l'outil** dans **Préférences → Version de l'outil**. L'outil ne tient jamais le
+socket Docker : seul l'updater le tient, gardez-le donc sur un réseau privé et ne publiez jamais son
+port.
+
+```bash
+docker network create nocode-net
+docker network connect nocode-net nocode
+docker run -d --name nocode-updater --restart unless-stopped --network nocode-net \
+  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/nocode-backups:/backups \
+  -e UPDATER_SECRET=<un secret de 16 caractères ou plus> \
+  --entrypoint node ghcr.io/neithly-com/nocode-platform:latest /app/updater/src/main.ts
+```
+
+Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites son conteneur avec eux
+(`docker rm -f nocode`, puis le même `docker run` qu'au début, avec
+`-e UPDATER_URL=http://nocode-updater:3300 -e UPDATER_SECRET=<le même secret>` et
+`--network nocode-net`).
+
+Une mise à jour arrête l'outil quelques minutes : l'updater télécharge l'image, arrête l'outil, copie
+tout son volume dans `/srv/nocode-backups` (les trois dernières copies sont gardées, aussi grosses
+que le volume), refait le conteneur avec les mêmes réglages, et attend qu'il soit en bonne santé. Si
+la nouvelle version ne démarre pas bien, la précédente est relancée et la console le dit, avec le nom
+de la sauvegarde. **La base n'est pas restaurée toute seule** : la nouvelle version a pu la
+modifier, et la sauvegarde est à vous de l'utiliser. L'updater n'est pas mis à jour par ce bouton :
+tirez l'image et refaites son conteneur de temps en temps.
 
 ## Sauvegarder
 

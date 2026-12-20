@@ -77,6 +77,10 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // the button is not offered. Its callback is `<the address of the tool>/api/session/github/callback`.
       GITHUB_CLIENT_ID: z.string().min(1).optional(),
       GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+      // The updater beside the tool and its secret (ADR 0046). Both, or none: without them the
+      // console offers no update button.
+      UPDATER_URL: z.url().optional(),
+      UPDATER_SECRET: z.string().min(16).optional(),
       // `off`: never ask GitHub whether a newer version is out, for an instance kept offline.
       UPDATE_CHECK: z.enum(["on", "off"]).default("on"),
       // The branch whose newer versions are told, over the image's own: `main` follows releases.

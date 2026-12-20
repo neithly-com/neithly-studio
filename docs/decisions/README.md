@@ -60,7 +60,7 @@ request of its own when nothing is built yet.
 | [0043](0043-missing-environment-variables.md)         | The variables an environment lacks: names only, never a value   | accepted                              |
 | [0044](0044-nocode-check-env.md)                      | `nocode check --env`: what a deployment would break             | accepted                              |
 | [0045](0045-routes-made-of-actions.md)                | The routes made of actions: their document and what they allow  | accepted                              |
-| [0046](0046-update-button.md)                         | The update button: an updater container beside the tool         | accepted, updater built               |
+| [0046](0046-update-button.md)                         | The update button: an updater container beside the tool         | accepted, built                       |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).

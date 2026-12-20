@@ -93,6 +93,33 @@
     "moreCommits_many": "Et {{count, number}} de plus.",
     "howTo": "Pour mettre à jour",
     "thenRun": "Lancez ensuite le même <code>docker run</code> qu'au début, comme le dit le <guide>guide d'installation</guide>.",
+    "update": {
+      "title": "Mettre à jour d'ici",
+      "hint": "Un updater à côté de l'outil le remplace par sa nouvelle image, après une sauvegarde de ses données.",
+      "running": "L'outil est en cours de mise à jour. Il s'arrête quelques minutes : cette page revient toute seule.",
+      "unreachable": "L'updater ne répond pas.",
+      "button": "Mettre à jour l'outil",
+      "confirm": "Mettre à jour maintenant",
+      "cancel": "Annuler",
+      "warning": "L'outil s'arrête quelques minutes, et chacun perd ce qu'il était en train de faire. Ses données sont sauvegardées d'abord ; les trois dernières sauvegardes sont gardées.",
+      "failed": "La mise à jour n'a pas pu démarrer.",
+      "starting": "Démarrage…",
+      "steps": {
+        "pulling": "Téléchargement de la nouvelle image…",
+        "stopping": "Arrêt de l'outil…",
+        "backing_up": "Sauvegarde des données…",
+        "replacing": "Remplacement de l'outil…",
+        "checking": "Attente de la nouvelle version…"
+      },
+      "outcomes": {
+        "up_to_date": "L'outil tourne déjà avec cette image : rien n'a changé.",
+        "updated": "L'outil est à jour.",
+        "rolled_back": "La nouvelle version n'a pas démarré correctement, la précédente tourne donc de nouveau. La base n'a pas été restaurée : si quelque chose paraît anormal, la sauvegarde garde les données d'avant.",
+        "failed": "La mise à jour s'est arrêtée avant de remplacer l'outil, qui tourne comme avant.",
+        "broken": "L'outil est arrêté : la nouvelle version a échoué et la précédente n'a pas pu être relancée. Relancez-la à la main (voir le guide d'installation)."
+      },
+      "backup": "Sauvegarde : {{backup}}"
+    },
     "checks": {
       "off": "La vérification est désactivée sur cette instance.",
       "source": "Non vérifié : cet outil ne connaît pas sa version.",

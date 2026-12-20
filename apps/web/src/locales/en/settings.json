@@ -91,6 +91,33 @@
     "moreCommits_other": "And {{count, number}} more.",
     "howTo": "To update",
     "thenRun": "Then run the same <code>docker run</code> as at the start, as the <guide>installation guide</guide> says.",
+    "update": {
+      "title": "Update from here",
+      "hint": "An updater next to the tool replaces it by its newer image, after a backup of its data.",
+      "running": "The tool is being updated. It stops for a few minutes: this page comes back by itself.",
+      "unreachable": "The updater does not answer.",
+      "button": "Update the tool",
+      "confirm": "Update now",
+      "cancel": "Cancel",
+      "warning": "The tool stops for a few minutes, and everyone is signed out of what they were doing. Its data is backed up first; the three latest backups are kept.",
+      "failed": "The update could not be started.",
+      "starting": "Starting…",
+      "steps": {
+        "pulling": "Fetching the new image…",
+        "stopping": "Stopping the tool…",
+        "backing_up": "Backing up the data…",
+        "replacing": "Replacing the tool…",
+        "checking": "Waiting for the new version…"
+      },
+      "outcomes": {
+        "up_to_date": "The tool already runs this image: nothing changed.",
+        "updated": "The tool is updated.",
+        "rolled_back": "The new version did not start well, so the previous one runs again. The database was not restored: if something looks wrong, the backup holds the data of before.",
+        "failed": "The update stopped before replacing the tool, which runs as it did.",
+        "broken": "The tool is down: the new version failed and the previous one could not be started again. Start it by hand (see the installation guide)."
+      },
+      "backup": "Backup: {{backup}}"
+    },
     "checks": {
       "off": "The check is turned off on this instance.",
       "source": "Not checked: this tool does not know its version.",
