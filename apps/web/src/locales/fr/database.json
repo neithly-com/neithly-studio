@@ -302,5 +302,18 @@
     "name": "Nom de la vue",
     "save": "Enregistrer la vue",
     "remove": "Retirer la vue {{name}}"
+  },
+  "home": {
+    "search": "Chercher parmi les tables",
+    "noMatch": "Aucune table ne correspond à cette recherche.",
+    "tables": "Tables",
+    "columns_one": "{{count, number}} colonne",
+    "columns_other": "{{count, number}} colonnes",
+    "key": "clé {{names}}",
+    "relations_one": "{{count, number}} relation",
+    "relations_other": "{{count, number}} relations",
+    "back": "Toutes les tables",
+    "columns_many": "{{count, number}} colonnes",
+    "relations_many": "{{count, number}} relations"
   }
 }

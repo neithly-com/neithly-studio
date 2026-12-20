@@ -8,12 +8,12 @@ import { createSchema } from "zod-openapi";
 import { RUN_ACTIONS } from "#src/admin/actions.controller";
 // end piece:engine
 // piece:database
-import { DATA_WRITES } from "#src/admin/data.controller";
+import { DATA_WRITES } from "#src/admin/data/data.controller";
 // end piece:database
-import { localCors } from "#src/admin/local";
-import { recordRequests } from "#src/admin/metrics";
+import { localCors } from "#src/admin/process/local";
+import { recordRequests } from "#src/admin/process/metrics";
 // piece:engine
-import { TEST_WRITES } from "#src/admin/test.controller";
+import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 // end piece:engine
 import { type ApiEnv, ENV } from "#src/env";
 

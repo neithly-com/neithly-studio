@@ -274,7 +274,8 @@ test("reads the rows of a table of revision 6 page by page, and draws the tables
   openConsole,
 }) => {
   await openConsole(paths.fluxDatabase());
-  // The first table by name, then the orders.
+  // The home, a card per table: the first table by name, then the orders.
+  await page.getByRole("button", { name: /^categories/ }).click();
   await expect(page.getByRole("table", { name: "Lignes de categories" })).toContainText("Maison");
   await page.getByRole("combobox", { name: "Table" }).selectOption("orders");
   const pages = page.getByRole("navigation", { name: "Pages de lignes" });

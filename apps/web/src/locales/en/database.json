@@ -269,5 +269,16 @@
     "name": "Name of the view",
     "save": "Save the view",
     "remove": "Remove the view {{name}}"
+  },
+  "home": {
+    "search": "Search the tables",
+    "noMatch": "No table matches this search.",
+    "tables": "Tables",
+    "columns_one": "{{count, number}} column",
+    "columns_other": "{{count, number}} columns",
+    "key": "key {{names}}",
+    "relations_one": "{{count, number}} relation",
+    "relations_other": "{{count, number}} relations",
+    "back": "All tables"
   }
 }

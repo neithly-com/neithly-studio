@@ -16,7 +16,7 @@ nothing is lost.
 
 The explorer shows the project by its elements (workflows, functions, events, tables) or by its
 files. Right-click a folder to create something in it or to delete it, a file to rename, move or
-delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. **Collapse all**, at the head of the explorer, folds every folder, and the **+** next to it creates a workflow, a function, an event or a table. Search looks through the whole branch. The system files, the configuration of the tools
+delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. A folder that holds nothing but an empty `.gitkeep` loses it at the commit that adds a file to it, and gets one back when the commit deletes its last file, so that git keeps the folder. **Collapse all**, at the head of the explorer, folds every folder, and the **+** next to it creates a workflow, a function, an event or a table. Search looks through the whole branch. The system files, the configuration of the tools
 and the packages that run the engine, are greyed: the **Secondary files** setting hides them or shows them
 as the others. The settings page also says the view each kind of file opens in (workflows, events,
 tables, CSV and Markdown files), until you choose another one in the editor.
@@ -86,6 +86,7 @@ after the commit, the tool generates it with drizzle-kit and commits it in turn.
 have been renamed rather than deleted and created, it asks you. It does not ask about a column you
 renamed with the tool, in its form or in the Code view: the tool keeps its values.
 
+**Uniqueness and indexes** lists what covers several columns: _Unique over nom, ville_ forbids two rows with the same pair, an index makes searches on its columns faster. Add one by ticking its columns; remove one with its trash can. They are written as the third argument of the table in the code.
 A table, and each column (with its book button), has a display name and documentation. They are kept in the code as comment lines above it (`// @name Invoices` for the name), so the Code view and the form agree.
 A new column can be a list of values of its type: tick **A list of values**. A list has no default value, and a relation cannot be a list.
 

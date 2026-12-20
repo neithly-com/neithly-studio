@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { createColumnHelper, useTable } from "@tanstack/react-table";
 import {
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Filter,
@@ -51,6 +52,7 @@ import {
   type RowSide,
 } from "#src/components/database/row-panel";
 import { SavedViews } from "#src/components/database/saved-views";
+import { TablesHome } from "#src/components/database/tables-home";
 import { LoadError, StaleNotice } from "#src/components/load-state";
 import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
@@ -534,9 +536,13 @@ export function DataView({
   onSearch: (search: DataSearch) => void;
 }) {
   const { t } = useTranslation("database");
-  const table = tables.find((item) => item.name === search.table) ?? tables[0];
-  if (!table) {
+  if (tables.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("noTable")}</p>;
+  }
+  const table = tables.find((item) => item.name === search.table);
+  // No table asked, or one gone: the home, a card per table.
+  if (!table) {
+    return <TablesHome tables={tables} onOpen={(name) => onSearch({ table: name })} />;
   }
   return (
     // Another table, another grid: its layout, its filters typed, nothing chosen.
@@ -797,6 +803,9 @@ function TableRows({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" onClick={() => onSearch({})}>
+          <ArrowLeft aria-hidden /> {t("home.back")}
+        </Button>
         <span className="flex items-center gap-2 text-sm">
           <label htmlFor="data-table">{t("table")}</label>
           <Select
