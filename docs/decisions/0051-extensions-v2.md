@@ -110,6 +110,14 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   `*.node.ts` (`defineNode`), and the `*.workflow.ts`, `*.function.ts`, `*.event.ts` the element
   index already reads. Any other file is free code, copied as is.
 - Routes and providers do not depend on a framework: an adapter of the base mounts them.
+- **A node runs as a step of a workflow.** The element index reads each `*.node.ts` of a module's
+  package (`export default defineNode({ … })`: its name in both languages, its category, its icon,
+  the fields of its input), and the add menu of the visual editor offers it in a group of its
+  category. It writes a step `return runExtensionNode("<owner>--<name>", "<file>", { … })`, each
+  field of the input given an empty value of its type. `src/extensions.ts` of the app lists the
+  nodes by the name of their file and exports `runExtensionNode`, which checks the input, and the
+  output when the node declares one, so that the journal keeps what the step says it gives; the
+  services the module lends to the routes are lent to the nodes as it starts.
 - **A route says its contract**, and the adapter enforces it: `input` (`body`, `query`, `params`,
   `headers` in Zod, validated before the handler, a 400 otherwise), `output` by HTTP status,
   `summary` (shown in the OpenAPI document and the console), `access` (`public`, `key`, `user` or

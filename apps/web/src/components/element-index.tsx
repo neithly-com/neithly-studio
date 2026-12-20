@@ -29,7 +29,9 @@ const ORDER = ["workflow", "event", "table", "function"] as const;
 const PLURALS = wordsOf(ORDER, (kind) => i18n.t(`editor:elements.kinds.${kind}`));
 
 const identityOf = (element: Element) =>
-  element.kind === "workflow" || element.kind === "function" ? element.slug : element.name;
+  element.kind === "workflow" || element.kind === "function" || element.kind === "node"
+    ? element.slug
+    : element.name;
 const labelOf = (element: Element) =>
   element.kind === "workflow" || element.kind === "function" ? element.name : undefined;
 const fileOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);

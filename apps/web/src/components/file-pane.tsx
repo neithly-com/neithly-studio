@@ -88,6 +88,7 @@ import {
   AddPartMenu,
   type KnownEvent,
   type KnownFunctionStep,
+  type KnownNode,
   type KnownWorkflow,
 } from "#src/components/organigram/add-part-menu";
 import { ConstantsContext, useConstants } from "#src/components/organigram/constants";
@@ -281,7 +282,7 @@ export function FilePane({
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
   onErrors?: ((path: string, errors: number) => void) | undefined;
 }) {
-  const { t } = useTranslation(["editor", "workflows", "common", "repository"]);
+  const { t, i18n } = useTranslation(["editor", "workflows", "common", "repository"]);
   const queryClient = useQueryClient();
   const titleId = useId();
   const draftKey = useMemo(
@@ -821,6 +822,31 @@ export function FilePane({
       })
       .toSorted((a, b) => `${a.slug}.${a.method}`.localeCompare(`${b.slug}.${b.method}`));
   }, [index.data, path, appSource]);
+
+  // The nodes of the modules of the project (ADR 0051), in the language shown: a step runs one
+  // through `src/extensions.ts` of the app, which the tool writes when a module is added.
+  const nodes = useMemo(() => {
+    const french = i18n.language.startsWith("fr");
+    return (index.data?.elements ?? [])
+      .flatMap((element): KnownNode[] => {
+        if (element.kind !== "node" || element.extension === undefined) return [];
+        const label = element.label?.[french ? "fr" : "en"] ?? element.slug;
+        return [
+          {
+            extension: element.extension,
+            slug: element.slug,
+            label,
+            does: element.description?.[french ? "fr" : "en"] ?? label,
+            category: element.category ?? element.extension,
+            ...(element.icon === undefined ? {} : { icon: element.icon }),
+            fields: (element.schema?.fields ?? [])
+              .filter((field) => field.parent === undefined)
+              .map((field) => ({ name: field.name, type: field.type })),
+          },
+        ];
+      })
+      .toSorted((a, b) => a.label.localeCompare(b.label));
+  }, [index.data, i18n.language]);
 
   // The tables a database step can name, as the file would import them: a package's from the
   // package (`@repo/db`, as the reader resolves it), its application's from their file.
@@ -1796,6 +1822,7 @@ export function FilePane({
               tables={tables}
               workflows={workflows}
               functions={functions}
+              nodes={nodes}
               indexed={indexed}
               create={creatingHere}
               // While it merges, adding waits, as for an edit on its way: no part is refused for
