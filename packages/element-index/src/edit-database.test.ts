@@ -778,7 +778,7 @@ return orderRow;`);
       if (node.kind === "if") check = node.at.from;
     });
     expect(editWorkflow(PATH, STOCK, method("return 1;")(check))).toEqual({
-      refused: "This part is not a step.",
+      refused: "This node is not a step.",
     });
   });
 });

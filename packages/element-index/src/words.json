@@ -1,23 +1,23 @@
 {
   "part": {
-    "gone": "This part is no longer in the code: it has changed since.",
-    "inExpression": "This part is inside another expression (a condition, a return): change it in the code.",
-    "notStatement": "This part is not a statement of its block.",
-    "codeExpression": "This code is an expression: add the part in the Code view.",
-    "afterUndo": "Nothing is added after a step that undoes another: add the part in the Code view.",
+    "gone": "This node is no longer in the code: it has changed since.",
+    "inExpression": "This node is inside another expression (a condition, a return): change it in the code.",
+    "notStatement": "This node is not a statement of its block.",
+    "codeExpression": "This code is an expression: add the node in the Code view.",
+    "afterUndo": "Nothing is added after a step that undoes another: add the node in the Code view.",
     "stepNeedsClass": "A step written as a method is added to a workflow written as a class, not to defineWorkflow.",
     "functionNeedsClass": "A function is called from a workflow written as a class, not from defineWorkflow.",
     "httpSleep": "An HTTP workflow runs inside the request: it does not pause. Do it in a workflow started by an event.",
     "httpWait": "An HTTP workflow runs inside the request: it does not wait for an event. Wait for it in a workflow started by an event.",
     "notFunctionStep": "“{{function}}.{{method}}” is not a step of a function.",
-    "afterEnd": "Nothing runs after a return, a failure, a break or a continue: add the part before it.",
-    "holdsNone": "This part holds no other parts.",
-    "noBranch": "This part has no branch {{branch}}.",
+    "afterEnd": "Nothing runs after a return, a failure, a break or a continue: add the node before it.",
+    "holdsNone": "This node holds no other nodes.",
+    "noBranch": "This node has no branch {{branch}}.",
     "groupExpression": "The function of this group is an expression: change it in the code.",
     "loopNoBlock": "This loop has no block.",
     "tryNoBlock": "This Try has no block.",
     "ifNoBlock": "This If has no block: change it in the code.",
-    "otherwiseIsIf": "Its Otherwise is another If: add the part to that one.",
+    "otherwiseIsIf": "Its Otherwise is another If: add the node to that one.",
     "removeUndo": "This step undoes another one: remove it in the Code view.",
     "usedLater": "{{name}} is used further on: first remove what uses it."
   },
@@ -55,7 +55,7 @@
     "gone": "This method is no longer a step.",
     "emptyCode": "The code of a step cannot be empty: remove the step.",
     "leaves": "This code leaves its method (a brace closes it): write it in the Code view.",
-    "notOne": "This part is not a step.",
+    "notOne": "This node is not a step.",
     "notMethod": "This step is not written as a method: change it in the Code view.",
     "unreadable": "This method cannot be read any more: change it in the Code view."
   },
@@ -74,7 +74,7 @@
     "inRun": "run already has a variable {{name}}.",
     "method": "The class already has a method {{name}}.",
     "member": "The class already has a member {{name}}.",
-    "inBlock": "Another part of this block is already called {{name}}."
+    "inBlock": "Another node of this block is already called {{name}}."
   },
   "key": {
     "text": "A key is a text, without quotation marks or backslashes.",
@@ -288,7 +288,7 @@
   "block": {
     "empty": "A block of code cannot be empty: remove it.",
     "leaves": "This code leaves its block (a brace closes it): write it in the Code view.",
-    "notOne": "This part is not a block of code.",
+    "notOne": "This node is not a block of code.",
     "unreadable": "This code cannot be read: fix it, or write it in the Code view.",
     "inCodeView": "A block of code is changed in the Code view."
   },
@@ -309,7 +309,7 @@
     "optional": "The method of the step has an optional parameter: pass it this value in the Code view."
   },
   "rename": {
-    "noName": "This part has no name.",
+    "noName": "This node has no name.",
     "inFunction": "This step is that of a function: rename it in its file.",
     "method": "This method has no name to change.",
     "ownKey": "This step has a key of its own (key): change it in the code.",

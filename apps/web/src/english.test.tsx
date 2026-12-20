@@ -634,7 +634,7 @@ const IN_FILES: Record<string, Record<string, Clicks>> = {
     "what is added to it": [
       ["button", "Stack"],
       ["button", /^label /],
-      ["button", "Add a part after label"],
+      ["button", "Add a node after label"],
     ],
     "its stack": [["button", "Stack"]],
     "its settings": [["tab", "Settings"]],

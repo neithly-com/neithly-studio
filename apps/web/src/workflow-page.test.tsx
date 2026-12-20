@@ -417,7 +417,7 @@ export class ShipOrderWorkflow {
       await expect.element(chart.getByRole("button", { name: /^label/ })).toBeVisible();
       await expect.element(does.getByText("Lecture seule : code déployé.")).toBeVisible();
       // Read only: no « + » to add a part.
-      expect(chart.getByRole("button", { name: /^Ajouter une partie/ }).elements()).toEqual([]);
+      expect(chart.getByRole("button", { name: /^Ajouter un nœud/ }).elements()).toEqual([]);
 
       await chart.getByRole("button", { name: /^notify/ }).click();
       await expect
