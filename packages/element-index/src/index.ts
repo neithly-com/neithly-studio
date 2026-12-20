@@ -67,6 +67,7 @@ export {
   type WrittenFile,
 } from "./create-workflow";
 export { isEngineModule } from "./edit-module";
+export { type RouteAccess, routeAccessOf, withRouteAccess } from "./route-access";
 export {
   applyChanges,
   type DatabaseEdit,
