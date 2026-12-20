@@ -133,7 +133,7 @@ brouillons.
 Le menu des branches propose **Fusionner dans une autre branche…**. Choisissez la branche où fusionner :
 la fenêtre dit ce que fait la fusion (une avance rapide, un commit de fusion, rien à fusionner),
 combien de commits elle apporte, et liste les fichiers que les deux branches ont changés, qu'elle ne
-fusionne pas. La fusion se fait avec git, sur les commits que la fenêtre a montrés : si l'une des
+fusionne pas : **Régler les conflits** garde un côté de chacun ou vous laisse écrire le texte, et l'enregistre en un commit sur la branche que vous fusionnez. La fusion se fait avec git, sur les commits que la fenêtre a montrés : si l'une des
 branches a bougé entre-temps, elle est refusée et vous vérifiez de nouveau. Avec un dépôt distant,
 l'outil récupère d'abord les branches et pousse la branche fusionnée. Quand c'est la branche protégée
 d'un environnement, tapez le nom de l'environnement pour confirmer.

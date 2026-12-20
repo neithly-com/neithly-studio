@@ -11,6 +11,7 @@ import {
   useCompareBranches,
 } from "#src/api/generated/api";
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
+import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypeAllHint } from "#src/components/type-all-hint";
@@ -88,6 +89,7 @@ export function BranchMergeDialog({
   const id = useId();
   const queryClient = useQueryClient();
   const field = useRef<HTMLInputElement>(null);
+  const settledFocus = useRef<HTMLButtonElement>(null);
   const savedAuthor = usePreference((preferences) => preferences.author);
   const targets = branches.filter((name) => name !== source);
   const [chosen, setChosen] = useState<string>();
@@ -201,6 +203,15 @@ export function BranchMergeDialog({
                 compared.commits.total > 0 &&
                 t("merge.commits", { count: compared.commits.total, target })}
             </Dialog.Description>
+            {compared.state === "conflicts" && target !== undefined && (
+              <ResolveBranchConflicts
+                project={project}
+                source={source}
+                target={target}
+                focusAfter={settledFocus}
+                onSettled={() => void comparison.refetch()}
+              />
+            )}
             {compared.conflicts.length > 0 && (
               <ul aria-label={t("compare.conflicts")} className="flex list-disc flex-col pl-5">
                 {compared.conflicts.map((path) => (
@@ -269,7 +280,7 @@ export function BranchMergeDialog({
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("back")}
           </Dialog.Close>
-          <Button type="submit" disabled={!exact || !able || busy}>
+          <Button ref={settledFocus} type="submit" disabled={!exact || !able || busy}>
             <GitMerge aria-hidden /> {busy ? t("merge.merging") : t("merge.action")}
           </Button>
         </div>
