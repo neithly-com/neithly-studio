@@ -207,6 +207,33 @@ own, and nothing of a guest's language.
 - **An instance offline** cannot install a tool it lacks: a guest's build fails there with the
   download that failed. A copy of the tools in the volume is the way round, not the image.
 
+## Extensions are imported from GitHub (20 December 2026)
+
+An extension comes from a folder of a public GitHub repository, installed for the whole instance
+by whoever administers it; the console shows them in cards, as a marketplace will later.
+
+- **The installed extensions live in `EXTENSIONS_DIR`** (`/data/extensions` in the image, written
+  by the API, read by the executor), one folder per id, with a `.source.json`: the repository, the
+  folder, the ref and the commit it came from. `ExtensionStore` of `@repo/app-kinds/store` reads
+  them beside the shipped ones, and again when the folder changes: no restart.
+- **`GET /extensions/sources?repository=`** reads a repository at its latest tag (else its default
+  branch, or the `ref` asked) through the GitHub API and its `.tar.gz`, and says each folder that
+  holds an `extension.json`, with why one cannot be installed: it does not parse, its id is a kind
+  of the tool's own, or an extension of that id comes from another repository.
+- **`POST /extensions`** installs one: copied beside its place, then moved there whole, so that
+  a failed copy leaves the previous version. The same id from the same repository is an update:
+  the applications already made keep their code, only new ones and the tools follow. An archive
+  over 50 MB, or a folder that holds a symbolic link, is refused.
+- **`DELETE /extensions/:id`** removes one, refused while an application of a project uses it
+  (409 `in_use`) and for the shipped ones. `GET /extensions` lists them with those uses, read from
+  the folders of each project, and how many projects could not be read.
+- **Official** is an extension shipped with the tool or from a repository of `neithly-com`;
+  **community** is any other. A certified tier comes with the marketplace.
+- **The console** shows them in two places: Extensions at the bottom of the sidebar, every
+  extension of the instance; Extensions of a project, beside its settings, those its applications
+  use first. The detail of one is a side panel: what it brings, its tools, its source, the
+  applications concerned, its update and its removal.
+
 ## Consequences
 
 - A new kind is an entry in `APP_KINDS` and its tests, then the steps above for what it brings.

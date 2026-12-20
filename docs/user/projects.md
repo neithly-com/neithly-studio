@@ -27,6 +27,23 @@ The tool also finds the applications that you add to the repository yourself. It
 default branch and on the branch of Dev. When it does not recognise a folder, it says why in the
 project settings.
 
+## Extensions
+
+An extension teaches the tool a new kind of application, such as FastAPI in Python. It is
+installed once for the whole instance, and every project can use it.
+
+- **Extensions**, at the bottom of the sidebar, shows every extension of the instance as a card:
+  who stands behind it (official or community), what it brings, its version, and how many
+  applications use it. **Extensions** of a project, beside its settings, shows those its
+  applications use first.
+- **Import an extension** reads a public GitHub repository, such as
+  `neithly-com/nocode-platform-extensions`, at its latest version or the one you choose, and lists
+  the extensions it holds. Pick one and install it.
+- Open a card to see its detail: the tools it downloads on first need (Python, uv…), where it comes
+  from, the applications that use it. When its repository has a newer version, **Update** installs
+  it: the applications already made keep their code.
+- **Uninstall** is refused while an application uses it: remove the application first.
+
 ## With or without a remote
 
 Without a remote, the code lives only in the tool: [back up its volume](installation.md#back-up),
