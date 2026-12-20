@@ -11,7 +11,12 @@ import { highlightCode } from "@lezer/highlight";
 
 import { tokenHighlighter } from "#src/lib/code-tokens";
 import type { FileLanguage } from "#src/lib/files";
-import { dockerfileLanguage, envLanguage, sqlLanguage } from "#src/lib/stream-languages";
+import {
+  dockerfileLanguage,
+  envLanguage,
+  pythonLanguage,
+  sqlLanguage,
+} from "#src/lib/stream-languages";
 
 // Code in colour outside an editor: the diff of « Changements », a hover of the language server.
 // With the parsers of CodeMirror's languages: loaded with the editor, never with the lists.
@@ -33,6 +38,7 @@ const PARSERS = {
   env: envLanguage.parser,
   dockerfile: dockerfileLanguage.parser,
   sql: sqlLanguage.parser,
+  python: pythonLanguage.parser,
 };
 
 /**
@@ -68,5 +74,6 @@ export function languageOfFence(fence: string): FileLanguage {
   if (name === "dockerfile" || name === "docker") return "dockerfile";
   if (name === "env" || name === "dotenv") return "env";
   if (name === "sql" || name === "postgresql") return "sql";
+  if (name === "python" || name === "py") return "python";
   return "text";
 }

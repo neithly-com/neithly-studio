@@ -126,7 +126,9 @@ import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
 import {
+  GUEST_LANGUAGE_IDS,
   LANGUAGE_IDS,
+  PYTHON_STATUS_TEXT,
   RECONNECTS,
   STATUS_TEXT,
   type useLanguageServer,
@@ -352,7 +354,7 @@ export function FilePane({
     [],
   );
   const language = languageOf(path);
-  const languageId = LANGUAGE_IDS[language];
+  const languageId = LANGUAGE_IDS[language] ?? GUEST_LANGUAGE_IDS[language];
   const readOnly = readOnlyBranch ?? readOnlyReason(path);
   /**
    * Nothing is written in the code, the settings or the documentation now: read only, or a merge
@@ -2085,7 +2087,9 @@ function FileStatusBar({
       <span>{LANGUAGE_NAMES[language]}</span>
       {languageServer && (
         <span role="status" className="flex items-center gap-1 font-sans">
-          <span>{STATUS_TEXT[languageServer.status]}</span>
+          <span>
+            {(language === "python" ? PYTHON_STATUS_TEXT : STATUS_TEXT)[languageServer.status]}
+          </span>
           {RECONNECTS[languageServer.status] && (
             <Button
               variant="ghost"

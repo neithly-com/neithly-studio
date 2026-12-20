@@ -24,6 +24,17 @@ export const LANGUAGE_IDS: Partial<Record<FileLanguage, LanguageId>> = {
   jsx: "javascriptreact",
 };
 
+/**
+ * The languages a guest's language server reads (ADR 0032), each in the folder of its
+ * application: Python, which Pyright reads for FastAPI.
+ */
+export const GUEST_LANGUAGE_IDS: Partial<Record<FileLanguage, LanguageId>> = { python: "python" };
+
+/** The folder of `apps/` a file is in, which names the application of a guest's server. */
+export function appFolderOf(path: string) {
+  return /^apps\/([^/]+)\//.exec(path)?.[1];
+}
+
 /** What the status bar says of the language server, and whether « Reconnecter » is offered. */
 export const RECONNECTS: Record<LanguageServerStatus, boolean> = {
   connecting: false,
@@ -36,6 +47,12 @@ export const RECONNECTS: Record<LanguageServerStatus, boolean> = {
 export const STATUS_TEXT = wordsOf<LanguageServerStatus>(
   ["connecting", "ready", "not-installed", "busy", "unavailable", "closed"],
   (status) => i18n.t(`editor:languageServer.${status}`),
+);
+
+/** The same, for Pyright, the language server of the Python of a guest. */
+export const PYTHON_STATUS_TEXT = wordsOf<LanguageServerStatus>(
+  ["connecting", "ready", "not-installed", "busy", "unavailable", "closed"],
+  (status) => i18n.t(`editor:pythonServer.${status}`),
 );
 
 type Snapshot = { client: LanguageServerClient | null; status: LanguageServerStatus };
@@ -63,8 +80,8 @@ class Session {
     for (const listener of this.listeners) listener();
   }
 
-  connect(url: string) {
-    const client = new LanguageServerClient(url);
+  connect(url: string, root?: string) {
+    const client = new LanguageServerClient(url, undefined, root);
     this.stop = client.subscribe((status) => this.set({ client, status }));
     this.set({ client, status: client.status });
     return () => {
@@ -77,9 +94,15 @@ class Session {
 
 /**
  * The language server of a branch, from the first file of code the editor opens until it leaves
- * the branch: one TypeScript in the executor for every file of the branch.
+ * the branch: one TypeScript in the executor for every file of the branch. With `app`, the one
+ * of a guest's application, from the first of its files opened, until another application's.
  */
-export function useLanguageServer(projectId: string, branch: string, wanted: boolean) {
+export function useLanguageServer(
+  projectId: string,
+  branch: string,
+  wanted: boolean,
+  app?: string,
+) {
   const [started, setStarted] = useState(wanted);
   if (wanted && !started) setStarted(true);
   const [attempt, setAttempt] = useState(0);
@@ -88,8 +111,11 @@ export function useLanguageServer(projectId: string, branch: string, wanted: boo
 
   useEffect(() => {
     if (!started) return undefined;
-    return session.connect(languageServerUrl(projectId, branch));
-  }, [session, projectId, branch, started, attempt]);
+    return session.connect(
+      languageServerUrl(projectId, branch, app),
+      app === undefined ? undefined : `${ROOT}apps/${app}/`,
+    );
+  }, [session, projectId, branch, app, started, attempt]);
 
   return { client, status, reconnect: () => setAttempt((count) => count + 1) };
 }
