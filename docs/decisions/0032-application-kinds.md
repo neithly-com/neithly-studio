@@ -2,7 +2,7 @@
 
 Date: 19 December 2026. Status: accepted on 19 December 2026 (the owner validated the plan "Ouvrir
 le cœur à tout langage" as is). Changes ADR 0017 on one point: the type of an application is its
-family, and a kind, read from `@repo/app-kinds`, says what it can do. Steps 1 to 3 of 5 are built;
+family, and a kind, read from `@repo/extensions`, says what it can do. Steps 1 to 3 of 5 are built;
 the others come in their own pull requests.
 
 ## Context
@@ -29,7 +29,7 @@ What a platform needs of an application is already free of its language: the adm
 
 ### A kind is an entry of a registry
 
-`packages/app-kinds`, browser-safe and without dependency, describes each kind: its identifier, its
+`packages/extensions`, browser-safe and without dependency, describes each kind: its identifier, its
 name, its family (`api`, `web`, later `bot`, `mobile`…), its language, what it can do, and how its
 folder is recognised. NestJS and Vite are its first two entries.
 
@@ -97,7 +97,7 @@ models, the shared libraries, the engine, the reading of the code by the editor 
 
 ## Step 3: the executor runs what the kind says (19 December 2026)
 
-- **A kind says how Dev runs it** (`run` in `@repo/app-kinds`): the file its build leaves, the
+- **A kind says how Dev runs it** (`run` in `@repo/extensions`): the file its build leaves, the
   command that starts it, and the one that migrates the project with the file it needs. `node` is
   the executor's own Node. NestJS: `dist/main.js`, `node dist/main.js`, `node dist/migrate.js`.
 - **The executor reads the kind of each application of Dev from its folder** (`runOf`), with the
@@ -175,8 +175,8 @@ repository and its folder; a marketplace may come long after).
 - **An extension is a folder** with an `extension.json`: its `id`, `name`, `version` and `type`.
   The first type is `app-kind`: its family, its language, its capabilities and how it runs
   (`run`), as a built-in kind says them. Its `model/` folder, if any, is what "New application"
-  writes. `@repo/app-kinds/extension` validates it (`extensionSchema`) and `ExtensionStore` of
-  `@repo/app-kinds/store` adds its kind to the built-in ones; an extension that does not parse,
+  writes. `@repo/extensions/extension` validates it (`extensionSchema`) and `ExtensionStore` of
+  `@repo/extensions/store` adds its kind to the built-in ones; an extension that does not parse,
   or takes a known id, is left out and logged, and the tool starts without it.
 - **Built in: NestJS and Vite**, the tool's own. FastAPI is the first extension; the tool ships
   none since ADR 0036 ("The tool ships no extension"): it is imported from
@@ -215,7 +215,7 @@ by whoever administers it; the console shows them in cards, as a marketplace wil
 
 - **The installed extensions live in `EXTENSIONS_DIR`** (`/data/extensions` in the image, written
   by the API, read by the executor), one folder per id, with a `.source.json`: the repository, the
-  folder, the ref and the commit it came from. `ExtensionStore` of `@repo/app-kinds/store` reads
+  folder, the ref and the commit it came from. `ExtensionStore` of `@repo/extensions/store` reads
   them, and again when the folder changes: no restart.
 - **`GET /extensions/sources?repository=`** reads a repository at its latest tag (else its default
   branch, or the `ref` asked) through the GitHub API and its `.tar.gz`, and says each folder that

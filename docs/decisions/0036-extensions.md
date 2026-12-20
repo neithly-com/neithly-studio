@@ -18,6 +18,9 @@ that runs no Python should not carry Python.
 - **One format, one place, one future marketplace for every type of extension.** An extension is a
   folder with an `extension.json` (`id`, `name`, `version`, `type`). The first type is `app-kind`;
   other types come in the same format.
+- **The code is the package `@repo/extensions`** (`packages/extensions`): the format, the store
+  and, as the first type, the kinds of application. It was `@repo/app-kinds` until it held more
+  than kinds.
 - **`module` is the next type planned** (#659, an idea, not built): a business block, such as
   "Stripe billing", that adds by itself functions, workflows, events, tables and nodes of the
   visual editor to a project, with its settings.
@@ -43,7 +46,7 @@ that runs no Python should not carry Python.
 
 ## The tool ships no extension (20 December 2026)
 
-FastAPI was kept in `packages/app-kinds/extensions` until the import was built. Once it was, that
+FastAPI was kept in `packages/extensions/extensions` until the import was built. Once it was, that
 folder made two kinds of extension: one shipped, that could be neither updated nor removed, copied
 beside the bundles of the API and the executor, with its own refusal (`shipped`) and its own
 source; and the imported ones. Two paths for one format.
@@ -55,11 +58,27 @@ source; and the imported ones. Two paths for one format.
   its type (`app-kinds/fastapi/`, later `app-kinds/django/`, `modules/…`), released by tags. Their models' own tests (pytest for
   FastAPI) run in its CI, not in the tool's.
 - **The tests of the tool** read a small extension as an import leaves it,
-  `@repo/app-kinds/fixtures` (`FIXTURE_EXTENSIONS`), never the folder of the machine they run on.
+  `@repo/extensions/fixtures` (`FIXTURE_EXTENSIONS`), never the folder of the machine they run on.
 - **An id of a built-in kind** (`nestjs`, `vite`) is refused at import as `built_in`, read from
   `APP_KINDS`, never from a list of its own.
 - **Dev does not guess a kind**: an application whose kind is not installed is not started, and
   the deploy says so, where it used to be run as a NestJS API.
+
+## The tools of an extension gone are removed (20 December 2026)
+
+A tool downloaded for an extension stayed in `TOOLCHAINS_DIR` after it was uninstalled, for good.
+
+- **The executor removes the tools no installed extension names**, by name: `POST /v1/toolchains/prune`
+  (the one route of the executor that is no project's, behind the same secret, running nothing the
+  API chooses). The API asks after each install and each removal, best effort: a refusal fails
+  neither, and the executor does it again as it starts, for what was removed while it was down.
+- **A tool is kept by its name, whatever its version.** The virtual environment of an application
+  already built points at the interpreter it was made with: removing the old one when an update
+  moves to a newer would break the Dev of those applications until their next deploy. The old
+  versions of a tool still named stay, a small cost; the day it is not, the build can say which
+  versions it uses.
+- **Only what an install leaves is removed**: a finished tool, the leftovers of an interrupted
+  one. A folder with anything else in it stays, and nothing of a tool being installed is touched.
 
 ### Rejected
 

@@ -5,21 +5,38 @@
     "title": "Affichage",
     "language": "Langue",
     "theme": "Thème",
-    "themes": { "dark": "Sombre", "light": "Clair", "system": "Système" },
+    "themes": {
+      "dark": "Sombre",
+      "light": "Clair",
+      "system": "Système"
+    },
     "density": "Densité des tableaux",
-    "densities": { "compact": "Compacte", "comfort": "Confortable" },
+    "densities": {
+      "compact": "Compacte",
+      "comfort": "Confortable"
+    },
     "textSize": "Taille du texte",
-    "textSizes": { "small": "Petite", "medium": "Moyenne", "large": "Grande" }
+    "textSizes": {
+      "small": "Petite",
+      "medium": "Moyenne",
+      "large": "Grande"
+    }
   },
   "dates": {
     "title": "Dates",
     "format": "Format",
     "formatLabel": "Format des dates",
-    "formats": { "relative": "Relatives", "absolute": "Absolues" },
+    "formats": {
+      "relative": "Relatives",
+      "absolute": "Absolues"
+    },
     "example": "Exemple : {{date}}",
     "timeZone": "Fuseau",
     "timeZoneLabel": "Fuseau des dates",
-    "timeZones": { "local": "Local", "utc": "UTC" },
+    "timeZones": {
+      "local": "Local",
+      "utc": "UTC"
+    },
     "exactOnHover": "Au survol, une date montre toujours sa valeur exacte, locale et UTC.",
     "exactWithAbsolute": "Le format « Absolues » montre chaque date exacte, dans ce fuseau."
   },
@@ -39,7 +56,11 @@
     "title": "Éditeur",
     "secondaryFiles": "Fichiers secondaires",
     "secondaryFilesHint": "Dans l'explorateur : la configuration des outils où qu'elle soit, les dossiers tooling, docker, scripts et .github, les paquets qui font tourner le moteur, le fichier de verrouillage, les migrations et les fichiers .d.ts. Masqués, le fichier ouvert et ceux qui ont un brouillon restent visibles.",
-    "secondaryFilesChoices": { "normal": "Normaux", "dimmed": "Grisés", "hidden": "Masqués" }
+    "secondaryFilesChoices": {
+      "normal": "Normaux",
+      "dimmed": "Grisés",
+      "hidden": "Masqués"
+    }
   },
   "commits": {
     "title": "Commits",
@@ -53,5 +74,32 @@
     "shortcutsHint": "j, k, c, g puis r… Ctrl et ⌘ marchent toujours. À désactiver si une aide technique utilise ces touches.",
     "on": "Activés",
     "off": "Désactivés"
+  },
+  "version": {
+    "title": "Version de l'outil",
+    "loading": "Lecture de la version…",
+    "loadError": "La version de l'outil n'a pas pu être lue.",
+    "running": "Version en cours",
+    "follows": "Elle suit la branche {{channel}}.",
+    "source": "Construit depuis ses sources : il ne connaît pas sa version. Mettez-le à jour depuis ses sources.",
+    "unknown": "inconnue",
+    "newer": "Version plus récente",
+    "notes": "Ce qui change",
+    "commits_one": "{{count, number}} changement depuis cette version",
+    "commits_other": "{{count, number}} changements depuis cette version",
+    "commits_many": "{{count, number}} changements depuis cette version",
+    "moreCommits_one": "Et {{count, number}} de plus.",
+    "moreCommits_other": "Et {{count, number}} de plus.",
+    "moreCommits_many": "Et {{count, number}} de plus.",
+    "howTo": "Pour mettre à jour",
+    "thenRun": "Lancez ensuite le même <code>docker run</code> qu'au début, comme le dit le <guide>guide d'installation</guide>.",
+    "checks": {
+      "off": "La vérification est désactivée sur cette instance.",
+      "source": "Non vérifié : cet outil ne connaît pas sa version.",
+      "unreachable": "GitHub est injoignable : on ne sait rien. Dernier essai <when/>.",
+      "current": "C'est la dernière version. Vérifié <when/>.",
+      "available": "Sortie <when/>.",
+      "availableUndated": "Une version plus récente est sortie."
+    }
   }
 }

@@ -14,6 +14,7 @@ import { ExtensionStoreModule } from "#src/extensions/extension-store.module";
 import { ExtensionsModule } from "#src/extensions/extensions.module";
 import { HealthModule } from "#src/health/health.module";
 import { ProjectsModule } from "#src/projects/projects.module";
+import { ToolModule } from "#src/tool/tool.module";
 import { ValkeyModule } from "#src/valkey";
 import { WorkflowsModule } from "#src/workflows/workflows.module";
 
@@ -32,6 +33,7 @@ import { WorkflowsModule } from "#src/workflows/workflows.module";
     ExtensionStoreModule,
     ExtensionsModule,
     ProjectsModule,
+    ToolModule,
   ],
   providers: [
     { provide: APP_PIPE, useValue: new StandardSchemaValidationPipe() },

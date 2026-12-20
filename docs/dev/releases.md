@@ -35,13 +35,10 @@ docker build -t nocode .
 docker run --rm -p 127.0.0.1:8080:80 -v nocode-try:/data nocode
 ```
 
-To publish it, with a GitHub token that has `write:packages`:
-
-```bash
-docker build -t ghcr.io/nachttheferret/nocode-platform .
-docker login ghcr.io -u <login>
-docker push ghcr.io/nachttheferret/nocode-platform
-```
+`.github/workflows/image.yml` publishes it at `ghcr.io/neithly-com/nocode-platform` (ADR 0040): each
+release at its tag and at `latest` (called by `release.yml`), each push to `staging` and `dev` at
+the name of the branch. The build gets `TOOL_VERSION`, `TOOL_COMMIT` and `TOOL_CHANNEL`, which the API
+compares with GitHub to tell a newer version. An image built by hand has none.
 
 The first time, make the package public in its settings at GitHub.
 

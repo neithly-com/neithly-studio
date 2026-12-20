@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RotateCcw } from "lucide-react";
-import { cloneElement, isValidElement, type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { Section, Setting } from "#src/components/settings-rows";
+import { VersionSection } from "#src/components/tool-version/version-section";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
@@ -211,6 +212,8 @@ function SettingsPage() {
           </Setting>
         </Section>
 
+        <VersionSection />
+
         <Section title={t("keyboard.title")}>
           <Setting label={t("keyboard.shortcuts")} hint={t("keyboard.shortcutsHint")}>
             <Segmented
@@ -226,53 +229,5 @@ function SettingsPage() {
         </Section>
       </PageBody>
     </>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={title} className="rounded-xl border bg-card">
-      <h2 id={title} className="border-b px-4 py-2.5 text-sm font-semibold">
-        {title}
-      </h2>
-      <div className="divide-y">{children}</div>
-    </section>
-  );
-}
-
-/**
- * A setting: its name and what it does, its control beside them when the row has room, under them
- * otherwise, as wide as the row on a phone. The choices of a control never wrap. The hint describes
- * the control (`aria-describedby`): a screen reader on it hears what it is for.
- */
-function Setting({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: ReactNode;
-  /** The one control of the setting, which takes `aria-describedby`. */
-  children: ReactNode;
-}) {
-  const hintId = useId();
-  const control =
-    hint && isValidElement<{ "aria-describedby"?: string }>(children)
-      ? cloneElement(children, { "aria-describedby": hintId })
-      : children;
-  return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-      <div className="min-w-0 grow basis-48">
-        <div className="text-sm font-medium">{label}</div>
-        {hint && (
-          <p id={hintId} className="text-xs text-muted-foreground">
-            {hint}
-          </p>
-        )}
-      </div>
-      <div className="max-w-full shrink-0 max-sm:w-full max-sm:[&>[role=group]]:flex max-sm:[&>[role=group]>button]:flex-1">
-        {control}
-      </div>
-    </div>
   );
 }

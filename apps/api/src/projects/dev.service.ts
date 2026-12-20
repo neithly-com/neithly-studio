@@ -1,7 +1,6 @@
 import { randomBytes, randomUUIDv7 } from "node:crypto";
 
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { ExtensionStore } from "@repo/app-kinds/store";
 import {
   applicationsTable,
   type Db,
@@ -10,6 +9,7 @@ import {
   projectsTable,
   repositoriesTable,
 } from "@repo/db";
+import { ExtensionStore } from "@repo/extensions/store";
 import { type DevState, servesAdmin } from "@repo/schemas";
 import { and, asc, eq, isNull, TransactionRollbackError } from "drizzle-orm";
 

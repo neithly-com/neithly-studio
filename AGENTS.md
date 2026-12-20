@@ -23,7 +23,7 @@ A project is what users build in the console, with its environments and runs
   per project, read and committed through a closed list of routes that only the API calls, with
   `EXECUTOR_SECRET`; in the image, each project's commands run as a system user of its own.
   It also runs Dev, and the language servers of the editor (the project's own `tsc --lsp`, and
-  a guest's from its kind, over a WebSocket the API relays), and installs the tools a guest's kind needs (`TOOLCHAINS_DIR`).
+  a guest's from its kind, over a WebSocket the API relays), installs the tools a guest's kind needs (`TOOLCHAINS_DIR`), and removes those no extension names.
 - `apps/supervisor` the process of the tool's single image (ADR 0021, root `Dockerfile`): it
   makes the secrets in `/data`, starts Postgres, Valkey, the executor, the API and Caddy, and
   restarts any that stops. No dependency: Node runs its `src` as is.
@@ -40,7 +40,8 @@ A project is what users build in the console, with its environments and runs
   and what is wrong. The executor indexes a branch with it; the console reads again the file it
   opens. Browser-safe, parsed with Lezer.
 - `packages/words` how a package says a sentence by its key, in the language the console shows.
-- `packages/app-kinds` the kinds of application (ADR 0032): how a folder of `apps/` is
+- `packages/extensions` the extensions of the tool (ADR 0036): the format of an `extension.json`,
+  the store of those imported, and the kinds of application (ADR 0032): how a folder of `apps/` is
   recognised, its family, and what it can do. Ask it (`servesAdmin`), never `type === "api"`.
 - `packages/generator` turns a definition into a whole monorepo, from its own `base/`
   (usage in its README). The platform holds no app of a user: what the generator writes is

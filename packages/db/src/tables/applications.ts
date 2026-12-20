@@ -1,4 +1,4 @@
-import { APPLICATION_FAMILIES } from "@repo/app-kinds";
+import { APPLICATION_FAMILIES } from "@repo/extensions";
 import { sql } from "drizzle-orm";
 import { boolean, snakeCase, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 

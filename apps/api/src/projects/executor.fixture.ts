@@ -109,6 +109,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
     this.merges.length = 0;
     this.migrationCheck = { state: "passed" };
     this.replayed.length = 0;
+    this.prunes = 0;
   }
 
   private record(action: string, projectId: string, token?: string) {
@@ -1185,6 +1186,17 @@ export class FakeExecutor implements Public<ExecutorClient> {
         output: `${id} écoute sur le port ${port}\n`,
       })),
     };
+  }
+
+  /** The tools the executor was asked to remove, once for each ask. */
+  prunes = 0;
+
+  async pruneToolchains() {
+    if (this.down) {
+      throw new ExecutorError(503, "executor_unavailable", "The executor does not answer");
+    }
+    this.prunes += 1;
+    return { removed: [] as string[] };
   }
 
   async deleteDev(projectId: string) {

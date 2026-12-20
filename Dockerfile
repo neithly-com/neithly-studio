@@ -1,5 +1,6 @@
 # The tool in one image (ADR 0021): Caddy, the API, the executor, Postgres and Valkey, which a
-# small supervisor starts. From the root of the repository:
+# small supervisor starts. Published at ghcr.io/neithly-com/nocode-platform (ADR 0040); from the
+# root of the repository:
 #   docker build -t nocode .
 #   docker run -d --name nocode --restart unless-stopped -p 80:80 -p 443:443 -v nocode-data:/data nocode
 # The versions are those of the stack: Node, Valkey and Caddy come from their official images.
@@ -75,6 +76,17 @@ COPY apps/web/Caddyfile /etc/caddy/Caddyfile
 # Node runs the supervisor as it is: it has no dependency.
 COPY apps/supervisor/package.json /app/supervisor/
 COPY apps/supervisor/src /app/supervisor/src
+
+# What the image is, which the API compares with GitHub to tell a newer version (ADR 0040). The
+# published images get them from .github/workflows/image.yml; one built by hand has none, and the
+# console tells it to update from its source. Last, so a new version rebuilds no layer above.
+ARG TOOL_VERSION=""
+ARG TOOL_COMMIT=""
+ARG TOOL_CHANNEL=""
+ENV TOOL_VERSION=$TOOL_VERSION TOOL_COMMIT=$TOOL_COMMIT TOOL_CHANNEL=$TOOL_CHANNEL
+LABEL org.opencontainers.image.source="https://github.com/neithly-com/nocode-platform" \
+      org.opencontainers.image.version=$TOOL_VERSION \
+      org.opencontainers.image.revision=$TOOL_COMMIT
 
 ENV NODE_ENV=production
 # All the data: the database, Valkey, the repositories of the projects, the certificates and the

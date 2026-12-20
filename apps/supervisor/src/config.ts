@@ -251,6 +251,15 @@ export function services({ secrets, env, users }: Context): Service[] {
         // under those ALLOWED_HOSTS adds (a VPN name, when the site is plain http on port 80).
         ALLOWED_HOSTS: [site, env.ALLOWED_HOSTS].filter(Boolean).join(","),
         ...optional(env, "LOG_LEVEL", "ENVIRONMENT_ADDRESSES", "TZ"),
+        // What the image is, and whether and where it looks for a newer one (ADR 0040).
+        ...optional(
+          env,
+          "TOOL_VERSION",
+          "TOOL_COMMIT",
+          "TOOL_CHANNEL",
+          "UPDATE_CHECK",
+          "UPDATE_CHANNEL",
+        ),
       },
       user: users.nocode,
     },

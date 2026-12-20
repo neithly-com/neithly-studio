@@ -36,6 +36,19 @@ beforeAll(async () => {
         language: "python",
         capabilities: ["admin"],
         run: { built: ".venv/pyvenv.cfg", start: ["python", "-m", "app"] },
+        toolchain: [
+          {
+            name: "pybase",
+            version: "1.0.0",
+            downloads: {
+              [`${process.platform}-${process.arch}`]: {
+                url: "https://example.invalid/pybase.tar.gz",
+                sha256: "0".repeat(64),
+                bin: "bin",
+              },
+            },
+          },
+        ],
         languageServer: { command: ["node", "-e", SAYS], languageId: "python", extensions: ["py"] },
       },
     }),
@@ -52,6 +65,10 @@ beforeAll(async () => {
       installedAt: "2026-12-20T00:00:00.000Z",
     }),
   );
+  // The tool is there already, as a past install left it: nothing is downloaded.
+  const tool = join(root, "toolchains", "pybase", `1.0.0-${process.platform}-${process.arch}`);
+  await mkdir(join(tool, "bin"), { recursive: true });
+  await writeFile(join(tool, ".installed"), "pybase 1.0.0\n");
   service = new WorkspacesService(
     appEnv({
       WORKSPACES_DIR: join(root, "workspaces"),
@@ -83,7 +100,9 @@ afterAll(async () => {
 });
 
 describe("the language server of a guest", () => {
-  it("starts in the folder of its application, its virtual environment first on the PATH", async () => {
+  // Pyright asks the first python of the PATH for its packages: the tool's own has none of the
+  // application's, so the virtual environment comes before the tools (bug 672).
+  it("starts in the folder of its application, its virtual environment first on the PATH, before its tools", async () => {
     const { server, folder } = await service.startLanguageServer(id, "main", "py");
     let output = "";
     server.stdout!.on("data", (chunk: Buffer) => (output += chunk.toString()));
@@ -93,6 +112,7 @@ describe("the language server of a guest", () => {
     const app = join(folder, "apps", "py");
     expect(said.cwd).toBe(app);
     expect(said.path.split(delimiter)[0]).toBe(join(app, ".venv", "bin"));
+    expect(said.path.split(delimiter)[1]).toContain(join("toolchains", "pybase"));
     expect(said.venv).toBe(join(app, ".venv"));
   });
 

@@ -1,5 +1,5 @@
 {
-  "name": "@repo/app-kinds",
+  "name": "@repo/extensions",
   "private": true,
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
   "type": "module",

@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { delimiter, join, sep } from "node:path";
 
-import { type AppKind, kindOfManifest, type Tool } from "@repo/app-kinds";
+import { type AppKind, kindOfManifest, type Tool } from "@repo/extensions";
 
 import { runCommand } from "#src/command";
 
@@ -66,6 +66,49 @@ export class Toolchains {
       this.installing.set(folder, pending);
     }
     return pending;
+  }
+
+  /**
+   * Removes the tools that no extension names any more, once uninstalled or updated without them:
+   * `kept` are the tools of the extensions installed. A tool is kept by its name, whatever its
+   * version: the virtual environments of the applications already built point at the interpreter
+   * they were made with, and keep running until their next deploy. Only what an install leaves is
+   * removed (a finished tool, an interrupted one's leftovers); a folder with anything else in it
+   * stays. Returns the names of the tools removed.
+   */
+  async prune(kept: readonly Tool[]) {
+    const names = new Set(kept.map((tool) => tool.name));
+    let entries;
+    try {
+      entries = await readdir(this.dir, { withFileTypes: true });
+    } catch {
+      return [];
+    }
+    const removed: string[] = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith(".") || names.has(entry.name)) continue;
+      const tool = join(this.dir, entry.name);
+      // Being installed right now, by a job that needed it before its extension went.
+      if ([...this.installing.keys()].some((folder) => folder.startsWith(tool + sep))) continue;
+      for (const version of await readdir(tool, { withFileTypes: true })) {
+        const folder = join(tool, version.name);
+        if (
+          version.isDirectory() &&
+          (version.name.startsWith(".") || existsSync(join(folder, DONE)))
+        ) {
+          await rm(folder, { recursive: true, force: true });
+        }
+      }
+      // Fails when something else is in it: left as it is.
+      if (
+        await rmdir(tool).then(
+          () => true,
+          () => false,
+        )
+      )
+        removed.push(entry.name);
+    }
+    return removed.sort();
   }
 
   private async install(tool: Tool, folder: string, say?: (line: string) => void) {

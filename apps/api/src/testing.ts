@@ -4,7 +4,7 @@ import { type AddressInfo, createServer } from "node:net";
 import type { INestApplication, Type } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test, type TestingModuleBuilder } from "@nestjs/testing";
-import { FIXTURE_EXTENSIONS } from "@repo/app-kinds/fixtures";
+import { FIXTURE_EXTENSIONS } from "@repo/extensions/fixtures";
 import request from "supertest";
 import { expect } from "vitest";
 

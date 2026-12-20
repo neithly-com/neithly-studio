@@ -47,6 +47,7 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   uv…), d'où elle vient, les applications qui s'en servent. Quand son dépôt a une version plus
   récente, **Mettre à jour** l'installe : les applications déjà faites gardent leur code.
 - **Désinstaller** est refusé tant qu'une application s'en sert : retirez d'abord l'application.
+  Les outils qu'elle a téléchargés partent avec elle, sauf si une autre extension s'en sert.
 - Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la
   démarre pas : son déploiement le dit. Importez de nouveau l'extension pour la faire tourner.
 

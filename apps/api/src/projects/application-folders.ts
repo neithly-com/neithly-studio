@@ -1,4 +1,4 @@
-import { type AppKind, kindOfManifest } from "@repo/app-kinds";
+import { type AppKind, kindOfManifest } from "@repo/extensions";
 import {
   type ApplicationType,
   SLUG_MAX,
@@ -8,7 +8,7 @@ import {
 
 /**
  * What a folder of `apps/` is to the platform: an application of a type, and the kind of
- * `@repo/app-kinds` it is of, or why it is not one.
+ * `@repo/extensions` it is of, or why it is not one.
  */
 export type FolderRead =
   | { folder: string; type: ApplicationType; kind: string }
