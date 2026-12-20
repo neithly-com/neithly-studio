@@ -699,6 +699,20 @@
     "expression": "Expression",
     "hint": "Written over the columns: first_name || ' ' || last_name. Text, numbers, + - * / %, || and lower, upper, concat, coalesce, length, abs, round.",
     "addThis": "Add",
-    "remove": "Remove the computed column {{name}}"
+    "remove": "Remove the computed column {{name}}",
+    "kind": "Kind",
+    "kinds": {
+      "concat": "Join text",
+      "calc": "Calculate",
+      "advanced": "Advanced (an expression)"
+    },
+    "column": "A column",
+    "text": "A text",
+    "number": "A number",
+    "operator": "Operator {{place}}",
+    "pieceKind": "Piece {{place}}",
+    "pieceValue": "Value of piece {{place}}",
+    "addPiece": "Add a piece",
+    "removePiece": "Remove piece {{place}}"
   }
 }

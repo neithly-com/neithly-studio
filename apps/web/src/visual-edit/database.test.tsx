@@ -1039,6 +1039,7 @@ return orderRow;`);
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
     await drawer.getByRole("button", { name: "Ajouter une colonne calculée" }).click();
     await drawer.getByRole("textbox", { name: "Nom de la colonne" }).fill("double");
+    await drawer.getByRole("combobox", { name: "Type" }).selectOptions("Avancé (une expression)");
     await drawer.getByRole("textbox", { name: "Expression" }).fill("total_cents * 2");
     await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect
@@ -1048,6 +1049,34 @@ return orderRow;`);
     // Said back, with a trash.
     await drawer.getByRole("button", { name: "Retirer la colonne calculée double" }).click(SOON);
     await expect.poll(() => formats.at(-1), SOON).not.toContain("double:");
+  });
+
+  it("builds a computed column from pieces, without typing an expression (#519)", async () => {
+    const types = { id: "uuid", status: "text", total_cents: "integer" };
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: Object.entries(types).map(([name, type]) => ({ name, type, at: AT })),
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    await drawer.getByRole("button", { name: "Ajouter une colonne calculée" }).click();
+    await drawer.getByRole("textbox", { name: "Nom de la colonne" }).fill("label");
+    // Joined text, the default kind: a column, then a text.
+    await drawer.getByRole("combobox", { name: "Valeur de l'élément 1" }).selectOptions("status");
+    await drawer.getByRole("combobox", { name: "Élément 2" }).selectOptions("Un texte");
+    await drawer.getByRole("textbox", { name: "Valeur de l'élément 2" }).fill("!");
+    await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("label: sql<string>`${ordersTable.status} || '!'`");
   });
 
   it("gives back the fields of a write checked in its drawer, in its returning (« Champs rendus »)", async () => {

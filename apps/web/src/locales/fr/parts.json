@@ -706,6 +706,20 @@
     "expression": "Expression",
     "hint": "Écrite sur les colonnes : prenom || ' ' || nom. Texte, nombres, + - * / %, || et lower, upper, concat, coalesce, length, abs, round.",
     "addThis": "Ajouter",
-    "remove": "Retirer la colonne calculée {{name}}"
+    "remove": "Retirer la colonne calculée {{name}}",
+    "kind": "Type",
+    "kinds": {
+      "concat": "Concaténer",
+      "calc": "Calcul",
+      "advanced": "Avancé (une expression)"
+    },
+    "column": "Une colonne",
+    "text": "Un texte",
+    "number": "Un nombre",
+    "operator": "Opérateur {{place}}",
+    "pieceKind": "Élément {{place}}",
+    "pieceValue": "Valeur de l'élément {{place}}",
+    "addPiece": "Ajouter un élément",
+    "removePiece": "Retirer l'élément {{place}}"
   }
 }
