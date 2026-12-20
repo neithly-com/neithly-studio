@@ -19,6 +19,7 @@
   },
   "launch": {
     "panel": "Launch and inspect",
+    "width": "Width of the panel",
     "title": "Launch",
     "input": "Input (JSON)",
     "inputHint": "The input schema of the workflow checks it when the run starts.",

@@ -2,6 +2,7 @@ import "./styles.css";
 import type { AdminApp } from "@repo/schemas";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { getListProjectsQueryKey, getReadEnvironmentPlanQueryKey } from "#src/api/generated/api";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
@@ -355,6 +356,27 @@ describe("the test mode of the editor", () => {
     await expect
       .poll(() => asked.some((call) => call.path === "events" && call.method === "GET"))
       .toBe(true);
+  });
+
+  it("widens the panel to launch and inspect by its edge, and keeps that width (#476)", async () => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    const panel = screen.getByRole("complementary", { name: "Lancer et inspecter" });
+    await expect.element(panel).toBeVisible();
+    const width = () => panel.element().parentElement!.getBoundingClientRect().width;
+    const own = width();
+
+    screen.getByRole("separator", { name: "Largeur du panneau" }).element().focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.poll(() => Math.abs(width() - own - 16)).toBeLessThanOrEqual(1);
+    await screen.unmount();
+
+    const next = await renderApp(page, { keepPreferences: true });
+    const again = next.getByRole("complementary", { name: "Lancer et inspecter" });
+    await expect.element(again).toBeVisible();
+    expect(
+      Math.abs(again.element().parentElement!.getBoundingClientRect().width - own - 16),
+    ).toBeLessThanOrEqual(1);
   });
 
   it("sends to the dashboard of Local to link it, until this browser has its key", async () => {

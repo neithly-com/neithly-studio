@@ -35,6 +35,7 @@ import { TestDock } from "#src/components/test-mode/test-dock";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
 import { Time } from "#src/components/time";
 import { Button, buttonVariants } from "#src/components/ui/button";
+import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { PageTabs } from "#src/components/ui/page-tabs";
 import { exampleOfFields, matching } from "#src/lib/json-schema";
 import { overviewLink, placeOf, runLink } from "#src/lib/links";
@@ -218,6 +219,7 @@ function Tested({
   const { projectId, environmentId } = tested;
   const plan = useReadEnvironmentPlan(projectId, environmentId, { query: { staleTime: 30_000 } });
   // A launch: read at the pace of a run for a while, the timer started again by each launch.
+  const panel = useDrawerWidth("test");
   const [launches, setLaunches] = useState(0);
   const [eager, setEager] = useState(false);
   useEffect(() => {
@@ -355,7 +357,14 @@ function Tested({
   // Whether Local answers is said by the state of the project, in the header of the editor; whether
   // Dev does, by the sidebar.
   return (
-    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] grid-rows-[minmax(0,1fr)_minmax(10rem,16rem)]">
+    <div
+      className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] grid-rows-[minmax(0,1fr)_minmax(10rem,16rem)]"
+      style={
+        panel.width === undefined
+          ? undefined
+          : { gridTemplateColumns: `minmax(0,1fr) ${panel.width}px` }
+      }
+    >
       <section
         aria-label={t("runs.of", { environment: tested.name })}
         className="flex min-h-0 flex-col"
@@ -424,62 +433,63 @@ function Tested({
         </div>
       </section>
 
-      <aside
-        aria-label={t("launch.panel")}
-        className="row-span-2 min-h-0 overflow-auto border-l p-4"
-      >
-        <PageTabs
-          label={t("launch.panel")}
-          value={drawer}
-          onChange={setDrawer}
-          tabs={[
-            {
-              value: "launch",
-              label: t("launch.title"),
-              content: (
-                <LaunchTab
-                  key={enabledAgain}
-                  tested={tested}
-                  workflows={workflows}
-                  chosen={chosenWorkflow}
-                  onChoose={(slug) => setChoice({ slug, file: source.file })}
-                  kept={kept}
-                  eventFields={source.eventFields}
-                  lastPayloadOf={lastPayloadOf}
-                  onLaunched={showNewest}
-                  onEnabled={() => {
-                    setEnabledAgain((times) => times + 1);
-                    void states.refetch();
-                  }}
-                  pending={drafts.data?.drafts.length ?? 0}
-                />
-              ),
-            },
-            {
-              value: "step",
-              label: chosenStep ? t("step.named", { step: chosenStep }) : t("common:words.step"),
-              content:
-                runId && chosenStep ? (
-                  <TestStep
+      {/* The width the viewer gave it is kept in this browser, as the drawers' are (#476). */}
+      <div className="relative row-span-2 min-h-0 border-l">
+        <DrawerEdge label={t("launch.width")} size={panel} />
+        <aside aria-label={t("launch.panel")} className="h-full min-h-0 overflow-auto p-4">
+          <PageTabs
+            label={t("launch.panel")}
+            value={drawer}
+            onChange={setDrawer}
+            tabs={[
+              {
+                value: "launch",
+                label: t("launch.title"),
+                content: (
+                  <LaunchTab
+                    key={enabledAgain}
                     tested={tested}
-                    runId={runId}
-                    stepKey={chosenStep}
-                    appOf={appOf}
-                    eventFields={source.eventFields}
+                    workflows={workflows}
+                    chosen={chosenWorkflow}
+                    onChoose={(slug) => setChoice({ slug, file: source.file })}
                     kept={kept}
-                    onEmitted={() => {
-                      // The run answered stays shown: the same event may start another, newer.
-                      setChosenRun(runId);
-                      readEagerly();
+                    eventFields={source.eventFields}
+                    lastPayloadOf={lastPayloadOf}
+                    onLaunched={showNewest}
+                    onEnabled={() => {
+                      setEnabledAgain((times) => times + 1);
+                      void states.refetch();
                     }}
+                    pending={drafts.data?.drafts.length ?? 0}
                   />
-                ) : (
-                  <p className={PLACEHOLDER}>{t("step.choose")}</p>
                 ),
-            },
-          ]}
-        />
-      </aside>
+              },
+              {
+                value: "step",
+                label: chosenStep ? t("step.named", { step: chosenStep }) : t("common:words.step"),
+                content:
+                  runId && chosenStep ? (
+                    <TestStep
+                      tested={tested}
+                      runId={runId}
+                      stepKey={chosenStep}
+                      appOf={appOf}
+                      eventFields={source.eventFields}
+                      kept={kept}
+                      onEmitted={() => {
+                        // The run answered stays shown: the same event may start another, newer.
+                        setChosenRun(runId);
+                        readEagerly();
+                      }}
+                    />
+                  ) : (
+                    <p className={PLACEHOLDER}>{t("step.choose")}</p>
+                  ),
+              },
+            ]}
+          />
+        </aside>
+      </div>
 
       <TestDock
         tested={tested}

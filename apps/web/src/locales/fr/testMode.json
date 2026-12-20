@@ -19,6 +19,7 @@
   },
   "launch": {
     "panel": "Lancer et inspecter",
+    "width": "Largeur du panneau",
     "title": "Lancer",
     "input": "Entrée (JSON)",
     "inputHint": "Le schéma d'entrée du workflow la vérifie au lancement.",
