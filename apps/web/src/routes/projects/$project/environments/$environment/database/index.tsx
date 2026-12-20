@@ -17,7 +17,7 @@ import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar-place";
 import { PageTabs } from "#src/components/ui/page-tabs";
-import { lastUpOf, staleHealth, unverified } from "#src/lib/environment";
+import { connectedDeployments, lastUpOf, staleHealth, unverified } from "#src/lib/environment";
 import { formatMs } from "#src/lib/format";
 import { applicationLink, type EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
@@ -151,7 +151,9 @@ function EngineTab({
   const apis = project.applications.filter(
     (application) =>
       servesAdmin(application) &&
-      environment.deployments.some((deployment) => deployment.applicationId === application.id),
+      connectedDeployments(environment).some(
+        (deployment) => deployment.applicationId === application.id,
+      ),
   );
   // The clock of the database beside this browser's, which stamps `dataUpdatedAt`, when the engine
   // answered: told past 5 s only.

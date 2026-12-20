@@ -63,8 +63,13 @@ const boutique: Project = {
     environment(PRODUCTION, "production", "Production", {
       protected: true,
       deployments: [
-        { applicationId: MAIN_API, url: "https://api.boutique.fr", keySetAt: null },
-        { applicationId: SITE, url: "https://boutique.fr", keySetAt: null },
+        {
+          applicationId: MAIN_API,
+          url: "https://api.boutique.fr",
+          connected: true,
+          keySetAt: null,
+        },
+        { applicationId: SITE, url: "https://boutique.fr", connected: true, keySetAt: null },
       ],
     }),
   ],
@@ -804,7 +809,12 @@ describe("what an API of the environment says of itself", () => {
                     ...environment,
                     deployments: [
                       ...environment.deployments,
-                      { applicationId: BACK_OFFICE, url: "http://localhost:3001", keySetAt: null },
+                      {
+                        applicationId: BACK_OFFICE,
+                        url: "http://localhost:3001",
+                        connected: true,
+                        keySetAt: null,
+                      },
                     ],
                   }
                 : environment,

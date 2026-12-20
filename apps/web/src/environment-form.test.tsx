@@ -51,9 +51,10 @@ const production = fixed("c4", "production", "Production", {
     {
       applicationId: MAIN_API,
       url: "https://api.boutique.example",
+      connected: true,
       keySetAt: "2026-11-10T09:01:00.000Z",
     },
-    { applicationId: SITE, url: "https://boutique.example", keySetAt: null },
+    { applicationId: SITE, url: "https://boutique.example", connected: true, keySetAt: null },
   ],
 });
 
@@ -348,6 +349,49 @@ describe("the first settings of Staging", () => {
     });
     expect(tested).toEqual([{ type: "web", url: "https://staging.boutique.example" }]);
     expect(screen.getByLabelText("Clé d'administration").elements()).toEqual([]);
+  });
+
+  it("saves an API not connected at its address, which it neither tests nor asks a key of (ADR 0033)", async () => {
+    const tested: unknown[] = [];
+    const sent: unknown[] = [];
+    worker.use(
+      getTestConnectionMockHandler(async ({ request }) => {
+        tested.push(await request.json());
+        return { state: "up", http: { status: 200 }, ms: 12 };
+      }),
+      getSaveEnvironmentMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return staging;
+      }),
+    );
+    const screen = await renderApp(settingsOf(staging));
+    await screen.getByRole("switch", { name: "API principale : Déployée dans Staging" }).click();
+    await screen.getByRole("textbox", { name: "Adresse" }).fill("http://10.0.0.7:3000");
+    await screen.getByRole("switch", { name: "API principale : Connectée à l'outil" }).click();
+    await screen.getByRole("switch", { name: "Site : Déployée dans Staging" }).click();
+    await screen
+      .getByRole("textbox", { name: "Adresse" })
+      .nth(1)
+      .fill("https://staging.boutique.example");
+
+    await expect.element(screen.getByText(/L'outil ne lui envoie rien/)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /Tester la connexion .*API principale/ }).elements(),
+    ).toEqual([]);
+    expect(screen.getByLabelText("Clé d'administration").elements()).toEqual([]);
+    await expect.element(screen.getByText("non connectée : pas testée")).toBeVisible();
+
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({
+      deployments: [
+        { application: MAIN_API, deployed: true, url: "http://10.0.0.7:3000", connected: false },
+        { application: SITE, deployed: true, url: "https://staging.boutique.example" },
+      ],
+    });
+    expect(sent[0]).not.toHaveProperty("key");
+    expect(tested).toEqual([{ type: "web", url: "https://staging.boutique.example" }]);
   });
 
   it("freezes what is typed while it tests the connections, its switches included", async () => {

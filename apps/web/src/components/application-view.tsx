@@ -25,7 +25,14 @@ import { DaysUnread, useWorkflowDays, WorkflowRows } from "#src/components/workf
 import { i18n } from "#src/i18n/i18n";
 import { filedBy } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
-import { problemSaid, staleHealth, unverified, uncountedOf, upOf } from "#src/lib/environment";
+import {
+  connectedDeployments,
+  problemSaid,
+  staleHealth,
+  uncountedOf,
+  unverified,
+  upOf,
+} from "#src/lib/environment";
 import { formatCount, listOf } from "#src/lib/format";
 import { type EnvironmentPlace, environmentSettingsLink, runsLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
@@ -118,7 +125,7 @@ export function ApplicationView({
   });
   // Its workflows by the hour, as on the Workflows page; a site runs none.
   const days = useWorkflowDays(place, servesAdmin(application) ? health.data : undefined);
-  const deployment = environment.deployments.find(
+  const deployment = connectedDeployments(environment).find(
     (candidate) => candidate.applicationId === application.id,
   );
   const mine = health.data?.applications.find((item) => item.applicationId === application.id);

@@ -41,7 +41,14 @@ const boutique: Project = {
       ? {
           ...environment,
           readByBrowser: true,
-          deployments: [{ applicationId: MAIN_API, url: "http://localhost:3000", keySetAt: null }],
+          deployments: [
+            {
+              applicationId: MAIN_API,
+              url: "http://localhost:3000",
+              connected: true,
+              keySetAt: null,
+            },
+          ],
         }
       : environment,
   ),
@@ -116,6 +123,7 @@ const withDev: Project = {
         {
           applicationId: MAIN_API,
           url: "http://127.0.0.1:41000",
+          connected: true,
           keySetAt: "2026-11-10T09:02:00.000Z",
         },
       ],

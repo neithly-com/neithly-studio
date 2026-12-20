@@ -23,7 +23,14 @@ import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { lacksKey, lastUpOf, problemSaid, staleHealth, unverified } from "#src/lib/environment";
+import {
+  connectedDeployments,
+  lacksKey,
+  lastUpOf,
+  problemSaid,
+  staleHealth,
+  unverified,
+} from "#src/lib/environment";
 import { environmentSettingsLink, type EnvironmentPlace, runsLink } from "#src/lib/links";
 import { lastLocalHealth } from "#src/lib/local/relay";
 import { cn } from "#src/lib/utils";
@@ -136,7 +143,7 @@ function EnvironmentPage() {
             projectSlug={project.slug}
             environmentId={place.environmentId}
             branch={environment.branch}
-            applications={environment.deployments.flatMap((deployment) => {
+            applications={connectedDeployments(environment).flatMap((deployment) => {
               const application = project.applications.find(
                 (candidate) => candidate.id === deployment.applicationId,
               );

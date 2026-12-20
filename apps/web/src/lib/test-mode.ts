@@ -6,7 +6,7 @@ import type { Project, ProjectEnvironmentsItem } from "#src/api/generated/api.sc
 // of the tool relays them for Dev; this browser answers them for Local (`lib/local/relay.ts`), with
 // the key it keeps.
 import { i18n } from "#src/i18n/i18n";
-import { defaultEnvironmentOf } from "#src/lib/environment";
+import { connectedDeployments, defaultEnvironmentOf } from "#src/lib/environment";
 import { type EnvironmentPlace, placeOf } from "#src/lib/links";
 import { getPreferences, type Preferences, setPreferences } from "#src/lib/preferences";
 import { PROBLEM, problemOf, statusOf } from "#src/lib/runs";
@@ -114,7 +114,7 @@ export function testedOf(
 
 /** The APIs an environment deploys, which the test mode drives. */
 export function testedApis(project: Project, environment: ProjectEnvironmentsItem): TestedApi[] {
-  return environment.deployments.flatMap((deployment) => {
+  return connectedDeployments(environment).flatMap((deployment) => {
     const application = project.applications.find((item) => item.id === deployment.applicationId);
     return application && servesAdmin(application)
       ? [
