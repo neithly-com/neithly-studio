@@ -55,3 +55,45 @@ boutons d'un run :
 Le compte doit être Développeur ou Admin : un Lecteur est refusé par l'outil, quoi que demande
 l'assistant. Ces actions changent un environnement qui tourne : ne les donnez qu'à un assistant à qui
 vous faites confiance pour cela.
+
+## Écrire du code
+
+Avec les écritures permises, l'assistant travaille sur le code comme vous dans l'éditeur : il change
+des fichiers d'une branche en brouillons, puis les commite. Il peut travailler sur n'importe quelle
+branche sauf celles d'un environnement protégé, que l'outil refuse.
+
+| Outil                                                        | Ce qu'il fait                                                         |
+| ------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `list_branches`, `list_files`, `list_directory`, `read_file` | Lisent le dépôt (`read_file` donne le brouillon d'abord)              |
+| `list_drafts`, `read_index`                                  | Ce qui n'est pas encore commité ; les éléments et les problèmes       |
+| `write_file`                                                 | Crée ou remplace un fichier ; le TypeScript est formaté, puis vérifié |
+| `move_file`, `delete_file`                                   | Déplacent ou suppriment un fichier, en brouillons                     |
+| `commit_changes`                                             | Commite les brouillons, avec le compte comme auteur                   |
+| `create_branch`, `compare_branches`, `merge_branches`        | Les branches, comme dans l'éditeur                                    |
+
+Chaque `write_file` est relu par les vérifications de l'éditeur et répond avec leurs problèmes, avec
+l'endroit et la phrase que vous verriez : l'assistant peut les corriger. Un code qui ne se lit même
+pas est refusé avec le message du formateur, et rien n'est enregistré.
+
+## Créer des éléments
+
+Les mêmes générateurs que les fenêtres **nouveau workflow / événement / fonction / table** de
+l'éditeur, avec les écritures permises. Ils trouvent le module, le schéma et le contrôleur comme les
+fenêtres, écrivent tous les fichiers ensemble en brouillons, et répondent avec les problèmes de
+l'éditeur, s'il y en a.
+
+| Outil             | Ce qu'il crée                                                          |
+| ----------------- | ---------------------------------------------------------------------- |
+| `create_table`    | Une table, ses colonnes et ses relations (par le nom de l'autre table) |
+| `create_event`    | Un événement et sa charge                                              |
+| `create_function` | Une fonction, pour des étapes que plusieurs workflows partagent        |
+| `create_workflow` | Un workflow lancé par une requête (avec sa route) ou par un événement  |
+
+Ensuite l'assistant remplit les étapes d'un workflow avec `write_file`, puis commite.
+
+## Le guide
+
+Demandez à votre assistant de lire le guide d'abord : la ressource MCP `nocode://guide/build-an-app`,
+ou l'outil `get_guide` pour les assistants qui ne montrent que des outils. Il contient l'organisation
+d'un projet, les étapes à suivre, les conventions des workflows et des tables avec des exemples, et
+ce que les vérifications de l'éditeur refusent.

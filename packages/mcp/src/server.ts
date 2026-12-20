@@ -1,7 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import { ApiError, type Api, type Query } from "#src/api";
+import type { Api, Query } from "#src/api";
+import { registerCodeTools } from "#src/code-tools";
+import { registerElementTools } from "#src/element-tools";
+import { buildGuide } from "#src/guide";
+import { respond } from "#src/respond";
 
 const id = z.uuid();
 const projectId = id.describe("The id of the project, from list_projects");
@@ -42,16 +46,11 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
         inputSchema: shape,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      async (input) => {
-        try {
+      (input) =>
+        respond(() => {
           const [path, query] = route(input as Input);
-          const body = await api.get(path, query);
-          return { content: [{ type: "text" as const, text: JSON.stringify(body, null, 2) }] };
-        } catch (error) {
-          if (!(error instanceof ApiError)) throw error;
-          return { isError: true, content: [{ type: "text" as const, text: error.message }] };
-        }
-      },
+          return api.get(path, query);
+        }),
     );
   }
 
@@ -69,40 +68,35 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
         inputSchema: shape,
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
-      async (input) => {
-        try {
+      (input) =>
+        respond(() => {
           const [path, method = "POST", body] = route(input as Input);
-          const answer = await api.send(method, path, body);
-          return { content: [{ type: "text" as const, text: JSON.stringify(answer, null, 2) }] };
-        } catch (error) {
-          if (!(error instanceof ApiError)) throw error;
-          return { isError: true, content: [{ type: "text" as const, text: error.message }] };
-        }
-      },
+          return api.send(method, path, body);
+        }),
     );
   }
 
   read(
     "list_projects",
-    "Lists the projects of the tool, each with its applications and its environments (Local, Dev, Staging, Production) and their ids.",
+    "Lists the projects of the tool, each with its applications and its environments (Local, Dev, Staging, Production) and their ids; start here, every other tool takes these ids. No argument.",
     {},
     () => ["/projects"],
   );
   read(
     "list_applications",
-    "Lists the applications of a project: their name, kind and folder, and whether the repository has them yet.",
+    "Lists the applications of a project: their name, kind and folder, and whether the repository has them yet. Example: {projectId}.",
     { projectId },
     (input) => [`${projectPath(at(input, "projectId"))}/applications`],
   );
   read(
     "list_workflows",
-    "Lists the workflows an environment runs, with their versions and how many runs are active.",
+    "Lists the workflows an environment runs, with their versions and how many runs are active. Example: {projectId, environmentId}.",
     { projectId, environmentId },
     (input) => [`${environmentPath(at(input, "projectId"), at(input, "environmentId"))}/workflows`],
   );
   read(
     "list_routes",
-    "Lists the routes an API of an environment serves: what each takes, gives and is for.",
+    "Lists the routes an API of an environment serves: what each takes, gives and is for. Example: {projectId, environmentId, applicationId}.",
     { projectId, environmentId, applicationId },
     (input) => [
       `${environmentPath(at(input, "projectId"), at(input, "environmentId"))}/applications/${at(input, "applicationId")}/routes`,
@@ -110,7 +104,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
   );
   read(
     "list_runs",
-    "Lists the runs of an environment, the latest first, with their workflow, status and duration. Pass `after` (the id of the last run read) for the next page.",
+    'Lists the runs of an environment, the latest first, with their workflow, status and duration. Pass `after` (the id of the last run read) for the next page. Example: {projectId, environmentId, status: "failed", workflow: "ship-order", limit: 20}.',
     {
       projectId,
       environmentId,
@@ -130,7 +124,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
   );
   read(
     "get_run",
-    "Reads one run: its workflow, its status, and its steps with their results or their error.",
+    "Reads one run: its workflow, its status, and its steps with their results or their error. Example: {projectId, environmentId, runId}.",
     { projectId, environmentId, runId: id.describe("The id of the run, from list_runs") },
     (input) => [
       `${environmentPath(at(input, "projectId"), at(input, "environmentId"))}/runs/${at(input, "runId")}`,
@@ -138,7 +132,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
   );
   read(
     "read_logs",
-    "Reads the last lines an API of an environment wrote, oldest first. Narrow them by level, words, or the run that wrote them.",
+    'Reads the last lines an API of an environment wrote, oldest first. Narrow them by level, words, or the run that wrote them. Example: {projectId, environmentId, applicationId, level: "error", runId}.',
     {
       projectId,
       environmentId,
@@ -167,26 +161,37 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
   };
   act(
     "cancel_run",
-    "Cancels a run: nothing is undone, a run in flight finishes its step first.",
+    "Cancels a run: nothing is undone, a run in flight finishes its step first. Example: {projectId, environmentId, applicationId, runId}.",
     runShape,
     (input) => [run(input, "cancel")],
   );
-  act("pause_run", "Pauses a run: a run in flight finishes its step first.", runShape, (input) => [
-    run(input, "pause"),
-  ]);
-  act("resume_run", "Resumes a paused run.", runShape, (input) => [run(input, "resume")]);
-  act("retry_run", "Retries a failed run from the step that failed.", runShape, (input) => [
-    run(input, "retry"),
-  ]);
+  act(
+    "pause_run",
+    "Pauses a run: a run in flight finishes its step first. Example: {projectId, environmentId, applicationId, runId}.",
+    runShape,
+    (input) => [run(input, "pause")],
+  );
+  act(
+    "resume_run",
+    "Resumes a paused run. Example: {projectId, environmentId, applicationId, runId}.",
+    runShape,
+    (input) => [run(input, "resume")],
+  );
+  act(
+    "retry_run",
+    "Retries a failed run from the step that failed. Example: {projectId, environmentId, applicationId, runId}.",
+    runShape,
+    (input) => [run(input, "retry")],
+  );
   act(
     "relaunch_run",
-    "Starts a new run with the same input as this one, and gives its id.",
+    "Starts a new run with the same input as this one, and gives its id. Example: {projectId, environmentId, applicationId, runId}.",
     runShape,
     (input) => [run(input, "relaunch")],
   );
   act(
     "set_workflow_enabled",
-    "Cuts a workflow (it takes no new run) or lets it go on again.",
+    'Cuts a workflow (it takes no new run) or lets it go on again. Example: {projectId, environmentId, applicationId, workflow: "ship-order", enabled: false}.',
     {
       projectId,
       environmentId,
@@ -204,6 +209,32 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
       { enabled: input.enabled },
     ],
   );
+
+  const guide = buildGuide();
+  server.registerResource(
+    "build-an-app-guide",
+    "nocode://guide/build-an-app",
+    {
+      title: "Building an app with nocode",
+      description:
+        "How a project is laid out, the loop to follow, the conventions of workflows and tables, and what the editor's checks reject. Read it before writing code.",
+      mimeType: "text/markdown",
+    },
+    (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: guide }] }),
+  );
+  // Many clients show tools and not resources: the same text, as a tool.
+  server.registerTool(
+    "get_guide",
+    {
+      description:
+        "Returns the guide to build an app with this tool (also the resource nocode://guide/build-an-app): the project layout, the loop to follow, the conventions of workflows and tables with examples, and what the editor's checks reject. Read it first, before writing any code.",
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    () => ({ content: [{ type: "text" as const, text: guide }] }),
+  );
+
+  registerCodeTools(server, api, { writes });
+  registerElementTools(server, api, { writes });
 
   return server;
 }
