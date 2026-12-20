@@ -14,8 +14,13 @@ export class ApiError extends Error {}
 export type Query = Record<string, string | number | undefined>;
 
 export interface Api {
-  /** Reads a route of the API. There is no other verb: this server only reads (ADR 0050). */
+  /** Reads a route of the API. */
   get: (path: string, query?: Query) => Promise<unknown>;
+  /**
+   * Acts through a route of the API (ADR 0050): only the tools of the write set call it, and the
+   * API refuses it to a reader.
+   */
+  send: (method: "POST" | "PUT", path: string, body?: unknown) => Promise<unknown>;
 }
 
 const SESSION_COOKIE = "nocode_session";
@@ -74,11 +79,14 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
     session = sessionOf(response);
   }
 
-  async function call(url: string) {
+  async function call(url: string, init: { method: string; body?: unknown }) {
     try {
       return await fetchImpl(url, {
+        method: init.method,
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
         headers: {
           accept: "application/json",
+          ...(init.body === undefined ? {} : { "content-type": "application/json" }),
           ...(session ? { cookie: `${SESSION_COOKIE}=${session}` } : {}),
         },
         redirect: "manual",
@@ -89,28 +97,32 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
     }
   }
 
+  async function request(method: string, path: string, query: Query = {}, body?: unknown) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const url = `${base}${path}${params.size > 0 ? `?${params.toString()}` : ""}`;
+    if (session === undefined) await signIn();
+    let response = await call(url, { method, body });
+    // A 401 means the call was not run, so it is safe to send it again after signing in.
+    if (response.status === 401 && credentials.email && credentials.password) {
+      await signIn();
+      response = await call(url, { method, body });
+    }
+    if (response.status === 401) {
+      throw new ApiError(
+        "The tool asks to sign in: set NOCODE_EMAIL and NOCODE_PASSWORD, or NOCODE_SESSION",
+      );
+    }
+    if (!response.ok) {
+      throw new ApiError(`The tool answered ${response.status}: ${await messageOf(response)}`);
+    }
+    return response.json();
+  }
+
   return {
-    async get(path, query = {}) {
-      const params = new URLSearchParams();
-      for (const [key, value] of Object.entries(query)) {
-        if (value !== undefined) params.set(key, String(value));
-      }
-      const url = `${base}${path}${params.size > 0 ? `?${params.toString()}` : ""}`;
-      if (session === undefined) await signIn();
-      let response = await call(url);
-      if (response.status === 401 && credentials.email && credentials.password) {
-        await signIn();
-        response = await call(url);
-      }
-      if (response.status === 401) {
-        throw new ApiError(
-          "The tool asks to sign in: set NOCODE_EMAIL and NOCODE_PASSWORD, or NOCODE_SESSION",
-        );
-      }
-      if (!response.ok) {
-        throw new ApiError(`The tool answered ${response.status}: ${await messageOf(response)}`);
-      }
-      return response.json();
-    },
+    get: (path, query) => request("GET", path, query),
+    send: (method, path, body) => request(method, path, {}, body),
   };
 }
