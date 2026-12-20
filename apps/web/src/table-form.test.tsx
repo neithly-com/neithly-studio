@@ -524,6 +524,18 @@ describe("the form of a table", () => {
     expect(formats.at(-1)).toMatch(/import \{[^}]*\bunique\b[^}]*\} from "drizzle-orm\/pg-core";/);
   });
 
+  it("(#530) adds a column that is a list of values", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Ajouter une colonne" }).click(SOON);
+    const added = screen.getByRole("form", { name: "Nouvelle colonne" });
+    await added.getByRole("textbox", { name: "Nom de la colonne 8" }).fill("etiquettes");
+    await added.getByRole("checkbox", { name: "Une liste de valeurs : etiquettes" }).click();
+    await added.getByRole("button", { name: "Ajouter" }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("  etiquettes: text().array().notNull(),\n  created_at:");
+  });
+
   it("renames a column and the code that reads it through TypeScript, at its name", async () => {
     // TypeScript says it is ready in the Code view: the form asks it once it is.
     setPreferences({ tableView: "code" });

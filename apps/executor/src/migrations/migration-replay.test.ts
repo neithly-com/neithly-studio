@@ -1,8 +1,8 @@
 import pg from "pg";
 import { describe, expect, it } from "vitest";
 
-import { DevBackends, DevUnavailable } from "#src/dev-backends";
-import { type Migration, replayMigrations } from "#src/migration-replay";
+import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
+import { type Migration, replayMigrations } from "#src/migrations/migration-replay";
 
 // The migrations a merge would leave, replayed on an empty database (ADR 0029, K29), in the
 // Postgres of docker/compose.yaml.

@@ -117,6 +117,7 @@
     "remove": "Remove the one over {{columns}}"
   },
   "column": {
+    "array": "A list of values: {{name}}",
     "newOne": "New column",
     "addThis": "Add",
     "add": "Add a column",

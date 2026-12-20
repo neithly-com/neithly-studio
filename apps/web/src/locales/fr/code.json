@@ -187,6 +187,8 @@
     "columnTwice": "Deux colonnes s'appellent {{name}}.",
     "choiceTooLong": "La valeur {{value}} de {{name}} dépasse les {{bytes}} octets que Postgres accepte.",
     "relationNoTable": "La relation {{name}} ne dit pas vers quelle table.",
+    "arrayOfRelation": "La colonne {{name}} pointe vers une autre table : elle ne peut pas être aussi une liste.",
+    "arrayDefault": "La colonne {{name}} est une liste : elle n'a pas de valeur par défaut.",
     "noDefault": "La colonne {{name}} ne prend pas de valeur par défaut ici : écrivez-la dans le code.",
     "schemaExports": "schema.ts exporte déjà {{file}}.",
     "workflowPlace": "Un workflow se crée dans le dossier src d'une application (apps/<application>/src).",

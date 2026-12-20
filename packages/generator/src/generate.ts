@@ -21,11 +21,12 @@ import {
   schemaSource,
 } from "./assembly";
 import { compareEvents, compareWorkflows } from "./compare";
-import { controllerSource, eventSource } from "./controller";
+import { controllerSource, eventSource, typeSource } from "./controller";
 import { tableSource } from "./fields";
 import {
   blockFile,
   eventFile,
+  typeFile,
   type Folder,
   moduleFile,
   packageFolder,
@@ -204,6 +205,7 @@ export function generate(
   // A route is written as the HTTP workflow it reads as, until the generator writes its own (ADR 0045).
   const workflows = [...parsed.workflows, ...parsed.routes.map(routeAsWorkflow)].toSorted(byId);
   const blocks = parsed.blocks.toSorted(byId);
+  const types = parsed.types.toSorted(byId);
 
   const refused = [
     ...refuseSameVariable(
@@ -318,6 +320,16 @@ export function generate(
   for (const block of blocks) {
     use(`blocks/${block.id}`, appOf(block.module));
   }
+  // A shared type lives with its module's app, or in the package of its module when other apps use it.
+  for (const type of types) {
+    use(`types/${type.id}`, appOf(type.module));
+  }
+  for (const { workflow, app } of toWrite) {
+    workflow.uses?.forEach((id) => use(`types/${id}`, app));
+  }
+  for (const event of events) {
+    event.uses?.forEach((id) => use(`types/${id}`, appOf(event.module)));
+  }
   for (const { workflow, app } of toWrite) {
     const uses = usesOf(workflow);
     uses.events.forEach((id) => use(`events/${id}`, app));
@@ -333,6 +345,7 @@ export function generate(
   const shared = [
     ...events.map((event) => ({ document: `events/${event.id}`, module: event.module })),
     ...blocks.map((block) => ({ document: `blocks/${block.id}`, module: block.module })),
+    ...types.map((type) => ({ document: `types/${type.id}`, module: type.module })),
   ].filter(({ document }) => isShared(document));
   const packageRefusals = refusePackages(shared);
   if (packageRefusals.length > 0) {
@@ -360,6 +373,10 @@ export function generate(
         pieces.has("engine"),
       ),
     },
+    ...types.map((type) => ({
+      path: typeFile(folderOf(`types/${type.id}`, type.module), type.id).path,
+      content: typeSource(type),
+    })),
     ...events.map((event) => ({
       path: eventFile(folderOf(`events/${event.id}`, event.module), event.id).path,
       content: eventSource(event),
