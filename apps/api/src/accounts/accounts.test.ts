@@ -1,9 +1,10 @@
 import type { INestApplication } from "@nestjs/common";
-import { accountsTable, type Db, invitationsTable, sessionsTable } from "@repo/db";
+import { accountsTable, type Db, invitationsTable, passkeysTable, sessionsTable } from "@repo/db";
 import { sql } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { PasskeyDevice } from "#src/accounts/passkey-device";
 import { hashPassword } from "#src/accounts/passwords";
 import { SESSION_COOKIE } from "#src/accounts/session-cookie";
 import { MAX_FAILURES } from "#src/accounts/sign-in-limit";
@@ -381,5 +382,205 @@ describe("the people and their roles", () => {
         .expect(400);
       await api().get("/session/invitations/abc").expect(400);
     });
+  });
+});
+
+describe("the passkeys", () => {
+  const PASSWORD = "correct horse";
+  const HOST = "localhost";
+  const ORIGIN = `http://${HOST}`;
+
+  /** A request as the browser at the address of the tool sends it. */
+  const asBrowser = (test: request.Test, cookie?: string) => {
+    test.set("Host", HOST).set("Origin", ORIGIN);
+    return cookie ? test.set("Cookie", cookie) : test;
+  };
+
+  async function signedIn(role: string) {
+    await db
+      .insert(accountsTable)
+      .values({
+        email: `${role}@example.com`,
+        name: role,
+        passwordHash: await hashPassword(PASSWORD),
+        role,
+      })
+      .onConflictDoNothing();
+    const response = await api()
+      .post("/session")
+      .send({ email: `${role}@example.com`, password: PASSWORD })
+      .expect(201);
+    return String(response.headers["set-cookie"]![0]).split(";")[0]!;
+  }
+
+  /** A passkey made by a device, for the account of `cookie`. */
+  async function makePasskey(cookie: string, device = new PasskeyDevice(), name = "My phone") {
+    const { body } = await asBrowser(api().post("/account/passkeys/options"), cookie).expect(200);
+    const { body: made } = await asBrowser(api().post("/account/passkeys"), cookie)
+      .send({ challengeId: body.challengeId, name, response: device.create(body.options, ORIGIN) })
+      .expect(201);
+    return { device, passkey: made as { id: string; name: string } };
+  }
+
+  /** The answer of a device to a request to sign in. */
+  async function signInWith(status: number, device: PasskeyDevice, counter?: number) {
+    const { body } = await asBrowser(api().post("/session/passkeys/options")).expect(200);
+    return asBrowser(api().post("/session/passkeys"))
+      .send({ challengeId: body.challengeId, response: device.get(body.options, ORIGIN, counter) })
+      .expect(status);
+  }
+
+  let admin: string;
+
+  beforeEach(async () => {
+    await db.delete(accountsTable);
+    admin = await signedIn("admin");
+  });
+
+  it("makes a passkey, lists it without its key, and signs in with it", async () => {
+    const { device, passkey } = await makePasskey(admin);
+    expect(passkey).toMatchObject({ name: "My phone" });
+
+    const { body } = await asBrowser(api().get("/account/passkeys"), admin).expect(200);
+    expect(body).toEqual({
+      passkeys: [
+        { id: passkey.id, name: "My phone", createdAt: expect.any(String), lastUsedAt: null },
+      ],
+    });
+
+    const answer = await signInWith(201, device);
+    expect(answer.body).toMatchObject({ email: "admin@example.com", role: "admin" });
+    const cookie = cookieOf(answer);
+    expect(cookie).toContain(`${SESSION_COOKIE}=`);
+    await api()
+      .get("/session")
+      .set("Cookie", cookie)
+      .expect(200)
+      .expect(({ body: state }) => {
+        expect(state.account).toMatchObject({ email: "admin@example.com" });
+      });
+    const [row] = await db.select().from(passkeysTable);
+    expect(row).toMatchObject({ counter: 1 });
+    expect(row?.lastUsedAt).not.toBeNull();
+  });
+
+  it("keeps no private key and no raw key in what it says", async () => {
+    await makePasskey(admin);
+    const { text } = await asBrowser(api().get("/account/passkeys"), admin).expect(200);
+    expect(text).not.toMatch(/publicKey|credentialId|counter/);
+  });
+
+  it("lets a reader make and remove their own", async () => {
+    const reader = await signedIn("reader");
+    const { passkey } = await makePasskey(reader);
+    await asBrowser(api().delete(`/account/passkeys/${passkey.id}`), reader).expect(204);
+  });
+
+  it("serves a challenge once: a recorded answer replays nothing", async () => {
+    const device = new PasskeyDevice();
+    const { body } = await asBrowser(api().post("/account/passkeys/options"), admin).expect(200);
+    const sent = {
+      challengeId: body.challengeId,
+      name: "Phone",
+      response: device.create(body.options, ORIGIN),
+    };
+    await asBrowser(api().post("/account/passkeys"), admin).send(sent).expect(201);
+    await asBrowser(api().post("/account/passkeys"), admin).send(sent).expect(400);
+
+    const options = await asBrowser(api().post("/session/passkeys/options")).expect(200);
+    const answer = {
+      challengeId: options.body.challengeId,
+      response: device.get(options.body.options, ORIGIN),
+    };
+    await asBrowser(api().post("/session/passkeys")).send(answer).expect(201);
+    await asBrowser(api().post("/session/passkeys")).send(answer).expect(401);
+  });
+
+  it("refuses a challenge made for another account", async () => {
+    const developer = await signedIn("developer");
+    const device = new PasskeyDevice();
+    const { body } = await asBrowser(api().post("/account/passkeys/options"), admin).expect(200);
+    await asBrowser(api().post("/account/passkeys"), developer)
+      .send({
+        challengeId: body.challengeId,
+        name: "Phone",
+        response: device.create(body.options, ORIGIN),
+      })
+      .expect(400);
+  });
+
+  it("refuses a request from a page that is not the tool's", async () => {
+    await api()
+      .post("/session/passkeys/options")
+      .set("Host", HOST)
+      .set("Origin", "http://look-alike.example")
+      .expect(403); // Nest's CSRF protection answers first
+    await api()
+      .post("/account/passkeys/options")
+      .set("Host", HOST)
+      .set("Cookie", admin)
+      .expect(400);
+  });
+
+  it("refuses a passkey made for another address", async () => {
+    const device = new PasskeyDevice();
+    const { body } = await asBrowser(api().post("/account/passkeys/options"), admin).expect(200);
+    await asBrowser(api().post("/account/passkeys"), admin)
+      .send({
+        challengeId: body.challengeId,
+        name: "Phone",
+        response: device.create(body.options, "http://look-alike.example"),
+      })
+      .expect(400);
+    expect(await db.select().from(passkeysTable)).toEqual([]);
+  });
+
+  it("refuses an answer whose counter goes back, as a copied key", async () => {
+    const { device } = await makePasskey(admin);
+    await signInWith(201, device, 5);
+    const refused = await signInWith(401, device, 3);
+    expect(refused.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("says a passkey it does not know as it says a wrong password", async () => {
+    const stranger = new PasskeyDevice();
+    const answer = await signInWith(401, stranger);
+    expect(answer.body.message).toBe("Wrong email or password");
+    expect(answer.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("refuses an answer that is not signed by the key it knows", async () => {
+    const { device } = await makePasskey(admin);
+    const forger = new PasskeyDevice();
+    Object.defineProperty(forger, "credentialId", { value: device.credentialId });
+    const refused = await signInWith(401, forger);
+    expect(refused.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("removes a passkey, which then opens nothing; another account's is not found", async () => {
+    const developer = await signedIn("developer");
+    const { device, passkey } = await makePasskey(admin);
+    await asBrowser(api().delete(`/account/passkeys/${passkey.id}`), developer).expect(404);
+    await asBrowser(api().delete(`/account/passkeys/${passkey.id}`), admin).expect(204);
+    await signInWith(401, device);
+  });
+
+  it("does not offer the passkeys an account has already", async () => {
+    const { device } = await makePasskey(admin);
+    const { body } = await asBrowser(api().post("/account/passkeys/options"), admin).expect(200);
+    expect(body.options.excludeCredentials).toEqual([
+      expect.objectContaining({ id: device.credentialId.toString("base64url") }),
+    ]);
+  });
+
+  it("goes with its account", async () => {
+    await makePasskey(admin);
+    await db.delete(accountsTable);
+    expect(await db.select().from(passkeysTable)).toEqual([]);
+  });
+
+  it("asks a session to make one", async () => {
+    await asBrowser(api().post("/account/passkeys/options")).expect(401);
+    await asBrowser(api().get("/account/passkeys")).expect(401);
   });
 });

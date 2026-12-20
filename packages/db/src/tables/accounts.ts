@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, snakeCase, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, index, snakeCase, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 /**
  * A person who signs in to the tool (ADR 0039). The first one is made while there is none;
@@ -37,6 +37,35 @@ export const sessionsTable = snakeCase.table(
       .references(() => accountsTable.id, { onDelete: "cascade" }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [index().on(table.accountId)],
+);
+
+/**
+ * A passkey of an account (ADR 0039): the public key of a device or a manager of passwords, with
+ * which its owner signs in without a password. The private key never leaves the device.
+ */
+export const passkeysTable = snakeCase.table(
+  "passkeys",
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    accountId: uuid()
+      .notNull()
+      .references(() => accountsTable.id, { onDelete: "cascade" }),
+    /** What the authenticator calls the credential, in base64url: how a sign-in finds the row. */
+    credentialId: text().notNull().unique(),
+    /** The COSE public key, in base64url. */
+    publicKey: text().notNull(),
+    /** How many times the authenticator says it signed: one that goes back is a copy. */
+    counter: bigint({ mode: "number" }).notNull().default(0),
+    /** `usb`, `internal`, … as the browser reported them, to offer the right one at sign-in. */
+    transports: text().array(),
+    /** The name the person gave it, to tell it from their others. */
+    name: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp({ withTimezone: true }),
   },
   (table) => [index().on(table.accountId)],
 );

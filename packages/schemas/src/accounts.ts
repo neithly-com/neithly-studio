@@ -92,3 +92,48 @@ export const invitationToken = z.object({ token: z.string().min(20).max(200) });
 export const acceptInvitationSchema = firstAccountSchema.extend({
   token: invitationToken.shape.token,
 });
+
+// The passkeys (ADR 0039): the browser asks the API for options, its authenticator answers them,
+// and the answer, which the API verifies, is sent back. The shape of that answer is the
+// authenticator's (WebAuthn): the API hands it to the library that checks it, which refuses
+// what is not one.
+
+const webauthnResponseSchema = z.looseObject({ id: z.string().min(1).max(1024) });
+
+/** A passkey of the account, as its owner sees it; the key itself is never sent. */
+export const passkeySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+export const passkeysSchema = z.object({ passkeys: z.array(passkeySchema) });
+export type Passkey = z.infer<typeof passkeySchema>;
+export const passkeyParams = z.object({ passkeyId: z.uuid() });
+
+/**
+ * What the browser needs to ask its authenticator, and the id of the challenge the API keeps for
+ * the answer (it lasts a few minutes, and serves once).
+ */
+export const passkeyOptionsSchema = z.object({
+  challengeId: z.string(),
+  options: z.looseObject({ challenge: z.string() }),
+});
+
+export const newPasskeySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: () => say("account.name") })
+    .max(100, { error: () => say("account.name") }),
+});
+
+export const registerPasskeySchema = newPasskeySchema.extend({
+  challengeId: z.string().min(1).max(100),
+  response: webauthnResponseSchema,
+});
+
+export const passkeySignInSchema = z.object({
+  challengeId: z.string().min(1).max(100),
+  response: webauthnResponseSchema,
+});

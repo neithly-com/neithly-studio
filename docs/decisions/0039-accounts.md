@@ -12,8 +12,8 @@ is who, and what each may do.
 ## Decision
 
 - **An account has an email, a name, a password and a role** (`admin`, `developer`, `reader`).
-  No outside service: the tool runs on a server of its owner. Passkeys (#657, SimpleWebAuthn) and
-  GitHub (#658, an OAuth app of the owner) come as other ways to sign in to the same account.
+  No outside service: the tool runs on a server of its owner. Passkeys (#657) and GitHub (#658,
+  an OAuth app of the owner) are other ways to sign in to the same account.
 - **The first account is made at the first opening**, by whoever opens the tool, and is an
   admin. Until then the API asks no session, so that an installation from before the accounts
   keeps working until it is updated and opened. The others come by an invitation link that an
@@ -35,6 +35,18 @@ is who, and what each may do.
   7 days, shown once; the table keeps its SHA-256. Opening it, the person gives a name, an
   address and a password: the link is used up in the same transaction as the account is made.
   No email is sent: the admin gives the link as they wish.
+- **Passkeys** (#657, `@simplewebauthn/server`): an account makes as many as it wants, each with a
+  name; the table keeps the public key, the counter and the transports, never a secret. They
+  are discoverable (resident) credentials: signing in asks for no address, the authenticator
+  offers its passkeys. No attestation is asked (`none`): the tool does not care which model signs.
+  The relying party is where the request came to (its `Host`, which `ALLOWED_HOSTS` vets, and
+  `X-Forwarded-Proto`), not a setting, so there is nothing to configure; a request whose `Origin`
+  is not that is refused. A challenge is kept in memory for 5 minutes and serves once (one
+  process, ADR 0021: a restart only makes the person ask again). An answer whose counter goes
+  back is refused as a copied key. A passkey that fails gets the answer of a wrong password.
+  Making, listing and removing a passkey is for whoever is signed in, a reader included: it is
+  their own. A passkey is bound to the address it was made at: moving the tool to another name
+  leaves the passwords as the way in, and each person makes their passkeys again.
 - **Failed sign-ins are counted by address**, in memory: after 5 in 15 minutes the address waits.
   The tool is one process (ADR 0021); a restart gives a guesser 5 more tries, not a way in. An
   unknown address costs the same scrypt as a wrong password, and gets the same answer.
