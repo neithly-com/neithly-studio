@@ -13,8 +13,8 @@ We want to write these processes as a simple function, and have them survive cra
 
 ## Decision
 
-An engine written for the template, `@repo/workflow`, delivered as the optional feature `workflow`
-([ADR 0012](0012-optional-features.md)). It depends on `queue`.
+An engine written for the template, `@repo/workflow`. It runs its steps through the queue
+(`@repo/queue`).
 
 How to use it is in `packages/workflow/README.md`.
 
@@ -50,9 +50,7 @@ fallback, because a notification can be lost.
 
 The six tables, in the Postgres schema `wf`, live with the engine (`packages/workflow/src/tables`)
 and not in `packages/db/src/tables`. `@repo/db` exports them for drizzle-kit: they share the
-migrations of the project, and `@repo/db` depends on the engine, never the reverse. The manifest
-says so (`ownsTables`), so that `pnpm features delete workflow` asks for confirmation before
-dropping them.
+migrations of the project, and `@repo/db` depends on the engine, never the reverse.
 
 ### Handling failures
 

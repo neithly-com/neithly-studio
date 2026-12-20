@@ -2,9 +2,7 @@ import { Global, Module } from "@nestjs/common";
 import { dbEnv } from "@repo/db";
 import { nodeEnv, type RuntimeEnv } from "@repo/env";
 import { loggerEnv } from "@repo/logger";
-// feature:queue
 import { queueEnv } from "@repo/queue";
-// end feature:queue
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
@@ -31,14 +29,7 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
     })
     .regex(/^[0-9a-f]{64}$/, "32 bytes in hex: run pnpm bootstrap");
   return createEnv({
-    extends: [
-      nodeEnv(runtimeEnv),
-      loggerEnv(runtimeEnv),
-      dbEnv(runtimeEnv),
-      // feature:queue
-      queueEnv(runtimeEnv),
-      // end feature:queue
-    ],
+    extends: [nodeEnv(runtimeEnv), loggerEnv(runtimeEnv), dbEnv(runtimeEnv), queueEnv(runtimeEnv)],
     server: {
       PORT: z.coerce.number().int().default(3000),
       // The interface it listens on: this machine only, as the API has no accounts. The image of

@@ -152,7 +152,7 @@ refusals come together, each with its document; those of the shared packages com
 
 Users may change the generated code: the next generation keeps their changes. For each file, it compares
 three versions: the base (what the previous generation wrote, kept by the platform in `generation.json`),
-the file as the project left it, and the new generation. It is the merge of `pnpm features update`, by
+the file as the project left it, and the new generation. It is the merge of
 `git merge-file`.
 
 | The project…                                                 | The generation…        | Result                                       |

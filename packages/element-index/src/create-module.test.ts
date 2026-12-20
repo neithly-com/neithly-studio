@@ -22,9 +22,7 @@ import { OrdersModule } from "#src/orders/orders.module";
     LoggerModule.forRootAsync({
       useFactory: () => ({ pinoHttp: {} }),
     }),
-    // feature:workflow
     HealthModule,
-    // end feature:workflow
     OrdersModule,
   ],
   providers: [],
@@ -82,9 +80,7 @@ import { OrdersModule } from "#src/orders/orders.module";
     LoggerModule.forRootAsync({
       useFactory: () => ({ pinoHttp: {} }),
     }),
-    // feature:workflow
     HealthModule,
-    // end feature:workflow
     OrdersModule,
     BillingModule,
   ],

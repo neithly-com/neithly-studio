@@ -11,12 +11,8 @@ import { DatabaseModule } from "#src/database";
 import { type ApiEnv, ENV, EnvModule } from "#src/env";
 import { HealthModule } from "#src/health/health.module";
 import { ProjectsModule } from "#src/projects/projects.module";
-// feature:queue
 import { ValkeyModule } from "#src/valkey";
-// end feature:queue
-// feature:workflow
 import { WorkflowsModule } from "#src/workflows/workflows.module";
-// end feature:workflow
 
 @Module({
   imports: [
@@ -26,12 +22,8 @@ import { WorkflowsModule } from "#src/workflows/workflows.module";
       useFactory: (env: ApiEnv) => ({ pinoHttp: createLoggerOptions(env.LOG_LEVEL) }),
     }),
     DatabaseModule,
-    // feature:queue
     ValkeyModule,
-    // end feature:queue
-    // feature:workflow
     WorkflowsModule,
-    // end feature:workflow
     HealthModule,
     ProjectsModule,
   ],

@@ -138,12 +138,8 @@ jobs:
       - name: Tests against the infrastructure, with the generated secrets
         run: |
           filters="--filter=@repo/db"
-          # feature:queue
           filters="$filters --filter=@repo/queue"
-          # end feature:queue
-          # feature:workflow
           filters="$filters --filter=@repo/workflow"
-          # end feature:workflow
           pnpm turbo run test $filters
 
   # The image of the tool (ADR 0021), built from this commit: it starts on an empty volume and
