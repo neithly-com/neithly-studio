@@ -5,6 +5,7 @@ import { http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Locator, userEvent } from "vitest/browser";
 
+import { getPreferences } from "#src/lib/preferences";
 import {
   AT,
   CHARGE_ORDER,
@@ -976,6 +977,45 @@ return orderRow;`);
       .element(drawer.getByRole("alert"), SOON)
       .toHaveTextContent("Le code d'une étape ne peut pas être vide : supprimez-la.");
     expect(formats).toEqual([]);
+  });
+
+  it("folds a group of parameters by its title, and keeps it folded for the next part (ST-8)", async () => {
+    const types = { id: "uuid", status: "text" };
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: Object.entries(types).map(([name, type]) => ({ name, type, at: AT })),
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const kept = drawer.getByRole("group", { name: "Champs gardés" });
+    const title = kept.getByRole("button", { name: "Champs gardés", expanded: true });
+    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).toBeVisible();
+
+    await title.click();
+    await expect
+      .element(kept.getByRole("button", { name: "Champs gardés", expanded: false }))
+      .toBeVisible();
+    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).not.toBeInTheDocument();
+    expect(getPreferences().closedGroups).toEqual(["kept"]);
+
+    // Opened again, it is as it was left; one click, and it is open.
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const again = screen
+      .getByRole("complementary", { name: "order · Lire une ligne" })
+      .getByRole("group", { name: "Champs gardés" });
+    await expect.element(again.getByRole("checkbox", { name: /^status/ })).not.toBeInTheDocument();
+    await again.getByRole("button", { name: "Champs gardés" }).click();
+    await expect.element(again.getByRole("checkbox", { name: /^status/ })).toBeVisible();
+    expect(getPreferences().closedGroups).toEqual([]);
   });
 
   it("keeps the fields of a read checked in its drawer, with the shape of its row, and all again (« Champs gardés »)", async () => {

@@ -691,6 +691,10 @@
     "web": "Adresse web…",
     "text": "texte"
   },
+  "group": {
+    "fold": "Replier ce groupe",
+    "unfold": "Déplier ce groupe"
+  },
   "codeHint": "Entrée commence une ligne ; Ctrl Entrée l'écrit, comme quitter le champ ; Échap remet le code.",
   "expression": {
     "none": "Aucune proposition ici.",

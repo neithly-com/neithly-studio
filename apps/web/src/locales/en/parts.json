@@ -684,6 +684,10 @@
     "web": "Web address…",
     "text": "text"
   },
+  "group": {
+    "fold": "Fold this group",
+    "unfold": "Unfold this group"
+  },
   "codeHint": "Enter starts a line; Ctrl Enter writes it, as leaving the field does; Esc puts the code back.",
   "expression": {
     "none": "Nothing to suggest here.",

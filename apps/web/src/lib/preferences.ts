@@ -85,6 +85,8 @@ export const preferencesSchema = z.object({
       ),
     )
     .catch({}),
+  /** The groups of parameters folded in the drawer of a part, by their name (ST-8). */
+  closedGroups: z.array(z.string()).catch([]),
   /** The project and the environment visited last: the sidebar of a page with none shows them. */
   lastPlace: z.object({ project: z.string(), environment: z.string() }).nullable().catch(null),
   /**
