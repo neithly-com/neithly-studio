@@ -136,7 +136,7 @@ export function ApiKeysSection() {
             onChange={(event) => setName(event.target.value)}
             className="w-56 max-sm:w-full"
           />
-          <label className="flex min-h-6 cursor-pointer items-center gap-2 text-sm">
+          <label className="flex min-h-[24px] cursor-pointer items-center gap-2 text-sm">
             <Checkbox checked={readOnly} onChange={(event) => setReadOnly(event.target.checked)} />
             {t("apiKeys.readOnly")}
           </label>
