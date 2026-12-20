@@ -31,22 +31,22 @@ import { AdminKeyGuard } from "#src/admin/admin.guard";
 import { describeApp } from "#src/admin/app-description";
 // end piece:engine
 // piece:database
-import { createData, tablesOf } from "#src/admin/data";
-import { AdminDataController, DATA } from "#src/admin/data.controller";
+import { createData, tablesOf } from "#src/admin/data/data";
+import { AdminDataController, DATA } from "#src/admin/data/data.controller";
 // end piece:database
 // piece:!engine
-import { createLeanAdmin } from "#src/admin/lean-admin";
+import { createLeanAdmin } from "#src/admin/process/lean-admin";
 // end piece:!engine
-import { branchOf, commitOf } from "#src/admin/local";
-import { LOG_TAIL } from "#src/admin/log-tail";
-import { METRICS, type Metrics } from "#src/admin/metrics";
+import { branchOf, commitOf } from "#src/admin/process/local";
+import { LOG_TAIL } from "#src/admin/process/log-tail";
+import { METRICS, type Metrics } from "#src/admin/process/metrics";
 import {
   AdminProcessController,
   PROCESS_LOGS,
   PROCESS_METRICS,
-} from "#src/admin/process.controller";
+} from "#src/admin/process/process.controller";
 // piece:engine
-import { AdminTestController, TestModeGuard } from "#src/admin/test.controller";
+import { AdminTestController, TestModeGuard } from "#src/admin/test-mode/test.controller";
 import { DB } from "#src/database";
 // end piece:engine
 import {

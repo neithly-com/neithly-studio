@@ -1,4 +1,5 @@
 import type { EnvironmentCheck } from "#src/check";
+import type { StaticCheck } from "#src/static";
 
 const plural = (count: number, one: string, other = `${one}s`) =>
   `${count} ${count === 1 ? one : other}`;
@@ -45,6 +46,22 @@ export function report(check: EnvironmentCheck): string {
       : check.exitCode === 1
         ? "A deployment would break something: see above."
         : "Some of it could not be checked: see above.",
+  );
+  return `${lines.join("\n")}\n`;
+}
+
+/** The problems of the code, one line each (`path:line  error  code  message`), then the count. */
+export function reportProject(check: StaticCheck): string {
+  const lines = check.problems.map((problem) => {
+    const where = problem.at ? `${problem.path}:${problem.at.line}` : problem.path;
+    return `  ${where}  ${problem.severity}  ${problem.code}  ${problem.message}`;
+  });
+  const errors = check.problems.filter((problem) => problem.severity === "error").length;
+  const warnings = check.problems.length - errors;
+  lines.push(
+    check.problems.length === 0
+      ? `${plural(check.files, "file")} read: no problem.`
+      : `${plural(check.files, "file")} read: ${plural(errors, "error")}, ${plural(warnings, "warning")}.`,
   );
   return `${lines.join("\n")}\n`;
 }

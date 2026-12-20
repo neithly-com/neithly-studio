@@ -5690,6 +5690,88 @@ describe("the drafts of a project", () => {
     expect(left.body.drafts).toEqual([]);
   });
 
+  // #499: the `.gitkeep` of a folder goes when the folder gets a file, and comes back when the
+  // folder is emptied of its files, unless the whole folder is deleted.
+  it("takes the .gitkeep of a folder away when a file comes in, and puts it back when the folder is emptied (#499)", async () => {
+    const { id, head: first } = await started();
+    // A folder held by its .gitkeep, on the branch.
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: first,
+      message: "feat: a folder",
+      author,
+      changes: [{ path: "billing/.gitkeep", content: "" }],
+    });
+    const changesOf = () => executor.commits.at(-1)!.changes;
+
+    await save(id, {
+      path: "billing/invoice.ts",
+      content: "export {};\n",
+      base: held.commit,
+      baseSha: null,
+    }).expect(200);
+    const added = await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "feat: invoice", author, paths: ["billing/invoice.ts"] })
+      .expect(201);
+    expect(changesOf()).toEqual(
+      expect.arrayContaining([
+        { path: "billing/invoice.ts", content: "export {};\n" },
+        { path: "billing/.gitkeep", content: null },
+      ]),
+    );
+
+    // The folder emptied: its .gitkeep is back, so that git keeps it.
+    const invoice = await read(id, "billing/invoice.ts");
+    await save(id, {
+      path: "billing/invoice.ts",
+      content: null,
+      base: added.body.commit,
+      baseSha: invoice.sha,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "chore: no invoice", author, paths: ["billing/invoice.ts"] })
+      .expect(201);
+    expect(changesOf()).toEqual(
+      expect.arrayContaining([
+        { path: "billing/invoice.ts", content: null },
+        { path: "billing/.gitkeep", content: "" },
+      ]),
+    );
+  });
+
+  it("lets a folder go with its files when the commit deletes it whole (#499)", async () => {
+    const { id, head } = await started();
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "feat: a folder",
+      author,
+      changes: [
+        { path: "old/a.md", content: "a\n" },
+        { path: "old/b.md", content: "b\n" },
+      ],
+    });
+    for (const path of ["old/a.md", "old/b.md"]) {
+      const file = await read(id, path);
+      await save(id, { path, content: null, base: held.commit, baseSha: file.sha }).expect(200);
+    }
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "chore: drop old",
+        author,
+        paths: ["old/a.md", "old/b.md"],
+      })
+      .expect(201);
+    expect(executor.commits.at(-1)!.changes.map((change) => change.path)).toEqual([
+      "old/a.md",
+      "old/b.md",
+    ]);
+  });
+
   it("refuses a draft the branch went past, merges it, and commits once its conflicts are settled", async () => {
     const { id, head } = await started();
     const readme = await read(id, "README.md");
@@ -10246,6 +10328,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         state: "up_to_date",
         branch: "main",
         head: head(id, "main"),
+        // The fake executor dates the starter commit: the console says since when.
+        since: expect.any(String),
         merge: null,
         files: { total: 0, items: [] },
         conflicts: [],
