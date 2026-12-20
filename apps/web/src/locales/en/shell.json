@@ -184,7 +184,11 @@
       "hint": "Sign in to the tool with your account.",
       "submit": "Sign in",
       "wrong": "Wrong email address or password.",
-      "tooMany": "Too many failed attempts for this address: try again in 15 minutes."
+      "tooMany": "Too many failed attempts for this address: try again in 15 minutes.",
+      "passkey": "Sign in with a passkey",
+      "passkeyCancelled": "The passkey was not used.",
+      "passkeyUnknown": "No passkey of this tool answered. Sign in with your password.",
+      "passkeyFailed": "The passkey could not be used."
     },
     "signOut": "Sign out of {{name}}'s account",
     "signOutShort": "Sign out",

@@ -251,6 +251,9 @@ catalogs:
     '@rspack/core':
       specifier: ^2.3.0
       version: 2.3.0
+    '@simplewebauthn/browser':
+      specifier: ^14.2.0
+      version: 14.2.0
     '@simplewebauthn/server':
       specifier: ^14.2.1
       version: 14.2.1
@@ -822,6 +825,9 @@ importers:
       '@repo/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
+      '@simplewebauthn/browser':
+        specifier: 'catalog:'
+        version: 14.2.0
       '@t3-oss/env-core':
         specifier: 'catalog:'
         version: 0.13.11(typescript@6.0.3)(zod@4.6.7)
@@ -3048,6 +3054,9 @@ packages:
   '@shadcn/registry@0.2.1':
     resolution: {integrity: sha512-wMvZ3DGdnhCwtpeFbwKybSGfCcP52bZX77jMKgZvupmirgyA5KRLlkeQXkI2RGHIaD8TX2iWe2wcIEjjqzg2FQ==}
     engines: {node: '>=20.18.1'}
+
+  '@simplewebauthn/browser@14.2.0':
+    resolution: {integrity: sha512-NQlI3PqGBCJ6HN/VdEltGWr4fqPawbDftgULgMJKd9H84rcJ/I7u11zXjCz7hBHf3/RlhOhXIeuPJo7jbJhu7w==}
 
   '@simplewebauthn/server@14.2.1':
     resolution: {integrity: sha512-SXV9oOVsVoS22waxI5QvOVjUSZ+n7BTIbbMkl2MoAJ2D+EoCLaTUOVm454wVScLDmu//H3SpNfvDWrwZfsM2eA==}
@@ -7789,6 +7798,8 @@ snapshots:
       zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
+
+  '@simplewebauthn/browser@14.2.0': {}
 
   '@simplewebauthn/server@14.2.1':
     dependencies:
