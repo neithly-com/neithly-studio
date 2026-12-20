@@ -45,6 +45,8 @@
     "documentation": "A workflow written with defineWorkflow takes no documentation: write it as a @Workflow class in the Code view.",
     "oneAtATime": "One run at a time is set by the name of a field of the input.",
     "settingsInCode": "The settings of this workflow are not written as they are: change them in the Code view.",
+    "triggerInCode": "The kind of start of this workflow is not written as it is: change it in the Code view.",
+    "triggerEvent": "A start by an event is chosen with its event: change it in the Code view.",
     "notByEvent": "This workflow is not started by an event.",
     "eventInCode": "The event of this workflow is not written as it is: change it in the Code view.",
     "inputNotEvent": "The input of this workflow does not come from its event: change it in the Code view.",

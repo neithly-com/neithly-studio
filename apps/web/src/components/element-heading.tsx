@@ -87,7 +87,7 @@ type Trigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event?: string }
   | { type: "manual" }
-  | { type: "unknown" };
+  | { type: "unknown"; kind?: string };
 
 /**
  * How a workflow starts: `order.created`, `POST /orders`, by hand. Whole, unless it `shrinks`

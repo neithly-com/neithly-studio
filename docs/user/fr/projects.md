@@ -33,6 +33,10 @@ L'outil trouve aussi les applications que vous ajoutez vous-même au dépôt. Il
 par défaut et sur la branche de Dev. Quand il ne reconnaît pas un dossier, il dit pourquoi dans les
 réglages du projet.
 
+## Le menu des projets
+
+Le menu des projets de la barre latérale liste les cinq projets ouverts en dernier, ceux d'un groupe sous son nom, et ouvre chacun sur l'environnement que vous y avez utilisé en dernier. **Tous les projets** mène aux autres.
+
 ## Extensions
 
 Une extension apprend à l'outil un nouveau type d'application, comme FastAPI en Python. Elle

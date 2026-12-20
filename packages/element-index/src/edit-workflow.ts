@@ -76,6 +76,9 @@ export function editWorkflowSetting(writer: Writer, edit: WorkflowEdit) {
     case "workflow-event":
       setEvent(writer, workflow, settings, edit.event);
       return;
+    case "workflow-trigger":
+      setTrigger(writer, settings, edit.trigger);
+      return;
     case "workflow-declares":
       declareEvent(writer, workflow, edit.field, edit.event);
       return;
@@ -169,6 +172,19 @@ function setEvent(
   writer.change(current.from, current.to, `${event.local}.name`);
   for (const name of reads) writer.change(name.from, name.to, event.local);
   swapImport(writer, old, event.local, event.from, [current, ...reads]);
+}
+
+/** The kind of start, written over the `type` of its trigger: one that carries nothing more. */
+function setTrigger(writer: Writer, settings: SyntaxNode, trigger: string) {
+  const { source } = writer;
+  const object = settingOf(source, settings, "trigger");
+  const type = object?.name === "ObjectExpression" ? settingOf(source, object, "type") : undefined;
+  if (type?.name !== "String") refuse(say("workflow.triggerInCode"));
+  const current = source.string(type);
+  // An event brings its own event and the schema of its input: those are the event's edit.
+  if (current === "event" || trigger === "event") refuse(say("workflow.triggerEvent"));
+  if (current === trigger) return;
+  writer.change(type.from, type.to, quoted(trigger));
 }
 
 /** The new event's name, when the file imports one by it already: refused from another file. */

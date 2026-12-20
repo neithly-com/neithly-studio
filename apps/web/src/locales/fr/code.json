@@ -45,6 +45,8 @@
     "documentation": "Un workflow écrit avec defineWorkflow ne prend pas de documentation : écrivez-le en classe @Workflow dans la vue Code.",
     "oneAtATime": "Un run à la fois se règle par le nom d'un champ de l'entrée.",
     "settingsInCode": "Les réglages de ce workflow ne sont pas écrits tels quels : modifiez-les dans la vue Code.",
+    "triggerInCode": "Le type de départ de ce workflow n'est pas écrit tel quel : modifiez-le dans la vue Code.",
+    "triggerEvent": "Un départ par événement se choisit avec son événement : modifiez-le dans la vue Code.",
     "notByEvent": "Ce workflow n'est pas lancé par un événement.",
     "eventInCode": "L'événement de ce workflow n'est pas écrit tel quel : modifiez-le dans la vue Code.",
     "inputNotEvent": "L'entrée de ce workflow ne vient pas de son événement : changez-la dans la vue Code.",

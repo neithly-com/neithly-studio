@@ -22,7 +22,8 @@ export type Trigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event?: string; reference?: Reference }
   | { type: "manual" }
-  | { type: "unknown" };
+  /** Another kind of start, with the `type` the code writes for it when it is a string. */
+  | { type: "unknown"; kind?: string };
 
 /** An option of a part the reader reads as a literal. */
 export type CodeOption = "attempts" | "backoff" | "duration" | "timeout" | "status" | "message";
@@ -655,7 +656,36 @@ export interface TableColumn {
   constraints?: ColumnConstraints;
 }
 
-export type IndexedElement = IndexedWorkflow | IndexedFunction | IndexedEvent | IndexedTable;
+/**
+ * A node of an extension (ADR 0051): `export default defineNode({ … })` in a `*.node.ts` of the
+ * package of a module, `packages/<owner>--<name>/`, which a step of a workflow runs by its name.
+ */
+export interface IndexedNode {
+  kind: "node";
+  path: string;
+  at: Location;
+  /** None: it is the default export of its file. */
+  declaredAs?: undefined;
+  /** The package of the module it comes from: `neithly-com--basic-auth`. */
+  extension?: string;
+  /** Its name in the workflows: its file without its suffix (`hash-password`). */
+  slug: string;
+  /** Its name in English and French; the same in both when it gives one text. */
+  label?: { en: string; fr: string };
+  description?: { en: string; fr: string };
+  category?: string;
+  /** A name of a Lucide icon, as the extension gives it. */
+  icon?: string;
+  /** The fields of its input, read as an event's schema. */
+  schema?: SchemaShape;
+}
+
+export type IndexedElement =
+  | IndexedWorkflow
+  | IndexedFunction
+  | IndexedEvent
+  | IndexedTable
+  | IndexedNode;
 export type ElementKind = IndexedElement["kind"];
 
 /** A NestJS module: the classes it registers, for the workflows that are in none. */

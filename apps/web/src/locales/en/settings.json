@@ -230,5 +230,16 @@
       "taken": "This GitHub account is linked to another account.",
       "refused": "GitHub did not complete. Try again."
     }
+  },
+  "desktop": {
+    "title": "Desktop application",
+    "download": "Download the desktop app",
+    "hint": "The same console in a window of its own. It is also where Local, your project on your computer, runs. The installers are not signed yet: your system warns the first time.",
+    "releases": "All releases",
+    "systems": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    }
   }
 }

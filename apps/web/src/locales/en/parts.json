@@ -33,7 +33,8 @@
       "events": "Events",
       "end": "End",
       "workflows": "Workflows of the project",
-      "functions": "Functions of the project"
+      "functions": "Functions of the project",
+      "nodes": "Extensions · {{category}}"
     },
     "kinds": {
       "read": {
@@ -130,6 +131,11 @@
         "label": "Fail",
         "does": "Stops the run as failed, with a code and a message. In a Try, the run goes to “On failure”.",
         "when": "to refuse an input, or a case that must not happen."
+      },
+      "node": {
+        "label": "Run a node of an extension",
+        "does": "Runs a node of a module installed in the project, as a step of this workflow.",
+        "when": "When the module {{extension}} does what this step needs: its drawer gives its input, and what it gives is kept under the name of the step."
       }
     },
     "launches": "Launches {{workflow}} without waiting for its end, by emitting {{event}}, the event it starts on: what the emission sends is its input.",
@@ -149,7 +155,8 @@
       "event": "the application has no event.",
       "table": "the project has no table.",
       "workflow": "no other workflow of the application starts on an event without coming back to this one.",
-      "function": "no module of this workflow provides a function that has a step."
+      "function": "no module of this workflow provides a function that has a step.",
+      "node": "the project has no node of a module."
     },
     "missing": {
       "table": "The project has no table yet: create one, the node will use it.",
@@ -165,6 +172,7 @@
   },
   "choice": {
     "event": "Event",
+    "kind": "Kind of start",
     "table": "Table",
     "function": "Function"
   },
@@ -684,6 +692,7 @@
     "web": "Web address…",
     "text": "text"
   },
+  "codeOpen": "Open in the editor",
   "codeHint": "Enter starts a line; Ctrl Enter writes it, as leaving the field does; Esc puts the code back.",
   "expression": {
     "none": "Nothing to suggest here.",

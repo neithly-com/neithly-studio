@@ -212,39 +212,46 @@
     "started": "· démarrée <when/>"
   },
   "local": {
-    "keyInvalid": "La clé ADMIN_API_KEY du .env d'une application : 32 caractères au moins, sans espace",
-    "notKept": "Ce navigateur ne garde rien : autorisez le stockage de ce site, puis recommencez.",
-    "title": "Relier votre projet local",
-    "hint": "Local, c'est le projet qui tourne sur votre machine. Ce navigateur le lit directement sur <code>localhost</code> : ses données ne passent pas par le serveur de l'outil.",
-    "steps": {
-      "getAndStart": "Mettez le projet sur votre machine, puis lancez-le",
-      "start": "Lancez votre projet sur votre machine",
-      "allow": "Autorisez ce site à lire votre machine",
-      "key": "Collez la clé d'administration locale"
-    },
-    "withoutRemote": "Son code n'est que sur le serveur d'exécution de l'outil : votre machine ne peut pas l'avoir tel quel. Téléchargez-le, ou reliez-le à un dépôt distant (GitHub, GitLab…) et clonez ce dépôt sur votre machine. Puis, dans son dossier :",
-    "download": "Télécharger le code de {{branch}} (.zip)",
-    "linkRemote": "Relier un dépôt distant",
-    "archiveHint": "L'archive contient le code commité de {{branch}}, sans les changements pas encore commités.",
-    "onPort": "{{name}} sur le port {{port}}",
-    "ports": "{{list}}.",
-    "allowHint": "Votre navigateur vous demandera une fois l'accès au réseau local : acceptez-le.",
-    "link": "Relier",
-    "keyHint": "<code>ADMIN_API_KEY</code>, dans le <code>.env</code> de vos applications. Elle reste dans ce navigateur : le serveur de l'outil ne la voit jamais.",
+    "title": "Démarrer votre projet local",
+    "hint": "Local est le projet qui tourne sur votre ordinateur. L'app de bureau le démarre et le lit directement sur <code>localhost</code> : ses données ne passent pas par le serveur de l'outil.",
     "yours": "Votre projet local",
     "readAtHint": "Local est lu par ce navigateur sur {{addresses}}",
     "readAt": "Sur votre machine · lu par ce navigateur sur <addresses/>",
-    "forgetHint": "Oublier la clé d'administration locale gardée dans ce navigateur : il faudra la coller de nouveau",
-    "forget": "Oublier la clé de ce navigateur",
     "silent": "Votre projet local ne répond pas",
-    "silentHint": "Rien ne répond sur <addresses/>. Lancez <code>pnpm dev</code>, puis Réessayer.",
+    "silentHint": "Rien ne répond sur <addresses/>. Démarrez Local ci-dessus, puis Réessayer.",
     "tried": "Essayé <when/>.",
-    "firstTime": "La première fois, lancez <code>pnpm install</code> puis <code>pnpm bootstrap</code> avant.",
     "illustration": "Votre machine, reliée à ce navigateur par sa clé d'administration locale",
     "unlinked": {
-      "title": "Relier votre projet local",
-      "hint": "Ce navigateur n'a pas encore la clé de votre projet local. Reliez-le depuis son tableau de bord : cette page le lira ensuite.",
-      "action": "Le relier depuis le tableau de bord"
+      "title": "Démarrez votre projet local",
+      "hint": "Local n'est pas encore démarré. Démarrez-le depuis son tableau de bord, puis cette page le lit.",
+      "action": "Le démarrer depuis le tableau de bord"
+    },
+    "desktop": {
+      "title": "Démarrer Local depuis cette app",
+      "hint": "L'app lance le clone de votre projet sur cet ordinateur (pnpm install, pnpm bootstrap, puis pnpm dev) et le relie pour vous. Il s'arrête avec l'app.",
+      "states": {
+        "stopped": "Arrêté",
+        "preparing": "Préparation du projet…",
+        "running": "En marche",
+        "failed": "Échec"
+      },
+      "start": "Démarrer Local",
+      "stop": "Arrêter Local",
+      "change": "Choisir un autre dossier",
+      "folder": "Dossier :",
+      "output": "Ce qu'il a écrit",
+      "problems": {
+        "folder": "Ce dossier n'est pas un projet : il n'a pas de package.json.",
+        "docker": "Docker ne répond pas. Démarrez Docker, puis réessayez.",
+        "key": "Le projet n'a écrit aucune clé d'administration. Lancez pnpm bootstrap dans son dossier, puis réessayez.",
+        "exit": "Une commande a échoué. Ses dernières lignes sont ci-dessous."
+      }
+    },
+    "desktopOnly": {
+      "title": "Local tourne dans l'app de bureau",
+      "hint": "Local est le projet sur votre ordinateur. Il n'est disponible que dans l'application de bureau, qui le démarre et le relie pour vous.",
+      "action": "Obtenir l'app de bureau",
+      "switch": "Local est disponible dans l'app de bureau"
     }
   }
 }

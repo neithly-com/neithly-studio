@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { useGetRepository, useReadElementIndex } from "#src/api/generated/api";
 import type { ElementIndexElementsItem, Project } from "#src/api/generated/api.schemas";
+import { DesktopFolderGate } from "#src/components/desktop-folder";
 import { EditorWorkspace } from "#src/components/editor-workspace";
 import { useProjectOf } from "#src/components/environment-state";
 import { Loading, MissingProject, PageLoadError, PageState } from "#src/components/load-state";
@@ -121,21 +122,22 @@ function EditorPage() {
         </PageState>
       ) : project ? (
         // Another project, another editor: nothing typed in one shows in the other.
-        <RepositoryGate
-          key={project.id}
-          project={project}
-          branch={search.branch}
-          path={search.path}
-          at={
-            search.line === undefined
-              ? undefined
-              : { line: search.line, character: (search.column ?? 1) - 1 }
-          }
-          asked={askedOf(search)}
-          test={search.test === true}
-          migration={search.migration === true}
-          statusSlot={statusSlot}
-        />
+        <DesktopFolderGate key={project.id} projectId={project.id}>
+          <RepositoryGate
+            project={project}
+            branch={search.branch}
+            path={search.path}
+            at={
+              search.line === undefined
+                ? undefined
+                : { line: search.line, character: (search.column ?? 1) - 1 }
+            }
+            asked={askedOf(search)}
+            test={search.test === true}
+            migration={search.migration === true}
+            statusSlot={statusSlot}
+          />
+        </DesktopFolderGate>
       ) : (
         // No heading while the projects load: the editor's own comes with the project.
         <MissingProject query={projects} width="form" />

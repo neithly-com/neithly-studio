@@ -57,7 +57,7 @@ The condition of an If has two sides, **As code** and **Form**: the form lists c
 
 A step that reads rows can compute a column: under the columns it keeps, **Add a computed column** takes a name and a kind: **Join text** (columns and texts, one after the other) **Calculate** (columns and numbers, with `+ - * / %` between them) or **Date** (the year, month or day of a date, the days between two dates, a date some days later), built from lists with no code to type. **Advanced** takes an expression over the columns of the table (`first_name || ' ' || last_name`, `total_cents * 2`), with text, numbers, `+ - * / %`, `||` and the functions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` and `round`, and `year`, `month`, `day`, `days_between` and `add_days` for dates. It is written in the `select` of the step, and its trash can takes it off.
 
-A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
+A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A block of code, and a step written as code, show their code in colour there, with an **Open in the editor** button that goes to it in the Code view. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
 menu key on it, to **Open** it, **Rename** it, **See in the code** where it is written, or
 **Delete** it. Renaming and deleting open its drawer on its name or on the question that asks you to
 confirm the deletion.
@@ -66,6 +66,8 @@ When an edit is refused, the tool says why. The most common reasons are a name a
 value used further down, and code that only exists in the Code view.
 
 The step that adds up a column also averages it, or gives its smallest or largest value: pick the **Calculation** in its drawer.
+
+The **Settings** tab of a workflow shows what starts it. A start by an event is changed by choosing another event; any other kind of start written as `trigger: { type: "…" }` (http, cron, table, discord) is changed in its **Kind of start** list, which rewrites that `type` and nothing else.
 
 ## Code view
 
@@ -111,8 +113,9 @@ gives the file and the line. TypeScript must be ready, as the status bar says.
 
 The pencil beside the type of a column changes it: pick the new type, with the values of a list or
 the table a relation points at. The rest of the column stays as it is; its default stays when the
-new type means the same by it (a number, the time of writing), and goes otherwise. The key of a
-table is changed in the Code view.
+new type means the same by it (a number, the time of writing), and goes otherwise. On a list of
+choices it also edits the values and keeps the type: dropping a value that a row holds makes the
+migration fail, which the window of the commit says. The key of a table is changed in the Code view.
 
 Deleting a table or a column deletes its data as soon as the migration is applied. Changing the type
 of a column may change its values for good: a decimal made an integer is rounded, and a text longer

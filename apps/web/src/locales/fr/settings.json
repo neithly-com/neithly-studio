@@ -232,5 +232,16 @@
       "taken": "Ce compte GitHub est relié à un autre compte.",
       "refused": "GitHub n'a pas abouti. Réessayez."
     }
+  },
+  "desktop": {
+    "title": "Application de bureau",
+    "download": "Télécharger l'app de bureau",
+    "hint": "La même console dans une fenêtre à part. C'est aussi là que tourne Local, votre projet sur votre ordinateur. Les installeurs ne sont pas encore signés : votre système prévient la première fois.",
+    "releases": "Toutes les versions",
+    "systems": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    }
   }
 }
