@@ -112,21 +112,45 @@ export function migrationNote(path: string) {
  * The configuration at the root that a reader of the project seldom opens, by name: what the
  * explorer greys or hides (P14 of the big test), with the folders below.
  */
-const SECONDARY_AT_ROOT =
-  /^(turbo\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|tsconfig.*\.json|\.oxfmtrc\.json|oxlint\.config\.ts|lefthook\.yml|\.gitignore|\.npmrc)$/;
-
-/** The folders at the root whose whole content is secondary: the tooling of the monorepo. */
-const SECONDARY_FOLDERS = new Set(["tooling", "docker", "scripts"]);
+const SECONDARY_AT_ROOT = /^(pnpm-workspace\.yaml|pnpm-lock\.yaml|lefthook\.yml|\.npmrc)$/;
 
 /**
- * Whether a file or a folder is secondary: the configuration at the root, the folders of the
- * tooling, the migrations a tool writes, and the declarations (`.d.ts`). The same file deeper in an
- * app (`apps/api/tsconfig.json`) is the app's own, and is not.
+ * The configuration of the tools, at any depth: what the person who builds with the tool has no
+ * reason to change (the owner, 2026-12-20, #497). `package.json` is not: its dependencies are
+ * theirs to choose; nor are `.env` files, their settings.
+ */
+const CONFIGURATION =
+  /(^|\/)(tsconfig[\w.-]*\.json|turbo\.jsonc?|nest-cli\.json|components\.json|(rspack|vite|vitest|orval|drizzle[\w.-]*)\.config\.[cm]?[jt]s|oxlint[.-]config\.ts|\.oxfmtrc\.json|\.?gitignore|\.gitattributes|\.dockerignore|Dockerfile)$/;
+
+/**
+ * The folders whose whole content is secondary: the tooling of the monorepo, and the packages
+ * that run its engine (its workflows, its queue, its logs, its environment), which the generator
+ * writes and updates.
+ */
+const SECONDARY_FOLDERS = new Set([
+  "tooling",
+  "docker",
+  "scripts",
+  ".github",
+  "packages/env",
+  "packages/logger",
+  "packages/queue",
+  "packages/workflow",
+]);
+
+/**
+ * Whether a file or a folder is secondary: the configuration of the tools wherever it is, the
+ * folders of the tooling and of the engine, the migrations a tool writes, and the declarations
+ * (`.d.ts`).
  */
 export function isSecondary(path: string) {
   const parts = path.split("/");
   if (parts.length === 1 && SECONDARY_AT_ROOT.test(path)) return true;
-  if (SECONDARY_FOLDERS.has(parts[0]!) || parts.includes("migrations")) return true;
+  if (CONFIGURATION.test(path)) return true;
+  if (SECONDARY_FOLDERS.has(parts[0]!) || SECONDARY_FOLDERS.has(parts.slice(0, 2).join("/"))) {
+    return true;
+  }
+  if (parts.includes("migrations")) return true;
   return /\.d\.[cm]?ts$/.test(path);
 }
 
