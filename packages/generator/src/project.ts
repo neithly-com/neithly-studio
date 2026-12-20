@@ -94,7 +94,7 @@ function write(project: string, path: string, content: string) {
  * the project left as it was generated takes the new generation; a file it changed by hand gets
  * both changes, with conflict markers where they touch the same lines. A file the project removed
  * stays removed, and one no longer generated goes, unless the project changed it. Files the
- * generation never wrote are left alone. The rules of `pnpm features update` of the template.
+ * generation never wrote are left alone.
  */
 export function mergeGeneration(
   project: string,

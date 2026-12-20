@@ -71,8 +71,6 @@ of the piece as drafts, in the same commit as the part. The creation dialog says
   - The scripts `infra:up` and `infra:down` of `package.json` arrive with the first container.
   - `pnpm bootstrap` writes the `.env` files and starts the containers of the pieces present.
   - The `schema.ts` of `packages/db` exports the `wf` tables only with the engine.
-  - The principle is that of the features of the template (ADR 0012), but it is the tool that
-    writes, not a command.
 - **The application types to come** (web, bot, mobile) will have their own pieces, on the same
   model.
 - **The projects have no lockfile today.** Each job of the executor runs `pnpm install`, which
