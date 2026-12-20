@@ -156,7 +156,8 @@ describe("once there is an account", () => {
         .expect(401);
     }
     await api().post("/session").send({ email, password: "bob's password" }).expect(429);
-  });
+    // Six scrypt hashes (2^17, 8, 1 each): more than the 5 s of a test on a loaded runner.
+  }, 30_000);
 
   it("closes the session on sign-out, and on the server too", async () => {
     const response = await api()
