@@ -1488,14 +1488,11 @@ describe("adding, removing and renaming parts", () => {
       .click();
     const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
     const project = menu.getByRole("group", { name: "Workflows du projet" });
-    await expect.element(project).toBeVisible();
-    expect(project.getByRole("option").elements().map(label)).toEqual([
-      "invoice-order",
-      "notify-carrier",
-    ]);
+    // Not one item each until a word finds them: « Lancer un workflow » stands for them all.
+    await menu.getByRole("option", { name: "Lancer un workflow", exact: true }).hover();
+    expect(project.query()).toBeNull();
 
     // « Lancer un workflow » chooses it in its preview.
-    await menu.getByRole("option", { name: "Lancer un workflow", exact: true }).hover();
     const chosen = menu.getByRole("combobox", { name: "Workflow" });
     expect(
       [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
@@ -1505,7 +1502,10 @@ describe("adding, removing and renaming parts", () => {
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Lancer un workflow" })))
       .toBe("await emit(orderShippedEvent, {});");
 
-    // Each one of the project in one click, its event said.
+    // Each one of the project in one click once its name is typed, its event said.
+    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("invoice");
+    await expect.element(project).toBeVisible();
+    expect(project.getByRole("option").elements().map(label)).toEqual(["invoice-order"]);
     const invoice = project.getByRole("option", { name: "invoice-order", exact: true });
     await invoice.hover();
     const preview = menu.getByRole("region", { name: "Aperçu : invoice-order" });
@@ -1547,9 +1547,12 @@ describe("adding, removing and renaming parts", () => {
       .getByRole("button", { name: "Ajouter une partie à la fin du workflow", includeHidden: true })
       .click();
     const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
-    const project = menu.getByRole("group", { name: "Workflows du projet" });
-    await expect.element(project).toBeVisible();
-    expect(project.getByRole("option").elements().map(label)).toEqual(["archive-order", "sweep"]);
+    await menu.getByRole("option", { name: "Lancer un workflow", exact: true }).hover();
+    const chosen = menu.getByRole("combobox", { name: "Workflow" });
+    await expect.element(chosen).toBeVisible();
+    expect(
+      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
+    ).toEqual(["archive-order", "sweep"]);
   });
 
   it("leaves out launching a workflow when none starts on an event of its application, without a word", async () => {
@@ -1619,18 +1622,16 @@ describe("adding, removing and renaming parts", () => {
       .click();
     const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
     const project = menu.getByRole("group", { name: "Fonctions du projet" });
-    await expect.element(project).toBeVisible();
-    expect(project.getByRole("option").elements().map(label)).toEqual([
-      "carrier-labels.print",
-      "invoices.remind",
-      "invoices.send",
-    ]);
 
     // « Appeler une fonction » chooses it in its preview; its field is its slug, camelCased, and
-    // the preview shows the constructor that injects it.
+    // the preview shows the constructor that injects it. Not one item each without a word.
     await menu.getByRole("option", { name: "Appeler une fonction", exact: true }).hover();
+    expect(project.query()).toBeNull();
     const chosen = menu.getByRole("combobox", { name: "Fonction" });
     await expect.element(chosen).toHaveValue("carrier-labels.print");
+    expect(
+      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
+    ).toEqual(["carrier-labels.print", "invoices.remind", "invoices.send"]);
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Appeler une fonction" })))
       .toBe(
@@ -1641,7 +1642,14 @@ describe("adding, removing and renaming parts", () => {
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Appeler une fonction" })))
       .toBe("constructor(private readonly invoices: Invoices) {}\n\nawait this.invoices.remind();");
 
-    // Each step in one click: injected, imported, then its drawer gives its inputs.
+    // Each step in one click once its name is typed: injected, imported, then its drawer gives
+    // its inputs.
+    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("invoices.");
+    await expect.element(project).toBeVisible();
+    expect(project.getByRole("option").elements().map(label)).toEqual([
+      "invoices.remind",
+      "invoices.send",
+    ]);
     const send = project.getByRole("option", { name: "invoices.send", exact: true });
     await send.hover();
     const preview = menu.getByRole("region", { name: "Aperçu : invoices.send" });
