@@ -60,7 +60,13 @@ export const EXTENSION_TIERS = ["official", "community"] as const;
 export const EXTENSION_KINDS = ["app-kind", "module"] as const;
 
 /** Why an extension of a repository cannot be installed, as the console says it. */
-export const EXTENSION_REFUSALS = ["invalid_extension", "built_in", "id_taken"] as const;
+export const EXTENSION_REFUSALS = [
+  "invalid_extension",
+  "built_in",
+  "id_taken",
+  "kind_taken",
+  "tool_too_old",
+] as const;
 
 /** An application of a project whose kind an extension brings. */
 export const extensionUseSchema = z.object({

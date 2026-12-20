@@ -45,25 +45,30 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 - Avec un projet ouvert, le panneau d'un module propose **Ajouter aux applications de** ce projet :
   choisissez les applications (celles d'un autre type sont grisées) et ses réglages, et la fenêtre
   montre ce qu'il écrirait : fichiers, tables, routes, variables. Il s'ajoute sur une nouvelle
-  branche, `ext/<nom>`, que vous relisez et fusionnez depuis l'éditeur comme toute branche.
+  branche, `ext/<propriétaire>--<nom>`, que vous relisez et fusionnez depuis l'éditeur comme toute
+  branche.
 - Un module déjà sur la branche par défaut s'ouvre avec ses applications et ses réglages : la même
   fenêtre le met à jour vers la version de l'instance, ou applique de nouveaux réglages. Un fichier
   que vous avez modifié garde votre changement là où la nouvelle version n'y touche pas ; là où les
   deux ont changé les mêmes lignes, il est écrit avec les deux, entre marqueurs de conflit, et la
   fenêtre le liste : réglez-le dans l'éditeur avant de fusionner la branche.
 - **Retirer de** ce projet, en bas de la même fenêtre, enlève le module sur une nouvelle branche,
-  `ext/<nom>-removal` : son paquet et ce qui relie le projet à lui. Ses tables restent, avec leurs
-  lignes, pour qu'un nouvel ajout les retrouve. Pour les supprimer aussi, cochez la case et tapez
-  son nom : la prochaine migration les supprime.
+  `ext/<propriétaire>--<nom>-removal` : son paquet et ce qui relie le projet à lui. Ses tables
+  restent, avec leurs lignes, pour qu'un nouvel ajout les retrouve. Pour les supprimer aussi, cochez
+  la case et tapez son nom : la prochaine migration les supprime.
 - **Routes**, à côté, change le chemin, qui peut appeler (tout le monde, la clé de l'API, un
   utilisateur connecté) et la limite de débit de chaque route du module, sur une nouvelle branche
-  `ext/<nom>-routes`. Un champ laissé vide garde ce que dit le module. Ces changements vivent dans
-  `nocode.extensions.json`, pas dans les fichiers du module : une mise à jour les garde, sauf pour
-  une route que la nouvelle version n'a plus.
+  `ext/<propriétaire>--<nom>-routes`. Un champ laissé vide garde ce que dit le module. Ces
+  changements vivent dans `nocode.extensions.json`, pas dans les fichiers du module : une mise à
+  jour les garde, sauf pour une route que la nouvelle version n'a plus.
 - **Importer une extension** lit un dépôt GitHub public, comme
   `neithly-com/nocode-platform-extensions`, à sa dernière version ou à celle que vous choisissez, et
   liste les extensions qu'il contient, chacune par son dossier (FastAPI est `app-kinds/fastapi`).
-  Choisissez-en une et installez-la.
+  Choisissez-en une et installez-la. Une extension est connue par son propriétaire et son nom
+  (`neithly-com/basic-auth`) : deux extensions du même nom de deux propriétaires sont deux
+  extensions. Celle qui demande une version plus récente de l'outil, ou qui apporte un type
+  d'application dont une autre extension apporte déjà le nom, ne peut pas être installée : la liste
+  dit pourquoi.
 - Ouvrez une carte pour voir son détail : les outils qu'elle télécharge au premier besoin (Python,
   uv…), d'où elle vient, les applications qui s'en servent. Quand son dépôt a une version plus
   récente, **Mettre à jour** l'installe : les applications déjà faites gardent leur code.

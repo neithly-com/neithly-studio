@@ -111,7 +111,9 @@
     "problems": {
       "invalid_extension": "Its extension.json does not follow the format.",
       "built_in": "The tool already has this application type.",
-      "id_taken": "An extension of this id comes from another repository."
+      "id_taken": "An extension of this id comes from another repository.",
+      "kind_taken": "An application type of this name comes from another extension.",
+      "tool_too_old": "This extension needs a newer version of the tool: update the tool first."
     },
     "refusals": {
       "repository_not_found": "This repository does not exist, or is not public.",

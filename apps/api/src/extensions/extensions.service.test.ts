@@ -86,6 +86,7 @@ function service(
   gitHub: GitHub,
   installed: string,
   uses: Record<string, ExtensionItem["uses"]> = {},
+  toolVersion?: string,
 ) {
   class Testing extends ExtensionsService {
     protected override async uses() {
@@ -103,6 +104,7 @@ function service(
       {} as ApplicationsService,
       gitHub,
       executor as unknown as ExecutorClient,
+      { TOOL_VERSION: toolVersion },
     ),
   };
 }
@@ -136,7 +138,7 @@ describe("the extensions of the instance", () => {
     const { extensions: listed } = await extensions.list();
     expect(listed).toEqual([
       expect.objectContaining({
-        id: "fastapi",
+        id: "neithly-com--fastapi",
         tier: "official",
         source: expect.objectContaining({ repository: "neithly-com/nocode-platform-extensions" }),
         model: true,
@@ -163,9 +165,9 @@ describe("the extensions of the instance", () => {
       commit: COMMIT,
     });
     expect(sources.extensions.map(({ folder, id, problem }) => ({ folder, id, problem }))).toEqual([
-      { folder: "django", id: "django", problem: null },
+      { folder: "django", id: "alice--django", problem: null },
       { folder: "go", id: null, problem: "invalid_extension" },
-      { folder: "vite", id: "vite", problem: "built_in" },
+      { folder: "vite", id: "alice--vite", problem: "built_in" },
     ]);
   });
 
@@ -192,14 +194,14 @@ describe("the extensions of the instance", () => {
       folder: "django",
       ref: "v1.0.0",
     });
-    expect(item).toMatchObject({ id: "django", tier: "community", model: true, uses: [] });
-    expect(store.find("django")?.source).toMatchObject({
+    expect(item).toMatchObject({ id: "alice--django", tier: "community", model: true, uses: [] });
+    expect(store.find("alice--django")?.source).toMatchObject({
       repository: "alice/extensions",
       folder: "django",
       ref: "v1.0.0",
       commit: COMMIT,
     });
-    expect(existsSync(join(installed, "django", "model", "package.json"))).toBe(true);
+    expect(existsSync(join(installed, "alice--django", "model", "package.json"))).toBe(true);
     // An update may drop a tool: the executor is asked to remove those no extension names.
     expect(executor.prunes).toBe(1);
   });
@@ -215,7 +217,7 @@ describe("the extensions of the instance", () => {
     expect((await install("1.1.0")).version).toBe("1.1.0");
   });
 
-  it("refuses the tool's own kinds, an id installed from another repository, and a folder with a link", async () => {
+  it("refuses the tool's own kinds, an id installed from another repository, a kind of the same name, and a folder with a link", async () => {
     const installed = temporary();
     const { gitHub } = github({
       "vite/extension.json": JSON.stringify(django("1.0.0", "vite")),
@@ -233,22 +235,30 @@ describe("the extensions of the instance", () => {
     await expect(install("nowhere")).rejects.toThrow(/No extension.json/);
     expect(existsSync(join(installed, "linked"))).toBe(false);
 
-    mkdirSync(join(installed, "django"));
-    writeFileSync(join(installed, "django", "extension.json"), JSON.stringify(django()));
-    writeFileSync(
-      join(installed, "django", ".source.json"),
-      JSON.stringify({
-        repository: "bob/other",
-        folder: "",
-        ref: "main",
-        commit: COMMIT,
-        installedAt: "2026-12-20T00:00:00.000Z",
-      }),
-    );
+    const elsewhere = (repository: string) => {
+      rmSync(join(installed, "django"), { recursive: true, force: true });
+      mkdirSync(join(installed, "django"));
+      writeFileSync(join(installed, "django", "extension.json"), JSON.stringify(django()));
+      writeFileSync(
+        join(installed, "django", ".source.json"),
+        JSON.stringify({
+          repository,
+          folder: "",
+          ref: "main",
+          commit: COMMIT,
+          installedAt: "2026-12-20T00:00:00.000Z",
+        }),
+      );
+    };
+    // alice--django, from another repository of hers.
+    elsewhere("alice/other");
     await expect(install("django")).rejects.toMatchObject({ problem: "id_taken" });
+    // bob--django: another extension, but the projects would name both kinds `django`.
+    elsewhere("bob/other");
+    await expect(install("django")).rejects.toMatchObject({ problem: "kind_taken" });
   });
 
-  it("installs a manifest 2 of the owner of the repository in the folder of its slug, and refuses another owner's", async () => {
+  it("installs a manifest 2 of the owner of the repository in the folder of its owner and name, and refuses another owner's", async () => {
     const installed = temporary();
     const manifest2 = (id: string) => {
       const { type: _type, ...rest } = django();
@@ -262,11 +272,38 @@ describe("the extensions of the instance", () => {
     const install = (folder: string) =>
       extensions.install({ repository: "alice/extensions", folder, ref: "v1.0.0" });
 
-    expect(await install("mine")).toMatchObject({ id: "django", type: "app-kind" });
-    expect(store.find("django")?.extension.id).toBe("alice/django");
-    expect(existsSync(join(installed, "django", "extension.json"))).toBe(true);
+    expect(await install("mine")).toMatchObject({ id: "alice--django", type: "app-kind" });
+    expect(store.find("alice--django")?.extension.id).toBe("alice/django");
+    expect(existsSync(join(installed, "alice--django", "extension.json"))).toBe(true);
     await expect(install("theirs")).rejects.toMatchObject({ problem: "invalid_extension" });
-    expect(existsSync(join(installed, "flask"))).toBe(false);
+    expect(existsSync(join(installed, "bob--flask"))).toBe(false);
+  });
+
+  it("refuses an extension that needs a newer tool, and takes it on a tool built from its source", async () => {
+    const manifest = JSON.stringify({
+      manifest: 2,
+      kind: "module",
+      id: "alice/basic-auth",
+      name: "Basic Auth",
+      version: "1.0.0",
+      targets: ["nestjs"],
+      engines: { nocode: ">=2026.12.20" },
+    });
+    const install = (toolVersion?: string) =>
+      service(
+        github({ "extension.json": manifest }).gitHub,
+        temporary(),
+        {},
+        toolVersion,
+      ).extensions.install({ repository: "alice/extensions", folder: "", ref: "main" });
+
+    await expect(install("v2026.12.19")).rejects.toMatchObject({
+      problem: "tool_too_old",
+      message: "alice/basic-auth needs the tool 2026.12.20 or newer, and this one is v2026.12.19",
+    });
+    expect(await install("v2026.12.20")).toMatchObject({ id: "alice--basic-auth" });
+    expect(await install("v2027.01.03")).toMatchObject({ id: "alice--basic-auth" });
+    expect(await install(undefined)).toMatchObject({ id: "alice--basic-auth" });
   });
 
   it("lists a module with the kinds it is added to and the settings that pick its plan", async () => {
@@ -295,7 +332,7 @@ describe("the extensions of the instance", () => {
     expect(
       await extensions.install({ repository: "alice/extensions", folder: "auth", ref: "v1.0.0" }),
     ).toMatchObject({
-      id: "basic-auth",
+      id: "alice--basic-auth",
       type: "module",
       family: null,
       language: null,
@@ -318,13 +355,13 @@ describe("the extensions of the instance", () => {
     const used = service(gitHub, installed, { django: [use] }).extensions;
     await used.install({ repository: "alice/extensions", folder: "", ref: "main" });
 
-    await expect(used.remove("django")).rejects.toMatchObject({ problem: "in_use" });
+    await expect(used.remove("alice--django")).rejects.toMatchObject({ problem: "in_use" });
     await expect(used.remove("nestjs")).rejects.toThrow(/No extension nestjs/);
 
     const { extensions, store, executor } = service(gitHub, installed);
-    await extensions.remove("django");
-    expect(store.find("django")).toBeUndefined();
-    expect(existsSync(join(installed, "django"))).toBe(false);
+    await extensions.remove("alice--django");
+    expect(store.find("alice--django")).toBeUndefined();
+    expect(existsSync(join(installed, "alice--django"))).toBe(false);
     // Its tools go with it, unless another extension names them.
     expect(executor.prunes).toBe(1);
   });
@@ -336,9 +373,9 @@ describe("the extensions of the instance", () => {
     executor.down = true;
 
     await extensions.install({ repository: "alice/extensions", folder: "", ref: "main" });
-    expect(store.find("django")).toBeDefined();
-    await extensions.remove("django");
-    expect(store.find("django")).toBeUndefined();
+    expect(store.find("alice--django")).toBeDefined();
+    await extensions.remove("alice--django");
+    expect(store.find("alice--django")).toBeUndefined();
     expect(executor.prunes).toBe(0);
   });
 });

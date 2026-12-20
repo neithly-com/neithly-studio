@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 
 import { z } from "zod";
 
-import { type Extension, extensionSchema, issuesOf, kindOfExtension } from "./extension";
+import { type Extension, extensionSchema, issuesOf, kindOfExtension, ownedBy } from "./extension";
 import { APP_KINDS, type AppKind } from "./index";
 
 /** Beside the `extension.json` of an imported extension: where it came from. */
@@ -69,9 +69,9 @@ export class ExtensionStore {
     this.cache = undefined;
   }
 
-  /** The extension of a slug (the last segment of its id), if installed. */
-  find(slug: string) {
-    return this.read().extensions.find((each) => each.extension.slug === slug);
+  /** The extension of a key (`owner--name`), if installed. */
+  find(key: string) {
+    return this.read().extensions.find((each) => each.extension.key === key);
   }
 
   private load(): Installed {
@@ -106,18 +106,23 @@ export class ExtensionStore {
         problem(`${SOURCE_FILE}: ${issuesOf(from.error)}`);
         continue;
       }
-      if (
-        kinds.some((kind) => kind.id === parsed.data.slug) ||
-        extensions.some((each) => each.extension.slug === parsed.data.slug)
-      ) {
-        problem(`a kind ${parsed.data.slug} is known already`);
+      // Known by its owner and its name, whatever its folder: one imported before the key was
+      // its folder name keeps the folder of its name.
+      const extension = ownedBy(parsed.data, from.data.repository);
+      if (extensions.some((each) => each.extension.key === extension.key)) {
+        problem(`${extension.key} is installed already`);
         continue;
       }
-      const kind = parsed.data.kind === "app-kind" ? kindOfExtension(parsed.data) : undefined;
+      // A kind is named by its name alone in the projects: one name, one kind.
+      if (extension.kind === "app-kind" && kinds.some((kind) => kind.id === extension.slug)) {
+        problem(`a kind ${extension.slug} is known already`);
+        continue;
+      }
+      const kind = extension.kind === "app-kind" ? kindOfExtension(extension) : undefined;
       if (kind) kinds.push(kind);
       const model = join(folder, "model");
       extensions.push({
-        extension: parsed.data,
+        extension,
         kind,
         source: from.data,
         folder,

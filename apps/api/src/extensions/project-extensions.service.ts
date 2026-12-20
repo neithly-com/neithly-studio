@@ -367,7 +367,7 @@ export class ProjectExtensionsService {
       ]);
     }
     const plan = read.data;
-    const planProblems = problemsOfPlan(plan, slug);
+    const planProblems = problemsOfPlan(plan, extension.slug, extension.key);
     if (planProblems.length > 0) {
       throw new ExtensionNotAdded(
         `The plan ${key} of ${extension.name} is not valid`,

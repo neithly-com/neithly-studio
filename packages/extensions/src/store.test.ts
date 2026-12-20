@@ -66,15 +66,16 @@ describe("the extensions of an instance", () => {
     const store = new ExtensionStore(installed);
 
     expect(store.read().kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "django", "go"]);
-    expect(store.find("django")?.source).toEqual(source);
-    expect(store.find("django")?.model).toBe(join(installed, "django", "model"));
-    expect(store.find("go")?.model).toBeUndefined();
+    expect(store.find("alice--django")?.source).toEqual(source);
+    expect(store.find("alice--django")?.model).toBe(join(installed, "django", "model"));
+    expect(store.find("alice--go")?.model).toBeUndefined();
   });
 
+  // Imported before extensions were known by their owner: its folder keeps its name alone.
   it("reads the folder the tests of the servers use, FastAPI with its model", () => {
     const store = new ExtensionStore(FIXTURE_EXTENSIONS);
     expect(store.read().kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "fastapi"]);
-    expect(store.find("fastapi")?.model).toBeDefined();
+    expect(store.find("neithly-com--fastapi")?.model).toBeDefined();
   });
 
   // The API imports, the executor runs: neither restarts for it.
@@ -86,10 +87,10 @@ describe("the extensions of an instance", () => {
     const ready = temporary();
     write(ready, "django", guest("django"), { source });
     renameSync(join(ready, "django"), join(installed, "django"));
-    expect(store.find("django")).toBeDefined();
+    expect(store.find("alice--django")).toBeDefined();
 
     rmSync(join(installed, "django"), { recursive: true });
-    expect(store.find("django")).toBeUndefined();
+    expect(store.find("alice--django")).toBeUndefined();
   });
 
   it("leaves out, and says, an extension that does not parse, is invalid, takes a known id or has no valid source", () => {
@@ -112,15 +113,57 @@ describe("the extensions of an instance", () => {
 });
 
 describe("the manifests of the extensions of an instance", () => {
-  it("reads a manifest 1 and a manifest 2 side by side, each found by its slug", () => {
+  it("reads a manifest 1 and a manifest 2 side by side, each found by its owner and its name", () => {
     const installed = temporary();
     write(installed, "django", guest("django"), { source });
     const { type: _type, ...go } = guest("neithly-com/go");
-    write(installed, "go", { ...go, manifest: 2, kind: "app-kind" }, { source });
+    write(
+      installed,
+      "neithly-com--go",
+      { ...go, manifest: 2, kind: "app-kind" },
+      { source: { ...source, repository: "neithly-com/extensions" } },
+    );
     const store = new ExtensionStore(installed);
 
     expect(store.read().kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "django", "go"]);
-    expect(store.find("go")?.extension.id).toBe("neithly-com/go");
-    expect(store.find("django")?.extension.kind).toBe("app-kind");
+    expect(store.find("neithly-com--go")?.extension.id).toBe("neithly-com/go");
+    // A manifest 1 says no owner: its key takes that of its repository.
+    expect(store.find("alice--django")?.extension.kind).toBe("app-kind");
+    expect(store.find("go")).toBeUndefined();
+  });
+
+  it("keeps two modules of one name from two owners apart, but one kind per name", () => {
+    const installed = temporary();
+    const module = (id: string) => ({
+      manifest: 2,
+      kind: "module",
+      id,
+      name: "Basic Auth",
+      version: "1.0.0",
+      targets: ["nestjs"],
+    });
+    write(installed, "alice--basic-auth", module("alice/basic-auth"), { source });
+    write(installed, "bob--basic-auth", module("bob/basic-auth"), {
+      source: { ...source, repository: "bob/extensions" },
+    });
+    const { type: _type, ...go } = guest("bob/django");
+    write(
+      installed,
+      "bob--django",
+      { ...go, manifest: 2, kind: "app-kind" },
+      {
+        source: { ...source, repository: "bob/extensions" },
+      },
+    );
+    write(installed, "django", guest("django"), { source });
+    const said: string[] = [];
+    const store = new ExtensionStore(installed, (line) => said.push(line));
+
+    expect(store.read().extensions.map((each) => each.extension.key)).toEqual([
+      "alice--basic-auth",
+      "bob--basic-auth",
+      "bob--django",
+    ]);
+    expect(said).toEqual([expect.stringContaining("a kind django is known already")]);
   });
 });

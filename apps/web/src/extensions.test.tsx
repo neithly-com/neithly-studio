@@ -286,6 +286,33 @@ describe("the import of an extension", () => {
       .element(dialog.getByText("Ce dépôt n'existe pas, ou n'est pas public."))
       .toBeVisible();
   });
+
+  it("says an extension that needs a newer tool, or brings a kind of a name taken, cannot be installed", async () => {
+    const offered = sources("1.0.0");
+    offered.extensions = [
+      { ...offered.extensions[0]!, problem: "tool_too_old", installed: null },
+      { ...offered.extensions[1]!, id: "someone--rails", name: "Rails", problem: "kind_taken" },
+    ];
+    worker.use(http.get("*/extensions/sources", () => HttpResponse.json(offered)));
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("button", { name: "Importer une extension" }).click();
+
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Dépôt" }).fill("someone/extensions");
+    await dialog.getByRole("button", { name: "Lire" }).click();
+    await expect
+      .element(
+        dialog.getByText(
+          "Cette extension demande une version plus récente de l'outil : mettez d'abord l'outil à jour.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText("Un type d'application de ce nom vient d'une autre extension."))
+      .toBeVisible();
+    await expect.element(dialog.getByRole("radio", { name: /Django/ })).toBeDisabled();
+    await expect.element(dialog.getByRole("radio", { name: /Rails/ })).toBeDisabled();
+  });
 });
 
 describe("adding a module to a project", () => {
