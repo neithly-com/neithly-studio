@@ -265,3 +265,22 @@ jobs:
       - name: Logs of the image
         if: failure()
         run: docker logs nocode
+
+  # The one check the merge queue and the rules of dev require. The jobs above are independent
+  # checks: requiring only `ci` let a pull request through while web-tests, e2e, bootstrap or
+  # images were still running or had failed. A job skipped by `changes` is fine; a failed or
+  # cancelled one is not.
+  gate:
+    needs: [changes, ci, web-tests, e2e, bootstrap, images]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac
