@@ -3,7 +3,7 @@ import { TOOL_SIDE } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   getGetRepositoryQueryKey,
@@ -30,6 +30,7 @@ import {
 } from "#src/components/conflict-files";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Summary } from "#src/components/ui/disclosure";
@@ -38,6 +39,7 @@ import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
 import { projectEditorLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
+import { impactsOf } from "#src/lib/tool-code-impact";
 
 type Workspace = NonNullable<Repository["workspace"]>;
 
@@ -269,6 +271,7 @@ function Compared({
         if (ready && !busy) void save();
       }}
     >
+      <Stakes code={code} />
       {files.total > 0 && (
         <details className="group rounded-lg border px-3 py-2 text-sm">
           <Summary className="rounded-sm font-medium pointer-coarse:min-h-11 pointer-coarse:items-center">
@@ -326,5 +329,58 @@ function Compared({
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * What the update changes, by what the files are part of, since when the project has not had the
+ * tool's code, and what taking it or not means for each (RG-4): read before the branch is made.
+ */
+function Stakes({ code }: { code: ToolCode }) {
+  const { t } = useTranslation("repository");
+  const impacts = impactsOf(code);
+  const migrations = impacts.some(({ impact }) => impact === "migrations");
+  return (
+    <section
+      aria-label={t("toolCode.stakes.title")}
+      className="flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm"
+    >
+      <h4 className="font-medium">{t("toolCode.stakes.title")}</h4>
+      {code.since !== null && (
+        <p className="text-muted-foreground">
+          <Trans
+            t={t}
+            i18nKey="toolCode.stakes.since"
+            values={{ branch: code.branch }}
+            components={{ when: <Time value={code.since} />, code: <code className="font-mono" /> }}
+          />
+        </p>
+      )}
+      <div className="flex flex-col gap-2">
+        {impacts.map(({ impact, count }) => (
+          <p key={impact} className="flex flex-col gap-0.5">
+            <span className="font-medium">{t(`toolCode.stakes.${impact}.name`, { count })}</span>
+            <span className="text-muted-foreground">
+              {t("toolCode.stakes.take")} {t(`toolCode.stakes.${impact}.take`)}
+            </span>
+            <span className="text-muted-foreground">
+              {t("toolCode.stakes.leave")} {t(`toolCode.stakes.${impact}.leave`)}
+            </span>
+          </p>
+        ))}
+      </div>
+      {(code.conflicts.length > 0 || migrations) && (
+        <p role="note">
+          {t(
+            code.conflicts.length > 0 && migrations
+              ? "toolCode.stakes.riskBoth"
+              : code.conflicts.length > 0
+                ? "toolCode.stakes.riskConflicts"
+                : "toolCode.stakes.riskMigrations",
+            { count: code.conflicts.length },
+          )}
+        </p>
+      )}
+    </section>
   );
 }

@@ -6,6 +6,7 @@
   "unlinked": "Ce navigateur n'a pas encore la clé de votre projet local : reliez-le depuis son tableau de bord, puis revenez ici.",
   "runs": {
     "of": "Runs de {{environment}}",
+    "tab": "Runs",
     "latest": "Derniers runs",
     "loading": "Chargement des runs…",
     "unread": "Ce run n'a pas pu se lire.",
@@ -90,6 +91,7 @@
     "leavesRun": "Cette requête déclenche <code>{{workflow}}</code>, dont le run s'affiche à gauche.",
     "body": "Corps (JSON)"
   },
+  "toolsHeight": "Hauteur des outils",
   "tools": "Outils du mode test",
   "logs": "Journaux",
   "why": {
