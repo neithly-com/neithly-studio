@@ -65,6 +65,7 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
+import { ForReaders } from "#src/accounts/signed-in.guard";
 import { BranchesService } from "#src/projects/branches.service";
 import { DevService } from "#src/projects/dev.service";
 import { ExecutorErrorFilter } from "#src/projects/executor-client";
@@ -505,6 +506,7 @@ export class RepositoryController {
 
   /** A file of the editor as its project's formatter leaves it, after a visual edit (ADR 0019). */
   @Post("format")
+  @ForReaders()
   @HttpCode(200)
   @OnTheRepository()
   @SerializeOptions({ schema: formattedFileSchema })

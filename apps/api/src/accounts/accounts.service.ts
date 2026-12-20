@@ -42,7 +42,7 @@ export class AccountsService {
     return row !== undefined;
   }
 
-  private async openSession(accountId: string) {
+  async openSession(accountId: string) {
     const token = randomBytes(32).toString("base64url");
     await this.db.insert(sessionsTable).values({
       id: sessionIdOf(token),

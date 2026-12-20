@@ -1,5 +1,5 @@
 import type { INestApplication } from "@nestjs/common";
-import { accountsTable, type Db, sessionsTable } from "@repo/db";
+import { accountsTable, type Db, invitationsTable, sessionsTable } from "@repo/db";
 import { sql } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -172,5 +172,214 @@ describe("once there is an account", () => {
       .send({ email: FIRST.email, password: FIRST.password })
       .expect(201);
     expect(headers["set-cookie"]![0]).toMatch(/; Secure/);
+  });
+});
+
+// In this file, not another: the accounts are one table of one database, which two files running
+// together would empty under each other.
+describe("the people and their roles", () => {
+  const PASSWORD = "correct horse";
+
+  /** An account of a role, signed in: its cookie. */
+  async function signedIn(role: string, email = `${role}@example.com`) {
+    await db
+      .insert(accountsTable)
+      .values({ email, name: role, passwordHash: await hashPassword(PASSWORD), role })
+      .onConflictDoNothing();
+    const response = await api().post("/session").send({ email, password: PASSWORD }).expect(201);
+    return String(response.headers["set-cookie"]![0]).split(";")[0]!;
+  }
+
+  let admin: string;
+  let developer: string;
+  let reader: string;
+
+  beforeEach(async () => {
+    await db.delete(accountsTable);
+    admin = await signedIn("admin");
+    developer = await signedIn("developer");
+    reader = await signedIn("reader");
+  });
+
+  describe("the roles", () => {
+    it("lets a reader read, and refuses it every write", async () => {
+      await api().get("/projects").set("Cookie", reader).expect(200);
+      await api().post("/projects").set("Cookie", reader).send({}).expect(403);
+      await api()
+        .delete("/projects/00000000-0000-7000-8000-000000000000")
+        .set("Cookie", reader)
+        .expect(403);
+    });
+
+    it("lets a reader use the routes that only read, though they are POSTs", async () => {
+      // Past the guard: the project does not exist, which is its own answer.
+      const answer = await api()
+        .post("/projects/00000000-0000-7000-8000-000000000000/repository/search")
+        .set("Cookie", reader)
+        .send({});
+      expect(answer.status).not.toBe(403);
+    });
+
+    it("lets a developer write, but not manage the people", async () => {
+      await api().post("/projects").set("Cookie", developer).send({}).expect(400);
+      await api().get("/people").set("Cookie", developer).expect(403);
+      await api()
+        .post("/invitations")
+        .set("Cookie", developer)
+        .send({ role: "reader" })
+        .expect(403);
+    });
+
+    it("lets an admin do all of it", async () => {
+      const { body } = await api().get("/people").set("Cookie", admin).expect(200);
+      expect(body.people.map(({ role }: { role: string }) => role).toSorted()).toEqual([
+        "admin",
+        "developer",
+        "reader",
+      ]);
+      expect(JSON.stringify(body)).not.toMatch(/password|hash/i);
+    });
+
+    it("reads the role again at each request: a change applies at once", async () => {
+      const { body } = await api().get("/people").set("Cookie", admin).expect(200);
+      const { id } = body.people.find(({ role }: { role: string }) => role === "developer");
+      await api().patch(`/people/${id}`).set("Cookie", admin).send({ role: "reader" }).expect(200);
+      await api().post("/projects").set("Cookie", developer).send({}).expect(403);
+    });
+  });
+
+  describe("changing the people", () => {
+    async function idOf(role: string) {
+      const { body } = await api().get("/people").set("Cookie", admin).expect(200);
+      return body.people.find((person: { role: string }) => person.role === role).id as string;
+    }
+
+    it("keeps one admin at least, however it is asked", async () => {
+      const only = await idOf("admin");
+      await api()
+        .patch(`/people/${only}`)
+        .set("Cookie", admin)
+        .send({ role: "reader" })
+        .expect(409);
+      await api().delete(`/people/${only}`).set("Cookie", admin).expect(409);
+    });
+
+    it("lets an admin go once another is there", async () => {
+      const other = await signedIn("admin", "second@example.com");
+      const first = await idOf("admin");
+      await api().delete(`/people/${first}`).set("Cookie", other).expect(204);
+      await api().get("/projects").set("Cookie", admin).expect(401);
+    });
+
+    it("signs a person out everywhere when it removes them", async () => {
+      await api()
+        .delete(`/people/${await idOf("reader")}`)
+        .set("Cookie", admin)
+        .expect(204);
+      await api().get("/projects").set("Cookie", reader).expect(401);
+    });
+
+    it("answers 404 for a person that is not there, and 400 for a bad role", async () => {
+      const missing = "00000000-0000-7000-8000-000000000000";
+      await api()
+        .patch(`/people/${missing}`)
+        .set("Cookie", admin)
+        .send({ role: "reader" })
+        .expect(404);
+      await api()
+        .patch(`/people/${await idOf("reader")}`)
+        .set("Cookie", admin)
+        .send({ role: "owner" })
+        .expect(400);
+    });
+  });
+
+  describe("the invitations", () => {
+    async function invite(role = "developer") {
+      const { body } = await api()
+        .post("/invitations")
+        .set("Cookie", admin)
+        .send({ role })
+        .expect(201);
+      return body as { id: string; token: string; role: string };
+    }
+    const NEW = { name: "Grace", email: "Grace@Example.com", password: "a new password" };
+
+    it("brings a new account of its role, signed in, and is used up", async () => {
+      const { token } = await invite("reader");
+      await api().get(`/session/invitations/${token}`).expect(200, { role: "reader" });
+      const joined = await api()
+        .post("/session/invitations")
+        .send({ token, ...NEW })
+        .expect(201);
+      expect(joined.body).toMatchObject({ email: "grace@example.com", role: "reader" });
+      const cookie = String(joined.headers["set-cookie"]![0]).split(";")[0]!;
+      await api().get("/projects").set("Cookie", cookie).expect(200);
+      await api().post("/projects").set("Cookie", cookie).send({}).expect(403);
+      // A second use of the same link: nothing.
+      await api().get(`/session/invitations/${token}`).expect(404);
+      await api()
+        .post("/session/invitations")
+        .send({ token, ...NEW, email: "other@example.com" })
+        .expect(404);
+    });
+
+    it("keeps only the hash of the token, and lists the pending ones without it", async () => {
+      const { token, id } = await invite();
+      const rows = await db.select().from(invitationsTable);
+      expect(JSON.stringify(rows)).not.toContain(token);
+      const { body } = await api().get("/invitations").set("Cookie", admin).expect(200);
+      expect(body.invitations.map((row: { id: string }) => row.id)).toContain(id);
+      expect(JSON.stringify(body)).not.toContain(token);
+    });
+
+    it("refuses an invitation that was revoked or has ended", async () => {
+      const revoked = await invite();
+      await api().delete(`/invitations/${revoked.id}`).set("Cookie", admin).expect(204);
+      await api().get(`/session/invitations/${revoked.token}`).expect(404);
+      await api().delete(`/invitations/${revoked.id}`).set("Cookie", admin).expect(404);
+
+      const ended = await invite();
+      await db.update(invitationsTable).set({ expiresAt: sql`now() - interval '1 second'` });
+      await api().get(`/session/invitations/${ended.token}`).expect(404);
+      await api()
+        .post("/session/invitations")
+        .send({ token: ended.token, ...NEW })
+        .expect(404);
+    });
+
+    it("keeps the invitation when the address is taken", async () => {
+      const { token } = await invite();
+      await api()
+        .post("/session/invitations")
+        .send({ token, ...NEW, email: "reader@example.com" })
+        .expect(409);
+      await api()
+        .post("/session/invitations")
+        .send({ token, ...NEW })
+        .expect(201);
+    });
+
+    it("makes one account of a link opened twice at once", async () => {
+      const { token } = await invite();
+      const answers = await Promise.all([
+        api()
+          .post("/session/invitations")
+          .send({ token, ...NEW }),
+        api()
+          .post("/session/invitations")
+          .send({ token, ...NEW, email: "other@example.com" }),
+      ]);
+      expect(answers.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([201, 404]);
+    });
+
+    it("refuses a short password and a token that cannot be one", async () => {
+      const { token } = await invite();
+      await api()
+        .post("/session/invitations")
+        .send({ token, ...NEW, password: "short" })
+        .expect(400);
+      await api().get("/session/invitations/abc").expect(400);
+    });
   });
 });
