@@ -561,6 +561,17 @@
   "comparisonHints": {
     "ilike": "Upper and lower case are the same."
   },
+  "conditionForm": {
+    "view": "View of the condition",
+    "form": "Form",
+    "code": "As code",
+    "left": "Left side",
+    "operator": "Comparison",
+    "right": "Right side",
+    "connective": "Joined by",
+    "add": "Add a condition",
+    "remove": "Remove the condition"
+  },
   "conditionHint": "True: Then; false: Otherwise.",
   "settings": {
     "unit": "{{name}}: unit",

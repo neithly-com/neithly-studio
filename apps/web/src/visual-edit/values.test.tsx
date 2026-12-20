@@ -86,6 +86,34 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     expect(formats).toHaveLength(1);
   });
 
+  it("(#518) writes the condition of an if from a form of comparisons", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    await drawer.getByRole("button", { name: "Formulaire" }).click();
+    const left = drawer.getByRole("textbox", { name: "Côté gauche" });
+    await expect.element(left).toHaveValue("input.order_id");
+    await expect.element(drawer.getByRole("textbox", { name: "Côté droit" })).toHaveValue('""');
+
+    await drawer.getByRole("combobox", { name: "Comparaison" }).selectOptions("!==");
+    await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id !== "") {');
+
+    // A second condition, joined by and, then by or.
+    await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('if (input.order_id !== "" && value === null) {');
+    await drawer.getByRole("combobox", { name: "Reliées par" }).selectOptions("or");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('if (input.order_id !== "" || value === null) {');
+    // Back to the code.
+    await drawer.getByRole("button", { name: "En code" }).click();
+    await expect
+      .element(drawer.getByRole("group", { name: "Condition", exact: true }))
+      .toBeVisible();
+  });
+
   it("opens the Code view at the condition from « Ouvrir dans le code », and at the value of a field", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
