@@ -24,5 +24,5 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
           PROJECT_NUMBER: ${{ vars.ROADMAP_PROJECT_NUMBER }}
-          APPLY: ""
+          APPLY: "1"
         run: node scripts/status-catchup.ts
