@@ -1,19 +1,17 @@
-import { Popover } from "@base-ui/react/popover";
 import { columnDefaultOf, type DefaultKind, type TableColumn } from "@repo/element-index";
-import { Pencil } from "lucide-react";
-import { useId } from "react";
-import { useTranslation, Trans } from "react-i18next";
+import { Check, Pencil } from "lucide-react";
+import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { SettingField, usePendingChoice } from "#src/components/organigram/part-settings";
 import { defaultChoicesOf } from "#src/components/table-columns";
 import { FieldError } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
-import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
 
-// The popover « Valeur par défaut · <colonne> » of a table's form (gardening test of 2026-12-15,
-// K9): what a row takes when it gives none, typed or picked as its type takes it, as « Nouvelle
-// table » does. One written as code (an expression, a function of the app) has no button: the cell
+// The default of a column in its cell (gardening test of 2026-12-15, K9; in place, #533): what a
+// row takes when it gives none, typed or picked as its type takes it, as « Nouvelle table » does.
+// The pencil turns what the cell says into its field, which gives it back once written. One written as code (an expression, a function of the app) has no button: the cell
 // says it, the Code view changes it.
 
 /** Writes the default of a column, none when left out: why it could not, or nothing. */
@@ -64,60 +62,78 @@ function DefaultChoice({
 const given = (kind: DefaultKind, value: string) =>
   value === "" ? undefined : kind === "boolean" ? value === "true" : value;
 
-/** The button of a column's default, after it, and the popover it opens; none when it is code. */
-export function ColumnDefaultButton({
+/**
+ * What a column's default says, and the pencil that turns it into its field in the cell; the pencil
+ * is none when the default is code.
+ */
+export function ColumnDefaultCell({
   column,
+  said,
+  mono,
   disabled,
   onDefault,
 }: {
   column: TableColumn;
+  said: string | undefined;
+  mono: boolean;
   disabled: boolean;
   onDefault: SetDefault;
 }) {
   const { t } = useTranslation("fields");
+  const [editing, setEditing] = useState(false);
   const now = columnDefaultOf(column);
-  if (!now) return null;
+  const write = async (next: string | boolean | undefined) => {
+    const refused = await onDefault(next);
+    if (refused === undefined) setEditing(false);
+    return refused;
+  };
+  if (!now || !editing) {
+    return (
+      <div className="flex items-center justify-between gap-1">
+        <span className={mono ? "font-mono" : undefined}>{said}</span>
+        {now && (
+          <IconButton
+            label={t("default.of", { name: column.name })}
+            className="size-6 shrink-0"
+            disabled={disabled}
+            onClick={() => setEditing(true)}
+          >
+            <Pencil className="size-3.5" />
+          </IconButton>
+        )}
+      </div>
+    );
+  }
   const { kind, value } = now;
   const choices = defaultChoicesOf(kind, column.values ?? []);
   return (
-    <PopoverRoot>
-      <Popover.Trigger
-        render={
-          <IconButton label={t("default.of", { name: column.name })} className="size-6 shrink-0">
-            <Pencil className="size-3.5" />
-          </IconButton>
-        }
-      />
-      <PopoverPopup
-        label={t("default.title", { name: column.name })}
-        className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3"
-      >
-        <h3 className="text-sm font-semibold">
-          <Trans
-            t={t}
-            i18nKey="default.titleOf"
-            values={{ name: column.name }}
-            components={{ name: <span className="font-mono" /> }}
-          />
-        </h3>
+    <div className="flex items-start justify-between gap-1">
+      <div className="min-w-0 flex-1">
         {choices ? (
           <DefaultChoice
             value={value ?? ""}
             choices={choices}
             disabled={disabled}
-            onChoose={(next) => onDefault(given(kind, next))}
+            onChoose={(next) => write(given(kind, next))}
           />
         ) : (
           <SettingField
-            label={t("value")}
+            label={t("default.title", { name: column.name })}
             value={value}
             placeholder={t("default.none")}
             disabled={disabled}
-            onCommit={(next) => onDefault(given(kind, next))}
+            focused
+            onCommit={(next) => write(given(kind, next))}
           />
         )}
-        <p className="text-xs text-muted-foreground">{t("default.hint")}</p>
-      </PopoverPopup>
-    </PopoverRoot>
+      </div>
+      <IconButton
+        label={t("default.done", { name: column.name })}
+        className="size-6 shrink-0"
+        onClick={() => setEditing(false)}
+      >
+        <Check className="size-3.5" />
+      </IconButton>
+    </div>
   );
 }
