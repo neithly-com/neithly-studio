@@ -85,7 +85,10 @@ const worker = mockApi(
 /** The second order of the page, with no status. */
 const SECOND = orderRows.rows[1]!.id as string;
 
-const page = "/projects/boutique/environments/local/database";
+const base = "/projects/boutique/environments/local/database";
+
+/** The rows of the orders: the tables are shown on the home, which a table asked skips. */
+const page = `${base}?table=orders`;
 
 /** A bench, the second product of the shop, which no order points at. */
 const BENCH = "019e4b20-7c13-7d4a-8e52-1f6a3c9d0b49";
@@ -140,7 +143,7 @@ function shop() {
     }),
   );
 }
-const engineTab = `${page}?tab=engine`;
+const engineTab = `${base}?tab=engine`;
 
 describe("the database of an environment", () => {
   beforeEach(() => {
@@ -315,7 +318,7 @@ describe("the database of an environment", () => {
   });
 
   it("draws its tables in the tab MCD, their keys marked, and says each relation", async () => {
-    const screen = await renderApp(`${page}?tab=mcd`);
+    const screen = await renderApp(`${base}?tab=mcd`);
     const orders = screen.getByRole("region", { name: "orders" });
 
     await expect.element(orders.getByText("5 colonnes")).toBeVisible();
@@ -336,7 +339,7 @@ describe("the database of an environment", () => {
   });
 
   it("zooms the diagram, and lights the relations of the table the pointer is over", async () => {
-    const screen = await renderApp(`${page}?tab=mcd`);
+    const screen = await renderApp(`${base}?tab=mcd`);
     const orders = screen.getByRole("region", { name: "orders" });
     await expect.element(orders).toBeVisible();
 
@@ -359,7 +362,7 @@ describe("the database of an environment", () => {
   // `created_at` was cut to « c »: « timestamp with time zone » took the width of its box (test
   // of 2026-12-13).
   it("writes a type short in the MCD, and gives the name of a column the room first", async () => {
-    const screen = await renderApp(`${page}?tab=mcd`);
+    const screen = await renderApp(`${base}?tab=mcd`);
     const orders = screen.getByRole("region", { name: "orders" });
     const name = orders.getByText("created_at", { exact: true });
     await expect.element(name).toBeVisible();
@@ -386,7 +389,7 @@ describe("the database of an environment", () => {
         ],
       }),
     );
-    const screen = await renderApp(`${page}?tab=mcd`);
+    const screen = await renderApp(`${base}?tab=mcd`);
 
     await expect
       .element(screen.getByRole("link", { name: "Modifier dans l'éditeur" }))
@@ -1021,7 +1024,7 @@ describe("the fields of a row, each by the type of its column", () => {
   });
 
   it("shows a boolean as a switch, a date, a moment and a time in the browser's fields", async () => {
-    const screen = await renderApp(page);
+    const screen = await renderApp(`${base}?table=deliveries`);
 
     await screen.getByRole("button", { name: `Ouvrir la ligne ${DELIVERY}` }).click();
     const panel = screen.getByRole("region", { name: `Ligne ${DELIVERY}` });
@@ -1064,7 +1067,7 @@ describe("the fields of a row, each by the type of its column", () => {
   });
 
   it("filters a column by the field of its type, and says its value in words", async () => {
-    const screen = await renderApp(page);
+    const screen = await renderApp(`${base}?table=deliveries`);
     await screen.getByRole("button", { name: /^Filtrer/ }).click();
     const filters = screen.getByRole("dialog", { name: "Filtres de deliveries" });
     const column = filters.getByRole("combobox", { name: "Colonne" });
@@ -1123,7 +1126,7 @@ describe("the fields of a row, each by the type of its column", () => {
   });
 
   it("opens the filters of a boolean column on its switch", async () => {
-    const screen = await renderApp(page);
+    const screen = await renderApp(`${base}?table=deliveries`);
 
     await screen.getByRole("button", { name: "Actions sur la colonne paid" }).click();
     await screen.getByRole("menuitem", { name: "Filtrer sur cette colonne" }).click();
@@ -1146,7 +1149,7 @@ describe("the fields of a row, each by the type of its column", () => {
         ],
       }),
     );
-    const screen = await renderApp(page);
+    const screen = await renderApp(`${base}?table=deliveries`);
 
     await screen.getByRole("button", { name: `Ouvrir la ligne ${DELIVERY}` }).click();
     const panel = screen.getByRole("region", { name: `Ligne ${DELIVERY}` });
@@ -1156,7 +1159,7 @@ describe("the fields of a row, each by the type of its column", () => {
   });
 
   it("sends what the switch and the browser's fields say, a moment in UTC", async () => {
-    const screen = await renderApp(page);
+    const screen = await renderApp(`${base}?table=deliveries`);
 
     await screen.getByRole("button", { name: `Ouvrir la ligne ${DELIVERY}` }).click();
     const panel = screen.getByRole("region", { name: `Ligne ${DELIVERY}` });
@@ -1197,7 +1200,7 @@ describe("the fields of a row, each by the type of its column", () => {
   });
 
   it("leaves a switch or a list of a new row to its default until it is touched, and back", async () => {
-    const screen = await renderApp(page);
+    const screen = await renderApp(`${base}?table=deliveries`);
 
     await screen.getByRole("button", { name: "Ajouter une ligne" }).click();
     const panel = screen.getByRole("region", { name: "Nouvelle ligne de deliveries" });
@@ -1262,7 +1265,7 @@ describe("the fields of a row, each by the type of its column", () => {
   // of 2026-12-13).
   it("says the values of a list in words, and sends them as the code writes them", async () => {
     works();
-    const screen = await renderApp(page);
+    const screen = await renderApp(`${base}?table=works`);
 
     await screen.getByRole("button", { name: "Ajouter une ligne" }).click();
     const panel = screen.getByRole("region", { name: "Nouvelle ligne de works" });
@@ -1288,7 +1291,7 @@ describe("the fields of a row, each by the type of its column", () => {
   // 2026-12-13).
   it("starts a column as wide as its name, which breaks only after an underscore", async () => {
     works();
-    const screen = await renderApp(page);
+    const screen = await renderApp(`${base}?table=works`);
 
     const sort = screen.getByRole("button", { name: "Trier par taux_horaire" });
     await expect.element(sort).toBeVisible();
@@ -1490,7 +1493,7 @@ describe("what deleting a row does to the rows that point at it", () => {
 
   /** Asks to delete the products whose keys are given, from the grid of products. */
   async function askToDelete(keys: string[]) {
-    const screen = await renderApp(`${page}?table=products`);
+    const screen = await renderApp(`${base}?table=products`);
     for (const key of keys) {
       await screen.getByRole("checkbox", { name: `Choisir la ligne ${key}` }).click();
     }
@@ -1617,6 +1620,35 @@ describe("what deleting a row does to the rows that point at it", () => {
 });
 
 // Rows were added one at a time only (gardening test of 2026-12-13, J11).
+describe("the tables of the database, on its home", () => {
+  it("shows a card per table, searched over the free width, and opens the rows of one", async () => {
+    const screen = await renderApp(base);
+
+    const cards = screen.getByRole("list", { name: "Tables" });
+    await expect.element(cards.getByRole("button", { name: /^orders/ })).toBeVisible();
+    await expect.element(cards.getByRole("button", { name: /^products/ })).toBeVisible();
+    await expect.element(cards.getByText("1 relation").first()).toBeVisible();
+
+    // The name of a table, or a column of it, finds it.
+    await screen.getByRole("searchbox", { name: "Chercher parmi les tables" }).fill("zzz");
+    await expect
+      .element(screen.getByText("Aucune table ne correspond à cette recherche."))
+      .toBeVisible();
+    await screen.getByRole("searchbox", { name: "Chercher parmi les tables" }).fill("products");
+    await expect.element(cards.getByRole("button", { name: /^products/ })).toBeVisible();
+    await screen.getByRole("searchbox", { name: "Chercher parmi les tables" }).fill("quantity");
+    await expect.element(cards.getByRole("button", { name: /^orders/ })).toBeVisible();
+    await expect.element(cards.getByRole("button", { name: /^products/ })).not.toBeInTheDocument();
+    await screen.getByRole("searchbox", { name: "Chercher parmi les tables" }).fill("");
+
+    await cards.getByRole("button", { name: /^products/ }).click();
+    await expect.element(screen.getByRole("table", { name: "Lignes de products" })).toBeVisible();
+    // Back to the home.
+    await screen.getByRole("button", { name: "Toutes les tables" }).click();
+    await expect.element(screen.getByRole("list", { name: "Tables" })).toBeVisible();
+  });
+});
+
 describe("rows added together, pasted in JSON or from a spreadsheet", () => {
   /** The rows the project wrote for a batch: each with its key and its default. */
   const batchWrites = () =>
