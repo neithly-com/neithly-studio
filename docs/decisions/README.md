@@ -69,6 +69,7 @@ request of its own when nothing is built yet.
 | [0052](0052-editor-linter.md)                         | The project's linter in the editor                              | accepted, built                       |
 | [0055](0055-environments-updated-by-hand.md)          | Dev follows its branch, the other environments by hand          | accepted (#579)                       |
 | [0056](0056-one-workflow-engine.md)                   | One workflow engine: the platform drops its own                 | accepted (#552)                       |
+| [0057](0057-host-api.md)                              | The host of the remote through its API: branch protection       | accepted (#570)                       |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).
