@@ -1565,7 +1565,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     for (const app of back.apps) {
       const at = join(folder, "apps", app.id);
       try {
-        await access(join(at, (await runOf(at, this.extensions.read().kinds)).built));
+        const run = await runOf(at, this.extensions.read().kinds);
+        if (!run) continue;
+        await access(join(at, run.built));
         apps.push(app);
       } catch {
         // An application this deploy added: the version before has none.
@@ -1594,7 +1596,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       const at = join(folder, "apps", candidate.id);
       try {
         const run = await runOf(at, this.extensions.read().kinds);
-        if (!run.migrate) continue;
+        if (!run?.migrate) continue;
         await access(join(at, run.migrate.requires));
         app = candidate;
         migrate = run.migrate;
@@ -1684,10 +1686,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
       };
       const cwd = join(folder, "apps", app.id);
-      const { command, args } = spawnOf(
-        (await runOf(cwd, this.extensions.read().kinds)).start,
-        linux,
-      );
+      const run = await runOf(cwd, this.extensions.read().kinds);
+      if (!run) {
+        // Its extension removed since the deploy asked for it: waitForDev says it did not start.
+        this.logger.warn(`The Dev application ${app.id} of ${projectId} is of no kind installed`);
+        continue;
+      }
+      const { command, args } = spawnOf(run.start, linux);
       const running = new DevProcess({
         command,
         args,
@@ -1728,10 +1733,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     for (const app of config.apps) {
       const url = `http://127.0.0.1:${app.port}/health`;
       const running = this.devApps.get(projectId)?.get(app.id);
+      if (!running) {
+        failed = true;
+        lines.push(`${app.id}: not started, its kind is not installed: import its extension`);
+        continue;
+      }
       let ok = false;
       let stopping = false;
       while (!ok && Date.now() < until && !this.closing.has(projectId)) {
-        if ((running?.current.restarts ?? 0) >= START_STOPS) {
+        if (running.current.restarts >= START_STOPS) {
           stopping = true;
           break;
         }
@@ -1746,7 +1756,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         lines.push(`${app.id}: port ${app.port}, answers`);
       } else {
         failed = true;
-        const output = running?.current.output ?? "";
+        const output = running.current.output;
         const why = stopping
           ? `stopped ${START_STOPS} times before it answered /health`
           : "does not answer /health";

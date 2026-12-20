@@ -1,14 +1,11 @@
+import { FIXTURE_EXTENSIONS } from "@repo/app-kinds/fixtures";
 import { ExtensionStore } from "@repo/app-kinds/store";
 import { describe, expect, it } from "vitest";
 
-import { SHIPPED_EXTENSIONS } from "#src/extensions/extensions";
 import { readFolder } from "#src/projects/application-folders";
 
-/** The built-in kinds and those of the extensions the tool ships with, none imported. */
-const { kinds } = new ExtensionStore({
-  shipped: SHIPPED_EXTENSIONS,
-  installed: "/no/such/folder",
-}).read();
+/** The built-in kinds and FastAPI, imported. */
+const { kinds } = new ExtensionStore(FIXTURE_EXTENSIONS).read();
 
 const manifest = (dependencies: object, devDependencies: object = {}) =>
   JSON.stringify({ name: "app", dependencies, devDependencies });

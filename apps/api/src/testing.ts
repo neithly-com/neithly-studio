@@ -4,6 +4,7 @@ import { type AddressInfo, createServer } from "node:net";
 import type { INestApplication, Type } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test, type TestingModuleBuilder } from "@nestjs/testing";
+import { FIXTURE_EXTENSIONS } from "@repo/app-kinds/fixtures";
 import request from "supertest";
 import { expect } from "vitest";
 
@@ -88,6 +89,8 @@ export async function startApp({
     .useValue(
       apiEnv({
         ...process.env,
+        // FastAPI as an import leaves it, never the extensions of the machine the tests run on.
+        EXTENSIONS_DIR: FIXTURE_EXTENSIONS,
         ...env,
       }),
     );

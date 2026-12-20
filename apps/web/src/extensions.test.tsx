@@ -1,4 +1,4 @@
-// The extensions of the instance (ADR 0032): the page at the bottom of the sidebar, in cards, and the
+// The extensions of the instance (ADR 0036): the page at the bottom of the sidebar, in cards, and the
 // same seen from a project, its own first; the panel of one, with the applications that use it, its
 // update and its removal, refused while it is used; the import from a public GitHub repository.
 import "./styles.css";
@@ -20,7 +20,13 @@ const fastapi: ExtensionItem = {
   description: "A Python API, with SQLAlchemy over the tables of the project.",
   type: "app-kind",
   tier: "official",
-  source: { kind: "shipped" },
+  source: {
+    repository: "neithly-com/nocode-platform-extensions",
+    folder: "fastapi",
+    ref: "v1.1.0",
+    commit: "b".repeat(40),
+    installedAt: "2026-12-20T00:30:00.000Z",
+  },
   family: "api",
   language: "python",
   model: true,
@@ -48,7 +54,6 @@ const django: ExtensionItem = {
   type: "app-kind",
   tier: "community",
   source: {
-    kind: "github",
     repository: "someone/extensions",
     folder: "django",
     ref: "v1.0.0",
@@ -82,13 +87,13 @@ const sources = (version: string, ref = `v${version}`): ExtensionSources => ({
       installed: "1.0.0",
     },
     {
-      folder: "fastapi",
-      id: "fastapi",
-      name: "FastAPI",
+      folder: "vite",
+      id: "vite",
+      name: "Vite",
       version: "2.0.0",
       description: null,
       tools: [],
-      problem: "shipped",
+      problem: "built_in",
       installed: null,
     },
   ],
@@ -116,8 +121,18 @@ describe("the extensions page", () => {
     await expect.element(card.getByText("Officielle", { exact: true })).toBeVisible();
     await expect.element(card.getByText("1 application", { exact: true })).toBeVisible();
     await expect.element(card.getByText("1.1.0", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("neithly-com/nocode-platform-extensions")).toBeVisible();
     const other = screen.getByRole("listitem").filter({ hasText: "Django" });
     await expect.element(other.getByText("someone/extensions")).toBeVisible();
+  });
+
+  // The tool ships none (ADR 0036): a new instance learns where the official ones are.
+  it("says where the official extensions are when none is installed", async () => {
+    worker.use(getListExtensionsMockHandler({ extensions: [], unread: 0 }));
+    const screen = await renderApp("/extensions");
+
+    await expect.element(screen.getByText(/neithly-com\/nocode-platform-extensions/)).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
   });
 
   it("filters the cards by who stands behind them", async () => {
@@ -214,7 +229,7 @@ describe("the import of an extension", () => {
       .fill("https://github.com/someone/extensions");
     await dialog.getByRole("button", { name: "Lire" }).click();
     await expect.element(dialog.getByText("L'outil a déjà ce type d'application.")).toBeVisible();
-    await expect.element(dialog.getByRole("radio", { name: /FastAPI/ })).toBeDisabled();
+    await expect.element(dialog.getByRole("radio", { name: /Vite/ })).toBeDisabled();
     await expect.element(dialog.getByRole("radio", { name: /Django/ })).toBeChecked();
     expect(asked).toEqual(["someone/extensions"]);
 

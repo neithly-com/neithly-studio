@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { type Extension, extensionSchema } from "@repo/app-kinds/extension";
+import { APP_KINDS } from "@repo/app-kinds";
+import { type Extension, extensionSchema, issuesOf } from "@repo/app-kinds/extension";
 import {
   type ExtensionSource,
   ExtensionStore,
@@ -26,7 +27,7 @@ const OFFICIAL_OWNER = "neithly-com";
 /** Why an extension cannot be installed or removed, as the API says it (`problem`). */
 export class ExtensionRefused extends ConflictException {
   constructor(
-    readonly problem: "shipped" | "id_taken" | "in_use" | "invalid_extension" | "links",
+    readonly problem: "built_in" | "id_taken" | "in_use" | "invalid_extension" | "links",
     message: string,
   ) {
     super({ statusCode: 409, problem, message });
@@ -66,7 +67,7 @@ async function linkUnder(folder: string): Promise<string | undefined> {
 }
 
 /**
- * The extensions of the instance (ADR 0032): listed with the applications they bring the kind of,
+ * The extensions of the instance (ADR 0036): listed with the applications they bring the kind of,
  * imported from a folder of a public GitHub repository at a commit, removed when no application
  * needs them. An import writes a folder into `EXTENSIONS_DIR`, which the executor reads too.
  */
@@ -125,8 +126,7 @@ export class ExtensionsService {
 
   private itemOf(installed: InstalledExtension, uses: ExtensionItem["uses"]): ExtensionItem {
     const { extension, source } = installed;
-    const official =
-      source.kind === "shipped" || source.repository.split("/")[0] === OFFICIAL_OWNER;
+    const official = source.repository.split("/")[0] === OFFICIAL_OWNER;
     return {
       id: extension.id,
       name: extension.name,
@@ -172,26 +172,17 @@ export class ExtensionsService {
     manifest: unknown,
     repository: string,
   ):
-    | { ok: false; problem: "invalid_extension" | "shipped" | "id_taken"; message: string }
+    | { ok: false; problem: "invalid_extension" | "built_in" | "id_taken"; message: string }
     | { ok: true; extension: Extension; installed: InstalledExtension | undefined } {
     const parsed = extensionSchema.safeParse(manifest);
     if (!parsed.success) {
-      return {
-        ok: false,
-        problem: "invalid_extension",
-        message: parsed.error.issues
-          .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-          .join("; "),
-      };
+      return { ok: false, problem: "invalid_extension", message: issuesOf(parsed.error) };
     }
     const { id } = parsed.data;
-    if (["nestjs", "vite"].includes(id)) {
-      return { ok: false, problem: "shipped", message: `${id} is a kind of the tool's own` };
+    if (APP_KINDS.some((kind) => kind.id === id)) {
+      return { ok: false, problem: "built_in", message: `${id} is a kind of the tool's own` };
     }
     const known = this.store.find(id);
-    if (known?.source.kind === "shipped") {
-      return { ok: false, problem: "shipped", message: `${id} comes with the tool` };
-    }
     if (known && known.source.repository !== repository) {
       return {
         ok: false,
@@ -243,7 +234,7 @@ export class ExtensionsService {
    */
   async install({ repository, folder, ref }: InstallExtension) {
     const commit = await this.github.commitOf(repository, ref);
-    const dir = resolve(this.store.dirs.installed);
+    const dir = resolve(this.store.dir);
     await mkdir(dir, { recursive: true });
     const id = await this.withArchive(repository, commit, async (files) => {
       const from = resolve(files, folder);
@@ -268,7 +259,6 @@ export class ExtensionsService {
       }
       const { id } = refusal.extension;
       const source: ExtensionSource = {
-        kind: "github",
         repository,
         folder,
         ref,
@@ -301,9 +291,6 @@ export class ExtensionsService {
         message: `No extension ${id}`,
       });
     }
-    if (installed.source.kind === "shipped") {
-      throw new ExtensionRefused("shipped", `${id} comes with the tool`);
-    }
     const uses = (await this.uses()).byKind.get(id) ?? [];
     if (uses.length > 0) {
       throw new ExtensionRefused(
@@ -312,7 +299,7 @@ export class ExtensionsService {
       );
     }
     // Moved aside first: the servers stop reading it at once, even if removing its files fails.
-    const aside = join(this.store.dirs.installed, `.${randomUUID()}`);
+    const aside = join(this.store.dir, `.${randomUUID()}`);
     await rename(installed.folder, aside);
     this.store.forget();
     await rm(aside, { recursive: true, force: true });

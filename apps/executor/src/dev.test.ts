@@ -505,7 +505,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
   const adminKey = "k".repeat(64);
 
   /**
-   * A project with one application and no dependency: its build copies its source to dist,
+   * A project with one API and no dependency installed: its build copies its source to dist,
    * unless state.txt says otherwise (`broken` fails, `slow` takes 4 s, `stuck` never ends,
    * `crashes` builds an application that stops as it starts). It answers with what Dev gave it.
    * With `migrate`, its build has a dist/migrate.js, that source.
@@ -535,6 +535,11 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       'else if (state === "stuck") setTimeout(() => {}, 120_000);\n' +
       "else build();\n",
     "state.txt": `${state}\n`,
+    // An API of the tool, by its dependencies: Dev runs an application as its kind says.
+    "apps/api/package.json": JSON.stringify({
+      name: "api",
+      dependencies: { "@nestjs/core": "12", "@repo/workflow": "workspace:*" },
+    }),
     "apps/api/src/main.js":
       'const { createServer } = require("node:http");\n' +
       "createServer((request, response) => {\n" +

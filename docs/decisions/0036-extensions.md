@@ -1,9 +1,10 @@
 # 0036. Extensions: one format for whatever extends the tool
 
-Date: 20 December 2026. Status: accepted on 20 December 2026. The format and the kinds of application
-it brings are built (#621), so are their tools out of the image (#624); the import from GitHub and
-the settings page are not yet. The details of the first type, `app-kind`, are in ADR 0032 ("Guests
-come from extensions", "The languages of the extensions are out of the image").
+Date: 20 December 2026. Status: accepted on 20 December 2026. Built: the format and the kinds of
+application it brings (#621), their tools out of the image (#624), the import from GitHub and the
+Extensions page (#639), and the tool shipping none (below). The details of the first type,
+`app-kind`, are in ADR 0032 ("Guests come from extensions", "The languages of the extensions are
+out of the image", "Extensions are imported from GitHub").
 
 ## Context
 
@@ -17,6 +18,9 @@ that runs no Python should not carry Python.
 - **One format, one place, one future marketplace for every type of extension.** An extension is a
   folder with an `extension.json` (`id`, `name`, `version`, `type`). The first type is `app-kind`;
   other types come in the same format.
+- **`module` is the next type planned** (#659, an idea, not built): a business block, such as
+  "Stripe billing", that adds by itself functions, workflows, events, tables and nodes of the
+  visual editor to a project, with its settings.
 - **Imported from a public GitHub repository and a folder in it**, for the whole instance, not per
   project. There is no repository of kits apart: the official extensions live in
   `neithly-com/nocode-platform-extensions`.
@@ -24,8 +28,8 @@ that runs no Python should not carry Python.
   its SHA-256 per platform, and the executor installs them on first need into `/data/toolchains`.
 - **A marketplace comes later**: community, official and certified extensions, each one able to be
   disabled, visible in the tool and on the public site.
-- **FastAPI is the first extension**, shipped in `packages/app-kinds/extensions/fastapi` until the
-  import is built.
+- **FastAPI is the first extension**, in `neithly-com/nocode-platform-extensions` (see "The tool
+  ships no extension").
 
 ## Rejected
 
@@ -35,5 +39,29 @@ that runs no Python should not carry Python.
 
 ## Consequences
 
-- Next step: import an extension from GitHub, and a settings page (Settings › Extensions).
 - A Python guest runs no workflow: it starts one by calling an API of the tool over HTTP (ADR 0032).
+
+## The tool ships no extension (20 December 2026)
+
+FastAPI was kept in `packages/app-kinds/extensions` until the import was built. Once it was, that
+folder made two kinds of extension: one shipped, that could be neither updated nor removed, copied
+beside the bundles of the API and the executor, with its own refusal (`shipped`) and its own
+source; and the imported ones. Two paths for one format.
+
+- **Every extension is imported**, the official ones included: `ExtensionStore` reads one folder,
+  `EXTENSIONS_DIR`, and each extension there has its `.source.json`. A new instance knows NestJS
+  and Vite; FastAPI is one import away, from `neithly-com/nocode-platform-extensions`.
+- **The official extensions live in that repository**, one folder per extension in the folder of
+  its type (`app-kinds/fastapi/`, later `app-kinds/django/`, `modules/…`), released by tags. Their models' own tests (pytest for
+  FastAPI) run in its CI, not in the tool's.
+- **The tests of the tool** read a small extension as an import leaves it,
+  `@repo/app-kinds/fixtures` (`FIXTURE_EXTENSIONS`), never the folder of the machine they run on.
+- **An id of a built-in kind** (`nestjs`, `vite`) is refused at import as `built_in`, read from
+  `APP_KINDS`, never from a list of its own.
+- **Dev does not guess a kind**: an application whose kind is not installed is not started, and
+  the deploy says so, where it used to be run as a NestJS API.
+
+### Rejected
+
+- Installing the official extensions on the first start: a download the administrator did not
+  ask for, and the same import path written twice.

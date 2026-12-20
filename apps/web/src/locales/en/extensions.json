@@ -19,7 +19,7 @@
   },
   "import": "Import an extension",
   "noMatch": "No extension matches these filters. <button>Clear the filters</button>",
-  "none": "No extension is installed yet.",
+  "none": "No extension is installed yet. The official ones, such as FastAPI, are in the repository neithly-com/nocode-platform-extensions: import them with “Import an extension”.",
   "loading": "Loading extensions…",
   "failed": "The extensions could not be loaded.",
   "stale": "The extensions could not be refreshed: this list may be out of date.",
@@ -43,7 +43,6 @@
     "web": "Web app"
   },
   "card": {
-    "builtIn": "Built in",
     "applications_one": "{{count}} application",
     "applications_other": "{{count}} applications",
     "projects_one": "{{count}} project",
@@ -60,7 +59,6 @@
     "toolsHint": "Downloaded on the server the first time an application needs them.",
     "noTools": "No tool to download.",
     "source": "Source",
-    "shipped": "Comes with the tool.",
     "repository": "Repository",
     "folder": "Folder",
     "ref": "Version",
@@ -78,7 +76,6 @@
     "checkFailed": "Could not look for a newer version: {{reason}}",
     "updated": "Updated to {{version}}.",
     "uninstall": "Uninstall {{name}}",
-    "uninstallShipped": "It comes with the tool: it cannot be uninstalled.",
     "missing": "This extension is not installed anymore.",
     "uninstallUsed_one": "Used by {{count}} application: remove it from its project before uninstalling.",
     "uninstallUsed_other": "Used by {{count}} applications: remove them from their projects before uninstalling."
@@ -111,7 +108,7 @@
     "invalidName": "This extension.json cannot be read",
     "problems": {
       "invalid_extension": "Its extension.json does not follow the format.",
-      "shipped": "The tool already has this application type.",
+      "built_in": "The tool already has this application type.",
       "id_taken": "An extension of this id comes from another repository."
     },
     "refusals": {

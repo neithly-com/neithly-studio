@@ -1,36 +1,31 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { APP_KINDS, type AppKind, kindOfManifest } from "@repo/app-kinds";
-
-import { SHIPPED_KINDS } from "#src/extensions";
+import { type AppKind, kindOfManifest } from "@repo/app-kinds";
 
 /** How Dev runs an application: what its kind says (ADR 0032). */
 export type AppRun = NonNullable<AppKind["run"]>;
 
 /**
- * How Dev ran every API before the kinds of ADR 0032, those of NestJS: taken for a folder whose
- * kind it cannot tell (a `package.json` gone or unreadable), so that it is started as before.
- */
-const AS_BEFORE: AppRun = APP_KINDS.find((kind) => kind.id === "nestjs")!.run!;
-
-/**
  * How Dev runs the application of `folder`, an `apps/<id>` of the project, by its kind among
- * `kinds`: the built-in ones and those of the extensions installed.
+ * `kinds`: the built-in ones and those of the extensions installed. Undefined when its kind is not
+ * known (an extension removed, a manifest that does not read) or does not run: Dev does not guess,
+ * it leaves the application out and says so.
  */
 export async function runOf(
   folder: string,
-  kinds: readonly AppKind[] = SHIPPED_KINDS(),
-): Promise<AppRun> {
+  kinds: readonly AppKind[],
+): Promise<AppRun | undefined> {
+  let manifest: unknown;
   try {
-    const manifest: unknown = JSON.parse(await readFile(join(folder, "package.json"), "utf8"));
-    if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) {
-      return AS_BEFORE;
-    }
-    return kindOfManifest(manifest as Record<string, unknown>, kinds)?.run ?? AS_BEFORE;
+    manifest = JSON.parse(await readFile(join(folder, "package.json"), "utf8"));
   } catch {
-    return AS_BEFORE;
+    return undefined;
   }
+  if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) {
+    return undefined;
+  }
+  return kindOfManifest(manifest as Record<string, unknown>, kinds)?.run;
 }
 
 /**

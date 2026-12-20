@@ -10,7 +10,7 @@ const SAID = [
   "links",
   "no_extension",
   "invalid_extension",
-  "shipped",
+  "built_in",
   "id_taken",
 ] as const;
 
@@ -19,7 +19,7 @@ export function extensionRefusal(error: unknown) {
   const failed = error as Error & { status?: number; info?: { problem?: string } };
   const problem = failed.info?.problem;
   const known = SAID.find((each) => each === problem);
-  if (known === "invalid_extension" || known === "shipped" || known === "id_taken") {
+  if (known === "invalid_extension" || known === "built_in" || known === "id_taken") {
     return i18n.t(`extensions:importDialog.problems.${known}`);
   }
   if (known !== undefined) {

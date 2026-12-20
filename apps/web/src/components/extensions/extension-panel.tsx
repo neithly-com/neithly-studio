@@ -172,39 +172,33 @@ function PanelBody({ extension, onRemoved }: { extension: ExtensionItem; onRemov
       </Part>
 
       <Part title={t("panel.source")} icon={GitBranch}>
-        {source.kind === "shipped" ? (
-          <p className="text-sm text-muted-foreground">{t("panel.shipped")}</p>
-        ) : (
-          <>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-              <Row label={t("panel.repository")}>
-                <a
-                  href={`https://github.com/${source.repository}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={cn(textLink, "font-mono")}
-                >
-                  {source.repository}
-                </a>
-              </Row>
-              <Row label={t("panel.folder")}>
-                <span className="font-mono">{source.folder || t("panel.root")}</span>
-              </Row>
-              <Row label={t("panel.ref")}>
-                <span className="font-mono">{source.ref}</span>
-              </Row>
-              <Row label={t("panel.commit")}>
-                <span className="font-mono" title={source.commit}>
-                  {source.commit.slice(0, 7)}
-                </span>
-              </Row>
-              <Row label={t("panel.installedAt")}>
-                <Time value={source.installedAt} />
-              </Row>
-            </dl>
-            <Update extension={extension} source={source} />
-          </>
-        )}
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+          <Row label={t("panel.repository")}>
+            <a
+              href={`https://github.com/${source.repository}`}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(textLink, "font-mono")}
+            >
+              {source.repository}
+            </a>
+          </Row>
+          <Row label={t("panel.folder")}>
+            <span className="font-mono">{source.folder || t("panel.root")}</span>
+          </Row>
+          <Row label={t("panel.ref")}>
+            <span className="font-mono">{source.ref}</span>
+          </Row>
+          <Row label={t("panel.commit")}>
+            <span className="font-mono" title={source.commit}>
+              {source.commit.slice(0, 7)}
+            </span>
+          </Row>
+          <Row label={t("panel.installedAt")}>
+            <Time value={source.installedAt} />
+          </Row>
+        </dl>
+        <Update extension={extension} source={source} />
       </Part>
 
       <Uninstall extension={extension} onRemoved={onRemoved} />
@@ -291,7 +285,7 @@ function Update({
   source,
 }: {
   extension: ExtensionItem;
-  source: Extract<ExtensionItem["source"], { kind: "github" }>;
+  source: ExtensionItem["source"];
 }) {
   const { t } = useTranslation("extensions");
   const changed = useExtensionsChanged();
@@ -368,8 +362,7 @@ function Update({
 }
 
 /**
- * Its removal: a red trash, refused while an application uses it or when the tool ships it, with
- * why beside it; asked once in a dialog, since its folder goes (it can be imported again).
+ * Its removal: a red trash, refused while an application uses it, with why beside it; asked once in a dialog, since its folder goes (it can be imported again).
  */
 function Uninstall({ extension, onRemoved }: { extension: ExtensionItem; onRemoved: () => void }) {
   const { t } = useTranslation(["extensions", "common"]);
@@ -378,11 +371,9 @@ function Uninstall({ extension, onRemoved }: { extension: ExtensionItem; onRemov
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const why =
-    extension.source.kind === "shipped"
-      ? t("panel.uninstallShipped")
-      : extension.uses.length > 0
-        ? t("panel.uninstallUsed", { count: extension.uses.length })
-        : undefined;
+    extension.uses.length > 0
+      ? t("panel.uninstallUsed", { count: extension.uses.length })
+      : undefined;
   const label = t("panel.uninstall", { name: extension.name });
 
   const remove = async () => {
@@ -432,8 +423,7 @@ function Uninstall({ extension, onRemoved }: { extension: ExtensionItem; onRemov
         </Dialog.Title>
         <Dialog.Description className="text-sm">
           {t("uninstall.text", {
-            repository:
-              extension.source.kind === "github" ? extension.source.repository : extension.id,
+            repository: extension.source.repository,
           })}
         </Dialog.Description>
         {failure !== undefined && (

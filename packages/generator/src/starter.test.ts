@@ -87,6 +87,7 @@ describe("guestApplicationFiles", () => {
       "..",
       "..",
       "app-kinds",
+      "fixtures",
       "extensions",
       "fastapi",
       "model",
@@ -100,8 +101,7 @@ describe("guestApplicationFiles", () => {
         "apps/billing/package.json",
         "apps/billing/pyproject.toml",
         "apps/billing/src/app/main.py",
-        "apps/billing/src/app/admin.py",
-        "apps/billing/tests/test_admin.py",
+        "apps/billing/.env.example",
       ]),
     );
     const manifest = JSON.parse(byPath.get("apps/billing/package.json")!) as Record<
@@ -110,7 +110,8 @@ describe("guestApplicationFiles", () => {
     >;
     expect(manifest).toMatchObject({ name: "billing", nocode: { kind: "fastapi" } });
     expect(byPath.get("apps/billing/pyproject.toml")).toContain('name = "billing"');
-    expect(byPath.get("apps/billing/src/app/settings.py")).toContain("port: int = 3002");
+    expect(byPath.get("apps/billing/.env.example")).toMatch(/^PORT=3002$/m);
+    expect(byPath.get("apps/billing/src/app/main.py")).toContain('title="Ma Boutique"');
     for (const [path, content] of byPath) {
       expect(content, path).not.toMatch(/\{\{[A-Z_]+\}\}/);
     }

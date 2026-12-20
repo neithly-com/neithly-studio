@@ -4,10 +4,9 @@ import { join } from "node:path";
 
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { FIXTURE_EXTENSIONS } from "./fixtures";
 import { APP_KINDS } from "./index";
 import { ExtensionStore, SOURCE_FILE } from "./store";
-
-const SHIPPED = join(import.meta.dirname, "..", "extensions");
 
 const guest = (id: string) => ({
   id,
@@ -23,7 +22,6 @@ const guest = (id: string) => ({
 });
 
 const source = {
-  kind: "github",
   repository: "alice/extensions",
   folder: "django",
   ref: "v1.0.0",
@@ -37,7 +35,7 @@ function temporary() {
   return dir;
 }
 
-/** Writes an extension folder: its manifest, its source unless shipped, a model if asked. */
+/** Writes an extension folder: its manifest, its source if given, a model if asked. */
 function write(
   dir: string,
   folder: string,
@@ -54,35 +52,35 @@ function write(
 }
 
 describe("the extensions of an instance", () => {
-  it("knows FastAPI from the extension the tool ships, with its model", () => {
-    const { kinds, extensions } = new ExtensionStore({ shipped: SHIPPED, installed: "" }).read();
-    expect(kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "fastapi"]);
-    expect(extensions[0]?.source).toEqual({ kind: "shipped" });
-    expect(extensions[0]?.model).toBeDefined();
+  it("knows only the built-in kinds when none is imported", () => {
+    expect(new ExtensionStore(join(temporary(), "none")).read()).toEqual({
+      kinds: APP_KINDS,
+      extensions: [],
+    });
   });
 
-  it("adds those imported after those shipped, with their source, and a model only where there is one", () => {
+  it("adds those imported after the built-in ones, with their source, and a model only where there is one", () => {
     const installed = temporary();
     write(installed, "django", guest("django"), { source, model: true });
     write(installed, "go", guest("go"), { source: { ...source, folder: "go" } });
-    const store = new ExtensionStore({ shipped: SHIPPED, installed });
+    const store = new ExtensionStore(installed);
 
-    expect(store.read().kinds.map((kind) => kind.id)).toEqual([
-      "nestjs",
-      "vite",
-      "fastapi",
-      "django",
-      "go",
-    ]);
+    expect(store.read().kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "django", "go"]);
     expect(store.find("django")?.source).toEqual(source);
     expect(store.find("django")?.model).toBe(join(installed, "django", "model"));
     expect(store.find("go")?.model).toBeUndefined();
   });
 
+  it("reads the folder the tests of the servers use, FastAPI with its model", () => {
+    const store = new ExtensionStore(FIXTURE_EXTENSIONS);
+    expect(store.read().kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "fastapi"]);
+    expect(store.find("fastapi")?.model).toBeDefined();
+  });
+
   // The API imports, the executor runs: neither restarts for it.
   it("reads again once an extension is added or removed", () => {
     const installed = temporary();
-    const store = new ExtensionStore({ shipped: "", installed });
+    const store = new ExtensionStore(installed);
     expect(store.read().kinds).toEqual(APP_KINDS);
 
     const ready = temporary();
@@ -94,19 +92,21 @@ describe("the extensions of an instance", () => {
     expect(store.find("django")).toBeUndefined();
   });
 
-  it("leaves out, and says, an extension that does not parse, is invalid, takes a known id or has no source", () => {
+  it("leaves out, and says, an extension that does not parse, is invalid, takes a known id or has no valid source", () => {
     const installed = temporary();
     write(installed, "broken", "{", { source });
     write(installed, "invalid", { id: "Bad Id" }, { source });
-    write(installed, "twice", guest("fastapi"), { source });
+    write(installed, "builtin", guest("nestjs"), { source });
     write(installed, "nosource", guest("go"));
+    write(installed, "badsource", guest("rails"), { source: { repository: "alice/x" } });
     // A folder being copied in, or put aside, is no extension.
     write(installed, ".a1b2", guest("hidden"), { source });
     const said: string[] = [];
-    const store = new ExtensionStore({ shipped: SHIPPED, installed }, (line) => said.push(line));
+    const store = new ExtensionStore(installed, (line) => said.push(line));
 
-    expect(store.read().kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "fastapi"]);
-    expect(said).toHaveLength(4);
-    expect(said.find((line) => line.includes("twice"))).toContain("known already");
+    expect(store.read().kinds).toEqual(APP_KINDS);
+    expect(said).toHaveLength(5);
+    expect(said.find((line) => line.includes("builtin"))).toContain("known already");
+    expect(said.find((line) => line.includes("badsource"))).toContain(".source.json: folder: ");
   });
 });

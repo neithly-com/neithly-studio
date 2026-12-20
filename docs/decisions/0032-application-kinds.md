@@ -119,7 +119,8 @@ models, the shared libraries, the engine, the reading of the code by the editor 
   dependencies, for the API and the executor alike; a guest is never told by its dependencies.
 - **Dev starts it with `uv run --no-sync python -m app`**, which serves it on `PORT`; its build
   leaves `.venv/pyvenv.cfg`. It has no migration of its own.
-- **The model, `base/apps/fastapi`** (since moved to `packages/app-kinds/extensions/fastapi/model`) (`guestApplicationFiles` of the generator): `/health`; the admin
+- **The model, `base/apps/fastapi`** (since moved to `app-kinds/fastapi/model` of
+  `neithly-com/nocode-platform-extensions`) (`guestApplicationFiles` of the generator): `/health`; the admin
   API at revision 20 listing `meta`, `meta.app`, `meta.instance`, `meta.commit`, `logs` and
   `explicit`, behind `ADMIN_API_KEY`, open to the console from a browser in development; its log in
   JSON lines on the standard output, the last 2,000 kept for `/admin/v1/logs`; the tables through
@@ -174,17 +175,17 @@ repository and its folder; a marketplace may come long after).
 - **An extension is a folder** with an `extension.json`: its `id`, `name`, `version` and `type`.
   The first type is `app-kind`: its family, its language, its capabilities and how it runs
   (`run`), as a built-in kind says them. Its `model/` folder, if any, is what "New application"
-  writes. `@repo/app-kinds/extension` validates it (`extensionSchema`) and adds its kind to the
-  built-in ones (`withExtensions`); an extension that does not parse, or takes a known id, is
-  left out and logged, and the tool starts without it.
-- **Built in: NestJS and Vite**, the tool's own. FastAPI is the first extension, shipped in
-  `packages/app-kinds/extensions/fastapi` until the extensions are imported; the API and the
-  executor copy the folder beside their bundle.
+  writes. `@repo/app-kinds/extension` validates it (`extensionSchema`) and `ExtensionStore` of
+  `@repo/app-kinds/store` adds its kind to the built-in ones; an extension that does not parse,
+  or takes a known id, is left out and logged, and the tool starts without it.
+- **Built in: NestJS and Vite**, the tool's own. FastAPI is the first extension; the tool ships
+  none since ADR 0036 ("The tool ships no extension"): it is imported from
+  `neithly-com/nocode-platform-extensions`.
 - **`GET /app-kinds`** says the kinds the instance knows, built in or not, and which "New
   application" can make: the console names an application and offers its models from it, never
   from a list of its own. `kind` of `createApplicationSchema` is any id the API knows.
-- **An application whose extension is gone** is of no kind: read as an API of the tool when it
-  runs, and named by its family alone.
+- **An application whose extension is gone** is of no kind: named by its family alone, left out
+  of Dev, which says so in its deploy rather than run it as a NestJS API (ADR 0036).
 
 ## The languages of the extensions are out of the image (20 December 2026)
 
@@ -215,7 +216,7 @@ by whoever administers it; the console shows them in cards, as a marketplace wil
 - **The installed extensions live in `EXTENSIONS_DIR`** (`/data/extensions` in the image, written
   by the API, read by the executor), one folder per id, with a `.source.json`: the repository, the
   folder, the ref and the commit it came from. `ExtensionStore` of `@repo/app-kinds/store` reads
-  them beside the shipped ones, and again when the folder changes: no restart.
+  them, and again when the folder changes: no restart.
 - **`GET /extensions/sources?repository=`** reads a repository at its latest tag (else its default
   branch, or the `ref` asked) through the GitHub API and its `.tar.gz`, and says each folder that
   holds an `extension.json`, with why one cannot be installed: it does not parse, its id is a kind
@@ -225,9 +226,9 @@ by whoever administers it; the console shows them in cards, as a marketplace wil
   the applications already made keep their code, only new ones and the tools follow. An archive
   over 50 MB, or a folder that holds a symbolic link, is refused.
 - **`DELETE /extensions/:id`** removes one, refused while an application of a project uses it
-  (409 `in_use`) and for the shipped ones. `GET /extensions` lists them with those uses, read from
+  (409 `in_use`). `GET /extensions` lists them with those uses, read from
   the folders of each project, and how many projects could not be read.
-- **Official** is an extension shipped with the tool or from a repository of `neithly-com`;
+- **Official** is an extension from a repository of `neithly-com`;
   **community** is any other. A certified tier comes with the marketplace.
 - **The console** shows them from one link, Extensions at the bottom of the sidebar: with a project
   open, those its applications use come first, then the others; with none, all of them at once. The detail of one is a side panel: what it brings, its tools, its source, the

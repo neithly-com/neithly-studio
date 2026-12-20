@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import fastapiExtension from "../extensions/fastapi/extension.json";
-import { withExtensions } from "./extension";
+import { extensionSchema, kindOfExtension } from "./extension";
 import {
   APP_KINDS,
   APPLICATION_FAMILIES,
@@ -78,8 +77,22 @@ describe("how Dev runs a kind", () => {
   });
 });
 
-/** The built-in kinds and FastAPI, the extension the tool ships with. */
-const { kinds } = withExtensions(APP_KINDS, [{ folder: "fastapi", manifest: fastapiExtension }]);
+/** A guest kind, as an extension brings one. */
+const fastapi = kindOfExtension(
+  extensionSchema.parse({
+    id: "fastapi",
+    name: "FastAPI",
+    version: "1.0.0",
+    type: "app-kind",
+    appKind: {
+      family: "api",
+      language: "python",
+      capabilities: ["admin"],
+      run: { built: ".venv/pyvenv.cfg", start: ["uv", "run", "--no-sync", "python", "-m", "app"] },
+    },
+  }),
+);
+const kinds = [...APP_KINDS, fastapi];
 
 describe("kindOfManifest", () => {
   it("takes the kind a manifest names, before its dependencies", () => {
@@ -107,14 +120,5 @@ describe("kindOfManifest", () => {
 
   it("knows only the guests of the extensions it is given", () => {
     expect(kindOfManifest({ nocode: { kind: "fastapi" } })).toBeUndefined();
-  });
-});
-
-describe("a guest kind", () => {
-  it("runs its API in Python with uv, and serves the admin API", () => {
-    const fastapi = kinds.find((kind) => kind.id === "fastapi")!;
-    expect(fastapi).toMatchObject({ family: "api", language: "python", capabilities: ["admin"] });
-    expect(fastapi.run?.start).toEqual(["uv", "run", "--no-sync", "python", "-m", "app"]);
-    expect(fastapi.run?.migrate).toBeUndefined();
   });
 });

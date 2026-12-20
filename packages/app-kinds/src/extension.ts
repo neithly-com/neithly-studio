@@ -3,7 +3,7 @@ import { z } from "zod";
 import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
 
 /**
- * An extension (ADR 0032): a folder whose `extension.json` says its type, then what that type
+ * An extension (ADR 0036): a folder whose `extension.json` says its type, then what that type
  * needs. Every extension, whatever its type, has this one format and is installed in one place;
  * `app-kind`, a kind of application in another language than TypeScript, is the first type.
  */
@@ -89,6 +89,8 @@ const appKindExtension = z.object({
     }),
 });
 
+// One branch per type. `module` (functions, workflows and nodes added to a project, #659) is the
+// next one planned.
 export const extensionSchema = z.discriminatedUnion("type", [appKindExtension]);
 export type Extension = z.infer<typeof extensionSchema>;
 
@@ -110,29 +112,11 @@ export function kindOfExtension(extension: Extension): AppKind {
   };
 }
 
-/**
- * The kinds of the extensions read, each `extension.json` parsed, after the built-in ones, and the
- * folder each came from: those that do not parse, or would take the id of a kind already known, are
- * left out, with why.
- */
-export function withExtensions(
-  builtIn: readonly AppKind[],
-  read: readonly { folder: string; manifest: unknown }[],
-) {
-  const kinds = [...builtIn];
-  const added: { folder: string; kind: AppKind }[] = [];
-  const problems: { folder: string; problem: string }[] = [];
-  for (const { folder, manifest } of read) {
-    const parsed = extensionSchema.safeParse(manifest);
-    if (!parsed.success) {
-      problems.push({ folder, problem: z.prettifyError(parsed.error) });
-    } else if (kinds.some((kind) => kind.id === parsed.data.id)) {
-      problems.push({ folder, problem: `A kind ${parsed.data.id} is known already` });
-    } else {
-      const kind = kindOfExtension(parsed.data);
-      kinds.push(kind);
-      added.push({ folder, kind });
-    }
-  }
-  return { kinds, added, problems };
+/** What is wrong with a manifest, one line per issue, each where it is: as the API and the logs say it. */
+export function issuesOf(error: z.ZodError): string {
+  return error.issues
+    .map((issue) =>
+      issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message,
+    )
+    .join("; ");
 }

@@ -76,11 +76,6 @@ export function TierBadge({ tier }: { tier: ExtensionItem["tier"] }) {
   );
 }
 
-/** Where it comes from, in one line: its repository, or « Intégrée ». */
-export function sourceOf(extension: Pick<ExtensionItem, "source">, builtIn: string) {
-  return extension.source.kind === "github" ? extension.source.repository : builtIn;
-}
-
 /** The projects of its uses, each once, in the order they come. */
 export function projectsOf(extension: Pick<ExtensionItem, "uses">) {
   return [...new Map(extension.uses.map((use) => [use.projectId, use])).values()];

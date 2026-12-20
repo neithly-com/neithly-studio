@@ -42,7 +42,7 @@ function matches(extension: ExtensionItem, words: string[]) {
       extension.id,
       extension.description ?? "",
       extension.language,
-      extension.source.kind === "github" ? extension.source.repository : "",
+      extension.source.repository,
     ].join(" "),
   );
   return words.every((word) => haystack.includes(word));

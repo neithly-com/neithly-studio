@@ -4,7 +4,6 @@ import { defineNestRspackConfig } from "@repo/rspack-config";
 
 const migrations = fileURLToPath(new URL("../migrations", import.meta.resolve("@repo/db")));
 const generatorBase = fileURLToPath(new URL("../base", import.meta.resolve("@repo/generator")));
-const extensions = fileURLToPath(new URL("../extensions", import.meta.resolve("@repo/app-kinds")));
 
 export default defineNestRspackConfig({
   appDir: import.meta.dirname,
@@ -22,12 +21,6 @@ export default defineNestRspackConfig({
       from: generatorBase,
       to: "generator-base",
       ignore: ["**/node_modules/**", "**/.turbo/**", "**/dist/**", "**/.env"],
-    },
-    // The extensions it ships with, see src/projects/repository.service.ts.
-    {
-      from: extensions,
-      to: "extensions",
-      ignore: ["**/.venv/**", "**/__pycache__/**", "**/.pytest_cache/**", "**/.ruff_cache/**"],
     },
   ],
 });

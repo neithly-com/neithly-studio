@@ -88,7 +88,7 @@ export class ExtensionsController {
         // NestJS from the base of the generator, an extension from its model.
         newApplication:
           kind.id === "nestjs" ||
-          extensions.some((each) => each.kind.id === kind.id && each.model !== undefined),
+          extensions.some((each) => each.kind === kind && each.model !== undefined),
       })),
     };
   }
