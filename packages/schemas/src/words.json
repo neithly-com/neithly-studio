@@ -90,5 +90,10 @@
   "request": {
     "title": "Give the request a title",
     "sameBranch": "The source and the target are two different branches"
+  },
+  "extension": {
+    "repository": "A GitHub repository, as owner/name",
+    "folder": "A folder of the repository",
+    "ref": "A tag or a branch"
   }
 }

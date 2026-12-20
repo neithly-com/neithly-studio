@@ -49,6 +49,8 @@ import { ViewsService } from "#src/projects/views.service";
     RunActionsController,
     MergeRequestsController,
   ],
+  // The extensions read the applications of each project, to tell which they serve.
+  exports: [ApplicationsService],
   providers: [
     ProjectsService,
     ApplicationsService,

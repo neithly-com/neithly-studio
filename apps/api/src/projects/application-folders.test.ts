@@ -1,10 +1,14 @@
+import { ExtensionStore } from "@repo/app-kinds/store";
 import { describe, expect, it } from "vitest";
 
-import { INSTALLED_KINDS } from "#src/extensions/extensions";
+import { SHIPPED_EXTENSIONS } from "#src/extensions/extensions";
 import { readFolder } from "#src/projects/application-folders";
 
-/** The built-in kinds and those of the extensions the tool ships with. */
-const { kinds } = INSTALLED_KINDS;
+/** The built-in kinds and those of the extensions the tool ships with, none imported. */
+const { kinds } = new ExtensionStore({
+  shipped: SHIPPED_EXTENSIONS,
+  installed: "/no/such/folder",
+}).read();
 
 const manifest = (dependencies: object, devDependencies: object = {}) =>
   JSON.stringify({ name: "app", dependencies, devDependencies });

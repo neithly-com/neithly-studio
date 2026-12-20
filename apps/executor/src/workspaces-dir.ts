@@ -23,6 +23,11 @@ export function defaultToolchainsDir(home: string = homedir()) {
   return join(home, ".nocode-platform", "toolchains");
 }
 
+/** Where the API imports the extensions when EXTENSIONS_DIR says nothing: as the API's default. */
+export function defaultExtensionsDir(home: string = homedir()) {
+  return join(home, ".nocode-platform", "extensions");
+}
+
 /** The repository a folder is in: the nearest folder up that holds a `.git`, if any. */
 export function repositoryAround(folder: string): string | undefined {
   let current = resolve(folder);

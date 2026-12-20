@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { APP_KINDS, type AppKind, kindOfManifest } from "@repo/app-kinds";
 
-import { INSTALLED_KINDS } from "#src/extensions";
+import { SHIPPED_KINDS } from "#src/extensions";
 
 /** How Dev runs an application: what its kind says (ADR 0032). */
 export type AppRun = NonNullable<AppKind["run"]>;
@@ -20,7 +20,7 @@ const AS_BEFORE: AppRun = APP_KINDS.find((kind) => kind.id === "nestjs")!.run!;
  */
 export async function runOf(
   folder: string,
-  kinds: readonly AppKind[] = INSTALLED_KINDS,
+  kinds: readonly AppKind[] = SHIPPED_KINDS(),
 ): Promise<AppRun> {
   try {
     const manifest: unknown = JSON.parse(await readFile(join(folder, "package.json"), "utf8"));

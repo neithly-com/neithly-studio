@@ -20,6 +20,7 @@
         "ENVIRONMENT_KEYS_SECRET",
         "ENVIRONMENT_ADDRESSES",
         "EXECUTOR_URL",
+        "EXTENSIONS_DIR",
         "EXECUTOR_SECRET",
         "ALLOWED_HOSTS",
         "HOST",

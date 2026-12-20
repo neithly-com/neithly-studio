@@ -1,7 +1,14 @@
 import { Module } from "@nestjs/common";
 
 import { ExtensionsController } from "#src/extensions/extensions.controller";
+import { ExtensionsService } from "#src/extensions/extensions.service";
+import { GitHub } from "#src/extensions/github";
+import { ProjectsModule } from "#src/projects/projects.module";
 
-/** The extensions of the tool (ADR 0032): what they bring, read once as the API starts. */
-@Module({ controllers: [ExtensionsController] })
+/** What the console shows and does of the extensions: list, import from GitHub, remove. */
+@Module({
+  imports: [ProjectsModule],
+  controllers: [ExtensionsController],
+  providers: [ExtensionsService, { provide: GitHub, useFactory: () => new GitHub() }],
+})
 export class ExtensionsModule {}

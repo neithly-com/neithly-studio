@@ -4,7 +4,11 @@ import { loggerEnv } from "@repo/logger";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
-import { defaultToolchainsDir, defaultWorkspacesDir } from "#src/workspaces-dir";
+import {
+  defaultExtensionsDir,
+  defaultToolchainsDir,
+  defaultWorkspacesDir,
+} from "#src/workspaces-dir";
 
 export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
   const secret = z
@@ -25,6 +29,9 @@ export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
       // The tools of the extensions (a guest's language, ADR 0032), installed on first need and
       // shared by every project; /data/toolchains in the image.
       TOOLCHAINS_DIR: z.string().default(defaultToolchainsDir()),
+      // The extensions the API imports (ADR 0032), whose kinds it runs: /data/extensions in the
+      // image, the API's EXTENSIONS_DIR.
+      EXTENSIONS_DIR: z.string().default(defaultExtensionsDir()),
       // Runs the commands of each project as a system user of its own. `auto`: when the executor
       // runs as root on Linux, as in its image. Elsewhere (a developer's machine) they run as the
       // executor's own user.

@@ -1,0 +1,255 @@
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { ExtensionStore } from "@repo/app-kinds/store";
+import type { Db } from "@repo/db";
+import type { ExtensionItem } from "@repo/schemas";
+import { describe, expect, it, onTestFinished } from "vitest";
+
+import { SHIPPED_EXTENSIONS } from "#src/extensions/extensions";
+import { ExtensionsService } from "#src/extensions/extensions.service";
+import { byVersion, type Fetch, GitHub } from "#src/extensions/github";
+import type { ApplicationsService } from "#src/projects/applications.service";
+
+const COMMIT = "c".repeat(40);
+
+const django = (version = "1.0.0", id = "django") => ({
+  id,
+  name: "Django",
+  version,
+  description: "An API in Python, on Django.",
+  type: "app-kind",
+  appKind: {
+    family: "api",
+    language: "python",
+    capabilities: ["admin"],
+    run: { built: ".venv/pyvenv.cfg", start: ["uv", "run", "python", "manage.py"] },
+  },
+});
+
+function temporary() {
+  const dir = mkdtempSync(join(tmpdir(), "extensions-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+/**
+ * The archive GitHub gives of a commit: its files under one folder. `files` maps a path to its
+ * text, or to `{ link }` for a symbolic link.
+ */
+function archive(files: Record<string, string | { link: string }>) {
+  const dir = temporary();
+  const top = join(dir, `extensions-${COMMIT}`);
+  mkdirSync(top);
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(join(top, path, ".."), { recursive: true });
+    if (typeof content === "string") writeFileSync(join(top, path), content);
+    else symlinkSync(content.link, join(top, path));
+  }
+  execFileSync("tar", ["-czf", join(dir, "a.tar.gz"), "-C", dir, `extensions-${COMMIT}`]);
+  return readFileSync(join(dir, "a.tar.gz"));
+}
+
+/** GitHub as a repository `alice/extensions` with `tags`, whose every ref is at COMMIT. */
+function github(files: Record<string, string | { link: string }>, tags = ["v1.0.0", "v0.9.0"]) {
+  const asked: string[] = [];
+  const bytes = archive(files);
+  const get: Fetch = async (url) => {
+    asked.push(url);
+    if (!url.includes("alice/extensions")) return new Response("", { status: 404 });
+    if (url.endsWith("/repos/alice/extensions")) return Response.json({ default_branch: "main" });
+    if (url.includes("/tags")) return Response.json(tags.map((name) => ({ name })));
+    if (url.includes("/commits/")) {
+      return url.endsWith("/nope") ? new Response("", { status: 422 }) : new Response(COMMIT);
+    }
+    if (url.startsWith("https://codeload.github.com/")) return new Response(bytes);
+    return new Response("", { status: 500 });
+  };
+  return { asked, gitHub: new GitHub(get) };
+}
+
+/** The service over `installed`, with the uses its projects would have. */
+function service(
+  gitHub: GitHub,
+  installed: string,
+  uses: Record<string, ExtensionItem["uses"]> = {},
+) {
+  class Testing extends ExtensionsService {
+    protected override async uses() {
+      return { byKind: new Map(Object.entries(uses)), unread: 0 };
+    }
+  }
+  const store = new ExtensionStore({ shipped: SHIPPED_EXTENSIONS, installed });
+  return {
+    store,
+    extensions: new Testing({} as Db, store, {} as ApplicationsService, gitHub),
+  };
+}
+
+const use = {
+  projectId: "p1",
+  projectSlug: "boutique",
+  projectName: "Boutique",
+  applicationId: "a1",
+  applicationName: "Stats",
+  folder: "stats",
+};
+
+describe("the tags of a repository", () => {
+  it("come newest first, by their numbers", () => {
+    expect(byVersion(["v1.9.2", "v1.10.0", "beta", "v2.0.0-rc.1", "v0.1"])).toEqual([
+      "v2.0.0-rc.1",
+      "v1.10.0",
+      "v1.9.2",
+      "v0.1",
+      "beta",
+    ]);
+  });
+});
+
+describe("the extensions of the instance", () => {
+  it("lists the one the tool ships, official, with the applications of its kind", async () => {
+    const { extensions } = service(github({}).gitHub, temporary(), { fastapi: [use] });
+    const { extensions: listed } = await extensions.list();
+    expect(listed).toEqual([
+      expect.objectContaining({
+        id: "fastapi",
+        tier: "official",
+        source: { kind: "shipped" },
+        model: true,
+        tools: [
+          { name: "python", version: "3.13.18" },
+          { name: "uv", version: "0.14.0" },
+        ],
+        uses: [use],
+      }),
+    ]);
+  });
+
+  it("tells what a repository offers at its latest tag, each folder with an extension.json", async () => {
+    const { gitHub } = github({
+      "django/extension.json": JSON.stringify(django()),
+      "go/extension.json": "{",
+      "fastapi/extension.json": JSON.stringify(django("1.0.0", "fastapi")),
+      "README.md": "Extensions",
+    });
+    const { extensions } = service(gitHub, temporary());
+    const sources = await extensions.sources("alice/extensions");
+
+    expect(sources).toMatchObject({
+      defaultBranch: "main",
+      tags: ["v1.0.0", "v0.9.0"],
+      ref: "v1.0.0",
+      commit: COMMIT,
+    });
+    expect(sources.extensions.map(({ folder, id, problem }) => ({ folder, id, problem }))).toEqual([
+      { folder: "django", id: "django", problem: null },
+      { folder: "fastapi", id: "fastapi", problem: "fastapi comes with the tool" },
+      { folder: "go", id: null, problem: expect.any(String) },
+    ]);
+  });
+
+  it("says a repository that is not there, or not public, and a ref it does not have", async () => {
+    const { extensions } = service(github({}).gitHub, temporary());
+    await expect(extensions.sources("bob/private")).rejects.toMatchObject({
+      problem: "repository_not_found",
+    });
+    await expect(extensions.sources("alice/extensions", "nope")).rejects.toMatchObject({
+      problem: "ref_not_found",
+    });
+  });
+
+  it("installs an extension from its folder at a tag, where the executor reads it, with its source", async () => {
+    const installed = temporary();
+    const { gitHub } = github({
+      "django/extension.json": JSON.stringify(django()),
+      "django/model/package.json": "{}",
+    });
+    const { extensions, store } = service(gitHub, installed);
+
+    const item = await extensions.install({
+      repository: "alice/extensions",
+      folder: "django",
+      ref: "v1.0.0",
+    });
+    expect(item).toMatchObject({ id: "django", tier: "community", model: true, uses: [] });
+    expect(store.find("django")?.source).toMatchObject({
+      kind: "github",
+      repository: "alice/extensions",
+      folder: "django",
+      ref: "v1.0.0",
+      commit: COMMIT,
+    });
+    expect(existsSync(join(installed, "django", "model", "package.json"))).toBe(true);
+  });
+
+  it("updates one installed from the same repository, in place", async () => {
+    const installed = temporary();
+    const install = (version: string) =>
+      service(
+        github({ "extension.json": JSON.stringify(django(version)) }).gitHub,
+        installed,
+      ).extensions.install({ repository: "alice/extensions", folder: "", ref: "main" });
+    await install("1.0.0");
+    expect((await install("1.1.0")).version).toBe("1.1.0");
+  });
+
+  it("refuses the tool's own kinds, an id installed from another repository, and a folder with a link", async () => {
+    const installed = temporary();
+    const { gitHub } = github({
+      "fastapi/extension.json": JSON.stringify(django("1.0.0", "fastapi")),
+      "django/extension.json": JSON.stringify(django()),
+      "linked/extension.json": JSON.stringify(django("1.0.0", "linked")),
+      // Even one that stays inside: the next version could point it anywhere.
+      "linked/model/manifest": { link: "../extension.json" },
+    });
+    const { extensions } = service(gitHub, installed);
+    const install = (folder: string) =>
+      extensions.install({ repository: "alice/extensions", folder, ref: "v1.0.0" });
+
+    await expect(install("fastapi")).rejects.toMatchObject({ problem: "shipped" });
+    await expect(install("linked")).rejects.toMatchObject({ problem: "links" });
+    await expect(install("nowhere")).rejects.toThrow(/No extension.json/);
+    expect(existsSync(join(installed, "linked"))).toBe(false);
+
+    mkdirSync(join(installed, "django"));
+    writeFileSync(join(installed, "django", "extension.json"), JSON.stringify(django()));
+    writeFileSync(
+      join(installed, "django", ".source.json"),
+      JSON.stringify({
+        kind: "github",
+        repository: "bob/other",
+        folder: "",
+        ref: "main",
+        commit: COMMIT,
+        installedAt: "2026-12-20T00:00:00.000Z",
+      }),
+    );
+    await expect(install("django")).rejects.toMatchObject({ problem: "id_taken" });
+  });
+
+  it("removes an extension no application needs, and refuses one in use or shipped", async () => {
+    const installed = temporary();
+    const { gitHub } = github({ "extension.json": JSON.stringify(django()) });
+    const used = service(gitHub, installed, { django: [use] }).extensions;
+    await used.install({ repository: "alice/extensions", folder: "", ref: "main" });
+
+    await expect(used.remove("django")).rejects.toMatchObject({ problem: "in_use" });
+    await expect(used.remove("fastapi")).rejects.toMatchObject({ problem: "shipped" });
+
+    const { extensions, store } = service(gitHub, installed);
+    await extensions.remove("django");
+    expect(store.find("django")).toBeUndefined();
+    expect(existsSync(join(installed, "django"))).toBe(false);
+  });
+});
