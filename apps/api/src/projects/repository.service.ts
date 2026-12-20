@@ -16,6 +16,7 @@ import {
   guestApplicationFiles,
   formatOptionsOf,
   projectName,
+  projectFiles,
   starterFiles,
   toolFiles,
 } from "@repo/generator";
@@ -221,7 +222,7 @@ export class RepositoryService {
       .where(and(eq(applicationsTable.projectId, projectId), eq(applicationsTable.type, "api")))
       .orderBy(asc(applicationsTable.createdAt), asc(applicationsTable.id))
       .limit(1);
-    return first?.slug ?? "api";
+    return first?.slug;
   }
 
   /** A workspace for the project, after one a crash left without its row. */
@@ -290,6 +291,8 @@ export class RepositoryService {
       throw new ExecutorError(409, "workspace_exists", "The project has a repository already");
     }
     let workspace: ExecutorWorkspace;
+    // A core with no database has no migration to write.
+    let coreOnly = false;
     if (body.start === "remote") {
       workspace = await this.newWorkspace(projectId, {
         defaultBranch: body.defaultBranch,
@@ -301,7 +304,14 @@ export class RepositoryService {
         const title = projectName(project.name) === "" ? project.slug : project.name;
         let files;
         try {
-          files = await starterFiles(title, await this.starterApp(projectId), { base: this.base });
+          // With no application row, the project starts from its core alone (ADR 0025): the first
+          // application brings the API piece with it.
+          const app = await this.starterApp(projectId);
+          coreOnly = app === undefined;
+          files =
+            app === undefined
+              ? await projectFiles(title, { pieces: [] }, { base: this.base })
+              : await starterFiles(title, app, { base: this.base });
         } catch (error) {
           if (error instanceof DefinitionError) {
             throw new ExecutorError(400, "invalid", error.message);
@@ -362,7 +372,7 @@ export class RepositoryService {
         }
         return made!;
       });
-      if (body.start === "empty") {
+      if (body.start === "empty" && !coreOnly) {
         // The first migration of its tables, as pnpm bootstrap writes it on a developer's
         // machine: the executor writes it with the project's own drizzle-kit, and commits it
         // after the starter, in the background. Dev needs it to build. Answered once the job

@@ -3658,12 +3658,14 @@ describe("the repository of a project", () => {
     }
   });
 
-  it("names the application api when the project declares none", async () => {
+  it("starts from the core alone when the project declares no application", async () => {
     const id = await newProject([]);
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
-    expect(executor.commits[0]!.changes.map((change) => change.path)).toContain(
-      "apps/api/package.json",
-    );
+    const paths = executor.commits[0]!.changes.map((change) => change.path);
+    expect(paths).toContain("pnpm-workspace.yaml");
+    expect(paths.filter((path) => /^(apps|packages\/db)\//.test(path))).toEqual([]);
+    // No table, so no first migration to write.
+    expect(executor.migrations).toEqual([]);
   });
 
   it("pushes the new monorepo to an empty remote, and keeps the token sealed", async () => {
@@ -7033,7 +7035,7 @@ describe("the checks of a project", () => {
   async function started() {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Vérifié", applications: [] })
+      .send({ name: "Vérifié", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
       .expect(201);
     const id = body.id as string;
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
