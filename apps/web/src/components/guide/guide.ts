@@ -23,6 +23,7 @@ export const GUIDE_PAGES = [
   "environments",
   "runs",
   "your-code",
+  "ai-assistants",
 ] as const;
 
 export type GuidePage = (typeof GUIDE_PAGES)[number] | "README";
