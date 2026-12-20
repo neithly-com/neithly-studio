@@ -10,7 +10,6 @@ import {
   Unplug,
   Database,
   FolderOpen,
-  GitPullRequest,
   Layers,
   LayoutDashboard,
   List,
@@ -49,7 +48,6 @@ import {
   newProjectLink,
   overviewLink,
   placeOf,
-  mergeRequestsLink,
   projectEditorLink,
   projectLink,
   projectSettingsLink,
@@ -131,12 +129,6 @@ export function SidebarPlace({ rail }: { rail: boolean }) {
         exact
         icon={<FolderOpen aria-hidden />}
         label={t("common:nav.project")}
-        rail={rail}
-      />
-      <PlaceLink
-        link={mergeRequestsLink(project.slug)}
-        icon={<GitPullRequest aria-hidden />}
-        label={t("common:nav.mergeRequests")}
         rail={rail}
       />
       <PlaceLink

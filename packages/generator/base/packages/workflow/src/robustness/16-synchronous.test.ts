@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { createAdmin } from "../admin";
 import type { WorkflowContext } from "../context";
 import { WorkflowError } from "../errors";
 import { defineWorkflow } from "../registry";
@@ -556,5 +557,47 @@ describe("ctx.try, in the request", () => {
     );
 
     await expect(engine.runSync(workflow, {})).rejects.toThrow("inside a step");
+  });
+});
+
+describe("the calls of a workflow run in the request, counted", () => {
+  it("are counted by slug, completed and failed, in the statistics", async () => {
+    const engine = await engineFor();
+    const ok = testWorkflow("counted-ok", async () => "fine");
+    const bad = testWorkflow("counted-bad", boom());
+
+    await engine.runSync(ok, {});
+    await engine.runSync(ok, {});
+    await engine.runSync(bad, {}).catch(() => undefined);
+
+    const to = new Date(Date.now() + 10 * 60_000);
+    const from = new Date(to.getTime() - 3_600_000);
+    const stats = await createAdmin(t.db, { app: { id: "api" } }).runStats({
+      from,
+      to,
+      bucket: "1h",
+    });
+    const total = (counts: number[]) => counts.reduce((sum, n) => sum + n, 0);
+    const bySlug = Object.fromEntries(stats.workflows.map((row) => [row.slug, row]));
+    expect(total(bySlug["counted-ok"]?.completed ?? [])).toBe(2);
+    expect(total(bySlug["counted-ok"]?.failed ?? [])).toBe(0);
+    expect(total(bySlug["counted-bad"]?.failed ?? [])).toBe(1);
+    // Still no run in the journal.
+    expect(await t.allRuns()).toEqual([]);
+  });
+
+  it("never make the call fail when they cannot be written", async () => {
+    const engine = await engineFor();
+    await t.db.execute(sql`alter table wf.sync_counts rename to sync_counts_away`);
+    try {
+      expect(
+        await engine.runSync(
+          testWorkflow("uncounted", async () => 7),
+          {},
+        ),
+      ).toBe(7);
+    } finally {
+      await t.db.execute(sql`alter table wf.sync_counts_away rename to sync_counts`);
+    }
   });
 });

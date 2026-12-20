@@ -320,12 +320,33 @@ async function runCall<Output>(
     if (call.fatal) {
       throw call.fatal;
     }
+    await countEnd(deps, workflow.slug, "completed");
     return output;
   } catch (error) {
     if (workflow.rollbackOnFailure) {
       await context.undoFrom(0);
     }
+    await countEnd(deps, workflow.slug, "failed");
     // An error of the engine the workflow caught is what the call fails on.
     throw call.fatal ?? error;
+  }
+}
+
+/**
+ * A call records nothing, but its end is counted by slug and by 5 minutes, for the statistics
+ * (revision 22). Best effort: a counter that cannot be written never fails the call.
+ */
+async function countEnd(deps: SyncDeps, slug: string, outcome: "completed" | "failed") {
+  const completed = outcome === "completed" ? 1 : 0;
+  try {
+    await deps.store.db.execute(sql`
+      insert into wf.sync_counts (slug, at, completed, failed)
+      values (${slug}, to_timestamp(floor(extract(epoch from now()) / 300) * 300), ${completed}, ${1 - completed})
+      on conflict (slug, at) do update
+        set completed = wf.sync_counts.completed + excluded.completed,
+            failed = wf.sync_counts.failed + excluded.failed
+    `);
+  } catch (error) {
+    deps.logger.warn({ err: error, slug }, "A workflow run in the request could not be counted");
   }
 }

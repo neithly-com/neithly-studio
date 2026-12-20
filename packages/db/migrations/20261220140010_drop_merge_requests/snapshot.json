@@ -1,0 +1,127 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c76c5489-b5d0-405c-8d54-004f13b7981a",
+  "prevIds": [
+    "6674e663-8bf6-443d-bbab-ac5525044ad6"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "merge_requests"
+      ],
+      "writes": [
+        "s|tbl|public.merge_requests",
+        "n|tbl|public.merge_requests",
+        "e|tbl|public.merge_requests",
+        "n|rel|public.merge_requests",
+        "n|type|public.merge_requests"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"merge_requests\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"project_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"number\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"source\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"target\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"state\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"author_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"author_email\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"merged_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"closed_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"merged_by_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"merged_by_email\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"merge_commit\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"merge_method\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"merged_source\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"merge_requests\",\"merged_target\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"merge_requests_project_id_number_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"merge_requests_open_pair_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"merge_requests\",\"merge_requests_project_id_projects_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"merge_requests\",\"merge_requests_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"merge_requests\",\"merge_requests_state_check\"]"
+    }
+  ]
+}

@@ -1,12 +1,12 @@
+import { Menu } from "@base-ui/react/menu";
 import { Tabs } from "@base-ui/react/tabs";
 import { servesAdmin } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronsDownUp, FilePlus, GitCommitHorizontal, ListFilter, Plus } from "lucide-react";
+import { ChevronsDownUp, FilePlus, GitCommitHorizontal, Plus } from "lucide-react";
 import {
   type ReactNode,
   type RefObject,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -54,6 +54,7 @@ import { TestsStatus } from "#src/components/tests-status";
 import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { IconButton } from "#src/components/ui/icon-button";
+import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { TabList } from "#src/components/ui/page-tabs";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import {
@@ -67,8 +68,7 @@ import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/dr
 import { folderOf, foldersAbove, languageOf } from "#src/lib/files";
 import { useHoldUnload } from "#src/lib/hold-unload";
 import { KEYMAP, useShortcut } from "#src/lib/keymap";
-import { rememberFile, setPreferences, usePreference } from "#src/lib/preferences";
-import { cn } from "#src/lib/utils";
+import { rememberFile } from "#src/lib/preferences";
 
 /** What the lower part of the explorer shows: the tree of the files, or the search in them. */
 /**
@@ -202,10 +202,6 @@ export function EditorWorkspace({
       return next;
     });
   const [side, setSide] = useState<Side>("files");
-  // « Éléments seulement » (ADR 0019): the tree keeps the files the index knows, drafts included.
-  // Until the index is read, it shows them all.
-  const elementsOnly = usePreference((preferences) => preferences.elementsOnly);
-  const elementIndex = useIndexWithDrafts(project.id, branch, { enabled: elementsOnly });
   // The test mode starts on the workflow of the file open, an event from its schema (J40).
   const testIndex = useIndexWithDrafts(project.id, branch, { enabled: test });
   const testElements = testIndex.data?.elements ?? [];
@@ -223,13 +219,6 @@ export function EditorWorkspace({
       ),
     ),
   };
-  const elementPaths = useMemo(
-    () =>
-      elementsOnly && elementIndex.data
-        ? new Set(elementIndex.data.elements.map((element) => element.path))
-        : undefined,
-    [elementsOnly, elementIndex.data],
-  );
   // The width given to the explorer, kept in this browser as the drawers' are (F-deplacer).
   const explorerWidth = useDrawerWidth("explorer");
   const [searchRequest, setSearchRequest] = useState<SearchRequest>();
@@ -539,16 +528,6 @@ export function EditorWorkspace({
             />
             {side === "files" && (
               <IconButton
-                label={t("workspace.elementsOnly")}
-                aria-pressed={elementsOnly}
-                className={cn(elementsOnly && "bg-accent text-accent-foreground")}
-                onClick={() => setPreferences({ elementsOnly: !elementsOnly })}
-              >
-                <ListFilter aria-hidden />
-              </IconButton>
-            )}
-            {side === "files" && (
-              <IconButton
                 label={t("workspace.collapseAll")}
                 disabled={expanded.size === 0}
                 onClick={() => setExpanded(new Set())}
@@ -573,13 +552,21 @@ export function EditorWorkspace({
                 <FilePlus aria-hidden />
               </IconButton>
             )}
-            <IconButton
-              label={t("create.workflow")}
-              disabled={creationRefused}
-              onClick={() => setCreating("workflow")}
-            >
-              <Plus aria-hidden />
-            </IconButton>
+            {/* Every kind of element, where it was a workflow only (ED-5). */}
+            <MenuRoot>
+              <Menu.Trigger
+                render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
+              >
+                <Plus aria-hidden />
+              </Menu.Trigger>
+              <MenuPopup align="end" sideOffset={4} className="min-w-48">
+                {(["workflow", "function", "event", "table"] as const).map((kind) => (
+                  <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
+                    {t(`create.${kind}`)}
+                  </Menu.Item>
+                ))}
+              </MenuPopup>
+            </MenuRoot>
           </div>
           {/* Both stay mounted: the tree keeps its place, the search its text and its lines. */}
           <Tabs.Panel
@@ -597,7 +584,6 @@ export function EditorWorkspace({
               selected={path}
               marks={marks}
               errors={errors}
-              elementPaths={elementPaths}
               expanded={expanded}
               onToggle={(folder, open) =>
                 setExpanded((current) => {

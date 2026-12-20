@@ -58,8 +58,7 @@ ou téléchargez le code depuis **Réglages du projet › Dépôt**.
 
 Pour relier un remote, créez un dépôt vide chez votre hébergeur, et un jeton qui peut lire et pousser.
 Donnez les deux dans les réglages. L'adresse est en `https`, sans identifiants : le jeton est chiffré
-et n'est plus jamais montré. Pour utiliser les demandes de fusion, le jeton doit aussi pouvoir les
-lire, les ouvrir et les fusionner.
+et n'est plus jamais montré.
 
 Vous pouvez aussi partir d'un dépôt existant, fait par l'outil ou écrit à la main selon ses
 [conventions](your-code.md#conventions).
@@ -74,43 +73,29 @@ dépôt.
 | Branche   | Suivie par   | D'où viennent ses changements |
 | --------- | ------------ | ----------------------------- |
 | `dev`     | Local et Dev | Vos commits                   |
-| `staging` | Staging      | Une promotion de `dev`        |
-| `main`    | Production   | Une promotion de `staging`    |
+| `staging` | Staging      | Une fusion de `dev`           |
+| `main`    | Production   | Une fusion de `staging`       |
 
 C'est le réglage par défaut. Changez la branche d'un environnement dans ses réglages (**Réglages de
 l'environnement**, dans la navigation). La branche d'un environnement **protégé** est en lecture
 seule dans l'éditeur.
 
-## Demandes de fusion
+## Fusionner des branches
 
-Une demande de fusion amène une branche dans une autre. La page **Demandes de fusion** les liste dans
-un tableau. Filtrez-le par état, par branche cible, ou par des mots du titre, des branches ou de
-l'auteur ; l'adresse garde les filtres, vous pouvez donc les partager.
+L'outil n'a pas de demandes de fusion : une branche se fusionne dans une autre depuis l'éditeur, avec
+git, et une pull request, si vous voulez une revue, s'ouvre chez votre hébergeur (GitHub, GitLab…).
+Voir [Fusionner des branches](editor.md#merge-branches).
 
-Avant de fusionner, sa page montre les commits, les fichiers, les vérifications, et les migrations,
-qu'elle essaie sur une base vide. Les conflits peuvent s'y régler. La page se met à jour seule quand
-une branche change.
-
-La fusion attend pendant que l'outil écrit la migration du dernier commit, et la page le dit. Quand
-cette migration n'a pas pu s'écrire, parce que l'outil doit savoir si une colonne a été renommée par
-exemple, la page le dit et mène à la question, dans l'éditeur. La fusion est alors refusée vers la
-branche d'un environnement protégé. Vers une autre branche, elle reste possible, et la question suit
-le code là-bas. Une branche faite depuis celle-ci a aussi la question : répondez-y là, ou fusionnez
-la branche où vous y avez répondu. Une fois la migration sur une branche, quelle que soit la façon
-dont elle est venue, sa question disparaît.
-
-La fenêtre de la fusion dit ce qu'elle peut faire aux lignes déjà présentes, et nomme chaque
-application qu'elle retire de la cible : sans son `package.json`, l'outil ne la construit ni ne la
-déploie plus.
-
-Une **promotion** est une demande de fusion de la branche d'un environnement vers celle du suivant.
-Elle ne déploie rien d'elle-même : c'est votre hébergement qui le fait, en suivant la branche.
-
-Quand le projet a un remote chez GitHub, GitLab, Gitea ou Forgejo, les demandes sont celles de
-l'hébergeur. Les revues et les commentaires restent là-bas.
+La fusion dit ce qu'elle fait aux lignes déjà présentes, nomme chaque application qu'elle retire de
+la cible (sans son `package.json`, l'outil ne la construit ni ne la déploie plus), et attend pendant
+que l'outil écrit la migration du dernier commit. Quand cette migration n'a pas pu s'écrire, parce que
+l'outil doit savoir si une colonne a été renommée par exemple, la fusion est refusée vers la branche
+d'un environnement protégé ; vers une autre branche, elle reste possible, et la question suit le code
+là-bas. Une fusion ne déploie rien d'elle-même : c'est votre hébergement qui le fait, en suivant la
+branche.
 
 ## Mettre à jour le code de l'outil
 
 Un projet contient sa propre copie du moteur de workflows et de l'API d'administration. Quand
 l'outil en apporte une nouvelle version, **Réglages du projet › Dépôt** propose la mise à jour. Elle
-vient comme une demande de fusion, et garde ce que vous avez changé.
+vient comme une branche à relire et fusionner, et garde ce que vous avez changé.

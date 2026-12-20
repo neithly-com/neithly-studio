@@ -157,7 +157,8 @@ const OPENED: Opened[] = [
     name: "a row in JSON",
     path: (paths) => paths.fluxDatabase("?table=orders"),
     open: async (page) => {
-      await press(page, `Voir la ligne ${FIRST_ORDER} en JSON`);
+      await press(page, `Ouvrir la ligne ${FIRST_ORDER}`);
+      await press(page, "JSON");
       await press(page, "Modifier le JSON");
       await expect(page.getByRole("textbox", { name: "La ligne en JSON" })).toBeVisible();
     },
