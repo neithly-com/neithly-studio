@@ -47,6 +47,7 @@ import {
 } from "./names";
 import { forEachStep } from "./steps";
 import { type CodePaths, workflowSource } from "./workflow";
+import { workflowTestSource } from "./workflow-test";
 
 export interface GeneratedFile {
   /** From the root of the project, with `/`. */
@@ -387,6 +388,13 @@ export function generate(
     for (const { workflow, version, kept } of mine) {
       const file = workflowFile(place(workflow.module), fileName(workflow.id, kept));
       appFiles.push({ path: file.path, content: workflowSource(workflow, version, paths, kept) });
+      // Its test, for the current version only: a kept one is replayed, not changed.
+      if (kept === undefined) {
+        appFiles.push({
+          path: file.path.replace(/\.ts$/, ".test.ts"),
+          content: workflowTestSource(place(workflow.module), workflow),
+        });
+      }
       const module = workflow.module ?? "";
       providers.set(module, [
         ...(providers.get(module) ?? []),

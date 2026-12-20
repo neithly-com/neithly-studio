@@ -103,6 +103,17 @@ refuses the others with a 401. The key is `API_KEY` in the `.env` of the applica
 those who call, and keep it apart from `ADMIN_API_KEY`, which only the tool uses. Without `API_KEY`,
 a protected route refuses every call. The OpenAPI of the API says which routes need the key.
 
+## The tests of a workflow
+
+The generator writes a test beside each workflow, `<workflow>.workflow.test.ts`: it starts the app and
+checks that the workflow is registered, that a route refuses an input that is not valid (a required
+field left out, a path parameter that is not what it says) and, for a protected route, that a call
+without the key is refused. It never runs the steps: they need rows and services only you know how to
+make, so what a workflow does is yours to test, in the same file. A test you write stays: generating
+again merges your changes with the generator's, and keeps yours.
+
+Run them with `pnpm turbo run test`.
+
 ## Before you push
 
 ```bash
