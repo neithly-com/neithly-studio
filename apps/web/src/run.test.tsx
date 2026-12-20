@@ -1744,3 +1744,113 @@ describe("a run of an older version than its workflow's", () => {
     expect(current.getByText(/ancienne version/).elements()).toEqual([]);
   });
 });
+
+describe("a run laid on its workflow (#559)", () => {
+  const OLD = "9".repeat(40);
+  const code = `import { Step } from "@repo/workflow";
+import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({ slug: "fulfill-order", version: 1, trigger: { type: "event", event: "order.created" } })
+export class FulfillOrderWorkflowV1 {
+  async run() {
+    await this.reserve();
+    await this.label();
+    await this.ship();
+  }
+
+  @Step()
+  async reserve() {}
+
+  @Step({ attempts: 3 })
+  async label() {}
+
+  @Step()
+  async ship() {}
+}
+`;
+  const keptPath = "apps/api/src/orders/fulfill-order.v1.workflow.ts";
+  const sourceOf = (found: "commit" | "nowhere") => [
+    http.get("*/projects/:projectId/repository", () => HttpResponse.json(localRepository)),
+    http.get("*/projects/:projectId/repository/version-source", ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      expect(Object.fromEntries(query)).toEqual({
+        branch: "main",
+        slug: "fulfill-order",
+        version: "1",
+      });
+      return found === "nowhere"
+        ? HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 })
+        : HttpResponse.json({
+            branch: "main",
+            inHead: false,
+            path: keptPath,
+            commit: OLD,
+            content: code,
+          });
+    }),
+  ];
+
+  it("marks each step of its version on the stack: done, failed, not reached", async () => {
+    worker.use(...sourceOf("commit"));
+    const screen = await renderApp(`${page}?view=pile`);
+    const stack = screen.getByRole("list", { name: "Pile de fulfill-order v1" });
+
+    await expect.element(stack).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 2, name: /Code de la v1/ }))
+      .toHaveTextContent("Code de la v1 au commit 9999999 de main");
+    await expect
+      .element(stack.getByRole("button", { name: /reserve/ }).getByRole("img", { name: "Fait" }))
+      .toBeVisible();
+    await expect
+      .element(stack.getByRole("button", { name: /label/ }).getByRole("img", { name: "Échoué" }))
+      .toBeVisible();
+    await expect
+      .element(
+        stack.getByRole("button", { name: /ship/ }).getByRole("img", { name: "Pas atteint" }),
+      )
+      .toBeVisible();
+    // The step that failed is the one chosen, as in the timeline.
+    await expect
+      .element(stack.getByRole("button", { name: /label/ }))
+      .toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("chooses a step from the flowchart, as a row of the timeline does", async () => {
+    worker.use(...sourceOf("commit"));
+    const screen = await renderApp(`${page}?view=organigram`);
+    const chart = screen.getByRole("group", { name: "Organigramme de fulfill-order" });
+
+    await chart.getByRole("button", { name: /reserve/ }).click();
+
+    await expect
+      .element(chart.getByRole("button", { name: /reserve/ }))
+      .toHaveAttribute("aria-pressed", "true");
+    expect(screen.router.state.location.search).toEqual({ step: "reserve", view: "organigram" });
+    // A step the run never reached chooses nothing: it has no detail to show.
+    await chart.getByRole("button", { name: /ship/ }).click();
+    expect(screen.router.state.location.search).toEqual({ step: "reserve", view: "organigram" });
+  });
+
+  it("goes from the timeline to the stack and back with the switch of the page", async () => {
+    worker.use(...sourceOf("commit"));
+    const screen = await renderApp(page);
+    const views = screen.getByRole("group", { name: "Vue du run" });
+
+    await views.getByRole("button", { name: "Pile" }).click();
+    await expect
+      .element(screen.getByRole("list", { name: "Pile de fulfill-order v1" }))
+      .toBeVisible();
+    await views.getByRole("button", { name: "Chronologie" }).click();
+    await expect.element(screen.getByRole("table", { name: "Étapes du run" })).toBeVisible();
+  });
+
+  it("says when no commit of the branch has the code of its version", async () => {
+    worker.use(...sourceOf("nowhere"));
+    const screen = await renderApp(`${page}?view=pile`);
+
+    await expect
+      .element(screen.getByText(/Aucun commit de la branche main n'a le code de la v1/))
+      .toBeVisible();
+  });
+});

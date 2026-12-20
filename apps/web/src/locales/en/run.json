@@ -240,5 +240,23 @@
     "back": "Back to the runs",
     "copyId": "Copy the id of the run",
     "chooseStep": "Choose a step in the timeline to see what it worked on."
+  },
+  "views": {
+    "view": "View of the run",
+    "timeline": "Timeline",
+    "flowchart": "Flowchart",
+    "stack": "Stack"
+  },
+  "code": {
+    "title": "Code of v{{version}}",
+    "inBranch": "Code of v{{version}} <aside>on the branch <code>{{branch}}</code></aside>",
+    "inCommit": "Code of v{{version}} <aside>in the commit <code>{{commit}}</code> of <code>{{branch}}</code></aside>",
+    "hint": "Each step shows where this run is at. A step it went through opens its detail.",
+    "stackOf": "Stack of {{workflow}} v{{version}}",
+    "loading": "Reading the code of the run's version…",
+    "unread": "The code of the run's version could not be read.",
+    "notFound": "No commit of the branch <code>{{branch}}</code> holds the code of v{{version}}: the timeline still shows its steps.",
+    "noRepository": "This project has no repository in the tool: the timeline shows the steps of the run.",
+    "unknown": "The code of v{{version}} could not be read as a workflow: the timeline shows the steps of the run."
   }
 }
