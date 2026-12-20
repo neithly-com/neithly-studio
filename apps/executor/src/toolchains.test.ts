@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
-import type { AppKind, Tool } from "@repo/app-kinds";
+import type { AppKind, Tool } from "@repo/extensions";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { type Download, Toolchains, toolsOf } from "#src/toolchains";

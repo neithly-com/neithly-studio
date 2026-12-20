@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { APP_KINDS, type AppKind } from "@repo/app-kinds";
+import { APP_KINDS, type AppKind } from "@repo/extensions";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { runOf, spawnOf } from "#src/app-run";

@@ -15,8 +15,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@repo/app-kinds": "workspace:*",
     "@repo/env": "workspace:*",
+    "@repo/extensions": "workspace:*",
     "@repo/workflow": "workspace:*",
     "@t3-oss/env-core": "catalog:",
     "drizzle-orm": "catalog:",

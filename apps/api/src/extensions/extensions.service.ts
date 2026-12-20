@@ -5,15 +5,15 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { APP_KINDS } from "@repo/app-kinds";
-import { type Extension, extensionSchema, issuesOf } from "@repo/app-kinds/extension";
+import { type Db, projectsTable, repositoriesTable } from "@repo/db";
+import { APP_KINDS } from "@repo/extensions";
+import { type Extension, extensionSchema, issuesOf } from "@repo/extensions/extension";
 import {
   type ExtensionSource,
   ExtensionStore,
   type InstalledExtension,
   SOURCE_FILE,
-} from "@repo/app-kinds/store";
-import { type Db, projectsTable, repositoriesTable } from "@repo/db";
+} from "@repo/extensions/store";
 import type { ExtensionItem, InstallExtension } from "@repo/schemas";
 import { asc, eq } from "drizzle-orm";
 

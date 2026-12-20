@@ -40,7 +40,8 @@ A project is what users build in the console, with its environments and runs
   and what is wrong. The executor indexes a branch with it; the console reads again the file it
   opens. Browser-safe, parsed with Lezer.
 - `packages/words` how a package says a sentence by its key, in the language the console shows.
-- `packages/app-kinds` the kinds of application (ADR 0032): how a folder of `apps/` is
+- `packages/extensions` the extensions of the tool (ADR 0036): the format of an `extension.json`,
+  the store of those imported, and the kinds of application (ADR 0032): how a folder of `apps/` is
   recognised, its family, and what it can do. Ask it (`servesAdmin`), never `type === "api"`.
 - `packages/generator` turns a definition into a whole monorepo, from its own `base/`
   (usage in its README). The platform holds no app of a user: what the generator writes is

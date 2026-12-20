@@ -21,8 +21,8 @@ import {
   ApiOkResponse,
   ApiTags,
 } from "@nestjs/swagger";
-import { APP_KINDS } from "@repo/app-kinds";
-import { ExtensionStore } from "@repo/app-kinds/store";
+import { APP_KINDS } from "@repo/extensions";
+import { ExtensionStore } from "@repo/extensions/store";
 import {
   appKindsSchema,
   extensionItemSchema,

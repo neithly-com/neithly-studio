@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { ExtensionStore } from "@repo/app-kinds/store";
+import { ExtensionStore } from "@repo/extensions/store";
 
 /**
  * The extensions of the instance (ADR 0036), those the API imports into `dir`, read again as one

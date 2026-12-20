@@ -12,9 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { FIXTURE_EXTENSIONS } from "@repo/app-kinds/fixtures";
-import { ExtensionStore } from "@repo/app-kinds/store";
 import type { Db } from "@repo/db";
+import { FIXTURE_EXTENSIONS } from "@repo/extensions/fixtures";
+import { ExtensionStore } from "@repo/extensions/store";
 import type { ExtensionItem } from "@repo/schemas";
 import { describe, expect, it, onTestFinished } from "vitest";
 
