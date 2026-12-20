@@ -18,6 +18,9 @@ that runs no Python should not carry Python.
 - **One format, one place, one future marketplace for every type of extension.** An extension is a
   folder with an `extension.json` (`id`, `name`, `version`, `type`). The first type is `app-kind`;
   other types come in the same format.
+- **`module` is the next type planned** (#659, an idea, not built): a business block, such as
+  "Stripe billing", that adds by itself functions, workflows, events, tables and nodes of the
+  visual editor to a project, with its settings.
 - **Imported from a public GitHub repository and a folder in it**, for the whole instance, not per
   project. There is no repository of kits apart: the official extensions live in
   `neithly-com/nocode-platform-extensions`.

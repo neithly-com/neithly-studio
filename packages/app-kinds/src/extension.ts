@@ -78,6 +78,8 @@ const appKindExtension = z.object({
     }),
 });
 
+// One branch per type. `module` (functions, workflows and nodes added to a project, #659) is the
+// next one planned.
 export const extensionSchema = z.discriminatedUnion("type", [appKindExtension]);
 export type Extension = z.infer<typeof extensionSchema>;
 
