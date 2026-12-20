@@ -128,3 +128,13 @@ Les tests se lancent à la demande : le badge des tests, à côté de celui des 
 de la branche (ceux que le générateur a écrits et les vôtres) et montre comment ils se sont
 terminés, avec leur sortie sous « Voir le détail ». Ils portent sur ce qui est commité, pas sur les
 brouillons.
+
+## Fusionner des branches
+
+Le menu des branches propose **Fusionner dans une autre branche…**. Choisissez la branche où fusionner :
+la fenêtre dit ce que fait la fusion (une avance rapide, un commit de fusion, rien à fusionner),
+combien de commits elle apporte, et liste les fichiers que les deux branches ont changés, qu'elle ne
+fusionne pas. La fusion se fait avec git, sur les commits que la fenêtre a montrés : si l'une des
+branches a bougé entre-temps, elle est refusée et vous vérifiez de nouveau. Avec un dépôt distant,
+l'outil récupère d'abord les branches et pousse la branche fusionnée. Quand c'est la branche protégée
+d'un environnement, tapez le nom de l'environnement pour confirmer.

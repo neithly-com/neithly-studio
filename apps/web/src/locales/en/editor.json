@@ -81,6 +81,7 @@
     "unfollowed": "No environment follows it.",
     "ofRepository": "Branches of the repository",
     "createFrom": "Create a branch from…",
+    "mergeInto": "Merge into another branch…",
     "working": "working branch",
     "change": "Change branch",
     "named": "Branch: {{branch}}",

@@ -154,6 +154,11 @@
     "host": "The host refused the merge. Nothing is merged: its rules (protection of the branch, ways to merge allowed) are changed in the settings of the repository there, or the request is merged there.",
     "hostSaying": "The host refused the merge: “{{said}}”. Nothing is merged: its rules (protection of the branch, ways to merge allowed) are changed in the settings of the repository there, or the request is merged there."
   },
+  "branchMerge": {
+    "title": "Merge {{source}} into another branch",
+    "target": "Into the branch",
+    "alone": "The repository has no other branch to merge into."
+  },
   "back": "Back",
   "close": {
     "action": "Close the request",

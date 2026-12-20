@@ -1,0 +1,143 @@
+// Merging the branch worked on into another, from the menu of the branch (ADR 0048).
+import "./styles.css";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
+import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
+import { linkedRepository, project } from "#src/test-fixtures";
+import { mockApi, renderApp } from "#src/testing";
+
+const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+const OTHER = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
+
+const [local] = project.environments;
+const withProduction: Project = {
+  ...project,
+  environments: [
+    { ...local!, branch: "dev" },
+    {
+      ...local!,
+      id: "0198f0b2-0000-7000-8000-0000000000b2",
+      slug: "production",
+      name: "Production",
+      branch: "main",
+      protected: true,
+    },
+  ],
+};
+
+let compared: BranchComparison;
+const asked: URLSearchParams[] = [];
+const sent: { query: URLSearchParams; body: unknown }[] = [];
+
+const comparison = (
+  state: BranchComparison["state"],
+  conflicts: string[] = [],
+): BranchComparison => ({
+  source: { name: "dev", head: HEAD },
+  target: { name: "main", head: OTHER },
+  base: null,
+  state,
+  conflicts,
+  commits: { total: 2, items: [] },
+  files: { total: 0, items: [] },
+  migrations: [],
+});
+
+const worker = mockApi(
+  getListProjectsMockHandler({ projects: [withProduction] }),
+  http.get("*/projects/:projectId/repository", () =>
+    HttpResponse.json({
+      ...linkedRepository,
+      workspace: {
+        defaultBranch: "dev",
+        branches: ["dev", "main", "release"].map((name) => ({ name, head: HEAD })),
+      },
+    }),
+  ),
+  http.get("*/projects/:projectId/repository/drafts", ({ request }) =>
+    HttpResponse.json({
+      branch: new URL(request.url).searchParams.get("branch"),
+      head: HEAD,
+      drafts: [],
+    }),
+  ),
+  http.get("*/projects/:projectId/repository/tree", ({ request }) =>
+    HttpResponse.json({
+      branch: new URL(request.url).searchParams.get("branch"),
+      path: "",
+      entries: [{ name: "README.md", path: "README.md", type: "file", size: 10 }],
+    }),
+  ),
+  http.get("*/projects/:projectId/branch-merges/comparison", ({ request }) => {
+    asked.push(new URL(request.url).searchParams);
+    return HttpResponse.json(compared);
+  }),
+  http.post("*/projects/:projectId/branch-merges", async ({ request }) => {
+    sent.push({ query: new URL(request.url).searchParams, body: await request.json() });
+    return HttpResponse.json({ commit: HEAD, method: "fast_forward" });
+  }),
+);
+
+function reset(state: BranchComparison["state"], conflicts: string[] = []) {
+  compared = comparison(state, conflicts);
+  asked.length = 0;
+  sent.length = 0;
+  worker.resetHandlers();
+}
+
+type Screen = Awaited<ReturnType<typeof renderApp>>;
+
+async function openDialog(screen: Screen) {
+  await screen.getByRole("button", { name: "Branche : dev" }).click();
+  await screen
+    .getByRole("listbox", { name: "Branches" })
+    .getByRole("option", { name: "Fusionner dans une autre branche…" })
+    .click();
+  const dialog = screen.getByRole("alertdialog", { name: "Fusionner dev dans une autre branche" });
+  await expect.element(dialog).toBeVisible();
+  return dialog;
+}
+
+describe("merging the branch worked on from its menu", () => {
+  it("compares the two branches, asks the name of a protected environment, and merges on the heads read", async () => {
+    reset("fast_forward");
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    // The first other branch is the target; it is main, Production's.
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Dans la branche" }))
+      .toHaveValue("main");
+    await expect.element(dialog.getByText(/avance jusqu'au dernier commit/)).toBeVisible();
+    expect(asked.at(-1)?.get("source")).toBe("dev");
+    expect(asked.at(-1)?.get("target")).toBe("main");
+
+    const merge = dialog.getByRole("button", { name: "Fusionner", exact: true });
+    await expect.element(merge).toBeDisabled();
+    await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
+    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada Lovelace");
+    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.test");
+    await merge.click();
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.query.get("source")).toBe("dev");
+    expect(sent[0]!.query.get("target")).toBe("main");
+    expect(sent[0]!.body).toMatchObject({ expected: { source: HEAD, target: OTHER } });
+  });
+
+  it("lists the files in conflict and merges nothing", async () => {
+    reset("conflicts", ["src/orders.ts"]);
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await expect
+      .element(dialog.getByRole("list", { name: "Fichiers en conflit" }).getByText("src/orders.ts"))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Fusionner", exact: true }))
+      .toBeDisabled();
+  });
+});
