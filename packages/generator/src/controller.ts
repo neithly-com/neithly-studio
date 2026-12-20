@@ -1,4 +1,14 @@
-import type { Catalog, Event, Field, Fields, Step, Table, Value, Workflow } from "@repo/definition";
+import type {
+  Catalog,
+  Event,
+  SharedType,
+  Field,
+  Fields,
+  Step,
+  Table,
+  Value,
+  Workflow,
+} from "@repo/definition";
 
 import { fieldSchema, objectSchema } from "./fields";
 import { type Place, RUNTIME_IMPORT, workflowFile } from "./layout";
@@ -303,5 +313,22 @@ export function eventSource(event: Event) {
     imports.toString(),
     "",
     `export const ${eventVariable(event.id)} = defineEvent(${json(event.id)}, ${objectSchema(event.payload, "payload")}${options});`,
+  ].join("\n");
+}
+
+/**
+ * A shared type as a Zod schema and the type it gives (ADR 0047), for code written by hand: the
+ * generated code of a document that uses it repeats its fields, so nothing generated imports this.
+ */
+export function typeSource(type: SharedType) {
+  const imports = new Imports();
+  imports.add("zod", "z");
+  const name = camelCase(type.id);
+  return [
+    imports.toString(),
+    "",
+    ...(type.label ? [`/** ${type.label} */`] : []),
+    `export const ${name}Schema = ${objectSchema(type.fields, "payload")};`,
+    `export type ${pascalCase(type.id)} = z.infer<typeof ${name}Schema>;`,
   ].join("\n");
 }

@@ -88,6 +88,12 @@ export const blockFile = (folder: Folder, id: string) => ({
   alias: `${folder.alias}/blocks/${id}`,
 });
 
+/** A shared type (ADR 0047), in the `types/` folder of its module, or of its package. */
+export const typeFile = (folder: Folder, id: string) => ({
+  path: `${folder.dir}/types/${id}.type.ts`,
+  alias: `${folder.alias}/types/${id}.type`,
+});
+
 /**
  * One file per event, in the `events/` folder of its module, or of its package (ADR 0020, revised):
  * the suffix still says what it is.
