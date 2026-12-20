@@ -36,6 +36,19 @@ describe("the documentation of a project, in Markdown", () => {
     ]);
   });
 
+  it("colours a code block by the language of its fence, and leaves one without it plain", async () => {
+    const screen = await render(
+      <Markdown
+        source={["```json", '{ "id": 3 }', "```", "", "```", "{ plain }", "```"].join("\n")}
+      />,
+    );
+    const blocks = () => [...screen.container.querySelectorAll("pre")];
+    await expect.poll(() => blocks()[0]!.querySelectorAll("span[style]").length).toBeGreaterThan(0);
+    expect(blocks()[0]!.textContent).toBe('{ "id": 3 }');
+    expect(blocks()[1]!.querySelectorAll("span[style]")).toHaveLength(0);
+    expect(blocks()[1]!.textContent).toBe("{ plain }");
+  });
+
   it("reads a table as GitHub writes it: its head, the side of each column, its rows", () => {
     expect(
       blocksOf(
