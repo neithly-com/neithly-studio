@@ -66,6 +66,7 @@ request of its own when nothing is built yet.
 | [0049](0049-request-counters.md)                      | A counter for the workflows run in the request                  | accepted, built                       |
 | [0050](0050-mcp-server.md)                            | An MCP server for AI assistants, read only                      | accepted, started                     |
 | [0051](0051-extensions-v2.md)                         | Extensions v2: one manifest, a JSON plan and a marketplace      | accepted (#762)                       |
+| [0055](0055-environments-updated-by-hand.md)          | Dev follows its branch, the other environments by hand          | accepted (#579)                       |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).
