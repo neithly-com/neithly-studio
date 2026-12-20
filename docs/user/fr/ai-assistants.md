@@ -2,7 +2,7 @@
 
 L'outil a un serveur MCP, `nocode-mcp`, qui laisse un assistant IA (Claude, l'agent de votre éditeur)
 lire vos projets : leurs applications, workflows, routes, runs et journaux. Il lit seulement, avec
-les droits du compte que vous lui donnez. Il n'écrit rien.
+les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 
 ## Ce que l'assistant peut lire
 
@@ -36,3 +36,22 @@ navigateur connecté avec ce compte.
 
 Gardez le mot de passe hors des fichiers que vous commitez. L'assistant voit ce que voit le compte :
 donnez-lui un compte qui ne voit que ce que vous voulez qu'il lise.
+
+## Le laisser agir
+
+Par défaut, l'assistant lit seulement. Mettez `NOCODE_ALLOW_WRITES=true` dans le même environnement
+pour lui donner les outils qui agissent sur les runs et les workflows, les mêmes actions que les
+boutons d'un run :
+
+| Outil                  | Ce qu'il fait                                                  |
+| ---------------------- | -------------------------------------------------------------- |
+| `cancel_run`           | Annule un run (un run en cours finit d'abord son étape)        |
+| `pause_run`            | Met un run en pause                                            |
+| `resume_run`           | Reprend un run en pause                                        |
+| `retry_run`            | Réessaie un run en échec depuis l'étape qui a échoué           |
+| `relaunch_run`         | Lance un nouveau run avec la même entrée                       |
+| `set_workflow_enabled` | Coupe un workflow (plus de nouveau run) ou le laisse reprendre |
+
+Le compte doit être Développeur ou Admin : un Lecteur est refusé par l'outil, quoi que demande
+l'assistant. Ces actions changent un environnement qui tourne : ne les donnez qu'à un assistant à qui
+vous faites confiance pour cela.
