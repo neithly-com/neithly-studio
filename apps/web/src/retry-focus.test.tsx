@@ -89,7 +89,8 @@ describe("a block that loads on a retry", () => {
 
     await retryIn(region);
 
-    await expect.element(region.getByText("Son erreur")).toBeVisible();
+    // The step is read again: its error has its tab.
+    await expect.element(region.getByRole("tab", { name: "Erreur" })).toBeVisible();
     await expect
       .poll(() => document.activeElement)
       .toBe(region.getByRole("heading", { name: "label", level: 2 }).element());
