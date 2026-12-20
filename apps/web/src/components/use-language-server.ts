@@ -80,8 +80,8 @@ class Session {
     for (const listener of this.listeners) listener();
   }
 
-  connect(url: string, root?: string) {
-    const client = new LanguageServerClient(url, undefined, root);
+  connect(url: string, root?: string, lint = false) {
+    const client = new LanguageServerClient(url, undefined, root, lint);
     this.stop = client.subscribe((status) => this.set({ client, status }));
     this.set({ client, status: client.status });
     return () => {
@@ -102,6 +102,8 @@ export function useLanguageServer(
   branch: string,
   wanted: boolean,
   app?: string,
+  /** `"lint"`: the project's linter instead of its type checker. */
+  tool?: "lint",
 ) {
   const [started, setStarted] = useState(wanted);
   if (wanted && !started) setStarted(true);
@@ -112,10 +114,11 @@ export function useLanguageServer(
   useEffect(() => {
     if (!started) return undefined;
     return session.connect(
-      languageServerUrl(projectId, branch, app),
+      languageServerUrl(projectId, branch, app, tool),
       app === undefined ? undefined : `${ROOT}apps/${app}/`,
+      tool === "lint",
     );
-  }, [session, projectId, branch, app, started, attempt]);
+  }, [session, projectId, branch, app, tool, started, attempt]);
 
   return { client, status, reconnect: () => setAttempt((count) => count + 1) };
 }

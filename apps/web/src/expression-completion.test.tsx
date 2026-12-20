@@ -253,6 +253,8 @@ function completionsAt(text: string, { line, character }: Position) {
  */
 const lsp = ws.link("ws://*/api/projects/:projectId/repository/lsp");
 const server = lsp.addEventListener("connection", ({ client }) => {
+  // The linter has its own socket (`?server=lint`), which this suite does not play.
+  if (new URL(client.url).searchParams.get("server") === "lint") return;
   connections += 1;
   const connection = connections;
   if (closeWith !== undefined) {

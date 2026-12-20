@@ -213,14 +213,139 @@ function markdownOf(contents: Hover["contents"]): string {
   return contents.value;
 }
 
+/** What the linter pushes of a file (`textDocument/publishDiagnostics`). */
+type Published = {
+  uri: string;
+  diagnostics: { range: Range; severity?: number; message: string; tags?: number[] }[];
+};
+
+/** What the linter offers for a diagnostic: a fix is a list of edits of the file. */
+type Fix = {
+  title: string;
+  edit?: { changes?: Record<string, { range: Range; newText: string }[]> };
+};
+
+/** How long after a change the linter is told the text: its check runs again from then. */
+const LINT_DELAY_MS = 1000;
+/** At most this many diagnostics of a file are asked their fixes: the others show without one. */
+const FIXES_ASKED = 25;
+
+/**
+ * The lint errors of a file (the project's own oxlint, ADR 0019): the text sent to its server a
+ * second after a change, the diagnostics it pushes kept, and each one's fixes asked when the
+ * editor shows them. `refresh` asks the editor to draw them again.
+ */
+function lintOf(
+  lint: LanguageServerClient,
+  uri: string,
+  languageId: LanguageId,
+  refresh: (view: EditorView) => void,
+) {
+  let pushed: Published["diagnostics"] = [];
+  const plugin = ViewPlugin.fromClass(
+    class {
+      private file: ShownFile | undefined;
+      private timer: number | undefined;
+      private destroyed = false;
+      private readonly stop: () => void;
+
+      constructor(private readonly view: EditorView) {
+        this.stop = lint.onNotification("textDocument/publishDiagnostics", (params) => {
+          const published = params as Published;
+          if (published.uri !== uri) return;
+          pushed = published.diagnostics;
+          refresh(this.view);
+        });
+        void lint.ready.then(
+          () => {
+            if (this.destroyed) return;
+            this.file = lint.files.show(uri, languageId, this.view.state.doc.toString());
+          },
+          () => {},
+        );
+      }
+
+      update(update: ViewUpdate) {
+        if (!update.docChanged) return;
+        window.clearTimeout(this.timer);
+        this.timer = window.setTimeout(
+          () => this.file?.change(this.view.state.doc.toString()),
+          LINT_DELAY_MS,
+        );
+      }
+
+      destroy() {
+        this.destroyed = true;
+        window.clearTimeout(this.timer);
+        this.stop();
+        this.file?.hide();
+      }
+    },
+  );
+
+  /** The diagnostics as the editor draws them, each with the fixes the linter offers. */
+  const diagnose = async (view: EditorView): Promise<Diagnostic[]> => {
+    const doc = view.state.doc;
+    return Promise.all(
+      pushed.map(async (item, index): Promise<Diagnostic> => {
+        const from = offsetOf(doc, item.range.start);
+        const to = Math.max(from, offsetOf(doc, item.range.end));
+        const markClass = (item.tags ?? []).flatMap((tag) => TAG_CLASSES[tag] ?? []).join(" ");
+        const fixes =
+          index < FIXES_ASKED && lint.status === "ready"
+            ? await lint
+                .request<Fix[] | null>("textDocument/codeAction", {
+                  textDocument: { uri },
+                  range: item.range,
+                  context: { diagnostics: [item], only: ["quickfix"] },
+                })
+                .catch(() => null)
+            : null;
+        return {
+          from,
+          to,
+          severity: SEVERITIES[item.severity ?? 1] ?? "error",
+          message: item.message,
+          source: "oxlint",
+          ...(markClass ? { markClass } : {}),
+          actions: (fixes ?? []).flatMap((fix) => {
+            const edits = fix.edit?.changes?.[uri];
+            if (!edits) return [];
+            return [
+              {
+                name: fix.title,
+                apply: (target: EditorView) => {
+                  // Positions of the text the linter read: another text takes no edit of it.
+                  if (!target.state.doc.eq(doc)) return;
+                  target.dispatch({
+                    changes: edits.map((edit) => ({
+                      from: offsetOf(doc, edit.range.start),
+                      to: offsetOf(doc, edit.range.end),
+                      insert: edit.newText,
+                    })),
+                  });
+                },
+              },
+            ];
+          }),
+        };
+      }),
+    );
+  };
+
+  return { plugin, diagnose };
+}
+
 /**
  * The language server for one file of the editor: opened when the editor shows it, its text
- * sent again before a question when it changed, closed when the editor leaves it.
+ * sent again before a question when it changed, closed when the editor leaves it. With `lint`,
+ * the project's linter beside it: its errors drawn with the type errors.
  */
 export function languageServer(
   client: LanguageServerClient,
   path: string,
   languageId: LanguageId,
+  lint?: LanguageServerClient,
 ): Extension {
   const uri = `${ROOT}${path}`;
   const document = { textDocument: { uri } };
@@ -340,6 +465,13 @@ export function languageServer(
     });
   };
 
+  const linted = lint
+    ? lintOf(lint, uri, languageId, (view) => {
+        view.dispatch({ effects: errorsDue.of(null) });
+        forceLinting(view);
+      })
+    : undefined;
+
   const hover = hoverTooltip(async (view, pos) => {
     const answer = await ask<Hover | null>(view, "textDocument/hover", {
       position: positionOf(view.state.doc, pos),
@@ -354,7 +486,8 @@ export function languageServer(
     sync,
     fileServer.of({ uri, ask }),
     autocompletion({ override: [complete] }),
-    linter(diagnose, {
+    ...(linted ? [linted.plugin] : []),
+    linter(async (view) => [...(await diagnose(view)), ...((await linted?.diagnose(view)) ?? [])], {
       delay: 400,
       needsRefresh: (update) =>
         update.transactions.some((transaction) =>

@@ -153,6 +153,7 @@ import {
   readOnlyReason,
 } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
+import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { partAtLine } from "#src/lib/editor/part-at";
 import { versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
@@ -208,7 +209,10 @@ function RetryCountdown({ at }: { at: number }) {
   );
 }
 
-type LanguageServer = ReturnType<typeof useLanguageServer>;
+type LanguageServer = ReturnType<typeof useLanguageServer> & {
+  /** The linter of the project, for the files of the branch's own code. */
+  lint?: LanguageServerClient | null;
+};
 
 /** What a workflow shows: its steps, its settings or its documentation (V2-workflow-reglages). */
 type WorkflowTab = "steps" | "settings" | "documentation";
@@ -1853,7 +1857,12 @@ export function FilePane({
                   labelledBy={titleId}
                   languageServer={
                     languageId && languageServer?.client
-                      ? { client: languageServer.client, path, languageId }
+                      ? {
+                          client: languageServer.client,
+                          path,
+                          languageId,
+                          lint: languageServer.lint ?? undefined,
+                        }
                       : undefined
                   }
                   onChange={onChange}
