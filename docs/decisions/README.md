@@ -68,6 +68,7 @@ request of its own when nothing is built yet.
 | [0051](0051-extensions-v2.md)                         | Extensions v2: one manifest, a JSON plan and a marketplace      | accepted (#762)                       |
 | [0052](0052-editor-linter.md)                         | The project's linter in the editor                              | accepted, built                       |
 | [0053](0053-api-keys.md)                              | API keys for programs and AI assistants                         | accepted, built                       |
+| [0055](0055-environments-updated-by-hand.md)          | Dev follows its branch, the other environments by hand          | accepted (#579)                       |
 | [0056](0056-one-workflow-engine.md)                   | One workflow engine: the platform drops its own                 | accepted (#552)                       |
 
 The design of the no-code platform, which these records complete, is in
