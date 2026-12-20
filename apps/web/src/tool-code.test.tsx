@@ -26,6 +26,7 @@ const outdated = (more: Partial<ToolCode> = {}): ToolCode => ({
   state: "outdated",
   branch: "dev",
   head: HEAD,
+  since: "2026-11-01T10:00:00.000Z",
   merge: { base: BASE, update: UPDATE },
   files: {
     total: 2,
@@ -137,6 +138,45 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
     ]);
     // Compared once: the whole project is written again for it.
     expect(asked).toEqual(["dev"]);
+  });
+
+  it("says what the update touches, since when, and what taking it or not means, before the branch is made", async () => {
+    serve(() =>
+      outdated({
+        files: {
+          total: 3,
+          items: [
+            { path: "package.json", status: "modified" },
+            { path: "packages/workflow/src/wake.ts", status: "added" },
+            { path: "packages/db/migrations/0004_engine.sql", status: "added" },
+          ],
+        },
+        conflicts: [conflict(ADMIN)],
+      }),
+    );
+    const { dialog } = await openDialog();
+    const stakes = dialog.getByRole("region", { name: "Ce que cette mise à jour touche" });
+
+    await expect.element(stakes).toMatchTextContent(/dernière fois dans dev/);
+    await expect.element(stakes).toMatchTextContent(/Le moteur des workflows : 1 fichier/);
+    await expect.element(stakes).toMatchTextContent(/L'API d'administration : 1 fichier/);
+    await expect.element(stakes).toMatchTextContent(/Migrations de la base : 1 fichier/);
+    await expect.element(stakes).toMatchTextContent(/Configuration \(pnpm.*: 1 fichier/);
+    await expect
+      .element(stakes)
+      .toMatchTextContent(/Si vous ne la prenez pas : il garde son moteur/);
+    await expect
+      .element(stakes.getByRole("note"))
+      .toMatchTextContent(/1 fichier a été changé par vous et par l'outil, et une migration/);
+  });
+
+  it("shows no risk note for an update with neither conflict nor migration", async () => {
+    serve(() => outdated());
+    const { dialog } = await openDialog();
+    const stakes = dialog.getByRole("region", { name: "Ce que cette mise à jour touche" });
+
+    await expect.element(stakes).toMatchTextContent(/Configuration/);
+    expect(stakes.getByRole("note").query()).toBeNull();
   });
 
   it("waits for each conflict to be settled", async () => {

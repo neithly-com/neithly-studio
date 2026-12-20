@@ -52,11 +52,11 @@ does what the project has: the install always, the first migration if it has a d
 of the piece as drafts, in the same commit as the part. The creation dialog says so beforehand:
 "Also adds: the database (`packages/db`, Postgres)".
 
-| Piece        | What it adds                                                                                             | Who brings it                         | What it needs                                                     |
-| ------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| An API       | `apps/<id>`, its admin module, `pnpm bootstrap`                                                          | "New application"                     | `env`, `logger`, `tooling/rspack-config`, `tooling/vitest-config` |
-| The database | `packages/db`, Postgres in `docker/compose.yaml`, the migrations                                         | the first table, or the engine        | `env`                                                             |
-| The engine   | `packages/workflow`, `packages/queue`, Valkey in `docker/compose.yaml`, the workflows module of each API | the first workflow, event or function | the database, and an API                                          |
+| Piece        | What it adds                                                                                                                        | Who brings it                         | What it needs                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| An API       | `apps/<id>`, its admin module, `pnpm bootstrap`                                                                                     | "New application"                     | `env`, `logger`, `tooling/rspack-config`, `tooling/vitest-config` |
+| The database | `packages/db`, Postgres in `docker/compose.yaml`, the migrations                                                                    | the first table, or the engine        | `env`                                                             |
+| The engine   | `packages/workflow` (of the generated project), `packages/queue`, Valkey in `docker/compose.yaml`, the workflows module of each API | the first workflow, event or function | the database, and an API                                          |
 
 - **A piece brings those it needs.** The first workflow of an empty project thus brings the engine,
   the database and an API.

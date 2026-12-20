@@ -82,4 +82,4 @@ It stays silent in four cases:
   either.
 - A run that sleeps for three days holds back for three days those that follow it. That is the
   meaning of the setting, and the page of a run that waits says so.
-- The engine of the platform (`packages/workflow`) does not have this setting: it evolves apart.
+- The platform has no engine of its own any more (ADR 0056): the only one is that of the projects.
