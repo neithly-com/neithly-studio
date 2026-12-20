@@ -210,6 +210,7 @@
     "linkRemote": "Link a remote repository",
     "archiveHint": "The archive holds the committed code of {{branch}}, without the changes not committed yet.",
     "onPort": "{{name}} on port {{port}}",
+    "ports": "{{list}}.",
     "allowHint": "Your browser will ask you once for access to the local network: accept it.",
     "link": "Link",
     "keyHint": "<code>ADMIN_API_KEY</code>, in the <code>.env</code> of your applications. It stays in this browser: the tool's server never sees it.",

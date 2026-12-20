@@ -225,6 +225,7 @@
     "linkRemote": "Relier un dépôt distant",
     "archiveHint": "L'archive contient le code commité de {{branch}}, sans les changements pas encore commités.",
     "onPort": "{{name}} sur le port {{port}}",
+    "ports": "{{list}}.",
     "allowHint": "Votre navigateur vous demandera une fois l'accès au réseau local : acceptez-le.",
     "link": "Relier",
     "keyHint": "<code>ADMIN_API_KEY</code>, dans le <code>.env</code> de vos applications. Elle reste dans ce navigateur : le serveur de l'outil ne la voit jamais.",
