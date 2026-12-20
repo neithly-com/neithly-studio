@@ -78,7 +78,8 @@
     "done": "Copié"
   },
   "drawer": {
-    "resize": "Glisser pour changer la largeur, double-clic pour la largeur d'origine"
+    "resize": "Glisser pour changer la largeur, double-clic pour la largeur d'origine",
+    "resizeHeight": "Glisser pour redimensionner, double-clic pour rétablir la hauteur d'origine"
   },
   "sortBy": "Trier par {{label}}",
   "stale": {
