@@ -131,3 +131,55 @@ export function workflowTestSource(place: Place, workflow: Workflow) {
     `});`,
   ].join("\n");
 }
+
+/**
+ * The test of a module with routes, beside its Nest module (`orders.module.test.ts`): that the app
+ * serves every route its workflows declare, whatever the answer (a route that is not mounted is
+ * the only thing it calls a failure). What a route does is the test of its workflow, and of the
+ * project.
+ */
+export function moduleTestSource(place: Place, workflows: Workflow[]) {
+  const routes = workflows.flatMap((workflow) =>
+    workflow.trigger.type === "http"
+      ? [{ id: workflow.id, trigger: workflow.trigger, fields: workflow.input ?? {} }]
+      : [],
+  );
+  if (routes.length === 0) {
+    return undefined;
+  }
+  const imports = new Imports();
+  for (const name of ["afterAll", "beforeAll", "describe", "expect", "it"]) {
+    imports.add("vitest", name);
+  }
+  const startApp = imports.add("#src/testing", "startApp");
+  imports.addDefault("supertest", "request");
+  const guarded = routes.some(({ trigger }) => trigger.access === "key");
+  const cases = routes.map(({ id, trigger, fields }) => {
+    const path = trigger.path.replaceAll(/:(\w+)/g, (_, param: string) =>
+      String(sampleOf(fields[param]!)),
+    );
+    const key = trigger.access === "key" ? `.set("x-api-key", KEY)` : "";
+    return [
+      `it(${json(`serves ${trigger.method} ${trigger.path} (${id})`)}, async () => {`,
+      `const { status } = await request(app.getHttpServer()).${trigger.method.toLowerCase()}(${json(path)})${key}.send({});`,
+      `expect(status).not.toBe(404);`,
+      `});`,
+    ].join("\n");
+  });
+  return [
+    imports.toString(),
+    "",
+    guarded ? `const KEY = "a-key-of-the-api-for-the-tests-only-0000";\n` : "",
+    `describe(${json(`module ${place.path ?? "root"}`)}, () => {`,
+    `let app: Awaited<ReturnType<typeof ${startApp}>>;`,
+    `beforeAll(async () => {`,
+    `app = await ${startApp}(${guarded ? "{ env: { API_KEY: KEY } }" : ""});`,
+    `});`,
+    `afterAll(async () => {`,
+    `await app.close();`,
+    `});`,
+    "",
+    ...cases.flatMap((test) => [test, ""]),
+    `});`,
+  ].join("\n");
+}
