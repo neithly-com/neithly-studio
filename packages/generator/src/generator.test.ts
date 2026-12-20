@@ -329,7 +329,7 @@ describe("generate", () => {
 
   it("guards with the key of the API only the routes that are not public (ADR 0041)", () => {
     const documents = boutique();
-    const createOrder = documents.workflows.find((workflow) => workflow.id === "create-order")!;
+    const createOrder = byId(documents.workflows, "create-order");
     if (createOrder.trigger.type !== "http") {
       throw new Error("create-order is a route");
     }
