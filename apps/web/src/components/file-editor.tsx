@@ -49,10 +49,12 @@ interface FileLanguageServer {
   client: LanguageServerClient;
   path: string;
   languageId: LanguageId;
+  /** The linter of the project, beside it: its errors are drawn with the type errors. */
+  lint?: LanguageServerClient | undefined;
 }
 
 function serverOf(server: FileLanguageServer | undefined): Extension {
-  return server ? languageServerOf(server.client, server.path, server.languageId) : [];
+  return server ? languageServerOf(server.client, server.path, server.languageId, server.lint) : [];
 }
 
 // CodeMirror 6 for the files of a repository: loaded with the editor's page only.
@@ -222,7 +224,8 @@ export default function FileEditor({
   const configured = useRef<{
     client: LanguageServerClient | undefined;
     path: string | undefined;
-  }>({ client: undefined, path: undefined });
+    lint: LanguageServerClient | undefined;
+  }>({ client: undefined, path: undefined, lint: undefined });
   const latest = useRef({
     text,
     language,
@@ -354,6 +357,7 @@ export default function FileEditor({
     configured.current = {
       client: latest.current.languageServer?.client,
       path: latest.current.languageServer?.path,
+      lint: latest.current.languageServer?.lint,
     };
     latest.current.onReady({
       search: () => openSearchPanel(editor),
@@ -466,15 +470,22 @@ export default function FileEditor({
   // state was made with: a second one would open the file twice in the server.
   const client = languageServer?.client;
   const path = languageServer?.path;
+  const lint = languageServer?.lint;
   useEffect(() => {
     const editor = view.current;
     if (!editor) return;
-    if (configured.current.client === client && configured.current.path === path) return;
-    configured.current = { client, path };
+    if (
+      configured.current.client === client &&
+      configured.current.path === path &&
+      configured.current.lint === lint
+    ) {
+      return;
+    }
+    configured.current = { client, path, lint };
     editor.dispatch({
       effects: server.current.reconfigure(serverOf(latest.current.languageServer)),
     });
-  }, [client, path]);
+  }, [client, path, lint]);
 
   return <div ref={host} className="h-full min-h-0" />;
 }

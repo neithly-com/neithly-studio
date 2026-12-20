@@ -66,6 +66,7 @@ request of its own when nothing is built yet.
 | [0049](0049-request-counters.md)                      | A counter for the workflows run in the request                  | accepted, built                       |
 | [0050](0050-mcp-server.md)                            | An MCP server for AI assistants, read only                      | accepted, started                     |
 | [0051](0051-extensions-v2.md)                         | Extensions v2: one manifest, a JSON plan and a marketplace      | accepted (#762)                       |
+| [0052](0052-editor-linter.md)                         | The project's linter in the editor                              | accepted, built                       |
 | [0057](0057-host-api.md)                              | The host of the remote through its API: branch protection       | accepted (#570)                       |
 
 The design of the no-code platform, which these records complete, is in
