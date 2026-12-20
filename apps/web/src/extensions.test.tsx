@@ -103,11 +103,15 @@ const worker = mockApi(
 describe("the extensions page", () => {
   it("is at the bottom of the sidebar, and shows each extension in a card", async () => {
     const screen = await renderApp("/");
-    await screen.getByRole("link", { name: "Extensions de l'instance" }).click();
+    await screen.getByRole("link", { name: "Extensions", exact: true }).click();
 
     await expect
       .element(screen.getByRole("heading", { name: "Extensions", level: 1 }))
       .toBeVisible();
+    // No project open: all of them at once, in no section.
+    await expect
+      .element(screen.getByRole("region", { name: "Utilisées par Boutique" }))
+      .not.toBeInTheDocument();
     const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
     await expect.element(card.getByText("Officielle", { exact: true })).toBeVisible();
     await expect.element(card.getByText("1 application", { exact: true })).toBeVisible();
@@ -124,16 +128,15 @@ describe("the extensions page", () => {
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
   });
 
-  it("puts the project's own extensions first, under its name", async () => {
-    const screen = await renderApp("/projects/boutique/extensions");
+  it("puts the extensions of the project open first, from the same link", async () => {
+    const screen = await renderApp("/projects/boutique");
+    await screen.getByRole("link", { name: "Extensions", exact: true }).click();
 
     const own = screen.getByRole("region", { name: "Utilisées par Boutique" });
     await expect.element(own.getByRole("link", { name: "FastAPI" })).toBeVisible();
     const others = screen.getByRole("region", { name: "Autres extensions de l'instance" });
     await expect.element(others.getByRole("link", { name: "Django" })).toBeVisible();
-    await expect
-      .element(screen.getByRole("link", { name: "Extensions du projet" }))
-      .toHaveAttribute("aria-current", "page");
+    expect(screen.router.state.location.search).toMatchObject({ project: "boutique" });
   });
 });
 

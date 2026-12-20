@@ -229,9 +229,8 @@ by whoever administers it; the console shows them in cards, as a marketplace wil
   the folders of each project, and how many projects could not be read.
 - **Official** is an extension shipped with the tool or from a repository of `neithly-com`;
   **community** is any other. A certified tier comes with the marketplace.
-- **The console** shows them in two places: Extensions at the bottom of the sidebar, every
-  extension of the instance; Extensions of a project, beside its settings, those its applications
-  use first. The detail of one is a side panel: what it brings, its tools, its source, the
+- **The console** shows them from one link, Extensions at the bottom of the sidebar: with a project
+  open, those its applications use come first, then the others; with none, all of them at once. The detail of one is a side panel: what it brings, its tools, its source, the
   applications concerned, its update and its removal.
 
 ## Consequences

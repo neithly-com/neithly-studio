@@ -25,6 +25,8 @@ export const extensionsSearch = z.object({
   tier: z.array(z.enum(EXTENSION_TIERS)).optional().catch(undefined),
   type: z.literal("app-kind").optional().catch(undefined),
   extension: z.string().optional().catch(undefined),
+  /** The project open in the sidebar: the extensions its applications use come first. */
+  project: z.string().optional().catch(undefined),
 });
 export type ExtensionsSearch = z.infer<typeof extensionsSearch>;
 

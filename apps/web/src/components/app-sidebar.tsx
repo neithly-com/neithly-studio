@@ -4,7 +4,13 @@ import { Keyboard, PanelLeftClose, PanelLeftOpen, Puzzle, Search, Settings, X } 
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PlaceLink, RAIL_ITEM, ROW, SidebarPlace } from "#src/components/sidebar-place";
+import {
+  PlaceLink,
+  RAIL_ITEM,
+  ROW,
+  SidebarPlace,
+  useSidebarPlace,
+} from "#src/components/sidebar-place";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
 import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/keymap";
@@ -159,6 +165,7 @@ function SidebarContent({
   onOpenShortcuts,
 }: Opens & { rail: boolean; inDrawer?: boolean }) {
   const { t } = useTranslation(["shell", "common"]);
+  const { project } = useSidebarPlace();
   return (
     <>
       <div className={cn("flex shrink-0 flex-col gap-1 p-2 pb-0", rail && "items-center")}>
@@ -231,10 +238,10 @@ function SidebarContent({
 
       <div className={cn("flex shrink-0 flex-col gap-0.5 border-t p-2", rail && "items-center")}>
         <PlaceLink
-          link={extensionsLink()}
+          // The project of the sidebar, when one is open: its own extensions come first there.
+          link={extensionsLink({ project: project?.slug })}
           icon={<Puzzle aria-hidden />}
           label={t("common:nav.extensions")}
-          name={t("shell:place.allExtensions")}
           rail={rail}
         />
         <PlaceLink

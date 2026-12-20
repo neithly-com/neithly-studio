@@ -34,8 +34,7 @@ installed once for the whole instance, and every project can use it.
 
 - **Extensions**, at the bottom of the sidebar, shows every extension of the instance as a card:
   who stands behind it (official or community), what it brings, its version, and how many
-  applications use it. **Extensions** of a project, beside its settings, shows those its
-  applications use first.
+  applications use it. With a project open, those its applications use come first.
 - **Import an extension** reads a public GitHub repository, such as
   `neithly-com/nocode-platform-extensions`, at its latest version or the one you choose, and lists
   the extensions it holds. Pick one and install it.
