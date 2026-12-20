@@ -6,6 +6,7 @@ import {
   type InstallInput,
   LOCK_FILE,
   planInstall,
+  planRemove,
   readLock,
   withExtensionsModule,
 } from "./apply";
@@ -277,5 +278,81 @@ describe("the files the tool writes for the extensions", () => {
     const text = appRegistry({ version: 1, extensions: {} }, "api", false);
     expect(text).toContain("export const EXTENSIONS: InstalledExtension[] = [\n];");
     expect(text).not.toContain("#src/database");
+  });
+});
+
+describe("removing a module", () => {
+  const installed = () => applied(PROJECT, install(PROJECT).changes);
+
+  it("takes away its package and what links the project to it, and keeps its tables", () => {
+    const once = installed();
+    const result = planRemove({
+      slug: "basic-auth",
+      deleteTables: false,
+      projectFile: (path) => once[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(result.problems).toEqual([]);
+    expect(result.tables).toEqual([{ name: "basic_auth_users", kept: true }]);
+    expect(Object.keys(after).filter((path) => path.startsWith("packages/basic-auth/"))).toEqual(
+      [],
+    );
+    expect(after["packages/db/src/kept/basic-auth/users.table.ts"]).toBe(
+      EXTENSION_FILES["src/users.table.ts"],
+    );
+    expect(after["packages/db/src/extensions.ts"]).toContain(
+      `export * from "./kept/basic-auth/users.table";`,
+    );
+    expect(after["packages/db/src/extensions.ts"]).not.toContain("@repo/basic-auth");
+    expect(JSON.parse(after["packages/db/package.json"]!).dependencies).toEqual({
+      "@repo/extension-sdk": "workspace:*",
+    });
+    expect(JSON.parse(after["apps/api/package.json"]!).dependencies).not.toHaveProperty(
+      "@repo/basic-auth",
+    );
+    expect(after["apps/api/.env.example"]).toBe("PORT=3000\n");
+    expect(after["apps/api/src/extensions.ts"]).not.toContain("basic");
+    const lock = readLock(after[LOCK_FILE]);
+    expect(lock.extensions).toEqual({});
+    expect(lock.kept).toEqual({
+      "basic-auth": { tables: [{ name: "basic_auth_users", file: "src/users.table.ts" }] },
+    });
+  });
+
+  it("takes its kept tables back when added again", () => {
+    const once = installed();
+    const removed = applied(
+      once,
+      planRemove({ slug: "basic-auth", deleteTables: false, projectFile: (path) => once[path] })
+        .changes,
+    );
+    const again = applied(removed, install(removed).changes);
+
+    expect(again["packages/db/src/kept/basic-auth/users.table.ts"]).toBeUndefined();
+    expect(again["packages/db/src/extensions.ts"]).toBe(once["packages/db/src/extensions.ts"]);
+    expect(readLock(again[LOCK_FILE]).kept).toBeUndefined();
+  });
+
+  it("drops its tables with it when asked", () => {
+    const once = installed();
+    const result = planRemove({
+      slug: "basic-auth",
+      deleteTables: true,
+      projectFile: (path) => once[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(result.tables).toEqual([{ name: "basic_auth_users", kept: false }]);
+    expect(Object.keys(after).some((path) => path.includes("kept/"))).toBe(false);
+    expect(after["packages/db/src/extensions.ts"]).not.toContain("users.table");
+    expect(readLock(after[LOCK_FILE]).kept).toBeUndefined();
+  });
+
+  it("says a module the branch does not have", () => {
+    expect(
+      planRemove({ slug: "basic-auth", deleteTables: false, projectFile: (path) => PROJECT[path] })
+        .problems,
+    ).toEqual(["The branch has no extension basic-auth"]);
   });
 });

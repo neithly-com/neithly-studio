@@ -165,5 +165,21 @@
     "conflicts_one": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichier : il est écrit avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
     "conflicts_other": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
     "conflicts_many": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche."
+  },
+  "remove": {
+    "open": "Retirer de {{project}}",
+    "title": "Retirer {{name}} de {{project}}",
+    "files_one": "{{count}} fichier du module part, sur une nouvelle branche depuis {{branch}}, avec ce qui relie le projet à lui.",
+    "files_many": "{{count}} fichiers du module partent, sur une nouvelle branche depuis {{branch}}, avec ce qui relie le projet à lui.",
+    "files_other": "{{count}} fichiers du module partent, sur une nouvelle branche depuis {{branch}}, avec ce qui relie le projet à lui.",
+    "tablesKept": "Ses tables restent, avec leurs lignes : {{tables}}. Ajouté de nouveau, le module les retrouve.",
+    "tablesDropped": "Ses tables partent : {{tables}}. La prochaine migration les supprime, avec leurs lignes.",
+    "deleteTables": "Supprimer aussi ses tables et leurs lignes",
+    "typeName": "Tapez {{name}} pour supprimer ses tables.",
+    "back": "Retour",
+    "busy": "Retrait…",
+    "confirm": "Retirer sur une nouvelle branche",
+    "failed": "Le module n'a pas été retiré : {{reason}}",
+    "done": "{{name}} est retiré sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur."
   }
 }

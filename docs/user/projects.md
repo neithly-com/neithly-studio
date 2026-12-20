@@ -49,6 +49,10 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   keeps your change where the new version leaves it alone; where both changed the same lines, it is
   written with both, between conflict markers, and the dialog lists it: settle it in the editor
   before you merge the branch.
+- **Remove from** the project, at the bottom of the same dialog, takes the module away on a new
+  branch, `ext/<name>-removal`: its package and what links the project to it. Its tables stay,
+  with their rows, so that adding it again finds them. To delete them too, tick the box and type
+  its name: the next migration drops them.
 - **Import an extension** reads a public GitHub repository, such as
   `neithly-com/nocode-platform-extensions`, at its latest version or the one you choose, and lists
   the extensions it holds, each by its folder (FastAPI is `app-kinds/fastapi`). Pick one and
