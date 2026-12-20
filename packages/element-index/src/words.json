@@ -184,6 +184,8 @@
     "columnTwice": "Two columns are called {{name}}.",
     "choiceTooLong": "The value {{value}} of {{name}} is longer than the {{bytes}} bytes that Postgres accepts.",
     "relationNoTable": "The relation {{name}} does not say to which table.",
+    "arrayOfRelation": "The column {{name}} points at another table: it cannot also be a list.",
+    "arrayDefault": "The column {{name}} is a list: it has no default.",
     "noDefault": "The column {{name}} takes no default value here: write it in the code.",
     "schemaExports": "schema.ts already exports {{file}}.",
     "workflowPlace": "A workflow is created in the src folder of an application (apps/<application>/src).",

@@ -109,6 +109,7 @@
     "usedByVersions_other": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise."
   },
   "column": {
+    "array": "Une liste de valeurs : {{name}}",
     "newOne": "Nouvelle colonne",
     "addThis": "Ajouter",
     "add": "Ajouter une colonne",
