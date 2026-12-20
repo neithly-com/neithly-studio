@@ -523,6 +523,7 @@
   },
   "table": "Table",
   "transactionHint": "En transaction : ses écritures et ses émissions partent ensemble.",
+  "calculation": "Calcul",
   "summed": "Colonne additionnée",
   "columnValues": "Valeurs",
   "noColumn": "La table {{table}} n'a pas la colonne {{column}}.",

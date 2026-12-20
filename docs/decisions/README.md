@@ -63,6 +63,7 @@ request of its own when nothing is built yet.
 | [0046](0046-update-button.md)                         | The update button: an updater container beside the tool         | accepted, built                       |
 | [0047](0047-shared-types.md)                          | The shared types: fields defined once, used by name             | accepted, started                     |
 | [0048](0048-branch-merges.md)                         | Merging branches from the editor, without merge requests        | accepted, started                     |
+| [0049](0049-request-counters.md)                      | A counter for the workflows run in the request                  | accepted, built                       |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).

@@ -12,6 +12,10 @@ Un workflow est lancé par une **requête HTTP** ou par un **événement**.
 Pour un long travail lancé par une requête, laissez la requête émettre un événement, et répondez
 aussitôt.
 
+Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workflows compte donc ses
+appels. Ses barres les montrent par heure, avec les échecs, à partir d'une API de révision 22. Rien
+n'ouvre un appel.
+
 ## Les nœuds
 
 | Nœud                                 | Ce qu'il fait                                                           |

@@ -8,7 +8,7 @@ import type { Environment, EnvironmentHealth, Project } from "#src/api/generated
 import { useBucketLabels } from "#src/components/charts/buckets";
 import { MiniBars } from "#src/components/charts/mini-bars";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
-import { STATS_REVISION } from "#src/components/overview/run-charts";
+import { REQUESTS_REVISION, STATS_REVISION } from "#src/components/overview/run-charts";
 import { PageHeading } from "#src/components/page-heading";
 import { startingWords, usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type BarLanguage, QueryBar } from "#src/components/query-bar";
@@ -463,6 +463,8 @@ export interface WorkflowDays {
   max: number;
   /** The read failed, with nothing to show. */
   failed: boolean;
+  /** The app counts the workflows run in the request too (revision 22). */
+  requests: boolean;
 }
 
 /**
@@ -492,6 +494,7 @@ export function useWorkflowDays(
       ),
     ),
     failed: day.isError && !day.data,
+    requests: up.revision >= REQUESTS_REVISION,
   };
 }
 
@@ -512,7 +515,7 @@ function DayActivity({
   lastRun?: string;
 }) {
   const { t } = useTranslation(["workflows", "common"]);
-  if (row.inRequest) {
+  if (row.inRequest && !days.requests) {
     return <span className="text-xs text-muted-foreground">{t("inRequest")}</span>;
   }
   const series = days.of(row.slug);
@@ -542,7 +545,15 @@ function DayActivity({
           />
         )}
       </span>
-      {recent ? (
+      {row.inRequest ? (
+        // No run of its own to open: its calls are only counted.
+        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {t("activity.calls", { count: done + lost })}
+          <span> · </span>
+          {t("activity.failures", { count: lost })}
+          <span> · {t("inRequest")}</span>
+        </span>
+      ) : recent ? (
         <span className="text-xs whitespace-nowrap tabular-nums">
           {recent.runs > 0 ? (
             <Link

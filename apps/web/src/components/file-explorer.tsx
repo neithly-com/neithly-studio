@@ -442,7 +442,6 @@ export function FileExplorer({
   selected,
   marks,
   errors,
-  elementPaths,
   expanded,
   readOnly = false,
   newFile,
@@ -471,11 +470,6 @@ export function FileExplorer({
   marks: ReadonlyMap<string, DraftMark>;
   /** The errors TypeScript found in each file opened, by path: a file with none is not in it. */
   errors?: ReadonlyMap<string, number> | undefined;
-  /**
-   * « Éléments seulement » (ADR 0019): the files of the elements, by path. Given, the tree shows
-   * them and the folders that hold one; what is open or has a draft stays.
-   */
-  elementPaths?: ReadonlySet<string> | undefined;
   expanded: ReadonlySet<string>;
   /** Nothing is created on the branch: it is protected, or its drafts are not read yet. */
   readOnly?: boolean;
@@ -520,10 +514,6 @@ export function FileExplorer({
       (held) => held !== undefined && (held === path || held.startsWith(`${path}/`)),
     );
   const folders = ["", ...expanded];
-  const holdsElement = (entry: TreeEntry) =>
-    entry.type === "folder"
-      ? [...elementPaths!].some((path) => path.startsWith(`${entry.path}/`))
-      : elementPaths!.has(entry.path);
   const queries = useQueries({
     queries: folders.map((path) =>
       getReadRepositoryTreeQueryOptions(
@@ -594,10 +584,7 @@ export function FileExplorer({
               a.name.localeCompare(b.name),
           );
     const entries = all.filter(
-      (entry) =>
-        kept(entry.path) ||
-        ((secondaryFiles !== "hidden" || !isSecondary(entry.path)) &&
-          (elementPaths === undefined || holdsElement(entry))),
+      (entry) => kept(entry.path) || secondaryFiles !== "hidden" || !isSecondary(entry.path),
     );
     // The field of a new file, first in its folder; a hidden file keeps its name all the same.
     if (naming && namingIn === folder) {

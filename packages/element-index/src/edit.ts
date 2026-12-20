@@ -304,7 +304,9 @@ export type DatabaseEdit =
   /** How many rows a read of rows skips (`offset(…)`, #522), for the next page: none when undefined. */
   | ({ kind: "offset"; offset: number | undefined } & PartAt)
   /** The column a total adds up (`sum(t.quantity)`, J16). */
-  | ({ kind: "summed"; column: string } & PartAt);
+  | ({ kind: "summed"; column: string } & PartAt)
+  /** How a calculation over a column goes: its sum, average, smallest or largest value. */
+  | ({ kind: "aggregate"; function: "sum" | "avg" | "min" | "max" } & PartAt);
 
 /** An edit of a setting of a part, made in edit-options.ts. */
 export type SettingEdit = Exclude<
@@ -365,6 +367,7 @@ function make(writer: Writer, edit: Edit) {
     case "limit":
     case "offset":
     case "summed":
+    case "aggregate":
       editDatabase(writer, edit);
       break;
     case "workflow-name":
