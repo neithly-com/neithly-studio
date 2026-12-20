@@ -72,6 +72,21 @@ la clé de l'environnement.
 
 Dev est déployé par l'outil, sur son propre serveur : ses applications sont toujours connectées.
 
+## Variables qui manquent à l’environnement
+
+Chaque API liste les variables qu’elle attend dans son `.env.example`. Une ligne avec une valeur
+(`STRIPE_KEY=sk_test_…`) est une variable que l’environnement doit définir ; une ligne sans valeur
+(`ADMIN_API_KEY=`) est facultative.
+
+Quand une API d’un environnement n’a pas de valeur pour certaines, son tableau de bord dit lesquelles, par
+leur nom, dans une section **Variables**. L’outil lit le `.env.example` de la branche que l’environnement
+fait tourner, et chaque API répond avec les noms qui lui manquent. **L’outil ne lit, ne garde ni n’affiche
+jamais une valeur** : à renseigner là où l’environnement est hébergé. La section disparaît dès que rien ne
+manque.
+
+Elle ne dit rien quand l’environnement ne peut pas répondre : une API d’une ancienne version (voir le
+tableau ci-dessous), ou qui ne répond pas.
+
 ## Quand un environnement ne répond pas
 
 | L'outil dit       | Regardez                                                                                     |

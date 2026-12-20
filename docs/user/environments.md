@@ -72,6 +72,19 @@ environment.
 
 Dev is deployed by the tool, on its own server: its applications are always connected.
 
+## Variables the environment lacks
+
+Each API lists the variables it expects in its `.env.example`. A line with a value (`STRIPE_KEY=sk_test_…`) is
+a variable the environment must set; a line with no value (`ADMIN_API_KEY=`) is optional.
+
+When an API of an environment has no value for some of them, its dashboard says which, by name, in a
+**Variables** section. The tool reads the `.env.example` of the branch the environment runs, and each API
+answers with the names it lacks. **The tool never reads, keeps or shows a value**: set them where the
+environment is hosted. The section disappears once nothing is missing.
+
+It says nothing when the environment cannot tell: an API of an old version (see the table below), or one
+that does not respond.
+
 ## When an environment does not respond
 
 | The tool says     | Look at                                                                                 |

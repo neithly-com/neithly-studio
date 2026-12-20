@@ -14,6 +14,7 @@ import { DevService } from "#src/projects/dev.service";
 import { DraftsController } from "#src/projects/drafts.controller";
 import { DraftsService } from "#src/projects/drafts.service";
 import { EnvironmentHealthService } from "#src/projects/environment-health";
+import { EnvironmentVariablesService } from "#src/projects/environment-variables.service";
 import { ExecutorClient } from "#src/projects/executor-client";
 import { Formatter } from "#src/projects/formatter";
 import { HiddenStatsService } from "#src/projects/hidden-stats.service";
@@ -60,6 +61,7 @@ import { ViewsService } from "#src/projects/views.service";
     KeyVault,
     AdminClient,
     EnvironmentHealthService,
+    EnvironmentVariablesService,
     ExecutorClient,
     Formatter,
     RepositoryService,

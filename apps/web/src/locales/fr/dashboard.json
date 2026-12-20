@@ -225,5 +225,13 @@
     "runsUnread": "Les runs ne se lisent pas",
     "whatIsARun": "Un run est une exécution d'un workflow.",
     "allRuns": "Tous les runs"
+  },
+  "variables": {
+    "title": "Variables",
+    "intro_one": "Une application n’a pas de valeur pour des variables que son code attend.",
+    "intro_many": "{{count, number}} applications n’ont pas de valeur pour des variables que leur code attend.",
+    "intro_other": "{{count, number}} applications n’ont pas de valeur pour des variables que leur code attend.",
+    "hint": "Seuls les noms sont montrés, jamais une valeur : à renseigner là où cet environnement est hébergé.",
+    "missing": "{{application}} n’a pas de valeur pour {{names}}."
   }
 }

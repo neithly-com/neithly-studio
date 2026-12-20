@@ -208,5 +208,12 @@
     "runsUnread": "The runs cannot be read",
     "whatIsARun": "A run is one execution of a workflow.",
     "allRuns": "All runs"
+  },
+  "variables": {
+    "title": "Variables",
+    "intro_one": "One application has no value for variables its code expects.",
+    "intro_other": "{{count, number}} applications have no value for variables their code expects.",
+    "hint": "Only the names are shown, never a value: set them where this environment is hosted.",
+    "missing": "{{application}} has no value for {{names}}."
   }
 }

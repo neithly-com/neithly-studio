@@ -237,6 +237,10 @@ const fallbacks = [
   http.get("*/projects/:projectId/views", () => HttpResponse.json({ views: [] })),
   // No workflow hidden from the statistics.
   http.get("*/projects/:projectId/hidden-stats", () => HttpResponse.json({ workflows: [] })),
+  // Nothing missing: the variables of an environment, read beside its health.
+  http.get("*/projects/:projectId/environments/:environmentId/variables", () =>
+    HttpResponse.json({ branch: null, applications: [] }),
+  ),
   // No route documented.
   http.get(
     "*/projects/:projectId/environments/:environmentId/applications/:applicationId/routes",

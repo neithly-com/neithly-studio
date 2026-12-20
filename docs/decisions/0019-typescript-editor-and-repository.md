@@ -135,8 +135,8 @@ for the wake-up, the `wf` tables.
 - **As it starts, the engine** finds the unfinished runs whose version is no longer in the code and
   marks them "blocked: version missing", instead of resuming them wrongly.
 - **The environment variables** are declared per project, in the env schema. Their values live at
-  the hosting provider, per environment. The tool only knows the names; the admin API will be able
-  to say which ones are missing, never their value.
+  the hosting provider, per environment. The tool only knows the names; the admin API says which
+  ones are missing, never their value (ADR 0041).
 
 ### The CLI
 

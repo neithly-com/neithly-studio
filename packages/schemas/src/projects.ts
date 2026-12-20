@@ -1,7 +1,7 @@
 import { APPLICATION_FAMILIES } from "@repo/extensions";
 import { z } from "zod";
 
-import { adminAppSchema, runStatusSchema } from "./admin";
+import { adminAppSchema, runStatusSchema, variableNameSchema } from "./admin";
 import { branchNameSchema } from "./repository";
 import { say } from "./say";
 
@@ -785,6 +785,27 @@ export const environmentPlanSchema = z.object({
   ),
 });
 
+/**
+ * Which variables each API of an environment lacks of what its code expects (ADR 0041): the names
+ * only, never a value. `state` says whether it could be told: `no_branch` when the environment
+ * runs no branch to read the code of, or why the API did not answer.
+ */
+export const environmentVariablesSchema = z.object({
+  /** The branch whose `.env.example` files were read; none when the environment has none. */
+  branch: z.string().nullable(),
+  applications: z.array(
+    z.object({
+      applicationId: z.uuid(),
+      state: z.union([z.literal("checked"), z.literal("no_branch"), environmentProblemSchema]),
+      /** How many variables its code expects. */
+      declared: z.int(),
+      missing: z.array(variableNameSchema),
+      /** Why it could not be told, as the environment said it. */
+      message: z.string().optional(),
+    }),
+  ),
+});
+
 /** What a connection test found: never a 424, a state, with what answered. */
 export const connectionResultSchema = z.object({
   state: z.union([z.literal("up"), environmentProblemSchema]),
@@ -840,6 +861,7 @@ export type ConnectionResult = z.infer<typeof connectionResultSchema>;
 export type ApplicationHealth = z.infer<typeof applicationHealthSchema>;
 export type EnvironmentHealth = z.infer<typeof environmentHealthSchema>;
 export type EnvironmentPlan = z.infer<typeof environmentPlanSchema>;
+export type EnvironmentVariables = z.infer<typeof environmentVariablesSchema>;
 export type EnvironmentState = z.infer<typeof environmentStateSchema>;
 
 export type UnrecognisedFolder = z.infer<typeof unrecognisedFolderSchema>;

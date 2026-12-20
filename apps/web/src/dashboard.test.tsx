@@ -13,6 +13,7 @@ import {
   getReadEnvironmentRunFacetsMockHandler,
   getReadEnvironmentRunMockHandler,
   getReadEnvironmentRunStatsMockHandler,
+  getReadEnvironmentVariablesMockHandler,
 } from "#src/api/generated/api.msw";
 import type {
   AdminRunFacets,
@@ -201,6 +202,66 @@ describe("the dashboard of an environment", () => {
     await expect
       .element(band.getByRole("link", { name: "Tous les échecs" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/runs?status=failed");
+  });
+
+  it("names the variables an application lacks, never a value, and says nothing when none is missing", async () => {
+    worker.use(
+      getReadEnvironmentVariablesMockHandler({
+        branch: "main",
+        applications: [
+          {
+            applicationId: MAIN_API,
+            state: "checked",
+            declared: 4,
+            missing: ["STRIPE_KEY", "SMTP_URL"],
+          },
+          { applicationId: SHIPPING, state: "checked", declared: 2, missing: [] },
+        ],
+      }),
+    );
+    const screen = await renderApp(page);
+    const section = screen.getByRole("region", { name: "Variables" });
+
+    await expect
+      .element(
+        section.getByText(
+          "Une application n’a pas de valeur pour des variables que son code attend.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(section.getByText(/n’a pas de valeur pour STRIPE_KEY et SMTP_URL/))
+      .toBeVisible();
+    // The one with nothing missing is not named.
+    expect(section.getByText(/Expéditions/).elements()).toEqual([]);
+  });
+
+  it("says nothing of variables when none is missing", async () => {
+    worker.use(
+      getReadEnvironmentVariablesMockHandler({
+        branch: "main",
+        applications: [{ applicationId: MAIN_API, state: "checked", declared: 4, missing: [] }],
+      }),
+    );
+    const screen = await renderApp(page);
+
+    await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Variables" }).elements()).toEqual([]);
+  });
+
+  it("says nothing of variables when the environment cannot say which are missing", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/variables", () =>
+        HttpResponse.json(
+          { statusCode: 424, problem: "unreachable", message: "down" },
+          { status: 424 },
+        ),
+      ),
+    );
+    const screen = await renderApp(page);
+
+    await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Variables" }).elements()).toEqual([]);
   });
 
   it("names the workflows that failed lately, a few and the count of the rest", async () => {

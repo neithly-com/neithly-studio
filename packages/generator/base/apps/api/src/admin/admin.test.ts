@@ -265,7 +265,7 @@ describe("the admin API", () => {
     expect(body).toEqual({
       api: "admin",
       version: 1,
-      revision: 20,
+      revision: 21,
       features: [
         "meta",
         "workflows.counts",
@@ -297,6 +297,10 @@ describe("the admin API", () => {
         "runs.relaunch",
         "runs.turn",
         "steps.interruptions",
+        "explicit",
+        "runs",
+        "workflows",
+        "variables",
       ],
       limits: { runs: 100, steps: 2000 },
       now: expect.any(String),
@@ -314,6 +318,28 @@ describe("the admin API", () => {
       instance: { id: INSTANCE.id },
     });
     expect(Math.abs(Date.parse(body.now) - Date.now())).toBeLessThan(60_000);
+  });
+
+  it("says which of the variables asked for it has no value, and nothing of any value", async () => {
+    vi.stubEnv("ADMIN_PROBE_SET", "secret-value-of-the-probe");
+    vi.stubEnv("ADMIN_PROBE_EMPTY", "");
+    try {
+      const { body } = await get(
+        "/admin/v1/variables?names=ADMIN_PROBE_SET,ADMIN_PROBE_EMPTY,ADMIN_PROBE_ABSENT",
+      ).expect(200);
+
+      // In the order asked; a name that is set is not answered, nor anything it holds.
+      expect(body).toEqual({ missing: ["ADMIN_PROBE_EMPTY", "ADMIN_PROBE_ABSENT"] });
+      expect(JSON.stringify(body)).not.toContain("secret-value-of-the-probe");
+      await anonymous("/admin/v1/variables?names=ADMIN_PROBE_SET").expect(401);
+      // Asked nothing, or what is no name: refused, never the environment of the process listed.
+      await get("/admin/v1/variables").expect(400);
+      await get("/admin/v1/variables?names=").expect(400);
+      await get("/admin/v1/variables?names=NOT%20A%20NAME").expect(400);
+      await get(`/admin/v1/variables?names=${"A,".repeat(201)}`).expect(400);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("counts the active runs only, and what happened in the last 24 hours", async () => {

@@ -88,6 +88,9 @@ export const ADMIN_FEATURES = [
   "explicit",
   "runs",
   "workflows",
+  // Revision 21 (ADR 0041): which of the variables asked for the app has no value, by name
+  // (`/admin/v1/variables?names=`). Never a value, never a name that was not asked.
+  "variables",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
@@ -892,6 +895,30 @@ export const adminLogsSchema = z.object({
   limits: z.object({ lines: z.int(), bytes: z.int(), line: z.int() }),
 });
 export type AdminLogs = z.infer<typeof adminLogsSchema>;
+
+/** The most names one question of revision 21 asks about: a project declares a few dozen. */
+export const MAX_VARIABLES = 200;
+
+/** The name of an environment variable, as a `.env` file writes it. */
+export const variableNameSchema = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+  .max(200);
+
+/** Revision 21: the names asked for, separated by commas (`names=DATABASE_URL,APPS_SECRET`). */
+export const adminVariablesQuerySchema = z.object({
+  names: z
+    .string()
+    .transform((value) => value.split(",").filter((name) => name !== ""))
+    .pipe(z.array(variableNameSchema).min(1).max(MAX_VARIABLES)),
+});
+
+/**
+ * Revision 21: which of the names asked for the app has no value (not set, or empty), in the order
+ * asked. The tool lists what is missing in an environment and never what it holds (ADR 0041).
+ */
+export const adminVariablesSchema = z.object({ missing: z.array(variableNameSchema) });
+export type AdminVariables = z.infer<typeof adminVariablesSchema>;
 
 /** Revision 10: the actions on a run that answer the run as they leave it (ADR 0028). */
 export const RUN_ACTIONS = ["cancel", "pause", "resume", "retry"] as const;
