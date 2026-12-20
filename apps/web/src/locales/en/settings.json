@@ -60,6 +60,50 @@
       "normal": "Normal",
       "dimmed": "Dimmed",
       "hidden": "Hidden"
+    },
+    "views": {
+      "editorView": {
+        "label": "View of workflows",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "organigram": "Flowchart",
+          "pile": "Stack",
+          "code": "Code"
+        }
+      },
+      "eventView": {
+        "label": "View of events",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "form": "Form",
+          "code": "Code"
+        }
+      },
+      "tableView": {
+        "label": "View of tables",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "form": "Form",
+          "code": "Code"
+        }
+      },
+      "csvView": {
+        "label": "View of csv files",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "table": "Table",
+          "source": "Source"
+        }
+      },
+      "markdownView": {
+        "label": "View of markdown files",
+        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "choices": {
+          "split": "Side by side",
+          "source": "Source",
+          "preview": "Preview"
+        }
+      }
     }
   },
   "commits": {

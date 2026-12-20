@@ -249,6 +249,7 @@
     "keptOf": "The fields kept are those of a read, or of a write that returns its rows (returning).",
     "limitOf": "A number of rows is that of a read of rows.",
     "summedOf": "A column added up is that of a total.",
+    "offset": "The number of rows to skip is a whole number, 1 or more.",
     "limit": "The number of rows is a whole number, 1 or more.",
     "keepsOne": "A read keeps at least one field.",
     "returnsOne": "A write returns at least one field.",

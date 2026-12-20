@@ -301,6 +301,8 @@ export type DatabaseEdit =
   | ({ kind: "kept"; columns: readonly string[] | undefined } & PartAt)
   /** How many rows a read of rows gives at most (`limit(…)`, J16): all of them when undefined. */
   | ({ kind: "limit"; limit: number | undefined } & PartAt)
+  /** How many rows a read of rows skips (`offset(…)`, #522), for the next page: none when undefined. */
+  | ({ kind: "offset"; offset: number | undefined } & PartAt)
   /** The column a total adds up (`sum(t.quantity)`, J16). */
   | ({ kind: "summed"; column: string } & PartAt)
   /** How a calculation over a column goes: its sum, average, smallest or largest value. */
@@ -363,6 +365,7 @@ function make(writer: Writer, edit: Edit) {
     case "table":
     case "kept":
     case "limit":
+    case "offset":
     case "summed":
     case "aggregate":
       editDatabase(writer, edit);

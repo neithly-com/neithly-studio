@@ -16,7 +16,7 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
-import { Braces, List, Plus, TriangleAlert, X } from "lucide-react";
+import { Braces, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
   Fragment,
@@ -1312,7 +1312,7 @@ export function FieldsEditor({
                     void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
                   }
                 >
-                  <X aria-hidden />
+                  <Trash2 aria-hidden className="text-destructive" />
                 </IconButton>
               )}
             </div>
@@ -2908,6 +2908,19 @@ function DatabaseValues({
           disabled={disabled || readOnly}
           onCommit={(next) =>
             onEdit({ kind: "limit", ...part, limit: next === "" ? undefined : integer(next) })
+          }
+        />
+      )}
+      {database.operation === "list" && (
+        <SettingField
+          label={t("offset.label")}
+          value={database.offset === undefined ? undefined : String(database.offset)}
+          placeholder={t("offset.none")}
+          inputMode="numeric"
+          hint={t("offset.hint")}
+          disabled={disabled || readOnly}
+          onCommit={(next) =>
+            onEdit({ kind: "offset", ...part, offset: next === "" ? undefined : integer(next) })
           }
         />
       )}

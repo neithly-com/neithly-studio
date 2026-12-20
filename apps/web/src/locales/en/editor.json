@@ -65,6 +65,11 @@
       "new": "New page",
       "loading": "Reading the pages…",
       "unread": "The pages of the branch could not be read."
+    },
+    "noApplication": {
+      "title": "No application yet",
+      "body": "The project holds its core only: the applications, the database and the workflows come with the first part that needs them.",
+      "action": "New application"
     }
   },
   "branch": {

@@ -1161,6 +1161,25 @@ describe("rows read together, and rows deleted, as the writer writes them (test 
     });
   });
 
+  it("skips rows in a read of rows, after its limit, for the next page, and takes it off (#522)", () => {
+    const skipping = (count: number | undefined) => (at: number) =>
+      ({ kind: "offset", at, offset: count }) as const;
+    const second = applied("hours", skipping(100), LISTED);
+    expect(lineWith(second, "const rows =")).toBe(
+      "const rows = await this.db.select().from(ordersTable).limit(100).offset(100);",
+    );
+    expect(databaseOf(second, "hours")).toMatchObject({ limit: 100, offset: 100 });
+    const third = applied("hours", skipping(200), second);
+    expect(lineWith(third, "const rows =")).toContain(".offset(200);");
+    const first = applied("hours", skipping(undefined), third);
+    expect(lineWith(first, "const rows =")).toBe(
+      "const rows = await this.db.select().from(ordersTable).limit(100);",
+    );
+    expect(apply("hours", skipping(0), LISTED)).toEqual({
+      refused: "The number of rows to skip is a whole number, 1 or more.",
+    });
+  });
+
   it("changes how many rows a read of rows gives at most, all of them without a limit", () => {
     const twenty = applied("hours", limit(20), LISTED);
     expect(lineWith(twenty, "const rows =")).toBe(
