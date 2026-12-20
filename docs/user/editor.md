@@ -65,6 +65,8 @@ value used further down, and code that only exists in the Code view.
 
 The step that adds up a column also averages it, or gives its smallest or largest value: pick the **Calculation** in its drawer.
 
+The **Settings** tab of a workflow shows what starts it. A start by an event is changed by choosing another event; any other kind of start written as `trigger: { type: "…" }` (http, cron, table, discord) is changed in its **Kind of start** list, which rewrites that `type` and nothing else.
+
 ## Code view
 
 The Code view has completion, errors, **Go to the definition**, **Find the references**, **Rename

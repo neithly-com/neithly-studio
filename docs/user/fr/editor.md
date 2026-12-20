@@ -68,6 +68,8 @@ déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la 
 
 L'étape qui additionne une colonne en donne aussi la moyenne, la plus petite ou la plus grande valeur : choisissez le **Calcul** dans son tiroir.
 
+L'onglet **Réglages** d'un workflow montre ce qui le lance. Un départ par événement se change en choisissant un autre événement ; tout autre départ écrit `trigger: { type: "…" }` (http, cron, table, discord) se change dans la liste **Type de départ**, qui réécrit ce `type` et rien d'autre.
+
 ## Vue Code
 
 La vue Code a la complétion, les erreurs, **Aller à la définition**, **Trouver les références**,
