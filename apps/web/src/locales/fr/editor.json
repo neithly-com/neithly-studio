@@ -803,5 +803,8 @@
   },
   "flows": {
     "pick": "Méthode affichée"
+  },
+  "toast": {
+    "close": "Fermer l'avis"
   }
 }
