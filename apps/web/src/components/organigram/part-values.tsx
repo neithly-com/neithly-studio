@@ -324,6 +324,8 @@ interface Suggestion {
   hint?: string | undefined;
   /** Of another type than the field expects: shown greyed, after the others of its group. */
   dimmed?: true;
+  /** A field of the name above it (`input.customer_id`): drawn in a sub-list under it. */
+  nested?: true;
 }
 
 /** Suggestions under a label; an empty label, a list of one group. */
@@ -358,6 +360,7 @@ function referenceGroups(
       items.push({
         value: reference,
         hint: name.fieldTypes?.[reference.slice(name.name.length + 1)],
+        nested: true,
       });
     }
     groups.set(group, items);
@@ -672,6 +675,7 @@ function NamesField({
                           menuItem,
                           "mx-1 flex justify-between gap-3 px-2 font-mono text-xs",
                           item.dimmed && "opacity-50",
+                          item.nested && "ml-4 border-l pl-2",
                         )}
                       >
                         <span className="truncate">{item.value}</span>
