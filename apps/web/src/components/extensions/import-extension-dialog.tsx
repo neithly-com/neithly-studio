@@ -4,7 +4,7 @@ import { RadioGroup } from "@base-ui/react/radio-group";
 import { githubRepositorySchema } from "@repo/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, Download, Package, PackagePlus } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, Fragment, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { getReadExtensionSourcesQueryOptions, installExtension } from "#src/api/generated/api";
@@ -196,66 +196,84 @@ export function ImportExtensionDialog({
                     </span>
                   </span>
                   {data.extensions.map((each) => (
-                    <Radio.Root
-                      key={each.folder}
-                      value={each.folder}
-                      disabled={each.problem !== null}
-                      aria-describedby={`${id}-${each.folder}`}
-                      className={cn(
-                        "group flex cursor-default items-start gap-3 rounded-lg border bg-background p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-primary forced-colors:data-checked:border-[Highlight] data-disabled:opacity-70",
-                      )}
-                    >
-                      <Package
-                        aria-hidden
+                    <Fragment key={each.folder}>
+                      <Radio.Root
+                        value={each.folder}
+                        disabled={each.problem !== null}
+                        aria-describedby={`${id}-${each.folder}`}
                         className={cn(
-                          "mt-0.5 size-4 shrink-0",
-                          each.problem === null ? "text-primary" : "text-muted-foreground",
+                          "group flex cursor-default items-start gap-3 rounded-lg border bg-background p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-primary forced-colors:data-checked:border-[Highlight] data-disabled:opacity-70",
                         )}
-                      />
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                          <span className="font-medium">
-                            {each.name ?? t("importDialog.invalidName")}
-                          </span>
-                          {each.version !== null && (
-                            <span className="font-mono text-xs">{each.version}</span>
+                      >
+                        <Package
+                          aria-hidden
+                          className={cn(
+                            "mt-0.5 size-4 shrink-0",
+                            each.problem === null ? "text-primary" : "text-muted-foreground",
                           )}
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {each.folder || "/"}
-                          </span>
-                        </span>
-                        <span id={`${id}-${each.folder}`} className="text-sm text-muted-foreground">
-                          {each.problem !== null ? (
-                            <span className="text-destructive">
-                              {t(`importDialog.problems.${each.problem}`)}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                            <span className="font-medium">
+                              {each.name ?? t("importDialog.invalidName")}
                             </span>
-                          ) : (
-                            <>
-                              {each.description}
-                              {each.installed !== null && (
-                                <span className="block text-xs">
-                                  {t("importDialog.installedVersion", {
-                                    version: each.installed,
-                                  })}
+                            {each.version !== null && (
+                              <span className="font-mono text-xs">{each.version}</span>
+                            )}
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {each.folder || "/"}
+                            </span>
+                          </span>
+                          <span
+                            id={`${id}-${each.folder}`}
+                            className="text-sm text-muted-foreground"
+                          >
+                            {each.problem !== null ? (
+                              <span className="text-destructive">
+                                {t(`importDialog.problems.${each.problem}`)}
+                              </span>
+                            ) : (
+                              <>
+                                {each.description}
+                                {each.installed !== null && (
+                                  <span className="block text-xs">
+                                    {t("importDialog.installedVersion", {
+                                      version: each.installed,
+                                    })}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </span>
+                          {each.tools.length > 0 && (
+                            <span className="mt-1 flex flex-wrap gap-1">
+                              {each.tools.map((tool) => (
+                                <span
+                                  key={tool.name}
+                                  className="rounded border px-1.5 font-mono text-[0.7rem] leading-4 text-muted-foreground"
+                                >
+                                  {tool.name} {tool.version}
                                 </span>
-                              )}
-                            </>
+                              ))}
+                            </span>
                           )}
                         </span>
-                        {each.tools.length > 0 && (
-                          <span className="mt-1 flex flex-wrap gap-1">
-                            {each.tools.map((tool) => (
-                              <span
-                                key={tool.name}
-                                className="rounded border px-1.5 font-mono text-[0.7rem] leading-4 text-muted-foreground"
-                              >
-                                {tool.name} {tool.version}
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                      </span>
-                    </Radio.Root>
+                      </Radio.Root>
+                      {each.compatible !== null && (
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          className="h-auto self-start p-0"
+                          onClick={() => {
+                            setChosen(each.folder);
+                            setRead({ repository: data.repository, ref: each.compatible!.ref });
+                          }}
+                        >
+                          {t("importDialog.compatible", { version: each.compatible.version })}
+                        </Button>
+                      )}
+                    </Fragment>
                   ))}
                 </RadioGroup>
               )}

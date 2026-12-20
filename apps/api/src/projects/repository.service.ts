@@ -259,7 +259,7 @@ export class RepositoryService {
       const project = await this.project(projectId);
       const title = projectName(project.name) === "" ? project.slug : project.name;
       if (app.kind !== "nestjs") {
-        const model = this.extensions.find(app.kind)?.model;
+        const model = this.extensions.findKind(app.kind)?.model;
         if (model === undefined) {
           throw new ExecutorError(400, "invalid", `No kind ${app.kind} to make an application of`);
         }

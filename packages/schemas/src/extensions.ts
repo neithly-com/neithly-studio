@@ -60,7 +60,13 @@ export const EXTENSION_TIERS = ["official", "community"] as const;
 export const EXTENSION_KINDS = ["app-kind", "module"] as const;
 
 /** Why an extension of a repository cannot be installed, as the console says it. */
-export const EXTENSION_REFUSALS = ["invalid_extension", "built_in", "id_taken"] as const;
+export const EXTENSION_REFUSALS = [
+  "invalid_extension",
+  "built_in",
+  "id_taken",
+  "kind_taken",
+  "tool_too_old",
+] as const;
 
 /** An application of a project whose kind an extension brings. */
 export const extensionUseSchema = z.object({
@@ -140,6 +146,11 @@ export const extensionSourcesSchema = z.object({
       problem: z.enum(EXTENSION_REFUSALS).nullable(),
       /** The version installed of the same extension, from this repository. */
       installed: z.string().nullable(),
+      /**
+       * When this tool is too old for it: the newest earlier tag whose version it accepts, to
+       * install instead, if there is one among the recent tags.
+       */
+      compatible: z.object({ ref: z.string(), version: z.string() }).nullable(),
     }),
   ),
 });

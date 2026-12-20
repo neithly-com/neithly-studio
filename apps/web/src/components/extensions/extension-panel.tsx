@@ -342,10 +342,15 @@ function Update({
   const found = latest.data.extensions.find(
     (candidate) => candidate.folder === source.folder && candidate.id === extension.id,
   );
+  // The latest version, or, when this tool is too old for it, the latest one it accepts.
+  const offered =
+    found?.version != null && found.problem === null
+      ? { ref: latest.data.ref, version: found.version }
+      : found?.problem === "tool_too_old"
+        ? (found.compatible ?? undefined)
+        : undefined;
   const newer =
-    found?.version != null && found.problem === null && found.version !== extension.version
-      ? found.version
-      : undefined;
+    offered !== undefined && offered.version !== extension.version ? offered : undefined;
 
   const update = async () => {
     setBusy(true);
@@ -354,7 +359,7 @@ function Update({
       const installed = await installExtension({
         repository: source.repository,
         folder: source.folder,
-        ref: latest.data.ref,
+        ref: newer!.ref,
       });
       await changed();
       setSaid({ done: true, text: t("panel.updated", { version: installed.version }) });
@@ -376,10 +381,15 @@ function Update({
         <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-2.5">
           <Button size="sm" className="self-start" disabled={busy} onClick={() => void update()}>
             <ArrowUpCircle aria-hidden />
-            {busy ? t("panel.updating") : t("panel.update", { version: newer })}
+            {busy ? t("panel.updating") : t("panel.update", { version: newer.version })}
           </Button>
           <p className="text-xs text-muted-foreground">{t("panel.updateHint")}</p>
         </div>
+      )}
+      {found?.problem === "tool_too_old" && found.version !== null && (
+        <p className="text-xs text-muted-foreground">
+          {t("panel.newestNeedsTool", { version: found.version })}
+        </p>
       )}
       <p
         role={said?.done === false ? "alert" : "status"}

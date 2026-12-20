@@ -17,15 +17,34 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 
 - **Manifest 2**: `manifest: 2`, `kind` (was `type`), `id` as `owner/name` (the owner of the
   GitHub repository), `name`, `version` (SemVer, the tag of its release), `description`,
-  `engines.nocode` (the versions of the tool that can install it), `engines.plan`, `targets` (the
+  `engines.nocode` (the oldest version of the tool that can install it), `engines.plan`, `targets` (the
   kinds of application it can be added to), `settings`, `permissions`, then a block named after
   the kind (`appKind`, `module`).
 - **Manifest 1 is still read**, and converted in memory to manifest 2, so the rest of the code has
   one shape. A manifest newer than the tool is refused.
 - **The official extensions live together** in `neithly-com/nocode-platform-extensions`: the
   marketplace lists each with the repository and the path of its folder.
+- **An extension is known by its owner and its name**, in the instance and in a project: its key
+  `owner--name` (`neithly-com--basic-auth`, the owner in lowercase) is its folder in the instance,
+  its id in the API, its package in a project (`packages/neithly-com--basic-auth`, named
+  `@repo/neithly-com--basic-auth`), its entry in the lock file and its branches. GitHub allows no
+  two dashes in a row in an owner, and the id of an extension none in its name, so a key reads back
+  as one owner and one name; a slash would make it a path. Two extensions of one name from two
+  owners are two extensions. A manifest 1 says no owner: its key takes that of its repository. One
+  imported before keeps its folder, named after its name alone; it is read by its key all the
+  same.
 - **The short id of a kind of application stays** what an application names in its `package.json`
-  (`"nocode": { "kind": "fastapi" }`): `neithly-com/fastapi` brings the kind `fastapi`.
+  (`"nocode": { "kind": "fastapi" }`): `neithly-com/fastapi` brings the kind `fastapi`. So the
+  import refuses a kind whose name another extension brings already (`kind_taken`), and a project
+  refuses a module whose name another module of it has: its tables, variables and routes carry
+  that name.
+- **`engines.nocode` is checked at the import**, which is also how a new version comes: written
+  `>=2026.12.20`, the versions of the tool being dates, compared as dates. A tool too old refuses
+  it (`tool_too_old`) and says the version it needs. A tool built from its source has no version
+  and takes it. An old tool is not stuck with nothing: the API reads the manifest of up to ten
+  earlier tags, newest first, and offers the first it accepts (`compatible` of the sources), for
+  an import and for an update; only the manifest is read, since GitHub allows 60 unsigned
+  requests an hour. With none, the refusal stands.
 
 ### How an extension presents itself
 
@@ -54,8 +73,8 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   `table`, `route`, `provider`, `node`, `workflow`, `env`, `hook`. An unknown one is refused.
 - **An author writes the plan by hand or builds it with the SDK**; the tool does not know which.
   The tool never runs the code of an extension to install it: it applies the plan.
-- **A module writes only in its own package**, `packages/<name>` of the project, named
-  `@repo/<name>` because the apps of a generated project bundle only `@repo/*` imports, for now.
+- **A module writes only in its own package**, `packages/<key>` of the project, named
+  `@repo/<key>` because the apps of a generated project bundle only `@repo/*` imports, for now.
   No path of a plan leaves it. The rest of the project is linked to the package through files the
   tool owns whole and writes again at each change, never merged: a list per application,
   `apps/<app>/src/extensions.ts`, imported once in its `app.module.ts`
@@ -66,7 +85,7 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 
 ### Installing, updating, removing
 
-- The tool applies a plan in a branch `ext/<name>` (the next free name when taken) of the project's repository; the
+- The tool applies a plan in a branch `ext/<key>` (the next free name when taken) of the project's repository; the
   person merges it like any branch (ADR 0048). `nocode.extensions.json`, at the root of the
   project, keeps the version, settings, applications and plan of each extension.
 - **The console never shows "modes"**: "Add to…" lists the applications, those of a kind outside

@@ -18,20 +18,22 @@ extension (ADR 0036):
 - `@repo/extensions/extension`: the format of an `extension.json` (`extensionSchema`) and the kind
   it brings (`kindOfExtension`). Manifest 2 (ADR 0051) has an id `owner/name`, its settings, its
   permissions and how it presents itself; a manifest 1 is read as a manifest 2 of the same kind.
-  An extension is known in the instance by its `slug`, the last segment of its id: its folder,
-  the id of the kind it brings, its id in the API.
+  An extension is known by its `key`, `owner--name` (`keyOf`, `ownedBy` for a manifest 1, whose
+  owner is that of its repository): its folder, its id in the API, its package in a project. Its
+  `slug`, the last segment of its id, prefixes its tables and variables and names the kind it
+  brings. `toolAccepts` says whether the tool is new enough for its `engines.nocode`.
 - `@repo/extensions/plan`: the format of a plan (`planSchema`), what is wrong with one beyond its
   shape (`problemsOfPlan`), and the name of the plan of some settings (`planKey`), ADR 0051.
 - `@repo/extensions/store`: `ExtensionStore`, the extensions imported into a folder, Node only.
 - `@repo/extensions/apply`: what adding a module to applications writes in a project
   (`planInstall`), from its plan and the files of the project, without writing them: its package
-  `packages/<slug>` (named `@repo/<slug>`, which the apps bundle), the runtime
+  `packages/<key>` (named `@repo/<key>`, which the apps bundle), the runtime
   `packages/extension-sdk`, its tables in `packages/db/src/extensions.ts`, its variables, the
   catalog, the lock file `nocode.extensions.json` and the list `src/extensions.ts` of each app,
-  which `app.module.ts` imports once. The API commits it on a branch `ext/<slug>`. Installed
+  which `app.module.ts` imports once. The API commits it on a branch `ext/<key>`. Installed
   again, a file the person changed is kept or listed in `merges`, which the API merges from the
   version installed before (`baseFile`).
-  `planRemove` is the reverse, but for the tables: kept in `packages/db/src/kept/<slug>/` unless
+  `planRemove` is the reverse, but for the tables: kept in `packages/db/src/kept/<key>/` unless
   asked, so that the next migration drops nothing.
   `planOverrides` writes the overrides of its routes, in the lock file and the lists of the apps
   only.

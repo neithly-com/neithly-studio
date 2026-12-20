@@ -93,6 +93,22 @@ export class GitHub {
     return sha;
   }
 
+  /** The text of one file of `repository` at `ref`, if there is one there. */
+  async file(repository: string, ref: string, path: string) {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    try {
+      const response = await this.api(
+        `repos/${repository}/contents/${encoded}?ref=${encodeURIComponent(ref)}`,
+        "ref_not_found",
+        "application/vnd.github.raw+json",
+      );
+      return await response.text();
+    } catch (error) {
+      if (error instanceof GitHubError && error.problem === "ref_not_found") return undefined;
+      throw error;
+    }
+  }
+
   /** Unpacks the files of `commit` into `into`, and gives the folder they are in. */
   async download(repository: string, commit: string, into: string) {
     let response: Response;
