@@ -36,6 +36,10 @@ export const homeLink = () => linkOptions({ to: "/" });
 
 export const settingsLink = () => linkOptions({ to: "/settings" });
 
+/** The extensions of the instance (ADR 0032), with the one of `extension` open beside them. */
+export const extensionsLink = (extension?: string) =>
+  linkOptions({ to: "/extensions", search: { extension } });
+
 /** The help page on the versions of a workflow (ADR 0022). */
 export const versionsHelpLink = () => linkOptions({ to: "/help/versions" });
 
@@ -44,6 +48,10 @@ export const newProjectLink = () => linkOptions({ to: "/projects/new" });
 
 export const projectLink = (project: string) =>
   linkOptions({ to: "/projects/$project", params: { project } });
+
+/** The extensions of the instance, those the applications of `project` use first. */
+export const projectExtensionsLink = (project: string, extension?: string) =>
+  linkOptions({ to: "/projects/$project/extensions", params: { project }, search: { extension } });
 
 /** The merge requests of a project (ADR 0029). */
 export const mergeRequestsLink = (project: string) =>

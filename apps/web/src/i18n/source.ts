@@ -11,6 +11,7 @@ import editor from "../locales/en/editor.json";
 import environments from "../locales/en/environments.json";
 import errors from "../locales/en/errors.json";
 import events from "../locales/en/events.json";
+import extensions from "../locales/en/extensions.json";
 import fields from "../locales/en/fields.json";
 import flow from "../locales/en/flow.json";
 import monitoring from "../locales/en/monitoring.json";
@@ -42,6 +43,7 @@ export const SOURCE_WORDS = {
   environments,
   errors,
   events,
+  extensions,
   fields,
   flow,
   forms,

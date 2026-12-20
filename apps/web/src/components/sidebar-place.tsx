@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   List,
   Plus,
+  Puzzle,
   Server,
   Settings2,
   SlidersHorizontal,
@@ -47,6 +48,7 @@ import {
   placeOf,
   mergeRequestsLink,
   projectEditorLink,
+  projectExtensionsLink,
   projectLink,
   projectSettingsLink,
   runsLink,
@@ -139,6 +141,13 @@ export function SidebarPlace({ rail }: { rail: boolean }) {
         link={projectEditorLink(project.slug)}
         icon={<CodeXml aria-hidden />}
         label={t("common:nav.editor")}
+        rail={rail}
+      />
+      <PlaceLink
+        link={projectExtensionsLink(project.slug)}
+        icon={<Puzzle aria-hidden />}
+        label={t("common:nav.extensions")}
+        name={t("shell:place.projectExtensions")}
         rail={rail}
       />
       <PlaceLink

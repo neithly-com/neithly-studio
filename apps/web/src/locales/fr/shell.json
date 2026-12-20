@@ -24,7 +24,9 @@
     "currentEnvironment": "Environnement courant",
     "console": "Console",
     "applicationsIn": "Applications dans {{environment}}",
-    "groupIn": "{{group}} dans {{environment}}"
+    "groupIn": "{{group}} dans {{environment}}",
+    "projectExtensions": "Extensions du projet",
+    "allExtensions": "Extensions de l'instance"
   },
   "application": {
     "notDeployed": "Non déployée",
