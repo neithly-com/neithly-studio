@@ -3,6 +3,7 @@ import { CircleDashed } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { nodeId } from "#src/components/organigram/outline-words";
+import { ProblemMark } from "#src/components/organigram/problem-mark";
 import { journaled, type RunMark } from "#src/components/run/run-marks";
 import { StepStatusIcon } from "#src/components/status";
 import { cn } from "#src/lib/utils";
@@ -25,22 +26,24 @@ export function PartMark({
   className?: string;
 }) {
   const { t } = useTranslation("parts");
-  if (!marks || !journaled(node)) return null;
-  const mark = marks.get(nodeId(node));
-  if (!mark) {
-    return (
-      <CircleDashed
-        role="img"
-        aria-label={t("run.unreached")}
-        className={cn("size-4 flex-none text-muted-foreground", className)}
-      />
-    );
-  }
+  const run = marks && journaled(node) ? marks.get(nodeId(node)) : undefined;
+  const marked = marks && journaled(node);
   return (
-    <StepStatusIcon
-      status={mark.status}
-      live={mark.status === "running"}
-      className={cn("flex-none", className)}
-    />
+    <>
+      <ProblemMark node={node} className={marked ? undefined : className} />
+      {!marked ? null : !run ? (
+        <CircleDashed
+          role="img"
+          aria-label={t("run.unreached")}
+          className={cn("size-4 flex-none text-muted-foreground", className)}
+        />
+      ) : (
+        <StepStatusIcon
+          status={run.status}
+          live={run.status === "running"}
+          className={cn("flex-none", className)}
+        />
+      )}
+    </>
   );
 }

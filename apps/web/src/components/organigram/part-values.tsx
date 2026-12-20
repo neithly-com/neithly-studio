@@ -16,7 +16,7 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
-import { Braces, List, Plus, TriangleAlert, X } from "lucide-react";
+import { Braces, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
   Fragment,
@@ -1309,7 +1309,7 @@ export function FieldsEditor({
                     void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
                   }
                 >
-                  <X aria-hidden />
+                  <Trash2 aria-hidden className="text-destructive" />
                 </IconButton>
               )}
             </div>
