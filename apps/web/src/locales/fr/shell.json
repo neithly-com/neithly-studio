@@ -167,5 +167,27 @@
       "title": "Comment marchent les versions"
     },
     "open": "Ouvrir l'aide de cette page"
+  },
+  "account": {
+    "unreadable": "L'outil ne parvient pas à dire si vous êtes connecté.",
+    "name": "Nom",
+    "email": "Adresse e-mail",
+    "password": "Mot de passe",
+    "first": {
+      "title": "Créer le premier compte",
+      "hint": "Cet outil n'a pas encore de compte. Celui-ci en sera l'admin : ensuite, chacun se connecte.",
+      "passwordHint": "{{min}} caractères au moins.",
+      "create": "Créer le compte"
+    },
+    "signIn": {
+      "title": "Se connecter",
+      "hint": "Connectez-vous à l'outil avec votre compte.",
+      "submit": "Se connecter",
+      "wrong": "Adresse e-mail ou mot de passe incorrect.",
+      "tooMany": "Trop d'essais manqués pour cette adresse : réessayez dans 15 minutes."
+    },
+    "signOut": "Se déconnecter du compte de {{name}}",
+    "signOutShort": "Se déconnecter",
+    "signOutFailed": "La déconnexion a échoué : réessayez."
   }
 }

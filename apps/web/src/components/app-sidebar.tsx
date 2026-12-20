@@ -13,6 +13,7 @@ import {
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SignOutButton } from "#src/components/accounts/sign-out-button";
 import { guideLink } from "#src/components/guide/guide";
 import {
   PlaceLink,
@@ -283,6 +284,7 @@ function SidebarContent({
             </>
           )}
         </button>
+        <SignOutButton rail={rail} />
       </div>
     </>
   );
