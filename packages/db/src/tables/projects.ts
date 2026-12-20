@@ -14,6 +14,8 @@ export const projectsTable = snakeCase.table(
     /** Its icon and its colour in the console, by their names there; none by default. */
     icon: text(),
     color: text(),
+    /** The band at the top of its page, by the name of a colour of the console; none by default. */
+    banner: text(),
     /** What it is for, in a sentence or two, on its card; empty by default. */
     description: text().notNull().default(""),
     /** Words to find it by on the home page, in the order given; none by default. */

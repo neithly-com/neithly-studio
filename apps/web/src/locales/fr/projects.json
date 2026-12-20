@@ -87,6 +87,12 @@
       "settings": "Réglages du dépôt"
     }
   },
+  "banner": {
+    "of": "Bannière du projet, {{color}}",
+    "add": "Ajouter une bannière",
+    "change": "Changer la bannière",
+    "remove": "Retirer la bannière"
+  },
   "appearance": {
     "none": "Aucune",
     "color": {

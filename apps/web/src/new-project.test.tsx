@@ -29,6 +29,7 @@ const created: Project = {
   description: "",
   tags: [],
   group: null,
+  banner: null,
   createdAt: "2026-11-12T09:00:00.000Z",
   applications: [
     {

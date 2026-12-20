@@ -2,6 +2,11 @@
 
 A project is one git repository. The tool keeps its own copy of it, with or without a remote.
 
+## Banner
+
+A project page can carry a banner: a band of colour at the top. On the page, choose **Add a banner**
+(or **Change the banner**) and pick a colour of the palette; **Remove the banner** takes it away.
+
 ## Applications
 
 Each folder of `apps/` is an application. An **API** runs NestJS and the workflow engine, or

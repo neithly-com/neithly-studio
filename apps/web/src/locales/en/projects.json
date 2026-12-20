@@ -84,6 +84,12 @@
       "settings": "Repository settings"
     }
   },
+  "banner": {
+    "of": "Banner of the project, {{color}}",
+    "add": "Add a banner",
+    "change": "Change the banner",
+    "remove": "Remove the banner"
+  },
   "appearance": {
     "none": "None",
     "color": {

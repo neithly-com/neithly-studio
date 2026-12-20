@@ -8,6 +8,7 @@ import { PageBody, PageTitle } from "#src/components/page-frame";
 import { HeaderAction, PageHeader, projectCrumb } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { ProjectMark } from "#src/components/place-mark";
+import { ProjectBanner } from "#src/components/project-banner";
 import { ProjectMatrix } from "#src/components/project-matrix";
 import { homeLink, projectSettingsLink } from "#src/lib/links";
 
@@ -51,6 +52,7 @@ function ProjectPage() {
         }
       />
       <PageBody className="gap-6">
+        <ProjectBanner project={project} />
         <div className="flex flex-col gap-1">
           {/* The mark inside the heading: the heading starts at the left of the column. */}
           <PageHeading>

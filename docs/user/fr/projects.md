@@ -2,6 +2,12 @@
 
 Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans remote.
 
+## Bannière
+
+La page d'un projet peut porter une bannière : une bande de couleur en haut. Sur la page, choisissez
+**Ajouter une bannière** (ou **Changer la bannière**) puis une couleur de la palette ; **Retirer la bannière**
+l'enlève.
+
 ## Applications
 
 Chaque dossier de `apps/` est une application. Une **API** fait tourner NestJS et le moteur de

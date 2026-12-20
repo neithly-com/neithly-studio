@@ -191,6 +191,7 @@ export class ProjectsService {
       description: project.description,
       tags: project.tags,
       group: project.group,
+      banner: project.banner as Project["banner"],
       createdAt: project.createdAt.toISOString(),
       applications: (applicationsOf.get(project.id) ?? []).map(applicationOf),
       environments: (environmentsOf.get(project.id) ?? [])
@@ -286,7 +287,7 @@ export class ProjectsService {
    */
   async rename(
     projectId: string,
-    { name, icon, color, description, tags, group }: z.output<typeof renameProjectSchema>,
+    { name, icon, color, description, tags, group, banner }: z.output<typeof renameProjectSchema>,
   ): Promise<Project> {
     const renamed = await this.db
       .update(projectsTable)
@@ -297,6 +298,7 @@ export class ProjectsService {
         ...(description === undefined ? {} : { description }),
         ...(tags === undefined ? {} : { tags }),
         ...(group === undefined ? {} : { group }),
+        ...(banner === undefined ? {} : { banner }),
       })
       .where(eq(projectsTable.id, projectId))
       .returning({ id: projectsTable.id });

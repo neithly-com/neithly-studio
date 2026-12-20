@@ -246,6 +246,8 @@ const about = {
     )
     .optional(),
   group: name("name.group").nullable().optional(),
+  /** The band at the top of its page, a colour of the console: null takes it away. */
+  banner: placeColorSchema.nullable().optional(),
 };
 
 export const renameProjectSchema = newProjectSchema.extend({ ...appearance, ...about });
@@ -532,6 +534,8 @@ export const projectSchema = z.object({
   tags: z.array(z.string()),
   /** The group of the home page it is filed in; none: on its own. */
   group: z.string().nullable(),
+  /** The band at the top of its page, a colour of the console; none by default. */
+  banner: placeColorSchema.nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   /** In the order they were found, or declared at its creation. */
   applications: z.array(applicationSchema),
