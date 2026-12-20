@@ -152,7 +152,12 @@ function usesOf(workflow: Workflow) {
     if (step.op === "custom") {
       blocks.add(step.block);
     }
-    if (step.op === "db.get" || step.op === "db.insert" || step.op === "db.update") {
+    if (
+      step.op === "db.get" ||
+      step.op === "db.insert" ||
+      step.op === "db.update" ||
+      step.op === "db.delete"
+    ) {
       tables.add(step.table);
     }
   });

@@ -63,6 +63,7 @@ function outputsOf(workflow: Workflow, catalog: Catalog) {
         add(rowFields(catalog.tables.get(step.table)));
         break;
       case "db.update":
+      case "db.delete":
         add({ count: { type: "int" } });
         break;
       case "code":

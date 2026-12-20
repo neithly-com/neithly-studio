@@ -168,6 +168,34 @@ describe("generate", () => {
     expect(controller).toContain("this.workflows.run(GetOrderWorkflow, params)");
   });
 
+  it("writes a delete as a Drizzle delete with its condition, and its count", () => {
+    const documents = boutique();
+    documents.routes = [
+      {
+        id: "remove-order",
+        version: 1,
+        module: "orders",
+        method: "DELETE",
+        path: "/orders/:id",
+        access: "key",
+        input: { id: { type: "uuid" } },
+        actions: [
+          { id: "gone", op: "db.delete", table: "orders", where: { id: { ref: "input.id" } } },
+        ],
+        response: { ref: "gone" },
+      },
+    ];
+
+    const code = contentOf(
+      generate(documents).files,
+      `${ORDERS}/workflows/remove-order.workflow.ts`,
+    );
+
+    expect(code).toContain(".delete(ordersTable)");
+    expect(code).toContain("eq(ordersTable.id, input.id)");
+    expect(code).toContain("{ count: goneRows.length }");
+  });
+
   it("writes the files of the project, in the same order every time", () => {
     const first = generate(boutique()).files.map((file) => file.path);
     const documents = boutique();

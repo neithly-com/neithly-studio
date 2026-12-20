@@ -72,6 +72,23 @@ describe("routes", () => {
     });
   });
 
+  it("deletes rows with a condition, and refuses a delete that would take them all", () => {
+    const remove = {
+      ...route(),
+      id: "remove-order",
+      method: "DELETE",
+      actions: [
+        { id: "gone", op: "db.delete", table: "orders", where: { id: { ref: "input.id" } } },
+      ],
+      response: { ref: "gone" },
+    };
+    expect(issuesOf(remove)).toEqual([]);
+    remove.actions[0]!.where = {};
+    expect(issuesOf(remove)).not.toEqual([]);
+    remove.actions[0]!.where = { nothing: 1 };
+    expect(issuesOf(remove)).toContainEqual(expect.objectContaining({ code: "unknown_column" }));
+  });
+
   it("refuses a document that is not a route", () => {
     const issues = issuesOf({ ...route(), steps: [] });
     expect(issues.map((issue) => issue.document)).toContain("routes/get-order");

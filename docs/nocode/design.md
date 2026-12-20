@@ -218,24 +218,24 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
 
 What the editor recognises in the code:
 
-| In the editor        | In the code                                                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Step                 | a `@Step` method, called by `await this.key(…)`; or `await step("key", fn)`, written in place                                                                                   |
-| Settings of a step   | the settings of `@Step`: `attempts`, `backoff`, `onFailure`, `undo`, `transactional`                                                                                            |
-| HTTP call            | `httpRequest({ method, url, body })` in a step                                                                                                                                  |
-| Call a function      | `await this.invoices.send(…)`, an injected function                                                                                                                             |
-| If                   | `if (…) { … } else { … }`                                                                                                                                                       |
-| For each             | `for (const [index, item] of items.entries())`, with a `group` per turn                                                                                                         |
-| Try                  | `try { … } catch { … } finally { … }`                                                                                                                                           |
-| Group                | `group("name", async () => { … })`                                                                                                                                              |
-| Sleep, wait          | `sleep("1h")`, `waitFor(orderDeliveredEvent, { match, timeout })`                                                                                                               |
-| Emit                 | `emit(orderCreatedEvent, { … })`                                                                                                                                                |
-| Fail                 | `throw new WorkflowError(409, "…")`                                                                                                                                             |
-| Return               | `return …`; in a `group`, what the group returns                                                                                                                                |
-| Undo                 | `rollback()` or `rollback({ scope: "run" })`, in a `catch`                                                                                                                      |
-| Transaction          | `@Step({ transactional: true })`                                                                                                                                                |
-| Read, insert, update | in a step, `this.db.select().from(t).where(…).limit(1)`, `this.db.insert(t).values({ … })` or `this.db.update(t).set({ … }).where(…)`; conditions `eq` to `lte` joined by `and` |
-| Any other code       | an opaque code block, editable in the Code view                                                                                                                                 |
+| In the editor                | In the code                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Step                         | a `@Step` method, called by `await this.key(…)`; or `await step("key", fn)`, written in place                                                                                                                |
+| Settings of a step           | the settings of `@Step`: `attempts`, `backoff`, `onFailure`, `undo`, `transactional`                                                                                                                         |
+| HTTP call                    | `httpRequest({ method, url, body })` in a step                                                                                                                                                               |
+| Call a function              | `await this.invoices.send(…)`, an injected function                                                                                                                                                          |
+| If                           | `if (…) { … } else { … }`                                                                                                                                                                                    |
+| For each                     | `for (const [index, item] of items.entries())`, with a `group` per turn                                                                                                                                      |
+| Try                          | `try { … } catch { … } finally { … }`                                                                                                                                                                        |
+| Group                        | `group("name", async () => { … })`                                                                                                                                                                           |
+| Sleep, wait                  | `sleep("1h")`, `waitFor(orderDeliveredEvent, { match, timeout })`                                                                                                                                            |
+| Emit                         | `emit(orderCreatedEvent, { … })`                                                                                                                                                                             |
+| Fail                         | `throw new WorkflowError(409, "…")`                                                                                                                                                                          |
+| Return                       | `return …`; in a `group`, what the group returns                                                                                                                                                             |
+| Undo                         | `rollback()` or `rollback({ scope: "run" })`, in a `catch`                                                                                                                                                   |
+| Transaction                  | `@Step({ transactional: true })`                                                                                                                                                                             |
+| Read, insert, update, delete | in a step, `this.db.select().from(t).where(…).limit(1)`, `this.db.insert(t).values({ … })` `this.db.update(t).set({ … }).where(…)` or `this.db.delete(t).where(…)`; conditions `eq` to `lte` joined by `and` |
+| Any other code               | an opaque code block, editable in the Code view                                                                                                                                                              |
 
 In a durable workflow, the condition of an If that reads something other than steps is recorded in
 the journal like a step, for example `step("late", async () => delivered === null)`: read again on
@@ -824,7 +824,7 @@ We build from the bottom up: each layer is the target of the one above.
 
 **Phase 1 — the definition format.** Zod spec of the documents in `packages/definition`: app,
 tables, events, workflows and custom blocks. HTTP and event triggers to begin with. Short catalogue
-of operations: `db.get`, `db.insert`, `db.update`, `if`, `loop`, `transaction`, `try`, `rollback`,
+of operations: `db.get`, `db.insert`, `db.update`, `db.delete`, `if`, `loop`, `transaction`, `try`, `rollback`,
 `fail`, `emit`, `sleep`, `wait_for`, `http.request`, `code`, `custom`, with the failure settings of
 section 4.7. `create-order` and `fulfill-order` in JSON must pass the validation. This JSON format
 has since been replaced by TypeScript (ADR 0019); its schemas remain the in-memory model of the

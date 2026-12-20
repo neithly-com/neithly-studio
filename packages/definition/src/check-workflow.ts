@@ -57,6 +57,7 @@ const ALLOWED_IN_TRANSACTION = new Set([
   "db.get",
   "db.insert",
   "db.update",
+  "db.delete",
   "emit",
   "code",
   "custom",
@@ -224,6 +225,7 @@ export function checkWorkflow(workflow: Workflow, catalog: Catalog, report: Repo
         return table && rowShape(table);
       }
       case "db.update":
+      case "db.delete":
         return new Map([["count", false]]);
       case "http.request":
         return new Map([
@@ -283,6 +285,7 @@ export function checkWorkflow(workflow: Workflow, catalog: Catalog, report: Repo
       case "db.get":
       case "db.insert":
       case "db.update":
+      case "db.delete":
         database(item, place);
         break;
       case "http.request":

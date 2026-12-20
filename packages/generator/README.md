@@ -204,7 +204,7 @@ flowchart LR
   of a loop. Its arguments are typed: `Input`, `StepOutput<CheckoutWorkflow, "reserve">` for what a step
   returned.
 - **A `transaction` is a `@Step({ transactional: true })` method.** What it writes is returned for the
-  next steps. **A write on its own** (`db.insert`, `db.update`) is one too: it goes with the record of its
+  next steps. **A write on its own** (`db.insert`, `db.update`, `db.delete`) is one too: it goes with the record of its
   step, only once.
 - **The database of the steps is `WORKFLOW_DB`**, injected: in a transactional step, it is the transaction
   of the step.

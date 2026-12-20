@@ -338,6 +338,7 @@ function givesValue(step: Step) {
     case "db.get":
     case "db.insert":
     case "db.update":
+    case "db.delete":
     case "http.request":
     case "custom":
     case "wait_for":
@@ -560,6 +561,17 @@ export function workflowSource(
           unread: [`${query};`],
         };
       }
+      case "db.delete": {
+        const rows = local(step.id, "Rows");
+        const variable = table(step.table);
+        const where = conditions(step.table, step.where);
+        const query = `await ${db()}.delete(${variable})${where}.returning({ id: ${variable}.id })`;
+        return {
+          statements: [`const ${rows} = ${query};`],
+          result: `{ count: ${rows}.length }`,
+          unread: [`${query};`],
+        };
+      }
       case "http.request": {
         // Inside its step, it takes the step's idempotency key by itself.
         const http = imports.add(RUNTIME_IMPORT, "httpRequest");
@@ -690,7 +702,7 @@ export function workflowSource(
   }
 
   function effect(
-    step: StepOf<"db.get" | "db.insert" | "db.update" | "http.request" | "custom">,
+    step: StepOf<"db.get" | "db.insert" | "db.update" | "db.delete" | "http.request" | "custom">,
     place: Place,
   ) {
     const operated = operation(step);
@@ -711,7 +723,7 @@ export function workflowSource(
     declare(step.id, outputType(step.id));
     const body = [...operated.statements, `return ${operated.result};`].join("\n");
     // A write is one with its checkpoint: a crash right after it does not write it twice.
-    const writes = step.op === "db.insert" || step.op === "db.update";
+    const writes = step.op === "db.insert" || step.op === "db.update" || step.op === "db.delete";
     const call = stepMethod(step, place, body, writes);
     return used ? `const ${step.id} = await ${call};` : `await ${call};`;
   }
@@ -816,6 +828,7 @@ export function workflowSource(
         return effect(step, place);
       case "db.insert":
       case "db.update":
+      case "db.delete":
       case "http.request":
       case "custom":
         return effect(step, place);
@@ -927,6 +940,7 @@ type EffectOp =
   | "db.get"
   | "db.insert"
   | "db.update"
+  | "db.delete"
   | "http.request"
   | "custom"
   | "code"
