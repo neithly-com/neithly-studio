@@ -51,8 +51,8 @@ source; and the imported ones. Two paths for one format.
 - **Every extension is imported**, the official ones included: `ExtensionStore` reads one folder,
   `EXTENSIONS_DIR`, and each extension there has its `.source.json`. A new instance knows NestJS
   and Vite; FastAPI is one import away, from `neithly-com/nocode-platform-extensions`.
-- **The official extensions live in that repository**, one folder per extension at its root
-  (`fastapi/`, later `django/`, `go/`), released by tags. Their models' own tests (pytest for
+- **The official extensions live in that repository**, one folder per extension in the folder of
+  its type (`app-kinds/fastapi/`, later `app-kinds/django/`, `modules/…`), released by tags. Their models' own tests (pytest for
   FastAPI) run in its CI, not in the tool's.
 - **The tests of the tool** read a small extension as an import leaves it,
   `@repo/app-kinds/fixtures` (`FIXTURE_EXTENSIONS`), never the folder of the machine they run on.

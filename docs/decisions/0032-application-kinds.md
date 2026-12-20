@@ -119,7 +119,7 @@ models, the shared libraries, the engine, the reading of the code by the editor 
   dependencies, for the API and the executor alike; a guest is never told by its dependencies.
 - **Dev starts it with `uv run --no-sync python -m app`**, which serves it on `PORT`; its build
   leaves `.venv/pyvenv.cfg`. It has no migration of its own.
-- **The model, `base/apps/fastapi`** (since moved to `fastapi/model` of
+- **The model, `base/apps/fastapi`** (since moved to `app-kinds/fastapi/model` of
   `neithly-com/nocode-platform-extensions`) (`guestApplicationFiles` of the generator): `/health`; the admin
   API at revision 20 listing `meta`, `meta.app`, `meta.instance`, `meta.commit`, `logs` and
   `explicit`, behind `ADMIN_API_KEY`, open to the console from a browser in development; its log in

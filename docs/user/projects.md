@@ -39,7 +39,8 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   applications use it. With a project open, those its applications use come first.
 - **Import an extension** reads a public GitHub repository, such as
   `neithly-com/nocode-platform-extensions`, at its latest version or the one you choose, and lists
-  the extensions it holds. Pick one and install it.
+  the extensions it holds, each by its folder (FastAPI is `app-kinds/fastapi`). Pick one and
+  install it.
 - Open a card to see its detail: the tools it downloads on first need (Python, uv…), where it comes
   from, the applications that use it. When its repository has a newer version, **Update** installs
   it: the applications already made keep their code.
