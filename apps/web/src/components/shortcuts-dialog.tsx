@@ -8,8 +8,8 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { keyLabel, KEYMAP, KEYMAP_GROUPS } from "#src/lib/keymap";
 import { usePreference } from "#src/lib/preferences";
+import { keyLabel, KEYMAP, KEYMAP_GROUPS } from "#src/lib/ui/keymap";
 
 /**
  * The keys of a shortcut as they are pressed, one chip each, « puis » between those of a sequence.

@@ -17,7 +17,7 @@ import { errorMessage } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { Section } from "#src/components/settings-rows";
 import { Button } from "#src/components/ui/button";
-import { announce } from "#src/lib/announce";
+import { announce } from "#src/lib/ui/announce";
 
 /**
  * The GitHub account linked to the account, in the preferences (ADR 0039): to link one, which

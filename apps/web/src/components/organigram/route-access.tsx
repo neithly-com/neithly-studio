@@ -21,7 +21,7 @@ import {
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Select } from "#src/components/ui/select";
-import { folderOf } from "#src/lib/files";
+import { folderOf } from "#src/lib/editor/files";
 
 const ACCESSES = ["key", "public"] as const;
 

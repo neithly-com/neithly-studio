@@ -20,7 +20,7 @@ import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
 
 // « Nouvelle fonction » (mockup V3-nouvel-element, lot 8 of the big test): its file in the folder
 // `functions/` of the one chosen, a class of steps (ADR 0023) with a first one, empty, and the

@@ -38,9 +38,9 @@ import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
-import { fieldErrors } from "#src/lib/field-errors";
+import { fieldErrors } from "#src/lib/data/field-errors";
 import { overviewLink } from "#src/lib/links";
-import { useStaysOn } from "#src/lib/stays-on";
+import { useStaysOn } from "#src/lib/ui/stays-on";
 import { cn } from "#src/lib/utils";
 
 /** What the form refused, by field: `name`, `branch`, `key`, `<application id>.url`. */

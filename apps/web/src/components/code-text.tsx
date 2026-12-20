@@ -2,9 +2,9 @@ import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BARE_NAME, ConstantsContext } from "#src/components/organigram/constants";
-import { styleOf } from "#src/lib/code-tokens";
-import type { Token } from "#src/lib/highlight-code";
-import { useHighlighter } from "#src/lib/use-highlighter";
+import { styleOf } from "#src/lib/editor/code-tokens";
+import type { Token } from "#src/lib/editor/highlight-code";
+import { useHighlighter } from "#src/lib/editor/use-highlighter";
 import { cn } from "#src/lib/utils";
 
 /**

@@ -9,7 +9,7 @@ import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { WorkflowsList } from "#src/components/workflows-list";
 import type { EnvironmentPlace } from "#src/lib/links";
-import type { WorkflowsSearch } from "#src/lib/workflow-query";
+import type { WorkflowsSearch } from "#src/lib/runs/workflow-query";
 
 const search = z.object({
   /** Which workflows: all, those that failed lately, those late, those disabled. */

@@ -3,7 +3,7 @@ import { Ban } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PLACE_COLOR, PLACE_ICON } from "#src/lib/appearance";
+import { PLACE_COLOR, PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 /**

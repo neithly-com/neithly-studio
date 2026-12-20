@@ -2,7 +2,7 @@ import { Info, TriangleAlert } from "lucide-react";
 
 import { TONE_SURFACE } from "#src/components/status";
 import { usePreference } from "#src/lib/preferences";
-import { diagnosis } from "#src/lib/runs";
+import { diagnosis } from "#src/lib/runs/runs";
 import { useEngineNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 

@@ -10,7 +10,7 @@ import { type Diagnostic, forceLinting, linter } from "@codemirror/lint";
 import { type Extension, Facet, StateEffect, type Text } from "@codemirror/state";
 import { type EditorView, hoverTooltip, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 
-import { styleOf } from "#src/lib/code-tokens";
+import { styleOf } from "#src/lib/editor/code-tokens";
 import {
   type CompletionAnswer,
   type CompletionItem,
@@ -19,11 +19,11 @@ import {
   inServerOrder,
   type Position,
   type Range,
-} from "#src/lib/completion-items";
-import { highlightLines, languageOfFence } from "#src/lib/highlight-code";
-import { type LanguageServerClient, ROOT } from "#src/lib/language-server";
-import type { LanguageId, ShownFile } from "#src/lib/open-files";
-import { plainMessage } from "#src/lib/typescript-messages";
+} from "#src/lib/editor/completion-items";
+import { highlightLines, languageOfFence } from "#src/lib/editor/highlight-code";
+import { type LanguageServerClient, ROOT } from "#src/lib/editor/language-server";
+import type { LanguageId, ShownFile } from "#src/lib/editor/open-files";
+import { plainMessage } from "#src/lib/editor/typescript-messages";
 
 // The language server in CodeMirror (ADR 0019): the file sent before each question, completion, the
 // errors of TypeScript as the project's own `tsc` finds them, and what a name is on hover.

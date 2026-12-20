@@ -21,10 +21,10 @@ import {
   offsetIn,
   positionIn,
   textAt,
-} from "#src/lib/code-locations";
-import type { Position, Range } from "#src/lib/completion-items";
+} from "#src/lib/editor/code-locations";
+import type { Position, Range } from "#src/lib/editor/completion-items";
+import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { listOf } from "#src/lib/format";
-import type { LanguageServerClient } from "#src/lib/language-server";
 
 // The commands of the Code view (F-code-outils, F-raccourcis): go to a definition, list the
 // references of a name, rename it, format the file. TypeScript answers the first three, about the

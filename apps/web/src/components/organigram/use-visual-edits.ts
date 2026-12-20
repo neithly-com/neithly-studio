@@ -29,8 +29,8 @@ import {
 import { type MakeEdit, writeFailed } from "#src/components/organigram/part-settings";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { i18n } from "#src/i18n/i18n";
-import { announce } from "#src/lib/announce";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
+import { announce } from "#src/lib/ui/announce";
 
 // The visual edits of a workflow (ADR 0019, revised 2026-11-25): the part whose drawer is open,
 // the part being added, and the edits themselves, one at a time, each carried over those that

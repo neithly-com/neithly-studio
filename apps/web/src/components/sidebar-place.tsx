@@ -32,7 +32,6 @@ import { useWriteProject } from "#src/components/project-writes";
 import { MenuPopup, MenuRoot, menuItem, PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
 import { i18n } from "#src/i18n/i18n";
-import { accentOf, PLACE_ICON } from "#src/lib/appearance";
 import { byGroup } from "#src/lib/application-groups";
 import { useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
 import { defaultEnvironmentOf } from "#src/lib/environment";
@@ -56,9 +55,10 @@ import {
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
-import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs";
-import { rememberPlace } from "#src/lib/test-mode";
+import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
+import { rememberPlace } from "#src/lib/runs/test-mode";
 import { useNow } from "#src/lib/time";
+import { accentOf, PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 /** The page the viewer is on: a stronger shade, and a heavier weight, in both themes. */

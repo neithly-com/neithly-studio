@@ -7,8 +7,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import type { DevState, Job, Project, Repository } from "#src/api/generated/api.schemas";
-import { keyLabel, KEYMAP } from "#src/lib/keymap";
 import { getPreferences, PREFERENCES_KEY } from "#src/lib/preferences";
+import { keyLabel, KEYMAP } from "#src/lib/ui/keymap";
 import { linkedRepository, project as fixture } from "#src/test-fixtures";
 import { mockApi, pollingClock, renderApp } from "#src/testing";
 

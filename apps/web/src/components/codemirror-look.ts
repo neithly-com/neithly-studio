@@ -3,8 +3,8 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 
 import { i18n } from "#src/i18n/i18n";
-import { CODE_TOKENS, TOKEN_STYLES } from "#src/lib/code-tokens";
-import { COMPLETION_ICONS } from "#src/lib/completion-items";
+import { CODE_TOKENS, TOKEN_STYLES } from "#src/lib/editor/code-tokens";
+import { COMPLETION_ICONS } from "#src/lib/editor/completion-items";
 
 // The look of CodeMirror in the console, shared by the values of a run and the editor of the
 // files: its colours are the code tokens of the theme, so that it follows the dark and the light

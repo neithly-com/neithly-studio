@@ -9,7 +9,7 @@ import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository, RepositoryTree } from "#src/api/generated/api.schemas";
 import { sizeOf } from "#src/lib/format";
 import { setPreferences } from "#src/lib/preferences";
-import { TAB_ID } from "#src/lib/tab-id";
+import { TAB_ID } from "#src/lib/ui/tab-id";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { giveUpDraft, mockApi, renderApp } from "#src/testing";
 

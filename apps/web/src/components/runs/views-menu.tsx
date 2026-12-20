@@ -22,8 +22,8 @@ import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { i18n } from "#src/i18n/i18n";
-import { isFiltered, queryText, type RunQuery } from "#src/lib/run-query";
-import { statusOf } from "#src/lib/runs";
+import { isFiltered, queryText, type RunQuery } from "#src/lib/runs/run-query";
+import { statusOf } from "#src/lib/runs/runs";
 
 /** A query without its empty conditions: what a view keeps, and what tells two apart. */
 export function keptOf(query: RunQuery) {

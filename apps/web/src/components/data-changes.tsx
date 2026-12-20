@@ -19,7 +19,7 @@ import {
 } from "#src/api/generated/api";
 import type { AdminTablesTablesItem, Project } from "#src/api/generated/api.schemas";
 import { listOf } from "#src/lib/format";
-import { retryUnlessEnvironment } from "#src/lib/runs";
+import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 
 // What a commit does to the rows already there (gardening test of 2026-12-15, L5), said before it
 // is made: the deploy of Dev that follows applies its migration at once, and the values of a column

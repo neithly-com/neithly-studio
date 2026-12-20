@@ -18,7 +18,7 @@ import { textLink } from "#src/components/ui/text-link";
 import { formatCount, formatTenths, perLanguage, shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
-import { retryUnlessEnvironment } from "#src/lib/runs";
+import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { absolute } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 

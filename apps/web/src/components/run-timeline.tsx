@@ -10,12 +10,12 @@ import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
-import { type Change, useChanges } from "#src/lib/changes";
+import { type Change, useChanges } from "#src/lib/editor/changes";
 import { formatMs } from "#src/lib/format";
-import { usePhone } from "#src/lib/media";
 import { usePreference } from "#src/lib/preferences";
-import { noStepsYet, roleOf, STEP_ROLE, stepEnd, stepStatus } from "#src/lib/runs";
+import { noStepsYet, roleOf, STEP_ROLE, stepEnd, stepStatus } from "#src/lib/runs/runs";
 import { absolute, duration, milliseconds } from "#src/lib/time";
+import { usePhone } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 // The timeline of a run, which is also the table of its steps: every step on one time axis, the

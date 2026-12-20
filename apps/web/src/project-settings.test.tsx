@@ -17,7 +17,7 @@ import type {
   Repository,
 } from "#src/api/generated/api.schemas";
 import { getPreferences } from "#src/lib/preferences";
-import { pressToDrag } from "#src/lib/press-to-drag";
+import { pressToDrag } from "#src/lib/ui/press-to-drag";
 import {
   linkedRepository,
   LOCAL,

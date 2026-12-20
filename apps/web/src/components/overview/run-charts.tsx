@@ -29,11 +29,17 @@ import { Select } from "#src/components/ui/select";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { formatCount, formatMs } from "#src/lib/format";
-import { hiddenAmong, useHiddenStats } from "#src/lib/hidden-stats";
 import { type EnvironmentPlace, runsLink } from "#src/lib/links";
 import { environmentQuery, statsQuery } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
-import { PERIODS, STAT_PERIODS, type StatPeriod, sumPerBucket, windowStart } from "#src/lib/stats";
+import { hiddenAmong, useHiddenStats } from "#src/lib/runs/hidden-stats";
+import {
+  PERIODS,
+  STAT_PERIODS,
+  type StatPeriod,
+  sumPerBucket,
+  windowStart,
+} from "#src/lib/runs/stats";
 import { useNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 

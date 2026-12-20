@@ -17,7 +17,7 @@ import {
   getReadEnvironmentStepMockHandler,
 } from "#src/api/generated/api.msw";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
-import { PROBLEM_SHORT } from "#src/lib/runs";
+import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import {
   engine,
   health,

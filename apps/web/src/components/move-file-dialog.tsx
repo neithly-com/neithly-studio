@@ -10,7 +10,7 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { Input } from "#src/components/ui/input";
-import { fileName, folderOf } from "#src/lib/files";
+import { fileName, folderOf } from "#src/lib/editor/files";
 import { cn } from "#src/lib/utils";
 
 /** The path a file takes in a folder typed: its slashes around are no folder of their own. */

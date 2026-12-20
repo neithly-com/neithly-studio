@@ -21,7 +21,7 @@ import { Select } from "#src/components/ui/select";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { byGroup, filedBy } from "#src/lib/application-groups";
-import { useRunsOfTheDay } from "#src/lib/day-stats";
+import { barWords, plain } from "#src/lib/data/query-words";
 import {
   connectedDeployments,
   lastUpOf,
@@ -32,21 +32,21 @@ import {
 import { countOf, formatCount } from "#src/lib/format";
 import { type EnvironmentPlace, projectEditorLink, runsLink, workflowLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
-import { barWords, plain } from "#src/lib/query-words";
-import { cn } from "#src/lib/utils";
+import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import {
   parseWorkflowQuery,
   workflowKeyOf,
   workflowQueryParts,
   type WorkflowsSearch,
-} from "#src/lib/workflow-query";
+} from "#src/lib/runs/workflow-query";
 import {
   keepsRow,
   type WorkflowFilter,
   type WorkflowGroup,
   workflowGroups,
   type WorkflowRow,
-} from "#src/lib/workflow-rows";
+} from "#src/lib/runs/workflow-rows";
+import { cn } from "#src/lib/utils";
 
 const FILTERS = ["all", "failing", "late", "disabled"] as const satisfies WorkflowFilter[];
 

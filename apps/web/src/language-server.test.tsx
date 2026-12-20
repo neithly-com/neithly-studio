@@ -10,7 +10,7 @@ import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
 import { lockOf } from "#src/components/file-editor";
 import { hoverDom, languageServer, offsetOf, positionOf } from "#src/components/language-server";
-import { LanguageServerClient, ROOT, statusOfClose } from "#src/lib/language-server";
+import { LanguageServerClient, ROOT, statusOfClose } from "#src/lib/editor/language-server";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 

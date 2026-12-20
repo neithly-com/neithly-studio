@@ -7,14 +7,14 @@ import { drafted } from "#src/components/index-with-drafts";
 import { errorsCounted } from "#src/components/language-server";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { type FileLanguage, languageOf } from "#src/lib/files";
+import { type FileLanguage, languageOf } from "#src/lib/editor/files";
 import {
   LanguageServerClient,
   type LanguageServerStatus,
   languageServerUrl,
   ROOT,
-} from "#src/lib/language-server";
-import type { LanguageId } from "#src/lib/open-files";
+} from "#src/lib/editor/language-server";
+import type { LanguageId } from "#src/lib/editor/open-files";
 
 /** The languages the language server reads, by the id the protocol gives them. */
 export const LANGUAGE_IDS: Partial<Record<FileLanguage, LanguageId>> = {

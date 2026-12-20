@@ -66,9 +66,7 @@ import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { answerLost, writeFailure } from "#src/lib/data-writes";
-import { type EnvironmentPlace, projectEditorLink } from "#src/lib/links";
-import { failureOf, retryUnlessEnvironment } from "#src/lib/runs";
+import { answerLost, writeFailure } from "#src/lib/data/data-writes";
 import {
   clampWidth,
   columnMove,
@@ -76,7 +74,9 @@ import {
   MAX_WIDTH,
   MIN_WIDTH,
   useColumnLayout,
-} from "#src/lib/table-layout";
+} from "#src/lib/data/table-layout";
+import { type EnvironmentPlace, projectEditorLink } from "#src/lib/links";
+import { failureOf, retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 /** The rows of a page: as many as the admin API gives unasked. */

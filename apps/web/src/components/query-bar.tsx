@@ -3,8 +3,8 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 
 import { Matched } from "#src/components/ui/completion";
-import { plain } from "#src/lib/query-words";
-import { offsetInField, placeUnder } from "#src/lib/text-offset";
+import { plain } from "#src/lib/data/query-words";
+import { offsetInField, placeUnder } from "#src/lib/editor/text-offset";
 import { cn } from "#src/lib/utils";
 
 /** A key of a bar: the word it writes, its icon, and what it filters on, said beside it. */

@@ -11,7 +11,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import { i18n } from "#src/i18n/i18n";
-import { fileName, folderOf } from "#src/lib/files";
+import { fileName, folderOf } from "#src/lib/editor/files";
 import { cn } from "#src/lib/utils";
 
 /** How the text is matched: each an option of the field, off at first. */

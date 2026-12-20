@@ -7,7 +7,7 @@ import {
 
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { i18n } from "#src/i18n/i18n";
-import { PROBLEM, PROBLEM_SHORT, type Tone } from "#src/lib/runs";
+import { PROBLEM, PROBLEM_SHORT, type Tone } from "#src/lib/runs/runs";
 
 // How an environment is doing, derived once from its last check: the sidebar, the home page, the
 // project page and the overview all say it the same way.

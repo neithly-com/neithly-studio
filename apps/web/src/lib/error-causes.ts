@@ -4,7 +4,7 @@
 // the type it should.
 
 import { i18n } from "#src/i18n/i18n";
-import { postgresRefusal } from "#src/lib/postgres-words";
+import { postgresRefusal } from "#src/lib/data/postgres-words";
 
 /** A cause of an error: its name, its code when it has one (`ENOTFOUND`, `23503`), its message. */
 export interface Cause {

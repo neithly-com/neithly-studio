@@ -16,12 +16,12 @@ import {
   type CompletionKind,
   completionKindOf,
   type Position,
-} from "#src/lib/completion-items";
+} from "#src/lib/editor/completion-items";
 import {
   type LanguageServerClient,
   type LanguageServerStatus,
   ROOT,
-} from "#src/lib/language-server";
+} from "#src/lib/editor/language-server";
 
 // What the drawer asks TypeScript while an expression is typed (ADR 0019, « La complétion d'une
 // expression »). The question is about a copy of the file beside it, so that its imports and its

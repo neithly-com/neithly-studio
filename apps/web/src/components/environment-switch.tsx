@@ -8,11 +8,11 @@ import type { Environment, EnvironmentHealth, Project } from "#src/api/generated
 import { type ApplicationLook, StateDisc } from "#src/components/sidebar-place";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { i18n } from "#src/i18n/i18n";
-import { accentOf, PLACE_ICON } from "#src/lib/appearance";
 import { type EnvironmentSlugs, overviewLink, placeOf, runsLink } from "#src/lib/links";
-import { ROOMY, useMediaQuery } from "#src/lib/media";
 import { POLL_MS } from "#src/lib/polling";
-import { PROBLEM_SHORT } from "#src/lib/runs";
+import { PROBLEM_SHORT } from "#src/lib/runs/runs";
+import { accentOf, PLACE_ICON } from "#src/lib/ui/appearance";
+import { ROOMY, useMediaQuery } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 /** The environments not shown are read less often: their state is a hint, not the page. */

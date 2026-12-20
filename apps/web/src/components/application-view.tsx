@@ -36,8 +36,8 @@ import {
 import { formatCount, listOf } from "#src/lib/format";
 import { type EnvironmentPlace, environmentSettingsLink, runsLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { currentVersionOf, httpTriggerOf, workflowGroups } from "#src/lib/runs/workflow-rows";
 import { cn } from "#src/lib/utils";
-import { currentVersionOf, httpTriggerOf, workflowGroups } from "#src/lib/workflow-rows";
 
 /** « Sert la racine et orders · port 3000 »: what an API serves, as its description says. */
 function servesText({

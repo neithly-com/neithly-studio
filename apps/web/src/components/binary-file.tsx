@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { getReadRepositoryRawUrl } from "#src/api/generated/api";
 import { StateBlock } from "#src/components/load-state";
 import { Button, buttonVariants } from "#src/components/ui/button";
-import { fileName, formatOf, imageTypeOf } from "#src/lib/files";
+import { fileName, formatOf, imageTypeOf } from "#src/lib/editor/files";
 import { sizeOf } from "#src/lib/format";
 
 /**

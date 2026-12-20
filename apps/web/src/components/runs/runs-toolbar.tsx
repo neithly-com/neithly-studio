@@ -10,7 +10,7 @@ import { runBar } from "#src/components/runs/run-bar";
 import { ViewsMenu } from "#src/components/runs/views-menu";
 import { RunStatusIcon } from "#src/components/status";
 import { Button } from "#src/components/ui/button";
-import { barWords } from "#src/lib/query-words";
+import { barWords } from "#src/lib/data/query-words";
 import {
   durations,
   FILTERED_STATUSES,
@@ -21,8 +21,8 @@ import {
   type RunOrder,
   type RunQuery,
   spanKept,
-} from "#src/lib/run-query";
-import { runStatus } from "#src/lib/runs";
+} from "#src/lib/runs/run-query";
+import { runStatus } from "#src/lib/runs/runs";
 
 const statusOptions = () =>
   FILTERED_STATUSES.map((status) => ({

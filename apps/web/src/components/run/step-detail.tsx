@@ -13,7 +13,7 @@ import { Time } from "#src/components/time";
 import { TabList } from "#src/components/ui/page-tabs";
 import { formatMs } from "#src/lib/format";
 import { usePreference } from "#src/lib/preferences";
-import { useStep } from "#src/lib/run-queries";
+import { useStep } from "#src/lib/runs/run-queries";
 import {
   heldAfterWake,
   isMoving,
@@ -23,7 +23,7 @@ import {
   stepEnd,
   stepStatus,
   triesBefore,
-} from "#src/lib/runs";
+} from "#src/lib/runs/runs";
 import { absolute, duration } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 

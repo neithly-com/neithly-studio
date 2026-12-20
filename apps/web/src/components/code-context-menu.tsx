@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import type { CodeCommand, FileEditorHandle } from "#src/components/file-editor";
 import { menuItem } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
-import { keyLabel, KEYMAP } from "#src/lib/keymap";
+import { keyLabel, KEYMAP } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
 
 // The menu of a right click in the code (F-code-outils): the commands of TypeScript, the formatter,

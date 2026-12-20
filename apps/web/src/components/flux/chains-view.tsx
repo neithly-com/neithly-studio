@@ -24,7 +24,7 @@ import { Select } from "#src/components/ui/select";
 import { Shown } from "#src/components/ui/shown";
 import { formatCount, listOfNodes } from "#src/lib/format";
 import { setFluxFolded, usePreference } from "#src/lib/preferences";
-import { PROBLEM_SHORT } from "#src/lib/runs";
+import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 import {

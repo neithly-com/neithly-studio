@@ -11,7 +11,7 @@ import { saveCreation, settledFile, useNearestModule } from "#src/components/new
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
-import { fileName, folderOf } from "#src/lib/files";
+import { fileName, folderOf } from "#src/lib/editor/files";
 
 // « En faire un module » (mockup V3-explorateur, lot 6 of the big test): a folder of an
 // application gets its NestJS module, empty, listed in the imports of the nearest module above it.

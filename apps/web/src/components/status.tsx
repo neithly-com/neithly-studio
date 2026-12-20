@@ -16,8 +16,8 @@ import {
   Undo2,
 } from "lucide-react";
 
-import { useChanged } from "#src/lib/changes";
-import { own, roleOf, runStatus, STEP_ROLE, stepStatus, type Tone } from "#src/lib/runs";
+import { useChanged } from "#src/lib/editor/changes";
+import { own, roleOf, runStatus, STEP_ROLE, stepStatus, type Tone } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 // A status reads by its icon and its word as much as by its colour: never the colour alone. A

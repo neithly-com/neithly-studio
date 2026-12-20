@@ -16,8 +16,8 @@ import type {
 import { forgetLocal } from "#src/lib/local/relay";
 import { POLL_MS } from "#src/lib/polling";
 import { PREFERENCES_KEY } from "#src/lib/preferences";
-import { PROBLEM } from "#src/lib/runs";
-import { testFailure } from "#src/lib/test-mode";
+import { PROBLEM } from "#src/lib/runs/runs";
+import { testFailure } from "#src/lib/runs/test-mode";
 import {
   engine,
   LOCAL,

@@ -43,7 +43,7 @@ import { Button } from "#src/components/ui/button";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
 import { cn } from "#src/lib/utils";
 
 // Adding a part to a workflow (P7 A of the big test, board R-ajouter): a menu under what opened

@@ -2,7 +2,7 @@ import { Trash2 } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import { Button } from "#src/components/ui/button";
-import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/keymap";
+import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
 
 /**

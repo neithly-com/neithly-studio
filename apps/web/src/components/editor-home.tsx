@@ -40,11 +40,11 @@ import { Button } from "#src/components/ui/button";
 import { Kbd } from "#src/components/ui/kbd";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
-import { fileName, folderOf } from "#src/lib/files";
+import { fileName, folderOf } from "#src/lib/editor/files";
 import { listOf } from "#src/lib/format";
-import { keyLabel, KEYMAP, type Shortcut } from "#src/lib/keymap";
 import { overviewLink, projectEditorLink, projectSettingsLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
+import { keyLabel, KEYMAP, type Shortcut } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
 
 // The home of the editor, when no file is open (mockup V3-accueil, P18 of the big test): the

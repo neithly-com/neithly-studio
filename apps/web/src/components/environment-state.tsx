@@ -8,7 +8,7 @@ import { i18n } from "#src/i18n/i18n";
 import { defaultEnvironmentOf, type Health, healthOf } from "#src/lib/environment";
 import { placeOf } from "#src/lib/links";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
-import { rememberPlace } from "#src/lib/test-mode";
+import { rememberPlace } from "#src/lib/runs/test-mode";
 
 /** The runs that need someone to look at them, first. */
 const COUNTED = [

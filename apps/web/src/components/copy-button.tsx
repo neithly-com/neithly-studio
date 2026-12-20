@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { IconButton } from "#src/components/ui/icon-button";
-import { copyAndAnnounce } from "#src/lib/clipboard";
 import { shortId } from "#src/lib/format";
 import { FEEDBACK_MS } from "#src/lib/polling";
+import { copyAndAnnounce } from "#src/lib/ui/clipboard";
 import { cn } from "#src/lib/utils";
 
 /**

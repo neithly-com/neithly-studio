@@ -36,8 +36,8 @@ import { Checkbox } from "#src/components/ui/checkbox";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
+import { wordsOf } from "#src/lib/data/type-words";
 import { listOf } from "#src/lib/format";
-import { wordsOf } from "#src/lib/type-words";
 
 // The form of a table (gardening test of 2026-12-14, J3): its columns, each renamed, made optional
 // or required, or taken off, and one added with the row of « Nouvelle table », written in its file.

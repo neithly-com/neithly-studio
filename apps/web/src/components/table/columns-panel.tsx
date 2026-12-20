@@ -7,8 +7,8 @@ import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { IconButton } from "#src/components/ui/icon-button";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
+import { columnGroups, columnMove, type layoutFeatures } from "#src/lib/data/table-layout";
 import type { ColumnPreferences } from "#src/lib/preferences";
-import { columnGroups, columnMove, type layoutFeatures } from "#src/lib/table-layout";
 
 /**
  * The columns of a table its viewer arranges, in a popover: shown or hidden, moved up or down among

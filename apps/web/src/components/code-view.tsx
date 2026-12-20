@@ -26,9 +26,9 @@ import { CopyButton } from "#src/components/copy-button";
 import { highlightJson } from "#src/components/json-preview";
 import { IconButton } from "#src/components/ui/icon-button";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
-import { copyAndAnnounce } from "#src/lib/clipboard";
 import { sizeOf } from "#src/lib/format";
-import { usePhone } from "#src/lib/media";
+import { copyAndAnnounce } from "#src/lib/ui/clipboard";
+import { usePhone } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 // The editor comes with the first value shown, in a chunk of its own.

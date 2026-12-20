@@ -15,9 +15,9 @@ import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { i18n } from "#src/i18n/i18n";
-import { handOffFocus } from "#src/lib/focus";
 import { homeLink } from "#src/lib/links";
-import { failureOf } from "#src/lib/runs";
+import { failureOf } from "#src/lib/runs/runs";
+import { handOffFocus } from "#src/lib/ui/focus";
 import { cn } from "#src/lib/utils";
 
 // What a page or a panel shows instead of its data, in one way everywhere: loading, failed, not

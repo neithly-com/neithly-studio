@@ -18,11 +18,11 @@ import { buttonVariants } from "#src/components/ui/button";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { Separator } from "#src/components/ui/separator";
 import type { CodeTarget } from "#src/components/use-code-commands";
-import { startBranchOf } from "#src/lib/editor-branch";
-import { fileName } from "#src/lib/files";
+import { startBranchOf } from "#src/lib/editor/editor-branch";
+import { fileName } from "#src/lib/editor/files";
 import { projectEditorLink, projectSettingsLink } from "#src/lib/links";
-import { useWide } from "#src/lib/media";
-import { testable, untestable } from "#src/lib/test-mode";
+import { testable, untestable } from "#src/lib/runs/test-mode";
+import { useWide } from "#src/lib/ui/media";
 
 export const Route = createFileRoute("/projects/$project/editor/")({
   validateSearch: z.object({

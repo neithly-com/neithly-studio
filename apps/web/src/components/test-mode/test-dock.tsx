@@ -18,7 +18,7 @@ import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { unverified } from "#src/lib/environment";
 import { eitherOf } from "#src/lib/format";
-import { sentIds, type TestedApi, type TestedEnvironment } from "#src/lib/test-mode";
+import { sentIds, type TestedApi, type TestedEnvironment } from "#src/lib/runs/test-mode";
 import { cn } from "#src/lib/utils";
 
 /** Where an emission comes from, as the test mode says it. */

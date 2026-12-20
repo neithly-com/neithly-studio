@@ -3,7 +3,7 @@ import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { upOf } from "#src/lib/environment";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
-import { isFinal } from "#src/lib/runs";
+import { isFinal } from "#src/lib/runs/runs";
 
 /**
  * The version of a run among those of its workflow, as the database of its environment has them

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
+import { clampWidth, MAX_WIDTH, MIN_WIDTH } from "#src/lib/data/table-layout";
 import { formatCount } from "#src/lib/format";
-import { clampWidth, MAX_WIDTH, MIN_WIDTH } from "#src/lib/table-layout";
 import { cn } from "#src/lib/utils";
 
 /** How far an arrow key sizes a column. */

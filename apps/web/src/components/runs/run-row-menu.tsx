@@ -7,8 +7,8 @@ import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
 import { ACTION_ICONS, actionable, type OperatorActions } from "#src/components/run/run-actions";
 import { IconButton } from "#src/components/ui/icon-button";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
-import { copyAndAnnounce } from "#src/lib/clipboard";
-import { ACTIONS, actionsOf } from "#src/lib/run-actions";
+import { ACTIONS, actionsOf } from "#src/lib/runs/run-actions";
+import { copyAndAnnounce } from "#src/lib/ui/clipboard";
 import { cn } from "#src/lib/utils";
 
 // One menu for every run of a list: each row holds only its button, which opens the menu with its

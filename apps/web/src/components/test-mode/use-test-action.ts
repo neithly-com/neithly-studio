@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { type TestedApi, type TestedEnvironment, testFailure } from "#src/lib/test-mode";
+import { type TestedApi, type TestedEnvironment, testFailure } from "#src/lib/runs/test-mode";
 
 /**
  * An action of the test mode on an API of the environment tested: whether it is on its way, and

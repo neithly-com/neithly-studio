@@ -23,7 +23,7 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
 
 // « Nouvel événement » (mockup V3-nouvel-element, lot 8 of the big test): its file in the folder
 // `events/` of the one chosen, its payload from the fields given, and its declaration to the

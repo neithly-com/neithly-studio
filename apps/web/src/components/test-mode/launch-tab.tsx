@@ -20,8 +20,8 @@ import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
 import { i18n } from "#src/i18n/i18n";
-import { exampleOf, exampleOfFields, type JsonSchema, typeOf } from "#src/lib/json-schema";
-import { rememberSent, type TestedApi, type TestedEnvironment } from "#src/lib/test-mode";
+import { exampleOf, exampleOfFields, type JsonSchema, typeOf } from "#src/lib/data/json-schema";
+import { rememberSent, type TestedApi, type TestedEnvironment } from "#src/lib/runs/test-mode";
 import { cn } from "#src/lib/utils";
 
 /** A workflow of the environment tested, as the description of its app gives it: what starts it. */
