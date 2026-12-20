@@ -11,6 +11,12 @@ import type { ElementIndex, Repository } from "#src/api/generated/api.schemas";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
+/** « Nouveau workflow », from the menu of the + of the explorer (#496). */
+async function newWorkflow(screen: Awaited<ReturnType<typeof renderApp>>) {
+  await screen.getByRole("button", { name: "Créer un élément" }).click();
+  await screen.getByRole("menuitem", { name: "Nouveau workflow" }).click();
+}
+
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const SHA = "a".repeat(40);
 const repository: Repository = {
@@ -273,7 +279,7 @@ const editor = "/projects/boutique/editor";
 describe("a new workflow", () => {
   it("writes its file, its provider and its route as drafts, then opens it, added in the tree", async () => {
     const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
-    await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+    await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     // The folder of the file open; the module, two folders up, named after its folder.
     await expect.element(dialog.getByText("apps/api/src/orders/workflows/")).toBeVisible();
@@ -335,7 +341,7 @@ describe("a new workflow", () => {
     const DECORATOR = "apps/api/src/workflows/workflow.decorator.ts";
     const create = async () => {
       const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
-      await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+      await newWorkflow(screen);
       const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
       await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
@@ -367,7 +373,7 @@ describe("a new workflow", () => {
     const GUARD = "apps/api/src/apps/api-key.guard.ts";
     const create = async (access?: string) => {
       const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
-      await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+      await newWorkflow(screen);
       const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
       await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
@@ -406,7 +412,7 @@ describe("a new workflow", () => {
   // written by hand in the workflow and its controller (test of 2026-12-13, J34).
   it("takes a parameter of its path as a field of its input, which its route reads in the path (J34)", async () => {
     const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
-    await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+    await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Expédier");
     const path = dialog.getByRole("textbox", { name: "Chemin" });
@@ -451,7 +457,7 @@ describe("a new workflow", () => {
   // in the form (test of 2026-12-13, J41).
   it("chooses the code its route answers, Nest's own until another is chosen (J41)", async () => {
     const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
-    await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+    await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Terminer");
     const answer = dialog.getByRole("combobox", { name: "Réponse" });
@@ -540,10 +546,7 @@ describe("a new workflow", () => {
     for (const name of ["api", "src", "workflows"]) {
       await tree.getByRole("treeitem", { name, exact: true }).click();
     }
-    await screen
-      .getByRole("navigation", { name: "Explorateur" })
-      .getByRole("button", { name: "Nouveau workflow" })
-      .click();
+    await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     await expect.element(dialog.getByText("apps/api/src/workflows/")).toBeVisible();
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Créer une commande");
@@ -576,10 +579,7 @@ describe("a new workflow", () => {
       await tree.getByRole("treeitem", { name, exact: true }).click();
     }
     // The button of the explorer: the home of the editor has its own.
-    await screen
-      .getByRole("navigation", { name: "Explorateur" })
-      .getByRole("button", { name: "Nouveau workflow" })
-      .click();
+    await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     await expect.element(dialog.getByText("apps/api/src/orders/")).toBeVisible();
 
@@ -639,10 +639,7 @@ describe("a new workflow", () => {
     for (const name of ["api", "src", "orders"]) {
       await tree.getByRole("treeitem", { name, exact: true }).click();
     }
-    await screen
-      .getByRole("navigation", { name: "Explorateur" })
-      .getByRole("button", { name: "Nouveau workflow" })
-      .click();
+    await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Préparer la commande");
     await dialog.getByRole("button", { name: "Événement" }).click();
@@ -688,7 +685,7 @@ describe("a new workflow", () => {
     await expect.element(screen.getByText("Non enregistré", { exact: true }), SOON).toBeVisible();
 
     const create = async () => {
-      await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+      await newWorkflow(screen);
       const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Payer");
       await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
@@ -716,10 +713,7 @@ describe("a new workflow", () => {
   it("says what stops it, and creates nothing", async () => {
     // At the root: no application.
     const root = await renderApp(editor);
-    await root
-      .getByRole("navigation", { name: "Explorateur" })
-      .getByRole("button", { name: "Nouveau workflow" })
-      .click();
+    await newWorkflow(root);
     const outside = root.getByRole("dialog", { name: "Nouveau workflow" });
     await expect
       .element(outside.getByRole("alert"))
@@ -731,7 +725,7 @@ describe("a new workflow", () => {
     await root.unmount();
 
     const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
-    await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+    await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     const name = dialog.getByRole("textbox", { name: "Nom" });
     const create = dialog.getByRole("button", { name: "Créer" });
