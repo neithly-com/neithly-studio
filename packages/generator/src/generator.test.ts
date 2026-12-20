@@ -445,6 +445,19 @@ describe("generate", () => {
     expect(protectedRoute).toContain("env: { API_KEY: KEY }");
   });
 
+  it("writes a test beside each module with routes, that checks they are served", () => {
+    const { files } = generate(boutique());
+    const modules = files
+      .map((file) => file.path)
+      .filter((path) => path.endsWith(".module.test.ts"));
+    expect(modules.length).toBeGreaterThan(0);
+    const test = contentOf(files, modules[0]!);
+    expect(test).toContain("expect(status).not.toBe(404)");
+    expect(test).toContain("serves ");
+    // A module with no route has no such test: its workflows' tests say enough.
+    expect(modules).not.toContain(`${ORDERS}/shipping/shipping.module.test.ts`);
+  });
+
   it("imports the events and the blocks of other modules", () => {
     const { files } = generate(boutique());
     const ship = contentOf(files, `${ORDERS}/shipping/workflows/ship-order.workflow.ts`);
