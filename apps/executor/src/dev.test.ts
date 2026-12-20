@@ -22,7 +22,7 @@ import { allocatePorts, type DevConfig, DevStore } from "#src/dev-store";
 import { appEnv, ENV } from "#src/env";
 import { projectUser } from "#src/isolation";
 import { InvalidRequest } from "#src/names";
-import { WorkspacesService } from "#src/workspaces.service";
+import { appsSecretOf, appUrlVariable, WorkspacesService } from "#src/workspaces.service";
 
 const SECRET = "cd".repeat(32);
 const author = { name: "Ada", email: "ada@example.com" };
@@ -63,6 +63,20 @@ async function freePort() {
 const REFUSED = expect.objectContaining({
   message: "fetch failed",
   cause: expect.objectContaining({ code: "ECONNREFUSED" }),
+});
+
+describe("how the applications of Dev call each other (ADR 0033)", () => {
+  it("names the address of each by its folder", () => {
+    expect(appUrlVariable("notifications")).toBe("APP_URL_NOTIFICATIONS");
+    expect(appUrlVariable("billing-api")).toBe("APP_URL_BILLING_API");
+  });
+
+  it("gives them a secret of their key, the same for the same key, another for another", () => {
+    const key = "k".repeat(64);
+    expect(appsSecretOf(key)).toMatch(/^[0-9a-f]{64}$/);
+    expect(appsSecretOf(key)).toBe(appsSecretOf(key));
+    expect(appsSecretOf(`${key}x`)).not.toBe(appsSecretOf(key));
+  });
 });
 
 describe("allocatePorts", () => {
@@ -539,6 +553,9 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       "    writes: process.env.ADMIN_DATA_WRITES,\n" +
       "    test: process.env.ADMIN_TEST_MODE,\n" +
       "    commit: process.env.APP_COMMIT,\n" +
+      "    appsSecret: process.env.APPS_SECRET,\n" +
+      "    apps: Object.keys(process.env).filter((name) => name.startsWith('APP_URL_')).sort()\n" +
+      "      .map((name) => name + '=' + process.env[name]),\n" +
       "  }));\n" +
       "}).listen(Number(process.env.PORT));\n",
     ...(migrate === undefined ? {} : { "apps/api/src/migrate.js": migrate }),
@@ -664,7 +681,12 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         test: "on",
         // The commit it runs, that its admin API says.
         commit: head,
+        // How it calls the other applications of Dev (ADR 0033): their addresses, and a secret
+        // they share that is not the key of their admin API.
+        appsSecret: appsSecretOf(adminKey),
+        apps: [`APP_URL_API=http://127.0.0.1:${port}`],
       });
+      expect(appsSecretOf(adminKey)).not.toBe(adminKey);
       const { body: dev } = await call("get", `/v1/projects/${id}/dev`).expect(200);
       expect(dev).toMatchObject({ branch: "dev", commit: head, deployedAt: expect.any(String) });
       expect(dev.apps).toEqual([
