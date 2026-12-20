@@ -33,3 +33,16 @@ API (ADR 0022, 0024, 0027): such an application would only show errors.
 
 - The reading of an environment (`@repo/environment-reader`) skips the applications not connected.
 - The generator gives each application the secret and a client to call the others (#612).
+- How the applications call each other (#612), the same for every kind of application, so that an
+  extension follows it too:
+  - `APPS_SECRET`, 32 to 512 visible ASCII characters, the same in every application of an
+    environment, sent in the `x-apps-secret` header. A route marked for the applications refuses a
+    call without it, or with another, with a 401; with no `APPS_SECRET` set, it refuses every call.
+  - `APP_URL_<ID>`, the address of each application, its identifier in capitals, a dash becoming
+    `_`.
+  - Local: `pnpm bootstrap` writes both in each `.env`. Dev: the executor gives both at each start;
+    the secret is an HMAC of the key of the environment, which every API of Dev already holds, so
+    the tool keeps no secret more, and the key cannot be read back from it. Staging and Production:
+    the developer sets both, as for `ADMIN_API_KEY`; the tool never holds that secret, so it can
+    neither show nor log it.
+  - The generated TypeScript API has `callApp` and `@ForApps()` in `src/apps`.
