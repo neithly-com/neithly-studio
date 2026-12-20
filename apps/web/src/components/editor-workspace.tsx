@@ -1,7 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { servesAdmin } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { FilePlus, GitCommitHorizontal, ListFilter, Plus } from "lucide-react";
+import { ChevronsDownUp, FilePlus, GitCommitHorizontal, ListFilter, Plus } from "lucide-react";
 import {
   type ReactNode,
   type RefObject,
@@ -544,6 +544,15 @@ export function EditorWorkspace({
                 onClick={() => setPreferences({ elementsOnly: !elementsOnly })}
               >
                 <ListFilter aria-hidden />
+              </IconButton>
+            )}
+            {side === "files" && (
+              <IconButton
+                label={t("workspace.collapseAll")}
+                disabled={expanded.size === 0}
+                onClick={() => setExpanded(new Set())}
+              >
+                <ChevronsDownUp aria-hidden />
               </IconButton>
             )}
             {side === "files" && (

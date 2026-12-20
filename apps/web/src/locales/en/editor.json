@@ -190,6 +190,7 @@
     "explorer": "Explorer",
     "explorerWidth": "Width of the explorer",
     "panes": "Panes of the explorer",
+    "collapseAll": "Collapse all",
     "elementsOnly": "Elements only",
     "protectedBranch": "protected branch",
     "sides": {

@@ -428,6 +428,20 @@ describe("the menu of the explorer", () => {
     ]);
   });
 
+  it("folds every folder of the tree with « Tout replier » (#496)", async () => {
+    const screen = await renderApp(editor);
+    const tree = screen.getByRole("tree");
+    const apps = tree.getByRole("treeitem", { name: "apps", exact: true });
+    await expect.element(apps, SOON).toHaveAttribute("aria-expanded", "true");
+    const fold = screen.getByRole("button", { name: "Tout replier" });
+
+    await fold.click();
+
+    await expect.element(apps).toHaveAttribute("aria-expanded", "false");
+    // Nothing left to fold: the button rests.
+    await expect.element(fold).toBeDisabled();
+  });
+
   // Over the tree, « + » made a workflow only: a file was behind a right click (test of 2026-12-15,
   // K35).
   it("names a new file from the head of the explorer, in the folder of the file open (K35)", async () => {
