@@ -210,10 +210,10 @@
     "title": "Relier votre projet local",
     "hint": "Local, c'est le projet qui tourne sur votre machine. Ce navigateur le lit directement sur <code>localhost</code> : ses données ne passent pas par le serveur de l'outil.",
     "steps": {
-      "getAndStart": "1. Mettez le projet sur votre machine, puis lancez-le",
-      "start": "1. Lancez votre projet sur votre machine",
-      "allow": "2. Autorisez ce site à lire votre machine",
-      "key": "3. Collez la clé d'administration locale"
+      "getAndStart": "Mettez le projet sur votre machine, puis lancez-le",
+      "start": "Lancez votre projet sur votre machine",
+      "allow": "Autorisez ce site à lire votre machine",
+      "key": "Collez la clé d'administration locale"
     },
     "withoutRemote": "Son code n'est que sur le serveur d'exécution de l'outil : votre machine ne peut pas l'avoir tel quel. Téléchargez-le, ou reliez-le à un dépôt distant (GitHub, GitLab…) et clonez ce dépôt sur votre machine. Puis, dans son dossier :",
     "download": "Télécharger le code de {{branch}} (.zip)",
@@ -231,6 +231,12 @@
     "silent": "Votre projet local ne répond pas",
     "silentHint": "Rien ne répond sur <addresses/>. Lancez <code>pnpm dev</code>, puis Réessayer.",
     "tried": "Essayé <when/>.",
-    "firstTime": "La première fois, lancez <code>pnpm install</code> puis <code>pnpm bootstrap</code> avant."
+    "firstTime": "La première fois, lancez <code>pnpm install</code> puis <code>pnpm bootstrap</code> avant.",
+    "illustration": "Votre machine, reliée à ce navigateur par sa clé d'administration locale",
+    "unlinked": {
+      "title": "Relier votre projet local",
+      "hint": "Ce navigateur n'a pas encore la clé de votre projet local. Reliez-le depuis son tableau de bord : cette page le lira ensuite.",
+      "action": "Le relier depuis le tableau de bord"
+    }
   }
 }

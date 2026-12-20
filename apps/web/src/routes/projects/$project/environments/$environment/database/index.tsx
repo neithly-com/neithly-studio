@@ -11,6 +11,7 @@ import { DataView, FILTER_OPS } from "#src/components/database/data-view";
 import { McdView } from "#src/components/database/mcd-view";
 import { usePlace } from "#src/components/environment-state";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { Engine } from "#src/components/overview/engine";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
@@ -45,7 +46,7 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
       .optional()
       .catch(undefined),
   }),
-  component: DatabasePage,
+  component: GatedDatabasePage,
 });
 
 type Health = ReturnType<typeof useEnvironmentHealth>;
@@ -324,5 +325,14 @@ function DatabasePage() {
         />
       </PageBody>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedDatabasePage() {
+  return (
+    <LocalGated page="database">
+      <DatabasePage />
+    </LocalGated>
   );
 }

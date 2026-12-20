@@ -195,10 +195,10 @@
     "title": "Link your local project",
     "hint": "Local is the project that runs on your machine. This browser reads it directly on <code>localhost</code>: its data does not go through the tool's server.",
     "steps": {
-      "getAndStart": "1. Put the project on your machine, then start it",
-      "start": "1. Start your project on your machine",
-      "allow": "2. Allow this site to read your machine",
-      "key": "3. Paste the local admin key"
+      "getAndStart": "Put the project on your machine, then start it",
+      "start": "Start your project on your machine",
+      "allow": "Allow this site to read your machine",
+      "key": "Paste the local admin key"
     },
     "withoutRemote": "Its code is only on the tool's execution server: your machine cannot get it as is. Download it, or link it to a remote repository (GitHub, GitLab…) and clone that repository on your machine. Then, in its folder:",
     "download": "Download the code of {{branch}} (.zip)",
@@ -216,6 +216,12 @@
     "silent": "Your local project is not responding",
     "silentHint": "Nothing responds at <addresses/>. Run <code>pnpm dev</code>, then Try again.",
     "tried": "Tried <when/>.",
-    "firstTime": "The first time, run <code>pnpm install</code> and <code>pnpm bootstrap</code> before it."
+    "firstTime": "The first time, run <code>pnpm install</code> and <code>pnpm bootstrap</code> before it.",
+    "illustration": "Your machine, linked to this browser by its local admin key",
+    "unlinked": {
+      "title": "Link your local project",
+      "hint": "This browser does not have the key of your local project yet. Link it from its dashboard, then this page reads it.",
+      "action": "Link it from the dashboard"
+    }
   }
 }
