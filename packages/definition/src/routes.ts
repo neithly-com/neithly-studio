@@ -7,6 +7,7 @@ const ALLOWED = new Set([
   "db.get",
   "db.insert",
   "db.update",
+  "db.delete",
   "http.request",
   "transaction",
   "code",

@@ -26,13 +26,15 @@ what it answers by itself, and left its document open.
 
 ## Left for the next pieces
 
-- Delete, Call a function and Run a workflow are not actions yet: Delete needs a new step in the
-  engine, and the calls wait for the functions of the design (step 10). They come with their own
-  decisions.
-- The generator writes a route as the HTTP workflow it reads as, until it writes the controller
-  method of the design. A request then leaves a run in the engine, which ADR 0027 says a route
-  should not: lifted when the generator writes the controller method itself.
-- One file `<id>.route.ts` per route, with the controller method.
+- Call a function and Run a workflow are not actions yet: they wait for the functions of the design
+  (step 10) and come with their own decisions.
+- Delete is the step `db.delete` (`where` required: a delete with no condition would take every
+  row), written as `this.db.delete(t).where(…)`, and it gives its `count` as an update does. Workflows
+  have it too.
+- The generator writes a route as the HTTP workflow it reads as: a workflow run in a request
+  (`runSync`) leaves no run, so a route has none, as ADR 0027 says. Its file stays
+  `<id>.workflow.ts`: a `.route.ts` suffix would touch the index, the editor and the kept versions
+  for a name alone, so it waits for a reason beyond the name.
 - The editor of routes in the console.
 
 ## Rejected
