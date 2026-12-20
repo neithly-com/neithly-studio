@@ -1,4 +1,4 @@
-import { APPLICATION_FAMILIES } from "@repo/app-kinds";
+import { APPLICATION_FAMILIES } from "@repo/extensions";
 import { z } from "zod";
 
 import { adminAppSchema, runStatusSchema } from "./admin";
@@ -166,7 +166,7 @@ export const adminKeySchema = z
 
 /**
  * What an application of a project is: an API, which serves an admin API, or a web app. Its family,
- * from `@repo/app-kinds`, which says what each can do (ADR 0032).
+ * from `@repo/extensions`, which says what each can do (ADR 0032).
  */
 export const APPLICATION_TYPES = APPLICATION_FAMILIES;
 export const applicationTypeSchema = z.enum(APPLICATION_TYPES);
@@ -482,7 +482,7 @@ export const applicationsReadSchema = z.object({
   applications: z.array(applicationSchema),
   /**
    * The kind of each application whose folder this read found, by its id: the id of a kind of
-   * `@repo/app-kinds` (`nestjs`, `fastapi`, `vite`). Read from its code, never stored (ADR 0032).
+   * `@repo/extensions` (`nestjs`, `fastapi`, `vite`). Read from its code, never stored (ADR 0032).
    */
   kinds: z.record(z.string(), z.string()),
   /** By name. */

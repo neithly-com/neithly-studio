@@ -86,7 +86,7 @@ describe("guestApplicationFiles", () => {
       import.meta.dirname,
       "..",
       "..",
-      "app-kinds",
+      "extensions",
       "fixtures",
       "extensions",
       "fastapi",

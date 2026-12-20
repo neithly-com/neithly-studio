@@ -1,5 +1,5 @@
-import { FIXTURE_EXTENSIONS } from "@repo/app-kinds/fixtures";
-import { ExtensionStore } from "@repo/app-kinds/store";
+import { FIXTURE_EXTENSIONS } from "@repo/extensions/fixtures";
+import { ExtensionStore } from "@repo/extensions/store";
 import { describe, expect, it } from "vitest";
 
 import { readFolder } from "#src/projects/application-folders";

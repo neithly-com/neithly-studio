@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 
-import { type AppKind, kindOfManifest, type Tool } from "@repo/app-kinds";
+import { type AppKind, kindOfManifest, type Tool } from "@repo/extensions";
 
 import { runCommand } from "#src/command";
 

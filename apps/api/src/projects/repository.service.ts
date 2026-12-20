@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { ExtensionStore } from "@repo/app-kinds/store";
 import {
   applicationsTable,
   type Db,
@@ -10,6 +9,7 @@ import {
   projectsTable,
   repositoriesTable,
 } from "@repo/db";
+import { ExtensionStore } from "@repo/extensions/store";
 import {
   applicationFiles,
   DefinitionError,

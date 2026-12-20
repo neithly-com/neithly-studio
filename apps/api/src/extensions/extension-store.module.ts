@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 
 import { Global, Logger, Module } from "@nestjs/common";
-import { ExtensionStore } from "@repo/app-kinds/store";
+import { ExtensionStore } from "@repo/extensions/store";
 
 import { type ApiEnv, ENV } from "#src/env";
 

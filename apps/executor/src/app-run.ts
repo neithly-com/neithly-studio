@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { type AppKind, kindOfManifest } from "@repo/app-kinds";
+import { type AppKind, kindOfManifest } from "@repo/extensions";
 
 /** How Dev runs an application: what its kind says (ADR 0032). */
 export type AppRun = NonNullable<AppKind["run"]>;

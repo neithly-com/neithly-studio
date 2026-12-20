@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@repo/app-kinds": "workspace:*",
+    "@repo/extensions": "workspace:*",
     "@repo/words": "workspace:*",
     "zod": "catalog:"
   },

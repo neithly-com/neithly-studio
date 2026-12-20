@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { ExtensionStore } from "@repo/app-kinds/store";
 import { applicationsTable, type Db, projectsTable, repositoriesTable } from "@repo/db";
+import { ExtensionStore } from "@repo/extensions/store";
 import {
   type Application,
   type ApplicationsRead,

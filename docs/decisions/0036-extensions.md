@@ -43,7 +43,7 @@ that runs no Python should not carry Python.
 
 ## The tool ships no extension (20 December 2026)
 
-FastAPI was kept in `packages/app-kinds/extensions` until the import was built. Once it was, that
+FastAPI was kept in `packages/extensions/extensions` until the import was built. Once it was, that
 folder made two kinds of extension: one shipped, that could be neither updated nor removed, copied
 beside the bundles of the API and the executor, with its own refusal (`shipped`) and its own
 source; and the imported ones. Two paths for one format.
@@ -55,7 +55,7 @@ source; and the imported ones. Two paths for one format.
   its type (`app-kinds/fastapi/`, later `app-kinds/django/`, `modules/…`), released by tags. Their models' own tests (pytest for
   FastAPI) run in its CI, not in the tool's.
 - **The tests of the tool** read a small extension as an import leaves it,
-  `@repo/app-kinds/fixtures` (`FIXTURE_EXTENSIONS`), never the folder of the machine they run on.
+  `@repo/extensions/fixtures` (`FIXTURE_EXTENSIONS`), never the folder of the machine they run on.
 - **An id of a built-in kind** (`nestjs`, `vite`) is refused at import as `built_in`, read from
   `APP_KINDS`, never from a list of its own.
 - **Dev does not guess a kind**: an application whose kind is not installed is not started, and
