@@ -127,5 +127,37 @@
       "no_extension": "Ce dossier ne contient aucun extension.json.",
       "other": "L'import a échoué : {{reason}}"
     }
+  },
+  "add": {
+    "open": "Ajouter aux applications de {{project}}",
+    "openProject": "Ouvrez un projet pour ajouter ce module à ses applications.",
+    "title": "Ajouter {{name}} à {{project}}",
+    "reading": "Lecture des applications du projet…",
+    "unread": "Les applications du projet n'ont pas pu être lues. Réessayez dans un instant.",
+    "apps": "Applications ({{targets}})",
+    "noApps": "Ce projet n'a pas encore d'application.",
+    "otherKind": "Une application {{kind}} : ce module n'est pas fait pour elle",
+    "settings": "Réglages",
+    "preview": "Ce qu'il écrit",
+    "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
+    "previewing": "Lecture de ce que le module écrirait…",
+    "previewFailed": "Ce que le module écrirait n'a pas pu être lu : {{reason}}",
+    "files": "{{added}} fichiers ajoutés, {{changed}} modifiés et {{removed}} retirés, sur une nouvelle branche depuis {{branch}}.",
+    "tables": "Tables :",
+    "routes": "Routes :",
+    "env": "Variables :",
+    "dependencies": "Paquets :",
+    "allFiles": "Voir tous les fichiers",
+    "change": {
+      "added": "+",
+      "changed": "~",
+      "removed": "−"
+    },
+    "confirm": "Ajouter sur une nouvelle branche",
+    "adding": "Ajout…",
+    "failed": "Le module n'a pas été ajouté : {{reason}}",
+    "done": "{{name}} est sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur.",
+    "openBranch": "Ouvrir la branche dans l'éditeur",
+    "noRepository": "Reliez d'abord un dépôt au projet : un module s'ajoute sur une de ses branches."
   }
 }

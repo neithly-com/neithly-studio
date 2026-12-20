@@ -8,6 +8,7 @@ import {
   FolderOpen,
   GitBranch,
   Package,
+  Plus,
   Puzzle,
   Sparkles,
   Wrench,
@@ -23,7 +24,8 @@ import {
   removeExtension,
   useReadExtensionSources,
 } from "#src/api/generated/api";
-import type { ExtensionItem } from "#src/api/generated/api.schemas";
+import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
+import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { ExtensionMark, projectsOf, TierBadge } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { errorMessage } from "#src/components/form";
@@ -53,10 +55,13 @@ export function useExtensionsChanged() {
  */
 export function ExtensionPanel({
   extension,
+  project,
   onClose,
 }: {
   /** Undefined when the address names one that is not installed (anymore). */
   extension: ExtensionItem | undefined;
+  /** The project open in the sidebar, whose applications a module can be added to. */
+  project: Project | undefined;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
@@ -108,7 +113,7 @@ export function ExtensionPanel({
         </IconButton>
       </div>
       {extension ? (
-        <PanelBody key={extension.id} extension={extension} onRemoved={onClose} />
+        <PanelBody key={extension.id} extension={extension} project={project} onRemoved={onClose} />
       ) : (
         <p className="p-3 text-sm text-muted-foreground">{t("panel.missing")}</p>
       )}
@@ -116,9 +121,18 @@ export function ExtensionPanel({
   );
 }
 
-function PanelBody({ extension, onRemoved }: { extension: ExtensionItem; onRemoved: () => void }) {
+function PanelBody({
+  extension,
+  project,
+  onRemoved,
+}: {
+  extension: ExtensionItem;
+  project: Project | undefined;
+  onRemoved: () => void;
+}) {
   const { t } = useTranslation(["extensions", "common"]);
   const { source } = extension;
+  const [adding, setAdding] = useState(false);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3" data-scroll="">
       {extension.description !== null && <p className="text-sm">{extension.description}</p>}
@@ -145,6 +159,23 @@ function PanelBody({ extension, onRemoved }: { extension: ExtensionItem; onRemov
             {extension.model ? t("panel.model") : t("panel.noModel")}
           </li>
         </ul>
+        {extension.type === "module" &&
+          (project ? (
+            <>
+              <Button size="sm" className="self-start" onClick={() => setAdding(true)}>
+                <Plus aria-hidden />
+                {t("add.open", { project: project.name })}
+              </Button>
+              <AddModuleDialog
+                extension={extension}
+                project={project}
+                open={adding}
+                onOpenChange={setAdding}
+              />
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("add.openProject")}</p>
+          ))}
       </Part>
 
       <Part title={t("panel.tools")} icon={Wrench}>

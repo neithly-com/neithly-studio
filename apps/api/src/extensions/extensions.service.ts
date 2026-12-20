@@ -158,6 +158,7 @@ export class ExtensionsService {
       family: extension.kind === "app-kind" ? extension.appKind.family : null,
       language: extension.kind === "app-kind" ? extension.appKind.language : null,
       targets: extension.targets ?? [],
+      planSettings: planSettingsOfItem(extension),
       model: installed.model !== undefined,
       tools: toolsOf(extension),
       uses,
@@ -336,4 +337,23 @@ export class ExtensionsService {
     await rm(aside, { recursive: true, force: true });
     await this.pruneTools();
   }
+}
+
+/** The settings that pick a plan, each with its default as `planSettingsOf` takes it. */
+function planSettingsOfItem(extension: Extension): ExtensionItem["planSettings"] {
+  return Object.entries(extension.settings ?? {}).flatMap(
+    ([name, setting]): ExtensionItem["planSettings"] =>
+      setting.type === "boolean"
+        ? [{ name, options: [], default: setting.default ?? false, label: setting.label ?? null }]
+        : setting.type === "choice"
+          ? [
+              {
+                name,
+                options: setting.options,
+                default: setting.default ?? setting.options[0]!,
+                label: setting.label ?? null,
+              },
+            ]
+          : [],
+  );
 }

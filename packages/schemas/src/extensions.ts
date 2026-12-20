@@ -86,6 +86,17 @@ export const extensionItemSchema = z.object({
   language: z.string().nullable(),
   /** The kinds of application a module is added to (ADR 0051): none for a kind. */
   targets: z.array(z.string()),
+  /** The booleans and choices that pick the plan of a module (ADR 0051), asked as it is added. */
+  planSettings: z.array(
+    z.object({
+      name: z.string(),
+      /** The options of a choice; none for a boolean. */
+      options: z.array(z.string()),
+      default: z.union([z.boolean(), z.string()]),
+      /** Its label in English and French, when the extension gives one. */
+      label: z.object({ en: z.string(), fr: z.string() }).nullable(),
+    }),
+  ),
   /** « Nouvelle application » can make an application of it. */
   model: z.boolean(),
   /** The tools its applications need, downloaded on first need. */

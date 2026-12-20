@@ -122,5 +122,37 @@
       "no_extension": "This folder holds no extension.json.",
       "other": "The import failed: {{reason}}"
     }
+  },
+  "add": {
+    "open": "Add to the applications of {{project}}",
+    "openProject": "Open a project to add this module to its applications.",
+    "title": "Add {{name}} to {{project}}",
+    "reading": "Reading the applications of the project…",
+    "unread": "The applications of the project could not be read. Try again in a moment.",
+    "apps": "Applications ({{targets}})",
+    "noApps": "This project has no application yet.",
+    "otherKind": "A {{kind}} application: not made for this module",
+    "settings": "Settings",
+    "preview": "What it writes",
+    "pickApps": "Pick at least one application to see what the module writes.",
+    "previewing": "Reading what the module would write…",
+    "previewFailed": "What the module would write could not be read: {{reason}}",
+    "files": "{{added}} files added, {{changed}} changed and {{removed}} removed, on a new branch from {{branch}}.",
+    "tables": "Tables:",
+    "routes": "Routes:",
+    "env": "Variables:",
+    "dependencies": "Packages:",
+    "allFiles": "See every file",
+    "change": {
+      "added": "+",
+      "changed": "~",
+      "removed": "−"
+    },
+    "confirm": "Add on a new branch",
+    "adding": "Adding…",
+    "failed": "The module was not added: {{reason}}",
+    "done": "{{name}} is on the branch {{branch}}. Review it and merge it from the editor.",
+    "openBranch": "Open the branch in the editor",
+    "noRepository": "Connect a repository to the project first: a module is added on a branch of it."
   }
 }
