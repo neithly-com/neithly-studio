@@ -8,11 +8,13 @@ import {
   Puzzle,
   Search,
   Settings,
+  Users,
   X,
 } from "lucide-react";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useReadSession } from "#src/api/generated/api";
 import { SignOutButton } from "#src/components/accounts/sign-out-button";
 import { guideLink } from "#src/components/guide/guide";
 import {
@@ -25,7 +27,7 @@ import {
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
 import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/keymap";
-import { extensionsLink, settingsLink } from "#src/lib/links";
+import { extensionsLink, peopleLink, settingsLink } from "#src/lib/links";
 import { useWide } from "#src/lib/media";
 import {
   closeNavigation,
@@ -177,6 +179,7 @@ function SidebarContent({
 }: Opens & { rail: boolean; inDrawer?: boolean }) {
   const { t } = useTranslation(["shell", "common"]);
   const { project } = useSidebarPlace();
+  const admin = useReadSession().data?.account?.role === "admin";
   return (
     <>
       <div className={cn("flex shrink-0 flex-col gap-1 p-2 pb-0", rail && "items-center")}>
@@ -261,6 +264,14 @@ function SidebarContent({
           label={t("common:nav.guide")}
           rail={rail}
         />
+        {admin && (
+          <PlaceLink
+            link={peopleLink()}
+            icon={<Users aria-hidden />}
+            label={t("common:nav.people")}
+            rail={rail}
+          />
+        )}
         <PlaceLink
           link={settingsLink()}
           icon={<Settings aria-hidden />}

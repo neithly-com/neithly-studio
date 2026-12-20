@@ -50,12 +50,26 @@ const { preload: preloadShortcuts, Deferred: ShortcutsDialog } = deferred(() =>
 );
 
 export const Route = createRootRoute({
-  component: () => (
+  component: Root,
+});
+
+/**
+ * The page of an invitation is for someone with no account yet: it shows alone, outside the gate
+ * and the layout (ADR 0039).
+ */
+function Root() {
+  const invitation = useRouterState({
+    select: (state) => state.location.pathname.startsWith("/invitations/"),
+  });
+  if (invitation) {
+    return <Outlet />;
+  }
+  return (
     <SessionGate>
       <Layout />
     </SessionGate>
-  ),
-});
+  );
+}
 
 /**
  * Whether a dialog was ever opened, and whether it is open now: once mounted, it stays, so that it

@@ -1,0 +1,53 @@
+{
+  "title": "People",
+  "roles": {
+    "admin": "Admin",
+    "developer": "Developer",
+    "reader": "Reader"
+  },
+  "roleHints": {
+    "admin": "Does everything, and manages the people.",
+    "developer": "Builds: edits the code, deploys, acts on the runs.",
+    "reader": "Reads everything and changes nothing."
+  },
+  "role": "Role of {{name}}",
+  "you": "you",
+  "loading": "Loading the people…",
+  "failed": "The people could not be read.",
+  "list": "People",
+  "since": "Since {{date}}",
+  "remove": {
+    "label": "Remove {{name}}",
+    "title": "Remove {{name}}?",
+    "body": "{{name}} is signed out at once and can no longer sign in. What they made in the projects stays.",
+    "confirm": "Remove",
+    "failed": "{{name}} could not be removed: {{reason}}"
+  },
+  "roleFailed": "The role of {{name}} could not be changed: {{reason}}",
+  "invite": {
+    "title": "Invite someone",
+    "hint": "Make a link for a role and give it to the person, as you like: no email is sent. It works once, for {{days}} days.",
+    "role": "Role of the person",
+    "create": "Make a link",
+    "failed": "The link could not be made: {{reason}}",
+    "link": "The link, shown this once",
+    "copy": "Copy the link"
+  },
+  "pending": {
+    "title": "Links waiting",
+    "none": "No link is waiting.",
+    "entry": "{{role}}, until {{date}}",
+    "revoke": "Revoke the link for {{role}}, until {{date}}",
+    "failed": "The link could not be revoked: {{reason}}"
+  },
+  "accept": {
+    "title": "Join the tool",
+    "hint": "You are invited as {{role}}. Choose how you sign in.",
+    "create": "Join",
+    "gone": "This link is no longer valid.",
+    "goneHint": "It was used, revoked or has ended. Ask an admin for another.",
+    "taken": "An account has this email address already.",
+    "unreadable": "The invitation could not be read."
+  },
+  "onlyAdmins": "Only an admin may see the people."
+}
