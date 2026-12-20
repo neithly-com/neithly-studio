@@ -207,7 +207,7 @@ describe("the element index", () => {
     await expect.element(elements.getByRole("button", { name: "Réessayer" })).toBeVisible();
   });
 
-  it("says in the header of an element file what it declares", async () => {
+  it("says in the header of a workflow's file how it starts, and nothing its file name says", async () => {
     const screen = await renderApp(`${editor}?path=${SHIP_ORDER}`);
     const title = screen.getByRole("heading", { name: "ship-order.workflow.ts", level: 1 });
     await expect.element(title).toBeVisible();
@@ -215,7 +215,7 @@ describe("the element index", () => {
 
     await expect
       .poll(() => header.querySelector("[data-element]")?.textContent)
-      .toBe("Workflowship-orderExpédier une commandeorder.created");
+      .toBe("order.created");
   });
 
   it("tells what it cannot read in an element file", async () => {
