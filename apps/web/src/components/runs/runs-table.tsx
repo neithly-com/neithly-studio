@@ -10,7 +10,7 @@ import {
   RUN_COLUMNS,
   RUNS_TABLE,
 } from "#src/components/runs/run-columns";
-import { type RowMenuHandle, RowMenuTrigger } from "#src/components/runs/run-row-menu";
+import { openRowMenu, type RowMenuHandle, RowMenuTrigger } from "#src/components/runs/run-row-menu";
 import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
 import { ariaSort } from "#src/components/ui/sort-header";
@@ -224,6 +224,7 @@ export function RunsTable({
                 onClick={(event) => !fromControl(event) && onSelect(row.id)}
                 onDoubleClick={(event) => !fromControl(event) && onOpen(row.id)}
                 onKeyDown={(event) => onKeyDown(event, row.id)}
+                onContextMenu={openRowMenu}
                 onFocus={(event) => event.target === event.currentTarget && setFocused(row.id)}
                 className={cn(
                   // No transition on a row: its highlight keeps up with the pointer and the keys.

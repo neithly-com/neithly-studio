@@ -4,7 +4,8 @@
 
 **Runs** lists the runs of an environment, live. Filter by workflow, status, version, period,
 duration, error, input or step, and save a set of filters as a **view**. `j` and `k` go from one run
-to the next, with its details beside the list.
+to the next, with its details beside the list. The **⋯** of a run, or a right-click on it, opens its
+menu: open it, copy its id or link, show only its workflow, or act on it.
 
 | Status                        | Meaning                                            |
 | ----------------------------- | -------------------------------------------------- |

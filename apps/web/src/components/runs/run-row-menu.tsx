@@ -1,6 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 import { ArrowRight, Copy, Ellipsis, ExternalLink, Filter } from "lucide-react";
-import { useState } from "react";
+import { type MouseEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
@@ -23,6 +23,19 @@ export function useRowMenu(): RowMenuHandle {
   return handle;
 }
 
+/**
+ * A right-click on a row opens the menu of its « ⋯ », where that button is, as a click on it would:
+ * the same menu, whether it is asked for from the row or from its button.
+ */
+export function openRowMenu(event: MouseEvent<HTMLElement>) {
+  const trigger = event.currentTarget.querySelector<HTMLElement>("[data-row-menu]");
+  if (!trigger) {
+    return;
+  }
+  event.preventDefault();
+  trigger.click();
+}
+
 /** The « ⋯ » of a run: faint until its row is pointed at, or it has the focus, or it is open. */
 export function RowMenuTrigger({
   menu,
@@ -42,6 +55,7 @@ export function RowMenuTrigger({
     <Menu.Trigger
       handle={menu}
       payload={run}
+      data-row-menu=""
       render={
         <IconButton
           size={size}

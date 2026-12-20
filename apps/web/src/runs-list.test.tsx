@@ -635,6 +635,23 @@ describe("the runs of an environment", () => {
       .toHaveProperty("workflow", "fulfill-order");
   });
 
+  it("opens the menu of a row on a right-click, for its run, at its button, and not the run", async () => {
+    const screen = await renderApp(page);
+    const rows = screen.getByRole("table", { name: "Runs" }).getByRole("row");
+    await expect.element(rows.nth(2)).toBeVisible();
+    const before = screen.router.state.location;
+
+    await rows.nth(2).click({ button: "right" });
+    await expect
+      .element(browser.getByRole("menuitem", { name: "Seulement ship-order" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: `Actions sur le run ${OTHER_RUN}` }))
+      .toHaveAttribute("aria-expanded", "true");
+    expect(screen.router.state.location.pathname).toBe(before.pathname);
+    expect(screen.router.state.location.search).not.toHaveProperty("run");
+  });
+
   it("opens the chosen run with Enter from its row", async () => {
     const screen = await renderApp(page);
     await expect.element(screen.getByRole("table", { name: "Runs" })).toBeVisible();
