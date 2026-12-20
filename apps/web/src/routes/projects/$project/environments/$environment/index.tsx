@@ -213,7 +213,8 @@ function EnvironmentPage() {
               </LoadError>
             )}
             <HealthBand ids={ids} health={data} />
-            {up && <MissingVariables ids={ids} project={project} />}
+            {/* Local is read by the browser: the tool never calls it, nor asks it which variables it lacks. */}
+            {up && !local && <MissingVariables ids={ids} project={project} />}
             {up && (
               <section aria-labelledby="runs" className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
