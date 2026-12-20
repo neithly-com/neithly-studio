@@ -1,8 +1,8 @@
 # 0054. The desktop application
 
 Date: 20 December 2026. Status: accepted on 20 December 2026 (the owner chose Electron, #573). The
-window and the installers are built; signing, the update of the application and the local files are
-not.
+window, the installers and Local are built; signing and the update of the application are not.
+Replaces "Reading Local from the browser" of ADR 0020 for what the user does.
 
 ## Context
 
@@ -37,6 +37,33 @@ console is tested on (Playwright), so nothing in the console has to change for a
 - **No install script is approved.** The `electron` package would download its binary when it
   installs; the catalog marks it `build: false`, as it does `electron-winstaller`. `electron-builder`
   and `pnpm dev` of the package download the binary they need themselves.
+
+## Local, in the application (revision of 20 December 2026)
+
+The owner: the main purpose of the application is to develop on Local from it.
+
+- **Local is available in the desktop application only.** In a browser the Local environment is
+  greyed, its pages say it runs in the application and link to the installers, and nothing is read
+  from it (a key an earlier version kept is ignored). What linked Local by hand is gone: the three
+  steps, the key to paste, the zip of a project with no remote, "forget the key".
+- **The folder is asked when the editor opens**, never by clicking on the environment: the system
+  dialog, once per project, kept in `settings.json`. The console names a project, the main process
+  holds the path: the console cannot make the application run anything anywhere.
+- **The application runs what the user guide types**: in a fresh clone `pnpm install` then
+  `pnpm bootstrap` (which starts Postgres and Valkey in Docker and writes the `.env` files); in a
+  project already set up, `pnpm infra:up` if it has that script; then `pnpm dev`. It reads the
+  `ADMIN_API_KEY` of `apps/api/.env` and gives it to the console, which keeps it as if pasted, so
+  the reading by the browser of ADR 0020 is reused as it is.
+- **Docker and the toolchains are the user's**: the application does not install them. A step that
+  fails with Docker in its output says "Docker does not answer"; the other failures show the last
+  lines the commands wrote, in the console.
+- **State and shutdown.** The console shows stopped, preparing, running or failed, the folder, the
+  problem and the output. `pnpm dev` runs in its own process group (`taskkill /T` on Windows), and
+  quitting the application, like "Stop Local", ends it, after 8 s by force. The containers of
+  `pnpm infra:up` stay up, as they do when `pnpm dev` is stopped by hand.
+- **The simplest choice**: one `pnpm dev` per project, the first start asking nothing but the
+  folder. Bringing Node, pnpm and Docker inside the application, or cloning the repository for
+  the user into a default folder, were not done.
 
 ## Rejected
 

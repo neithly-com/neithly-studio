@@ -154,7 +154,7 @@ tourner d'abord (étapes 1 à 4).
    demande son adresse. **Fichier → Change the server…** (`Ctrl Maj S`, `Cmd Maj S` sous macOS) la
    redemande.
 
-L'adresse est gardée sur votre machine. Un lien vers un autre site s'ouvre dans votre navigateur.
+Local, le projet sur votre ordinateur, ne tourne que dans l'application (voir [Environnements](environments.md#local)). L'adresse est gardée sur votre machine. Un lien vers un autre site s'ouvre dans votre navigateur.
 L'application ne se met pas encore à jour seule : téléchargez le nouvel installeur après une version.
 
 ## Ce qui tourne dans le conteneur

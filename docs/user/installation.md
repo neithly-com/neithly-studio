@@ -148,7 +148,7 @@ the same console, in a window: it holds no server, so the tool must run first (s
    asks for its address. **File → Change the server…** (`Ctrl Shift S`, `Cmd Shift S` on macOS)
    asks again.
 
-The address is kept on your machine. A link to another website opens in your browser. The
+Local, the project on your computer, runs in the application only (see [Environments](environments.md#local)). The address is kept on your machine. A link to another website opens in your browser. The
 application does not update itself yet: download the new installer after a release.
 
 ## What runs in the container
