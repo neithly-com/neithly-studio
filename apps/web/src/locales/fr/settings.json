@@ -38,7 +38,7 @@
   "editor": {
     "title": "Éditeur",
     "secondaryFiles": "Fichiers secondaires",
-    "secondaryFilesHint": "Dans l'explorateur : la configuration à la racine, les dossiers tooling, docker et scripts, le verrou des paquets, les migrations et les fichiers .d.ts. Masqués, le fichier ouvert et ceux qui ont un brouillon restent.",
+    "secondaryFilesHint": "Dans l'explorateur : la configuration des outils où qu'elle soit, les dossiers tooling, docker, scripts et .github, les paquets qui font tourner le moteur, le fichier de verrouillage, les migrations et les fichiers .d.ts. Masqués, le fichier ouvert et ceux qui ont un brouillon restent visibles.",
     "secondaryFilesChoices": { "normal": "Normaux", "dimmed": "Grisés", "hidden": "Masqués" }
   },
   "commits": {

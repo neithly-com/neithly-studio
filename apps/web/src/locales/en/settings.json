@@ -38,7 +38,7 @@
   "editor": {
     "title": "Editor",
     "secondaryFiles": "Secondary files",
-    "secondaryFilesHint": "In the explorer: configuration at the root, the tooling, docker and scripts folders, the package lockfile, migrations and .d.ts files. When hidden, the open file and files with a draft still show.",
+    "secondaryFilesHint": "In the explorer: the configuration of the tools wherever it is, the tooling, docker, scripts and .github folders, the packages that run the engine, the lockfile, migrations and .d.ts files. When hidden, the open file and files with a draft still show.",
     "secondaryFilesChoices": { "normal": "Normal", "dimmed": "Dimmed", "hidden": "Hidden" }
   },
   "commits": {

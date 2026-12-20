@@ -7,7 +7,9 @@ goes into the repository when you commit.
 
 The explorer shows the project by its elements (workflows, functions, events, tables) or by its
 files. Right-click a folder to create something in it or to delete it, a file to rename, move or
-delete it. Search looks through the whole branch.
+delete it. Search looks through the whole branch. The system files, the configuration of the tools
+and the packages that run the engine, are greyed: the **Secondary files** setting hides them or shows them
+as the others.
 
 A folder is deleted with all its files, 200 at most, in your changes: nothing leaves the branch before
 the commit. The window says what it takes out of other files, what still uses the folder, and which
