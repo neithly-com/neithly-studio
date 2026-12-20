@@ -649,7 +649,9 @@ describe("the actions of a step", () => {
     const screen = await open(RESERVE);
     const pile = screen.getByRole("list", { name: "Pile de reserve-stock" });
     await expect
-      .element(pile.getByRole("button", { name: "reserve Étape de code 4 actions", exact: true }))
+      .element(
+        pile.getByRole("button", { name: /^reserve Étape de code 4 actions( Avertissement.*)?$/ }),
+      )
       .toBeVisible();
     // Three are shown whole; four are folded.
     await expect
