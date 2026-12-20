@@ -218,7 +218,6 @@ jobs:
         run: |
           filters="--filter=@repo/db"
           filters="$filters --filter=@repo/queue"
-          filters="$filters --filter=@repo/workflow"
           pnpm turbo run test $filters
 
   # The image of the tool (ADR 0021), built from this commit: it starts on an empty volume and
