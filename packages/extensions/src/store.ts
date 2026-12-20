@@ -74,6 +74,11 @@ export class ExtensionStore {
     return this.read().extensions.find((each) => each.extension.key === key);
   }
 
+  /** The extension that brings a kind of application, by the kind's id, if installed. */
+  findKind(kind: string) {
+    return this.read().extensions.find((each) => each.kind?.id === kind);
+  }
+
   private load(): Installed {
     const kinds: AppKind[] = [...APP_KINDS];
     const extensions: InstalledExtension[] = [];

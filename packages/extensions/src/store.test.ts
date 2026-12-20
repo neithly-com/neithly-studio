@@ -69,6 +69,9 @@ describe("the extensions of an instance", () => {
     expect(store.find("alice--django")?.source).toEqual(source);
     expect(store.find("alice--django")?.model).toBe(join(installed, "django", "model"));
     expect(store.find("alice--go")?.model).toBeUndefined();
+    // A kind is named by its own id, the extension's name without its owner.
+    expect(store.findKind("django")?.extension.key).toBe("alice--django");
+    expect(store.findKind("alice--django")).toBeUndefined();
   });
 
   // Imported before extensions were known by their owner: its folder keeps its name alone.
