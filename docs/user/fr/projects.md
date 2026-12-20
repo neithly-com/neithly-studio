@@ -7,7 +7,7 @@ Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans 
 Chaque dossier de `apps/` est une application. Une **API** fait tourner NestJS et le moteur de
 workflows, ou FastAPI ; un **site web** est construit avec Vite. Un projet en contient 12 au plus.
 
-Ajoutez une API depuis la page du projet : elle va dans vos changements, en brouillons, et existe
+Ajoutez une API depuis la page du projet, ou avec **Nouvelle application**, sous les applications de la barre latérale dès que le projet a un dépôt : elle va dans vos changements, en brouillons, et existe
 une fois commitée. Choisissez son modèle : **NestJS**, avec workflows, événements et tables, ou un
 modèle qu'apporte une extension, comme **FastAPI**, en Python (importez-la d'abord, voir
 [Extensions](projects.md#extensions)), avec sa santé, son API
