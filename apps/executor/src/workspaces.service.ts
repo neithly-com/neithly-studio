@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { access, chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
@@ -1654,9 +1655,18 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       this.logger.warn(`The tools of the Dev of ${projectId} are missing: ${error.message}`);
       return {};
     });
+    // How they call each other (ADR 0033): each at the address of the others, with the secret they
+    // share. That secret comes from the key of the environment, which every API of Dev holds
+    // already: no secret more to keep, and it changes with the key. The key cannot be read back
+    // from it, so an application given only the secret could not open the admin API.
+    const addresses = Object.fromEntries(
+      config.apps.map((app) => [appUrlVariable(app.id), `http://127.0.0.1:${app.port}`]),
+    );
     for (const app of config.apps) {
       const env = {
         ...baseEnv(home),
+        ...addresses,
+        APPS_SECRET: appsSecretOf(app.adminKey),
         ...tools,
         NODE_ENV: "production",
         PORT: String(app.port),
@@ -2342,3 +2352,10 @@ function summaryOf(head: string, index: ProjectIndex, truncated: boolean) {
     truncated,
   };
 }
+
+/** The variable that gives the address of an application: `billing-api` → `APP_URL_BILLING_API`. */
+export const appUrlVariable = (id: string) => `APP_URL_${id.toUpperCase().replaceAll("-", "_")}`;
+
+/** The secret the applications of Dev share to call each other, from the key of the environment. */
+export const appsSecretOf = (adminKey: string) =>
+  createHmac("sha256", adminKey).update("nocode:apps-secret:v1").digest("hex");

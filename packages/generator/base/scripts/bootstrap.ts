@@ -97,6 +97,42 @@ const localKey =
   [...existing.values()]
     .map((content) => ADMIN_KEY.exec(content ?? "")?.[1]?.trim() ?? "")
     .find((key) => key !== "") ?? secret();
+
+/**
+ * How the applications call each other: the secret they share, the
+ * same in each .env, the one an app already has or a new one; and the address of each other app on
+ * this machine, `APP_URL_<ID>`, from the PORT of its .env.example. A value already set stays.
+ */
+const APPS_SECRET = /^APPS_SECRET=(.*)$/m;
+const appsSecret =
+  [...existing.values()]
+    .map((content) => APPS_SECRET.exec(content ?? "")?.[1]?.trim() ?? "")
+    .find((value) => value !== "") ?? secret();
+const appAddresses = folders.flatMap((folder) => {
+  if (!folder.startsWith("apps/")) return [];
+  const port = /^PORT=(\d+)\s*$/m.exec(readFileSync(join(root, folder, ".env.example"), "utf8"));
+  const id = folder.slice("apps/".length);
+  const name = `APP_URL_${id.toUpperCase().replaceAll("-", "_")}`;
+  return port ? [{ folder, name, url: `http://localhost:${port[1]}` }] : [];
+});
+
+/** The .env of an app, with the secret of the applications and the addresses of the others. */
+function withApps(folder: string, example: string, env: string) {
+  if (!APPS_SECRET.test(example)) return env;
+  let next = env;
+  const kept = APPS_SECRET.exec(next)?.[1]?.trim();
+  if (kept === undefined) {
+    next = `${next.trimEnd()}\nAPPS_SECRET=${appsSecret}\n`;
+  } else if (kept === "") {
+    next = next.replace(APPS_SECRET, () => `APPS_SECRET=${appsSecret}`);
+  }
+  for (const other of appAddresses) {
+    if (other.folder !== folder && !new RegExp(`^${other.name}=`, "m").test(next)) {
+      next = `${next.trimEnd()}\n${other.name}=${other.url}\n`;
+    }
+  }
+  return next;
+}
 // end piece:api
 
 for (const folder of folders) {
@@ -128,6 +164,11 @@ for (const folder of folders) {
       env = env.replace(ADMIN_KEY, () => `ADMIN_API_KEY=${localKey}`);
       console.log(`Gave ${folder}/.env the key of the admin API of the other apps`);
     }
+    const linked = withApps(folder, example, env);
+    if (linked !== env) {
+      env = linked;
+      console.log(`Gave ${folder}/.env the secret and the addresses of the other apps`);
+    }
     // end piece:api
     if (env === kept) {
       console.log(`Kept ${folder}/.env`);
@@ -145,7 +186,12 @@ for (const folder of folders) {
       .replace(/^APP_RW_PASSWORD=.*$/m, () => `APP_RW_PASSWORD=${readWrite}`)
       .replace(/^APP_RO_PASSWORD=.*$/m, () => `APP_RO_PASSWORD=${readOnly}`),
   );
+  // piece:api
+  writeFileSync(target, withApps(folder, example, env));
+  // end piece:api
+  // piece:!api
   writeFileSync(target, env);
+  // end piece:!api
   console.log(`Created ${folder}/.env`);
 }
 
