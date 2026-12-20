@@ -2746,17 +2746,17 @@ describe("the checks of the branch", () => {
     await expect.element(explorer.getByRole("button", { name: /^Changements/ })).toBeVisible();
     expect(explorer.getByText(/vérification|migration/i).query()).toBeNull();
     expect(explorer.getByRole("button", { name: /^(Vérifier|Relancer)/ }).query()).toBeNull();
-    // In the header, beside the state of the project, before « Tester ».
+    // In the header, beside the state of the project, before « Ouvrir le mode test ».
     const header = document.querySelector("header")!;
     expect(header.contains(branchState(screen).element())).toBe(true);
     const order = [...header.querySelectorAll('[role="group"], a, button')]
       .map((element) => element.getAttribute("aria-label") ?? element.textContent)
-      .filter((name) => name === "État de la branche main" || name === "Tester");
-    expect(order).toEqual(["État de la branche main", "Tester"]);
+      .filter((name) => name === "État de la branche main" || name === "Ouvrir le mode test");
+    expect(order).toEqual(["État de la branche main", "Ouvrir le mode test"]);
   });
 
-  // The owner, 2026-12-13: a separator between the badges and « Tester ».
-  it("sets the badges apart from « Tester » with a separator", async () => {
+  // The owner, 2026-12-13: a separator between the badges and « Ouvrir le mode test ».
+  it("sets the badges apart from « Ouvrir le mode test » with a separator", async () => {
     resetDrafts();
     worker.use(
       http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs: [] })),
@@ -2767,9 +2767,11 @@ describe("the checks of the branch", () => {
     const separators = [...header.querySelectorAll('[role="separator"]')];
     expect(separators).toHaveLength(1);
     expect(separators[0]!.getAttribute("aria-orientation")).toBe("vertical");
-    // A link, or a button that says why it cannot test: named « Tester » either way.
+    // A link, or a button that says why it cannot test: named « Ouvrir le mode test » either way.
     const tester = [...header.querySelectorAll("a, button")].find(
-      (element) => (element.getAttribute("aria-label") ?? element.textContent)?.trim() === "Tester",
+      (element) =>
+        (element.getAttribute("aria-label") ?? element.textContent)?.trim() ===
+        "Ouvrir le mode test",
     )!;
     expect(tester).toBeDefined();
     const follows = (a: Element, b: Element) =>
@@ -2781,6 +2783,18 @@ describe("the checks of the branch", () => {
     expect(box.width).toBe(1);
     expect(box.height).toBeGreaterThanOrEqual(16);
     expect(box.height).toBeLessThan(header.getBoundingClientRect().height);
+    // Each badge of the bar is as tall as the button, and two badges a quarter of a rem apart.
+    const height = tester.getBoundingClientRect().height;
+    const badges = [
+      ...header.querySelectorAll<HTMLElement>('[role="group"] > a, [role="group"] > button'),
+    ];
+    expect(badges.length).toBeGreaterThan(0);
+    for (const badge of badges) {
+      expect(badge.getBoundingClientRect().height).toBe(height);
+    }
+    const group = header.querySelector<HTMLElement>('[role="group"]')!;
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    expect(Number.parseFloat(getComputedStyle(group).columnGap)).toBe(rem / 4);
   });
 
   it("says which step failed, and what it wrote", async () => {
