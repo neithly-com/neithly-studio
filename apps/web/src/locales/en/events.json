@@ -16,5 +16,17 @@
   "stale": "The descriptions could not be refreshed: the events are shown as they were.",
   "unreadAll": "The descriptions of the APIs could not be read.",
   "loading": "Reading the descriptions…",
-  "event": "Event"
+  "event": "Event",
+  "search": "Search the events",
+  "noMatch": "No event matches.",
+  "open": "Open the event {{name}}",
+  "drawer": {
+    "width": "Width of the details"
+  },
+  "facets": {
+    "label": "Show only",
+    "unused": "Starts nothing, awaited by none",
+    "unemitted": "Emitted by no workflow",
+    "awaited": "Awaited"
+  }
 }
