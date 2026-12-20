@@ -30,6 +30,7 @@ import {
 import { useTranslation, Trans } from "react-i18next";
 
 import type { KnownEvent } from "#src/components/organigram/add-part-menu";
+import { canBeAForm, ConditionForm } from "#src/components/organigram/condition-form";
 import {
   ANY_FIELD,
   type Complete,
@@ -1071,6 +1072,66 @@ export function ValueEditor({
 
 /** What a calculation over a column can be: the Drizzle functions the reader knows. */
 const AGGREGATES = ["sum", "avg", "min", "max"] as const;
+
+/**
+ * The condition of an If: a form of comparisons when the code is one the form can say, with a
+ * switch to the code; the code alone else (#518).
+ */
+function IfCondition({
+  test,
+  disabled,
+  editor,
+  onWrite,
+}: {
+  test: Value;
+  disabled: boolean;
+  editor: ReactNode;
+  onWrite: (code: string) => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation("parts");
+  const [view, setView] = useState<"form" | "code">("code");
+  const form = canBeAForm(test.code);
+  if (!form || view === "code") {
+    return (
+      <div className="flex flex-col gap-2">
+        {form && <ViewSwitch view={view} onChange={setView} />}
+        {editor}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <ViewSwitch view={view} onChange={setView} />
+      <span className="text-xs text-muted-foreground">{t("conditionHint")}</span>
+      <ConditionForm code={test.code} disabled={disabled} onWrite={onWrite} />
+    </div>
+  );
+}
+
+function ViewSwitch({
+  view,
+  onChange,
+}: {
+  view: "form" | "code";
+  onChange: (next: "form" | "code") => void;
+}) {
+  const { t } = useTranslation("parts");
+  return (
+    <div role="group" aria-label={t("conditionForm.view")} className="flex gap-1">
+      {(["form", "code"] as const).map((choice) => (
+        <Button
+          key={choice}
+          variant={view === choice ? "outline" : "ghost"}
+          size="xs"
+          aria-pressed={view === choice}
+          onClick={() => onChange(choice)}
+        >
+          {t(`conditionForm.${choice}`)}
+        </Button>
+      ))}
+    </div>
+  );
+}
 
 /** How a list of fields names what it holds: fields, or the columns a database step writes. */
 interface FieldWords {
@@ -3027,15 +3088,22 @@ export function PartValues({
   switch (node.kind) {
     case "if":
       return node.test ? (
-        <ValueEditor
-          label={t("drawer.condition")}
-          value={node.test}
-          names={names}
-          inputFields={inputFields}
-          hint={t("conditionHint")}
+        <IfCondition
+          test={node.test}
           disabled={disabled}
-          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
-          onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
+          editor={
+            <ValueEditor
+              label={t("drawer.condition")}
+              value={node.test}
+              names={names}
+              inputFields={inputFields}
+              hint={t("conditionHint")}
+              disabled={disabled}
+              {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+              onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
+            />
+          }
+          onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
         />
       ) : null;
     case "emit":
