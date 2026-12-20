@@ -130,6 +130,7 @@ function withOldHello(route: string, files = ["src/hello.route.ts"]) {
 function service(project: Record<string, string> = PROJECT, downloads: string[] = []) {
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
   const branches: { name: string; from: string }[] = [];
+  const formatted: string[] = [];
   const executor = {
     file: async (_: string, __: string, path: string) => {
       if (!(path in project)) throw new ExecutorError(404, "not_found", `No ${path}`);
@@ -161,6 +162,11 @@ function service(project: Record<string, string> = PROJECT, downloads: string[] 
       commits.push(input);
       return { branch: input.branch, commit: "c2", parent: "h1", pushed: false };
     },
+    // Records what goes through the project's formatter, and gives it back as it is.
+    format: async (_: string, body: { path: string; content: string }) => {
+      formatted.push(body.path);
+      return { content: body.content };
+    },
   };
   const applications = {
     read: async () => ({
@@ -174,6 +180,7 @@ function service(project: Record<string, string> = PROJECT, downloads: string[] 
   return {
     commits,
     branches,
+    formatted,
     extensions: new ProjectExtensionsService(
       instance(),
       applications as unknown as ApplicationsService,
@@ -235,6 +242,16 @@ describe("adding a module to a project", () => {
       id: "alice/hello",
       apps: ["api"],
     });
+  });
+
+  it("formats the TypeScript and JSON it writes with the project's formatter before committing", async () => {
+    const { extensions, formatted, commits } = service();
+    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    expect(formatted).toContain("apps/api/src/app.module.ts");
+    expect(formatted).toContain("apps/api/src/extensions.ts");
+    expect(formatted).toContain(LOCK_FILE);
+    expect(formatted.every((path) => /\.(ts|json)$/.test(path))).toBe(true);
+    expect(commits[0]!.changes.map((change) => change.path).sort()).toEqual([...formatted].sort());
   });
 
   it("refuses an application of another kind, and an extension the instance does not have", async () => {

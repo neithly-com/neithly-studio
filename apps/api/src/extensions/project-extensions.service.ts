@@ -212,7 +212,7 @@ export class ProjectExtensionsService {
           ? `feat: add the extension ${installed.extension.id} ${installed.extension.version}`
           : `feat: update the extension ${installed.extension.id} to ${installed.extension.version}`,
       author: PLATFORM_AUTHOR,
-      changes: result.changes,
+      changes: await this.formatted(projectId, body.branch, result.changes),
     });
     return { branch: committed.branch, commit: committed.commit };
   }
@@ -262,7 +262,7 @@ export class ProjectExtensionsService {
         ? `feat: remove the extension ${slug} and its tables`
         : `feat: remove the extension ${slug}, keeping its tables`,
       author: PLATFORM_AUTHOR,
-      changes: result.changes,
+      changes: await this.formatted(projectId, body.branch, result.changes),
     });
     return { branch: committed.branch, commit: committed.commit };
   }
@@ -274,6 +274,33 @@ export class ProjectExtensionsService {
       deleteTables: body.deleteTables,
       projectFile: (path) => project.get(path),
     });
+  }
+
+  /**
+   * The changes as the project's formatter leaves them: the tool writes its files in one line where
+   * it can, and the project's `format:check` must pass on the branch as it is merged. A file oxfmt
+   * refuses is written as it is.
+   */
+  private async formatted(
+    projectId: string,
+    branch: string,
+    changes: { path: string; content: string | null }[],
+  ) {
+    return Promise.all(
+      changes.map(async (change) => {
+        if (change.content === null || !/\.(ts|json)$/.test(change.path)) return change;
+        try {
+          const { content } = await this.repositories.format(projectId, {
+            branch,
+            path: change.path,
+            content: change.content,
+          });
+          return { ...change, content };
+        } catch {
+          return change;
+        }
+      }),
+    );
   }
 
   /** `name`, or the first of `name-2`, `name-3`… that the repository does not have. */
