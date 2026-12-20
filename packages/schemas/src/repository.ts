@@ -1251,6 +1251,18 @@ export const mergeMergeRequestSchema = z.object({
   author: authorSchema,
 });
 
+/** The two branches of a merge: what is merged and where (ADR 0048). */
+export const branchPairSchema = z.object({
+  source: branchNameSchema,
+  target: branchNameSchema,
+});
+
+/** A merge of `source` into `target`, done: the commit the target is at, and how it got there. */
+export const branchMergeSchema = z.object({
+  commit: z.string(),
+  method: z.enum(["fast_forward", "merge_commit", "created"]),
+});
+
 /** What a branch made of a file in conflict: `binary` is not text, or too large to show. */
 export const conflictSideSchema = z.enum(["text", "binary", "absent"]);
 

@@ -108,6 +108,7 @@
     "usedByVersions_other": "The column {{column}} is used by {{versions}}: their unfinished runs would fail. First remove these versions, once no run uses them any more."
   },
   "column": {
+    "array": "A list of values: {{name}}",
     "newOne": "New column",
     "addThis": "Add",
     "add": "Add a column",

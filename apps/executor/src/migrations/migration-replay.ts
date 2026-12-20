@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-import type { DevBackends } from "#src/dev-backends";
+import type { DevBackends } from "#src/dev/dev-backends";
 
 // What merging two branches does to the migrations of a project (ADR 0029, K29): git merges two
 // folders that never conflict, and the first deploy says that both add the same column. Replayed
