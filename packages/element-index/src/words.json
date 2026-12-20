@@ -233,6 +233,11 @@
   "wait": {
     "timeoutOf": "A timeout is that of a Wait."
   },
+  "emit": {
+    "eventOf": "An event to send is that of an Emit.",
+    "notEvent": "“{{name}}” is not the name of an event.",
+    "eventInCode": "This Emit gives its event in code: change it in the Code view."
+  },
   "database": {
     "notTable": "“{{name}}” is not the name of a table.",
     "deleteNeedsCondition": "A deletion starts with a condition on a column of its table.",

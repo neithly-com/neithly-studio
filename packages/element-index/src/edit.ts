@@ -118,6 +118,12 @@ export type Edit =
   | ({ kind: "duration"; duration: string } & PartAt)
   | ({ kind: "timeout"; timeout: string | undefined } & PartAt)
   /**
+   * The event an « Émettre » sends: written as the code wrote the old one, by its definition
+   * (`event`, imported; the old import goes when nothing else reads it) or by its name (`name`,
+   * quoted). Its payload stays as written.
+   */
+  | ({ kind: "emit-event"; event: Imported; name: string } & PartAt)
+  /**
    * The status and the message of a failure: only what is given is written, the other stays as
    * the code has it (a template, a variable, or nothing). Refused when neither is given.
    */
@@ -391,7 +397,7 @@ function make(writer: Writer, edit: Edit) {
 }
 
 /** The edits that may change what a workflow's steps emit or wait for. */
-const CHANGES_STEPS = new Set<Edit["kind"]>(["insert", "remove", "code", "method"]);
+const CHANGES_STEPS = new Set<Edit["kind"]>(["insert", "remove", "code", "method", "emit-event"]);
 
 /**
  * Edits a part of a workflow in the text of its file (ADR 0019, revised): the changes to make, or

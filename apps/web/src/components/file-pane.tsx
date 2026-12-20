@@ -901,6 +901,7 @@ export function FilePane({
               (field) => field.parent === undefined && field.name === name,
             )
           : undefined,
+      events,
       // By the import of the file, as the index names the table: none when it does not know it.
       tables,
       tableColumns: (node) => {

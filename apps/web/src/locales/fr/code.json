@@ -233,6 +233,11 @@
   "wait": {
     "timeoutOf": "Un délai d'attente est celui d'un Attendre."
   },
+  "emit": {
+    "eventOf": "Un événement à envoyer est celui d'un Émettre.",
+    "notEvent": "« {{name}} » n'est pas le nom d'un événement.",
+    "eventInCode": "Cet Émettre donne son événement en code : changez-le dans la vue Code."
+  },
   "database": {
     "notTable": "« {{name}} » n'est pas le nom d'une table.",
     "deleteNeedsCondition": "Une suppression commence par une condition sur une colonne de sa table.",
