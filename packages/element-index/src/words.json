@@ -337,6 +337,8 @@
     "keyInCode": "The key of the table is changed in the Code view.",
     "columnGone": "The column {{name}} is no longer in this table: read the file again.",
     "rulesInCode": "The rules of this table are not written as the form writes them: change them in the Code view.",
+    "checkName": "The name of a constraint is made of letters, digits and underscores: {{name}}.",
+    "checkExpression": "A constraint is written over value (value.price >= 0), with numbers, text, + - * / %, comparisons, && || and !: « {{text}} » is not read.",
     "indexNoColumn": "A uniqueness or an index covers at least one column.",
     "indexColumn": "The column {{name}} is not in this table.",
     "indexName": "{{name}} is not a name an index can have: letters, digits and underscores.",

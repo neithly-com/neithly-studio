@@ -92,6 +92,8 @@ demande pas pour une colonne que vous avez renommée avec l'outil, dans son form
 Code : l'outil garde ses valeurs.
 
 **Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un en cochant ses colonnes ; retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
+
+**Une contrainte sur la ligne** compare des colonnes de la même ligne, comme un maximum qui doit rester au-dessus d'un minimum. Tapez son nom et une expression sur `value` (`value.maximum >= value.minimum * 2`), avec des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!` ; le champ propose les colonnes après `value.`. Elle est écrite comme un `check` nommé de la table, et listée sous _Règles écrites dans le code_, où sa corbeille la retire.
 Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
 Une nouvelle colonne peut être une liste de valeurs de son type : cochez **Une liste de valeurs**. Une liste n'a pas de valeur par défaut, et une relation ne peut pas être une liste.
 

@@ -96,7 +96,7 @@
   },
   "table": {
     "rules": "Rules written in the code",
-    "rulesHint": "The form does not write them: they are changed in the Code view.",
+    "rulesHint": "A rule written in the code can be taken off here; it is changed in the Code view.",
     "time": "time",
     "relation": "relation to {{table}}",
     "arrayOf": "array of {{type}}",
@@ -223,5 +223,14 @@
     "label": "Type",
     "hint": "The rows already there are converted at the commit: its window says what they lose.",
     "change": "Change the type"
+  },
+  "rowCheck": {
+    "add": "Add a constraint over the row",
+    "title": "Constraint over the row",
+    "name": "Name of the constraint",
+    "expression": "Expression",
+    "hint": "Typed over value: value.maximum >= value.minimum * 2. Numbers, text, + - * / %, comparisons, && || and !.",
+    "addThis": "Add",
+    "remove": "Remove the constraint {{name}}"
   }
 }
