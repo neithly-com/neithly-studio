@@ -53,6 +53,7 @@ request of its own when nothing is built yet.
 | [0036](0036-extensions.md)                            | Extensions: one format for whatever extends the tool            | accepted, partly built                |
 | [0037](0037-no-optional-features.md)                  | No optional features in the repository                          | accepted, done                        |
 | [0038](0038-vocabulary-of-the-console.md)             | The vocabulary of the console                                   | accepted, applied                     |
+| [0039](0039-accounts.md)                              | Accounts, sessions and roles                                    | accepted, built in steps (#569)       |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).

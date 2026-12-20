@@ -1,0 +1,40 @@
+# 0039. Accounts, sessions and roles
+
+Date: 20 December 2026. Status: accepted, built in steps (#569: #654 sessions of the API, #655
+the console, #656 roles and invitations, #657 passkeys, #658 GitHub).
+
+## Context
+
+The tool had no accounts: whoever reached its address could do everything, and the host check
+(`ALLOWED_HOSTS`) was its only guard. A team shares one tool (ADR 0034), so it needs to know who
+is who, and what each may do.
+
+## Decision
+
+- **An account has an email, a name, a password and a role** (`admin`, `developer`, `reader`).
+  No outside service: the tool runs on a server of its owner. Passkeys (#657, SimpleWebAuthn) and
+  GitHub (#658, an OAuth app of the owner) come as other ways to sign in to the same account.
+- **The first account is made at the first opening**, by whoever opens the tool, and is an
+  admin. Until then the API asks no session, so that an installation from before the accounts
+  keeps working until it is updated and opened. The others come by an invitation link that an
+  admin gives (#656), without email.
+- **Passwords: scrypt** (Node's crypto, no dependency), N = 2^17, r = 8, p = 1, salted, the cost
+  written in the hash so that it can change. 8 characters at least, no rule of composition.
+- **Sessions: a random token in an HttpOnly, SameSite=Lax cookie**, Secure behind HTTPS, for 30
+  days. The database keeps only its SHA-256: a copy of the table opens nothing. Signing out
+  deletes the session on the server.
+- **Every route asks a session** (a global guard), but the health and the routes of the session
+  (`@Open()`). The WebSocket of the language server asks it too.
+- **Failed sign-ins are counted by address**, in memory: after 5 in 15 minutes the address waits.
+  The tool is one process (ADR 0021); a restart gives a guesser 5 more tries, not a way in. An
+  unknown address costs the same scrypt as a wrong password, and gets the same answer.
+
+## Consequences
+
+- The tests of the API are signed in by `startApp` with a fake account, as they share one
+  database: an account made by one test would close the routes of the others. Only
+  `accounts.test.ts` uses the real sessions.
+- Until the console has its sign-in screen (#655), an installation that makes an account through
+  the API alone locks its console out: the whole of #569 is promoted together.
+- The owner of an installation from before the accounts should open it soon after the update:
+  until the first account is made, anyone who reaches it can make it.

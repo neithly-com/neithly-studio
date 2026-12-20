@@ -7,6 +7,7 @@ import { APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { createLoggerOptions } from "@repo/logger";
 import { LoggerModule } from "nestjs-pino";
 
+import { AccountsModule } from "#src/accounts/accounts.module";
 import { DatabaseModule } from "#src/database";
 import { type ApiEnv, ENV, EnvModule } from "#src/env";
 import { ExtensionStoreModule } from "#src/extensions/extension-store.module";
@@ -27,6 +28,7 @@ import { WorkflowsModule } from "#src/workflows/workflows.module";
     ValkeyModule,
     WorkflowsModule,
     HealthModule,
+    AccountsModule,
     ExtensionStoreModule,
     ExtensionsModule,
     ProjectsModule,
