@@ -4,7 +4,8 @@ For people who build applications with the tool. No knowledge of its own code is
 
 1. [Installation](installation.md): run it, update it, back it up.
 2. [Your first project](first-project.md): from an empty page to a running workflow.
-3. [Projects and repositories](projects.md): applications, branches, remotes, merge requests.
+3. [Projects and repositories](projects.md): applications, extensions, branches, remotes, merge
+   requests.
 4. [The editor](editor.md): workflows, tables, events, code and commits.
 5. [Workflows](workflows.md): steps, waits, failures, versions.
 6. [Environments](environments.md): Local, Dev, Staging and Production.

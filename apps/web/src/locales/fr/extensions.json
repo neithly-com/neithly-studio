@@ -1,0 +1,132 @@
+{
+  "title": "Extensions",
+  "tabs": {
+    "label": "Extensions",
+    "installed": "Installées",
+    "discover": "Découvrir"
+  },
+  "discover": {
+    "soon": "Bientôt",
+    "title": "La marketplace arrive",
+    "text": "Les extensions officielles, communautaires et certifiées seront listées ici. D'ici là, importez-en une depuis un dépôt GitHub public."
+  },
+  "search": "Rechercher une extension",
+  "filters": {
+    "label": "Filtrer les extensions",
+    "appKinds": "Types d'application",
+    "official": "Officielles",
+    "community": "Communautaires"
+  },
+  "import": "Importer une extension",
+  "noMatch": "Aucune extension ne correspond à ces filtres. <button>Effacer les filtres</button>",
+  "none": "Aucune extension n'est encore installée.",
+  "loading": "Chargement des extensions…",
+  "failed": "Les extensions n'ont pas pu être chargées.",
+  "stale": "Les extensions n'ont pas pu être actualisées : cette liste n'est peut-être plus à jour.",
+  "unread_one": "Les applications de {{count}} projet n'ont pas pu être lues : elles ne sont pas comptées.",
+  "unread_many": "Les applications de {{count}} projets n'ont pas pu être lues : elles ne sont pas comptées.",
+  "unread_other": "Les applications de {{count}} projets n'ont pas pu être lues : elles ne sont pas comptées.",
+  "sections": {
+    "project": "Utilisées par {{name}}",
+    "projectNone": "Aucune application de {{name}} n'utilise encore d'extension.",
+    "others": "Autres extensions de l'instance",
+    "projectNoMatch": "Aucune de celles qu'utilise {{name}} ne correspond à ces filtres."
+  },
+  "tier": {
+    "official": "Officielle",
+    "community": "Communautaire"
+  },
+  "type": {
+    "app-kind": "Type d'application"
+  },
+  "family": {
+    "api": "API",
+    "web": "Application web"
+  },
+  "card": {
+    "builtIn": "Intégrée",
+    "applications_one": "{{count}} application",
+    "applications_many": "{{count}} applications",
+    "applications_other": "{{count}} applications",
+    "projects_one": "{{count}} projet",
+    "projects_many": "{{count}} projets",
+    "projects_other": "{{count}} projets",
+    "unused": "Pas utilisée"
+  },
+  "panel": {
+    "width": "Largeur du panneau de l'extension",
+    "brings": "Ce qu'elle apporte",
+    "kind": "Type d'application {{language}} ({{family}})",
+    "model": "« Nouvelle application » peut en créer une",
+    "noModel": "Reconnaît seulement les dossiers existants",
+    "tools": "Outils",
+    "toolsHint": "Téléchargés sur le serveur la première fois qu'une application en a besoin.",
+    "noTools": "Aucun outil à télécharger.",
+    "source": "Source",
+    "shipped": "Fournie avec l'outil.",
+    "repository": "Dépôt",
+    "folder": "Dossier",
+    "ref": "Version",
+    "commit": "Commit",
+    "installedAt": "Installée",
+    "root": "(racine)",
+    "uses": "Applications concernées",
+    "noUses": "Aucune application ne l'utilise.",
+    "openProject": "Ouvrir {{name}}",
+    "update": "Mettre à jour vers {{version}}",
+    "updating": "Mise à jour…",
+    "updateHint": "Les applications existantes gardent leur code : seules les nouvelles et les outils suivent.",
+    "upToDate": "À jour",
+    "checking": "Recherche d'une version plus récente…",
+    "checkFailed": "Impossible de chercher une version plus récente : {{reason}}",
+    "updated": "Mise à jour vers {{version}}.",
+    "uninstall": "Désinstaller {{name}}",
+    "uninstallUsed_one": "Utilisée par {{count}} application : retirez-la de son projet avant de désinstaller.",
+    "uninstallUsed_many": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
+    "uninstallUsed_other": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
+    "uninstallShipped": "Elle est fournie avec l'outil : elle ne peut pas être désinstallée.",
+    "missing": "Cette extension n'est plus installée."
+  },
+  "uninstall": {
+    "title": "Désinstaller {{name}} ?",
+    "text": "Son dossier est retiré du serveur. Elle pourra être importée de nouveau depuis {{repository}}.",
+    "confirm": "Désinstaller",
+    "busy": "Désinstallation…",
+    "failed": "La désinstallation a échoué : {{reason}}"
+  },
+  "importDialog": {
+    "title": "Importer une extension",
+    "hint": "Depuis un dossier d'un dépôt GitHub public qui contient un <code>extension.json</code>.",
+    "repository": "Dépôt",
+    "repositoryPlaceholder": "propriétaire/nom ou son adresse GitHub",
+    "read": "Lire",
+    "reading": "Lecture du dépôt…",
+    "version": "Version",
+    "branch": "{{branch}} (branche par défaut)",
+    "found_one": "{{count}} extension trouvée",
+    "found_many": "{{count}} extensions trouvées",
+    "found_other": "{{count}} extensions trouvées",
+    "noneFound": "Cette version ne contient aucun extension.json.",
+    "choose": "Extension à installer",
+    "installedVersion": "Version {{version}} installée",
+    "install": "Installer",
+    "installing": "Installation…",
+    "update": "Mettre à jour",
+    "installed": "{{name}} {{version}} est installée.",
+    "invalidName": "Cet extension.json ne peut pas être lu",
+    "problems": {
+      "invalid_extension": "Son extension.json ne suit pas le format.",
+      "shipped": "L'outil a déjà ce type d'application.",
+      "id_taken": "Une extension de cet identifiant vient d'un autre dépôt."
+    },
+    "refusals": {
+      "repository_not_found": "Ce dépôt n'existe pas, ou n'est pas public.",
+      "ref_not_found": "Cette version n'existe pas dans le dépôt.",
+      "github_unavailable": "GitHub ne répond pas. Réessayez dans un instant.",
+      "too_large": "Ce dépôt est trop gros pour être importé (plus de 50 Mo).",
+      "links": "Cette extension contient des liens symboliques, que l'outil refuse.",
+      "no_extension": "Ce dossier ne contient aucun extension.json.",
+      "other": "L'import a échoué : {{reason}}"
+    }
+  }
+}

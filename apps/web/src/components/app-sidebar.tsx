@@ -1,14 +1,20 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Keyboard, PanelLeftClose, PanelLeftOpen, Search, Settings, X } from "lucide-react";
+import { Keyboard, PanelLeftClose, PanelLeftOpen, Puzzle, Search, Settings, X } from "lucide-react";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PlaceLink, RAIL_ITEM, ROW, SidebarPlace } from "#src/components/sidebar-place";
+import {
+  PlaceLink,
+  RAIL_ITEM,
+  ROW,
+  SidebarPlace,
+  useSidebarPlace,
+} from "#src/components/sidebar-place";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
 import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/keymap";
-import { settingsLink } from "#src/lib/links";
+import { extensionsLink, settingsLink } from "#src/lib/links";
 import { useWide } from "#src/lib/media";
 import {
   closeNavigation,
@@ -159,6 +165,7 @@ function SidebarContent({
   onOpenShortcuts,
 }: Opens & { rail: boolean; inDrawer?: boolean }) {
   const { t } = useTranslation(["shell", "common"]);
+  const { project } = useSidebarPlace();
   return (
     <>
       <div className={cn("flex shrink-0 flex-col gap-1 p-2 pb-0", rail && "items-center")}>
@@ -230,6 +237,13 @@ function SidebarContent({
       </div>
 
       <div className={cn("flex shrink-0 flex-col gap-0.5 border-t p-2", rail && "items-center")}>
+        <PlaceLink
+          // The project of the sidebar, when one is open: its own extensions come first there.
+          link={extensionsLink({ project: project?.slug })}
+          icon={<Puzzle aria-hidden />}
+          label={t("common:nav.extensions")}
+          rail={rail}
+        />
         <PlaceLink
           link={settingsLink()}
           icon={<Settings aria-hidden />}

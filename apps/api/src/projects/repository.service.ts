@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { ExtensionStore } from "@repo/app-kinds/store";
 import {
   applicationsTable,
   type Db,
@@ -36,7 +37,6 @@ import type { FormatConfig } from "oxfmt";
 import type { z } from "zod";
 
 import { DB } from "#src/database";
-import { INSTALLED_KINDS } from "#src/extensions/extensions";
 import { isForeignKeyViolation, isUniqueViolation } from "#src/postgres-errors";
 import { bestEffort, messageOf } from "#src/projects/background";
 import {
@@ -103,6 +103,7 @@ export class RepositoryService {
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(Formatter) private readonly formatter: Formatter,
     @Inject(HostClient) private readonly hosts: HostClient,
+    @Inject(ExtensionStore) private readonly extensions: ExtensionStore,
   ) {}
 
   private async project(projectId: string) {
@@ -254,7 +255,7 @@ export class RepositoryService {
       const project = await this.project(projectId);
       const title = projectName(project.name) === "" ? project.slug : project.name;
       if (app.kind !== "nestjs") {
-        const model = INSTALLED_KINDS.models.get(app.kind);
+        const model = this.extensions.find(app.kind)?.model;
         if (model === undefined) {
           throw new ExecutorError(400, "invalid", `No kind ${app.kind} to make an application of`);
         }

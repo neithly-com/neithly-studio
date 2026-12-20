@@ -1,0 +1,127 @@
+{
+  "title": "Extensions",
+  "tabs": {
+    "label": "Extensions",
+    "installed": "Installed",
+    "discover": "Discover"
+  },
+  "discover": {
+    "soon": "Soon",
+    "title": "The marketplace is on its way",
+    "text": "Official, community and certified extensions will be listed here. Until then, import one from a public GitHub repository."
+  },
+  "search": "Search extensions",
+  "filters": {
+    "label": "Filter extensions",
+    "appKinds": "Application types",
+    "official": "Official",
+    "community": "Community"
+  },
+  "import": "Import an extension",
+  "noMatch": "No extension matches these filters. <button>Clear the filters</button>",
+  "none": "No extension is installed yet.",
+  "loading": "Loading extensions…",
+  "failed": "The extensions could not be loaded.",
+  "stale": "The extensions could not be refreshed: this list may be out of date.",
+  "unread_one": "The applications of {{count}} project could not be read: they are not counted.",
+  "unread_other": "The applications of {{count}} projects could not be read: they are not counted.",
+  "sections": {
+    "project": "Used by {{name}}",
+    "projectNone": "No application of {{name}} uses an extension yet.",
+    "others": "Other extensions of the instance",
+    "projectNoMatch": "None of those {{name}} uses matches these filters."
+  },
+  "tier": {
+    "official": "Official",
+    "community": "Community"
+  },
+  "type": {
+    "app-kind": "Application type"
+  },
+  "family": {
+    "api": "API",
+    "web": "Web app"
+  },
+  "card": {
+    "builtIn": "Built in",
+    "applications_one": "{{count}} application",
+    "applications_other": "{{count}} applications",
+    "projects_one": "{{count}} project",
+    "projects_other": "{{count}} projects",
+    "unused": "Not used"
+  },
+  "panel": {
+    "width": "Width of the extension panel",
+    "brings": "What it brings",
+    "kind": "{{language}} application type ({{family}})",
+    "model": "“New application” can create one",
+    "noModel": "Recognises existing folders only",
+    "tools": "Tools",
+    "toolsHint": "Downloaded on the server the first time an application needs them.",
+    "noTools": "No tool to download.",
+    "source": "Source",
+    "shipped": "Comes with the tool.",
+    "repository": "Repository",
+    "folder": "Folder",
+    "ref": "Version",
+    "commit": "Commit",
+    "installedAt": "Installed",
+    "root": "(root)",
+    "uses": "Applications concerned",
+    "noUses": "No application uses it.",
+    "openProject": "Open {{name}}",
+    "update": "Update to {{version}}",
+    "updating": "Updating…",
+    "updateHint": "Existing applications keep their code: only new ones and the tools follow.",
+    "upToDate": "Up to date",
+    "checking": "Looking for a newer version…",
+    "checkFailed": "Could not look for a newer version: {{reason}}",
+    "updated": "Updated to {{version}}.",
+    "uninstall": "Uninstall {{name}}",
+    "uninstallShipped": "It comes with the tool: it cannot be uninstalled.",
+    "missing": "This extension is not installed anymore.",
+    "uninstallUsed_one": "Used by {{count}} application: remove it from its project before uninstalling.",
+    "uninstallUsed_other": "Used by {{count}} applications: remove them from their projects before uninstalling."
+  },
+  "uninstall": {
+    "title": "Uninstall {{name}}?",
+    "text": "Its folder is removed from the server. It can be imported again from {{repository}}.",
+    "confirm": "Uninstall",
+    "busy": "Uninstalling…",
+    "failed": "Uninstalling failed: {{reason}}"
+  },
+  "importDialog": {
+    "title": "Import an extension",
+    "hint": "From a folder of a public GitHub repository that holds an <code>extension.json</code>.",
+    "repository": "Repository",
+    "repositoryPlaceholder": "owner/name or its GitHub address",
+    "read": "Read",
+    "reading": "Reading the repository…",
+    "version": "Version",
+    "branch": "{{branch}} (default branch)",
+    "found_one": "{{count}} extension found",
+    "found_other": "{{count}} extensions found",
+    "noneFound": "This version holds no extension.json.",
+    "choose": "Extension to install",
+    "installedVersion": "Version {{version}} installed",
+    "install": "Install",
+    "installing": "Installing…",
+    "update": "Update",
+    "installed": "{{name}} {{version}} is installed.",
+    "invalidName": "This extension.json cannot be read",
+    "problems": {
+      "invalid_extension": "Its extension.json does not follow the format.",
+      "shipped": "The tool already has this application type.",
+      "id_taken": "An extension of this id comes from another repository."
+    },
+    "refusals": {
+      "repository_not_found": "This repository does not exist, or is not public.",
+      "ref_not_found": "This version does not exist in the repository.",
+      "github_unavailable": "GitHub could not be reached. Try again in a moment.",
+      "too_large": "This repository is too large to import (more than 50 MB).",
+      "links": "This extension holds symbolic links, which the tool refuses.",
+      "no_extension": "This folder holds no extension.json.",
+      "other": "The import failed: {{reason}}"
+    }
+  }
+}

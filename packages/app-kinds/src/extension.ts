@@ -52,6 +52,8 @@ const appKindExtension = z.object({
   id: z.string().regex(ID).max(40),
   name: z.string().min(1).max(60),
   version: z.string().min(1).max(40),
+  /** One sentence, shown on its card. */
+  description: z.string().max(200).optional(),
   type: z.literal("app-kind"),
   appKind: z
     .object({

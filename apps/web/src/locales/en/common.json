@@ -15,7 +15,8 @@
     "database": "Database",
     "applications": "Applications",
     "projects": "Projects",
-    "preferences": "Preferences"
+    "preferences": "Preferences",
+    "extensions": "Extensions"
   },
   "appName": "No-code tool",
   "upcoming": "Coming soon",

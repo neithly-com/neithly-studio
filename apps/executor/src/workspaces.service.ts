@@ -27,7 +27,7 @@ import { DevBackends, DevUnavailable } from "#src/dev-backends";
 import { DEV_MEMORY, DevProcess } from "#src/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev-store";
 import { type AppEnv, ENV } from "#src/env";
-import { INSTALLED_KINDS } from "#src/extensions";
+import { extensionStore } from "#src/extensions";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import { holdDeploy, type Job, JobBoard, newJob, type StepName, tail } from "#src/jobs";
 import { CLOSE, LanguageServerRefusal, SESSIONS_PER_PROJECT } from "#src/language-server";
@@ -272,6 +272,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private readonly devStore: DevStore;
   private readonly devBackends: DevBackends;
   private readonly toolchains: Toolchains;
+  private readonly extensions: ReturnType<typeof extensionStore>;
   /** The applications of Dev that run, by project then by application. */
   private readonly devApps = new Map<string, Map<string, DevProcess>>();
   private readonly logger = new Logger(WorkspacesService.name);
@@ -296,6 +297,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     this.devStore = new DevStore(this.root);
     this.devBackends = new DevBackends(env.DEV_DATABASE_URL, env.DEV_VALKEY_URL);
     this.toolchains = new Toolchains(resolve(env.TOOLCHAINS_DIR));
+    this.extensions = extensionStore(resolve(env.EXTENSIONS_DIR));
   }
 
   /**
@@ -303,7 +305,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * their programs on the PATH and their variables, each tool installed on first need.
    */
   private async toolEnv(checkout: string, live?: Live) {
-    const tools = await toolsOf(checkout, INSTALLED_KINDS);
+    const tools = await toolsOf(checkout, this.extensions.read().kinds);
     return this.toolchains.environment(tools, baseEnv(checkout).PATH!, live);
   }
 
@@ -1492,7 +1494,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     for (const app of back.apps) {
       const at = join(folder, "apps", app.id);
       try {
-        await access(join(at, (await runOf(at)).built));
+        await access(join(at, (await runOf(at, this.extensions.read().kinds)).built));
         apps.push(app);
       } catch {
         // An application this deploy added: the version before has none.
@@ -1520,7 +1522,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     for (const candidate of config.apps) {
       const at = join(folder, "apps", candidate.id);
       try {
-        const run = await runOf(at);
+        const run = await runOf(at, this.extensions.read().kinds);
         if (!run.migrate) continue;
         await access(join(at, run.migrate.requires));
         app = candidate;
@@ -1602,7 +1604,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
       };
       const cwd = join(folder, "apps", app.id);
-      const { command, args } = spawnOf((await runOf(cwd)).start, linux);
+      const { command, args } = spawnOf(
+        (await runOf(cwd, this.extensions.read().kinds)).start,
+        linux,
+      );
       const running = new DevProcess({
         command,
         args,

@@ -8,6 +8,7 @@
         "EXECUTOR_SECRET",
         "WORKSPACES_DIR",
         "TOOLCHAINS_DIR",
+        "EXTENSIONS_DIR",
         "ISOLATE",
         "COMMAND_TIMEOUT_MS",
         "ALLOW_FILE_REMOTES",

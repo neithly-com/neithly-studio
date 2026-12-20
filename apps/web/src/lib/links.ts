@@ -36,6 +36,13 @@ export const homeLink = () => linkOptions({ to: "/" });
 
 export const settingsLink = () => linkOptions({ to: "/settings" });
 
+/**
+ * The extensions of the instance (ADR 0032): those the applications of `project` use first, when
+ * a project is open; `extension` open beside them.
+ */
+export const extensionsLink = (search: { project?: string; extension?: string } = {}) =>
+  linkOptions({ to: "/extensions", search });
+
 /** The help page on the versions of a workflow (ADR 0022). */
 export const versionsHelpLink = () => linkOptions({ to: "/help/versions" });
 

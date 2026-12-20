@@ -1,0 +1,320 @@
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { cp, lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { type Extension, extensionSchema } from "@repo/app-kinds/extension";
+import {
+  type ExtensionSource,
+  ExtensionStore,
+  type InstalledExtension,
+  SOURCE_FILE,
+} from "@repo/app-kinds/store";
+import { type Db, projectsTable, repositoriesTable } from "@repo/db";
+import type { ExtensionItem, InstallExtension } from "@repo/schemas";
+import { asc, eq } from "drizzle-orm";
+
+import { DB } from "#src/database";
+import { GitHub } from "#src/extensions/github";
+import { ApplicationsService } from "#src/projects/applications.service";
+
+/** The owner whose repositories hold the official extensions. */
+const OFFICIAL_OWNER = "neithly-com";
+
+/** Why an extension cannot be installed or removed, as the API says it (`problem`). */
+export class ExtensionRefused extends ConflictException {
+  constructor(
+    readonly problem: "shipped" | "id_taken" | "in_use" | "invalid_extension" | "links",
+    message: string,
+  ) {
+    super({ statusCode: 409, problem, message });
+  }
+}
+
+const toolsOf = (extension: InstalledExtension["extension"]) =>
+  (extension.appKind.toolchain ?? []).map(({ name, version }) => ({ name, version }));
+
+/** Each folder under `root` that holds an `extension.json`, at most two levels down. */
+async function manifestsUnder(root: string) {
+  const found: string[] = [];
+  const visit = async (folder: string, depth: number) => {
+    if (existsSync(join(folder, "extension.json"))) found.push(relative(root, folder));
+    if (depth === 2) return;
+    for (const entry of await readdir(folder, { withFileTypes: true })) {
+      if (entry.isDirectory() && !entry.name.startsWith(".")) {
+        await visit(join(folder, entry.name), depth + 1);
+      }
+    }
+  };
+  await visit(root, 0);
+  return found.map((folder) => folder.split("\\").join("/")).sort();
+}
+
+/** The first link under `folder`, if any: an extension's files are its own, never a path elsewhere. */
+async function linkUnder(folder: string): Promise<string | undefined> {
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    const path = join(folder, entry.name);
+    if ((await lstat(path)).isSymbolicLink()) return path;
+    if (entry.isDirectory()) {
+      const link = await linkUnder(path);
+      if (link) return link;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The extensions of the instance (ADR 0032): listed with the applications they bring the kind of,
+ * imported from a folder of a public GitHub repository at a commit, removed when no application
+ * needs them. An import writes a folder into `EXTENSIONS_DIR`, which the executor reads too.
+ */
+@Injectable()
+export class ExtensionsService {
+  private readonly logger = new Logger(ExtensionsService.name);
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(ExtensionStore) private readonly store: ExtensionStore,
+    @Inject(ApplicationsService) private readonly applications: ApplicationsService,
+    @Inject(GitHub) private readonly github: GitHub,
+  ) {}
+
+  /**
+   * The applications of every project, by the kind of their folder. A project whose applications
+   * cannot be read (no executor answering) counts in `unread`.
+   */
+  protected async uses() {
+    const projects = await this.db
+      .select({ id: projectsTable.id, slug: projectsTable.slug, name: projectsTable.name })
+      .from(projectsTable)
+      .innerJoin(repositoriesTable, eq(repositoriesTable.projectId, projectsTable.id))
+      .orderBy(asc(projectsTable.name));
+    const byKind = new Map<string, ExtensionItem["uses"]>();
+    let unread = 0;
+    for (const project of projects) {
+      let read;
+      try {
+        read = await this.applications.read(project.id);
+      } catch (error) {
+        this.logger.warn(`The applications of ${project.id} not read: ${(error as Error).message}`);
+        unread += 1;
+        continue;
+      }
+      if (read.problem !== null) {
+        unread += 1;
+        continue;
+      }
+      for (const application of read.applications) {
+        const kind = read.kinds[application.id];
+        if (kind === undefined) continue;
+        const uses = byKind.get(kind) ?? [];
+        uses.push({
+          projectId: project.id,
+          projectSlug: project.slug,
+          projectName: project.name,
+          applicationId: application.id,
+          applicationName: application.name,
+          folder: application.slug,
+        });
+        byKind.set(kind, uses);
+      }
+    }
+    return { byKind, unread };
+  }
+
+  private itemOf(installed: InstalledExtension, uses: ExtensionItem["uses"]): ExtensionItem {
+    const { extension, source } = installed;
+    const official =
+      source.kind === "shipped" || source.repository.split("/")[0] === OFFICIAL_OWNER;
+    return {
+      id: extension.id,
+      name: extension.name,
+      version: extension.version,
+      description: extension.description ?? null,
+      type: extension.type,
+      tier: official ? "official" : "community",
+      source,
+      family: extension.appKind.family,
+      language: extension.appKind.language,
+      model: installed.model !== undefined,
+      tools: toolsOf(extension),
+      uses,
+    };
+  }
+
+  async list() {
+    const { byKind, unread } = await this.uses();
+    return {
+      extensions: this.store
+        .read()
+        .extensions.map((each) => this.itemOf(each, byKind.get(each.extension.id) ?? [])),
+      unread,
+    };
+  }
+
+  /** In a folder of its own, removed after `work`. */
+  private async withArchive<T>(
+    repository: string,
+    commit: string,
+    work: (files: string) => Promise<T>,
+  ) {
+    const temporary = join(tmpdir(), `extension-${randomUUID()}`);
+    try {
+      return await work(await this.github.download(repository, commit, temporary));
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  }
+
+  /** Why the extension of `manifest` cannot be installed from `repository`, if it cannot. */
+  private refusalOf(
+    manifest: unknown,
+    repository: string,
+  ):
+    | { ok: false; problem: "invalid_extension" | "shipped" | "id_taken"; message: string }
+    | { ok: true; extension: Extension; installed: InstalledExtension | undefined } {
+    const parsed = extensionSchema.safeParse(manifest);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        problem: "invalid_extension",
+        message: parsed.error.issues
+          .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+          .join("; "),
+      };
+    }
+    const { id } = parsed.data;
+    if (["nestjs", "vite"].includes(id)) {
+      return { ok: false, problem: "shipped", message: `${id} is a kind of the tool's own` };
+    }
+    const known = this.store.find(id);
+    if (known?.source.kind === "shipped") {
+      return { ok: false, problem: "shipped", message: `${id} comes with the tool` };
+    }
+    if (known && known.source.repository !== repository) {
+      return {
+        ok: false,
+        problem: "id_taken",
+        message: `${id} is installed already, from ${known.source.repository}`,
+      };
+    }
+    return { ok: true, extension: parsed.data, installed: known };
+  }
+
+  /** What `repository` offers at `ref` (its latest tag, else its default branch). */
+  async sources(repository: string, ref?: string) {
+    const { defaultBranch, tags } = await this.github.describe(repository);
+    const at = ref ?? tags[0] ?? defaultBranch;
+    const commit = await this.github.commitOf(repository, at);
+    const extensions = await this.withArchive(repository, commit, async (files) => {
+      const folders = await manifestsUnder(files);
+      return Promise.all(
+        folders.map(async (folder) => {
+          let manifest: unknown;
+          try {
+            manifest = JSON.parse(await readFile(join(files, folder, "extension.json"), "utf8"));
+          } catch (error) {
+            manifest = undefined;
+            this.logger.debug(`${repository}/${folder}: ${(error as Error).message}`);
+          }
+          const read = extensionSchema.safeParse(manifest);
+          const refusal = this.refusalOf(manifest, repository);
+          return {
+            folder,
+            id: read.success ? read.data.id : null,
+            name: read.success ? read.data.name : null,
+            version: read.success ? read.data.version : null,
+            description: read.success ? (read.data.description ?? null) : null,
+            tools: read.success ? toolsOf(read.data) : [],
+            problem: refusal.ok ? null : refusal.problem,
+            installed: refusal.ok ? (refusal.installed?.extension.version ?? null) : null,
+          };
+        }),
+      );
+    });
+    return { repository, defaultBranch, tags, ref: at, commit, extensions };
+  }
+
+  /**
+   * Installs the extension of `folder` in `repository` at `ref`, or puts it in place of the one
+   * installed from the same repository (an update). The folder is copied whole beside its place,
+   * then moved there: the servers never read half an extension.
+   */
+  async install({ repository, folder, ref }: InstallExtension) {
+    const commit = await this.github.commitOf(repository, ref);
+    const dir = resolve(this.store.dirs.installed);
+    await mkdir(dir, { recursive: true });
+    const id = await this.withArchive(repository, commit, async (files) => {
+      const from = resolve(files, folder);
+      if (relative(files, from).startsWith("..") || !existsSync(join(from, "extension.json"))) {
+        throw new NotFoundException({
+          statusCode: 404,
+          problem: "no_extension",
+          message: `No extension.json in ${folder || "the root"} of ${repository} at ${ref}`,
+        });
+      }
+      let manifest: unknown;
+      try {
+        manifest = JSON.parse(await readFile(join(from, "extension.json"), "utf8"));
+      } catch (error) {
+        throw new ExtensionRefused("invalid_extension", (error as Error).message);
+      }
+      const refusal = this.refusalOf(manifest, repository);
+      if (!refusal.ok) throw new ExtensionRefused(refusal.problem, refusal.message);
+      const link = await linkUnder(from);
+      if (link) {
+        throw new ExtensionRefused("links", `The extension holds a link: ${relative(from, link)}`);
+      }
+      const { id } = refusal.extension;
+      const source: ExtensionSource = {
+        kind: "github",
+        repository,
+        folder,
+        ref,
+        commit,
+        installedAt: new Date().toISOString(),
+      };
+      const ready = join(dir, `.${randomUUID()}`);
+      await cp(from, ready, { recursive: true });
+      await writeFile(join(ready, SOURCE_FILE), `${JSON.stringify(source, null, 2)}\n`);
+      const place = join(dir, id);
+      const old = join(dir, `.${randomUUID()}`);
+      if (existsSync(place)) await rename(place, old);
+      await rename(ready, place);
+      await rm(old, { recursive: true, force: true });
+      this.store.forget();
+      return id;
+    });
+    const installed = this.store.find(id);
+    if (!installed) throw new Error(`The extension ${id} was copied but is not read`);
+    return this.itemOf(installed, (await this.uses()).byKind.get(id) ?? []);
+  }
+
+  /** Removes an imported extension that no application needs. */
+  async remove(id: string) {
+    const installed = this.store.find(id);
+    if (!installed) {
+      throw new NotFoundException({
+        statusCode: 404,
+        problem: "not_found",
+        message: `No extension ${id}`,
+      });
+    }
+    if (installed.source.kind === "shipped") {
+      throw new ExtensionRefused("shipped", `${id} comes with the tool`);
+    }
+    const uses = (await this.uses()).byKind.get(id) ?? [];
+    if (uses.length > 0) {
+      throw new ExtensionRefused(
+        "in_use",
+        `${uses.length} application(s) are of the kind ${id}: ${uses.map((use) => `${use.projectName}/${use.folder}`).join(", ")}`,
+      );
+    }
+    // Moved aside first: the servers stop reading it at once, even if removing its files fails.
+    const aside = join(this.store.dirs.installed, `.${randomUUID()}`);
+    await rename(installed.folder, aside);
+    this.store.forget();
+    await rm(aside, { recursive: true, force: true });
+  }
+}

@@ -150,6 +150,7 @@ describe("services", () => {
       VALKEY_URL: `redis://nocode:${secrets.valkeyPassword}@127.0.0.1:6379/0`,
       ENVIRONMENT_KEYS_SECRET: secrets.environmentKeysSecret,
       EXECUTOR_URL: "http://127.0.0.1:3200",
+      EXTENSIONS_DIR: "/data/extensions",
       EXECUTOR_SECRET: secrets.executorSecret,
     });
   });
@@ -163,6 +164,7 @@ describe("services", () => {
       PORT: "3200",
       WORKSPACES_DIR: "/data/workspaces",
       TOOLCHAINS_DIR: "/data/toolchains",
+      EXTENSIONS_DIR: "/data/extensions",
       EXECUTOR_SECRET: secrets.executorSecret,
       DEV_DATABASE_URL: `postgres://nocode_executor:${secrets.executorDatabasePassword}@127.0.0.1:5432/postgres`,
       DEV_VALKEY_URL: `redis://executor:${secrets.executorValkeyPassword}@127.0.0.1:6379`,

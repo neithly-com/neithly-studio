@@ -1,0 +1,247 @@
+// The extensions of the instance (ADR 0032): the page at the bottom of the sidebar, in cards, and the
+// same seen from a project, its own first; the panel of one, with the applications that use it, its
+// update and its removal, refused while it is used; the import from a public GitHub repository.
+import "./styles.css";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+
+import {
+  getListExtensionsMockHandler,
+  getListProjectsMockHandler,
+} from "#src/api/generated/api.msw";
+import type { ExtensionItem, Extensions, ExtensionSources } from "#src/api/generated/api.schemas";
+import { MAIN_API, PROJECT, project } from "#src/test-fixtures";
+import { mockApi, renderApp } from "#src/testing";
+
+const fastapi: ExtensionItem = {
+  id: "fastapi",
+  name: "FastAPI",
+  version: "1.1.0",
+  description: "A Python API, with SQLAlchemy over the tables of the project.",
+  type: "app-kind",
+  tier: "official",
+  source: { kind: "shipped" },
+  family: "api",
+  language: "python",
+  model: true,
+  tools: [
+    { name: "python", version: "3.13.18" },
+    { name: "uv", version: "0.14.0" },
+  ],
+  uses: [
+    {
+      projectId: PROJECT,
+      projectSlug: "boutique",
+      projectName: "Boutique",
+      applicationId: MAIN_API,
+      applicationName: "API principale",
+      folder: "api",
+    },
+  ],
+};
+
+const django: ExtensionItem = {
+  id: "django",
+  name: "Django",
+  version: "1.0.0",
+  description: "A Python API with Django.",
+  type: "app-kind",
+  tier: "community",
+  source: {
+    kind: "github",
+    repository: "someone/extensions",
+    folder: "django",
+    ref: "v1.0.0",
+    commit: "a".repeat(40),
+    installedAt: "2026-12-20T01:00:00.000Z",
+  },
+  family: "api",
+  language: "python",
+  model: true,
+  tools: [],
+  uses: [],
+};
+
+const listed: Extensions = { extensions: [fastapi, django], unread: 0 };
+
+const sources = (version: string, ref = `v${version}`): ExtensionSources => ({
+  repository: "someone/extensions",
+  defaultBranch: "main",
+  tags: [ref, "v1.0.0"].filter((tag, index, all) => all.indexOf(tag) === index),
+  ref,
+  commit: "b".repeat(40),
+  extensions: [
+    {
+      folder: "django",
+      id: "django",
+      name: "Django",
+      version,
+      description: "A Python API with Django.",
+      tools: [],
+      problem: null,
+      installed: "1.0.0",
+    },
+    {
+      folder: "fastapi",
+      id: "fastapi",
+      name: "FastAPI",
+      version: "2.0.0",
+      description: null,
+      tools: [],
+      problem: "shipped",
+      installed: null,
+    },
+  ],
+});
+
+const worker = mockApi(
+  getListProjectsMockHandler({ projects: [project] }),
+  getListExtensionsMockHandler(listed),
+  http.get("*/extensions/sources", () => HttpResponse.json(sources("1.0.0"))),
+);
+
+describe("the extensions page", () => {
+  it("is at the bottom of the sidebar, and shows each extension in a card", async () => {
+    const screen = await renderApp("/");
+    await screen.getByRole("link", { name: "Extensions", exact: true }).click();
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Extensions", level: 1 }))
+      .toBeVisible();
+    // No project open: all of them at once, in no section.
+    await expect
+      .element(screen.getByRole("region", { name: "Utilisées par Boutique" }))
+      .not.toBeInTheDocument();
+    const card = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(card.getByText("Officielle", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("1 application", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("1.1.0", { exact: true })).toBeVisible();
+    const other = screen.getByRole("listitem").filter({ hasText: "Django" });
+    await expect.element(other.getByText("someone/extensions")).toBeVisible();
+  });
+
+  it("filters the cards by who stands behind them", async () => {
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("button", { name: "Communautaires" }).click();
+
+    await expect.element(screen.getByRole("link", { name: "Django" })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
+  });
+
+  it("puts the extensions of the project open first, from the same link", async () => {
+    const screen = await renderApp("/projects/boutique");
+    await screen.getByRole("link", { name: "Extensions", exact: true }).click();
+
+    const own = screen.getByRole("region", { name: "Utilisées par Boutique" });
+    await expect.element(own.getByRole("link", { name: "FastAPI" })).toBeVisible();
+    const others = screen.getByRole("region", { name: "Autres extensions de l'instance" });
+    await expect.element(others.getByRole("link", { name: "Django" })).toBeVisible();
+    expect(screen.router.state.location.search).toMatchObject({ project: "boutique" });
+  });
+});
+
+describe("the panel of an extension", () => {
+  it("lists the applications that use it, and refuses to uninstall it then", async () => {
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("link", { name: "FastAPI" }).click();
+
+    const panel = screen.getByRole("region", { name: "FastAPI" });
+    await expect.element(panel.getByRole("link", { name: "Ouvrir Boutique" })).toBeVisible();
+    await expect.element(panel.getByText("API principale", { exact: true })).toBeVisible();
+    await expect.element(panel.getByText("apps/api", { exact: true })).toBeVisible();
+    await expect.element(panel.getByText("3.13.18", { exact: true })).toBeVisible();
+    await expect
+      .element(panel.getByRole("button", { name: "Désinstaller FastAPI" }))
+      .toBeDisabled();
+  });
+
+  it("offers the newer version of its repository, and installs it", async () => {
+    const installed: unknown[] = [];
+    worker.use(
+      http.get("*/extensions/sources", () => HttpResponse.json(sources("1.2.0"))),
+      http.post("*/extensions", async ({ request }) => {
+        installed.push(await request.json());
+        return HttpResponse.json({ ...django, version: "1.2.0" });
+      }),
+    );
+    const screen = await renderApp("/extensions?extension=django");
+
+    const panel = screen.getByRole("region", { name: "Django" });
+    await panel.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
+    await expect.element(panel.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
+    expect(installed).toEqual([
+      { repository: "someone/extensions", folder: "django", ref: "v1.2.0" },
+    ]);
+  });
+
+  it("uninstalls an extension no application uses, once confirmed", async () => {
+    const removed: string[] = [];
+    worker.use(
+      http.delete("*/extensions/:id", ({ params }) => {
+        removed.push(String(params.id));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const screen = await renderApp("/extensions?extension=django");
+
+    await screen.getByRole("button", { name: "Désinstaller Django" }).click();
+    await screen.getByRole("alertdialog").getByRole("button", { name: "Désinstaller" }).click();
+    await expect.element(screen.getByRole("region", { name: "Django" })).not.toBeInTheDocument();
+    expect(removed).toEqual(["django"]);
+  });
+});
+
+describe("the import of an extension", () => {
+  it("reads a repository, says what cannot be installed, and installs the one chosen", async () => {
+    const asked: string[] = [];
+    const installed: unknown[] = [];
+    worker.use(
+      http.get("*/extensions/sources", ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("repository") ?? "");
+        return HttpResponse.json(sources("1.0.0"));
+      }),
+      http.post("*/extensions", async ({ request }) => {
+        installed.push(await request.json());
+        return HttpResponse.json(django);
+      }),
+    );
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("button", { name: "Importer une extension" }).click();
+
+    const dialog = screen.getByRole("dialog");
+    await dialog
+      .getByRole("textbox", { name: "Dépôt" })
+      .fill("https://github.com/someone/extensions");
+    await dialog.getByRole("button", { name: "Lire" }).click();
+    await expect.element(dialog.getByText("L'outil a déjà ce type d'application.")).toBeVisible();
+    await expect.element(dialog.getByRole("radio", { name: /FastAPI/ })).toBeDisabled();
+    await expect.element(dialog.getByRole("radio", { name: /Django/ })).toBeChecked();
+    expect(asked).toEqual(["someone/extensions"]);
+
+    await dialog.getByRole("button", { name: "Mettre à jour" }).click();
+    await expect.element(screen.getByRole("region", { name: "Django" })).toBeVisible();
+    expect(installed).toEqual([
+      { repository: "someone/extensions", folder: "django", ref: "v1.0.0" },
+    ]);
+  });
+
+  it("says why a repository cannot be read", async () => {
+    worker.use(
+      http.get("*/extensions/sources", () =>
+        HttpResponse.json(
+          { statusCode: 404, problem: "repository_not_found", message: "Not found" },
+          { status: 404 },
+        ),
+      ),
+    );
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("button", { name: "Importer une extension" }).click();
+
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Dépôt" }).fill("someone/nothing");
+    await dialog.getByRole("button", { name: "Lire" }).click();
+    await expect
+      .element(dialog.getByText("Ce dépôt n'existe pas, ou n'est pas public."))
+      .toBeVisible();
+  });
+});

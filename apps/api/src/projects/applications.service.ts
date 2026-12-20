@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { ExtensionStore } from "@repo/app-kinds/store";
 import { applicationsTable, type Db, projectsTable, repositoriesTable } from "@repo/db";
 import {
   type Application,
@@ -14,7 +15,6 @@ import { and, asc, eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import { DB } from "#src/database";
-import { INSTALLED_KINDS } from "#src/extensions/extensions";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { type FolderRead, readFolder } from "#src/projects/application-folders";
 import { DevService } from "#src/projects/dev.service";
@@ -99,6 +99,7 @@ export class ApplicationsService {
     @Inject(DevService) private readonly dev: DevService,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(ExtensionStore) private readonly extensions: ExtensionStore,
   ) {}
 
   private async rows(db: Db | Tx, projectId: string) {
@@ -134,7 +135,7 @@ export class ApplicationsService {
         } catch (error) {
           if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
         }
-        return readFolder(entry.name, manifest, INSTALLED_KINDS.kinds);
+        return readFolder(entry.name, manifest, this.extensions.read().kinds);
       }),
     );
     return folders.filter((folder) => folder !== undefined);

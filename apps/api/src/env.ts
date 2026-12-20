@@ -6,6 +6,8 @@ import { queueEnv } from "@repo/queue";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { defaultExtensionsDir } from "#src/extensions/extensions";
+
 /**
  * A name as the Host header carries it, from an entry of ALLOWED_HOSTS: lowercase, without a
  * scheme, a path, a port or a final dot. A leading dot stays: it takes the subdomains too.
@@ -58,6 +60,9 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // The executor, which holds the repositories of the projects (ADR 0020), and the secret it
       // asks for. Without the secret, the repository routes answer 503.
       EXECUTOR_URL: z.url().default("http://127.0.0.1:3200"),
+      // The extensions imported into the instance (ADR 0032), one folder each, which the executor
+      // reads too: /data/extensions in the image.
+      EXTENSIONS_DIR: z.string().default(defaultExtensionsDir()),
       EXECUTOR_SECRET:
         runtimeEnv.NODE_ENV === "production" ? executorSecret : executorSecret.optional(),
     },

@@ -29,6 +29,7 @@ export const PATHS = {
   caddy: "/data/caddy",
   workspaces: "/data/workspaces",
   toolchains: "/data/toolchains",
+  extensions: "/data/extensions",
   api: "/app/api",
   executor: "/app/executor",
   caddyfile: "/etc/caddy/Caddyfile",
@@ -220,6 +221,7 @@ export function services({ secrets, env, users }: Context): Service[] {
         PORT: String(PORTS.executor),
         WORKSPACES_DIR: PATHS.workspaces,
         TOOLCHAINS_DIR: PATHS.toolchains,
+        EXTENSIONS_DIR: PATHS.extensions,
         EXECUTOR_SECRET: secrets.executorSecret,
         // The executor's own role and user, which make those of each project's Dev.
         DEV_DATABASE_URL: `postgres://${EXECUTOR.role}:${secrets.executorDatabasePassword}@127.0.0.1:${PORTS.postgres}/postgres`,
@@ -243,6 +245,8 @@ export function services({ secrets, env, users }: Context): Service[] {
         ENVIRONMENT_KEYS_SECRET: secrets.environmentKeysSecret,
         EXECUTOR_URL: `http://127.0.0.1:${PORTS.executor}`,
         EXECUTOR_SECRET: secrets.executorSecret,
+        // It imports the extensions, which the executor reads.
+        EXTENSIONS_DIR: PATHS.extensions,
         // Caddy passes the Host of the page on: the API answers under the name of the site, and
         // under those ALLOWED_HOSTS adds (a VPN name, when the site is plain http on port 80).
         ALLOWED_HOSTS: [site, env.ALLOWED_HOSTS].filter(Boolean).join(","),

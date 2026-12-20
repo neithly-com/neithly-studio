@@ -1,6 +1,7 @@
 import { randomBytes, randomUUIDv7 } from "node:crypto";
 
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { ExtensionStore } from "@repo/app-kinds/store";
 import {
   applicationsTable,
   type Db,
@@ -14,7 +15,6 @@ import { and, asc, eq, isNull, TransactionRollbackError } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
-import { INSTALLED_KINDS } from "#src/extensions/extensions";
 import { readFolder } from "#src/projects/application-folders";
 import { bestEffort, inBackground } from "#src/projects/background";
 import { type EnvironmentKey, environmentKey, sealedKey } from "#src/projects/environment-key";
@@ -61,6 +61,7 @@ export class DevService {
     @Inject(KeyVault) private readonly vault: KeyVault,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
+    @Inject(ExtensionStore) private readonly extensions: ExtensionStore,
     @Inject(ENV) env: ApiEnv,
   ) {
     this.host = new URL(env.EXECUTOR_URL).hostname;
@@ -133,7 +134,7 @@ export class DevService {
         apis.map(async ({ slug }) => {
           try {
             const file = await this.executor.file(projectId, read, `apps/${slug}/package.json`);
-            const folder = readFolder(slug, file.content ?? "", INSTALLED_KINDS.kinds);
+            const folder = readFolder(slug, file.content ?? "", this.extensions.read().kinds);
             return "type" in folder && servesAdmin(folder);
           } catch (error) {
             if (error instanceof ExecutorError && error.problem === "not_found") return false;
