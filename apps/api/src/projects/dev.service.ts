@@ -14,6 +14,7 @@ import { and, asc, eq, isNull, TransactionRollbackError } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
+import { INSTALLED_KINDS } from "#src/extensions/extensions";
 import { readFolder } from "#src/projects/application-folders";
 import { bestEffort, inBackground } from "#src/projects/background";
 import { type EnvironmentKey, environmentKey, sealedKey } from "#src/projects/environment-key";
@@ -132,7 +133,7 @@ export class DevService {
         apis.map(async ({ slug }) => {
           try {
             const file = await this.executor.file(projectId, read, `apps/${slug}/package.json`);
-            const folder = readFolder(slug, file.content ?? "");
+            const folder = readFolder(slug, file.content ?? "", INSTALLED_KINDS.kinds);
             return "type" in folder && servesAdmin(folder);
           } catch (error) {
             if (error instanceof ExecutorError && error.problem === "not_found") return false;

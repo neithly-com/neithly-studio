@@ -165,6 +165,27 @@ models, the shared libraries, the engine, the reading of the code by the editor 
 - **No row in `wf.instances`** for a guest: it runs no workflow (decided with the owner: a guest
   starts one by calling an API of the tool over HTTP).
 
+## Guests come from extensions (20 December 2026)
+
+The tool should not hold every language: a guest is an **extension**, the one format for whatever
+the tool may be extended with later, imported for the whole instance (later from a public GitHub
+repository and its folder; a marketplace may come long after).
+
+- **An extension is a folder** with an `extension.json`: its `id`, `name`, `version` and `type`.
+  The first type is `app-kind`: its family, its language, its capabilities and how it runs
+  (`run`), as a built-in kind says them. Its `model/` folder, if any, is what "New application"
+  writes. `@repo/app-kinds/extension` validates it (`extensionSchema`) and adds its kind to the
+  built-in ones (`withExtensions`); an extension that does not parse, or takes a known id, is
+  left out and logged, and the tool starts without it.
+- **Built in: NestJS and Vite**, the tool's own. FastAPI is the first extension, shipped in
+  `packages/app-kinds/extensions/fastapi` until the extensions are imported; the API and the
+  executor copy the folder beside their bundle.
+- **`GET /app-kinds`** says the kinds the instance knows, built in or not, and which "New
+  application" can make: the console names an application and offers its models from it, never
+  from a list of its own. `kind` of `createApplicationSchema` is any id the API knows.
+- **An application whose extension is gone** is of no kind: read as an API of the tool when it
+  runs, and named by its family alone.
+
 ## Consequences
 
 - A new kind is an entry in `APP_KINDS` and its tests, then the steps above for what it brings.

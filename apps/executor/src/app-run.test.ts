@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { APP_KINDS } from "@repo/app-kinds";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { runOf, spawnOf } from "#src/app-run";
@@ -37,6 +38,11 @@ describe("runOf", () => {
       built: ".venv/pyvenv.cfg",
       start: ["uv", "run", "--no-sync", "python", "-m", "app"],
     });
+  });
+
+  it("runs as before a guest whose extension is not installed", async () => {
+    await writeFile(join(folder, "package.json"), JSON.stringify({ nocode: { kind: "fastapi" } }));
+    expect(await runOf(folder, APP_KINDS)).toEqual(NEST);
   });
 
   it("runs as before a folder whose kind it cannot tell: no manifest, or one that does not read", async () => {

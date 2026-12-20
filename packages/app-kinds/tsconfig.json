@@ -1,4 +1,6 @@
 {
   "extends": "@repo/tsconfig/library.json",
+  // The tests read the extensions the tool ships with, as JSON.
+  "compilerOptions": { "resolveJsonModule": true },
   "include": ["src"]
 }

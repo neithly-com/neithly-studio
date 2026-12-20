@@ -1,8 +1,9 @@
 /**
  * The kinds of application the platform knows (ADR 0032): how it recognises one in `apps/<id>`,
  * what family it belongs to, and what it can do. The rest of the platform asks a kind or a family
- * what it can do, never which framework it is, so that a new kind (FastAPI, later those an addon
- * brings) is one more entry here rather than a change in every package.
+ * what it can do, never which framework it is. TypeScript's kinds are built in; those of other
+ * languages (FastAPI) come from extensions (`./extension`), which the servers read at startup and
+ * pass to the functions here.
  */
 
 /**
@@ -34,7 +35,7 @@ export type AppKind = {
    * packages of the project, and the editor reads their code. A kind of another language is a
    * guest: it brings its own libraries in its folder, and the platform builds, runs and watches it.
    */
-  language: "typescript" | "python";
+  language: string;
   capabilities: readonly Capability[];
   /**
    * How its folder is recognised without saying it: by the dependencies of its manifest, all of
@@ -81,25 +82,8 @@ const vite: AppKind = {
   detect: { manifest: "package.json", dependencies: ["vite"] },
 };
 
-/**
- * An API in Python, a guest: its `package.json` names it, and only gives Turborepo the scripts
- * that call uv; its dependencies are in its `pyproject.toml`. Its admin API serves the features it
- * lists, its workflows stay in the APIs of the tool.
- */
-const fastapi: AppKind = {
-  id: "fastapi",
-  label: "FastAPI",
-  family: "api",
-  language: "python",
-  capabilities: ["admin"],
-  run: {
-    built: ".venv/pyvenv.cfg",
-    start: ["uv", "run", "--no-sync", "python", "-m", "app"],
-  },
-};
-
-/** Every kind, in the order they are tried on a folder. */
-export const APP_KINDS: readonly AppKind[] = [nestjs, vite, fastapi];
+/** The built-in kinds, those of TypeScript, in the order they are tried on a folder. */
+export const APP_KINDS: readonly AppKind[] = [nestjs, vite];
 
 /** The dependencies a `package.json`, parsed, lists: those of development too. */
 export function dependenciesOf(manifest: Record<string, unknown>): Set<string> {
@@ -115,8 +99,9 @@ export function dependenciesOf(manifest: Record<string, unknown>): Set<string> {
 export function detectKind(
   manifest: NonNullable<AppKind["detect"]>["manifest"],
   dependencies: ReadonlySet<string>,
+  kinds: readonly AppKind[] = APP_KINDS,
 ): AppKind | undefined {
-  return APP_KINDS.find(
+  return kinds.find(
     (kind) =>
       kind.detect !== undefined &&
       kind.detect.manifest === manifest &&
@@ -126,23 +111,26 @@ export function detectKind(
 
 /**
  * The kind of a folder by its `package.json`, parsed: the one its `nocode.kind` names, which the
- * tool writes in the folders it makes, else the one its dependencies tell. A name no kind has
- * tells nothing: an addon gone, say.
+ * tool writes in the folders it makes, else the one its dependencies tell, among `kinds`: the
+ * built-in ones and those of the extensions installed. A name no kind has tells nothing: an
+ * extension removed, say.
  */
-export function kindOfManifest(manifest: Record<string, unknown>): AppKind | undefined {
+export function kindOfManifest(
+  manifest: Record<string, unknown>,
+  kinds: readonly AppKind[] = APP_KINDS,
+): AppKind | undefined {
   const declared = manifest["nocode"];
   if (typeof declared === "object" && declared !== null && !Array.isArray(declared)) {
-    const named = APP_KINDS.find(
-      (kind) => kind.id === (declared as Record<string, unknown>)["kind"],
-    );
+    const named = kinds.find((kind) => kind.id === (declared as Record<string, unknown>)["kind"]);
     if (named) return named;
   }
-  return detectKind("package.json", dependenciesOf(manifest));
+  return detectKind("package.json", dependenciesOf(manifest), kinds);
 }
 
 /**
  * Whether the applications of a family can do this. As long as the platform keeps only the
- * family, it is so when every kind of that family can.
+ * family, it is so when every kind of that family can: the built-in ones, which an extension of
+ * the same family must match (`./extension` holds it to it).
  */
 export function familyCan(family: ApplicationFamily, capability: Capability): boolean {
   const kinds = APP_KINDS.filter((kind) => kind.family === family);
