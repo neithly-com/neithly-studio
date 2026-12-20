@@ -2,8 +2,9 @@ import { servesAdmin } from "@repo/schemas";
 import { Link } from "@tanstack/react-router";
 import { Activity, AppWindow, ChartColumn, CircleX, ScrollText, Server } from "lucide-react";
 import { useId, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
+import { useGetRepository } from "#src/api/generated/api";
 import type { AdminRunStats, Environment, Project } from "#src/api/generated/api.schemas";
 import { Logs } from "#src/components/app-logs";
 import {
@@ -103,6 +104,20 @@ function Applications({
   health: ReturnType<typeof useEnvironmentHealth>;
 }) {
   const { t } = useTranslation(["monitoring", "common"]);
+  const repository = useGetRepository(project.id, { query: { retry: false, staleTime: 60_000 } });
+  // Staging and Production follow their branch by hand (GIT-3): say when it has moved on. Dev
+  // deploys itself, and Local is the browser's own checkout, which may be ahead of the remote.
+  const head =
+    environment.deployedByTool || environment.readByBrowser || environment.branch === null
+      ? undefined
+      : repository.data?.workspace?.branches.find((branch) => branch.name === environment.branch)
+          ?.head;
+  const behind =
+    head !== undefined &&
+    (health.data?.applications.some(
+      (application) => application.commit !== undefined && application.commit !== head,
+    ) ??
+      false);
   return (
     <Panel title={t("common:nav.applications")} icon={Server}>
       {project.applications.length === 0 ? (
@@ -115,6 +130,16 @@ function Applications({
           <p className="px-4 pt-3 text-xs text-muted-foreground">
             {t("applications.checked")} <Time value={health.data.checkedAt} />.
           </p>
+          {behind && head !== undefined && (
+            <p className="px-4 pt-3 text-sm text-muted-foreground">
+              <Trans
+                t={t}
+                i18nKey="applications.behind"
+                values={{ branch: environment.branch, commit: head.slice(0, 7) }}
+                components={{ code: <code className="font-mono" /> }}
+              />
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b">
