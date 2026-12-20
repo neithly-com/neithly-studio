@@ -3,6 +3,7 @@
     "checkout": "Fetching the code",
     "install": "Installation (pnpm install)",
     "checks": "Checks (types, lint)",
+    "tests": "Tests",
     "build": "Build",
     "database": "Database and Valkey",
     "migrate": "Database migrations",

@@ -94,6 +94,22 @@ de la barre latérale. Créez alors [votre premier projet](first-project.md).
 Tant que ce compte n'existe pas, quiconque atteint l'adresse de l'outil peut le créer : créez-le dès
 que l'outil tourne, et après la mise à jour d'un outil qui n'avait pas encore de comptes.
 
+## 5. Inviter des personnes
+
+Un admin ouvre **Personnes** dans la barre latérale. Chaque personne a un rôle, qu'un admin change
+là :
+
+- **Admin** fait tout, et gère les personnes. Il en reste toujours un au moins.
+- **Développeur** construit : modifie le code, déploie, agit sur les runs.
+- **Lecteur** lit tout et ne change rien.
+
+Pour inviter quelqu'un, choisissez un rôle et **Faire un lien**, puis donnez le lien à la personne
+comme vous voulez : aucun e-mail n'est envoyé. Le lien n'est montré qu'une fois, ne sert qu'une fois
+et prend fin après 7 jours. La personne l'ouvre, donne un nom, une adresse e-mail et un mot de passe,
+et se retrouve connectée. **Liens en attente** liste les liens qui attendent, et chacun peut être
+révoqué. **Retirer** déconnecte une personne tout de suite et ferme son compte ; ce qu'elle a fait
+dans les projets reste.
+
 ## Ce qui tourne dans le conteneur
 
 | Processus           | Utilisateur | Rôle                                                              |

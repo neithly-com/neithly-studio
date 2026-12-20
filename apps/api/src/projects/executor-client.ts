@@ -550,6 +550,11 @@ export class ExecutorClient {
     });
   }
 
+  /** Starts the tests of a branch in the background, as they are committed. */
+  startTests(projectId: string, branch: string) {
+    return this.call<Job>("POST", projectId, "jobs", { body: { kind: "tests", branch } });
+  }
+
   /**
    * Writes the migrations of a project with its own drizzle-kit, and commits them on the branch,
    * in the background: the first one after the starter monorepo, then after a commit that changes

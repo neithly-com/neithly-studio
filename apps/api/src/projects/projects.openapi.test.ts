@@ -147,6 +147,7 @@ describe("the document of the routes of the projects", () => {
       readBlockingMigrations: drafts("200"),
       startLockfile: drafts("202", "409"),
       startChecks: drafts("202"),
+      startTests: drafts("202"),
       listJobs: drafts("200"),
       readJob: drafts("200"),
     });

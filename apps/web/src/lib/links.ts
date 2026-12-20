@@ -36,6 +36,9 @@ export const homeLink = () => linkOptions({ to: "/" });
 
 export const settingsLink = () => linkOptions({ to: "/settings" });
 
+/** The people of the tool and their invitations (ADR 0039), for the admins. */
+export const peopleLink = () => linkOptions({ to: "/people" });
+
 /**
  * The extensions of the instance (ADR 0032): those the applications of `project` use first, when
  * a project is open; `extension` open beside them.

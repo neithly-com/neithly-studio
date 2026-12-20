@@ -68,6 +68,11 @@ const triggerSchema = z.discriminatedUnion("type", [
     path: z
       .string()
       .regex(/^\/((?:[\w.~-]+|:[a-z][a-z0-9_]*)(?:\/|$))*$/, "Expected a path such as /orders/:id"),
+    /**
+     * Who may call the route (ADR 0041): `key` wants the key of the app in `x-api-key`, `public`
+     * answers anyone. Left out, `public`: documents written before the access existed keep working.
+     */
+    access: z.enum(["key", "public"]).optional(),
   }),
   z.strictObject({ type: z.literal("event"), event: eventName }),
 ]);

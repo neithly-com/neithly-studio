@@ -327,6 +327,64 @@ describe("generate", () => {
     expect(controller).toContain("this.workflows.run(CreateOrderWorkflow, body)");
   });
 
+  it("guards with the key of the API only the routes that are not public (ADR 0041)", () => {
+    const documents = boutique();
+    const createOrder = byId(documents.workflows, "create-order");
+    if (createOrder.trigger.type !== "http") {
+      throw new Error("create-order is a route");
+    }
+    const before = contentOf(generate(documents).files, `${ORDERS}/orders.controller.ts`);
+    createOrder.trigger.access = "key";
+    const controller = contentOf(generate(documents).files, `${ORDERS}/orders.controller.ts`);
+
+    // Left out, a route is public: no guard, no key in its OpenAPI.
+    expect(before).not.toContain("ForKey");
+    expect(controller).toContain(`import { ForKey } from "#src/apps/api-key.guard"`);
+    expect(controller).toContain("@ForKey()");
+    expect(controller).toContain("ApiUnauthorizedResponse");
+    // One route is guarded, the others are not.
+    expect(controller.match(/@ForKey\(\)/g)).toHaveLength(1);
+  });
+
+  it("writes a test beside each current workflow, that breaks only what the definition tells", () => {
+    const documents = boutique();
+    const { files } = generate(documents);
+    const tests = files
+      .map((file) => file.path)
+      .filter((path) => path.endsWith(".workflow.test.ts"));
+
+    expect(tests).toEqual(
+      expect.arrayContaining([
+        `${ORDERS}/workflows/create-order.workflow.test.ts`,
+        `${ORDERS}/workflows/fulfill-order.workflow.test.ts`,
+        `${ORDERS}/shipping/workflows/ship-order.workflow.test.ts`,
+      ]),
+    );
+    const route = contentOf(files, `${ORDERS}/workflows/create-order.workflow.test.ts`);
+    expect(route).toContain("is registered by the app");
+    expect(route).toContain(`.post("/orders").send({}).expect(400)`);
+    // A public route has no key to refuse, and its test gives none.
+    expect(route).not.toContain("x-api-key");
+    // A workflow that is not a route has neither an input to refuse nor a key.
+    const durable = contentOf(files, `${ORDERS}/shipping/workflows/ship-order.workflow.test.ts`);
+    expect(durable).toContain("is registered by the app");
+    expect(durable).not.toContain("supertest");
+
+    const createOrder = byId(documents.workflows, "create-order");
+    if (createOrder.trigger.type !== "http") {
+      throw new Error("create-order is a route");
+    }
+    createOrder.trigger.access = "key";
+    const protectedRoute = contentOf(
+      generate(documents).files,
+      `${ORDERS}/workflows/create-order.workflow.test.ts`,
+    );
+    expect(protectedRoute).toContain("refuses a call without the key of the API");
+    // The key is sent with the invalid input, or the guard would refuse it before the validation.
+    expect(protectedRoute).toContain(`.set("x-api-key", KEY)`);
+    expect(protectedRoute).toContain("env: { API_KEY: KEY }");
+  });
+
   it("imports the events and the blocks of other modules", () => {
     const { files } = generate(boutique());
     const ship = contentOf(files, `${ORDERS}/shipping/workflows/ship-order.workflow.ts`);

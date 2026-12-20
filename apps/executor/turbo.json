@@ -14,6 +14,7 @@
         "ALLOW_FILE_REMOTES",
         "PNPM",
         "CHECK_ARGS",
+        "TEST_ARGS",
         "JOB_STEP_TIMEOUT_MS",
         "DEV_DATABASE_URL",
         "DEV_VALKEY_URL",

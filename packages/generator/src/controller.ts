@@ -252,6 +252,13 @@ export function controllerSource(place: Place, workflows: Workflow[], catalog: C
       imports.add(RUNTIME_IMPORT, "toResponse");
     }
 
+    if (workflow.trigger.access === "key") {
+      decorators.push(
+        `@${imports.add("#src/apps/api-key.guard", "ForKey")}()`,
+        `@${swagger("ApiUnauthorizedResponse")}({ description: "The key of the API is missing or wrong" })`,
+      );
+    }
+
     const verb = nest(pascalCase(method.toLowerCase()));
     const input = merged.length > 1 ? `{ ${merged.join(", ")} }` : (merged[0]?.slice(3) ?? "{}");
     const call = `await this.workflows.run(${workflowName}, ${input})`;

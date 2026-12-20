@@ -93,6 +93,11 @@ export class AccountsService {
     return { account: accountOf(row), token: await this.openSession(row.id) };
   }
 
+  async accountById(id: string) {
+    const [row] = await this.db.select().from(accountsTable).where(eq(accountsTable.id, id));
+    return row ? accountOf(row) : undefined;
+  }
+
   /** The account of a session that has not ended, if the token opens one. */
   async accountOf(token: string | undefined) {
     if (token === undefined) return undefined;
