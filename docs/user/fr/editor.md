@@ -87,6 +87,8 @@ Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous
 demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
 Code : l'outil garde ses valeurs.
 
+Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
+
 Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le code qui le lit, dans
 chaque application : chaque fichier changé devient un brouillon. Quand quelque chose doit s'écrire à
 la main, l'outil donne le fichier et la ligne. TypeScript doit être prêt, comme le dit la barre

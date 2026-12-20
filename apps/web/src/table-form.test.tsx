@@ -441,6 +441,24 @@ describe("the form of a table", () => {
       .toEqual(["id", "nom", "adresse", "statut", "client_id", "created_at"]);
   });
 
+  it("(#531) writes the display name and the documentation of a table and of a column", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("textbox", { name: "Nom affiché de chantiers" }).fill("Sites");
+    await userEvent.keyboard("{Tab}");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("// @name Sites\nexport const chantiersTable");
+
+    await screen.getByRole("button", { name: "Documentation de nom" }).click();
+    await screen
+      .getByRole("textbox", { name: "Documentation de nom", exact: true })
+      .fill("Shown on quotes.");
+    await userEvent.keyboard("{Tab}");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("  // Shown on quotes.\n  nom: text().notNull(),");
+  });
+
   it("refuses to take off a column an old version of a workflow still uses (step 9)", async () => {
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>

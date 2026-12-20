@@ -8,6 +8,7 @@ import { said } from "./say";
 import { shapeOf } from "./schema-fields";
 import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf } from "./syntax";
 import { constraintsOfColumn, readChecks } from "./table-checks";
+import { docAbove, docOf } from "./table-doc";
 import type {
   ElementKind,
   FunctionStep,
@@ -693,6 +694,7 @@ function readTables(path: string, source: Source, problems: Problem[]) {
     const columns: TableColumn[] = [...source.properties(shape)].map(([column, definition]) => ({
       name: column,
       ...columnOf(definition, source, enums),
+      ...docOf(docAbove(source.text, definition.from).lines),
       at: source.at(definition),
     }));
     const checks = readChecks(extras, source, columns);
@@ -706,6 +708,7 @@ function readTables(path: string, source: Source, problems: Problem[]) {
       at: source.at(node),
       declaredAs: name,
       ...(tableName === undefined ? {} : { name: tableName }),
+      ...docOf(docAbove(source.text, node.from).lines),
       columns,
       ...(checks.others.length > 0 ? { checks: checks.others } : {}),
     });
