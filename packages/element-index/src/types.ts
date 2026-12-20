@@ -195,6 +195,8 @@ export interface DbOperation {
   returned?: "all" | string[] | { code: string };
   /** A read of rows: how many it gives at most (`limit(100)`); none for all of them. */
   limit?: number;
+  /** A read of rows: how many rows it skips (`offset(20)`), for the next page; none for none. */
+  offset?: number;
   /** A read of rows: the order of its rows, as code (`desc(t.created_at)`); none for any. */
   order?: { code: string };
   /** A total: the column of the table it adds up (`sum(t.total_cents).mapWith(Number)`). */

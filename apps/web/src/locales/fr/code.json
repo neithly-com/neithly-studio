@@ -249,6 +249,7 @@
     "keptOf": "Les champs gardés sont ceux d'une lecture, ou d'une écriture qui rend ses lignes (returning).",
     "limitOf": "Un nombre de lignes est celui d'une lecture de lignes.",
     "summedOf": "Une colonne additionnée est celle d'un total.",
+    "offset": "Le nombre de lignes à passer est un entier, 1 au moins.",
     "limit": "Le nombre de lignes est un entier, 1 au moins.",
     "keepsOne": "Une lecture garde au moins un champ.",
     "returnsOne": "Une écriture rend au moins un champ.",

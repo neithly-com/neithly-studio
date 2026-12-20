@@ -2894,6 +2894,19 @@ function DatabaseValues({
           }
         />
       )}
+      {database.operation === "list" && (
+        <SettingField
+          label={t("offset.label")}
+          value={database.offset === undefined ? undefined : String(database.offset)}
+          placeholder={t("offset.none")}
+          inputMode="numeric"
+          hint={t("offset.hint")}
+          disabled={disabled || readOnly}
+          onCommit={(next) =>
+            onEdit({ kind: "offset", ...part, offset: next === "" ? undefined : integer(next) })
+          }
+        />
+      )}
       {!insert && !aggregate && (
         <NoRowSettings database={database} part={part} disabled={disabled} onEdit={onEdit} />
       )}

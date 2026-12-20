@@ -67,6 +67,9 @@ export function editDatabase(writer: Writer, edit: DatabaseEdit) {
     case "summed":
       setSummed(writer, edit);
       break;
+    case "offset":
+      setOffset(writer, edit);
+      break;
   }
 }
 
@@ -114,6 +117,32 @@ function setLimit(writer: Writer, edit: Extract<DatabaseEdit, { kind: "limit" }>
     writer.change(list.from, list.to, `(${limit})`);
   } else {
     writer.change(syntax.query.to, syntax.query.to, `.limit(${limit})`);
+  }
+}
+
+/**
+ * How many rows a read of rows skips (#522): `offset(20)`, changed where it is or added at the end
+ * of its chain, after its `limit`; taken off for none.
+ */
+function setOffset(writer: Writer, edit: Extract<DatabaseEdit, { kind: "offset" }>) {
+  const { syntax } = databaseStep(writer, edit.at, edit.undo, LIMIT_OF_A_LIST());
+  if (syntax.operation !== "list") refuse(LIMIT_OF_A_LIST());
+  const { offset } = edit;
+  if (offset !== undefined && !(Number.isInteger(offset) && offset >= 1)) {
+    refuse(say("database.offset"));
+  }
+  const call = syntax.calls.get("offset");
+  if (offset === undefined) {
+    if (!call) return;
+    const before = calleeOf(call)?.firstChild as SyntaxNode;
+    writer.change(before.to, call.to, "");
+    return;
+  }
+  if (call) {
+    const list = call.getChild("ArgList") as SyntaxNode;
+    writer.change(list.from, list.to, `(${offset})`);
+  } else {
+    writer.change(syntax.query.to, syntax.query.to, `.offset(${offset})`);
   }
 }
 

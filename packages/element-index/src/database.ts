@@ -54,6 +54,7 @@ const CHAINS: Record<DbOperation["operation"], [string, "optional"?][]> = {
     ["where", "optional"],
     ["orderBy", "optional"],
     ["limit", "optional"],
+    ["offset", "optional"],
   ],
   count: [["select"], ["from"], ["where", "optional"]],
   sum: [["select"], ["from"], ["where", "optional"]],
@@ -149,6 +150,12 @@ function argumentsFit(
       case "limit": {
         const count = args.length === 1 ? source.literal(args[0]) : undefined;
         if (operation === "read" ? count !== 1 : !isCount(count)) return false;
+        break;
+      }
+      case "offset": {
+        // Only a read of rows pages: a whole number above 0 (none skips none).
+        const skipped = args.length === 1 ? source.literal(args[0]) : undefined;
+        if (operation !== "list" || !isCount(skipped)) return false;
         break;
       }
       // Read as code: what the form does not write, kept as it is.
@@ -572,6 +579,8 @@ export function dbOperationOf(
   const back = returning ? argumentsOf(returning)[0] : undefined;
   const limit = calls.get("limit");
   const count = operation === "list" && limit ? source.literal(argumentsOf(limit)[0]) : undefined;
+  const offset = calls.get("offset");
+  const skipped = offset ? source.literal(argumentsOf(offset)[0]) : undefined;
   const order = calls.get("orderBy");
   const aggregate =
     operation === "sum" ? aggregateOf(select, syntax.table, source, imports) : undefined;
@@ -598,6 +607,7 @@ export function dbOperationOf(
       : {}),
     ...(aggregate?.operation === "sum" ? { summed: aggregate.column } : {}),
     ...(isCount(count) ? { limit: count } : {}),
+    ...(isCount(skipped) ? { offset: skipped } : {}),
     ...(order
       ? {
           order: {
