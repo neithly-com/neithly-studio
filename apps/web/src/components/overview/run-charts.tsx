@@ -40,6 +40,9 @@ import { cn } from "#src/lib/utils";
 /** The revision of the admin API that counts the runs over a window (ADR 0026). */
 export const STATS_REVISION = 8;
 
+/** The revision from which the statistics count the workflows run in the request too. */
+export const REQUESTS_REVISION = 22;
+
 /** The rows of a ranking: the slowest steps, the groups of errors. */
 const ROWS = 10;
 
