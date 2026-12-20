@@ -38,12 +38,12 @@ const LEVELS = [
 
 /** The colour of a level, beside its name: an error stands out, a detail recedes. */
 const LEVEL_TONE: Record<string, string> = {
-  fatal: "text-status-failed",
-  error: "text-status-failed",
-  warn: "text-status-waiting",
-  info: "text-foreground",
-  debug: "text-muted-foreground",
-  trace: "text-muted-foreground",
+  fatal: "bg-status-failed/15 text-status-failed",
+  error: "bg-status-failed/15 text-status-failed",
+  warn: "bg-status-waiting/15 text-status-waiting",
+  info: "bg-status-running/15 text-status-running",
+  debug: "bg-muted text-muted-foreground",
+  trace: "bg-muted text-muted-foreground",
 };
 
 /** « 18:39:52.123 », the hour of a line, in the zone the viewer chose. */
@@ -172,7 +172,7 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
           maxLength={200}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          className="h-7 w-56 text-sm"
+          className="h-7 min-w-48 flex-1 text-sm"
         />
         {traceId && (
           <Filter
@@ -186,9 +186,7 @@ export function Logs({ place, applicationId }: { place: EnvironmentPlace; applic
             onRemove={() => setRunId(undefined)}
           />
         )}
-        <span className="ml-auto">
-          <LiveToggle reading={pace > 0} />
-        </span>
+        <LiveToggle reading={pace > 0} />
       </div>
       <StaleNotice query={logs} className="px-4 pt-3">
         {t("logs.stale")}
@@ -299,14 +297,15 @@ function Lines({
                         </time>
                       )}
                     </td>
-                    <td
-                      className={cn(
-                        CELL,
-                        "font-mono text-xs uppercase",
-                        LEVEL_TONE[line.level ?? ""] ?? "text-muted-foreground",
-                      )}
-                    >
-                      {line.level ?? "—"}
+                    <td className={cn(CELL, "font-mono text-xs uppercase")}>
+                      <span
+                        className={cn(
+                          "rounded-sm px-1.5 py-0.5",
+                          LEVEL_TONE[line.level ?? ""] ?? "text-muted-foreground",
+                        )}
+                      >
+                        {line.level ?? "—"}
+                      </span>
                     </td>
                     <td className={cn(CELL, "w-full min-w-64")}>
                       <details className="group">

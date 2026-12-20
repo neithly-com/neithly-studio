@@ -919,6 +919,19 @@ describe("what an API of the environment says of itself", () => {
       .toBeVisible();
   });
 
+  it("gives the search of the log the room the level and the live toggle leave, and colors the levels", async () => {
+    measuring();
+    const screen = await renderApp(pageOf("local"));
+    const journal = panelOf(screen, "Journaux");
+    const search = journal.getByRole("searchbox", { name: "Chercher dans les lignes" });
+    await expect.element(journal.getByRole("table")).toBeVisible();
+    // Wider than the 14 rem it had; the sibling controls keep their own size.
+    expect(search.element().getBoundingClientRect().width).toBeGreaterThan(300);
+    const level = journal.getByRole("cell", { name: "error" }).first();
+    await expect.element(level).toBeVisible();
+    expect(level.element().firstElementChild!.className).toContain("text-status-failed");
+  });
+
   it("filters its log by level, by words and by request, as the API reads it", async () => {
     measuring();
     const screen = await renderApp(pageOf("local"));
