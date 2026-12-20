@@ -682,9 +682,22 @@ export interface Problem extends Said {
 }
 
 /** What one file holds. */
+/**
+ * What a method does, drawn as a workflow is (#510): a step of a function, or the method that
+ * handles a route of a controller. Its trigger is the route, or none (`manual`) for a function.
+ */
+export interface CodeFlow {
+  name: string;
+  at: Location;
+  trigger: Trigger;
+  outline: OutlineNode[];
+}
+
 export interface IndexedFile {
   path: string;
   elements: IndexedElement[];
+  /** The methods of a function or a controller as flows; none in another file. */
+  flows?: CodeFlow[];
   /** A controller's routes, in the order Nest registers them; none in another file. */
   routes?: IndexedRoute[];
   modules: IndexedModule[];

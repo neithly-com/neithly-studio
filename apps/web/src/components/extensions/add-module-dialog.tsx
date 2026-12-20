@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { GitBranch } from "lucide-react";
+import { GitBranch, Route } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,8 +15,10 @@ import type {
   ExtensionItem,
   ExtensionPreview,
   Project,
+  ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
+import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import { errorMessage } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
@@ -54,10 +56,10 @@ export function AddModuleDialog({
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   const [busy, setBusy] = useState(false);
-  const [added, setAdded] = useState<AddedExtension & { removed?: boolean }>();
+  const [added, setAdded] = useState<AddedExtension & { done: "add" | "remove" | "routes" }>();
   const [failure, setFailure] = useState<string>();
-  /** The branch it is removed from, once asked; the form to add it otherwise. */
-  const [removing, setRemoving] = useState<string>();
+  /** Removing it or changing its routes, on the branch where it is; the form to add it otherwise. */
+  const [pane, setPane] = useState<Pane>();
 
   return (
     <DialogShell
@@ -68,22 +70,20 @@ export function AddModuleDialog({
         if (!next) {
           setAdded(undefined);
           setFailure(undefined);
-          setRemoving(undefined);
+          setPane(undefined);
         }
       }}
       className="flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] flex-col gap-4 p-5"
     >
       <Dialog.Title className="text-base font-semibold">
-        {removing === undefined
+        {pane === undefined
           ? t("add.title", { name: extension.name, project: project.name })
-          : t("remove.title", { name: extension.name, project: project.name })}
+          : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
       </Dialog.Title>
       {added ? (
         <>
           <p role="status" className="text-sm">
-            {added.removed
-              ? t("remove.done", { name: extension.name, branch: added.branch })
-              : t("add.done", { name: extension.name, branch: added.branch })}
+            {t(`${added.done}.done`, { name: extension.name, branch: added.branch })}
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <Dialog.Close render={<Button variant="ghost" />}>
@@ -97,13 +97,22 @@ export function AddModuleDialog({
             </Button>
           </div>
         </>
-      ) : removing !== undefined ? (
+      ) : pane?.kind === "remove" ? (
         <RemoveModuleForm
           extension={extension}
           project={project}
-          branch={removing}
-          onRemoved={(result) => setAdded({ ...result, removed: true })}
-          onBack={() => setRemoving(undefined)}
+          branch={pane.branch}
+          onRemoved={(result) => setAdded({ ...result, done: "remove" })}
+          onBack={() => setPane(undefined)}
+        />
+      ) : pane?.kind === "routes" ? (
+        <RouteOverridesForm
+          extension={extension}
+          project={project}
+          branch={pane.branch}
+          installed={pane.installed}
+          onSaved={(result) => setAdded({ ...result, done: "routes" })}
+          onBack={() => setPane(undefined)}
         />
       ) : (
         <AddForm
@@ -112,12 +121,15 @@ export function AddModuleDialog({
           project={project}
           busy={busy}
           failure={failure}
-          onRemove={setRemoving}
+          onPane={setPane}
           onAdd={async (body) => {
             setBusy(true);
             setFailure(undefined);
             try {
-              setAdded(await addProjectExtension(project.id, extension.id, body));
+              setAdded({
+                ...(await addProjectExtension(project.id, extension.id, body)),
+                done: "add",
+              });
             } catch (error) {
               setFailure(t("add.failed", { reason: errorMessage(error as Error) }));
             } finally {
@@ -136,9 +148,13 @@ type FormProps = {
   busy: boolean;
   failure: string | undefined;
   onAdd: (body: { branch: string; apps: string[]; settings: Settings }) => Promise<void>;
-  /** Asks to remove it from the branch, where it is. */
-  onRemove: (branch: string) => void;
+  /** Asks to remove it, or to change its routes, on the branch where it is. */
+  onPane: (pane: Pane) => void;
 };
+
+type Pane =
+  | { kind: "remove"; branch: string }
+  | { kind: "routes"; branch: string; installed: ProjectExtensionsExtensionsItem };
 
 /**
  * The form, once the applications of the project and the modules of its default branch are read:
@@ -173,7 +189,7 @@ function AddForm(props: FormProps) {
       {...props}
       branch={read.data.branch}
       read={read.data}
-      there={installed !== undefined}
+      installed={installed}
       initialApps={installed?.apps ?? []}
       initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
     />
@@ -186,16 +202,16 @@ function Choices({
   busy,
   failure,
   onAdd,
-  onRemove,
+  onPane,
   branch,
   read,
-  there,
+  installed,
   initialApps,
   initialSettings,
 }: FormProps & {
   branch: string;
-  /** It is on the branch already: it can be removed. */
-  there: boolean;
+  /** It is on the branch already: it can be removed, its routes changed. */
+  installed: ProjectExtensionsExtensionsItem | undefined;
   read: NonNullable<ReturnType<typeof useApplicationsRead>["data"]>;
   initialApps: string[];
   initialSettings: Settings;
@@ -341,13 +357,26 @@ function Choices({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {there && (
-          <RemoveButton
-            className="mr-auto"
-            label={t("remove.open", { project: project.name })}
-            disabled={busy}
-            onClick={() => onRemove(branch)}
-          />
+        {installed && (
+          <div className="mr-auto flex items-center gap-1">
+            <RemoveButton
+              label={t("remove.open", { project: project.name })}
+              disabled={busy}
+              onClick={() => onPane({ kind: "remove", branch })}
+            />
+            {installed.routes.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => onPane({ kind: "routes", branch, installed })}
+              >
+                <Route aria-hidden />
+                {t("routes.open")}
+              </Button>
+            )}
+          </div>
         )}
         <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
           {t("common:actions.cancel")}

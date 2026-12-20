@@ -9,7 +9,15 @@ export interface Credentials {
 }
 
 /** A call the API refused or could not answer, in a sentence for the assistant that asked. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** The status the API answered, when it answered. */
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
 
 export type Query = Record<string, string | number | undefined>;
 
@@ -20,7 +28,7 @@ export interface Api {
    * Acts through a route of the API (ADR 0050): only the tools of the write set call it, and the
    * API refuses it to a reader.
    */
-  send: (method: "POST" | "PUT", path: string, body?: unknown) => Promise<unknown>;
+  send: (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<unknown>;
 }
 
 const SESSION_COOKIE = "nocode_session";
@@ -116,7 +124,10 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
       );
     }
     if (!response.ok) {
-      throw new ApiError(`The tool answered ${response.status}: ${await messageOf(response)}`);
+      throw new ApiError(
+        `The tool answered ${response.status}: ${await messageOf(response)}`,
+        response.status,
+      );
     }
     return response.json();
   }
