@@ -365,6 +365,16 @@ The platform never runs generated code: `pnpm --filter @repo/generator check-pro
 | P     | An application that refuses its key, does not answer or is of an older revision is "not read" and exit 2, never "all set"; the versions are read from the next application that answers.                                                                                                                                                                                                                | covered: `cli/main.test.ts` |
 | S     | The key is read from `NOCODE_KEY_<NAME>`, sent to the addresses of `nocode.json` only, with no redirect followed, and never printed. The output holds names and counts: no value of a variable, no key.                                                                                                                                                                                                 | covered: `cli/main.test.ts` |
 
+## The MCP server (`nocode-mcp`)
+
+| Cond. | Expected                                                                                                                                                                                                     | Status and tests                                 |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| N     | The seven tools (projects, applications, workflows, routes, runs, one run, logs) each read one route of the API with the session of the account and give its JSON; every tool is marked read only.           | covered: `mcp/server.test.ts`                    |
+| B     | A filter that is not set is not sent. A tool with no account yet asks no sign in.                                                                                                                            | covered: `mcp/api.test.ts`                       |
+| I     | An id that is not a uuid is refused before any call, so that no other path is reached. A refusal of the API (404, 403…) comes back as an error of the call, with its message.                                | covered: `mcp/server.test.ts`                    |
+| P     | A tool that does not answer says so. A session that ended signs in again once; a sign in refused is said without the password. An unreachable address of `NOCODE_URL` is refused at start.                   | covered: `mcp/api.test.ts`                       |
+| S     | Only GET is sent (apart from the sign in): the server writes nothing. The role of the account decides what is read, as in the console. The password and the session never appear in a message or the output. | covered: `mcp/api.test.ts`, `mcp/server.test.ts` |
+
 ## The console: moving around, reading a run
 
 | Cond. | Expected                                                                                                                                                                                                | Status and test                                                                                                                                                                                                           |
