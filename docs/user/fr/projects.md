@@ -84,7 +84,7 @@ seule dans l'éditeur.
 
 L'outil n'a pas de demandes de fusion : une branche se fusionne dans une autre depuis l'éditeur, avec
 git, et une pull request, si vous voulez une revue, s'ouvre chez votre hébergeur (GitHub, GitLab…).
-Voir [Fusionner des branches](editor.md#fusionner-des-branches).
+Voir [Fusionner des branches](editor.md#merge-branches).
 
 La fusion dit ce qu'elle fait aux lignes déjà présentes, nomme chaque application qu'elle retire de
 la cible (sans son `package.json`, l'outil ne la construit ni ne la déploie plus), et attend pendant

@@ -8,8 +8,10 @@
     "typeAll": "Le bouton s'active quand le nom est tapé en entier.",
     "type": "Tapez {{name}}.",
     "typeCapitals_one": "Tapez {{name}}, avec sa majuscule.",
+    "typeCapitals_many": "Tapez {{name}}, avec ses majuscules.",
     "typeCapitals_other": "Tapez {{name}}, avec ses majuscules.",
     "commits_one": "{{count, number}} commit entre dans {{target}}.",
+    "commits_many": "{{count, number}} de commits entrent dans {{target}}.",
     "commits_other": "{{count, number}} commits entrent dans {{target}}.",
     "confirm": "{{target}} est la branche de {{environment}}. Pour confirmer, tapez le nom de l'environnement : <b>{{environment}}</b>"
   },
