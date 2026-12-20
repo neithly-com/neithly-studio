@@ -733,7 +733,8 @@ describe("the drafts of a branch that is gone (ADR 0019)", () => {
     await card.getByRole("button", { name: "Abandonner" }).click();
     await screen.getByRole("button", { name: "Abandonner les brouillons" }).click();
     await expect.element(card).not.toBeInTheDocument();
-    expect(given).toEqual(["feature/old"]);
+    // The card can go before the request reaches the service worker of MSW.
+    await expect.poll(() => given).toEqual(["feature/old"]);
   });
 
   it("says they could not be read, rather than none", async () => {

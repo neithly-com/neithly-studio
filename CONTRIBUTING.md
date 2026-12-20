@@ -6,8 +6,9 @@ agree on the idea before you write it. Everyone here follows the
 
 1. Set up the repository with the [developer guide](docs/dev/README.md).
 2. Branch from `dev`, and open your pull request to `dev`. `staging` and `main` only receive
-   promotions. For an issue, name the branch `<type>/<number>-<topic>` (`feat/212-python-api`), and
-   write `Closes #<number>` in the pull request. Its template lists what the description says.
+   promotions. Each issue has its branch, named by the type of the issue:
+   `task/212-python-api`, `feature/198-guest-kinds`, `bug/230-menu-fade`. Write
+   `Closes #<number>` in the pull request. Its template lists what the description says.
 3. Follow [AGENTS.md](AGENTS.md): it holds the rules of the code, the tests, the commits and the
    pull requests, for people and for coding agents alike.
 4. Run `pnpm check` before you ask for a review, and `pnpm turbo run e2e` when you change the API
@@ -22,6 +23,16 @@ made of **Features**, its sub-issues; a Feature is made of **Tasks**, one pull r
 The status of each issue follows its code through the branches, by itself: _In review_ when its pull
 request is open, then _On dev_, _On staging_ and _Released_ as it is merged and promoted. A Released
 issue is closed, and so is a parent once all its sub-issues are.
+
+## Decisions, documentation and tests go with the code
+
+A pull request is complete when what it changes is written down in the same pull request:
+
+- **A decision** (a choice of design, of behavior, of a word) has its record in
+  [`docs/decisions`](docs/decisions/README.md): a new one, or the record it changes, revised.
+- **The guides**: [`docs/user`](docs/user/README.md) for what a user sees,
+  [`docs/dev`](docs/dev/README.md) for how the tool is built and worked on.
+- **The tests**, and their row in [`docs/test-plan.md`](docs/test-plan.md).
 
 ## Tests
 
