@@ -22,16 +22,19 @@ import {
   versionStarts,
 } from "@repo/element-index";
 
-import { type AppRun, runOf, spawnOf } from "#src/app-run";
 import { baseEnv, CommandError, runCommand } from "#src/command";
-import { DevBackends, DevUnavailable } from "#src/dev-backends";
-import { DEV_MEMORY, DevProcess } from "#src/dev-process";
-import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev-store";
+import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
+import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
+import { DEV_MEMORY, DevProcess } from "#src/dev/dev-process";
+import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
-import { extensionStore } from "#src/extensions";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import { holdDeploy, type Job, JobBoard, newJob, type StepName, tail } from "#src/jobs";
-import { CLOSE, LanguageServerRefusal, SESSIONS_PER_PROJECT } from "#src/language-server";
+import {
+  CLOSE,
+  LanguageServerRefusal,
+  SESSIONS_PER_PROJECT,
+} from "#src/language-servers/language-server";
 import { Locks } from "#src/locks";
 import {
   asNew,
@@ -42,12 +45,11 @@ import {
   refusedAnswer,
   stoppedForAnswers,
   unresolvedOf,
-} from "#src/migration-hints";
-import { chained, UnknownHistory, without } from "#src/migration-history";
-import { type MigrationCheck, replayMigrations } from "#src/migration-replay";
-import { migrationWarnings, warningLines } from "#src/migration-warnings";
+} from "#src/migrations/migration-hints";
+import { chained, UnknownHistory, without } from "#src/migrations/migration-history";
+import { type MigrationCheck, replayMigrations } from "#src/migrations/migration-replay";
+import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId } from "#src/names";
-import { pnpmCommand } from "#src/pnpm";
 import {
   changedPaths,
   Conflict,
@@ -66,7 +68,9 @@ import {
 } from "#src/repository";
 import { patternOf, type SearchQuery } from "#src/search";
 import { runSearch } from "#src/searcher";
-import { kindOfFolder, Toolchains, toolsOf } from "#src/toolchains";
+import { extensionStore } from "#src/toolchains/extensions";
+import { pnpmCommand } from "#src/toolchains/pnpm";
+import { kindOfFolder, Toolchains, toolsOf } from "#src/toolchains/toolchains";
 import { defaultWorkspacesDir, repositoryAround } from "#src/workspaces-dir";
 
 /** The largest file the editor gets: larger ones are refused. */
