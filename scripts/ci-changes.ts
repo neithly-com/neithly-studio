@@ -33,16 +33,23 @@ function changesEverything(file: string) {
 /**
  * Files that no app reads: the documentation, the Markdown of the root and the READMEs of the
  * workspaces, the rest of `.github`. Markdown elsewhere can be code: the console imports
- * `locales/<language>/versions.md`, the generator copies its `base/`.
+ * `locales/<language>/versions.md` and the user guide (`docs/user`), the generator copies its
+ * `base/`.
  */
 function isDocumentation(file: string) {
   return (
-    file.startsWith("docs/") ||
+    (file.startsWith("docs/") && !isGuide(file)) ||
     /^[^/]+\.md$/.test(file) ||
     /^(apps|packages|tooling)\/[^/]+\/README\.md$/.test(file) ||
     file.startsWith(".github/")
   );
 }
+
+/**
+ * The user guide, which the console bundles (#567). Turbo reads it as a file of the root, a
+ * package of its own, and never finds the console affected by it.
+ */
+const isGuide = (file: string) => file.startsWith("docs/user/");
 
 /** The plan of a pull request, from its files and the tasks turbo finds affected by them. */
 export function plan(files: readonly string[], affected: ReadonlySet<string>): Plan {
@@ -50,7 +57,7 @@ export function plan(files: readonly string[], affected: ReadonlySet<string>): P
   const code = files.some((file) => !isDocumentation(file));
   return {
     code,
-    web: code && affected.has("@repo/web#test"),
+    web: code && (affected.has("@repo/web#test") || files.some(isGuide)),
     e2e: code && affected.has("@repo/e2e#e2e"),
   };
 }

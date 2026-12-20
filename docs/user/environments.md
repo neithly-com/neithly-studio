@@ -59,6 +59,19 @@ asks you to type its name.
 A key only goes to the address it was given for: change the address, and the tool asks for the key
 again.
 
+### An application the tool does not reach
+
+An application may run where the tool cannot reach it: an internal API, such as notifications for
+the team, on another server, with no public address. In the settings of the environment, turn off
+**Connected to the tool** for it, and give its address.
+
+The tool then sends it nothing: no connection test, no key, no error. It has no console. It shows in
+the navigation bar only, and a click gives its kind, its address, the branch and the environment.
+Turn the switch on again to give it back its console: its address then needs the key of the
+environment.
+
+Dev is deployed by the tool, on its own server: its applications are always connected.
+
 ## When an environment does not respond
 
 | The tool says     | Look at                                                                                 |

@@ -36,6 +36,7 @@ import {
   Sentence,
   stepsIn,
 } from "#src/components/organigram/outline-words";
+import { PartMark, type RunMarks } from "#src/components/organigram/run-mark";
 import {
   type ActedStep,
   ActionButton,
@@ -93,6 +94,8 @@ interface Context {
   renamed: { mark: (at: number) => void; take: (at: number) => boolean };
   /** A merge on its way: the « + » stay where they are, disabled, and no row is renamed. */
   locked: boolean;
+  /** The run laid on it, where it is at each part; none in the editor. */
+  marks: RunMarks | undefined;
 }
 
 /** Where a part is: its depth, the group whose steps `rollback()` undoes, a try that catches. */
@@ -551,6 +554,7 @@ function Row({
           )}
           {failing && place.caught && <After>{t("toCatch")}</After>}
           {node.kind === "code" && <After>{lines(node.at)}</After>}
+          <PartMark node={node} marks={context.marks} />
         </button>
       )}
     </div>
@@ -1155,6 +1159,7 @@ export function Pile({
   locked = false,
   label,
   inPage = false,
+  marks,
 }: {
   workflow: IndexedWorkflow;
   /** The text of the file, for the first line of each block of code. */
@@ -1177,6 +1182,8 @@ export function Pile({
   label?: string;
   /** In a page, left where its section is, rather than a pane of its own that scrolls. */
   inPage?: boolean;
+  /** The run laid on it (#559): where it is at each part. */
+  marks?: RunMarks | undefined;
 }) {
   const { t } = useTranslation("parts");
   const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -1205,6 +1212,7 @@ export function Pile({
     rename: onRename,
     renamed,
     locked,
+    marks,
   };
   const end = endOf(workflow.trigger);
   const named = workflow.slug ?? workflow.declaredAs;

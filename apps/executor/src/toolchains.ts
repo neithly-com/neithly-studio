@@ -122,17 +122,24 @@ export async function toolsOf(checkout: string, kinds: readonly AppKind[]): Prom
     return [];
   }
   for (const folder of folders) {
-    let manifest: unknown;
-    try {
-      manifest = JSON.parse(await readFile(join(checkout, "apps", folder, "package.json"), "utf8"));
-    } catch {
-      continue;
-    }
-    if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) continue;
-    const kind = kindOfManifest(manifest as Record<string, unknown>, kinds);
+    const kind = await kindOfFolder(join(checkout, "apps", folder), kinds);
     for (const tool of kind?.toolchain ?? []) {
       tools.set(`${tool.name}@${tool.version}`, tool);
     }
   }
   return [...tools.values()];
+}
+
+/** The kind of the application in `folder`, as its `package.json` says it: none without one. */
+export async function kindOfFolder(folder: string, kinds: readonly AppKind[]) {
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(await readFile(join(folder, "package.json"), "utf8"));
+  } catch {
+    return undefined;
+  }
+  if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) {
+    return undefined;
+  }
+  return kindOfManifest(manifest as Record<string, unknown>, kinds);
 }

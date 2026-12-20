@@ -19,6 +19,7 @@ import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
+import { connectedDeployments } from "#src/lib/environment";
 import { overviewLink, placeOf, projectSettingsLink } from "#src/lib/links";
 import { usePhone } from "#src/lib/media";
 import { ago, useNow } from "#src/lib/time";
@@ -198,7 +199,7 @@ export function useLocalState(project: Project | undefined, wanted: boolean): Lo
   if (health.data) {
     return health.data.applications.some((application) => application.state === "up")
       ? { kind: "up", link }
-      : { kind: "off", link, url: local.deployments[0]?.url };
+      : { kind: "off", link, url: connectedDeployments(local)[0]?.url };
   }
   return health.isError ? { kind: "unverified", link } : { kind: "checking" };
 }

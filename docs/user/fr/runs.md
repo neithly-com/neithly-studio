@@ -1,0 +1,64 @@
+# Runs et monitoring
+
+## Retrouver un run
+
+**Runs** liste les runs d'un environnement, en direct. Filtrez par workflow, statut, version,
+période, durée, erreur, entrée ou étape, et enregistrez un ensemble de filtres comme une **vue**. `j`
+et `k` passent d'un run au suivant, avec ses détails à côté de la liste. Le **⋯** d'un run, ou un
+clic droit dessus, ouvre son menu : l'ouvrir, copier son identifiant ou son lien, ne montrer que son
+workflow, ou agir dessus.
+
+| Statut                       | Sens                                                    |
+| ---------------------------- | ------------------------------------------------------- |
+| **En file**                  | Attend un processus libre                               |
+| **En cours**                 | Une étape tourne                                        |
+| **En sommeil**               | En pause jusqu'à une date                               |
+| **Attend un événement**      | Attend cet événement, ou que son délai soit écoulé      |
+| **En pause**                 | Mis en pause par quelqu'un                              |
+| **Bloqué · version absente** | Aucune application qui tourne n'a le code de sa version |
+| **Terminé**                  | Fini, avec son résultat                                 |
+| **Échoué**                   | Fini sur une erreur                                     |
+| **Annulé**                   | Arrêté par quelqu'un                                    |
+
+## Lire un run
+
+Sa page donne une chronologie des étapes, ce sur quoi chacune a travaillé, son résultat, ses essais
+et son erreur. Les noms qui ressemblent à des secrets (`password`, `token`, `apiKey`…) sont masqués
+dans les entrées des étapes. Les autres valeurs sont montrées telles quelles : ne journalisez pas ce
+que personne ne doit lire.
+
+Quand l'application s'arrête au milieu d'une étape, l'étape tourne à nouveau à son prochain
+démarrage. La page dit combien de fois, car un e-mail ou un paiement a pu partir deux fois. Une étape
+qui arrête ou fige l'application trois fois de suite échoue, pour que l'application puisse de
+nouveau répondre : corrigez son code, puis **Réessayer**. Un déploiement qui arrête l'application ne
+compte pas.
+
+## Agir dessus
+
+| Action              | Effet                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Annuler**         | S'arrête après l'étape en cours. Rien n'est défait                                                      |
+| **Mettre en pause** | S'arrête avant l'étape suivante, jusqu'à **Reprendre**                                                  |
+| **Réessayer**       | Reprend un run échoué à l'étape qui a échoué ; les étapes faites ne tournent pas à nouveau              |
+| **Relancer**        | Lance un nouveau run, avec la même entrée : chaque étape tourne à nouveau, paiements et e-mails compris |
+
+La page d'un run garde ses essais d'avant chaque reprise, et nomme le run dont il a été relancé et
+ceux qui ont été relancés depuis lui.
+
+Sur la page d'un workflow, **Suspendre** empêche de nouveaux runs de commencer. Les runs en cours
+continuent.
+
+## Monitoring
+
+**Monitoring** montre les runs dans le temps, leurs durées, les étapes les plus lentes et les erreurs
+les plus fréquentes. Pour chaque API, il ajoute les requêtes, les temps de réponse, la mémoire et les
+derniers journaux. Ces mesures sont gardées en mémoire par l'application et repartent de zéro avec
+elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry](your-code.md#logs-and-traces).
+
+## La base de données
+
+**Base de données** montre les tables et leurs lignes. Les lignes peuvent être ajoutées, changées et
+supprimées, une par une ou en lot. Il n'y a pas d'annulation.
+
+Un environnement protégé est ici en lecture seule. Ailleurs, une API qui tourne en production
+n'accepte les écritures qu'avec `ADMIN_DATA_WRITES=on` dans son environnement.

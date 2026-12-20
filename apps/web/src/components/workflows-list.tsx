@@ -22,7 +22,13 @@ import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { byGroup, filedBy } from "#src/lib/application-groups";
 import { useRunsOfTheDay } from "#src/lib/day-stats";
-import { lastUpOf, staleHealth, unverified, upOf } from "#src/lib/environment";
+import {
+  connectedDeployments,
+  lastUpOf,
+  staleHealth,
+  unverified,
+  upOf,
+} from "#src/lib/environment";
 import { countOf, formatCount } from "#src/lib/format";
 import { type EnvironmentPlace, projectEditorLink, runsLink, workflowLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
@@ -372,7 +378,7 @@ function GroupHead({
     return <span className="font-medium">{t("outside")}</span>;
   }
   const application = group.application;
-  const deployed = environment.deployments.some(
+  const deployed = connectedDeployments(environment).some(
     (deployment) => deployment.applicationId === application.id,
   );
   const look = lookOf(

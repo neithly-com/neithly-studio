@@ -22,7 +22,10 @@ import {
 import { hasSecret } from "#src/secret";
 import { WorkspacesService } from "#src/workspaces.service";
 
-/** The path of the language server of a branch: `/v1/projects/<id>/lsp?branch=<name>`. */
+/**
+ * The path of the language server of a branch: `/v1/projects/<id>/lsp?branch=<name>`, with
+ * `&app=<folder>` for the one a guest's kind brings.
+ */
 const PATH = /^\/v1\/projects\/([^/]+)\/lsp$/;
 
 /** A message of a WebSocket as text: one buffer, a list of them, or an ArrayBuffer. */
@@ -65,7 +68,8 @@ function channelOf(socket: WebSocket): Channel {
 
 /**
  * The language server of the editor over a WebSocket, which only the API opens, with the secret
- * as a bearer token. Each connection is a TypeScript of its own, in the folder of its branch.
+ * as a bearer token. Each connection is a TypeScript of its own, in the folder of its branch, or the language server
+ * of a guest's application.
  */
 @Injectable()
 export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -98,7 +102,14 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
         // completes before the secret is checked, so anyone who reaches the port may send one.
         ws.on("error", () => {});
         const channel = channelOf(ws);
-        void this.serve(ws, channel, request, match[1]!, url.searchParams.get("branch") ?? "");
+        void this.serve(
+          ws,
+          channel,
+          request,
+          match[1]!,
+          url.searchParams.get("branch") ?? "",
+          url.searchParams.get("app") ?? undefined,
+        );
       });
     });
   }
@@ -109,13 +120,14 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
     request: IncomingMessage,
     projectId: string,
     branch: string,
+    app: string | undefined,
   ) {
     if (!hasSecret(request.headers.authorization, this.env.EXECUTOR_SECRET)) {
       ws.close(CLOSE.unauthorized, "unauthorized");
       return;
     }
     try {
-      const { server, folder } = await this.workspaces.startLanguageServer(projectId, branch);
+      const { server, folder } = await this.workspaces.startLanguageServer(projectId, branch, app);
       if (ws.readyState !== ws.OPEN) {
         server.kill();
         return;

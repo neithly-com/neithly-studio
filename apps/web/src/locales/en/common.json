@@ -16,7 +16,8 @@
     "applications": "Applications",
     "projects": "Projects",
     "preferences": "Preferences",
-    "extensions": "Extensions"
+    "extensions": "Extensions",
+    "guide": "Guide"
   },
   "appName": "No-code tool",
   "upcoming": "Coming soon",

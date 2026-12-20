@@ -52,7 +52,8 @@
     "failures_one": "{{count, number}} échec en {{hours}} h",
     "failures_many": "{{count, number}} échecs en {{hours}} h",
     "failures_other": "{{count, number}} échecs en {{hours}} h",
-    "lastFailure": ", dernier <date/>"
+    "lastFailure": ", dernier <date/>",
+    "notConnected": "Non connectée"
   },
   "status": {
     "noRepository": "Pas de dépôt",

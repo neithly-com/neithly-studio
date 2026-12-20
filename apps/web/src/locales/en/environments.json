@@ -113,7 +113,9 @@
     "backToForm": "Back to the form",
     "saveAnyway": "Save anyway",
     "title": "Edit environment {{name}}",
-    "titleHint": "Each connection is tested before saving."
+    "titleHint": "Each connection is tested before saving.",
+    "notConnected": "not connected: not tested",
+    "noneConnected": "No application connected: nothing to test."
   },
   "test": {
     "up": "Responding · revision {{revision}} · {{ms}} ms",
@@ -147,7 +149,10 @@
     "test": "Test the connection",
     "testing": "Testing…",
     "keyFirst": "The environment key first",
-    "none": "Not deployed: the tool has no address for it in {{where}}."
+    "none": "Not deployed: the tool has no address for it in {{where}}.",
+    "connected": "<hidden>{{name}}: </hidden>Connected to the tool",
+    "connectedHint": "The tool reads it through its admin API: its console shows here.",
+    "notConnectedHint": "The tool sends it nothing: it may run on any server, with no public address. It has no console, only its facts in the navigation bar."
   },
   "dev": {
     "status": {

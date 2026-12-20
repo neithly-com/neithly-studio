@@ -25,6 +25,12 @@ Its page gives a timeline of the steps, what each one worked on, its result, its
 error. The names that look like secrets (`password`, `token`, `apiKey`…) are masked in the inputs of
 the steps. Other values are shown as they are: do not log what nobody should read.
 
+**Flowchart** and **Stack**, beside **Timeline**, lay the run on the code of its own version, as
+the branch of the environment has it (or the last commit that had it, for an old version): each
+step says whether it is done, in progress, failed or not reached yet. A click on a step the run
+went through opens its detail, as in the timeline. Without a repository in the tool, only the
+timeline reads the run.
+
 When the application stops in the middle of a step, the step runs again at its next start. The page
 says how many times, because an email or a payment may then have been sent twice. A step that stops or
 freezes the application three times in a row fails, so that the application can answer again: correct

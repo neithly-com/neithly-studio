@@ -1,4 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
+import { Popover } from "@base-ui/react/popover";
 import { Link, type LinkProps, useMatch, useParams } from "@tanstack/react-router";
 import {
   Activity,
@@ -6,6 +7,7 @@ import {
   Check,
   ChevronsUpDown,
   CodeXml,
+  Unplug,
   Database,
   FolderOpen,
   GitPullRequest,
@@ -26,12 +28,12 @@ import { useTranslation } from "react-i18next";
 import { useListProjects, useReadEnvironmentHealth } from "#src/api/generated/api";
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { ProjectMark } from "#src/components/place-mark";
-import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
+import { MenuPopup, MenuRoot, menuItem, PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
 import { i18n } from "#src/i18n/i18n";
 import { accentOf, PLACE_ICON } from "#src/lib/appearance";
 import { byGroup } from "#src/lib/application-groups";
-import { useApplicationsRead } from "#src/lib/applications-read";
+import { useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
 import { defaultEnvironmentOf } from "#src/lib/environment";
 import {
   applicationLink,
@@ -453,17 +455,31 @@ function EnvironmentGroup({
                 }
                 className="flex flex-col gap-0.5"
               >
-                {applications.map((application) => (
-                  <ApplicationRow
-                    key={application.id}
-                    application={application}
-                    place={place}
-                    environment={environment}
-                    health={health.data}
-                    failed={health.isError}
-                    rail={rail}
-                  />
-                ))}
+                {applications.map((application) => {
+                  const deployment = environment.deployments.find(
+                    (item) => item.applicationId === application.id,
+                  );
+                  return deployment && !deployment.connected ? (
+                    <NotConnectedRow
+                      key={application.id}
+                      projectId={project.id}
+                      application={application}
+                      environment={environment}
+                      url={deployment.url}
+                      rail={rail}
+                    />
+                  ) : (
+                    <ApplicationRow
+                      key={application.id}
+                      application={application}
+                      place={place}
+                      environment={environment}
+                      health={health.data}
+                      failed={health.isError}
+                      rail={rail}
+                    />
+                  );
+                })}
               </ul>
             </div>
           ))}
@@ -679,6 +695,82 @@ function ApplicationRow({
           </span>
         )}
       </Link>
+    </li>
+  );
+}
+
+/**
+ * An application deployed where the tool does not reach it (ADR 0033): no console to open, so its
+ * row opens its facts instead, its kind, its address, the branch and the environment.
+ */
+function NotConnectedRow({
+  projectId,
+  application,
+  environment,
+  url,
+  rail,
+}: {
+  projectId: string;
+  application: Project["applications"][number];
+  environment: Environment;
+  url: string;
+  rail: boolean;
+}) {
+  const { t } = useTranslation(["shell", "common"]);
+  const frameworkOf = useFrameworkOf(projectId);
+  const Icon = application.type === "web" ? AppWindow : Server;
+  const said = t("application.notConnectedIn", { environment: environment.name });
+  const facts = [
+    {
+      term: t("application.facts.kind"),
+      value: frameworkOf(application.id) ?? (application.type === "web" ? "Web" : "API"),
+    },
+    { term: t("application.facts.address"), value: url, mono: true },
+    {
+      term: t("application.facts.branch"),
+      value: environment.branch ?? t("application.facts.noBranch"),
+      mono: environment.branch !== null,
+    },
+    { term: t("application.facts.environment"), value: environment.name },
+  ];
+  return (
+    <li>
+      <PopoverRoot>
+        <Popover.Trigger
+          title={`${application.name} · ${said}`}
+          className={cn(
+            ROW,
+            "w-full text-left text-sm text-foreground",
+            rail ? RAIL_ITEM : "px-2 py-1",
+          )}
+        >
+          <span aria-hidden className="relative flex size-4 shrink-0 items-center justify-center">
+            <Icon className="size-4 text-muted-foreground" />
+          </span>
+          <span className={cn("min-w-0 flex-1 truncate", rail && "sr-only")}>
+            {application.name}
+          </span>
+          <span className="sr-only">{said}</span>
+          {!rail && <Unplug aria-hidden className="text-muted-foreground" />}
+        </Popover.Trigger>
+        <PopoverPopup
+          label={application.name}
+          className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 p-3 text-xs"
+        >
+          <p className="font-medium text-foreground">{application.name}</p>
+          <p className="text-muted-foreground">{t("application.notConnectedHint")}</p>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+            {facts.map((fact) => (
+              <div key={fact.term} className="contents">
+                <dt className="text-muted-foreground">{fact.term}</dt>
+                <dd title={fact.value} className={cn("truncate", fact.mono && "font-mono")}>
+                  {fact.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </PopoverPopup>
+      </PopoverRoot>
     </li>
   );
 }

@@ -47,7 +47,7 @@ request of its own when nothing is built yet.
 | [0030](0030-updating-the-code-of-the-tool.md)         | Updating the code of the tool in a project                      | accepted                              |
 | [0031](0031-one-run-at-a-time.md)                     | A workflow that runs one run at a time                          | accepted                              |
 | [0032](0032-application-kinds.md)                     | Kinds of application: a platform open to any language           | accepted, built in steps              |
-| [0033](0033-unconnected-applications.md)              | Applications not connected to the tool                          | accepted, not built (#610)            |
+| [0033](0033-unconnected-applications.md)              | Applications not connected to the tool                          | accepted, built in part (#611)        |
 | [0034](0034-shared-dev-and-own-local.md)              | One Dev per project, each person's own Local, merged saves      | accepted, not built (#613)            |
 | [0035](0035-secondary-environments-set-aside.md)      | Secondary environments copied from a main one                   | set aside (#616)                      |
 | [0036](0036-extensions.md)                            | Extensions: one format for whatever extends the tool            | accepted, partly built                |

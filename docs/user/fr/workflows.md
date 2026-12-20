@@ -1,0 +1,63 @@
+# Workflows
+
+Un workflow est lancé par une **requête HTTP** ou par un **événement**.
+
+|                         | Requête HTTP                | Événement                            |
+| ----------------------- | --------------------------- | ------------------------------------ |
+| Qui attend              | L'appelant, pour la réponse | Personne                             |
+| Enregistré comme un run | Non                         | Oui, étape par étape                 |
+| Après un plantage       | La requête échoue           | Le run reprend là où il s'est arrêté |
+| Sommeil, attente        | Pas disponibles             | Disponibles                          |
+
+Pour un long travail lancé par une requête, laissez la requête émettre un événement, et répondez
+aussitôt.
+
+## Les nœuds
+
+| Nœud                                 | Ce qu'il fait                                                           |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| **Étape de code**                    | Fait tourner votre code, et enregistre son résultat                     |
+| **Appel HTTP**                       | Appelle un autre service                                                |
+| Étapes de base de données            | Lisent, insèrent, modifient ou suppriment des lignes                    |
+| **Fonction**                         | Utilise une fonction partagée par plusieurs workflows                   |
+| **Si**, **Pour chaque**, **Répéter** | Choisir et boucler                                                      |
+| **Dormir**                           | Met le run en pause, des minutes ou des mois, sans occuper de processus |
+| **Attendre**                         | Attend un événement, pendant un temps limité                            |
+| **Émettre**                          | Émet un événement, que son tiroir peut changer pour un autre            |
+| **Essayer**, **Échouer**, **Rendre** | Gérer un échec, refuser, ou finir avec une valeur                       |
+| **Transaction**                      | Plusieurs écritures dans la base : toutes, ou aucune                    |
+| **Groupe**, **Défaire**              | Défaire les étapes faites d'un groupe, ou de tout le run                |
+
+## Les règles qui comptent
+
+1. **Mettez chaque effet dans une étape.** Après un plantage, le code hors des étapes tourne à
+   nouveau. Lire l'horloge, tirer un nombre au hasard et appeler un service vont dans une étape.
+2. **Une étape peut tourner deux fois.** Si le processus s'arrête après l'effet et avant
+   l'enregistrement, l'étape recommence. Donnez au service la clé d'idempotence de l'étape
+   (`stepInfo().idempotencyKey`), ou rendez l'étape transactionnelle quand elle n'écrit que dans
+   votre base.
+3. **Choisissez quoi faire en cas d'échec.** Une étape a un nombre d'essais et un délai qui double à
+   chaque fois. Après le dernier, l'échec remonte au workflow, sauf si l'étape dit de continuer.
+4. **Un à la fois.** Quand un workflow lit une ligne, décide, puis l'écrit, deux runs en même temps
+   peuvent décider de la même valeur. Réglez-le pour tourner un à la fois, pour tous ou par un champ
+   de son entrée. Le panneau Problèmes vous prévient quand il reconnaît ce cas.
+
+## Défaire
+
+Une étape peut en avoir une autre qui la défait : rembourser pour débiter, annuler pour réserver.
+Quand une étape suivante échoue, **Défaire** les appelle de la dernière à la première.
+
+## Versions
+
+Un run durable garde le code avec lequel il a commencé. Ajouter une étape à la fin ne dérange pas les
+runs en cours. Retirer ou déplacer une étape, si : le workflow reçoit alors une nouvelle version.
+
+L'outil s'en charge au commit : l'ancien code est gardé à côté du workflow, dans
+`<workflow>.v<N>.workflow.ts`, pour les runs qui en ont encore besoin. Une fois qu'aucun
+environnement n'en a plus, le panneau Problèmes propose de le retirer. **Aide › Versions** dans la
+console en dit plus.
+
+Vous n'avez pas besoin d'écrire le numéro vous-même. Si vous le faites, la fenêtre du commit dit
+combien de runs utilisent encore l'ancienne version, et **Garder l'ancien code** l'écrit à côté du
+workflow, dans le même commit. Sans lui, ces runs sont bloqués jusqu'à ce que vous restauriez ce
+code.

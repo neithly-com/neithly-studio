@@ -42,6 +42,7 @@ import {
   stepsIn,
   stops,
 } from "#src/components/organigram/outline-words";
+import { PartMark, type RunMarks } from "#src/components/organigram/run-mark";
 import {
   ActionButton,
   actionCode,
@@ -213,6 +214,8 @@ interface Selection {
   adds?: Adds | undefined;
   /** A merge on its way: the « + » stay where they are, disabled. */
   locked?: boolean;
+  /** The run laid on it, where it is at each part; none in the editor. */
+  marks?: RunMarks | undefined;
 }
 
 const NODE =
@@ -265,6 +268,7 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
         {keyed && (
           <span className="ml-auto flex-none text-[11.5px] text-muted-foreground">{type}</span>
         )}
+        <PartMark node={node} marks={selection.marks} className={keyed ? "" : "ml-auto"} />
       </span>
       {node.kind === "step" && node.does === "http" && !node.actions && detail ? (
         <HttpLine detail={detail} />
@@ -1108,6 +1112,7 @@ export function Organigram({
   onSelect,
   adds,
   locked = false,
+  marks,
 }: {
   workflow: IndexedWorkflow;
   /** The text of the file, for the first line of each block of code. */
@@ -1124,6 +1129,8 @@ export function Organigram({
   adds?: Adds | undefined;
   /** A merge on its way: the « + » stay where they are, disabled. */
   locked?: boolean;
+  /** The run laid on it (#559): where it is at each part. */
+  marks?: RunMarks | undefined;
 }) {
   const { t } = useTranslation("parts");
   const [zoom, setZoom] = useState(1);
@@ -1140,7 +1147,7 @@ export function Organigram({
     centered.current = shown;
     element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2;
   }, [shown]);
-  const selection = { selected, action: selectedAction, onSelect, text, adds, locked };
+  const selection = { selected, action: selectedAction, onSelect, text, adds, locked, marks };
   const end = endOf(workflow.trigger);
   const named = workflow.slug ?? workflow.declaredAs;
   const zoomTo = (next: number) =>

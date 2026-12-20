@@ -252,7 +252,8 @@ export const renameProjectSchema = newProjectSchema.extend({ ...appearance, ...a
 
 /**
  * What an environment deploys of an application: its address, or nothing. The key goes with the
- * environment, one for all its APIs (ADR 0022).
+ * environment, one for all its APIs (ADR 0022). An application not connected (ADR 0033) is
+ * deployed where the tool does not reach it: its address is only said, and takes no key.
  */
 const deploymentInput = <Ref extends z.ZodType>(ref: Ref) =>
   z.discriminatedUnion("deployed", [
@@ -260,6 +261,8 @@ const deploymentInput = <Ref extends z.ZodType>(ref: Ref) =>
       application: ref,
       deployed: z.literal(true),
       url: apiUrl,
+      /** Reached by the tool through its admin API. Left out: connected, as before ADR 0033. */
+      connected: z.boolean().optional(),
     }),
     z.object({ application: ref, deployed: z.literal(false) }),
   ]);
@@ -490,6 +493,11 @@ export const applicationsReadSchema = z.object({
 export const deploymentSchema = z.object({
   applicationId: z.uuid(),
   url: z.string(),
+  /**
+   * The tool reaches it through its admin API. False (ADR 0033): deployed where the tool does not
+   * reach, it has no console, only its facts in the navigation bar.
+   */
+  connected: z.boolean(),
   keySetAt: z.iso.datetime({ offset: true }).nullable(),
 });
 

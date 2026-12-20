@@ -25,5 +25,8 @@ For people who build applications with the tool. No knowledge of its own code is
 | **Event**       | A fact with a name and a payload, such as `order.shipped`. It starts or resumes runs |
 | **Draft**       | A change made in the editor and not committed yet                                    |
 
+This guide is also in the tool: **Guide**, at the bottom of the sidebar, and the **?** at the top of
+a page, which opens the section about it.
+
 The language, the theme, the density and the dates are in **Preferences**, and stay in your browser.
 Press `Ctrl K` to go anywhere, and `?` to see the keyboard shortcuts.
