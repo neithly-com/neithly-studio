@@ -119,5 +119,23 @@
     "removeFailed": "The passkey could not be removed: {{reason}}",
     "cancelled": "The passkey was not made: the request was closed or ended.",
     "failed": "The passkey could not be made: {{reason}}"
+  },
+  "github": {
+    "title": "GitHub",
+    "hint": "Sign in with your GitHub account. Only a GitHub account you link here, or join with from an invitation, can sign in.",
+    "loading": "Reading the GitHub account…",
+    "loadError": "The linked GitHub account could not be read.",
+    "linked": "Linked to {{login}}",
+    "notLinked": "No GitHub account is linked.",
+    "link": "Link GitHub",
+    "relink": "Link another GitHub account",
+    "unlink": "Unlink GitHub",
+    "unlinked": "GitHub is unlinked.",
+    "unlinkFailed": "GitHub could not be unlinked: {{reason}}",
+    "results": {
+      "linked": "GitHub is linked.",
+      "taken": "This GitHub account is linked to another account.",
+      "refused": "GitHub did not complete. Try again."
+    }
   }
 }

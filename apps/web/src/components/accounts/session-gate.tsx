@@ -11,6 +11,12 @@ import {
   useReadSession,
 } from "#src/api/generated/api";
 import {
+  GithubButton,
+  GithubNotice,
+  useGithubEnabled,
+  useGithubResult,
+} from "#src/components/accounts/github";
+import {
   failureOf,
   passkeysAvailable,
   signInWithAPasskey,
@@ -153,6 +159,8 @@ function FirstAccount() {
 function SignIn() {
   const { t } = useTranslation("shell");
   const signedIn = useSignedIn();
+  const github = useGithubEnabled();
+  const githubResult = useGithubResult();
   const form = useAppForm({
     defaultValues: { email: "", password: "" },
     validators: { onSubmit: signInSchema },
@@ -189,6 +197,8 @@ function SignIn() {
         </form.Form>
       </form.AppForm>
       {passkeysAvailable() && <PasskeySignIn onSignedIn={signedIn} />}
+      {github && <GithubButton intent="signin">{t("account.signIn.github")}</GithubButton>}
+      <GithubNotice result={githubResult} keys="shell:account.githubResults" />
     </Screen>
   );
 }

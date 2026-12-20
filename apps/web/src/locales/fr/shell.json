@@ -190,10 +190,15 @@
       "passkey": "Se connecter avec une clé d'accès",
       "passkeyCancelled": "La clé d'accès n'a pas été utilisée.",
       "passkeyUnknown": "Aucune clé d'accès de cet outil n'a répondu. Connectez-vous avec votre mot de passe.",
-      "passkeyFailed": "La clé d'accès n'a pas pu servir."
+      "passkeyFailed": "La clé d'accès n'a pas pu servir.",
+      "github": "Se connecter avec GitHub"
     },
     "signOut": "Se déconnecter du compte de {{name}}",
     "signOutShort": "Se déconnecter",
-    "signOutFailed": "La déconnexion a échoué : réessayez."
+    "signOutFailed": "La déconnexion a échoué : réessayez.",
+    "githubResults": {
+      "unknown": "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans les préférences.",
+      "refused": "La connexion avec GitHub n'a pas abouti. Réessayez, ou connectez-vous avec votre mot de passe."
+    }
   }
 }

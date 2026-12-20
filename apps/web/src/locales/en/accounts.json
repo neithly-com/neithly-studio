@@ -47,7 +47,16 @@
     "gone": "This link is no longer valid.",
     "goneHint": "It was used, revoked or has ended. Ask an admin for another.",
     "taken": "An account has this email address already.",
-    "unreadable": "The invitation could not be read."
+    "unreadable": "The invitation could not be read.",
+    "github": "Join with GitHub",
+    "githubHint": "or",
+    "githubResults": {
+      "no-email": "This GitHub account has no verified email address: verify one on GitHub, or join with a password.",
+      "email-taken": "An account has the email address of this GitHub account already: sign in, then link GitHub in the preferences.",
+      "gone": "This link is no longer valid.",
+      "taken": "This GitHub account is linked to another account.",
+      "refused": "GitHub did not complete. Try again."
+    }
   },
   "onlyAdmins": "Only an admin may see the people."
 }

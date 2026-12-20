@@ -121,5 +121,23 @@
     "removeFailed": "La clé d'accès n'a pas pu être retirée : {{reason}}",
     "cancelled": "La clé d'accès n'a pas été faite : la demande a été fermée ou a pris fin.",
     "failed": "La clé d'accès n'a pas pu être faite : {{reason}}"
+  },
+  "github": {
+    "title": "GitHub",
+    "hint": "Connectez-vous avec votre compte GitHub. Seul un compte GitHub relié ici, ou avec lequel on rejoint depuis une invitation, peut se connecter.",
+    "loading": "Lecture du compte GitHub…",
+    "loadError": "Le compte GitHub relié n'a pas pu être lu.",
+    "linked": "Relié à {{login}}",
+    "notLinked": "Aucun compte GitHub n'est relié.",
+    "link": "Relier GitHub",
+    "relink": "Relier un autre compte GitHub",
+    "unlink": "Détacher GitHub",
+    "unlinked": "GitHub est détaché.",
+    "unlinkFailed": "GitHub n'a pas pu être détaché : {{reason}}",
+    "results": {
+      "linked": "GitHub est relié.",
+      "taken": "Ce compte GitHub est relié à un autre compte.",
+      "refused": "GitHub n'a pas abouti. Réessayez."
+    }
   }
 }

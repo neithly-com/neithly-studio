@@ -9,6 +9,12 @@ import {
   getReadSessionQueryKey,
   useReadInvitation,
 } from "#src/api/generated/api";
+import {
+  GithubButton,
+  GithubNotice,
+  useGithubEnabled,
+  useGithubResult,
+} from "#src/components/accounts/github";
 import { Screen } from "#src/components/accounts/session-gate";
 import { useAppForm } from "#src/components/app-form";
 import { PageLoadError } from "#src/components/load-state";
@@ -24,6 +30,8 @@ export function InvitationScreen({ token }: { token: string }) {
   const invitation = useReadInvitation(token);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const github = useGithubEnabled();
+  const githubResult = useGithubResult();
   const form = useAppForm({
     defaultValues: { name: "", email: "", password: "" },
     validators: { onSubmit: acceptInvitationSchema.omit({ token: true }) },
@@ -91,6 +99,12 @@ export function InvitationScreen({ token }: { token: string }) {
           <form.SubmitButton>{t("accounts:accept.create")}</form.SubmitButton>
         </form.Form>
       </form.AppForm>
+      {github && (
+        <GithubButton intent="invite" token={token}>
+          {t("accounts:accept.github")}
+        </GithubButton>
+      )}
+      <GithubNotice result={githubResult} keys="accounts:accept.githubResults" />
     </Screen>
   );
 }
