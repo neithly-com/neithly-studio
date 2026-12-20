@@ -171,7 +171,7 @@ export function LocalLink({
     return (
       <section
         aria-labelledby={`${id}-title`}
-        className="flex max-w-3xl flex-col overflow-hidden rounded-xl border bg-card text-sm"
+        className="flex w-full max-w-3xl flex-col overflow-hidden rounded-xl border bg-card text-sm"
       >
         <div className="flex flex-col items-center gap-4 border-b bg-muted/30 px-6 py-6 text-center sm:flex-row sm:text-left">
           <LinkIllustration label={t("local.illustration")} />

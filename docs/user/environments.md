@@ -9,7 +9,7 @@
 
 ## Local
 
-Until Local is linked, its dashboard shows **Link your local project** and its three numbered
+Until Local is linked, its dashboard shows only **Link your local project**, centred, and its three numbered
 steps: start the project on your machine, allow this site to read it, paste the key. Get the code
 (clone the remote, or download it), then follow [your code](your-code.md#run-it). On the page of
 Local, paste the `ADMIN_API_KEY` of `apps/api/.env`. Your browser reads your machine

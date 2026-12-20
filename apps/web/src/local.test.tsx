@@ -141,6 +141,11 @@ describe("Local, read by this browser", () => {
     expect(
       steps[2]?.contains(card.getByLabelText("Collez la clé d'administration locale").element()),
     ).toBe(true);
+    // Until it is linked, the page is the card alone: no heading, the card in its middle.
+    expect(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }).query()).toBeNull();
+    const box = card.element().getBoundingClientRect();
+    const main = document.querySelector("main")!.getBoundingClientRect();
+    expect(Math.abs(box.left + box.width / 2 - (main.left + main.width / 2))).toBeLessThan(2);
   });
 
   it("links the project on this machine with its key, kept in this browser only", async () => {
@@ -157,6 +162,9 @@ describe("Local, read by this browser", () => {
     await card.getByRole("button", { name: "Relier" }).click();
     await expect
       .element(screen.getByText(/Sur votre machine · lu par ce navigateur sur/))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
       .toBeVisible();
     await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
 
