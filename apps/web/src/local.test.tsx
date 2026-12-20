@@ -130,7 +130,13 @@ describe("Local, read by this browser", () => {
       .element(screen.getByRole("heading", { name: "Relier votre projet local" }))
       .toBeVisible();
     expect(screen.getByRole("heading", { level: 1 }).query()).toBeNull();
-    expect(screen.getByText(/Clé refusée/).query()).toBeNull();
+    // The page says no error of its own (the sidebar keeps the state of each application).
+    expect(
+      screen
+        .getByRole("main")
+        .getByText(/Clé refusée/)
+        .query(),
+    ).toBeNull();
     expect(toLocal).toEqual([]);
     expect(toTool).toEqual([]);
 
