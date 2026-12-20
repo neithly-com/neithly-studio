@@ -105,7 +105,7 @@ function held() {
 
 describe("a new project", () => {
   // In StrictMode, as in dev: React mounts the page twice, and it still opens what it made.
-  it("is made on one page from scratch, its first application named, then opens in the editor", async () => {
+  it("is made on one page from scratch, with no application, then opens in the editor", async () => {
     const sent = serveCreation();
     const screen = await renderApp("/projects/new", { strict: true });
     await expect
@@ -115,7 +115,10 @@ describe("a new project", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "Branche principale" }))
       .toHaveValue("main");
-    await expect.element(screen.getByText("Dans le dossier apps/api")).toBeInTheDocument();
+    // Its first application comes later, from the project: nothing to name here.
+    await expect
+      .element(screen.getByRole("textbox", { name: "Première application" }))
+      .not.toBeInTheDocument();
     await expect
       .element(
         screen.getByText(
@@ -125,14 +128,11 @@ describe("a new project", () => {
       .toBeVisible();
 
     await screen.getByRole("textbox", { name: "Nom du projet" }).fill("Support");
-    await screen.getByRole("textbox", { name: "Première application" }).fill("API Support");
     await screen.getByRole("button", { name: "Créer le projet" }).click();
 
     await expect.poll(() => screen.router.state.location.pathname).toBe(editor);
     expect(sent).toEqual({
-      project: [
-        { name: "Support", applications: [{ slug: "api", name: "API Support", type: "api" }] },
-      ],
+      project: [{ name: "Support" }],
       repository: [{ start: "empty", defaultBranch: "main" }],
       order: ["project", `repository of ${created.id}`],
     });
@@ -183,16 +183,12 @@ describe("a new project", () => {
   it("says what is wrong under each field, the focus on the first, and sends nothing", async () => {
     const sent = serveCreation();
     const screen = await renderApp("/projects/new");
-    await screen.getByRole("textbox", { name: "Première application" }).fill("");
     await screen.getByRole("textbox", { name: "Branche principale" }).fill("-main");
     await screen.getByRole("button", { name: "Créer le projet" }).click();
 
     const name = screen.getByRole("textbox", { name: "Nom du projet" });
     await expect.element(name).toHaveAttribute("aria-invalid", "true");
     await expect.element(name).toHaveFocus();
-    await expect
-      .element(screen.getByRole("textbox", { name: "Première application" }))
-      .toHaveAttribute("aria-invalid", "true");
     await expect
       .element(
         screen.getByText(/Pas de « \.\. », de partie vide ou qui commence par « \. » ou « - »/),

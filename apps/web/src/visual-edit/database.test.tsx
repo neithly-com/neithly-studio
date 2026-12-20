@@ -1247,6 +1247,25 @@ return orderRow;`);
       .toHaveAttribute("placeholder", "Toutes");
   });
 
+  it("skips rows in a read of rows for the next page, after its limit (#522)", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
+    await menu.getByRole("option", { name: "Lire des lignes", exact: true }).click();
+    const drawer = screen.getByRole("complementary", { name: "rows · Lire des lignes" });
+    await expect.element(drawer, SOON).toBeVisible();
+    const skipped = drawer.getByRole("textbox", { name: "Lignes à passer" });
+    await expect.element(skipped).toHaveAttribute("placeholder", "Aucune");
+
+    await skipped.fill("100");
+    await userEvent.keyboard("{Enter}");
+
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(".from(ordersTable).limit(100).offset(100);");
+  });
+
   it("adds a delete that deletes no row before its condition is changed, and keeps one (J16)", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();

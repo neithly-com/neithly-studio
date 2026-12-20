@@ -1,6 +1,7 @@
 import { replaceCode, replaceMethod } from "./edit-code";
 import { editDatabase, setColumn } from "./edit-database";
 import { syncDeclared } from "./edit-declared";
+import { setStepDoc } from "./edit-doc";
 import { editField, type FieldEdit } from "./edit-fields";
 import { insertPart } from "./edit-insert";
 import { editSetting } from "./edit-options";
@@ -135,6 +136,11 @@ export type Edit =
    * undo with it), or the key of a step written in place, a group, a sleep or a wait.
    */
   | ({ kind: "rename"; name: string } & PartAt)
+  /**
+   * The documentation of a part: `//` lines above its statement, written at its indentation; the
+   * comments there replaced, and gone when it is empty (#515).
+   */
+  | ({ kind: "doc"; doc: string } & PartAt)
   /**
    * The code of a block of code, as its drawer shows it (`blockCode`): written in its place, its
    * lines at the indentation of the block (edit-code.ts).
@@ -295,6 +301,8 @@ export type DatabaseEdit =
   | ({ kind: "kept"; columns: readonly string[] | undefined } & PartAt)
   /** How many rows a read of rows gives at most (`limit(…)`, J16): all of them when undefined. */
   | ({ kind: "limit"; limit: number | undefined } & PartAt)
+  /** How many rows a read of rows skips (`offset(…)`, #522), for the next page: none when undefined. */
+  | ({ kind: "offset"; offset: number | undefined } & PartAt)
   /** The column a total adds up (`sum(t.quantity)`, J16). */
   | ({ kind: "summed"; column: string } & PartAt);
 
@@ -327,6 +335,9 @@ function make(writer: Writer, edit: Edit) {
     case "rename":
       renamePart(writer, edit.at, edit.undo, edit.name);
       break;
+    case "doc":
+      setStepDoc(writer, edit.at, edit.doc);
+      break;
     case "code":
       replaceCode(writer, edit.at, edit.code);
       break;
@@ -352,6 +363,7 @@ function make(writer: Writer, edit: Edit) {
     case "table":
     case "kept":
     case "limit":
+    case "offset":
     case "summed":
       editDatabase(writer, edit);
       break;

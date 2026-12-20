@@ -531,6 +531,15 @@
     "all": "Toutes",
     "hint": "Le journal du run garde les lignes que l'étape rend. Vide : toutes."
   },
+  "problem": {
+    "error": "Erreur : {{text}}",
+    "warning": "Avertissement : {{text}}"
+  },
+  "offset": {
+    "label": "Lignes à passer",
+    "none": "Aucune",
+    "hint": "Pour la page suivante : les premières lignes sont laissées de côté. Écrit après le nombre de lignes au plus."
+  },
   "givesCount": "Elle rend leur nombre : 0 quand aucune ligne ne remplit ses conditions.",
   "givesTotal": "Elle rend le total de la colonne : 0 quand aucune ligne ne remplit ses conditions.",
   "payload": "Données envoyées",
@@ -566,6 +575,8 @@
   "settings": {
     "unit": "{{name}} : unité",
     "identifier": "Identifiant",
+    "documentation": "Documentation",
+    "documentationHint": "Écrite en commentaires au-dessus de l'étape dans le code : à quoi elle sert, en quelques lignes.",
     "identifierHint": "Son nom dans le journal ; une étape en méthode change de nom avec ses appels.",
     "ofFunction": "Les réglages de cette étape sont ceux de sa fonction, dans son fichier.",
     "attempts": "Essais",

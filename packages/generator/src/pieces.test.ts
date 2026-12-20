@@ -14,6 +14,8 @@ const manifest = (files: { path: string; content: string }[], path = "package.js
 
 const core = await projectFiles("Boutique", { pieces: [] });
 const database = await projectFiles("Boutique", { pieces: ["database"] });
+const api = [{ id: "api", port: 3000 }];
+const alone = await projectFiles("Boutique", { pieces: [], apps: api });
 
 describe("projectFiles", () => {
   it("is the core alone for a project with no piece", () => {
@@ -65,7 +67,10 @@ describe("projectFiles", () => {
 
   it("is the starter of today with an application", async () => {
     expect(
-      await projectFiles("Boutique", { pieces: [], apps: [{ id: "api", port: 3000 }] }),
+      await projectFiles("Boutique", {
+        pieces: ["database", "engine"],
+        apps: [{ id: "api", port: 3000 }],
+      }),
     ).toEqual(await starterFiles("Boutique", "api"));
   });
 
@@ -74,9 +79,56 @@ describe("projectFiles", () => {
     expect(() => projectFiles("!!!", { pieces: [] })).toThrow("use letters or digits");
   });
 
+  it("is an API with no database, queue or workflow when it is alone", () => {
+    const paths = pathsOf(alone);
+    expect(paths).toContain("apps/api/src/admin/lean-admin.ts");
+    expect(paths.filter((path) => /^packages\/(db|queue|workflow)\//.test(path))).toEqual([]);
+    expect(paths.filter((path) => path.startsWith("docker/"))).toEqual([]);
+    for (const file of [
+      "database.ts",
+      "database-errors.ts",
+      "migrate.ts",
+      "valkey.ts",
+      "workflows/workflows.module.ts",
+      "admin/data.ts",
+      "admin/actions.controller.ts",
+      "admin/test.controller.ts",
+    ]) {
+      expect(paths).not.toContain(`apps/api/src/${file}`);
+    }
+    const app = manifest(alone, "apps/api/package.json").dependencies;
+    for (const name of ["@repo/db", "@repo/queue", "@repo/workflow", "drizzle-orm", "bullmq"]) {
+      expect(app).not.toHaveProperty(name);
+    }
+    expect(contentOf(alone, "pnpm-workspace.yaml")).not.toMatch(/drizzle|bullmq|msgpackr/);
+    expect(contentOf(alone, "apps/api/src/app.module.ts")).not.toMatch(
+      /DatabaseModule|ValkeyModule|WorkflowsModule/,
+    );
+    expect(contentOf(alone, "apps/api/src/env.ts")).not.toMatch(/dbEnv|queueEnv/);
+    expect(contentOf(alone, "apps/api/.env.example")).not.toMatch(/DATABASE_URL|VALKEY_URL/);
+    // Nothing waits for migrations that no one writes.
+    expect(contentOf(alone, "apps/api/turbo.jsonc")).not.toContain("db:migrate");
+    // The bootstrap writes the .env files, and starts no container.
+    expect(contentOf(alone, "scripts/bootstrap.ts")).not.toContain("docker compose");
+    expect(Object.keys(manifest(alone).scripts)).not.toContain("infra:up");
+  });
+
+  it("is the API with a database, and no engine, when it has the database alone", async () => {
+    const withDatabase = await projectFiles("Boutique", { pieces: ["database"], apps: api });
+    const paths = pathsOf(withDatabase);
+    expect(paths).toContain("packages/db/src/client.ts");
+    expect(paths).toContain("apps/api/src/database.ts");
+    expect(paths).toContain("apps/api/src/admin/data.controller.ts");
+    expect(paths).not.toContain("apps/api/src/valkey.ts");
+    expect(paths.filter((path) => /^packages\/(queue|workflow)\//.test(path))).toEqual([]);
+    expect(contentOf(withDatabase, "packages/db/src/schema.ts")).not.toContain("@repo/workflow");
+    expect(contentOf(withDatabase, "apps/api/src/app.module.ts")).toMatch(/DatabaseModule/);
+    expect(contentOf(withDatabase, "apps/api/src/app.module.ts")).not.toMatch(/ValkeyModule/);
+  });
+
   it("leaves no marker in what it writes", async () => {
     const full = await starterFiles("Boutique", "api");
-    for (const files of [core, database, full]) {
+    for (const files of [core, database, alone, full]) {
       expect(files.filter((file) => file.content.includes("piece:"))).toEqual([]);
     }
   });
