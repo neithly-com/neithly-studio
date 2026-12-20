@@ -45,7 +45,8 @@ remplissez la requête et envoyez-la. La réponse s'affiche sous la requête.
 
 Un workflow qui répond dans la requête ne laisse pas de run. Pour voir un run durable, créez un
 workflow lancé par un **événement**, puis émettez cet événement depuis le mode test (le bord gauche du panneau de droite se tire pour l'élargir, la largeur est gardée) : le run
-s'affiche étape par étape, et vous pouvez avancer le temps au lieu d'attendre un sommeil.
+s'affiche étape par étape, et vous pouvez avancer le temps au lieu d'attendre un sommeil. Les runs, les
+événements et les journaux partagent un même bloc en bas : tirez son bord haut pour l'agrandir.
 
 ## Ensuite
 

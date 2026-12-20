@@ -1,6 +1,7 @@
 # 0044. `nocode check --env`: what a deployment would break
 
-Date: 20 December 2026. Status: accepted (#560). Follows ADR 0019 (the CLI is `nocode`, with
+Date: 20 December 2026. Status: accepted (#560); `nocode check` without `--env` built on 20 December 2026
+(#560, the part it left out). Follows ADR 0019 (the CLI is `nocode`, with
 `check --env` optional), ADR 0022 (versions, "blocked: version missing") and ADR 0043 (the
 variables an environment lacks).
 
@@ -16,8 +17,17 @@ puts them in front of someone who deploys by hand to Staging or Production, from
 - **A real command**, `nocode check --env <environment>`, in `packages/cli`. It reads the working
   tree and the admin API of the environment, and writes nothing: no file, no run, no request other
   than a GET. `pnpm nocode check --env staging` builds it (Rspack, one file, `dist/nocode.js`) and
-  runs it. `nocode check` with no `--env`, the validation of the code of ADR 0019, is not built:
-  the command says so.
+  runs it.
+- **`nocode check` with no `--env` is the validation of the code** (ADR 0019): it reads every
+  element file, module and controller of the working tree (not `node_modules`, `dist`, `build`,
+  `.git`, `.turbo`) and gives them to `indexProject` of `@repo/element-index`, the index the editor
+  and the executor use. It reports what that index reports, one line per problem
+  (`path:line  severity  code  message`) or `--json`: duplicated workflows and events, workflows
+  that cannot be replayed (ADR 0023), decorators that do not match their code, tables, routes. It
+  needs no network, no key and no install, so a CI can run it first. **Exit code**: 0 when there is
+  no error (warnings are shown and do not fail), 1 for at least one error, 2 when the command is
+  misused or the folder cannot be read. The problems that need the history (a breaking change
+  without a new version) are left to the executor: a working tree has none.
 - **`nocode.json` at the root says where each environment runs**: the address of each application
   of `apps/`. No key in it: the admin key of an environment is read from `NOCODE_KEY_<NAME>`
   (`NOCODE_KEY_STAGING`), as the file is committed and the key must not be. The key goes to the

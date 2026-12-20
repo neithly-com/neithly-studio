@@ -6,7 +6,7 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { branchOf, commitOf } from "#src/admin/local";
+import { branchOf, commitOf } from "#src/admin/process/local";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
 
 describe("the branch Local runs", () => {

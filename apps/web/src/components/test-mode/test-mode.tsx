@@ -16,7 +16,7 @@ import {
 } from "#src/api/generated/api";
 import type { AdminRun, Project, ProjectEnvironmentsItem } from "#src/api/generated/api.schemas";
 import { FormError } from "#src/components/form";
-import { QueryState, StaleNotice, StateBlock } from "#src/components/load-state";
+import { StateBlock } from "#src/components/load-state";
 import { useLocalKey } from "#src/components/local-link";
 import { RunTimeline } from "#src/components/run-timeline";
 import { Diagnosis } from "#src/components/run/diagnosis";
@@ -33,7 +33,6 @@ import {
 } from "#src/components/test-mode/launch-tab";
 import { TestDock } from "#src/components/test-mode/test-dock";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
-import { Time } from "#src/components/time";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { PageTabs } from "#src/components/ui/page-tabs";
@@ -57,7 +56,6 @@ import {
   untestable,
 } from "#src/lib/test-mode";
 import { useEngineNow } from "#src/lib/time";
-import { cn } from "#src/lib/utils";
 
 /** The runs the test mode lists: the last ones, the newest first. */
 const RECENT_RUNS = 20;
@@ -358,7 +356,7 @@ function Tested({
   // Dev does, by the sidebar.
   return (
     <div
-      className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] grid-rows-[minmax(0,1fr)_minmax(10rem,16rem)]"
+      className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] grid-rows-[minmax(0,1fr)_auto]"
       style={
         panel.width === undefined
           ? undefined
@@ -369,47 +367,6 @@ function Tested({
         aria-label={t("runs.of", { environment: tested.name })}
         className="flex min-h-0 flex-col"
       >
-        <nav aria-label={t("runs.latest")} className="max-h-36 shrink-0 overflow-auto border-b">
-          <StaleNotice query={runs} className="border-b px-3 py-2">
-            {t("common:stale.runs")}
-          </StaleNotice>
-          {/* Loading and failed, in a margin of their own; the rows have theirs. */}
-          <div className={runs.data ? undefined : "p-3"}>
-            <QueryState query={runs} loading={t("runs.loading")}>
-              {(data) =>
-                data.runs.length === 0 ? (
-                  <p className={cn(PLACEHOLDER, "p-3")}>
-                    {t("runs.none", { environment: tested.name })}
-                  </p>
-                ) : (
-                  <ul className="flex flex-col">
-                    {data.runs.map((run) => (
-                      <li key={run.id}>
-                        <button
-                          type="button"
-                          aria-current={run.id === runId ? "true" : undefined}
-                          onClick={() => {
-                            setChosenRun(run.id);
-                            setChosenStep(undefined);
-                          }}
-                          className="flex w-full items-center gap-3 border-b px-3 py-1.5 text-left text-sm hover:bg-muted/40 aria-[current=true]:bg-muted/60"
-                        >
-                          <span className="min-w-0 flex-1 truncate font-mono text-xs">
-                            {run.workflow}
-                          </span>
-                          <RunStatusPill status={run.status} />
-                          <span className="text-xs text-muted-foreground">
-                            <Time value={run.createdAt} />
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              }
-            </QueryState>
-          </div>
-        </nav>
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {runId ? (
             <TestRun
@@ -494,6 +451,12 @@ function Tested({
       <TestDock
         tested={tested}
         apis={apis}
+        runs={runs}
+        chosenRun={runId}
+        onChooseRun={(id) => {
+          setChosenRun(id);
+          setChosenStep(undefined);
+        }}
         emissions={emissions.data?.emissions}
         emissionsFailure={
           emissions.isError

@@ -187,7 +187,8 @@ describe("merging the branch worked on from its menu", () => {
     await settle.getByRole("button", { name: "Garder dev" }).click();
     await settle.getByRole("button", { name: "Enregistrer sur dev" }).click();
 
-    expect(resolved).toHaveLength(1);
+    // The click answers before the request is received: wait for it.
+    await expect.poll(() => resolved.length).toBe(1);
     expect(resolved[0]!.query.get("source")).toBe("dev");
     expect(resolved[0]!.query.get("target")).toBe("main");
     expect(resolved[0]!.body).toMatchObject({

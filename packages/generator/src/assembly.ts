@@ -103,7 +103,7 @@ export function appModuleSource(parts: ModuleParts, pieces: ReadonlySet<Piece> =
     `import { LoggerModule } from "nestjs-pino";`,
     "",
     `import { AdminModule } from "#src/admin/admin.module";`,
-    `import { logDestination } from "#src/admin/log-tail";`,
+    `import { logDestination } from "#src/admin/process/log-tail";`,
     ...(pieces.has("database") ? [`import { DatabaseModule } from "#src/database";`] : []),
     `import { type ApiEnv, ENV, EnvModule } from "#src/env";`,
     `import { HealthModule } from "#src/health/health.module";`,
