@@ -116,6 +116,7 @@
     "open": "Documentation de {{name}}"
   },
   "column": {
+    "array": "Une liste de valeurs : {{name}}",
     "newOne": "Nouvelle colonne",
     "addThis": "Ajouter",
     "add": "Ajouter une colonne",

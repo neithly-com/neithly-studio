@@ -6,6 +6,8 @@ import { LOOKUP } from "#src/projects/addresses";
 import { AdminClient } from "#src/projects/admin-client";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { BranchCommits } from "#src/projects/branch-commits.service";
+import { BranchMergesController } from "#src/projects/branch-merges.controller";
+import { BranchMergesService } from "#src/projects/branch-merges.service";
 import { BranchesService } from "#src/projects/branches.service";
 import { ConflictsService } from "#src/projects/conflicts.service";
 import { ConnectionTestsController } from "#src/projects/connection-tests.controller";
@@ -49,6 +51,7 @@ import { ViewsService } from "#src/projects/views.service";
     TestModeController,
     RunActionsController,
     MergeRequestsController,
+    BranchMergesController,
   ],
   // The extensions read the applications of each project, to tell which they serve, and ask the
   // executor to remove the tools of those gone.
@@ -70,6 +73,7 @@ import { ViewsService } from "#src/projects/views.service";
     BranchCommits,
     BranchesService,
     ConflictsService,
+    BranchMergesService,
     ToolCodeService,
     DraftsService,
     DevService,
