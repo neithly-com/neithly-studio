@@ -113,6 +113,7 @@ describe("the document of the routes of the projects", () => {
       fetchRepository: repository("200", "409"),
       createRepositoryBranch: repository("201", "409"),
       previewBranchDeletion: repository("200", "409"),
+      readBranchProtection: repository("200"),
       deleteRepositoryBranch: repository("200", "409"),
       readToolCode: repository("200"),
       readToolCodeConflict: repository("200"),
