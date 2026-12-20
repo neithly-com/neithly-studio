@@ -10,6 +10,7 @@ import {
   Inject,
   Param,
   Post,
+  Put,
   Query,
   SerializeOptions,
   UseFilters,
@@ -37,6 +38,7 @@ import {
   installExtensionSchema,
   projectExtensionsSchema,
   removeProjectExtensionSchema,
+  setRouteOverridesSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
@@ -220,5 +222,22 @@ export class ExtensionsController {
     body: z.output<typeof removeProjectExtensionSchema>,
   ) {
     return this.projectExtensions.remove(projectId, extensionId, body);
+  }
+
+  /**
+   * Changes the path, access or rate limit of routes of a module, on a branch of its own to merge
+   * from the editor: kept in `nocode.extensions.json`, so its updates keep them.
+   */
+  @Put("projects/:projectId/extensions/:extensionId/overrides")
+  @HttpCode(201)
+  @SerializeOptions({ schema: addedExtensionSchema })
+  @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
+  @ApiConflictResponse({ description: "A route it does not have, or two routes on one path" })
+  setProjectExtensionOverrides(
+    @Param({ schema: projectExtensionParams })
+    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    @Body({ schema: setRouteOverridesSchema }) body: z.output<typeof setRouteOverridesSchema>,
+  ) {
+    return this.projectExtensions.setOverrides(projectId, extensionId, body);
   }
 }
