@@ -4,7 +4,7 @@ Date: 15 November 2026. Status: accepted. Completes ADR 0019, and replaces the p
 below. Its section "The infrastructure" is replaced by ADR 0021: a single image. Revised on 22
 November 2026: each module arranges its workflows and its events in its folders (see "Revision of 22
 November 2026"). Revised on 9 December 2026: the test mode follows the environment chosen, Local or
-Dev (see "Revision of 9 December 2026").
+Dev (see "Revision of 9 December 2026"). ADR 0034 says who shares Dev and Local.
 
 ## Context
 
