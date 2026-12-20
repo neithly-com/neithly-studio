@@ -15,11 +15,10 @@ import { cn } from "#src/lib/utils";
 
 // The band at the top of the page of a project, as in Notion (VP-3): one of the colours of the
 // console, set and changed from the page itself, kept with the project. A project with none shows
-// only the button that adds one, beside its heading.
+// only the button that adds one, under its heading.
 
-/** The band of a project, and the menu that sets or changes it. */
-export function ProjectBanner({ project }: { project: Project }) {
-  const { t } = useTranslation(["projects", "common"]);
+/** What sets and changes the banner of a project, with the refusal it met. */
+function useBanner(project: Project) {
   const write = useWriteProject();
   const [failure, setFailure] = useState<string>();
   const choose = async (banner: PlaceColor | null) => {
@@ -32,15 +31,29 @@ export function ProjectBanner({ project }: { project: Project }) {
       setFailure(refusalOf(error as Error & { status?: number }));
     }
   };
+  return { choose, failure };
+}
+
+/** The band itself, above the heading: nothing when the project has none, so the heading of every
+ * page stays at one height. */
+export function ProjectBannerBand({ project }: { project: Project }) {
+  const { t } = useTranslation("projects");
+  if (!project.banner) return null;
+  return (
+    <div
+      role="img"
+      aria-label={t("banner.of", { color: t(`appearance.colors.${project.banner}`) })}
+      className={cn("h-24 rounded-xl", PLACE_COLOR[project.banner].swatch)}
+    />
+  );
+}
+
+/** The menu that adds, changes or takes away the banner, under the heading. */
+export function ProjectBannerMenu({ project }: { project: Project }) {
+  const { t } = useTranslation("projects");
+  const { choose, failure } = useBanner(project);
   return (
     <div className="flex flex-col gap-2">
-      {project.banner && (
-        <div
-          role="img"
-          aria-label={t("banner.of", { color: t(`appearance.colors.${project.banner}`) })}
-          className={cn("h-24 rounded-xl", PLACE_COLOR[project.banner].swatch)}
-        />
-      )}
       <div className="flex">
         <MenuRoot>
           <Menu.Trigger
