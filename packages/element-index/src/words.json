@@ -399,6 +399,7 @@
     "notAwaited": "{{call}} is not awaited: the engine makes one step at a time, with await.",
     "together": "{{call}} is in {{name}}: the engine makes one step at a time.",
     "rollback": "rollback() is used in a catch.",
+    "throwInRun": "In run, a throw other than new WorkflowError(…) is replayed with the code: put it in a step, or throw a WorkflowError.",
     "instanceof": "On replay, a replayed error is no longer a {{type}}: compare error.name, or the status of a WorkflowError.",
     "undoUnknown": "The undo of {{step}} names {{undo}}, which is not a method of {{class}}.",
     "primitiveInStep": "{{step}} calls {{name}}(): a step makes no step of its own, no sleep, no wait, no group and no rollback.",

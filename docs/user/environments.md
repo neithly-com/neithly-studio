@@ -87,6 +87,7 @@ Dev is deployed by the tool, on its own server: its applications are always conn
 **Events** lists the events of an environment: what emits each, what it starts and what waits for it.
 Search by name, keep only the events that start nothing, that nothing emits or that something
 awaits, and click a name to read it in a panel beside the list, each workflow a link to its page.
+The **Flow** page opens the same panel when you click an event in a chain.
 
 ## Variables the environment lacks
 
