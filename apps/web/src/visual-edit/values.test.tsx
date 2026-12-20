@@ -320,6 +320,13 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toBeVisible();
     expect(sent.getByRole("textbox", { name: "Nom du champ" }).query()).toBeNull();
     expect(formats).toHaveLength(2);
+    // (#521) What takes a field off is a red trash can.
+    expect(
+      sent
+        .getByRole("button", { name: "Retirer le champ reason" })
+        .element()
+        .querySelector("svg.lucide-trash-2.text-destructive"),
+    ).not.toBeNull();
     // In the field it now is.
     expect(document.activeElement).toBe(reason.getByRole("textbox").element());
 
