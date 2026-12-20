@@ -12,7 +12,9 @@ forms; this guide says how they look and respond.
 
 - A list page has three rows, each aligned on one grid: the title, the search (it takes the free
   width) and the views; then the filters, as chips, as on the runs page; then the data (table,
-  cards or anything else). The runs page is the model.
+  cards or anything else). The runs page is the model, and `ListHead` and `SearchField`
+  (`components/list-head.tsx`) draw it for every list: Projects, Workflows, Events, Flow, Runs. The
+  title stays through loading, error and empty states, which each say their own sentence under it.
 - The main action of a list ("New project") sits right of the search, never in the top bar.
 - A detail opened from a list is a side panel. A list whose items have no detail says so; it does
   not open nothing.
