@@ -555,7 +555,9 @@ describe("a new workflow", () => {
       )
       .toEqual(["order.paid"]);
     await expect
-      .element(dialog.getByText("Le workflow reçoit la charge de l'événement : order_id, amount."))
+      .element(
+        dialog.getByText("Le workflow reçoit la charge utile de l'événement : order_id, amount."),
+      )
       .toBeVisible();
     // No route: no controller.
     await expect

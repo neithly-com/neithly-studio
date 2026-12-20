@@ -80,7 +80,9 @@ describe("the state of a project, in the header of its pages", () => {
 
     // The settings of the tool: a page of no project.
     await screen.router.navigate({ to: "/settings" });
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     await expect
       .element(screen.getByRole("group", { name: "État du projet" }))
       .not.toBeInTheDocument();

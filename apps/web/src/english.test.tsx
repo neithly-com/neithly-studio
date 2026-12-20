@@ -637,7 +637,7 @@ const IN_FILES: Record<string, Record<string, Clicks>> = {
     "what is added to it": [
       ["button", "Stack"],
       ["button", /^label /],
-      ["button", "Add a part after label"],
+      ["button", "Add a node after label"],
     ],
     "its stack": [["button", "Stack"]],
     "its settings": [["tab", "Settings"]],
@@ -810,13 +810,13 @@ const PAGES: {
     clicks: [["button", `New ${kind}`]] satisfies Clicks,
   })),
   { path: "/help/versions", heading: "How versions work" },
-  { path: "/settings", heading: "Settings" },
+  { path: "/settings", heading: "Preferences" },
 ];
 
 describe("in English", () => {
   it("is what a new viewer reads", async () => {
     const { getByRole } = await renderApp("/settings", { language: "default" });
-    await expect.element(getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    await expect.element(getByRole("heading", { level: 1, name: "Preferences" })).toBeVisible();
     expect(document.documentElement.lang).toBe("en");
     await expect.element(getByRole("combobox", { name: "Language" })).toHaveValue("en");
   });

@@ -363,7 +363,7 @@ describe("the workflows of an environment", () => {
 
     await expect.element(filters.getByRole("button", { name: "Tous 3" })).toBeVisible();
     await expect.element(filters.getByRole("button", { name: "Avec des échecs 1" })).toBeVisible();
-    await expect.element(filters.getByRole("button", { name: "Désactivés 1" })).toBeVisible();
+    await expect.element(filters.getByRole("button", { name: "Suspendus 1" })).toBeVisible();
     await filters.getByRole("button", { name: "Avec des échecs 1" }).click();
 
     await expect.poll(() => screen.router.state.location.search).toEqual({ show: "failing" });
@@ -420,15 +420,15 @@ describe("the workflows of an environment", () => {
     const screen = await renderApp(page);
     const bar = screen.getByRole("combobox", { name: "Chercher un workflow" });
 
-    await bar.fill("état:dés");
-    await screen.getByRole("option", { name: "désactivé" }).click();
+    await bar.fill("état:sus");
+    await screen.getByRole("option", { name: "suspendu" }).click();
 
     await expect.poll(() => screen.router.state.location.search).toEqual({ show: "disabled" });
     await expect
       .element(screen.getByRole("list", { name: "Conditions" }))
-      .toHaveTextContent("état:désactivé");
+      .toHaveTextContent("état:suspendu");
     await expect
-      .element(screen.getByRole("button", { name: /^Désactivés/ }))
+      .element(screen.getByRole("button", { name: /^Suspendus/ }))
       .toHaveAttribute("aria-pressed", "true");
     await expect.element(bar).toHaveValue("");
   });

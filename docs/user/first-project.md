@@ -24,8 +24,8 @@ Local, on your machine, and Dev, which the tool runs.
 2. Name it, choose **HTTP request** as its trigger, with the method `POST` and a path such as
    `/hello`.
 3. Choose **Create**. The workflow opens as a flowchart.
-4. Use a **+** on the flowchart to add a part: a code step, a condition, a sleep, an HTTP call…
-   Select a part to change it in the drawer.
+4. Use a **+** on the flowchart to add a node: a code step, a condition, a sleep, an HTTP call…
+   Select a node to change it in the drawer.
 
 Switch to **Stack** or **Code** whenever you like: the three show the same file.
 

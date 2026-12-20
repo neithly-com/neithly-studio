@@ -262,7 +262,7 @@ describe("the Flux of an environment", () => {
     await expect.element(drawer.getByText("5 lancés")).toBeVisible();
     await expect.element(drawer.getByText("1 en cours")).toBeVisible();
     await expect.element(drawer.getByText("0 échec")).toBeVisible();
-    await expect.element(drawer.getByText("Désactivé")).toBeVisible();
+    await expect.element(drawer.getByText("Suspendu")).toBeVisible();
     await expect
       .element(drawer.getByRole("link", { name: "Ouvrir dans l'éditeur" }))
       .toHaveAttribute("href", "/projects/boutique/editor?workflow=ship-order");

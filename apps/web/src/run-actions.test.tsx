@@ -391,10 +391,10 @@ describe("cutting a workflow", () => {
     const workflow = (slug: string) => `/projects/boutique/environments/local/workflows/${slug}`;
     const screen = await renderApp(workflow("fulfill-order"));
 
-    await screen.getByRole("button", { name: "Couper" }).click();
+    await screen.getByRole("button", { name: "Suspendre" }).click();
     const dialog = screen.getByRole("alertdialog");
     await expect.element(dialog.getByText(/ne seront pas rattrapées/)).toBeVisible();
-    await dialog.getByRole("button", { name: "Couper" }).click();
+    await dialog.getByRole("button", { name: "Suspendre" }).click();
     await expect
       .poll(() => sent)
       .toEqual([
@@ -456,7 +456,7 @@ describe("the rules of the actions", () => {
     ],
     [
       "The workflow fulfill-order is disabled",
-      "fulfill-order est coupé : réactivez-le avant de le relancer.",
+      "fulfill-order est suspendu : réactivez-le avant de le relancer.",
     ],
     ["No run of a workflow of this app with this id", "API principale n'a pas ce run."],
   ])("says « %s » in French", (message, said) => {

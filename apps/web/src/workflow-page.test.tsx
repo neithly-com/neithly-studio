@@ -151,7 +151,7 @@ describe("the page of a workflow", () => {
       .element(does.getByRole("link", { name: "pay-order" }))
       .toHaveAttribute("href", `${local}/workflows/pay-order`);
     await expect.element(does.getByText(/qu'aucun workflow décrit n'émet/)).toBeVisible();
-    await expect.element(screen.getByText("Désactivé")).toBeVisible();
+    await expect.element(screen.getByText("Suspendu")).toBeVisible();
     await expect
       .element(screen.getByRole("link", { name: "Expéditions" }))
       .toHaveAttribute("href", `${local}/apps/shipping`);
@@ -417,7 +417,7 @@ export class ShipOrderWorkflow {
       await expect.element(chart.getByRole("button", { name: /^label/ })).toBeVisible();
       await expect.element(does.getByText("Lecture seule : code déployé.")).toBeVisible();
       // Read only: no « + » to add a part.
-      expect(chart.getByRole("button", { name: /^Ajouter une partie/ }).elements()).toEqual([]);
+      expect(chart.getByRole("button", { name: /^Ajouter un nœud/ }).elements()).toEqual([]);
 
       await chart.getByRole("button", { name: /^notify/ }).click();
       await expect

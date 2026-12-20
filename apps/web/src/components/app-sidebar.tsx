@@ -233,7 +233,7 @@ function SidebarContent({
         <PlaceLink
           link={settingsLink()}
           icon={<Settings aria-hidden />}
-          label={t("common:nav.settings")}
+          label={t("common:nav.preferences")}
           rail={rail}
         />
         {/* A touch screen has no keyboard to learn. */}

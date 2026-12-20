@@ -49,7 +49,7 @@ describe("in StrictMode", () => {
   it("shows each page, and says nothing wrong to the console", async () => {
     for (const [path, heading] of [
       ["/", "Projets"],
-      ["/settings", "Réglages"],
+      ["/settings", "Préférences"],
       [`/projects/boutique`, "Boutique"],
       [environment, "Tableau de bord"],
       [`${environment}/runs`, "Runs"],

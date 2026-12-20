@@ -595,7 +595,7 @@ describe("the shell", () => {
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
     expect(sidebar().element().getBoundingClientRect().width).toBeCloseTo(3 * rem, 0);
     expect(open).toBeGreaterThan(10 * rem);
-    for (const name of ["Vue du projet", "Tableau de bord", "Runs", "Réglages"]) {
+    for (const name of ["Vue du projet", "Tableau de bord", "Runs", "Préférences"]) {
       await expect.element(sidebar().getByRole("link", { name })).toBeVisible();
     }
     await expect.element(sidebar().getByRole("button", { name: /Boutique/ })).toBeVisible();
@@ -640,7 +640,9 @@ describe("the shell", () => {
 
     press("g");
     press("s");
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     press("g");
     press("h");
     await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
@@ -708,11 +710,13 @@ describe("the shell", () => {
     document.body.dispatchEvent(
       new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }),
     );
-    await screen.getByRole("combobox").fill("Réglages");
-    await expect.element(screen.getByRole("option", { name: /Réglages/ })).toBeInTheDocument();
+    await screen.getByRole("combobox").fill("Préférences");
+    await expect.element(screen.getByRole("option", { name: /Préférences/ })).toBeInTheDocument();
     await userEvent.keyboard("{Enter}");
 
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
   });
 
   it("goes from the palette to a project, then to the runs of one of its environments", async () => {
@@ -787,7 +791,7 @@ describe("the shell", () => {
     void screen.router.navigate({ to: "/settings" });
     await shown;
     // Behind the modal palette, the page is out of reach of the roles: read from the page.
-    await expect.poll(() => document.querySelector("main h1")?.textContent).toBe("Réglages");
+    await expect.poll(() => document.querySelector("main h1")?.textContent).toBe("Préférences");
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     await expect.element(screen.getByRole("combobox")).toHaveFocus();
@@ -916,7 +920,7 @@ describe("the title of the tab", () => {
     const environment = `/projects/boutique/environments/local`;
     for (const [path, title] of [
       ["/", "Projets"],
-      ["/settings", "Réglages"],
+      ["/settings", "Préférences"],
       [`/projects/boutique`, "Boutique"],
       [environment, "Tableau de bord · Local · Boutique"],
       [`${environment}/runs`, "Runs · Local"],

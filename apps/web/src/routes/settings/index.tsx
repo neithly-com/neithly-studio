@@ -32,7 +32,7 @@ function SettingsPage() {
       setPreferences({ [key]: value });
   const now = useNow();
   const sample = new Date(now - 3 * 60_000).toISOString();
-  const title = t("common:nav.settings");
+  const title = t("common:nav.preferences");
 
   return (
     <>

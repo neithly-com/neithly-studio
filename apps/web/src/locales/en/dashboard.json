@@ -120,7 +120,7 @@
     "loading": "Reading the engine…",
     "outbox": "Emissions to deliver",
     "late": "late",
-    "leases": "Current leases",
+    "leases": "Reserved runs",
     "openWaits": "Open waits",
     "workers": "Workers holding a run"
   },

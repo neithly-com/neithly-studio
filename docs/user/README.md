@@ -24,5 +24,5 @@ For people who build applications with the tool. No knowledge of its own code is
 | **Event**       | A fact with a name and a payload, such as `order.shipped`. It starts or resumes runs |
 | **Draft**       | A change made in the editor and not committed yet                                    |
 
-The language, the theme, the density and the dates are in **Settings**, and stay in your browser.
+The language, the theme, the density and the dates are in **Preferences**, and stay in your browser.
 Press `Ctrl K` to go anywhere, and `?` to see the keyboard shortcuts.

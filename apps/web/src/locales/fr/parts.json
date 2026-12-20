@@ -1,10 +1,10 @@
 {
   "place": {
     "start": "au début du workflow",
-    "add": "Ajouter une partie {{where}}",
+    "add": "Ajouter un nœud {{where}}",
     "end": "à la fin du workflow",
     "after": "après {{name}}",
-    "addOne": "Ajouter une partie",
+    "addOne": "Ajouter un nœud",
     "addIn": "Ajouter {{where}}",
     "inBlock": "{{place}} {{name, of}}"
   },
@@ -13,15 +13,15 @@
     "previewOf": "Aperçu : {{part}}",
     "preview": "Aperçu",
     "whenToUse": "Quand l'utiliser :",
-    "draft": "En brouillon jusqu'au commit, comme l'élément ajouté.",
+    "draft": "En brouillon jusqu'au commit, comme le nœud ajouté.",
     "code": "Le code qu'il écrit",
     "functionNotProvided": "{{file}} est créé, mais aucun module de ce workflow ne fournit sa fonction : il ne peut pas l'appeler.",
     "notUsable": "{{file}} est créé, mais ne peut pas servir ici.",
     "notReadYet": "{{file}} est créé en brouillon, mais l'éditeur ne le lit pas encore : choisissez-le ici dans un instant.",
-    "filter": "Filtrer les éléments",
+    "filter": "Filtrer les nœuds",
     "filterHint": "Filtrer : un nom, ou ce qu'il fait",
-    "parts": "Éléments",
-    "none": "Aucun élément ne répond à « {{query}} ».",
+    "parts": "Nœuds",
+    "none": "Aucun nœud ne répond à « {{query}} ».",
     "enterCreates": "Entrée : créer",
     "enter": "Entrée",
     "waiting": "Une modification s'écrit : l'ajout attend qu'elle finisse.",
@@ -104,7 +104,7 @@
       "code": {
         "label": "Étape de code",
         "does": "Une étape écrite en code, réessayée si elle échoue. Ce qu'elle rend est gardé dans le journal du run.",
-        "when": "pour ce qu'aucun autre élément ne fait."
+        "when": "pour ce qu'aucun autre nœud ne fait."
       },
       "launch": {
         "label": "Lancer un workflow",
@@ -152,9 +152,9 @@
       "function": "aucun module de ce workflow ne fournit de fonction qui ait une étape."
     },
     "missing": {
-      "table": "Le projet n'a pas encore de table : créez-en une, l'élément l'utilisera.",
-      "event": "L'application n'a pas encore d'événement : créez-en un, l'élément l'utilisera.",
-      "function": "Aucun module de ce workflow ne fournit encore de fonction : créez-en une, l'élément appellera sa première étape, run."
+      "table": "Le projet n'a pas encore de table : créez-en une, le nœud l'utilisera.",
+      "event": "L'application n'a pas encore d'événement : créez-en un, le nœud l'utilisera.",
+      "function": "Aucun module de ce workflow ne fournit encore de fonction : créez-en une, le nœud appellera sa première étape, run."
     },
     "create": {
       "table": "Nouvelle table…",
@@ -281,7 +281,7 @@
     "addAndDelete": "Ajouter et supprimer",
     "addAfter": "Ajouter après",
     "delete": "Supprimer",
-    "deletePart": "Supprimer cette partie",
+    "deletePart": "Supprimer ce nœud",
     "yesDelete": "Oui, supprimer",
     "views": {
       "form": "Formulaire",
@@ -647,7 +647,7 @@
     "notRead": "Le fichier se lit encore : réessayez dans un instant.",
     "stillChanging": "Le code change encore : réessayez dans un instant.",
     "changedMeanwhile": "Le code a changé pendant la modification : réessayez.",
-    "gone": "Cette partie n'est plus dans le code : il a changé depuis."
+    "gone": "Ce nœud n'est plus dans le code : il a changé depuis."
   },
   "links": {
     "link": "Lien",

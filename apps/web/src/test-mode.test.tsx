@@ -379,7 +379,7 @@ describe("the test mode of the editor", () => {
       )
       .toBeVisible();
 
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await expect
       .element(field)
       .toHaveValue(JSON.stringify({ order_id: "o-1", quantity: 3 }, null, 2));
@@ -398,7 +398,7 @@ describe("the test mode of the editor", () => {
     emissions = [];
     const clock = pollingClock();
     const screen = await renderApp(page);
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await expect.element(field).toHaveValue("{}");
     await expect
       .element(field)
@@ -429,7 +429,7 @@ describe("the test mode of the editor", () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     emissions = [emission("0198f0b2-0000-7000-8000-0000000000e1", 1, null)];
     const screen = await renderApp(page);
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await expect.element(field).toHaveValue("null");
     await expect
       .element(field)
@@ -444,7 +444,7 @@ describe("the test mode of the editor", () => {
   it("keeps nothing typed for the event of a workflow once Local starts it otherwise", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await screen.getByLabelText("Contenu de order.created").fill('{ "order_id": "o-2" }');
+    await screen.getByLabelText("Charge utile de order.created").fill('{ "order_id": "o-2" }');
 
     served = {
       ...app,
@@ -551,7 +551,7 @@ describe("the test mode of the editor", () => {
   it("refuses JSON that is none before it sends anything", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await field.fill("{ order_id: ");
     await expect.element(screen.getByText(/Ce n'est pas du JSON/)).toBeVisible();
     await expect
@@ -564,7 +564,7 @@ describe("the test mode of the editor", () => {
   it("says where typed JSON stops being JSON, in French", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await field.fill("{ order_id: ");
     await expect
       .element(
@@ -762,7 +762,7 @@ describe("the test mode of the editor", () => {
     await expect.element(screen.getByLabelText("Corps (JSON)")).toBeVisible();
 
     await workflow.selectOptions("ship-order");
-    await expect.element(screen.getByLabelText("Contenu de order.created")).toBeVisible();
+    await expect.element(screen.getByLabelText("Charge utile de order.created")).toBeVisible();
     await expect.element(workflow).toHaveValue("ship-order");
   });
 
@@ -772,7 +772,7 @@ describe("the test mode of the editor", () => {
     indexed = boutiqueCode;
     emissions = [];
     const screen = await renderApp(page);
-    await expect.element(screen.getByLabelText("Contenu de order.created")).toHaveValue(
+    await expect.element(screen.getByLabelText("Charge utile de order.created")).toHaveValue(
       JSON.stringify(
         {
           order_id: "00000000-0000-0000-0000-000000000000",
@@ -801,14 +801,14 @@ describe("the test mode of the editor", () => {
     await screen.getByLabelText("Chemin").fill("/orders/42");
     await screen.getByLabelText("Corps (JSON)").fill('{ "quantity": 5 }');
     await workflow.selectOptions("ship-order");
-    await screen.getByLabelText("Contenu de order.created").fill('{ "order_id": "o-9" }');
+    await screen.getByLabelText("Charge utile de order.created").fill('{ "order_id": "o-9" }');
 
     await workflow.selectOptions("create-order");
     await expect.element(screen.getByLabelText("Chemin")).toHaveValue("/orders/42");
     await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue('{ "quantity": 5 }');
     await workflow.selectOptions("ship-order");
     await expect
-      .element(screen.getByLabelText("Contenu de order.created"))
+      .element(screen.getByLabelText("Charge utile de order.created"))
       .toHaveValue('{ "order_id": "o-9" }');
 
     await workflow.selectOptions("create-order");
@@ -872,7 +872,7 @@ describe("the test mode of the editor", () => {
     await screen.getByRole("row", { name: /wait:order\.created/ }).click();
     const answer = screen.getByRole("region", { name: "Émettre order.created" });
     await expect
-      .element(answer.getByLabelText("Contenu de order.created"))
+      .element(answer.getByLabelText("Charge utile de order.created"))
       .toHaveValue(
         JSON.stringify(
           { order_id: "o-7", quantity: 1, paid: true, status: "new", lines: [{ sku: "texte" }] },
@@ -986,14 +986,14 @@ describe("the test mode of the editor", () => {
     );
     const screen = await renderApp(page);
     const launch = screen.getByRole("complementary", { name: "Lancer et inspecter" });
-    const notice = launch.getByText(/^ship-order est coupé dans Local : aucun run ne partira/);
+    const notice = launch.getByText(/^ship-order est suspendu dans Local : aucun run ne partira/);
     await expect.element(notice).toBeVisible();
 
     await screen.getByRole("button", { name: "Relancer avec la même entrée" }).click();
     await expect
       .element(
         screen.getByText(
-          "ship-order est coupé dans Local : réactivez-le pour qu'il prenne de nouveaux runs.",
+          "ship-order est suspendu dans Local : réactivez-le pour qu'il prenne de nouveaux runs.",
         ),
       )
       .toBeVisible();
@@ -1003,7 +1003,7 @@ describe("the test mode of the editor", () => {
     expect(switched).toEqual([{ enabled: true }]);
     // The refusal said before goes with it: it no longer holds (#457).
     await expect
-      .element(screen.getByText(/^ship-order est coupé dans Local : réactivez-le/))
+      .element(screen.getByText(/^ship-order est suspendu dans Local : réactivez-le/))
       .not.toBeInTheDocument();
     await expect
       .element(launch.getByRole("button", { name: "Émettre order.created" }))
@@ -1215,7 +1215,7 @@ describe("the test mode of Dev, through the tool", () => {
     const screen = await renderApp(page);
     await expect.element(screen.getByText("Mode test · Dev")).toBeVisible();
 
-    const field = screen.getByLabelText("Contenu de order.created");
+    const field = screen.getByLabelText("Charge utile de order.created");
     await expect.element(field).toHaveValue(JSON.stringify({ order_id: "o-7" }, null, 2));
     await screen.getByRole("button", { name: "Émettre order.created" }).click();
 

@@ -66,7 +66,9 @@ describe("the settings", () => {
 
   it("apply each choice at once, say which one is chosen, and keep it", async () => {
     let screen = await renderApp("/settings");
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     const html = document.documentElement;
 
     await choose(screen, "Thème", "Clair");
@@ -97,7 +99,9 @@ describe("the settings", () => {
     // Opened again, over what the browser kept: the same choices, said as chosen.
     await screen.unmount();
     screen = await renderApp("/settings", { keepPreferences: true });
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     expect(getPreferences()).toMatchObject(chosen);
     for (const [group, option] of [
       ["Thème", "Clair"],
@@ -158,9 +162,11 @@ describe("the settings", () => {
     let screen = await renderApp("/settings");
     await screen.getByRole("combobox", { name: "Langue" }).selectOptions("English");
 
-    await expect.element(screen.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Preferences", level: 1 }))
+      .toBeVisible();
     await expect.element(screen.getByText("Example: 3 minutes ago")).toBeVisible();
-    await expect.poll(() => document.title).toBe("Settings");
+    await expect.poll(() => document.title).toBe("Preferences");
     expect(document.documentElement.lang).toBe("en");
     // Nothing left in French but the name of the language itself.
     const text = screen.getByRole("main").element().textContent.replace("Français", "");
@@ -174,13 +180,17 @@ describe("the settings", () => {
     await screen.unmount();
     screen = await renderApp("/settings", { keepPreferences: true });
     await screen.getByRole("combobox", { name: "Language" }).selectOptions("Français");
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     expect(document.documentElement.lang).toBe("fr");
   });
 
   it("puts back every setting, or the columns only", async () => {
     const screen = await renderApp("/settings");
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     await choose(screen, "Thème", "Clair");
     setTablePreferences("runs", { hidden: ["workflow"], pinned: ["status"] });
 
@@ -203,7 +213,7 @@ describe("the settings", () => {
     for (const width of [1280, 360]) {
       await browser.viewport(width, 800);
       const screen = await renderApp("/settings");
-      const heading = screen.getByRole("heading", { name: "Réglages", level: 1 });
+      const heading = screen.getByRole("heading", { name: "Préférences", level: 1 });
       await expect.element(heading).toBeVisible();
       const title = heading.element().getBoundingClientRect();
       const reset = screen

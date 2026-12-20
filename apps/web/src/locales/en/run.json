@@ -189,7 +189,7 @@
     "copyIdempotencyKey": "Copy the idempotency key",
     "copyWorker": "Copy the worker",
     "none": "none",
-    "worker": "Worker · lease",
+    "worker": "Worker · reservation",
     "turn": "Waiting its turn after"
   },
   "oldVersion": {

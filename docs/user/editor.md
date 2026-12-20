@@ -33,7 +33,7 @@ in this browser.
 The flowchart and the stack are read from the code, and written back to it. The tool changes only
 the lines concerned, and keeps your comments and your formatting.
 
-Some code has no visual form. It shows as a **Code** part, kept as it is, that you change in the
+Some code has no visual form. It shows as a **Code** node, kept as it is, that you change in the
 Code view. Nothing is lost by switching views.
 
 When an edit is refused, the tool says why. The most common reasons are a name already taken, a

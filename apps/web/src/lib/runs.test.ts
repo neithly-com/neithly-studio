@@ -173,7 +173,7 @@ describe("diagnosis", () => {
       steps: [{ ...run.steps[1]!, status: "running", finishedAt: null }],
     };
     expect(diagnosis(running, now)?.text).toMatch(
-      /^Pris par worker-9 à l'étape label, essai 3, mais son bail a expiré il y a 30 secondes/,
+      /^Pris par worker-9 à l'étape label, essai 3, mais sa réservation a expiré il y a 30 secondes/,
     );
   });
 
@@ -235,7 +235,7 @@ describe("diagnosis", () => {
     expect(diagnosis(running, now, "utc")).toEqual({
       tone: "info",
       text: expect.stringMatching(
-        /^En cours par worker-9 à l'étape label, essai 3 ; bail jusqu'à .*12:00:30.*\.$/,
+        /^En cours par worker-9 à l'étape label, essai 3 ; réservé jusqu'à .*12:00:30.*\.$/,
       ),
     });
   });

@@ -79,7 +79,7 @@
   "shortcuts": {
     "then": "then",
     "title": "Keyboard shortcuts",
-    "off": "Single-key shortcuts are turned off in <to>settings</to>.",
+    "off": "Single-key shortcuts are turned off in <to>preferences</to>.",
     "failed": "The shortcuts could not be loaded.",
     "groups": {
       "everywhere": "Everywhere",
@@ -95,7 +95,7 @@
       "flux": "Go to the environment flow",
       "workflows": "Go to the environment workflows",
       "runs": "Go to the environment runs",
-      "settings": "Go to settings",
+      "settings": "Go to preferences",
       "next": "Next run in the list",
       "previous": "Previous run in the list",
       "open": "Open the selected run as a full page",

@@ -147,6 +147,10 @@ describe("the words of the bar in another language", () => {
       for (const typed of ["état:en-retard", "state:late"]) {
         expect(parseWorkflowQuery(typed)).toEqual({ query: { show: "late" }, problems: [] });
       }
+      // The word before the state was renamed still reads, in a query typed or kept from then.
+      for (const typed of ["état:suspendu", "état:désactivé", "state:disabled"]) {
+        expect(parseWorkflowQuery(typed)).toEqual({ query: { show: "disabled" }, problems: [] });
+      }
     }
   });
 

@@ -190,7 +190,7 @@ async function openMenu() {
     keepPreferences: true,
   });
   await screen
-    .getByRole("button", { name: "Ajouter une partie à la fin du workflow", includeHidden: true })
+    .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
     .click();
   return { screen, menu: screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" }) };
 }
@@ -226,18 +226,16 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
     ).toBeNull();
     expect(menu.getByText(/^Pas ici/).query()).toBeNull();
 
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Lire une");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Lire une");
     const preview = menu.getByRole("region", { name: "Aperçu : Lire une ligne" });
     await expect
       .element(
-        preview.getByText(
-          "Le projet n'a pas encore de table : créez-en une, l'élément l'utilisera.",
-        ),
+        preview.getByText("Le projet n'a pas encore de table : créez-en une, le nœud l'utilisera."),
       )
       .toBeVisible();
     await expect.element(preview.getByRole("button", { name: "Nouvelle table…" })).toBeVisible();
 
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Émettre");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Émettre");
     await expect
       .element(
         menu
@@ -245,7 +243,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
           .getByRole("button", { name: "Nouvel événement…" }),
       )
       .toBeVisible();
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Appeler une");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Appeler une");
     await expect
       .element(
         menu
@@ -276,7 +274,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
 
   it("creates an event beside the workflow, then emits it", async () => {
     const { screen, menu } = await openMenu();
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Émettre");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Émettre");
     await userEvent.keyboard("{Enter}");
     // In the events of its folder, not in its workflows/.
     await expect
@@ -294,7 +292,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
 
   it("creates a function its module provides, then calls its first step", async () => {
     const { screen, menu } = await openMenu();
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("Appeler une");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Appeler une");
     await menu
       .getByRole("region", { name: "Aperçu : Appeler une fonction" })
       .getByRole("button", { name: "Nouvelle fonction…" })

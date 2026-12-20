@@ -140,8 +140,8 @@ test.describe("the navigation, below 1024 px", BELOW_1024, () => {
     await page.getByRole("button", { name: "Ouvrir la navigation" }).tap();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
     await expect(drawer.getByRole("link", { name: "Vue du projet" })).toBeVisible();
-    await expect(drawer.getByRole("link", { name: "Réglages", exact: true })).toHaveText(
-      /Réglages/,
+    await expect(drawer.getByRole("link", { name: "Préférences", exact: true })).toHaveText(
+      /Préférences/,
     );
   });
 

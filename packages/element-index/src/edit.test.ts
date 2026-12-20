@@ -272,7 +272,7 @@ describe("the step that undoes another", () => {
         place: { after: at(SHIP_ORDER, "label"), undo: true },
         part: { kind: "sleep", key: "settle", duration: "5s" },
       }),
-    ).toBe("Nothing is added after a step that undoes another: add the part in the Code view.");
+    ).toBe("Nothing is added after a step that undoes another: add the node in the Code view.");
     expect(
       refused(SHIP_ORDER, {
         kind: "attempts",
@@ -402,7 +402,7 @@ describe("removing a part", () => {
     const check = condition?.kind === "if" ? condition.checks[0] : undefined;
     expect(check).toMatchObject({ kind: "step", key: "notify" });
     expect(refused(text, { kind: "remove", at: check!.at.from })).toBe(
-      "This part is inside another expression (a condition, a return): change it in the code.",
+      "This node is inside another expression (a condition, a return): change it in the code.",
     );
     const code = SHIP_ORDER.replace(
       "    const delivered",
@@ -614,13 +614,13 @@ describe("renaming a part", () => {
       '        await sleep("1h", { key: "cool_down" });\n        await sleep("2h", { key: "rest" });\n',
     );
     expect(refused(text, { kind: "rename", at: at(text, "cool_down"), name: "rest" })).toBe(
-      "Another part of this block is already called rest.",
+      "Another node of this block is already called rest.",
     );
     expect(refused(text, { kind: "rename", at: at(text, "rest"), name: "cool_down" })).toBe(
-      "Another part of this block is already called cool_down.",
+      "Another node of this block is already called cool_down.",
     );
     expect(refused(text, { kind: "rename", at: at(text, "notify"), name: "rest" })).toBe(
-      "Another part of this block is already called rest.",
+      "Another node of this block is already called rest.",
     );
     // Elsewhere, the name is free: a key is numbered in its own block only.
     expect(edited(text, { kind: "rename", at: at(text, "delivered"), name: "rest" })).toContain(
@@ -875,7 +875,7 @@ describe("adding a part", () => {
       [SHIP_ORDER, "fail"],
     ] as const) {
       expect(refused(text, { kind: "insert", place: { after: at(text, name) }, part: sleep })).toBe(
-        "Nothing runs after a return, a failure, a break or a continue: add the part before it.",
+        "Nothing runs after a return, a failure, a break or a continue: add the node before it.",
       );
     }
   });
@@ -895,7 +895,7 @@ describe("adding a part", () => {
         refused(text, { kind: "insert", place: { after: code!.at.from }, part: sleep }),
         end,
       ).toBe(
-        "Nothing runs after a return, a failure, a break or a continue: add the part before it.",
+        "Nothing runs after a return, a failure, a break or a continue: add the node before it.",
       );
     }
   });
@@ -1089,14 +1089,14 @@ export const syncWorkflow = defineWorkflow({
     ];
     for (const [branch, place] of cases) {
       expect(refused(SHIP_ORDER, { kind: "insert", place, part: sleep })).toBe(
-        `This part has no branch ${branch}.`,
+        `This node has no branch ${branch}.`,
       );
     }
   });
 
   it("refuses a part whose text changed since it was read", () => {
     expect(refused(SHIP_ORDER, { kind: "remove", at: 3 })).toBe(
-      "This part is no longer in the code: it has changed since.",
+      "This node is no longer in the code: it has changed since.",
     );
   });
 });
@@ -1309,7 +1309,7 @@ describe("what a new part may be called and hold", () => {
   });
 
   it("refuses the key or the step another part of its block has, first in it or after a part", () => {
-    const taken = (name: string) => `Another part of this block is already called ${name}.`;
+    const taken = (name: string) => `Another node of this block is already called ${name}.`;
     // The try opens no block of keys: its parts are those of the group shipping.
     const inTheTry = [{ first: at(SHIP_ORDER, "try") }, { after: at(SHIP_ORDER, "label") }];
     const inRun = [{ first: "run" }, { after: at(SHIP_ORDER, "delivered") }] as const;
@@ -1637,7 +1637,7 @@ const note = \`\${total} items:
       refused(COUNT, { kind: "code", at: at0, code: "let total = 0;\n}\nfunction more() {" }),
     ).toBe("This code leaves its block (a brace closes it): write it in the Code view.");
     expect(refused(COUNT, { kind: "code", at: at(COUNT, "report"), code: "let total = 0;" })).toBe(
-      "This part is not a block of code.",
+      "This node is not a block of code.",
     );
   });
 });

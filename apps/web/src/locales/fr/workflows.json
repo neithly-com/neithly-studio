@@ -3,7 +3,7 @@
     "all": "Tous",
     "failing": "Avec des échecs",
     "late": "En retard",
-    "disabled": "Désactivés"
+    "disabled": "Suspendus"
   },
   "outside": "Hors des applications déclarées",
   "keyHints": {
@@ -48,7 +48,7 @@
   "lastRun": "dernier run",
   "openInEditorOf": "Ouvrir {{workflow}} dans l'éditeur",
   "state": {
-    "disabled": "Désactivé",
+    "disabled": "Suspendu",
     "late": "En retard",
     "dueBack": "aurait dû reprendre",
     "active": "Actif"

@@ -133,7 +133,7 @@
     "loading": "Lecture du moteur…",
     "outbox": "Émissions à distribuer",
     "late": "en retard",
-    "leases": "Baux en cours",
+    "leases": "Runs réservés",
     "openWaits": "Attentes ouvertes",
     "workers": "Workers qui tiennent un run"
   },
