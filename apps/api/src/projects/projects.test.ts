@@ -10328,6 +10328,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         state: "up_to_date",
         branch: "main",
         head: head(id, "main"),
+        // The fake executor dates the starter commit: the console says since when.
+        since: expect.any(String),
         merge: null,
         files: { total: 0, items: [] },
         conflicts: [],
