@@ -4,7 +4,10 @@ export {
   type Comparison,
   type ConditionGroup,
   type ConditionLeaf,
+  conditionDepth,
   conditionTree,
+  MAX_CONDITION_DEPTH,
+  moveCondition,
   writeCondition,
 } from "./condition-tree";
 export { type Constant, constantsOf, type ImportedName, importedNames } from "./constants";
