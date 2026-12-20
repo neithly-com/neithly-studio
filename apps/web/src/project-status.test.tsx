@@ -24,9 +24,8 @@ describe("the state of a project, in the header of its pages", () => {
     const screen = await renderApp("/projects/boutique");
     const status = statusOf(screen);
 
-    const server = status.getByRole("link", { name: "Serveur d'exécution : prêt" });
+    const server = status.getByRole("button", { name: "Serveur d'exécution : prêt" });
     await expect.element(server).toBeVisible();
-    await expect.element(server).toHaveAttribute("href", SETTINGS);
     await expect.element(server).toHaveAttribute("title", "Serveur d'exécution : prêt");
     const remote = status.getByRole("link", {
       name: /^Dépôt distant : https:\/\/github\.com\/equipe\/boutique\.git, relu /,
@@ -34,6 +33,27 @@ describe("the state of a project, in the header of its pages", () => {
     await expect.element(remote).toBeVisible();
     // All is well: no word beside the icons.
     expect(status.element().textContent).toBe("");
+  });
+
+  it("opens what the execution server holds of the project, and where it is set (#492)", async () => {
+    repositoryOf(linkedRepository);
+    const screen = await renderApp("/projects/boutique");
+    await statusOf(screen).getByRole("button", { name: "Serveur d'exécution : prêt" }).click();
+    const facts = screen.getByRole("dialog", { name: "Serveur d'exécution : prêt" });
+    await expect.element(facts).toBeVisible();
+    const rows = [...facts.element().querySelectorAll("dt")].map((term) => [
+      term.textContent,
+      term.nextElementSibling?.textContent,
+    ]);
+    expect(rows.slice(0, 3)).toEqual([
+      ["Branche par défaut", "main"],
+      ["Branches", "1 branche"],
+      ["Dépôt distant", "https://github.com/equipe/boutique.git"],
+    ]);
+    expect(rows[3]?.[0]).toBe("Dernière lecture");
+    await expect
+      .element(facts.getByRole("link", { name: "Réglages du dépôt" }))
+      .toHaveAttribute("href", SETTINGS);
   });
 
   it("says a project has no repository yet, a word beside its icon", async () => {

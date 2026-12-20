@@ -96,6 +96,7 @@ import {
   useExpressionDocument,
   valueStart,
 } from "#src/components/organigram/expression-completion";
+import { NodeMenu, type OpenFor } from "#src/components/organigram/node-menu";
 import { TURNS_FILE } from "#src/components/organigram/one-at-a-time";
 import { Organigram } from "#src/components/organigram/organigram";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
@@ -512,6 +513,8 @@ export function FilePane({
     elements: index.data?.elements,
   });
   const { chosen } = visual;
+  // What the drawer was last opened for from the menu of a right click; its serial says which one.
+  const [openFor, setOpenFor] = useState<{ serial: number; why: OpenFor }>();
   // The columns renamed since the draft was last saved: the next save tells them.
   const renamedColumns = useRef<ColumnRename[]>([]);
   // Go to a definition, find the references, rename, format (F-code-outils, F-raccourcis).
@@ -1704,23 +1707,39 @@ export function FilePane({
               moves the whole outline, which it would draw again for nobody to see. */}
           <Activity mode={stepsHidden ? "hidden" : "visible"}>
             <ConstantsContext value={named}>
-              {organigram ? (
-                <Organigram
-                  {...chart}
-                  {...(visual.addInRun && { adds: { near: visual.add, inRun: visual.addInRun } })}
-                  locked={mergeLocked}
-                />
-              ) : (
-                <Pile
-                  {...chart}
-                  {...(visual.addInRun && {
-                    adds: { near: visual.add, inRun: visual.addInRun },
-                    onRename: (node: OutlineNode, name: string) =>
-                      visual.edit({ kind: "rename", at: node.at.from, name }),
-                  })}
-                  locked={mergeLocked}
-                />
-              )}
+              <NodeMenu
+                outline={chart.workflow.outline}
+                writes={readOnly === undefined}
+                locked={mergeLocked}
+                isUndo={(node) => undoesStep(chart.workflow.outline, node)}
+                onOpen={(node, why) => {
+                  const serial = visual.open(node);
+                  setOpenFor(why && { serial, why });
+                }}
+                onShowCode={showCode}
+              >
+                <div className="h-full">
+                  {organigram ? (
+                    <Organigram
+                      {...chart}
+                      {...(visual.addInRun && {
+                        adds: { near: visual.add, inRun: visual.addInRun },
+                      })}
+                      locked={mergeLocked}
+                    />
+                  ) : (
+                    <Pile
+                      {...chart}
+                      {...(visual.addInRun && {
+                        adds: { near: visual.add, inRun: visual.addInRun },
+                        onRename: (node: OutlineNode, name: string) =>
+                          visual.edit({ kind: "rename", at: node.at.from, name }),
+                      })}
+                      locked={mergeLocked}
+                    />
+                  )}
+                </div>
+              </NodeMenu>
             </ConstantsContext>
           </Activity>
           {visual.adding && (
@@ -1761,6 +1780,7 @@ export function FilePane({
               values={values}
               text={outline?.text}
               action={visual.action}
+              openFor={openFor && openFor.serial === visual.serial ? openFor.why : undefined}
             />
           )}
         </div>

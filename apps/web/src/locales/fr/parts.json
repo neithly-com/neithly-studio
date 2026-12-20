@@ -298,6 +298,13 @@
       "else": "Dans Sinon"
     }
   },
+  "nodeMenu": {
+    "label": "Actions sur {{name}}",
+    "open": "Ouvrir",
+    "rename": "Renommer",
+    "showCode": "Voir dans le code",
+    "delete": "Supprimer"
+  },
   "database": {
     "read": "Lire une ligne",
     "list": "Lire des lignes",

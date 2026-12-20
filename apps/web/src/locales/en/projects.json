@@ -70,7 +70,18 @@
     "localOff": "Local is off",
     "localOffAt": "Local is not responding at {{url}}: run pnpm dev.",
     "localOffHint": "Local is not responding: run pnpm dev.",
-    "label": "Project status"
+    "label": "Project status",
+    "facts": {
+      "defaultBranch": "Default branch",
+      "branches": "Branches",
+      "branchCount_one": "{{count, number}} branch",
+      "branchCount_other": "{{count, number}} branches",
+      "remote": "Remote repository",
+      "noRemote": "None: the code is only on this server",
+      "fetched": "Last read",
+      "never": "Never",
+      "settings": "Repository settings"
+    }
   },
   "appearance": {
     "none": "None",

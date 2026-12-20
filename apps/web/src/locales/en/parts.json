@@ -297,6 +297,13 @@
       "else": "In Otherwise"
     }
   },
+  "nodeMenu": {
+    "label": "Actions on {{name}}",
+    "open": "Open",
+    "rename": "Rename",
+    "showCode": "See in the code",
+    "delete": "Delete"
+  },
   "database": {
     "read": "Read a row",
     "list": "Read rows",

@@ -72,7 +72,19 @@
     "localOff": "Local éteint",
     "localOffAt": "Local ne répond pas sur {{url}} : lancez pnpm dev.",
     "localOffHint": "Local ne répond pas : lancez pnpm dev.",
-    "label": "État du projet"
+    "label": "État du projet",
+    "facts": {
+      "defaultBranch": "Branche par défaut",
+      "branches": "Branches",
+      "branchCount_one": "{{count, number}} branche",
+      "branchCount_many": "{{count, number}} branches",
+      "branchCount_other": "{{count, number}} branches",
+      "remote": "Dépôt distant",
+      "noRemote": "Aucun : le code n'est que sur ce serveur",
+      "fetched": "Dernière lecture",
+      "never": "Jamais",
+      "settings": "Réglages du dépôt"
+    }
   },
   "appearance": {
     "none": "Aucune",
