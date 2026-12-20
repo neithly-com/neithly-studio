@@ -27,6 +27,10 @@ The tool also finds the applications that you add to the repository yourself. It
 default branch and on the branch of Dev. When it does not recognise a folder, it says why in the
 project settings.
 
+## The project menu
+
+The project menu of the sidebar lists the five projects opened last, the latest first, and opens each on the environment you last used in it. **All projects** leads to the others.
+
 ## Extensions
 
 An extension teaches the tool a new kind of application, such as FastAPI in Python. It is
