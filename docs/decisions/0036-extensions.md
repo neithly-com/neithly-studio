@@ -5,6 +5,7 @@ application it brings (#621), their tools out of the image (#624), the import fr
 Extensions page (#639), and the tool shipping none (below). The details of the first type,
 `app-kind`, are in ADR 0032 ("Guests come from extensions", "The languages of the extensions are
 out of the image", "Extensions are imported from GitHub").
+Extended by ADR 0051: manifest 2, the JSON plan of a module and the marketplace.
 
 ## Context
 

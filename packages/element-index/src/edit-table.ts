@@ -15,9 +15,10 @@ import {
 } from "./create-elements";
 import { ensureImport, syncImports } from "./edit-imports";
 import { rebased } from "./edit-schema";
-import { indentOf, refuse, type Writer } from "./edit-writer";
+import { indentOf, quoted, refuse, type Writer } from "./edit-writer";
 import { relativeTo, SCRIPT } from "./move-imports";
 import { constants, readFile } from "./read-file";
+import { rowCheckSql } from "./row-check";
 import { say } from "./say";
 import { argumentsOf, children, nextCode } from "./syntax";
 import {
@@ -68,6 +69,18 @@ export type TableEdit =
        */
       from?: ColumnConstraints;
     }
+  /** A uniqueness or an index over columns of the table, added to its third argument (#532). */
+  | {
+      kind: "index-add";
+      table: number;
+      index: { kind: "unique" | "index"; columns: string[]; name?: string };
+    }
+  /** One of them taken off, by where it is. */
+  | { kind: "index-remove"; table: number; at: number }
+  /** A constraint over the whole row, typed over `value` and named, as a `check` of the table (#535). */
+  | { kind: "check-add"; table: number; name: string; expression: string }
+  /** One of the checks of the table the form does not read for a column, taken off by where it is. */
+  | { kind: "check-remove"; table: number; at: number }
   /** Whether no two rows may hold the same value: `.unique()` written or taken off. */
   | { kind: "column-unique"; table: number; column: string; unique: boolean }
   /** What a row takes when it gives none (K9), as typed; left out, none any more. */
@@ -466,7 +479,56 @@ function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" 
   writeAround(writer, code, replaced);
 }
 
-/** Makes an edit of the columns of a table, or refuses it, in French. */
+/** A uniqueness or an index over columns, added to the list of the table or taken off it. */
+function setIndexes(
+  writer: Writer,
+  edit: Extract<TableEdit, { kind: "index-add" | "index-remove" }>,
+) {
+  const table = tablesIn(writer)[edit.table];
+  if (!table?.shape) refuse(OTHER_EXTRAS());
+  const { source } = writer;
+  const { shape, extras } = table;
+  const form = extrasOf(extras, source);
+  if (extras && !form) refuse(OTHER_EXTRAS());
+  const parameter = form?.parameter ?? "table";
+  const elements = form ? children(form.list) : [];
+  let gone: SyntaxNode | undefined;
+  let added: { code: string; name: "unique" | "index" } | undefined;
+  if (edit.kind === "index-remove") {
+    gone = elements.find((element) => element.from === edit.at);
+    if (!gone) refuse(say("table.columnMoved"));
+  } else {
+    const { index } = edit;
+    const names = columnsOf(writer, table).map((column) => column.name);
+    if (index.columns.length === 0) refuse(say("table.indexNoColumn"));
+    for (const column of index.columns) {
+      if (!names.includes(column)) refuse(say("table.indexColumn", { name: column }));
+    }
+    if (index.name !== undefined && !/^[a-z_][a-z0-9_]*$/i.test(index.name)) {
+      refuse(say("table.indexName", { name: index.name }));
+    }
+    const name =
+      index.name ??
+      (index.kind === "index"
+        ? `${table.name ?? "table"}_${index.columns.join("_")}_idx`
+        : undefined);
+    const on = index.columns.map((column) => `${parameter}.${column}`).join(", ");
+    added = {
+      name: index.kind,
+      code: `${index.kind}(${name === undefined ? "" : quoted(name)}).on(${on})`,
+    };
+  }
+  const kept = elements.filter((element) => element !== gone).map((element) => source.of(element));
+  const list = [...kept, ...(added ? [added.code] : [])];
+  const indent = indentOf(writer.lineAt(table.call.from).text);
+  const written = `[\n${list.map((element) => `${indent}  ${element},\n`).join("")}${indent}]`;
+  if (!form) writer.change(shape!.to, shape!.to, `, (${parameter}) => ${written}`);
+  else if (list.length === 0) writer.change(shape!.to, extras!.to, "");
+  else writer.change(form.list.from, form.list.to, written);
+  if (added) syncImports(writer, [], [added.name], PG_CORE);
+  else if (gone) syncImports(writer, [{ from: gone.from, to: gone.to }], [], PG_CORE);
+}
+
 /** The comment lines above a table or a column replaced by its name and documentation. */
 function setDocumentation(writer: Writer, edit: Extract<TableEdit, { kind: "documentation" }>) {
   const table = tablesIn(writer)[edit.table];
@@ -486,6 +548,50 @@ function setDocumentation(writer: Writer, edit: Extract<TableEdit, { kind: "docu
   writer.change(above.from, above.to, written);
 }
 
+/** A check over the whole row, added to the list of the table or taken off it (#535). */
+function setRowChecks(
+  writer: Writer,
+  edit: Extract<TableEdit, { kind: "check-add" | "check-remove" }>,
+) {
+  const table = tablesIn(writer)[edit.table];
+  if (!table?.shape) refuse(OTHER_EXTRAS());
+  const { source } = writer;
+  const { shape, extras } = table;
+  const form = extrasOf(extras, source);
+  if (extras && !form) refuse(OTHER_EXTRAS());
+  const parameter = form?.parameter ?? "table";
+  const elements = form ? children(form.list) : [];
+  let gone: SyntaxNode | undefined;
+  let added: string | undefined;
+  if (edit.kind === "check-remove") {
+    gone = elements.find((element) => element.from === edit.at);
+    if (!gone) refuse(say("table.columnMoved"));
+  } else {
+    if (!/^[a-z_][a-z0-9_]*$/i.test(edit.name)) refuse(say("table.checkName", { name: edit.name }));
+    const names = columnsOf(writer, table).map((column) => column.name);
+    const made = rowCheckSql(edit.expression, parameter);
+    if ("refused" in made) refuse(say("table.checkExpression", { text: made.refused }));
+    for (const column of made.columns) {
+      if (!names.includes(column)) refuse(say("table.indexColumn", { name: column }));
+    }
+    added = `check(${quoted(edit.name)}, sql\`${made.sql}\`)`;
+  }
+  const kept = elements.filter((element) => element !== gone).map((element) => source.of(element));
+  const list = [...kept, ...(added ? [added] : [])];
+  const indent = indentOf(writer.lineAt(table.call.from).text);
+  const written = `[\n${list.map((element) => `${indent}  ${element},\n`).join("")}${indent}]`;
+  if (!form) writer.change(shape!.to, shape!.to, `, (${parameter}) => ${written}`);
+  else if (list.length === 0) writer.change(shape!.to, extras!.to, "");
+  else writer.change(form.list.from, form.list.to, written);
+  if (added) {
+    syncImports(writer, [], ["check"], PG_CORE);
+    ensureImport(writer, "sql", "drizzle-orm");
+  } else if (gone) {
+    syncImports(writer, [{ from: gone.from, to: gone.to }], [], PG_CORE);
+  }
+}
+
+/** Makes an edit of the columns of a table, or refuses it, in French. */
 export function editTable(writer: Writer, edit: TableEdit) {
   switch (edit.kind) {
     case "column-add":
@@ -511,6 +617,14 @@ export function editTable(writer: Writer, edit: TableEdit) {
       break;
     case "column-type":
       setType(writer, edit);
+      break;
+    case "index-add":
+    case "index-remove":
+      setIndexes(writer, edit);
+      break;
+    case "check-add":
+    case "check-remove":
+      setRowChecks(writer, edit);
       break;
   }
 }

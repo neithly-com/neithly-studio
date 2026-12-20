@@ -106,6 +106,20 @@ manque.
 Elle ne dit rien quand l’environnement ne peut pas répondre : une API d’une ancienne version (voir le
 tableau ci-dessous), ou qui ne répond pas.
 
+## Vérifier votre code
+
+`nocode check` lit le code de votre copie de travail comme le fait l’éditeur et liste ses problèmes, un
+par ligne avec son fichier et sa ligne. Il n’a besoin ni du réseau ni d’une clé, et ne change rien.
+
+```bash
+pnpm nocode check
+```
+
+Une erreur (un workflow déclaré deux fois, par exemple) le fait sortir avec le code 1 ; les
+avertissements sont affichés et ne le font pas échouer. Il sort avec 2 si le dossier ne peut pas être
+lu. `--json` donne la même chose en JSON, pour une CI, et `--root <dossier>` lit un autre dossier que
+le dossier courant.
+
 ## Vérifier un environnement avant de déployer
 
 `nocode check --env <environnement>` compare le code que vous allez déployer avec ce qui tourne là.
