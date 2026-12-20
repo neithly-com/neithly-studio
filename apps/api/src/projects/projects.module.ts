@@ -8,6 +8,7 @@ import { ApplicationsService } from "#src/projects/applications.service";
 import { BranchCommits } from "#src/projects/branch-commits.service";
 import { BranchMergesController } from "#src/projects/branch-merges.controller";
 import { BranchMergesService } from "#src/projects/branch-merges.service";
+import { BranchProtectionService } from "#src/projects/branch-protection.service";
 import { BranchesService } from "#src/projects/branches.service";
 import { ConnectionTestsController } from "#src/projects/connection-tests.controller";
 import { DevController } from "#src/projects/dev.controller";
@@ -65,6 +66,7 @@ import { ViewsService } from "#src/projects/views.service";
     Formatter,
     RepositoryService,
     HostClient,
+    BranchProtectionService,
     BranchCommits,
     BranchesService,
     BranchMergesService,

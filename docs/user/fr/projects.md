@@ -107,6 +107,13 @@ C'est le réglage par défaut. Changez la branche d'un environnement dans ses r�
 l'environnement**, dans la navigation). La branche d'un environnement **protégé** est en lecture
 seule dans l'éditeur.
 
+Avec un dépôt distant sur GitHub ou GitLab, **Réglages du projet › Dépôt** dit aussi, pour la branche
+de chaque environnement, sous la réponse de l'outil, si l'hébergeur la protège : l'outil interroge l'API de l'hébergeur, avec le
+jeton du dépôt, et n'y change jamais une règle. Une branche que l'outil protège et que l'hébergeur
+laisse ouverte est signalée, puisque c'est chez l'hébergeur qu'un push est refusé. Un jeton qui ne
+peut pas lire les protections affiche « Hébergeur : non lue », avec la raison ; les autres hébergeurs
+n'affichent rien.
+
 ## Fusionner des branches
 
 L'outil n'a pas de demandes de fusion : une branche se fusionne dans une autre depuis l'éditeur, avec
