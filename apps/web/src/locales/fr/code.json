@@ -133,9 +133,6 @@
   },
   "schema": {
     "rulesInCode": "Ce schéma ne se lit pas champ par champ : ses règles s'ajoutent dans la vue Code.",
-    "indexNoColumn": "Une unicité ou un index couvre au moins une colonne.",
-    "indexColumn": "La colonne {{name}} n'est pas dans cette table.",
-    "indexName": "{{name}} n'est pas un nom que peut avoir un index : lettres, chiffres et tirets bas.",
     "fieldsInCode": "Ce schéma ne se lit pas champ par champ : ses champs s'ajoutent dans la vue Code."
   },
   "choices": {
@@ -336,6 +333,9 @@
     "messageInCode": "Son message est écrit en code : il se change dans la vue Code."
   },
   "table": {
+    "indexNoColumn": "Une unicité ou un index couvre au moins une colonne.",
+    "indexColumn": "La colonne {{name}} n'est pas dans cette table.",
+    "indexName": "{{name}} n'est pas un nom que peut avoir un index : lettres, chiffres et tirets bas.",
     "columnMoved": "Cette colonne n'est plus où l'index la lisait : relisez le fichier.",
     "keyInCode": "La clé de la table se change dans la vue Code.",
     "columnGone": "La colonne {{name}} n'est plus dans cette table : relisez le fichier.",
