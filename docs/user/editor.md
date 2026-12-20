@@ -75,6 +75,8 @@ shows them. The home of the editor lists its pages; **New page** makes one in `d
 A Markdown file opens with its source and its preview side by side. In the preview, a link to another
 page (`[Install](setup.md)`, from the folder of the page) opens it in the editor.
 
+In the list of names a value can refer to, those of another type than the field expects (a number for a text, say) come last and are greyed; you can still pick them.
+
 ## Tables
 
 Add a column, choose its type, its default and its constraints. You never write the migration:
