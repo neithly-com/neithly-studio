@@ -16,7 +16,7 @@ import {
 } from "#src/lib/preferences";
 import { createQueryClient } from "#src/query-client";
 import { createAppRouter } from "#src/router";
-import { health, localRepository, noRepository } from "#src/test-fixtures";
+import { health, localRepository, noRepository, signedIn } from "#src/test-fixtures";
 import { resetTestPreferences, TEST_LANGUAGE } from "#src/test-language";
 
 /** The language of a viewer who chose other things, and not that one. */
@@ -147,6 +147,8 @@ const modules = http.all(/\/(?:src|node_modules|@fs|@id|@vite)\//, () => passthr
  * the sidebar and the header read on every page.
  */
 const fallbacks = [
+  // Signed in, as every page but the screens of the accounts is shown (ADR 0039).
+  http.get("*/session", () => HttpResponse.json(signedIn)),
   http.get("*/projects/:projectId/environments/:environmentId/health", () =>
     HttpResponse.json(health),
   ),

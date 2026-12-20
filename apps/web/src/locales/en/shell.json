@@ -165,5 +165,27 @@
       "title": "How versions work"
     },
     "open": "Open the help of this page"
+  },
+  "account": {
+    "unreadable": "The tool cannot say whether you are signed in.",
+    "name": "Name",
+    "email": "Email address",
+    "password": "Password",
+    "first": {
+      "title": "Create the first account",
+      "hint": "This tool has no account yet. This one will be its admin: then everyone signs in.",
+      "passwordHint": "{{min}} characters at least.",
+      "create": "Create the account"
+    },
+    "signIn": {
+      "title": "Sign in",
+      "hint": "Sign in to the tool with your account.",
+      "submit": "Sign in",
+      "wrong": "Wrong email address or password.",
+      "tooMany": "Too many failed attempts for this address: try again in 15 minutes."
+    },
+    "signOut": "Sign out of {{name}}'s account",
+    "signOutShort": "Sign out",
+    "signOutFailed": "Signing out failed: try again."
   }
 }

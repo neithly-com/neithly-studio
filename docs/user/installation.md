@@ -63,7 +63,16 @@ docker ps
 docker logs nocode
 ```
 
-The container is `healthy` once the API responds. Then make [your first project](first-project.md).
+The container is `healthy` once the API responds.
+
+## 4. Create the first account
+
+Open the tool: it asks for the first account, which is its admin. Give a name, an email address and a
+password of 8 characters at least. From then on, everyone signs in, and **Sign out** is at the bottom
+of the sidebar. Then make [your first project](first-project.md).
+
+Until this account exists, anyone who reaches the address of the tool can create it: create it as soon
+as the tool is up, and after updating a tool that had no accounts yet.
 
 ## What runs in the container
 

@@ -1,4 +1,4 @@
-import type { EnvironmentState } from "@repo/schemas";
+import type { EnvironmentState, SessionState } from "@repo/schemas";
 
 import type {
   AdminEngine,
@@ -515,3 +515,14 @@ export const linkedRepository: Repository = {
   },
   fetchedAt: "2026-11-15T09:05:00.000Z",
 };
+
+/** The session of the tests: a tool with accounts, signed in as its admin. */
+export const signedIn = {
+  accounts: true,
+  account: {
+    id: "00000000-0000-7000-8000-000000000001",
+    email: "ada@example.com",
+    name: "Ada Lovelace",
+    role: "admin",
+  },
+} satisfies SessionState;

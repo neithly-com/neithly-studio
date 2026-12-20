@@ -63,7 +63,16 @@ docker ps
 docker logs nocode
 ```
 
-Le conteneur est `healthy` dès que l'API répond. Créez alors [votre premier projet](first-project.md).
+Le conteneur est `healthy` dès que l'API répond.
+
+## 4. Créer le premier compte
+
+Ouvrez l'outil : il demande le premier compte, qui en est l'admin. Donnez un nom, une adresse e-mail et
+un mot de passe de 8 caractères au moins. Dès lors, chacun se connecte, et **Se déconnecter** est en bas
+de la barre latérale. Créez alors [votre premier projet](first-project.md).
+
+Tant que ce compte n'existe pas, quiconque atteint l'adresse de l'outil peut le créer : créez-le dès
+que l'outil tourne, et après la mise à jour d'un outil qui n'avait pas encore de comptes.
 
 ## Ce qui tourne dans le conteneur
 

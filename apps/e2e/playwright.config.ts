@@ -9,6 +9,7 @@ import {
   WEB_ORIGIN,
   WEB_PORT,
 } from "#fixtures/servers";
+import { STORAGE_STATE } from "#fixtures/session";
 import { leftOut, PROJECTS } from "#tests/projects";
 
 // Serves the built apps; run through the `e2e` task, which builds them first, in the projects of
@@ -25,6 +26,8 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: WEB_ORIGIN,
+    // Signed in with the account of the e2e, which the global setup writes here.
+    storageState: STORAGE_STATE,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
