@@ -1286,6 +1286,8 @@ export const toolCodeSchema = z.object({
   state: z.enum(["foreign", "up_to_date", "outdated"]),
   branch: z.string(),
   head: z.string(),
+  /** When the tool last wrote its code in the branch (its starter, or the update merged); null in a repository it did not write. */
+  since: datetime.nullable(),
   merge: z.object({ base: z.string(), update: z.string() }).nullable(),
   files: branchComparisonSchema.shape.files,
   conflicts: mergeConflictsSchema.shape.files,

@@ -7,12 +7,7 @@
       "dependsOn": ["openapi"],
     },
     "test": {
-      "dependsOn": [
-        "transit",
-        "@repo/db#db:migrate:test",
-        // The tests of the engine empty its tables, which these ones use.
-        "@repo/workflow#test",
-      ],
+      "dependsOn": ["transit", "@repo/db#db:migrate:test"],
       "env": [
         "VALKEY_URL",
         "DATABASE_URL",

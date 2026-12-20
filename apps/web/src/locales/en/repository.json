@@ -186,7 +186,48 @@
     "saving": "Making…",
     "moved": "{{branch}} changed in the meantime: the comparison was made again. Your choices hold for the files that stayed the same; check the others.",
     "made": "The branch {{branch}} is ready. Review it in the editor, then merge it from the branch menu.",
-    "toEditor": "Open {{branch}} in the editor"
+    "toEditor": "Open {{branch}} in the editor",
+    "stakes": {
+      "title": "What this update touches",
+      "since": "The tool last wrote its code in <code>{{branch}}</code> <when/>.",
+      "take": "If you take it:",
+      "leave": "If you do not:",
+      "engine": {
+        "name_one": "The workflow engine: {{count, number}} file",
+        "name_other": "The workflow engine: {{count, number}} files",
+        "take": "the project runs today's engine, with what was added and fixed since.",
+        "leave": "it keeps its engine, without what came since."
+      },
+      "admin": {
+        "name_one": "The admin API: {{count, number}} file",
+        "name_other": "The admin API: {{count, number}} files",
+        "take": "each application serves what the console reads today (runs, tables, actions).",
+        "leave": "the console keeps saying \"old version\" and lacks the newer pages for that project."
+      },
+      "migrations": {
+        "name_one": "Database migrations: {{count, number}} file",
+        "name_other": "Database migrations: {{count, number}} files",
+        "take": "the tables of the engine change, at the next deployment of each environment: read the migration first.",
+        "leave": "the tables stay as they are, and the next update will bring them."
+      },
+      "configuration": {
+        "name_one": "Configuration (pnpm, Turborepo, TypeScript, Docker): {{count, number}} file",
+        "name_other": "Configuration (pnpm, Turborepo, TypeScript, Docker): {{count, number}} files",
+        "take": "install the packages again after merging.",
+        "leave": "the configuration stays as it is."
+      },
+      "other": {
+        "name_one": "Other files: {{count, number}} file",
+        "name_other": "Other files: {{count, number}} files",
+        "take": "they change as listed below.",
+        "leave": "they stay as they are."
+      },
+      "riskConflicts_one": "Higher risk: {{count, number}} file was changed by you and by the tool. Settle it below; the branch is made only then.",
+      "riskConflicts_other": "Higher risk: {{count, number}} files were changed by you and by the tool. Settle each below; the branch is made only then.",
+      "riskMigrations": "Higher risk: a database migration comes with it. Review it in the editor before merging.",
+      "riskBoth_one": "Higher risk: {{count, number}} file was changed by you and by the tool, and a database migration comes with it. Settle the file below, and review the migration in the editor before merging.",
+      "riskBoth_other": "Higher risk: {{count, number}} files were changed by you and by the tool, and a database migration comes with it. Settle each below, and review the migration in the editor before merging."
+    }
   },
   "convention": {
     "kinds": {

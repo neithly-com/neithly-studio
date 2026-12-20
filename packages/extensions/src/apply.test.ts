@@ -1,0 +1,358 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  appRegistry,
+  catalogOf,
+  type InstallInput,
+  LOCK_FILE,
+  planInstall,
+  planRemove,
+  readLock,
+  withExtensionsModule,
+} from "./apply";
+import { extensionSchema } from "./extension";
+import { planSchema } from "./plan";
+
+const APP_MODULE = `import { Module } from "@nestjs/common";
+import { APP_PIPE } from "@nestjs/core";
+
+import { DatabaseModule } from "#src/database";
+import { type ApiEnv, ENV, EnvModule } from "#src/env";
+
+@Module({
+imports: [EnvModule, DatabaseModule],
+providers: [{ provide: APP_PIPE, useValue: 1 }],
+})
+export class AppModule {}`;
+
+/** A project with one API, `api`, and a database. */
+const PROJECT: Record<string, string> = {
+  "pnpm-workspace.yaml": `packages:\n  - apps/*\n  - packages/*\n\ncatalog:\n  "@nestjs/common": ^12.3.2\n  drizzle-orm: 1.0.0-rc.5\n  zod: ^4.6.7\n`,
+  "apps/api/package.json": `${JSON.stringify({ name: "api", dependencies: { zod: "catalog:" } }, null, 2)}\n`,
+  "apps/api/src/app.module.ts": APP_MODULE,
+  "apps/api/src/database.ts": "export const DB = Symbol();\n",
+  "apps/api/.env.example": "PORT=3000\n",
+  "packages/db/src/schema.ts": `export * from "./tables/orders";\n`,
+  "packages/db/package.json": `${JSON.stringify({ name: "@repo/db", dependencies: {} }, null, 2)}\n`,
+};
+
+const EXTENSION_FILES: Record<string, string> = {
+  "src/users.table.ts": "export const users = 1;\n",
+  "src/login.route.ts": "export default 1;\n",
+  "src/register.route.ts": "export default 2;\n",
+  "src/basic.provider.ts": "export default 3;\n",
+  "src/password.ts": "export const hash = 1;\n",
+};
+
+const basicAuth = extensionSchema.parse({
+  manifest: 2,
+  kind: "module",
+  id: "neithly-com/basic-auth",
+  name: "Basic Auth",
+  version: "1.0.0",
+  targets: ["nestjs"],
+  settings: { registration: { type: "boolean", default: true } },
+});
+
+const plan = (registration: boolean) =>
+  planSchema.parse({
+    plan: 1,
+    settings: { registration },
+    operations: [
+      {
+        op: "files",
+        paths: [
+          "src/users.table.ts",
+          "src/login.route.ts",
+          "src/basic.provider.ts",
+          "src/password.ts",
+          ...(registration ? ["src/register.route.ts"] : []),
+        ],
+      },
+      { op: "dependency", catalog: { "@node-rs/argon2": "^2.0.2" } },
+      { op: "table", name: "basic_auth_users", file: "src/users.table.ts" },
+      { op: "env", name: "BASIC_AUTH_SECRET", secret: true },
+      { op: "env", name: "BASIC_AUTH_TOKEN_TTL", default: "3600" },
+      { op: "provider", kind: "auth", name: "basic", file: "src/basic.provider.ts" },
+      { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
+      ...(registration
+        ? [{ op: "route", method: "POST", path: "/auth/register", file: "src/register.route.ts" }]
+        : []),
+    ],
+  });
+
+function install(project: Record<string, string>, more: Partial<InstallInput> = {}) {
+  return planInstall({
+    extension: basicAuth,
+    plan: plan(true),
+    settings: { registration: true },
+    apps: [{ folder: "api", kind: "nestjs" }],
+    source: {
+      repository: "neithly-com/nocode-platform-extensions",
+      folder: "modules/basic-auth",
+      commit: "c".repeat(40),
+    },
+    extensionFile: (path) => EXTENSION_FILES[path],
+    projectFile: (path) => project[path],
+    sdkFiles: [
+      { path: "package.json", content: "{}\n" },
+      { path: "src/index.ts", content: "export {};\n" },
+    ],
+    ...more,
+  });
+}
+
+/** The project once the changes are written. */
+function applied(
+  project: Record<string, string>,
+  changes: { path: string; content: string | null }[],
+) {
+  const next = { ...project };
+  for (const change of changes) {
+    if (change.content === null) delete next[change.path];
+    else next[change.path] = change.content;
+  }
+  return next;
+}
+
+describe("installing a module", () => {
+  it("writes its package, the runtime, its tables, its variables and the list of the app", () => {
+    const result = install(PROJECT);
+    expect(result.problems).toEqual([]);
+    const after = applied(PROJECT, result.changes);
+
+    expect(after["packages/basic-auth/src/login.route.ts"]).toBe("export default 1;\n");
+    expect(JSON.parse(after["packages/basic-auth/package.json"]!)).toMatchObject({
+      name: "@repo/basic-auth",
+      exports: { "./*": "./*.ts" },
+      dependencies: {
+        "@repo/extension-sdk": "workspace:*",
+        "@node-rs/argon2": "catalog:",
+        zod: "catalog:",
+        "drizzle-orm": "catalog:",
+      },
+    });
+    expect(after["packages/extension-sdk/src/index.ts"]).toBe("export {};\n");
+    expect(catalogOf(after["pnpm-workspace.yaml"]!).get("@node-rs/argon2")).toBe("^2.0.2");
+    expect(JSON.parse(after["apps/api/package.json"]!).dependencies).toMatchObject({
+      "@repo/basic-auth": "workspace:*",
+      "@repo/extension-sdk": "workspace:*",
+      "@node-rs/argon2": "catalog:",
+    });
+    expect(after["apps/api/.env.example"]).toBe(
+      "PORT=3000\n# Basic Auth (neithly-com/basic-auth)\nBASIC_AUTH_SECRET=\nBASIC_AUTH_TOKEN_TTL=3600\n",
+    );
+    expect(after["packages/db/src/schema.ts"]).toContain(`export * from "./extensions";`);
+    expect(after["packages/db/src/extensions.ts"]).toContain(
+      `export * from "@repo/basic-auth/src/users.table";`,
+    );
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `import basicAuth0 from "@repo/basic-auth/src/login.route";`,
+    );
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `export const EXTENSION_SERVICES = { db: DB };`,
+    );
+    expect(after["apps/api/src/app.module.ts"]).toContain(
+      "imports: [ExtensionsModule.forRoot(EXTENSIONS, { services: EXTENSION_SERVICES }), EnvModule",
+    );
+    const lock = readLock(after[LOCK_FILE]);
+    expect(lock.extensions["basic-auth"]).toMatchObject({
+      id: "neithly-com/basic-auth",
+      version: "1.0.0",
+      plan: "registration=true",
+      apps: ["api"],
+      routes: [
+        { method: "POST", path: "/auth/login", file: "src/login.route.ts" },
+        { method: "POST", path: "/auth/register", file: "src/register.route.ts" },
+      ],
+    });
+  });
+
+  it("writes nothing twice when installed again with the same settings", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    expect(install(once).changes).toEqual([]);
+  });
+
+  it("removes the files a new combination of settings no longer copies, and keeps the overrides", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const lock = readLock(once[LOCK_FILE]);
+    lock.extensions["basic-auth"]!.overrides = { "POST /auth/login": { path: "/login" } };
+    once[LOCK_FILE] = JSON.stringify(lock);
+    const result = install(once, { plan: plan(false), settings: { registration: false } });
+    const after = applied(once, result.changes);
+    expect(after["packages/basic-auth/src/register.route.ts"]).toBeUndefined();
+    expect(after["apps/api/src/extensions.ts"]).not.toContain("register.route");
+    expect(after["apps/api/src/extensions.ts"]).toContain(`"POST /auth/login":{"path":"/login"}`);
+  });
+
+  it("updates the files the person left alone, keeps their changes where the new version has none, and merges the rest", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    once["packages/basic-auth/src/login.route.ts"] = "export default 1; // mine\n";
+    once["packages/basic-auth/src/password.ts"] = "export const hash = 1; // mine\n";
+    const next: Record<string, string> = {
+      ...EXTENSION_FILES,
+      "src/users.table.ts": "export const users = 2;\n",
+      "src/password.ts": "export const hash = 2;\n",
+    };
+    const result = install(once, {
+      extension: { ...basicAuth, version: "1.1.0" },
+      extensionFile: (path) => next[path],
+      baseFile: (path) => EXTENSION_FILES[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(after["packages/basic-auth/src/users.table.ts"]).toBe("export const users = 2;\n");
+    expect(after["packages/basic-auth/src/login.route.ts"]).toBe("export default 1; // mine\n");
+    expect(result.merges).toEqual([
+      {
+        path: "packages/basic-auth/src/password.ts",
+        ancestor: "export const hash = 1;\n",
+        ours: "export const hash = 1; // mine\n",
+        theirs: "export const hash = 2;\n",
+      },
+    ]);
+    expect(readLock(after[LOCK_FILE]).extensions["basic-auth"]?.version).toBe("1.1.0");
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("says a changed file it replaces or removes without being able to keep the change", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    once["packages/basic-auth/src/login.route.ts"] = "export default 1; // mine\n";
+    once["packages/basic-auth/src/register.route.ts"] = "export default 2; // mine\n";
+    expect(install(once).warnings).toEqual([
+      "packages/basic-auth/src/login.route.ts is replaced: the version installed could not be read to keep your changes",
+      "packages/basic-auth/src/register.route.ts is replaced: the version installed could not be read to keep your changes",
+    ]);
+    const result = install(once, {
+      plan: plan(false),
+      settings: { registration: false },
+      baseFile: (path) => EXTENSION_FILES[path],
+    });
+    expect(result.warnings).toEqual([
+      "packages/basic-auth/src/register.route.ts is removed with your changes: the new version no longer has it",
+    ]);
+    expect(result.merges).toEqual([]);
+  });
+
+  it("refuses an application of another kind, a folder already taken, and an app.module it cannot read", () => {
+    expect(install(PROJECT, { apps: [{ folder: "site", kind: "vite" }] }).problems).toContain(
+      "apps/site is a vite application: Basic Auth is for nestjs",
+    );
+    expect(install({ ...PROJECT, "packages/basic-auth/package.json": "{}" }).problems).toContain(
+      "packages/basic-auth is already in the project, and is not neithly-com/basic-auth",
+    );
+    expect(
+      install({ ...PROJECT, "apps/api/src/app.module.ts": "export class AppModule {}" }).problems,
+    ).toEqual([expect.stringMatching(/has no @Module/)]);
+  });
+
+  it("needs a database for a module with tables, and keeps the project's version of a package", () => {
+    const { "packages/db/src/schema.ts": _schema, ...withoutDb } = PROJECT;
+    expect(install(withoutDb).problems).toContain(
+      "The project has no packages/db/src/schema.ts: add the database to it first",
+    );
+    const pinned = {
+      ...PROJECT,
+      "pnpm-workspace.yaml": PROJECT["pnpm-workspace.yaml"]!.replace(
+        "catalog:\n",
+        'catalog:\n  "@node-rs/argon2": ^2.0.0\n',
+      ),
+    };
+    expect(install(pinned).warnings).toEqual([
+      "@node-rs/argon2: the project's ^2.0.0 is kept, the extension asks ^2.0.2",
+    ]);
+  });
+});
+
+describe("the files the tool writes for the extensions", () => {
+  it("imports the module once in app.module.ts, after its imports", () => {
+    const once = withExtensionsModule(APP_MODULE)!;
+    expect(withExtensionsModule(once)).toBe(once);
+    const lines = once.split("\n");
+    expect(lines.indexOf(`import { ExtensionsModule } from "@repo/extension-sdk/nestjs";`)).toBe(
+      lines.indexOf(`import { type ApiEnv, ENV, EnvModule } from "#src/env";`) + 1,
+    );
+  });
+
+  it("lists no extension for an app that has none, and lends no db without a database", () => {
+    const text = appRegistry({ version: 1, extensions: {} }, "api", false);
+    expect(text).toContain("export const EXTENSIONS: InstalledExtension[] = [\n];");
+    expect(text).not.toContain("#src/database");
+  });
+});
+
+describe("removing a module", () => {
+  const installed = () => applied(PROJECT, install(PROJECT).changes);
+
+  it("takes away its package and what links the project to it, and keeps its tables", () => {
+    const once = installed();
+    const result = planRemove({
+      slug: "basic-auth",
+      deleteTables: false,
+      projectFile: (path) => once[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(result.problems).toEqual([]);
+    expect(result.tables).toEqual([{ name: "basic_auth_users", kept: true }]);
+    expect(Object.keys(after).filter((path) => path.startsWith("packages/basic-auth/"))).toEqual(
+      [],
+    );
+    expect(after["packages/db/src/kept/basic-auth/users.table.ts"]).toBe(
+      EXTENSION_FILES["src/users.table.ts"],
+    );
+    expect(after["packages/db/src/extensions.ts"]).toContain(
+      `export * from "./kept/basic-auth/users.table";`,
+    );
+    expect(after["packages/db/src/extensions.ts"]).not.toContain("@repo/basic-auth");
+    expect(JSON.parse(after["packages/db/package.json"]!).dependencies).toEqual({
+      "@repo/extension-sdk": "workspace:*",
+    });
+    expect(JSON.parse(after["apps/api/package.json"]!).dependencies).not.toHaveProperty(
+      "@repo/basic-auth",
+    );
+    expect(after["apps/api/.env.example"]).toBe("PORT=3000\n");
+    expect(after["apps/api/src/extensions.ts"]).not.toContain("basic");
+    const lock = readLock(after[LOCK_FILE]);
+    expect(lock.extensions).toEqual({});
+    expect(lock.kept).toEqual({
+      "basic-auth": { tables: [{ name: "basic_auth_users", file: "src/users.table.ts" }] },
+    });
+  });
+
+  it("takes its kept tables back when added again", () => {
+    const once = installed();
+    const removed = applied(
+      once,
+      planRemove({ slug: "basic-auth", deleteTables: false, projectFile: (path) => once[path] })
+        .changes,
+    );
+    const again = applied(removed, install(removed).changes);
+
+    expect(again["packages/db/src/kept/basic-auth/users.table.ts"]).toBeUndefined();
+    expect(again["packages/db/src/extensions.ts"]).toBe(once["packages/db/src/extensions.ts"]);
+    expect(readLock(again[LOCK_FILE]).kept).toBeUndefined();
+  });
+
+  it("drops its tables with it when asked", () => {
+    const once = installed();
+    const result = planRemove({
+      slug: "basic-auth",
+      deleteTables: true,
+      projectFile: (path) => once[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(result.tables).toEqual([{ name: "basic_auth_users", kept: false }]);
+    expect(Object.keys(after).some((path) => path.includes("kept/"))).toBe(false);
+    expect(after["packages/db/src/extensions.ts"]).not.toContain("users.table");
+    expect(readLock(after[LOCK_FILE]).kept).toBeUndefined();
+  });
+
+  it("says a module the branch does not have", () => {
+    expect(
+      planRemove({ slug: "basic-auth", deleteTables: false, projectFile: (path) => PROJECT[path] })
+        .problems,
+    ).toEqual(["The branch has no extension basic-auth"]);
+  });
+});

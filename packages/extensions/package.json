@@ -8,7 +8,8 @@
     "./extension": "./src/extension.ts",
     "./store": "./src/store.ts",
     "./fixtures": "./src/fixtures.ts",
-    "./plan": "./src/plan.ts"
+    "./plan": "./src/plan.ts",
+    "./apply": "./src/apply.ts"
   },
   "scripts": {
     "lint": "oxlint",

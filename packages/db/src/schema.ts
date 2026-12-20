@@ -9,5 +9,3 @@ export * from "./tables/invitations";
 export * from "./tables/projects";
 export * from "./tables/repositories";
 export * from "./tables/saved-views";
-// Its tables live with the engine, and share these migrations.
-export * from "@repo/workflow/tables";
