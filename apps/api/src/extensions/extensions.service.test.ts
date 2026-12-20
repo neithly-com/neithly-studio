@@ -21,6 +21,8 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { byVersion, type Fetch, GitHub } from "#src/extensions/github";
 import type { ApplicationsService } from "#src/projects/applications.service";
+import type { ExecutorClient } from "#src/projects/executor-client";
+import { FakeExecutor } from "#src/projects/executor.fixture";
 
 const COMMIT = "c".repeat(40);
 
@@ -91,9 +93,17 @@ function service(
     }
   }
   const store = new ExtensionStore(installed);
+  const executor = new FakeExecutor();
   return {
     store,
-    extensions: new Testing({} as Db, store, {} as ApplicationsService, gitHub),
+    executor,
+    extensions: new Testing(
+      {} as Db,
+      store,
+      {} as ApplicationsService,
+      gitHub,
+      executor as unknown as ExecutorClient,
+    ),
   };
 }
 
@@ -175,7 +185,7 @@ describe("the extensions of the instance", () => {
       "django/extension.json": JSON.stringify(django()),
       "django/model/package.json": "{}",
     });
-    const { extensions, store } = service(gitHub, installed);
+    const { extensions, store, executor } = service(gitHub, installed);
 
     const item = await extensions.install({
       repository: "alice/extensions",
@@ -190,6 +200,8 @@ describe("the extensions of the instance", () => {
       commit: COMMIT,
     });
     expect(existsSync(join(installed, "django", "model", "package.json"))).toBe(true);
+    // An update may drop a tool: the executor is asked to remove those no extension names.
+    expect(executor.prunes).toBe(1);
   });
 
   it("updates one installed from the same repository, in place", async () => {
@@ -245,9 +257,24 @@ describe("the extensions of the instance", () => {
     await expect(used.remove("django")).rejects.toMatchObject({ problem: "in_use" });
     await expect(used.remove("nestjs")).rejects.toThrow(/No extension nestjs/);
 
-    const { extensions, store } = service(gitHub, installed);
+    const { extensions, store, executor } = service(gitHub, installed);
     await extensions.remove("django");
     expect(store.find("django")).toBeUndefined();
     expect(existsSync(join(installed, "django"))).toBe(false);
+    // Its tools go with it, unless another extension names them.
+    expect(executor.prunes).toBe(1);
+  });
+
+  it("removes and installs all the same when the executor cannot remove the tools", async () => {
+    const installed = temporary();
+    const { gitHub } = github({ "extension.json": JSON.stringify(django()) });
+    const { extensions, store, executor } = service(gitHub, installed);
+    executor.down = true;
+
+    await extensions.install({ repository: "alice/extensions", folder: "", ref: "main" });
+    expect(store.find("django")).toBeDefined();
+    await extensions.remove("django");
+    expect(store.find("django")).toBeUndefined();
+    expect(executor.prunes).toBe(0);
   });
 });

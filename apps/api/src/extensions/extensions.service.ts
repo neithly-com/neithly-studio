@@ -20,6 +20,7 @@ import { asc, eq } from "drizzle-orm";
 import { DB } from "#src/database";
 import { GitHub } from "#src/extensions/github";
 import { ApplicationsService } from "#src/projects/applications.service";
+import { ExecutorClient } from "#src/projects/executor-client";
 
 /** The owner whose repositories hold the official extensions. */
 const OFFICIAL_OWNER = "neithly-com";
@@ -79,7 +80,23 @@ export class ExtensionsService {
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(GitHub) private readonly github: GitHub,
+    @Inject(ExecutorClient) private readonly executor: ExecutorClient,
   ) {}
+
+  /**
+   * Has the executor remove the tools no extension names any more, after an install or a removal.
+   * Best effort: the change is made, and what the executor could not remove it removes at its next
+   * start or the next change, so a refusal here fails nothing.
+   */
+  private async pruneTools() {
+    try {
+      await this.executor.pruneToolchains();
+    } catch (error) {
+      this.logger.warn(
+        `The tools of the extensions gone were not removed: ${(error as Error).message}`,
+      );
+    }
+  }
 
   /**
    * The applications of every project, by the kind of their folder. A project whose applications
@@ -278,6 +295,7 @@ export class ExtensionsService {
     });
     const installed = this.store.find(id);
     if (!installed) throw new Error(`The extension ${id} was copied but is not read`);
+    await this.pruneTools();
     return this.itemOf(installed, (await this.uses()).byKind.get(id) ?? []);
   }
 
@@ -303,5 +321,6 @@ export class ExtensionsService {
     await rename(installed.folder, aside);
     this.store.forget();
     await rm(aside, { recursive: true, force: true });
+    await this.pruneTools();
   }
 }

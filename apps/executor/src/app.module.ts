@@ -12,6 +12,7 @@ import { type AppEnv, ENV, EnvModule } from "#src/env";
 import { HealthController } from "#src/health.controller";
 import { LanguageServerGateway } from "#src/language-server.gateway";
 import { SecretGuard } from "#src/secret";
+import { ToolchainsController } from "#src/toolchains.controller";
 import { WorkspacesController } from "#src/workspaces.controller";
 import { WorkspacesService } from "#src/workspaces.service";
 
@@ -24,7 +25,7 @@ import { WorkspacesService } from "#src/workspaces.service";
     }),
     TerminusModule,
   ],
-  controllers: [HealthController, WorkspacesController],
+  controllers: [HealthController, WorkspacesController, ToolchainsController],
   providers: [
     WorkspacesService,
     LanguageServerGateway,

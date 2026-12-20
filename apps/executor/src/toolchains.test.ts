@@ -132,6 +132,87 @@ describe("the toolchains of the extensions", () => {
   });
 });
 
+describe("the tools of the extensions gone", () => {
+  /** A tool as an install leaves it: its version folder, with the file that says it is whole. */
+  function installed(dir: string, name: string, version = "1-linux-x64") {
+    mkdirSync(join(dir, name, version), { recursive: true });
+    writeFileSync(join(dir, name, version, ".installed"), `${name}\n`);
+    writeFileSync(join(dir, name, version, "program"), "x");
+  }
+
+  it("removes the tools no extension names any more, and keeps those one does", async () => {
+    const dir = temporary();
+    installed(dir, "python");
+    installed(dir, "uv");
+    installed(dir, "pyright");
+    const toolchains = new Toolchains(dir);
+
+    const removed = await toolchains.prune([
+      { name: "uv", version: "1", downloads: {} },
+      { name: "pyright", version: "1", downloads: {} },
+    ]);
+
+    expect(removed).toEqual(["python"]);
+    expect(existsSync(join(dir, "python"))).toBe(false);
+    expect(existsSync(join(dir, "uv", "1-linux-x64", "program"))).toBe(true);
+    expect(existsSync(join(dir, "pyright", "1-linux-x64", "program"))).toBe(true);
+  });
+
+  // The virtual environments already built point at the interpreter they were made with.
+  it("keeps every version of a tool an extension still names, an old one too", async () => {
+    const dir = temporary();
+    installed(dir, "python", "3.12.1-linux-x64");
+    installed(dir, "python", "3.13.18-linux-x64");
+
+    const removed = await new Toolchains(dir).prune([
+      { name: "python", version: "3.13.18", downloads: {} },
+    ]);
+
+    expect(removed).toEqual([]);
+    expect(existsSync(join(dir, "python", "3.12.1-linux-x64", "program"))).toBe(true);
+  });
+
+  it("clears the leftovers of an interrupted install, and leaves alone what it did not make", async () => {
+    const dir = temporary();
+    installed(dir, "python");
+    mkdirSync(join(dir, "python", ".3f2a-interrupted"));
+    installed(dir, "mine");
+    writeFileSync(join(dir, "mine", "notes.txt"), "kept");
+    mkdirSync(join(dir, ".hidden"));
+    writeFileSync(join(dir, "loose.txt"), "kept");
+
+    expect(await new Toolchains(dir).prune([])).toEqual(["python"]);
+    expect(existsSync(join(dir, "python"))).toBe(false);
+    // `mine` held a file of its own: its tool goes, the folder and the file stay.
+    expect(existsSync(join(dir, "mine", "notes.txt"))).toBe(true);
+    expect(existsSync(join(dir, "mine", "1-linux-x64"))).toBe(false);
+    expect(existsSync(join(dir, ".hidden"))).toBe(true);
+    expect(existsSync(join(dir, "loose.txt"))).toBe(true);
+  });
+
+  it("removes nothing of a tool being installed, and nothing where there is no folder", async () => {
+    const dir = temporary();
+    const bytes = archive();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const toolchains = new Toolchains(dir, async () => {
+      await gate;
+      return bytes;
+    });
+    const installing = toolchains.environment([uvOf(bytes)], "/usr/bin");
+    // What an install holds while it unpacks: a folder of its own, in the folder of the tool.
+    mkdirSync(join(dir, "uv", ".unpacking"), { recursive: true });
+
+    expect(await toolchains.prune([])).toEqual([]);
+    expect(existsSync(join(dir, "uv", ".unpacking"))).toBe(true);
+    release();
+    await installing;
+
+    expect(await toolchains.prune([])).toEqual(["uv"]);
+    expect(await new Toolchains(join(dir, "nowhere")).prune([])).toEqual([]);
+  });
+});
+
 describe("toolsOf", () => {
   const tool = (name: string): Tool => ({ name, version: "1", downloads: {} });
   const kinds: AppKind[] = [

@@ -259,9 +259,18 @@ export class ExecutorClient {
     this.secret = env.EXECUTOR_SECRET;
   }
 
-  private async call<T>(
+  private call<T>(
     method: "GET" | "POST" | "PUT" | "DELETE",
     projectId: string,
+    path: string,
+    options: { body?: object; query?: Record<string, string> } = {},
+  ) {
+    return this.request<T>(method, `projects/${projectId}/${path}`, options);
+  }
+
+  /** `path` after `/v1/`: what the executor serves for a project, or for all of them. */
+  private async request<T>(
+    method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     { body, query }: { body?: object; query?: Record<string, string> } = {},
   ): Promise<T> {
@@ -275,7 +284,7 @@ export class ExecutorClient {
     const search = query ? `?${new URLSearchParams(query).toString()}` : "";
     let response: Response;
     try {
-      response = await fetch(`${this.url}/v1/projects/${projectId}/${path}${search}`, {
+      response = await fetch(`${this.url}/v1/${path}${search}`, {
         method,
         headers: {
           authorization: `Bearer ${this.secret}`,
@@ -310,6 +319,14 @@ export class ExecutorClient {
       );
     }
     return parsed as T;
+  }
+
+  /**
+   * Has the executor remove the tools that no extension installed names any more (ADR 0036): after
+   * an extension is installed or removed. The names of those removed.
+   */
+  pruneToolchains() {
+    return this.request<{ removed: string[] }>("POST", "toolchains/prune");
   }
 
   createWorkspace(
