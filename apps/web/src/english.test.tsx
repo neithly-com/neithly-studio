@@ -31,7 +31,6 @@ import type {
   EnvironmentPlan,
 } from "#src/api/generated/api.schemas";
 import { APPLICATION_TABS } from "#src/components/application-view";
-import { MERGE_REQUEST_TABS } from "#src/components/merge-requests";
 import { WORKFLOW_TABS } from "#src/components/workflow-view";
 import { showLanguage } from "#src/i18n/i18n";
 import { setPreferences } from "#src/lib/preferences";
@@ -352,72 +351,7 @@ const rows = () =>
     getReadEnvironmentEngineMockHandler(engine),
   );
 
-const ADA = { name: "Ada Lovelace", email: "ada@example.com" };
 const HEAD = "aa11bb22cc33dd44ee55ff66aa77bb88cc99dd00";
-const MIGRATION = "packages/db/migrations/20261215080000_orders/migration.sql";
-const request = {
-  number: 1,
-  title: "Orders",
-  source: "dev",
-  target: "staging",
-  state: "open",
-  author: ADA,
-  createdAt: FROM,
-  mergedAt: null as string | null,
-  closedAt: null as string | null,
-  merge: null as unknown,
-};
-/** A merge request, what its branches hold, and the checks of its source. */
-const requested =
-  (more: Partial<typeof request> = {}, compared: object = {}, jobs: object[] = []) =>
-  () => {
-    const one = { ...request, ...more };
-    const at = "*/projects/:projectId/merge-requests";
-    worker.use(
-      http.get(at, () => HttpResponse.json({ requests: [one] })),
-      http.get(`${at}/:number`, () => HttpResponse.json(one)),
-      http.get(`${at}/:number/comparison`, () =>
-        HttpResponse.json({
-          source: { name: "dev", head: HEAD },
-          target: { name: "staging", head: null },
-          base: null,
-          state: "absent",
-          conflicts: [],
-          commits: {
-            total: 2,
-            items: [{ sha: HEAD, parents: [], author: ADA, date: FROM, subject: "feat: orders" }],
-          },
-          files: {
-            total: 2,
-            items: [{ path: "README.md", status: "renamed", from: "READ.md" }],
-          },
-          migrations: [
-            {
-              path: MIGRATION,
-              warnings: [{ kind: "drop_column", path: MIGRATION, table: "orders", column: "note" }],
-              unread: true,
-            },
-          ],
-          ...compared,
-        }),
-      ),
-      http.get(`${at}/:number/migration-check`, () =>
-        HttpResponse.json({ state: "failed", on: "target", path: MIGRATION, message: "no table" }),
-      ),
-      http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs })),
-    );
-  };
-const REQUESTS: Record<string, () => void> = {
-  open: requested(),
-  "in conflict": requested({}, { state: "conflicts", conflicts: ["README.md"] }),
-  merged: requested({
-    state: "merged",
-    mergedAt: TO,
-    merge: { by: ADA, commit: HEAD, method: "fast_forward" },
-  }),
-  closed: requested({ state: "closed", closedAt: TO }),
-};
-
 /** A branch with a file of each kind that has a view of its own, and its drafts. */
 const TABLE = "packages/db/src/tables/orders.table.ts";
 const EVENT = "apps/api/src/orders/events/order-paid.event.ts";
@@ -750,33 +684,6 @@ const PAGES: {
     path: `/projects/${project.slug}/environments/${local.slug}/database?tab=${tab}`,
     heading: "Database",
     given: rows,
-  })),
-  // The list and a new request, one in each state, then each tab of an open one and its dialogs.
-  ...[undefined, "New request"].map((opens) => ({
-    path: `/projects/${project.slug}/merge-requests`,
-    heading: "Merge requests",
-    given: requested(),
-    called: opens ?? "the list",
-    ...(opens === undefined ? {} : { opens }),
-  })),
-  ...Object.entries(REQUESTS).map(([called, given]) => ({
-    path: `/projects/${project.slug}/merge-requests/1`,
-    heading: /^Orders/,
-    given,
-    called,
-  })),
-  ...MERGE_REQUEST_TABS.map((tab) => ({
-    path: `/projects/${project.slug}/merge-requests/1?tab=${tab}`,
-    heading: /^Orders/,
-    given: requested(),
-    called: `its ${tab}`,
-  })),
-  ...["Merge", "Close the request"].map((opens) => ({
-    path: `/projects/${project.slug}/merge-requests/1`,
-    heading: /^Orders/,
-    given: requested(),
-    called: `then ${opens}`,
-    opens,
   })),
   // The home of the editor and its windows, then a file of each kind.
   ...[undefined, "Open the changes", "Move to…", "Discard"].map((opens) => ({

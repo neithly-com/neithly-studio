@@ -88,7 +88,7 @@
     "ofEnvironments": "Environment branches",
     "protected": "Protected",
     "setting": "Setting",
-    "absentUntilPromotion": "missing: created at the first promotion",
+    "absentUntilMerge": "missing: created by the first merge into it",
     "absent": "missing from the repository",
     "hint": "The branch and its protection are set in the form of each environment. A protected branch opens read-only in the editor.",
     "unreadable": "The execution server is not responding: the branches cannot be read for now.",
@@ -166,15 +166,14 @@
   },
   "toolCode": {
     "title": "Code of the tool",
-    "hint": "The tool wrote the workflow engine, the admin API and the configuration of the project. When they evolve, a merge request brings the new code and keeps your changes.",
+    "hint": "The tool wrote the workflow engine, the admin API and the configuration of the project. When they evolve, a branch brings the new code and keeps your changes.",
     "open": "Update the code of the tool",
-    "description": "The tool compares what it had written, what it writes today and what you made of it. The result goes to a branch of its own, with a merge request to review: nothing changes before.",
+    "description": "The tool compares what it had written, what it writes today and what you made of it. The result goes to a branch of its own, for you to review and merge: nothing changes before.",
     "branch": "Branch to update",
     "reading": "Comparing with today's code…",
     "unreadable": "The code of the tool could not be compared. {{reason}}",
     "upToDate": "The code of the tool is up to date on {{branch}}.",
     "foreign": "The tool did not write the code of {{branch}}: the repository existed before it was linked. The tool does not know what comes from it there, and does not update it.",
-    "waiting": "An update of {{branch}} is already waiting: <request>request #{{number}}</request>. Merge it, or close it to make another.",
     "files_one": "{{count, number}} file changes without a conflict",
     "files_other": "{{count, number}} files change without a conflict",
     "status": {
@@ -188,11 +187,11 @@
     "version": "the tool's version",
     "ofProject": "{{branch}} (your version)",
     "ofTool": "The tool's version today",
-    "save": "Open the merge request",
-    "saving": "Opening…",
+    "save": "Make the branch",
+    "saving": "Making…",
     "moved": "{{branch}} changed in the meantime: the comparison was made again. Your choices hold for the files that stayed the same; check the others.",
-    "notOpened": "The branch {{branch}} is ready, but its merge request could not be opened. {{reason}} Open it yourself from the merge requests.",
-    "toRequests": "See the merge requests"
+    "made": "The branch {{branch}} is ready. Review it in the editor, then merge it from the branch menu.",
+    "toEditor": "Open {{branch}} in the editor"
   },
   "convention": {
     "kinds": {

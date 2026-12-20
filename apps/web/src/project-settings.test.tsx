@@ -2120,7 +2120,7 @@ describe("the branches of the environments", () => {
       .toHaveAttribute("href", "/projects/boutique/environments/production/settings");
   });
 
-  it("says which branch the repository does not have, made by the first promotion (ADR 0029)", async () => {
+  it("says which branch the repository does not have, made by the first merge into it (ADR 0048)", async () => {
     const production = boutique.environments.find(
       (environment) => environment.slug === "production",
     )!;
@@ -2163,28 +2163,18 @@ describe("the branches of the environments", () => {
         .nth(1);
     await expect
       .element(branchOf(screen, "Staging"))
-      .toHaveTextContent("staging absente : créée à la première promotion");
+      .toHaveTextContent("staging absente : créée par la première fusion dedans");
     await expect.element(table.getByRole("row", { name: /Production main oui/ })).toBeVisible();
     expect(table.getByText(/absente/).elements()).toHaveLength(1);
     await screen.unmount();
 
-    // A host the tool mirrors: its first promotion makes the branch there.
+    // Whatever the host: the merge makes the branch, in the tool.
     repository = { ...linkedRepository, workspace: repository.workspace };
     const github = await renderApp(repositoryTab);
     await expect
       .element(branchOf(github, "Staging"))
-      .toHaveTextContent("staging absente : créée à la première promotion");
+      .toHaveTextContent("staging absente : créée par la première fusion dedans");
     await github.unmount();
-
-    // A host not recognized yet: who makes the promotion is not known.
-    repository = {
-      ...linkedRepository,
-      remote: { ...linkedRepository.remote!, host: null },
-      workspace: repository.workspace,
-    };
-    const linked = await renderApp(repositoryTab);
-    await expect.element(branchOf(linked, "Staging")).toHaveTextContent("staging absente du dépôt");
-    await linked.unmount();
 
     // The executor does not answer: what the repository has is not known, nothing is said.
     repository = { ...localRepository, workspace: null };

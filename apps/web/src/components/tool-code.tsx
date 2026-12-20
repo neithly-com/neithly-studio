@@ -1,13 +1,12 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { TOOL_SIDE } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import {
   getGetRepositoryQueryKey,
-  getListMergeRequestsQueryKey,
   getReadToolCodeConflictQueryOptions,
   getReadToolCodeQueryKey,
   updateToolCode,
@@ -37,7 +36,7 @@ import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldLabel } from "#src/components/ui/field";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
-import { mergeRequestLink, mergeRequestsLink } from "#src/lib/links";
+import { projectEditorLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 
 type Workspace = NonNullable<Repository["workspace"]>;
@@ -120,17 +119,14 @@ function Update({
     return (
       <>
         <p role="alert" className="text-sm">
-          {t("toolCode.notOpened", {
-            branch: made.branch,
-            reason: repositoryRefusal({ info: made.refusal }),
-          })}
+          {t("toolCode.made", { branch: made.branch })}
         </p>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Dialog.Close render={<Button variant="ghost" />}>
             {t("common:actions.close")}
           </Dialog.Close>
-          <Link {...mergeRequestsLink(project.slug)} className={textLink}>
-            {t("toolCode.toRequests")}
+          <Link {...projectEditorLink(project.slug, { branch: made.branch })} className={textLink}>
+            {t("toolCode.toEditor", { branch: made.branch })}
           </Link>
         </div>
       </>
@@ -162,7 +158,7 @@ function Update({
           code={read.data}
           busy={busy}
           onBusy={onBusy}
-          onNotOpened={setMade}
+          onMade={setMade}
         />
       ) : (
         <>
@@ -197,41 +193,23 @@ function Compared({
   code,
   busy,
   onBusy,
-  onNotOpened,
+  onMade,
 }: {
   project: Project;
   code: ToolCode;
   busy: boolean;
   onBusy: (busy: boolean) => void;
   /** The branch is made, its request is not: what the dialog says from then on. */
-  onNotOpened: (made: UpdatedToolCode) => void;
+  onMade: (made: UpdatedToolCode) => void;
 }) {
   const { t } = useTranslation(["repository", "common"]);
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const savedAuthor = usePreference((preferences) => preferences.author);
   const [author, setAuthor] = useState(savedAuthor);
   const [choices, setChoices] = useState<Choices>(new Map());
   const [failure, setFailure] = useState<string>();
-  const { branch, conflicts, files, merge, request } = code;
+  const { branch, conflicts, files, merge } = code;
 
-  if (request !== null) {
-    return (
-      <>
-        <p className="text-sm">
-          <Trans
-            t={t}
-            i18nKey="toolCode.waiting"
-            values={{ branch, number: request }}
-            components={{
-              request: <Link {...mergeRequestLink(project.slug, request)} className={textLink} />,
-            }}
-          />
-        </p>
-        <CloseOnly />
-      </>
-    );
-  }
   if (merge === null) {
     return (
       <>
@@ -266,9 +244,7 @@ function Compared({
         files: chosenFiles(conflicts, choices),
       });
       void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(project.id) });
-      void queryClient.invalidateQueries({ queryKey: getListMergeRequestsQueryKey(project.id) });
-      if (made.request === null) onNotOpened(made);
-      else await navigate(mergeRequestLink(project.slug, made.request));
+      onMade(made);
     } catch (error) {
       const problem = (error as { info?: { problem?: string } }).info?.problem;
       if (problem === "branch_moved") {
