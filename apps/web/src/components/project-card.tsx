@@ -161,6 +161,67 @@ export function ProjectCard({
 }
 
 /**
+ * A project as a row of the list view of the home page: its mark, its name, its tags, what it is
+ * for, a pill per environment and when it was opened here. The quick links of the card stay on the
+ * card: a row is for scanning many projects, and its name leads to the page that has them.
+ */
+export function ProjectRow({ project }: { project: Project }) {
+  const { t } = useTranslation("projects");
+  const opened = usePreference((preferences) => preferences.opened[project.id]);
+  return (
+    <li className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2.5">
+      <span className="flex min-w-0 flex-[1_1_12rem] items-center gap-2.5">
+        <ProjectMark project={project} className="size-8 shrink-0 rounded-lg text-sm" />
+        <span className="min-w-0 truncate font-semibold">
+          <Link {...projectLink(project.slug)} className={cn(lineLink, textLink, "max-w-full")}>
+            <span className="truncate" title={project.name}>
+              {project.name}
+            </span>
+          </Link>
+        </span>
+      </span>
+      {project.tags.length > 0 && (
+        <ul
+          aria-label={t("card.tags", { name: project.name })}
+          className="flex min-w-0 flex-wrap gap-1.5"
+        >
+          {project.tags.map((tag) => (
+            <li
+              key={tag}
+              title={tag}
+              className="max-w-full truncate rounded-md border border-primary/25 bg-primary/10 px-1.5 text-xs leading-5 font-medium"
+            >
+              {tag}
+            </li>
+          ))}
+        </ul>
+      )}
+      {project.description !== "" && (
+        <p
+          className="min-w-0 flex-[2_1_14rem] truncate text-sm text-muted-foreground"
+          title={project.description}
+        >
+          {project.description}
+        </p>
+      )}
+      {project.environments.length > 0 && (
+        <ul
+          aria-label={t("card.environments", { name: project.name })}
+          className="flex min-w-0 flex-wrap gap-1.5"
+        >
+          {project.environments.map((environment) => (
+            <EnvironmentPill key={environment.id} project={project} environment={environment} />
+          ))}
+        </ul>
+      )}
+      <p className="shrink-0 text-xs text-muted-foreground">
+        {opened ? <OpenedAt at={opened} /> : t("card.neverOpened")}
+      </p>
+    </li>
+  );
+}
+
+/**
  * When the project was last opened in this browser: « Ouvert il y a 2 heures », « Ouvert le
  * 10/11/2026 18:39:52 », as the viewer reads dates.
  */

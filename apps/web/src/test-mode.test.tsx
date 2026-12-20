@@ -379,10 +379,10 @@ describe("the test mode of the editor", () => {
     ).toBeLessThanOrEqual(1);
   });
 
-  it("sends to the dashboard of Local to link it, until this browser has its key", async () => {
+  it("sends to the dashboard of Local to start it, until this page has its key", async () => {
     const screen = await renderApp(page);
     await expect
-      .element(screen.getByRole("link", { name: "Relier votre projet local" }))
+      .element(screen.getByRole("link", { name: "Démarrer votre projet local" }))
       .toBeVisible();
   });
 
@@ -1190,7 +1190,7 @@ describe("Local in the state of the project, in the header of the editor", () =>
       .toHaveAttribute("href", "/projects/boutique/editor");
   });
 
-  it("says this browser has no key of Local yet, the way to its dashboard; « Ouvrir le mode test » says why", async () => {
+  it("says this page has no key of Local yet, the way to its dashboard; « Ouvrir le mode test » says why", async () => {
     const screen = await renderApp(editor);
 
     const badge = statusOf(screen).getByRole("link", { name: /^Local non relié : / });
@@ -1201,7 +1201,7 @@ describe("Local in the state of the project, in the header of the editor", () =>
     await expect
       .element(test)
       .toHaveAccessibleDescription(
-        "Reliez votre projet local pour tester : ce navigateur n'a pas encore sa clé.",
+        "Démarrez votre projet local pour tester : cette page ne l'a pas encore lu.",
       );
   });
 

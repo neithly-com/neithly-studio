@@ -59,9 +59,12 @@ export function rememberPlace(
   const place = { project, environment: environment.slug };
   const same = (kept: Preferences["lastPlace"]) =>
     kept?.project === place.project && kept.environment === place.environment;
-  const { lastPlace, lastTested } = getPreferences();
+  const { lastPlace, lastTested, lastEnvironments } = getPreferences();
   const change = {
     ...(!same(lastPlace) && { lastPlace: place }),
+    ...(lastEnvironments[project] !== environment.slug && {
+      lastEnvironments: { ...lastEnvironments, [project]: environment.slug },
+    }),
     ...(hasTestMode(environment) && !same(lastTested) && { lastTested: place }),
   };
   if (Object.keys(change).length > 0) setPreferences(change);

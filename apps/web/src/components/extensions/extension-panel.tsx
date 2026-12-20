@@ -11,6 +11,7 @@ import {
   Plus,
   Puzzle,
   Sparkles,
+  TriangleAlert,
   Wrench,
   X,
 } from "lucide-react";
@@ -24,10 +25,11 @@ import {
   removeExtension,
   useReadExtensionSources,
 } from "#src/api/generated/api";
-import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
+import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { ExtensionMark, projectsOf, TierBadge } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
+import { listingOf } from "#src/components/extensions/listing";
 import { errorMessage } from "#src/components/form";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -55,11 +57,14 @@ export function useExtensionsChanged() {
  */
 export function ExtensionPanel({
   extension,
+  marketplace,
   project,
   onClose,
 }: {
   /** Undefined when the address names one that is not installed (anymore). */
   extension: ExtensionItem | undefined;
+  /** The marketplace, once read: what it says of this extension. */
+  marketplace?: Marketplace | undefined;
   /** The project open in the sidebar, whose applications a module can be added to. */
   project: Project | undefined;
   onClose: () => void;
@@ -113,7 +118,13 @@ export function ExtensionPanel({
         </IconButton>
       </div>
       {extension ? (
-        <PanelBody key={extension.id} extension={extension} project={project} onRemoved={onClose} />
+        <PanelBody
+          key={extension.id}
+          extension={extension}
+          listing={listingOf(extension, marketplace)}
+          project={project}
+          onRemoved={onClose}
+        />
       ) : (
         <p className="p-3 text-sm text-muted-foreground">{t("panel.missing")}</p>
       )}
@@ -123,10 +134,12 @@ export function ExtensionPanel({
 
 function PanelBody({
   extension,
+  listing,
   project,
   onRemoved,
 }: {
   extension: ExtensionItem;
+  listing: ReturnType<typeof listingOf>;
   project: Project | undefined;
   onRemoved: () => void;
 }) {
@@ -135,6 +148,17 @@ function PanelBody({
   const [adding, setAdding] = useState(false);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3" data-scroll="">
+      {listing?.revoked && (
+        <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {extension.uses.length > 0
+            ? t("market.revokedUsed", { version: extension.version, count: extension.uses.length })
+            : t("market.revoked", { version: extension.version })}
+        </p>
+      )}
+      {listing?.listed === false && (
+        <p className="text-xs text-muted-foreground">{t("market.unlistedHint")}</p>
+      )}
       {extension.description !== null && <p className="text-sm">{extension.description}</p>}
 
       <Part title={t("panel.brings")} icon={Sparkles}>
@@ -342,10 +366,15 @@ function Update({
   const found = latest.data.extensions.find(
     (candidate) => candidate.folder === source.folder && candidate.id === extension.id,
   );
+  // The latest version, or, when this tool is too old for it, the latest one it accepts.
+  const offered =
+    found?.version != null && found.problem === null
+      ? { ref: latest.data.ref, version: found.version }
+      : found?.problem === "tool_too_old"
+        ? (found.compatible ?? undefined)
+        : undefined;
   const newer =
-    found?.version != null && found.problem === null && found.version !== extension.version
-      ? found.version
-      : undefined;
+    offered !== undefined && offered.version !== extension.version ? offered : undefined;
 
   const update = async () => {
     setBusy(true);
@@ -354,7 +383,7 @@ function Update({
       const installed = await installExtension({
         repository: source.repository,
         folder: source.folder,
-        ref: latest.data.ref,
+        ref: newer!.ref,
       });
       await changed();
       setSaid({ done: true, text: t("panel.updated", { version: installed.version }) });
@@ -376,10 +405,15 @@ function Update({
         <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-2.5">
           <Button size="sm" className="self-start" disabled={busy} onClick={() => void update()}>
             <ArrowUpCircle aria-hidden />
-            {busy ? t("panel.updating") : t("panel.update", { version: newer })}
+            {busy ? t("panel.updating") : t("panel.update", { version: newer.version })}
           </Button>
           <p className="text-xs text-muted-foreground">{t("panel.updateHint")}</p>
         </div>
+      )}
+      {found?.problem === "tool_too_old" && found.version !== null && (
+        <p className="text-xs text-muted-foreground">
+          {t("panel.newestNeedsTool", { version: found.version })}
+        </p>
       )}
       <p
         role={said?.done === false ? "alert" : "status"}

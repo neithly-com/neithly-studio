@@ -8,6 +8,7 @@ import type { Environment, EnvironmentHealth, Project } from "#src/api/generated
 import { type ApplicationLook, StateDisc } from "#src/components/sidebar-place";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { i18n } from "#src/i18n/i18n";
+import { inDesktop } from "#src/lib/desktop";
 import { type EnvironmentSlugs, overviewLink, placeOf, runsLink } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { PROBLEM_SHORT } from "#src/lib/runs/runs";
@@ -133,7 +134,11 @@ export function EnvironmentSwitch({ place }: { place: EnvironmentSlugs }) {
         {project.environments.map((environment) => (
           <Menu.Item
             key={environment.id}
-            className={menuItem}
+            className={cn(menuItem, environment.readByBrowser && !inDesktop() && "opacity-50")}
+            disabled={environment.readByBrowser && !inDesktop()}
+            title={
+              environment.readByBrowser && !inDesktop() ? t("local.desktopOnly.switch") : undefined
+            }
             render={<Link {...overviewLink(placeOf(project, environment))} />}
           >
             <span title={environment.name} className="min-w-0 flex-1 truncate">
@@ -220,6 +225,20 @@ function Segment({
       <span className="sr-only">: {look.words}</span>
     </>
   );
+  // Local is read from the desktop application only (ADR 0054): greyed in a browser.
+  if (environment.readByBrowser && !inDesktop()) {
+    return (
+      <li className="min-w-0">
+        <span
+          aria-disabled="true"
+          title={t("local.desktopOnly.switch")}
+          className={cn(className, "cursor-not-allowed opacity-50 hover:text-muted-foreground")}
+        >
+          {content}
+        </span>
+      </li>
+    );
+  }
   return (
     <li className="min-w-0">
       {params.runId ? (

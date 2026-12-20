@@ -9,7 +9,9 @@
     "./store": "./src/store.ts",
     "./fixtures": "./src/fixtures.ts",
     "./plan": "./src/plan.ts",
-    "./apply": "./src/apply.ts"
+    "./apply": "./src/apply.ts",
+    "./build": "./src/build.ts",
+    "./check": "./src/check.ts"
   },
   "scripts": {
     "lint": "oxlint",

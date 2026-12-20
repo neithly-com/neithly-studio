@@ -808,6 +808,24 @@ describe("the type of a column", () => {
     expect(columns.getByRole("button", { name: "Type de id" }).query()).toBeNull();
   });
 
+  it("edits the values of a list of choices without changing its type", async () => {
+    const screen = await renderApp(editor);
+    const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
+    await columns.getByRole("button", { name: "Type de statut" }).click(SOON);
+    const statut = screen.getByRole("dialog", { name: "Type · statut" });
+    const save = statut.getByRole("button", { name: "Enregistrer les valeurs" });
+    // Its values as they are: nothing to write.
+    await expect.element(save).toBeDisabled();
+    await statut.getByRole("textbox", { name: "Ajouter une valeur à statut" }).fill("annulé");
+    await userEvent.keyboard("{Enter}");
+    await save.click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        'export const chantiersStatutEnum = pgEnum("chantiers_statut", ["prévu", "fait", "annulé"]);',
+      );
+  });
+
   it("keeps the rest of its chain, and drops a default the new type does not mean", async () => {
     const screen = await renderApp(editor);
     const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
