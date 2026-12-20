@@ -36,6 +36,19 @@ hold it.
 - **The updater is not updated by itself.** It changes little, and an update that replaces its own
   container could not report how it ended.
 
+## The favourite installation (20 December 2026, #663)
+
+The way the docs recommend is **the Docker container from the GHCR image, with the updater next to
+it in one Compose file** (`docs/user/installation.md`, step 2). The tool and the updater are two
+services of the same file; the updater reaches the tool by its service name, and the secret sits in
+an `.env`. What the updater needs is the Docker socket (read-write), a folder for the backups, and
+`UPDATER_SECRET`; the tool needs `UPDATER_URL` and the same secret. A watchtower was rejected: it
+replaces a container without a backup and without telling the console. The updater keeps the
+labels and the network aliases of the container, so a Compose container stays managed by Compose
+after an update. Building from the repository stays possible, as a second way. The VPS of the
+maintainer builds from the repository today: it moves to the image by pulling it and running this
+Compose file (its description is in the pull request, nothing is done to it from here).
+
 ## Rejected
 
 - The Docker socket in the tool: the tool would hold the host.
