@@ -1503,7 +1503,7 @@ describe("adding, removing and renaming parts", () => {
       .toBe("await emit(orderShippedEvent, {});");
 
     // Each one of the project in one click once its name is typed, its event said.
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("invoice");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("invoice");
     await expect.element(project).toBeVisible();
     expect(project.getByRole("option").elements().map(label)).toEqual(["invoice-order"]);
     const invoice = project.getByRole("option", { name: "invoice-order", exact: true });
@@ -1644,7 +1644,7 @@ describe("adding, removing and renaming parts", () => {
 
     // Each step in one click once its name is typed: injected, imported, then its drawer gives
     // its inputs.
-    await menu.getByRole("combobox", { name: "Filtrer les éléments" }).fill("invoices.");
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("invoices.");
     await expect.element(project).toBeVisible();
     expect(project.getByRole("option").elements().map(label)).toEqual([
       "invoices.remind",

@@ -452,7 +452,7 @@ export function EditorWorkspace({
           <div
             role="group"
             aria-label={t("workspace.stateOf", { branch })}
-            className="flex shrink-0 items-center gap-1.5 pointer-coarse:gap-3"
+            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3"
           >
             <ChecksStatus projectId={project.id} branch={branch} />
             <LockfileStatus projectId={project.id} branch={branch} />

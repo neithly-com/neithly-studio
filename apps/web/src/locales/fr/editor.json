@@ -126,7 +126,7 @@
     "titleIn": "Mode test · {{environment}}",
     "title": "Mode test",
     "leave": "Quitter le mode test",
-    "enter": "Tester"
+    "enter": "Ouvrir le mode test"
   },
   "route": {
     "narrow": "À faire sur un écran plus large : l'éditeur demande au moins 1 024 pixels de large. La console, elle, reste disponible ici.",
