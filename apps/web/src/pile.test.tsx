@@ -1,9 +1,6 @@
 // The pile of a workflow in the editor (ADR 0019, F-pile), read only: each part one under the other
-// as its code reads, its blocks folded on demand, a click on a row opens its drawer. And the marks
-// of the steps in its code (P9 A): the icon of each part `run` calls in the gutter, an accent bar
-// along the part of the caret, the method of its step lit, and a card from an icon or a method.
+// as its code reads, its blocks folded on demand, a click on a row opens its drawer.
 import "./styles.css";
-import { EditorView } from "@codemirror/view";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { type Locator, userEvent } from "vitest/browser";
@@ -606,42 +603,6 @@ describe("the pile of a workflow", () => {
   });
 });
 
-/** The marks of the gutter, by what they say, in their order. */
-const markLabels = () =>
-  [...document.querySelectorAll<HTMLElement>(".cm-step-mark")].map((mark) => mark.dataset.label);
-
-/** The mark of a part, by what it says. */
-const markOf = (label: string) =>
-  [...document.querySelectorAll<HTMLElement>(".cm-step-mark")].find(
-    (mark) => mark.dataset.label === label,
-  );
-
-/** The line of the editor, from 1. */
-const lineOf = (number: number) => document.querySelectorAll(".cm-content .cm-line")[number - 1];
-
-/** The number of the line an element of a gutter is on: the number beside it. */
-const numberAt = (element: Element) => {
-  const { top } = element.closest(".cm-gutterElement")!.getBoundingClientRect();
-  return [...document.querySelectorAll<HTMLElement>(".cm-lineNumbers .cm-gutterElement")].find(
-    (number) => number.getBoundingClientRect().top === top,
-  )?.textContent;
-};
-
-/** The lines the accent bar is along. */
-const barLines = () =>
-  [...document.querySelectorAll(".cm-step-gutter .cm-step-active")].map(numberAt);
-
-/** Puts the pointer on a place of the code, as a person does to read its hover. */
-async function hoverCode(position: number) {
-  const view = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
-  const line = view.domAtPos(position).node.parentElement!.closest(".cm-line")!;
-  const coords = view.coordsAtPos(position)!;
-  const box = line.getBoundingClientRect();
-  await userEvent.hover(line, {
-    position: { x: coords.left - box.left + 1, y: (coords.top + coords.bottom) / 2 - box.top },
-  });
-}
-
 describe("the actions of a step", () => {
   /** Whether each row of « Ses actions » is the one chosen. */
   const marks = (drawer: Locator) =>
@@ -788,159 +749,16 @@ describe("the actions of a step", () => {
   });
 });
 
-describe("the marks of the steps in the code", () => {
-  it("marks each part run calls by the icon of its kind, on its first line, never a block of code", async () => {
+describe("the code view of a workflow", () => {
+  it("is code alone: no mark on its parts, beside the numbers and the folds of its lines", async () => {
     setPreferences({ editorView: "code" });
     const screen = await open(SHIP_ORDER);
     await expect.element(screen.getByText("Ln 1, Col 1")).toBeVisible();
 
-    await expect
-      .poll(markLabels)
-      .toEqual([
-        "shipping · Groupe",
-        "Essayer",
-        "label · Appel HTTP",
-        "cool_down · Dormir",
-        "Défaire ce bloc",
-        "shipping.failed · Émettre",
-        "report · Étape de code",
-        "Si",
-        "Échouer",
-      ]);
-    const marks = [...document.querySelectorAll(".cm-step-mark")];
-    expect(marks.map(numberAt)).toEqual(["9", "10", "11", "12", "14", "15", "17", "20", "21"]);
-    // The icon of its kind, as the Pile and the organigramme draw it.
-    await expect
-      .poll(() =>
-        markOf("label · Appel HTTP")?.querySelector("svg")?.classList.contains("lucide-globe"),
-      )
-      .toBe(true);
-    expect(markOf("cool_down · Dormir")?.querySelector("svg")?.classList).toContain("lucide-moon");
-    // Nothing between the lines: a part's first line is as tall as the line above it.
-    expect(document.querySelector(".cm-step-frame")).toBeNull();
-    expect(lineOf(9)!.getBoundingClientRect().height).toBe(
-      lineOf(8)!.getBoundingClientRect().height,
-    );
-  });
-
-  it("puts an accent bar along the part the caret is in, and lights the method of its step", async () => {
-    setPreferences({ editorView: "code" });
-    const screen = await open(SHIP_ORDER);
-    await expect.poll(() => markLabels().length).toBe(9);
-    expect(document.querySelector(".cm-step-active")).toBeNull();
-
-    await userEvent.click(lineOf(11)!);
-    await expect.element(screen.getByText(/^Ln 11,/)).toBeVisible();
-    await expect.poll(barLines).toEqual(["11"]);
-    // Its method, from its decorator to its end: lines 25 to 28.
-    const lit = [...document.querySelectorAll(".cm-content .cm-line")].flatMap((line, index) =>
-      line.classList.contains("cm-step-method") ? [index + 1] : [],
-    );
-    expect(lit).toEqual([25, 26, 27, 28]);
-
-    // The last line of the group: the bar goes along all of it.
-    await userEvent.click(lineOf(19)!);
-    await expect
-      .poll(barLines)
-      .toEqual(["9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"]);
-    expect(document.querySelector(".cm-content .cm-step-method")).toBeNull();
-  });
-
-  it("opens the card of a part from its icon, and its drawer from the card", async () => {
-    setPreferences({ editorView: "code" });
-    const screen = await open(SHIP_ORDER);
-    await expect.poll(() => markLabels().length).toBe(9);
-
-    await userEvent.hover(markOf("label · Appel HTTP")!);
-    const drawerButton = screen.getByRole("button", { name: "Ouvrir dans le tiroir" });
-    await expect.element(drawerButton).toBeVisible();
-    // Its type, its key, what it does, its attempts.
+    const gutters = [...document.querySelectorAll(".cm-gutters > .cm-gutter")];
     expect(
-      [...document.querySelector(".cm-step-card")!.children].map((line) => line.textContent),
-    ).toEqual([
-      "Appel HTTP",
-      "label",
-      "POST https://carrier.example/labels",
-      "3 essais",
-      "Ouvrir dans le tiroir",
-    ]);
-
-    // From the icon to the card, it stays.
-    await userEvent.hover(drawerButton);
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    await expect.element(drawerButton).toBeVisible();
-    await drawerButton.click();
-    await expect
-      .element(screen.getByRole("complementary", { name: "label · Appel HTTP" }))
-      .toBeVisible();
-    expect(getPreferences().editorView).toBe("pile");
-  });
-
-  it("closes the card of an icon once the pointer leaves it, or with Échap", async () => {
-    setPreferences({ editorView: "code" });
-    const screen = await open(SHIP_ORDER);
-    await expect.poll(() => markLabels().length).toBe(9);
-    const drawerButton = screen.getByRole("button", { name: "Ouvrir dans le tiroir" });
-
-    await userEvent.hover(markOf("cool_down · Dormir")!);
-    await expect.element(drawerButton).toBeVisible();
-    await userEvent.hover(lineOf(3)!);
-    await expect.element(drawerButton).not.toBeInTheDocument();
-
-    await userEvent.hover(markOf("cool_down · Dormir")!);
-    await expect.element(drawerButton).toBeVisible();
-    await userEvent.click(lineOf(3)!);
-    await userEvent.keyboard("{Escape}");
-    await expect.element(drawerButton).not.toBeInTheDocument();
-  });
-
-  it("opens the card of a step from the name of its method, where it is declared or called", async () => {
-    setPreferences({ editorView: "code" });
-    await open(SHIP_ORDER);
-    await expect.poll(() => markLabels().length).toBe(9);
-    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
-    const key = () => document.querySelector(".cm-step-card .cm-step-card-key")?.textContent;
-
-    // `async label() {`, line 26.
-    await hoverCode(view.state.doc.line(26).from + "  async la".length);
-    await expect.poll(key).toBe("label");
-
-    await userEvent.hover(lineOf(3)!);
-    await expect.poll(key).toBeUndefined();
-    // `await this.report();`, line 17.
-    await hoverCode(view.state.doc.line(17).from + "        await this.rep".length);
-    await expect.poll(key).toBe("report");
-  });
-
-  it("hides the marks of folded code", async () => {
-    setPreferences({ editorView: "code" });
-    await open(SHIP_ORDER);
-    await expect.poll(() => markLabels().length).toBe(9);
-
-    // The fold marker of line 9, by the number beside it.
-    const number9 = [
-      ...document.querySelectorAll<HTMLElement>(".cm-lineNumbers .cm-gutterElement"),
-    ].find((element) => element.textContent === "9")!;
-    const fold = [
-      ...document.querySelectorAll<HTMLElement>(".cm-foldGutter .cm-gutterElement"),
-    ].find(
-      (element) => element.getBoundingClientRect().top === number9.getBoundingClientRect().top,
-    );
-    await userEvent.click(fold!);
-
-    await expect.poll(markLabels).toEqual(["shipping · Groupe", "Si", "Échouer"]);
-  });
-
-  it("follows the code as it is typed", async () => {
-    setPreferences({ editorView: "code" });
-    const screen = await open(SHIP_ORDER);
-    await expect.poll(() => markLabels().length).toBe(9);
-
-    // A line more before the group: its mark goes a line further down.
-    await userEvent.click(lineOf(8)!);
-    await userEvent.keyboard("{End}{Enter}");
-    await expect.element(screen.getByText(/^Ln 9,/)).toBeVisible();
-    await expect.poll(() => numberAt(markOf("shipping · Groupe")!)).toBe("10");
-    await expect.poll(() => markLabels().length).toBe(9);
+      gutters.map((gutter) => [...gutter.classList].filter((name) => name !== "cm-gutter")),
+    ).toEqual([["cm-lineNumbers"], ["cm-foldGutter"]]);
+    expect(document.querySelectorAll(".cm-content .cm-line[class*='step']")).toHaveLength(0);
   });
 });

@@ -21,7 +21,6 @@ import {
   keymap,
   lineNumbers,
 } from "@codemirror/view";
-import type { OutlineNode } from "@repo/element-index";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { editorWords, highlight, theme } from "#src/components/codemirror-look";
@@ -33,7 +32,6 @@ import {
   positionOf,
 } from "#src/components/language-server";
 import { openRename, type RenameRequest, renameFields } from "#src/components/rename-field";
-import { setOutline, type StepOutline, stepMarks } from "#src/components/step-marks";
 import { changeBetween } from "#src/lib/change-between";
 import type { Position } from "#src/lib/completion-items";
 import { type FileLanguage, lineEndings } from "#src/lib/files";
@@ -182,13 +180,11 @@ export default function FileEditor({
   readOnly,
   labelledBy,
   languageServer,
-  outline,
   onChange,
   onCursor,
   onErrors,
   onReady,
   onCommand,
-  onOpenPart,
 }: {
   text: string;
   language: FileLanguage;
@@ -197,8 +193,6 @@ export default function FileEditor({
   labelledBy: string;
   /** Completion, errors and hover from the project's TypeScript; none for other files. */
   languageServer?: FileLanguageServer | undefined;
-  /** The outline of the workflow the file declares: its steps are marked in the gutter. */
-  outline?: StepOutline | undefined;
   onChange: (text: string) => void;
   onCursor: (cursor: Cursor) => void;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
@@ -206,8 +200,6 @@ export default function FileEditor({
   onReady: (handle: FileEditorHandle) => void;
   /** A command asked by its key, or by Ctrl and a click on a name (its definition). */
   onCommand?: ((command: CodeCommand) => void) | undefined;
-  /** Opens the drawer of a part of the workflow, from its card in the code. */
-  onOpenPart?: ((node: OutlineNode) => void) | undefined;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -234,7 +226,6 @@ export default function FileEditor({
     onErrors,
     onReady,
     onCommand,
-    onOpenPart,
   });
   useEffect(() => {
     latest.current = {
@@ -248,7 +239,6 @@ export default function FileEditor({
       onErrors,
       onReady,
       onCommand,
-      onOpenPart,
     };
   });
 
@@ -259,8 +249,6 @@ export default function FileEditor({
       extensions: [
         lock.current.of(lockOf(options.readOnly)),
         editorWords(),
-        // Left of the numbers, as the marks of an IDE: the icon of each part of a workflow.
-        stepMarks((node) => latest.current.onOpenPart?.(node)),
         lineNumbers(),
         foldGutter({
           markerDOM: (open) => {
@@ -465,11 +453,6 @@ export default function FileEditor({
     if (!editor || editor.state.readOnly === readOnly) return;
     editor.dispatch({ effects: lock.current.reconfigure(lockOf(readOnly)) });
   }, [readOnly]);
-
-  // The outline read again from the text: after the text, so that it is read in the one it shows.
-  useEffect(() => {
-    view.current?.dispatch({ effects: setOutline.of(outline) });
-  }, [outline]);
 
   // Another client of the language server, or none: the file takes it as it is. Not the one the
   // state was made with: a second one would open the file twice in the server.

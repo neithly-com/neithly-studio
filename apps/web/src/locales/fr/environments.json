@@ -36,6 +36,7 @@
     "keyOnItsWay": "{{name}} n'a pas encore la clé que l'outil garde pour lui : il la prend en redémarrant. Si cela dure, redéployez-le"
   },
   "uncounted": {
+    "noRuns": "Elle ne lance aucun workflow : elle n'a pas de runs à compter.",
     "notNow": "Ses runs ne se lisent pas en ce moment.",
     "notInDatabase": "Ses runs ne se comptent pas ici : elle déclare des workflows que la base de l'environnement ne connaît pas.",
     "outdated": "Ses runs ne se comptent pas à part : elle ne décrit pas ses workflows. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision 2 de l'API d'administration.",

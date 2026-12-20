@@ -68,13 +68,14 @@ backups, follow the [installation guide](docs/user/installation.md).
 
 ## Documentation
 
-| For                           | Read                                  |
-| ----------------------------- | ------------------------------------- |
-| People who use the tool       | [User guide](docs/user/README.md)     |
-| People who work on the tool   | [Developer guide](docs/dev/README.md) |
-| People who want to contribute | [CONTRIBUTING.md](CONTRIBUTING.md)    |
-| What comes next               | [ROADMAP.md](ROADMAP.md)              |
-| Reporting a vulnerability     | [SECURITY.md](SECURITY.md)            |
+| For                           | Read                                     |
+| ----------------------------- | ---------------------------------------- |
+| People who use the tool       | [User guide](docs/user/README.md)        |
+| People who work on the tool   | [Developer guide](docs/dev/README.md)    |
+| People who want to contribute | [CONTRIBUTING.md](CONTRIBUTING.md)       |
+| What comes next               | [ROADMAP.md](ROADMAP.md)                 |
+| Reporting a vulnerability     | [SECURITY.md](SECURITY.md)               |
+| How we treat each other       | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 
 ## Community
 

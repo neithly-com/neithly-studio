@@ -20,14 +20,10 @@ tests, `apiClient(app)` of `src/testing.ts` calls the API.
 Commands: `pnpm turbo run dev --filter=@repo/api`, with the `.env` that `pnpm bootstrap` writes, and
 `pnpm turbo run openapi --filter=@repo/api`, which writes `openapi.json` for the client of the front end.
 
-<!-- feature:queue -->
-
 ## Bus
 
 `ValkeyModule` opens the connection to Valkey, which `/health` checks. The workers of the jobs (`defineJob`
 of `@repo/queue`) rely on it.
-
-<!-- end feature:queue -->
 
 ## Projects and environments
 

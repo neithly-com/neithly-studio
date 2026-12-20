@@ -1,4 +1,9 @@
-import { type EnvironmentProblem, type EnvironmentState, servesAdmin } from "@repo/schemas";
+import {
+  type EnvironmentProblem,
+  type EnvironmentState,
+  servesAdmin,
+  servesFeature,
+} from "@repo/schemas";
 
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { i18n } from "#src/i18n/i18n";
@@ -142,6 +147,11 @@ export function uncountedOf(
   state: EnvironmentHealth["applications"][number],
   health: EnvironmentHealth,
 ) {
+  // An app that lists what it serves without runs (an API of another language, ADR 0032) runs no
+  // workflow: nothing is missing, there is nothing to count.
+  if (state.features !== undefined && !servesFeature({ features: state.features }, "runs")) {
+    return i18n.t("environments:uncounted.noRuns");
+  }
   if (health.environment.state !== "up") {
     return i18n.t("environments:uncounted.notNow");
   }

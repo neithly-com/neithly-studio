@@ -1,37 +1,10 @@
-// Turns a fresh copy of the template into a project:
-//   pnpm bootstrap [name] [--features files,images | all | none] [--template-version <commit>]
-// On a fresh copy, the features not kept are removed (ADR 0012). Every run names the project,
-// completes the .env files, starts the infrastructure and migrates.
+// Sets up a checkout: pnpm bootstrap [name]
+// Every run names the project, completes the .env files, starts the infrastructure and migrates.
 import { execFileSync, execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
-import { createInterface } from "node:readline/promises";
 import { parseArgs, parseEnv } from "node:util";
-
-import {
-  ensureTemplateRemote,
-  fetchTemplate,
-  git,
-  resolveCommit,
-  templateVersionOf,
-} from "#scripts/features/git";
-import { ALL_FEATURES, FEATURES } from "#scripts/features/manifest";
-import {
-  describeFeature,
-  readState,
-  removeFeatures,
-  withRequirements,
-  writeState,
-} from "#scripts/features/project";
-import { parseMarker } from "#scripts/features/render";
 
 const TEMPLATE_NAME = "template-monorepo";
 
@@ -58,27 +31,6 @@ export function projectName(given: string | undefined, current: string, folder: 
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "");
-}
-
-/**
- * The features to keep: a comma-separated list, `all` or `none`, with the features they require.
- * Without an answer, all of them.
- */
-export function parseFeatures(answer = "") {
-  const choice = answer.trim().toLowerCase();
-  if (choice === "" || choice === "all") {
-    return new Set(Object.keys(FEATURES));
-  }
-  if (choice === "none") {
-    return new Set<string>();
-  }
-  return withRequirements(
-    choice
-      .split(",")
-      .map((name) => name.trim())
-      .filter(Boolean),
-    FEATURES,
-  );
 }
 
 /**
@@ -199,50 +151,19 @@ export function passwordsSource(roots: string[], name: string, hasVolume = hasPo
   return undefined;
 }
 
-/**
- * An existing .env with the variables of `env`, its example filled in, that it lacks. They keep
- * their feature markers, so that deleting the feature takes them away again.
- */
+/** An existing .env with the variables of `env`, its example filled in, that it lacks. */
 export function completeEnv(existing: string, env: string) {
   const present = parseEnv(existing);
   const missing: string[] = [];
   const added: string[] = [];
   for (const line of env.split("\n")) {
     const key = /^([A-Z0-9_]+)=/.exec(line)?.[1];
-    const marker = parseMarker(line);
-    const last = added.length > 0 ? parseMarker(added.at(-1)!) : undefined;
-    if (marker?.end && last && !last.end && last.name === marker.name) {
-      // A block with nothing missing.
-      added.pop();
-    } else if (marker || (key !== undefined && !(key in present))) {
+    if (key !== undefined && !(key in present)) {
       added.push(line);
-      if (key !== undefined) {
-        missing.push(key);
-      }
+      missing.push(key);
     }
   }
   return { missing, text: `${existing.trimEnd()}\n${added.join("\n")}\n` };
-}
-
-async function askFeatures() {
-  console.log("Optional features:");
-  for (const name of Object.keys(FEATURES)) {
-    console.log(`  ${describeFeature(name)}`);
-  }
-  const prompt = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return await prompt.question("Features to keep, comma-separated (Enter: all; none): ");
-  } finally {
-    prompt.close();
-  }
-}
-
-/** A copy made by "Use this template": one commit, not shallow, never bootstrapped. */
-function isFreshCopy(root: string) {
-  return (
-    git(root, "rev-parse", "--is-shallow-repository") === "false" &&
-    git(root, "rev-list", "--count", "HEAD") === "1"
-  );
 }
 
 async function bootstrap() {
@@ -250,15 +171,11 @@ async function bootstrap() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      features: { type: "string" },
-      "template-version": { type: "string" },
       help: { type: "boolean" },
     },
   });
   if (values.help) {
-    console.log(
-      "Usage: pnpm bootstrap [name] [--features <list> | all | none] [--template-version <commit>]",
-    );
+    console.log("Usage: pnpm bootstrap [name]");
     return;
   }
 
@@ -280,54 +197,6 @@ async function bootstrap() {
   // Before anything changes: a refusal leaves the copy as it was.
   const roots = [root, ...otherCheckouts(root, name)];
   const envSource = passwordsSource(roots, name);
-
-  // A fresh copy keeps the features chosen; the template itself, its clones and the projects
-  // set up before keep theirs.
-  const templateVersion = values["template-version"];
-  const chosen = values.features !== undefined || templateVersion !== undefined;
-  const state = readState(root);
-  if (chosen && state) {
-    throw new Error(
-      "This project has its features already (template.json): pnpm features add | delete | update.",
-    );
-  }
-  const setUp = !state && (chosen || isFreshCopy(root));
-  if (!state && !setUp) {
-    console.log(
-      "No template.json, and not a fresh copy of the template (one commit, not shallow): the " +
-        "features stay as they are. To choose them: pnpm bootstrap --features <list> " +
-        "--template-version <commit>.",
-    );
-  }
-
-  // Remote to take the features and the improvements of the template from.
-  ensureTemplateRemote(root);
-  if (setUp) {
-    let version: string | undefined;
-    if (templateVersion) {
-      version = resolveCommit(root, templateVersion);
-    } else {
-      fetchTemplate(root);
-      version = templateVersionOf(root, "HEAD");
-    }
-    if (!version) {
-      throw new Error(
-        "This copy matches no version of the template: pass --template-version <commit>.",
-      );
-    }
-    if (values.features === undefined && !process.stdin.isTTY) {
-      console.log("No terminal to ask in: every feature is kept (pass --features to choose).");
-    }
-    const features = parseFeatures(
-      values.features ?? (process.stdin.isTTY ? await askFeatures() : undefined),
-    );
-    console.log(`Features: ${[...features].sort().join(", ") || "none"}`);
-    removeFeatures(
-      root,
-      Object.keys(ALL_FEATURES).filter((feature) => !features.has(feature)),
-    );
-    writeState(root, { version, features: [...features] });
-  }
 
   // Project name: root package and Docker project.
   edit("package.json", (text) => text.replace(/"name": "[^"]+"/, `"name": "${name}"`));
@@ -381,7 +250,7 @@ async function bootstrap() {
       console.log(`Created ${dir}/.env`);
       continue;
     }
-    // Keep the existing values; add the variables the template or a feature introduced since.
+    // Keep the existing values; add the variables introduced since.
     const { missing, text } = completeEnv(readFileSync(target, "utf8"), env);
     if (missing.length === 0) {
       console.log(`Kept ${dir}/.env`);
@@ -389,25 +258,6 @@ async function bootstrap() {
     }
     writeFileSync(target, text);
     console.log(`Completed ${dir}/.env: ${missing.join(", ")}`);
-  }
-
-  // Those of the template went with it, those of the project are still to generate: just set
-  // up, or stopped before by an error, which a run again picks up here.
-  const migrations = join(root, "packages", "db", "migrations");
-  if (!existsSync(migrations)) {
-    // The packages of the features removed go from the lockfile, which pnpm keeps frozen in CI.
-    // A new project has no database deployed: its migrations start from its own schema.
-    run("pnpm install --no-frozen-lockfile");
-    run("pnpm --filter @repo/db db:generate --name init");
-    // Without a table, drizzle-kit writes nothing; the API still applies the folder at startup,
-    // and git keeps a folder only with a file in it.
-    if (!existsSync(migrations) || readdirSync(migrations).length === 0) {
-      mkdirSync(migrations, { recursive: true });
-      writeFileSync(
-        join(migrations, "README.md"),
-        "Migrations of the project, written by `pnpm --filter @repo/db db:generate`.\n",
-      );
-    }
   }
 
   run("pnpm infra:up");

@@ -9,7 +9,6 @@
   "scripts": {
     "bootstrap": "node scripts/bootstrap.ts",
     "check": "pnpm format:check && turbo run lint typecheck test build",
-    "features": "node scripts/features.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "infra:down": "docker compose -f docker/compose.yaml down --remove-orphans",

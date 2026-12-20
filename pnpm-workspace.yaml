@@ -106,7 +106,5 @@ permissions:
     build: false
   lefthook:
     build: false
-  # feature:queue
   msgpackr-extract:
     build: false
-  # end feature:queue
