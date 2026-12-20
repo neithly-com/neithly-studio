@@ -1,4 +1,4 @@
-# 0048. A counter for the workflows run in the request
+# 0049. A counter for the workflows run in the request
 
 Date: 20 December 2026. Status: accepted (#540). Follows ADR 0016 (the engine) and ADR 0026 (the
 statistics).

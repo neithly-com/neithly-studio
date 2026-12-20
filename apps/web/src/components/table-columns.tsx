@@ -54,6 +54,8 @@ export interface ColumnRow {
   values: string[];
   /** The name of the table a relation points at, none while it is not chosen. */
   references: string;
+  /** A list of values of its type (#530). */
+  array: boolean;
 }
 
 /** A row with nothing typed yet: a required text. */
@@ -65,6 +67,7 @@ export const emptyColumnRow = (id: number): ColumnRow => ({
   default: "",
   values: [],
   references: "",
+  array: false,
 });
 
 /** A column as `createTable` writes it, from its row: what its type does not take left out. */
@@ -72,7 +75,8 @@ export function columnOfRow(row: ColumnRow, tables: readonly TableReference[]): 
   const column: NewColumn = { name: row.name.trim(), type: row.type };
   if (row.optional) column.optional = true;
   if (row.type === "enum") column.values = row.values;
-  if (NEW_DEFAULTS[row.type] !== undefined && row.default.trim() !== "") {
+  if (row.array && row.type !== "relation") column.array = true;
+  if (!column.array && NEW_DEFAULTS[row.type] !== undefined && row.default.trim() !== "") {
     column.default = row.type === "boolean" ? row.default === "true" : row.default.trim();
   }
   if (row.type === "relation") {
@@ -192,7 +196,7 @@ export function ColumnRowFields({
   const { t } = useTranslation("fields");
   const note = TYPE_NOTES[row.type];
   const kind = NEW_DEFAULTS[row.type];
-  const hasOptions = note !== undefined || kind !== undefined || row.type === "relation";
+  const hasOptions = true;
   const choices = kind && defaultChoicesOf(kind, row.values);
   return (
     <div className="flex flex-col gap-1.5">
@@ -212,7 +216,11 @@ export function ColumnRowFields({
           aria-label={t("column.type", { name: said })}
           onChange={(changed) =>
             // A default is of its type: « 1 » typed for a number is no boolean.
-            onChange({ type: changed.target.value as NewColumnType, default: "" })
+            onChange({
+              type: changed.target.value as NewColumnType,
+              default: "",
+              ...(changed.target.value === "relation" ? { array: false } : {}),
+            })
           }
         >
           {NEW_COLUMN_TYPES.map((type) => (
@@ -252,7 +260,21 @@ export function ColumnRowFields({
               }
             />
           )}
-          {kind !== undefined && (choices === undefined || choices.length > 0) && (
+          {row.type !== "relation" && (
+            <label className="flex cursor-pointer items-center gap-2">
+              <Checkbox
+                checked={row.array}
+                onChange={(changed) =>
+                  onChange({
+                    array: changed.target.checked,
+                    ...(changed.target.checked ? { default: "" } : {}),
+                  })
+                }
+              />
+              {t("column.array", { name: said })}
+            </label>
+          )}
+          {kind !== undefined && !row.array && (choices === undefined || choices.length > 0) && (
             <DefaultField
               said={said}
               value={row.default}

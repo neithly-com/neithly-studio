@@ -9,7 +9,7 @@ import {
   refusedAnswer,
   stoppedForAnswers,
   unresolvedOf,
-} from "#src/migration-hints";
+} from "#src/migrations/migration-hints";
 
 // What drizzle-kit 1.0.0-rc.5 answered, with its input a pipe, to a schema whose table parcels
 // became packages, and whose column shipments.shipper became carrier, note became memo.
