@@ -233,7 +233,7 @@ function ProjectList({ projects }: { projects: Project[] }) {
             ))}
           </div>
         )}
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3">
           <Segmented
             label={t("home.view")}
             value={view}
