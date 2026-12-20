@@ -5,6 +5,9 @@ import {
   fieldsOfLabels,
   issueOfBranch,
   issuesClosedBy,
+  issuesPartOf,
+  levelOf,
+  parentStatus,
   plan,
   STATUS,
 } from "#scripts/project-status";
@@ -73,7 +76,7 @@ describe("plan", () => {
     expect(plan("create", { ref: "dev-2", ref_type: "branch" }, repository)).toBeUndefined();
   });
 
-  it("moves the issues of a pull request to dev: in review, then on dev", () => {
+  it("moves the issues of a pull request to dev in review; the merge is a push to dev", () => {
     const body = "Closes #13";
     expect(plan("pull_request", pullRequest("dev", "opened", { body }), repository)).toEqual({
       kind: "issues",
@@ -82,7 +85,7 @@ describe("plan", () => {
     });
     expect(
       plan("pull_request", pullRequest("dev", "closed", { body, merged: true }), repository),
-    ).toEqual({ kind: "issues", issues: [13, 12], status: STATUS.onDev });
+    ).toBeUndefined();
   });
 
   it("leaves a draft, a pull request closed without a merge, and one with no issue", () => {
@@ -101,20 +104,13 @@ describe("plan", () => {
     });
   });
 
-  it("moves what a merged promotion brings: on staging, then released and closed", () => {
-    const merged = { merged: true, head: "promote/staging-b97821de" };
-    expect(plan("pull_request", pullRequest("staging", "closed", merged), repository)).toEqual({
-      kind: "promotion",
-      pullRequest: 99,
-      status: STATUS.onStaging,
-      close: false,
-    });
-    expect(plan("pull_request", pullRequest("main", "closed", merged), repository)).toEqual({
-      kind: "promotion",
-      pullRequest: 99,
-      status: STATUS.released,
-      close: true,
-    });
+  it("reads the project again after a push to dev, staging or main, a promotion included", () => {
+    for (const branch of ["dev", "staging", "main"]) {
+      expect(plan("push", { ref: `refs/heads/${branch}` }, repository)).toEqual({
+        kind: "reconcile",
+      });
+    }
+    expect(plan("push", { ref: "refs/heads/feature/12-topic" }, repository)).toBeUndefined();
   });
 
   it("triages a new, reopened, moved or relabelled issue", () => {
@@ -126,11 +122,6 @@ describe("plan", () => {
     }
     expect(plan("issues", { action: "edited", issue: { number: 5 } }, repository)).toBeUndefined();
     expect(plan("issues", { action: "closed", issue: { number: 5 } }, repository)).toBeUndefined();
-  });
-
-  it("adds every open issue when the workflow changes on dev, and only there", () => {
-    expect(plan("push", { ref: "refs/heads/dev" }, repository)).toEqual({ kind: "all" });
-    expect(plan("push", { ref: "refs/heads/main" }, repository)).toBeUndefined();
   });
 
   it("does nothing for a promotion still open, or a pull request to another branch", () => {
@@ -165,5 +156,40 @@ describe("fieldsOfLabels", () => {
 
   it("gives nothing for a field no label names", () => {
     expect(fieldsOfLabels(["documentation"])).toEqual({ Area: undefined, Priority: undefined });
+  });
+});
+
+describe("issuesPartOf", () => {
+  it("reads the issues a text takes part in, and not those it closes", () => {
+    const text = "Closes #1\nPart of #2, towards other/repo#3, refs neithly-com/nocode-platform#4";
+    expect([...issuesPartOf(text, repository)]).toEqual([2, 4]);
+  });
+});
+
+describe("levelOf", () => {
+  it("says the furthest branch the code reached", () => {
+    expect(levelOf(false, false)).toBe(STATUS.onDev);
+    expect(levelOf(true, false)).toBe(STATUS.onStaging);
+    expect(levelOf(true, true)).toBe(STATUS.released);
+  });
+});
+
+describe("parentStatus", () => {
+  it("follows the lowest sub-issue once all are on dev or further", () => {
+    expect(parentStatus(["On dev", "On staging"])).toBe(STATUS.onDev);
+    expect(parentStatus(["On staging", "Released"])).toBe(STATUS.onStaging);
+    expect(parentStatus(["Released", "Released"])).toBe(STATUS.released);
+  });
+
+  it("is in progress as soon as one sub-issue is past ready", () => {
+    expect(parentStatus(["Ready", "In progress"])).toBe(STATUS.inProgress);
+    expect(parentStatus(["Ready", "On dev"])).toBe(STATUS.inProgress);
+    expect(parentStatus(["In review", "Planned"])).toBe(STATUS.inProgress);
+  });
+
+  it("leaves a parent whose sub-issues have not started, or that has none", () => {
+    expect(parentStatus(["Ready", "Planned"])).toBeUndefined();
+    expect(parentStatus([undefined, "Idea"])).toBeUndefined();
+    expect(parentStatus([])).toBeUndefined();
   });
 });

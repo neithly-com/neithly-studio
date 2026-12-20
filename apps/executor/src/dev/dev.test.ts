@@ -16,9 +16,9 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "v
 
 import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
-import { DevBackends, valkeyRules } from "#src/dev-backends";
-import { DevProcess, memoryOf } from "#src/dev-process";
-import { allocatePorts, type DevConfig, DevStore } from "#src/dev-store";
+import { DevBackends, valkeyRules } from "#src/dev/dev-backends";
+import { DevProcess, memoryOf } from "#src/dev/dev-process";
+import { allocatePorts, type DevConfig, DevStore } from "#src/dev/dev-store";
 import { appEnv, ENV } from "#src/env";
 import { projectUser } from "#src/isolation";
 import { InvalidRequest } from "#src/names";
