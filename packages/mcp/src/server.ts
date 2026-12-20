@@ -1,7 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import { ApiError, type Api, type Query } from "#src/api";
+import type { Api, Query } from "#src/api";
+import { registerCodeTools } from "#src/code-tools";
+import { respond } from "#src/respond";
 
 const id = z.uuid();
 const projectId = id.describe("The id of the project, from list_projects");
@@ -42,16 +44,11 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
         inputSchema: shape,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      async (input) => {
-        try {
+      (input) =>
+        respond(() => {
           const [path, query] = route(input as Input);
-          const body = await api.get(path, query);
-          return { content: [{ type: "text" as const, text: JSON.stringify(body, null, 2) }] };
-        } catch (error) {
-          if (!(error instanceof ApiError)) throw error;
-          return { isError: true, content: [{ type: "text" as const, text: error.message }] };
-        }
-      },
+          return api.get(path, query);
+        }),
     );
   }
 
@@ -69,16 +66,11 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
         inputSchema: shape,
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
-      async (input) => {
-        try {
+      (input) =>
+        respond(() => {
           const [path, method = "POST", body] = route(input as Input);
-          const answer = await api.send(method, path, body);
-          return { content: [{ type: "text" as const, text: JSON.stringify(answer, null, 2) }] };
-        } catch (error) {
-          if (!(error instanceof ApiError)) throw error;
-          return { isError: true, content: [{ type: "text" as const, text: error.message }] };
-        }
-      },
+          return api.send(method, path, body);
+        }),
     );
   }
 
@@ -204,6 +196,8 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
       { enabled: input.enabled },
     ],
   );
+
+  registerCodeTools(server, api, { writes });
 
   return server;
 }

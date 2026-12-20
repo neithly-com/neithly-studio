@@ -31,6 +31,17 @@ the way assistants call tools.
   call of the API, sent once, and the API's own rule holds: a reader is refused (403), a developer
   and an admin may act. Their descriptions say they change the environment, and none is marked read
   only. They change no data of the tool: nothing is deleted, no table row or file is touched.
+- **The code, as the editor does it** (the owner, 20 December: the assistant may write code, on any
+  branch but the protected ones). A write is a **draft** of a branch, then `commit_changes` commits
+  the drafts: the routes of the explorer and the editor, nothing new in the API. `write_file`
+  sends TypeScript through the project's formatter first (a file it cannot parse is refused with
+  its exact message, nothing saved), saves the draft, then reads it with the parser and the checks
+  of the editor (`@repo/element-index`, bundled) and returns their problems, so that the assistant
+  fixes them by writing again. Other tools: `list_branches`, `list_files`, `list_directory`,
+  `read_file` (the draft first), `list_drafts`, `read_index`, `compare_branches`, `move_file`,
+  `delete_file`, `create_branch`, `merge_branches`. A protected branch is refused by the API (409),
+  as in the editor. There is no « switch »: every tool takes the branch it works on.
+- **The commit author is the account** the server is signed in as.
 - **The ids are the ones the API gives** (uuids, from `list_projects`): a tool takes them as uuids,
   so that nothing but an id is put in a path.
 
@@ -46,7 +57,10 @@ the way assistants call tools.
 
 ## Left for the next pieces
 
-- More write tools (edit a draft, commit, insert rows), each with the role it needs.
+- Tools to create workflows, tables, events and functions with the generators of the editor, and the
+  guide for the assistant.
+- A move or a deletion does not rewrite the imports of the other files: the assistant does it with
+  `write_file`.
 - Tokens of an account, for accounts that sign in by passkey or GitHub only (they have no password
   to give the server, so they use `NOCODE_SESSION` until then).
 - The assistant inside the console.

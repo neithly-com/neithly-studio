@@ -55,3 +55,22 @@ boutons d'un run :
 Le compte doit être Développeur ou Admin : un Lecteur est refusé par l'outil, quoi que demande
 l'assistant. Ces actions changent un environnement qui tourne : ne les donnez qu'à un assistant à qui
 vous faites confiance pour cela.
+
+## Écrire du code
+
+Avec les écritures permises, l'assistant travaille sur le code comme vous dans l'éditeur : il change
+des fichiers d'une branche en brouillons, puis les commite. Il peut travailler sur n'importe quelle
+branche sauf celles d'un environnement protégé, que l'outil refuse.
+
+| Outil                                                        | Ce qu'il fait                                                         |
+| ------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `list_branches`, `list_files`, `list_directory`, `read_file` | Lisent le dépôt (`read_file` donne le brouillon d'abord)              |
+| `list_drafts`, `read_index`                                  | Ce qui n'est pas encore commité ; les éléments et les problèmes       |
+| `write_file`                                                 | Crée ou remplace un fichier ; le TypeScript est formaté, puis vérifié |
+| `move_file`, `delete_file`                                   | Déplacent ou suppriment un fichier, en brouillons                     |
+| `commit_changes`                                             | Commite les brouillons, avec le compte comme auteur                   |
+| `create_branch`, `compare_branches`, `merge_branches`        | Les branches, comme dans l'éditeur                                    |
+
+Chaque `write_file` est relu par les vérifications de l'éditeur et répond avec leurs problèmes, avec
+l'endroit et la phrase que vous verriez : l'assistant peut les corriger. Un code qui ne se lit même
+pas est refusé avec le message du formateur, et rien n'est enregistré.
