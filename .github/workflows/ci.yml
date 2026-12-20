@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # dev too: a cache is shared only with the branches made from the one that saved it, so the
+    # runs of dev fill the turbo cache that each new pull request starts from.
+    branches: [main, dev]
   pull_request:
 
 concurrency:
@@ -16,8 +18,30 @@ permissions:
 
 env:
   TURBO_TELEMETRY_DISABLED: 1
+  # Each run of turbo writes its summary, which names the entries of the cache to keep
+  # (scripts/turbo-cache.ts).
+  TURBO_RUN_SUMMARY: true
 
 jobs:
+  # What the pull request touches (scripts/ci-changes.ts): the jobs it cannot affect are skipped.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      code: ${{ steps.plan.outputs.code }}
+      web: ${{ steps.plan.outputs.web }}
+      e2e: ${{ steps.plan.outputs.e2e }}
+    steps:
+      # The merge of the pull request and its first parent, the base.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - id: plan
+        run: node scripts/ci-changes.ts | tee -a "$GITHUB_OUTPUT"
+
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -25,6 +49,18 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup-pnpm
+
+      # The cache of turbo: a task whose inputs did not change since the last run of this pull
+      # request, or of dev, replays its logs and outputs. One cache per job and per part, pruned
+      # to what the job used before it is saved.
+      - &turbo-cache
+        uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ github.job }}-${{ strategy.job-index }}-
+            turbo-${{ runner.os }}-ci-0-
 
       # As pnpm bootstrap does, with the values of the examples, which agree with each other:
       # the API writes with app_rw, the bot reads with app_ro.
@@ -59,6 +95,41 @@ jobs:
         name: Start the infrastructure
         run: pnpm infra:up
 
+      # The full check of AGENTS.md (pnpm check), as it runs on a machine: the format, then every
+      # task, not --affected: that one goes by package, and would skip the checks of the root and
+      # the tasks that read a file of another folder. The cache replays what did not change. The
+      # tests of the console, the longest by far, run in the parts of the web-tests job.
+      - name: Format
+        run: pnpm format:check
+
+      - name: Full check (lint, typecheck, test and build)
+        run: |
+          pnpm turbo run lint typecheck test build --filter='!@repo/web'
+          pnpm turbo run lint typecheck build --filter=@repo/web
+
+      - &prune
+        name: Prune the turbo cache
+        run: node scripts/turbo-cache.ts
+
+  # The tests of the console (apps/web), about 8 minutes on one machine: each part runs a third.
+  web-tests:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - *env-files
+
+      - *turbo-cache
+
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
@@ -66,19 +137,21 @@ jobs:
           # playwright install then downloads only a browser that changed.
           restore-keys: playwright-${{ runner.os }}-
 
-      # Used by the Browser Mode tests of apps/web.
+      # The Browser Mode of Vitest.
       - name: Install Chromium
         run: pnpm --filter @repo/web exec playwright install --with-deps chromium
 
-      # The full check of AGENTS.md, as it runs on a machine: the format, then every task, not
-      # --affected: that one goes by package, and would skip the checks of the root (the markers
-      # of every file) and the tasks that read a file of another folder.
-      - name: Full check (format, lint, typecheck, test and build)
-        run: pnpm check
+      - name: Tests of the console
+        run: pnpm turbo run test --filter=@repo/web -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+
+      - *prune
 
   # Every page of the console in Chromium, WebKit and Firefox (apps/e2e/README.md): about 32 minutes
   # of tests on one of these machines, so each of several runs its part, in 4 to 7 minutes.
   e2e:
+    needs: changes
+    # Not on dev: what reaches dev passed it in its pull request.
+    if: needs.changes.outputs.e2e == 'true' && github.ref != 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -94,6 +167,8 @@ jobs:
       - *env-files
 
       - *infrastructure
+
+      - *turbo-cache
 
       - uses: actions/cache@v6
         with:
@@ -111,9 +186,13 @@ jobs:
       - name: End-to-end tests
         run: pnpm turbo run e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
+      - *prune
+
   # The quick start of the README on a fresh clone: pnpm bootstrap writes the .env files with
   # secrets of its own, starts the infrastructure and migrates. Nothing comes from the job.
   bootstrap:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -145,6 +224,8 @@ jobs:
   # The image of the tool (ADR 0021), built from this commit: it starts on an empty volume and
   # serves the app through Caddy.
   images:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

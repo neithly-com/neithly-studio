@@ -45,8 +45,9 @@ A project is what users build in the console, with its environments and runs
   (usage in its README). The platform holds no app of a user: what the generator writes is
   checked in a monorepo apart (`pnpm --filter @repo/generator check-project`, minutes long).
 - `tooling/*` shared tsconfig presets, Vitest and Rspack configs, `turbo gen` generators.
-- `scripts/` the bootstrap, the statuses of the Roadmap project (`project-status.ts`) and the
-  releases (`release.ts`).
+- `scripts/` the bootstrap, the statuses of the Roadmap project (`project-status.ts`), the
+  releases (`release.ts`), and what the CI runs for a change (`ci-changes.ts`, `turbo-cache.ts`,
+  `docs/dev/tests.md`).
 
 The queue: Valkey and BullMQ; `packages/queue` (`defineJob`, connection helpers),
 `apps/api/src/valkey.ts`.

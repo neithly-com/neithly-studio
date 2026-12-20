@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+
+import { plan } from "#scripts/ci-changes";
+
+const WEB = new Set(["@repo/web#test"]);
+const BOTH = new Set(["@repo/web#test", "@repo/e2e#e2e"]);
+const NONE = new Set<string>();
+
+describe("plan", () => {
+  it("runs the tests that turbo finds affected by a change of code", () => {
+    expect(plan(["apps/web/src/main.tsx"], BOTH)).toEqual({ code: true, web: true, e2e: true });
+    expect(plan(["apps/web/src/main.test.tsx"], WEB)).toEqual({
+      code: true,
+      web: true,
+      e2e: false,
+    });
+    // The executor is in the image, never in the console or the e2e.
+    expect(plan(["apps/executor/src/main.ts"], NONE)).toEqual({
+      code: true,
+      web: false,
+      e2e: false,
+    });
+  });
+
+  it("skips all but the full check for documentation alone", () => {
+    const files = [
+      "docs/dev/tests.md",
+      "README.md",
+      "apps/e2e/README.md",
+      ".github/ISSUE_TEMPLATE/bug.yml",
+      ".github/workflows/release.yml",
+    ];
+    // Whatever turbo says: it reads the root, which holds the docs, as a package of its own.
+    expect(plan(files, BOTH)).toEqual({ code: false, web: false, e2e: false });
+  });
+
+  it("reads Markdown that an app imports or copies as code", () => {
+    expect(plan(["apps/web/src/locales/fr/versions.md"], BOTH).e2e).toBe(true);
+    expect(plan(["packages/generator/base/README.md"], NONE).code).toBe(true);
+  });
+
+  it("runs everything when the CI, the catalog or the lockfile changes", () => {
+    for (const file of [
+      ".github/workflows/ci.yml",
+      ".github/actions/setup-pnpm/action.yml",
+      "pnpm-workspace.yaml",
+      "pnpm-lock.yaml",
+      "package.json",
+    ]) {
+      expect(plan(["docs/dev/tests.md", file], NONE)).toEqual({ code: true, web: true, e2e: true });
+    }
+  });
+
+  it("runs nothing more for a pull request with no file", () => {
+    expect(plan([], NONE)).toEqual({ code: false, web: false, e2e: false });
+  });
+});
