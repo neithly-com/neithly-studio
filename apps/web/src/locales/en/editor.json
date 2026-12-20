@@ -753,8 +753,5 @@
   },
   "flows": {
     "pick": "Method shown"
-  },
-  "toast": {
-    "close": "Close the notice"
   }
 }

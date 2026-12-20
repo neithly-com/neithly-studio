@@ -126,6 +126,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { TabList } from "#src/components/ui/page-tabs";
 import { Segmented } from "#src/components/ui/segmented";
+import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
 import {
@@ -161,7 +162,6 @@ import { setPreferences, usePreference } from "#src/lib/preferences";
 import { saidText } from "#src/lib/said";
 import { TAB_ID } from "#src/lib/tab-id";
 import { useNow } from "#src/lib/time";
-import { useToast } from "#src/lib/toasts";
 import { wordsOf } from "#src/lib/type-words";
 import { cn } from "#src/lib/utils";
 
@@ -554,33 +554,6 @@ export function FilePane({
     },
     onOpen: (other, target) => onOpen?.(other, target),
   });
-  // Toasts (#471), before any early return of the pane: hooks keep their order.
-  const closeToast = t("toast.close");
-  useToast(
-    "pane-merge",
-    mergeFailure !== undefined
-      ? {
-          text: t("file.mergeFailed", { reason: mergeFailure }),
-          tone: "error",
-          closeLabel: closeToast,
-          onClose: () => setMergeFailure(undefined),
-        }
-      : merged !== undefined
-        ? { text: merged, closeLabel: closeToast, onClose: () => setMerged(undefined) }
-        : undefined,
-  );
-  useToast(
-    "pane-command",
-    commands.notice !== undefined
-      ? { text: commands.notice, closeLabel: closeToast, onClose: commands.clearNotice }
-      : undefined,
-  );
-  useToast(
-    "pane-edit",
-    visual.notice !== undefined
-      ? { text: visual.notice, closeLabel: closeToast, onClose: visual.dismissNotice }
-      : undefined,
-  );
   // The copy of the file the drawer asks TypeScript about as an expression is typed (ADR 0019):
   // closed with the drawer, on another part, and on the Code view.
   const expressions = useExpressionDocument(
@@ -2053,8 +2026,19 @@ export function FilePane({
           </Link>
         </Notice>
       )}
-      {/* How « Fusionner » went, what a command of the code did and what the formatter said of
-          the last edit are toasts (#471), said as they come, wherever the focus is. */}
+      {/* How « Fusionner » went: said as it comes, wherever the focus is. */}
+      <Status>
+        {mergeFailure !== undefined && (
+          <Notice>{t("file.mergeFailed", { reason: mergeFailure })}</Notice>
+        )}
+        {merged !== undefined && <Notice info>{merged}</Notice>}
+      </Status>
+      {/* What a command of the code did, or why it did nothing (F-code-outils). */}
+      <Status>{commands.notice !== undefined && <Notice>{commands.notice}</Notice>}</Status>
+      {/* What the formatter said of the last edit: said as it comes, the focus left in the field,
+          far from it, and shown in one place, above the tabs, whatever tab or view is in sight. A
+          change of tab or view neither says it again nor moves the tabs. */}
+      <Status>{visual.notice !== undefined && <Notice>{visual.notice}</Notice>}</Status>
       {/* The steps keep their place whether the code reads as a workflow or not (typed all
           away, or written from nothing): the editor in them stays, with its caret and history. */}
       <Tabs.Root

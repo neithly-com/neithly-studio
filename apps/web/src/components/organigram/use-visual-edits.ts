@@ -600,7 +600,6 @@ export function useVisualEdits({
     },
     /** What the formatter said of the last edit, written without it. */
     notice,
-    dismissNotice: () => setNotice(undefined),
     /** Where the menu adds a part, and what opened it, kept while it closes. */
     adding: adding && { where: adding.where, open: addOpen, opener: adding.opener },
     add,
