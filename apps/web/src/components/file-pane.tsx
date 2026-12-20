@@ -154,6 +154,7 @@ import {
 import { handOffFocus } from "#src/lib/focus";
 import { useHoldUnload } from "#src/lib/hold-unload";
 import { KEYMAP, useShortcut } from "#src/lib/keymap";
+import type { LanguageServerClient } from "#src/lib/language-server";
 import { versionsHelpLink } from "#src/lib/links";
 import { partAtLine } from "#src/lib/part-at";
 import { setPreferences, usePreference } from "#src/lib/preferences";
@@ -208,7 +209,10 @@ function RetryCountdown({ at }: { at: number }) {
   );
 }
 
-type LanguageServer = ReturnType<typeof useLanguageServer>;
+type LanguageServer = ReturnType<typeof useLanguageServer> & {
+  /** The linter of the project, for the files of the branch's own code. */
+  lint?: LanguageServerClient | null;
+};
 
 /** What a workflow shows: its steps, its settings or its documentation (V2-workflow-reglages). */
 type WorkflowTab = "steps" | "settings" | "documentation";
@@ -1853,7 +1857,12 @@ export function FilePane({
                   labelledBy={titleId}
                   languageServer={
                     languageId && languageServer?.client
-                      ? { client: languageServer.client, path, languageId }
+                      ? {
+                          client: languageServer.client,
+                          path,
+                          languageId,
+                          lint: languageServer.lint ?? undefined,
+                        }
                       : undefined
                   }
                   onChange={onChange}

@@ -10,14 +10,17 @@ export const ROOT = "file:///projet/";
 
 /**
  * Where the language server of a branch is: a WebSocket of the API (ADR 0019). With `app`, the
- * one the kind of that folder of `apps/` brings, a guest's (ADR 0032).
+ * one the kind of that folder of `apps/` brings, a guest's (ADR 0032). With `tool` "lint", the
+ * project's own linter, which tells the lint errors of a file and how to fix them.
  */
-export function languageServerUrl(projectId: string, branch: string, app?: string) {
+export function languageServerUrl(projectId: string, branch: string, app?: string, tool?: "lint") {
   const base = new URL(env.VITE_API_URL.replace(/\/*$/, "/"), window.location.href);
   base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
   const url = new URL(`projects/${projectId}/repository/lsp`, base);
   url.searchParams.set("branch", branch);
   if (app !== undefined) url.searchParams.set("app", app);
+  // The project's linter instead of its type checker.
+  if (tool === "lint") url.searchParams.set("server", "lint");
   return url.toString();
 }
 
@@ -77,6 +80,8 @@ export class LanguageServerClient {
     { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: number }
   >();
   private readonly listeners = new Set<(status: LanguageServerStatus) => void>();
+  /** What the server tells without being asked, by method: the diagnostics a linter pushes. */
+  private readonly notices = new Map<string, Set<(params: unknown) => void>>();
   private next = 0;
   status: LanguageServerStatus = "connecting";
   /** Resolved once `initialize` is answered; rejected when the server is not there. */
@@ -89,6 +94,8 @@ export class LanguageServerClient {
     createSocket: (url: string) => WebSocket = (to) => new WebSocket(to),
     /** The folder it reads as its workspace: the branch, or the application of a guest. */
     root = ROOT,
+    /** The project's linter, not its type checker. */
+    lint = false,
   ) {
     this.socket = createSocket(url);
     this.ready = new Promise((resolve, reject) => {
@@ -106,6 +113,15 @@ export class LanguageServerClient {
                 completionItem: { snippetSupport: false, documentationFormat: ["plaintext"] },
               },
               hover: { contentFormat: ["markdown", "plaintext"] },
+              // A linter pushes its diagnostics and offers its fixes; the type checker is asked.
+              ...(lint
+                ? {
+                    publishDiagnostics: { tagSupport: { valueSet: [1, 2] } },
+                    codeAction: {
+                      codeActionLiteralSupport: { codeActionKind: { valueSet: ["quickfix"] } },
+                    },
+                  }
+                : {}),
               // Tagged unused (1) or deprecated (2), the editor greys or strikes the code through.
               // TypeScript 7 sends the tags only to a client that declares them here.
               diagnostic: { dynamicRegistration: false, tagSupport: { valueSet: [1, 2] } },
@@ -152,6 +168,16 @@ export class LanguageServerClient {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+    };
+  }
+
+  /** Listens to what the server tells on its own; the function returned stops listening. */
+  onNotification(method: string, listener: (params: unknown) => void) {
+    const listeners = this.notices.get(method) ?? new Set();
+    listeners.add(listener);
+    this.notices.set(method, listeners);
+    return () => {
+      listeners.delete(listener);
     };
   }
 
@@ -215,6 +241,10 @@ export class LanguageServerClient {
       window.clearTimeout(call.timer);
       if (message.error) call.reject(new Error(message.error.message));
       else call.resolve(message.result);
+      return;
+    }
+    if (message.method !== undefined && message.id === undefined) {
+      for (const listener of this.notices.get(message.method) ?? []) listener(message.params);
       return;
     }
     if (message.method !== undefined && message.id !== undefined) {
