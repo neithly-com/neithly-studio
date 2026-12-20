@@ -171,7 +171,7 @@ The tool starts with docker compose, in the same way on the owner's machine and 
   - All the tables of fields have an "Array" box: inputs, outputs, payloads, fields of a type,
     columns of a table (Postgres arrays).
 - **The engine and the base of the generated projects** are changed in nocode-platform:
-  `packages/workflow` and `packages/generator/base`. Nothing goes through template-monorepo, which
+  `packages/generator/base` (which holds the engine). Nothing goes through template-monorepo, which
   has nothing to do with this project.
 
 ### The data and the table events

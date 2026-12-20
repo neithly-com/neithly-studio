@@ -30,7 +30,7 @@ request of its own when nothing is built yet.
 | [0009](0009-native-node-scripts.md)                   | TypeScript scripts run by Node, without `tsx`                   | accepted                              |
 | [0010](0010-api-client.md)                            | Contract between the API and the front end                      | accepted                              |
 | 0012                                                  | Optional features of the template                               | replaced by 0037, removed             |
-| [0016](0016-durable-workflows.md)                     | Durable workflows                                               | accepted, changed by 0023             |
+| [0016](0016-durable-workflows.md)                     | Durable workflows                                               | accepted, changed by 0023 and 0056    |
 | [0017](0017-applications.md)                          | The applications of a project in the tool                       | accepted, changed by 0022, 0025, 0032 |
 | [0018](0018-run-filters.md)                           | Filtering runs                                                  | accepted                              |
 | [0019](0019-typescript-editor-and-repository.md)      | The editor: TypeScript as the only source, git as the reference | accepted, partly replaced by 0020     |
@@ -68,6 +68,7 @@ request of its own when nothing is built yet.
 | [0051](0051-extensions-v2.md)                         | Extensions v2: one manifest, a JSON plan and a marketplace      | accepted (#762)                       |
 | [0052](0052-editor-linter.md)                         | The project's linter in the editor                              | accepted, built                       |
 | [0055](0055-environments-updated-by-hand.md)          | Dev follows its branch, the other environments by hand          | accepted (#579)                       |
+| [0056](0056-one-workflow-engine.md)                   | One workflow engine: the platform drops its own                 | accepted (#552)                       |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).

@@ -16,7 +16,6 @@ import { HealthModule } from "#src/health/health.module";
 import { ProjectsModule } from "#src/projects/projects.module";
 import { ToolModule } from "#src/tool/tool.module";
 import { ValkeyModule } from "#src/valkey";
-import { WorkflowsModule } from "#src/workflows/workflows.module";
 
 @Module({
   imports: [
@@ -27,7 +26,6 @@ import { WorkflowsModule } from "#src/workflows/workflows.module";
     }),
     DatabaseModule,
     ValkeyModule,
-    WorkflowsModule,
     HealthModule,
     AccountsModule,
     ExtensionStoreModule,
