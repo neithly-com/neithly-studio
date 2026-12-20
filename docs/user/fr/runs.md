@@ -66,7 +66,7 @@ elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry]
 
 ## La base de données
 
-**Base de données** montre les tables et leurs lignes. Les lignes peuvent être ajoutées, changées et
+**Base de données** montre les tables et leurs lignes. Un tri et des filtres peuvent être gardés en **vue** de la table, sous un nom, et réappliqués d'un clic (gardée dans ce navigateur). Les lignes peuvent être ajoutées, changées et
 supprimées, une par une ou en lot. Il n'y a pas d'annulation.
 
 Un environnement protégé est ici en lecture seule. Ailleurs, une API qui tourne en production

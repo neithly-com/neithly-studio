@@ -253,5 +253,13 @@
     "nextMaybe_other": "{{why}}. The next {{count, number}} may have been added too: read the table again before you retry.",
     "maybe": "{{why}}. The write may have gone through: read the table again before you retry.",
     "failed": "The tool could not write in this environment."
+  },
+  "views": {
+    "open": "Views",
+    "title": "Views of {{table}}",
+    "none": "No view saved: sort and filter the rows, then save the way you read them.",
+    "name": "Name of the view",
+    "save": "Save the view",
+    "remove": "Remove the view {{name}}"
   }
 }
