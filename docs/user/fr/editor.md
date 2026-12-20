@@ -111,8 +111,9 @@ commitiez.
 
 ## Commiter
 
-**Changements** liste vos brouillons avec leurs différences. Cochez ce qui entre dans le commit. La
-fenêtre vous prévient :
+**Changements** liste vos brouillons avec leurs différences. Cochez ce qui entre dans le commit. Des flèches passent d'un
+changement au suivant, une icône ouvre le fichier dans l'éditeur, et la fenêtre se ferme d'elle-même
+quand vous abandonnez le dernier changement. La fenêtre vous prévient :
 
 - d'un fichier dont d'autres ont besoin et que vous n'avez pas coché ;
 - des erreurs TypeScript dans les fichiers ouverts ;

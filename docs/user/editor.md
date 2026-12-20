@@ -102,8 +102,9 @@ than the new length is cut. The commit window says so before you commit.
 
 ## Commit
 
-**Changes** lists your drafts with their differences. Tick what goes into the commit. The window
-warns you about:
+**Changes** lists your drafts with their differences. Tick what goes into the commit. Arrows move from one change to the
+next, an icon opens the file in the editor, and the window closes by itself when you discard the last
+change. The window warns you about:
 
 - a file that others need and that you did not tick;
 - TypeScript errors in the open files;
