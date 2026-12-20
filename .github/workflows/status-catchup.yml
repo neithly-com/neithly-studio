@@ -25,5 +25,6 @@ jobs:
           PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
           PROJECT_NUMBER: ${{ vars.ROADMAP_PROJECT_NUMBER }}
           APPLY: "1"
-          FORCE: "455,712,614,615,538,539,541,542"
+          FORCE: "712"
+          SET: "712=On staging"
         run: node scripts/status-catchup.ts

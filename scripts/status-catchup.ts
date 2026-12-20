@@ -146,6 +146,10 @@ for (const [parent, item] of items) {
   if (lowest >= rank.indexOf(STATUS.onDev)) wanted.set(parent, rank[lowest]!);
 }
 
+for (const pair of (process.env.SET ?? "").split(",").filter(Boolean)) {
+  const [issue, status] = pair.split("=");
+  wanted.set(Number(issue), status!);
+}
 let changes = 0;
 for (const [issue, status] of [...wanted].sort((a, b) => a[0] - b[0])) {
   const item = items.get(issue);
