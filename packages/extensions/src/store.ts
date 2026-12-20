@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { z } from "zod";
 
@@ -11,7 +11,8 @@ export const SOURCE_FILE = ".source.json";
 
 export type InstalledExtension = {
   extension: Extension;
-  kind: AppKind;
+  /** The kind of application it brings: none for a module. */
+  kind: AppKind | undefined;
   source: ExtensionSource;
   /** Its folder on this machine. */
   folder: string;
@@ -105,12 +106,15 @@ export class ExtensionStore {
         problem(`${SOURCE_FILE}: ${issuesOf(from.error)}`);
         continue;
       }
-      if (kinds.some((kind) => kind.id === parsed.data.slug)) {
+      if (
+        kinds.some((kind) => kind.id === parsed.data.slug) ||
+        extensions.some((each) => each.extension.slug === parsed.data.slug)
+      ) {
         problem(`a kind ${parsed.data.slug} is known already`);
         continue;
       }
-      const kind = kindOfExtension(parsed.data);
-      kinds.push(kind);
+      const kind = parsed.data.kind === "app-kind" ? kindOfExtension(parsed.data) : undefined;
+      if (kind) kinds.push(kind);
       const model = join(folder, "model");
       extensions.push({
         extension: parsed.data,
@@ -122,4 +126,18 @@ export class ExtensionStore {
     }
     return { kinds, extensions };
   }
+}
+
+/** The plan of `settings` of an installed extension, as its release gives it (ADR 0051). */
+export function readPlan(installed: InstalledExtension, key: string): unknown {
+  const path = join(installed.folder, "plans", `${key}.json`);
+  if (!existsSync(path)) return undefined;
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+/** A file of an installed extension, by its path in the extension's folder. */
+export function readExtensionFile(installed: InstalledExtension, path: string): string | undefined {
+  const full = join(installed.folder, path);
+  if (relative(installed.folder, full).startsWith("..") || !existsSync(full)) return undefined;
+  return readFileSync(full, "utf8");
 }

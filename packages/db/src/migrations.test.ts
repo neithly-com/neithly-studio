@@ -67,6 +67,12 @@ const REVIEWED = new Map([
       "ADR 0048): their rows and merge records are lost on purpose (the owner's choice, 20 " +
       "December 2026); the commits of a merge stay in the repository",
   ],
+  [
+    "20261220160858_remove_workflow_engine",
+    "drops the schema wf, the tables of the workflow engine of the platform itself (ADR 0056). " +
+      "The platform declared no workflow, so the tables hold no run to keep: the engine of the " +
+      "projects it generates has its own tables, in the database of each project",
+  ],
 ]);
 
 const migrations = join(import.meta.dirname, "..", "migrations");
