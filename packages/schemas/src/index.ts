@@ -8,3 +8,4 @@ export * from "./extensions";
 export * from "./projects";
 export * from "./repository";
 export * from "./test-mode";
+export * from "./tool";

@@ -1,7 +1,7 @@
 # 0040. Updating the tool itself
 
 Date: 20 December 2026. Status: accepted, built in steps (#663): the published image (#664), the
-check of the API (#665) and the panel of the console (#666). The update button is not decided.
+check of the API (#665, `GET /tool/version`) and the panel of the console (#666). The update button is not decided.
 
 Not to be confused with ADR 0030, which brings the code the tool writes into a **project**. This
 record is about the **tool**: the image an instance runs.
