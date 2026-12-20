@@ -347,6 +347,31 @@ describe("what the engine cannot see, and the reader says", () => {
     );
   });
 
+  it("warns of a throw in run, but not of a WorkflowError nor of a throw in a step (#503)", () => {
+    const SOURCE = `import { step } from "@repo/workflow";
+
+import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({ slug: "throws", trigger: { type: "manual" } })
+export class ThrowsWorkflow {
+  async run(input: Input) {
+    if (!input.id) throw new WorkflowError("no id");
+    if (!input.name) throw new Error("no name");
+    await step("check", () => {
+      throw new Error("inside a step");
+    });
+  }
+}
+`;
+    const { problems } = readFile("apps/api/src/ops/workflows/throws.workflow.ts", SOURCE);
+    const found = problems.filter((problem) => problem.code === "throw-outside-step");
+
+    expect(found.map((problem) => SOURCE.slice(problem.at?.from, problem.at?.to))).toEqual([
+      'throw new Error("no name");',
+    ]);
+    expect(found[0]?.severity).toBe("warning");
+  });
+
   it("finds nothing in the functions of steps written in place, nor in a helper that makes one", () => {
     const text = `import { step, Step } from "@repo/workflow";
 

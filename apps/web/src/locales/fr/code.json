@@ -396,6 +396,7 @@
     "notAwaited": "{{call}} n'est pas attendu : le moteur fait une étape à la fois, avec await.",
     "together": "{{call}} est dans {{name}} : le moteur fait une étape à la fois.",
     "rollback": "rollback() s'utilise dans un catch.",
+    "throwInRun": "Dans run, un throw autre que new WorkflowError(…) est rejoué avec le code : mettez-le dans une étape, ou levez une WorkflowError.",
     "instanceof": "Au rejeu, une erreur rejouée n'est plus une {{type}} : comparez error.name, ou le statut d'une WorkflowError.",
     "undoUnknown": "L'undo de {{step}} nomme {{undo}}, qui n'est pas une méthode de {{class}}.",
     "primitiveInStep": "{{step}} appelle {{name}}() : une étape ne fait ni étape sur place, ni pause, ni attente, ni group, ni rollback.",
