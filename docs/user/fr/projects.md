@@ -51,6 +51,10 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   que vous avez modifié garde votre changement là où la nouvelle version n'y touche pas ; là où les
   deux ont changé les mêmes lignes, il est écrit avec les deux, entre marqueurs de conflit, et la
   fenêtre le liste : réglez-le dans l'éditeur avant de fusionner la branche.
+- **Retirer de** ce projet, en bas de la même fenêtre, enlève le module sur une nouvelle branche,
+  `ext/<nom>-removal` : son paquet et ce qui relie le projet à lui. Ses tables restent, avec leurs
+  lignes, pour qu'un nouvel ajout les retrouve. Pour les supprimer aussi, cochez la case et tapez
+  son nom : la prochaine migration les supprime.
 - **Importer une extension** lit un dépôt GitHub public, comme
   `neithly-com/nocode-platform-extensions`, à sa dernière version ou à celle que vous choisissez, et
   liste les extensions qu'il contient, chacune par son dossier (FastAPI est `app-kinds/fastapi`).

@@ -16,10 +16,12 @@ import type {
   ExtensionPreview,
   Project,
 } from "#src/api/generated/api.schemas";
+import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { errorMessage } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { DialogShell } from "#src/components/ui/dialog";
+import { RemoveButton } from "#src/components/ui/icon-button";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
@@ -52,8 +54,10 @@ export function AddModuleDialog({
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   const [busy, setBusy] = useState(false);
-  const [added, setAdded] = useState<AddedExtension>();
+  const [added, setAdded] = useState<AddedExtension & { removed?: boolean }>();
   const [failure, setFailure] = useState<string>();
+  /** The branch it is removed from, once asked; the form to add it otherwise. */
+  const [removing, setRemoving] = useState<string>();
 
   return (
     <DialogShell
@@ -64,17 +68,22 @@ export function AddModuleDialog({
         if (!next) {
           setAdded(undefined);
           setFailure(undefined);
+          setRemoving(undefined);
         }
       }}
       className="flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] flex-col gap-4 p-5"
     >
       <Dialog.Title className="text-base font-semibold">
-        {t("add.title", { name: extension.name, project: project.name })}
+        {removing === undefined
+          ? t("add.title", { name: extension.name, project: project.name })
+          : t("remove.title", { name: extension.name, project: project.name })}
       </Dialog.Title>
       {added ? (
         <>
           <p role="status" className="text-sm">
-            {t("add.done", { name: extension.name, branch: added.branch })}
+            {added.removed
+              ? t("remove.done", { name: extension.name, branch: added.branch })
+              : t("add.done", { name: extension.name, branch: added.branch })}
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <Dialog.Close render={<Button variant="ghost" />}>
@@ -88,6 +97,14 @@ export function AddModuleDialog({
             </Button>
           </div>
         </>
+      ) : removing !== undefined ? (
+        <RemoveModuleForm
+          extension={extension}
+          project={project}
+          branch={removing}
+          onRemoved={(result) => setAdded({ ...result, removed: true })}
+          onBack={() => setRemoving(undefined)}
+        />
       ) : (
         <AddForm
           key={extension.id}
@@ -95,6 +112,7 @@ export function AddModuleDialog({
           project={project}
           busy={busy}
           failure={failure}
+          onRemove={setRemoving}
           onAdd={async (body) => {
             setBusy(true);
             setFailure(undefined);
@@ -118,6 +136,8 @@ type FormProps = {
   busy: boolean;
   failure: string | undefined;
   onAdd: (body: { branch: string; apps: string[]; settings: Settings }) => Promise<void>;
+  /** Asks to remove it from the branch, where it is. */
+  onRemove: (branch: string) => void;
 };
 
 /**
@@ -153,6 +173,7 @@ function AddForm(props: FormProps) {
       {...props}
       branch={read.data.branch}
       read={read.data}
+      there={installed !== undefined}
       initialApps={installed?.apps ?? []}
       initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
     />
@@ -165,12 +186,16 @@ function Choices({
   busy,
   failure,
   onAdd,
+  onRemove,
   branch,
   read,
+  there,
   initialApps,
   initialSettings,
 }: FormProps & {
   branch: string;
+  /** It is on the branch already: it can be removed. */
+  there: boolean;
   read: NonNullable<ReturnType<typeof useApplicationsRead>["data"]>;
   initialApps: string[];
   initialSettings: Settings;
@@ -315,7 +340,15 @@ function Choices({
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {there && (
+          <RemoveButton
+            className="mr-auto"
+            label={t("remove.open", { project: project.name })}
+            disabled={busy}
+            onClick={() => onRemove(branch)}
+          />
+        )}
         <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
           {t("common:actions.cancel")}
         </Dialog.Close>

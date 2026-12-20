@@ -19,6 +19,8 @@ import { type Plan, planKey } from "./plan";
  */
 
 export const LOCK_FILE = "nocode.extensions.json";
+/** Where the tables of a module removed without its data are kept, by slug. */
+export const KEPT_FOLDER = "packages/db/src/kept";
 /** Where the runtime of the extensions lives in a project, copied from the tool on first need. */
 export const SDK_FOLDER = "packages/extension-sdk";
 
@@ -57,6 +59,17 @@ export type LockedExtension = z.infer<typeof lockedExtension>;
 export const lockSchema = z.object({
   version: z.literal(1),
   extensions: z.record(z.string(), lockedExtension),
+  /**
+   * The tables of modules removed without their data (ADR 0051), by slug: their declarations live
+   * on in `packages/db/src/kept/<slug>/`, so the next migration drops nothing. Added again, the
+   * module takes them back.
+   */
+  kept: z
+    .record(
+      z.string(),
+      z.object({ tables: z.array(z.object({ name: z.string(), file: z.string() })) }),
+    )
+    .optional(),
 });
 export type Lock = z.infer<typeof lockSchema>;
 
@@ -109,6 +122,8 @@ export type InstallResult = {
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+/** The name of a kept table file in its folder: its name without folders nor extension. */
+const keptName = (file: string) => file.split("/").at(-1)!.replace(/\.ts$/, "");
 const identifier = (text: string) =>
   text.replace(/[^A-Za-z0-9]+(.)?/g, (_, next: string | undefined) => (next ?? "").toUpperCase());
 /** An import of a file of a package, as the project writes it: without its extension. */
@@ -228,11 +243,18 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
 
 /** The tables of the extensions, exported by the schema of `packages/db`. */
 export function dbRegistry(lock: Lock) {
-  const lines = Object.entries(lock.extensions)
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-    .flatMap(([slug, locked]) =>
-      locked.tables.map((table) => `export * from "${moduleOf(slug, table.file)}";`),
-    );
+  const lines = [
+    ...Object.entries(lock.extensions)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .flatMap(([slug, locked]) =>
+        locked.tables.map((table) => `export * from "${moduleOf(slug, table.file)}";`),
+      ),
+    ...Object.entries(lock.kept ?? {})
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .flatMap(([slug, kept]) =>
+        kept.tables.map((table) => `export * from "./kept/${slug}/${keptName(table.file)}";`),
+      ),
+  ];
   return [
     "// Written by the tool from nocode.extensions.json (ADR 0051): the tables of the extensions.",
     ...lines,
@@ -298,7 +320,9 @@ function writeRegistries(changes: Changes, lock: Lock, apps: Iterable<string>, p
       );
     } else changes.set(modulePath, wired);
   }
-  const anyTable = Object.values(lock.extensions).some((locked) => locked.tables.length > 0);
+  const anyTable =
+    Object.values(lock.extensions).some((locked) => locked.tables.length > 0) ||
+    Object.keys(lock.kept ?? {}).length > 0;
   if (anyTable || changes.get("packages/db/src/extensions.ts") !== undefined) {
     changes.set("packages/db/src/extensions.ts", dbRegistry(lock));
   }
@@ -330,6 +354,15 @@ export function planInstall(input: InstallInput): InstallResult {
 
   // Nothing more to say of a module that cannot go where it is asked.
   if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [] };
+
+  // Tables kept by an earlier removal: the package declares them again.
+  for (const table of lock.kept?.[slug]?.tables ?? []) {
+    changes.set(`${KEPT_FOLDER}/${slug}/${keptName(table.file)}.ts`, null);
+  }
+  if (lock.kept?.[slug]) {
+    delete lock.kept[slug];
+    if (Object.keys(lock.kept).length === 0) delete lock.kept;
+  }
 
   // Its files, those of the kinds of its applications. A file the person changed since the tool
   // wrote it keeps their change: taken as is when the new version leaves it alone, merged when
@@ -493,4 +526,120 @@ export function planInstall(input: InstallInput): InstallResult {
   writeRegistries(changes, lock, appFolders, problems);
 
   return { changes: changes.list(), lock, problems, warnings, merges };
+}
+
+/** A `package.json` without `dependencies` named. */
+function withoutDependencies(text: string, names: readonly string[]) {
+  const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
+  if (!manifest.dependencies || !names.some((name) => name in manifest.dependencies!)) return text;
+  manifest.dependencies = Object.fromEntries(
+    Object.entries(manifest.dependencies).filter(([name]) => !names.includes(name)),
+  );
+  return json(manifest);
+}
+
+/** `.env.example` without the variables of the extension `id` and the line the install wrote above them. */
+function withoutVariables(text: string, names: readonly string[], id: string) {
+  return text
+    .split("\n")
+    .filter(
+      (line) =>
+        !(line.startsWith("# ") && line.endsWith(`(${id})`)) &&
+        !names.some((name) => line.startsWith(`${name}=`)),
+    )
+    .join("\n");
+}
+
+export type RemoveInput = {
+  slug: string;
+  /** Drop its tables and their rows too: the next migration of the project has the DROP. */
+  deleteTables: boolean;
+  projectFile: (path: string) => string | undefined;
+};
+
+export type RemoveResult = Omit<InstallResult, "merges"> & {
+  /** The tables kept, their rows with them, or dropped by the next migration. */
+  tables: { name: string; kept: boolean }[];
+};
+
+/**
+ * What removing a module from a project writes: the reverse of its install, but its tables. Their
+ * declarations move to `packages/db/src/kept/<slug>/`, so that the next migration drops nothing
+ * and adding the module again finds its rows; `deleteTables` lets them go.
+ */
+export function planRemove({ slug, deleteTables, projectFile }: RemoveInput): RemoveResult {
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  const changes = new Changes(projectFile);
+  const lock = readLock(projectFile(LOCK_FILE));
+  const locked = lock.extensions[slug];
+  if (!locked) {
+    problems.push(`The branch has no extension ${slug}`);
+    return { changes: [], lock, problems, warnings, tables: [] };
+  }
+  const folder = `packages/${slug}`;
+
+  // Its tables, kept unless asked: the declaration first, before the package goes.
+  const keep = !deleteTables && locked.tables.length > 0;
+  if (keep) {
+    for (const table of locked.tables) {
+      const content = projectFile(`${folder}/${table.file}`);
+      if (content === undefined) {
+        problems.push(
+          `${folder}/${table.file} is not there: the table ${table.name} cannot be kept`,
+        );
+        continue;
+      }
+      if (/from "\.{1,2}\//.test(content)) {
+        warnings.push(
+          `${table.file} imports other files of the module: check ${KEPT_FOLDER}/${slug} builds`,
+        );
+      }
+      changes.set(`${KEPT_FOLDER}/${slug}/${keptName(table.file)}.ts`, content);
+    }
+    lock.kept = { ...lock.kept, [slug]: { tables: locked.tables } };
+  }
+
+  // Its package.
+  for (const file of [...locked.files, "package.json"]) changes.set(`${folder}/${file}`, null);
+
+  // What links the project to it.
+  delete lock.extensions[slug];
+  const dependency = `@repo/${slug}`;
+  for (const app of locked.apps) {
+    const manifestPath = `apps/${app}/package.json`;
+    const manifest = changes.get(manifestPath);
+    if (manifest !== undefined)
+      changes.set(manifestPath, withoutDependencies(manifest, [dependency]));
+    const examplePath = `apps/${app}/.env.example`;
+    const example = changes.get(examplePath);
+    if (example !== undefined) {
+      changes.set(
+        examplePath,
+        withoutVariables(
+          example,
+          locked.env.map((variable) => variable.name),
+          locked.id,
+        ),
+      );
+    }
+  }
+  const dbManifest = changes.get("packages/db/package.json");
+  if (dbManifest !== undefined) {
+    let next = withoutDependencies(dbManifest, [dependency]);
+    // The kept tables still use the SDK's defineTable.
+    if (keep) next = withDependencies(next, { "@repo/extension-sdk": "workspace:*" });
+    changes.set("packages/db/package.json", next);
+  }
+
+  changes.set(LOCK_FILE, json(lock));
+  writeRegistries(changes, lock, locked.apps, problems);
+
+  return {
+    changes: changes.list(),
+    lock,
+    problems,
+    warnings,
+    tables: locked.tables.map((table) => ({ name: table.name, kept: keep })),
+  };
 }

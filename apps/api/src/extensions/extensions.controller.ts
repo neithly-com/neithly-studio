@@ -29,12 +29,14 @@ import {
   appKindsSchema,
   branchNameSchema,
   extensionPreviewSchema,
+  extensionRemovalSchema,
   extensionItemSchema,
   extensionSourceQuerySchema,
   extensionSourcesSchema,
   extensionsSchema,
   installExtensionSchema,
   projectExtensionsSchema,
+  removeProjectExtensionSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
@@ -186,5 +188,37 @@ export class ExtensionsController {
     @Body({ schema: addExtensionSchema }) body: z.output<typeof addExtensionSchema>,
   ) {
     return this.projectExtensions.add(projectId, extensionId, body);
+  }
+
+  /** What removing a module from a branch would write: nothing is written. */
+  @Post("projects/:projectId/extensions/:extensionId/removal/preview")
+  @HttpCode(200)
+  @SerializeOptions({ schema: extensionRemovalSchema })
+  @ApiOkResponse({ standardSchema: extensionRemovalSchema.meta({ id: "ExtensionRemoval" }) })
+  previewProjectExtensionRemoval(
+    @Param({ schema: projectExtensionParams })
+    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    @Body({ schema: removeProjectExtensionSchema })
+    body: z.output<typeof removeProjectExtensionSchema>,
+  ) {
+    return this.projectExtensions.previewRemoval(projectId, extensionId, body);
+  }
+
+  /**
+   * Removes a module on a branch of its own, to merge from the editor: its tables kept, unless
+   * `deleteTables` with its name typed again in `confirm`.
+   */
+  @Post("projects/:projectId/extensions/:extensionId/removal")
+  @HttpCode(201)
+  @SerializeOptions({ schema: addedExtensionSchema })
+  @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
+  @ApiConflictResponse({ description: "It cannot be removed as asked: the problems say why" })
+  removeProjectExtension(
+    @Param({ schema: projectExtensionParams })
+    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    @Body({ schema: removeProjectExtensionSchema })
+    body: z.output<typeof removeProjectExtensionSchema>,
+  ) {
+    return this.projectExtensions.remove(projectId, extensionId, body);
   }
 }

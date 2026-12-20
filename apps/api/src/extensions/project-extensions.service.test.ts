@@ -323,6 +323,60 @@ describe("updating a module of a project", () => {
   });
 });
 
+describe("removing a module from a project", () => {
+  /** The project once `hello` is added, as the commit of the add leaves it. */
+  async function withHello() {
+    const { extensions, commits } = service();
+    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    const project = { ...PROJECT };
+    for (const change of commits[0]!.changes) {
+      if (change.content === null) delete project[change.path];
+      else project[change.path] = change.content;
+    }
+    return project;
+  }
+
+  it("shows what goes, then commits it on a branch of its own", async () => {
+    const { extensions, commits, branches } = service(await withHello());
+    const preview = await extensions.previewRemoval("p", "hello", {
+      branch: "main",
+      deleteTables: false,
+    });
+    expect(preview.problems).toEqual([]);
+    expect(preview.files).toContainEqual({
+      path: "packages/hello/src/hello.route.ts",
+      change: "removed",
+    });
+    expect(commits).toEqual([]);
+
+    const removed = await extensions.remove("p", "hello", { branch: "main", deleteTables: false });
+    expect(branches).toEqual([{ name: "ext/hello-removal", from: "main" }]);
+    expect(removed.branch).toBe("ext/hello-removal");
+    const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!;
+    expect(readLock(lock.content!).extensions).toEqual({});
+    expect(commits[0]).toMatchObject({
+      message: "feat: remove the extension hello, keeping its tables",
+    });
+  });
+
+  it("deletes the tables only with the name typed again, and refuses a module the branch lacks", async () => {
+    const { extensions, commits } = service(await withHello());
+    await expect(
+      extensions.remove("p", "hello", { branch: "main", deleteTables: true, confirm: "Hello" }),
+    ).rejects.toMatchObject({ response: { problem: "extension_not_removed" } });
+    await expect(
+      service().extensions.remove("p", "hello", { branch: "main", deleteTables: false }),
+    ).rejects.toMatchObject({
+      response: { problems: ["The branch has no extension hello"] },
+    });
+    expect(commits).toEqual([]);
+    await extensions.remove("p", "hello", { branch: "main", deleteTables: true, confirm: "hello" });
+    expect(commits[0]).toMatchObject({
+      message: "feat: remove the extension hello and its tables",
+    });
+  });
+});
+
 describe("the runtime a project receives", () => {
   it("is the sources of the SDK without their tests, with a manifest of the project's", () => {
     const files = sdkFiles();
