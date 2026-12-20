@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { APP_KINDS } from "@repo/app-kinds";
+import { APP_KINDS, type AppKind } from "@repo/app-kinds";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { runOf, spawnOf } from "#src/app-run";
@@ -23,34 +23,47 @@ const NEST = {
   migrate: { requires: "dist/migrate.js", command: ["node", "dist/migrate.js"] },
 };
 
+/** A guest kind, as an extension brings one: named by the manifest of its folders. */
+const GUEST: AppKind = {
+  id: "fastapi",
+  label: "FastAPI",
+  family: "api",
+  language: "python",
+  capabilities: ["admin"],
+  run: { built: ".venv/pyvenv.cfg", start: ["uv", "run", "--no-sync", "python", "-m", "app"] },
+};
+const KINDS = [...APP_KINDS, GUEST];
+
 describe("runOf", () => {
   it("runs an API of the tool as its kind says", async () => {
     await writeFile(
       join(folder, "package.json"),
       JSON.stringify({ dependencies: { "@nestjs/core": "12", "@repo/workflow": "workspace:*" } }),
     );
-    expect(await runOf(folder)).toEqual(NEST);
+    expect(await runOf(folder, KINDS)).toEqual(NEST);
   });
 
-  it("runs a guest kind its package.json names with uv (ADR 0032)", async () => {
+  it("runs a guest kind its package.json names, as its extension says (ADR 0032)", async () => {
     await writeFile(join(folder, "package.json"), JSON.stringify({ nocode: { kind: "fastapi" } }));
-    expect(await runOf(folder)).toEqual({
-      built: ".venv/pyvenv.cfg",
-      start: ["uv", "run", "--no-sync", "python", "-m", "app"],
-    });
+    expect(await runOf(folder, KINDS)).toEqual(GUEST.run);
   });
 
-  it("runs as before a guest whose extension is not installed", async () => {
+  it("does not run a guest whose extension is not installed", async () => {
     await writeFile(join(folder, "package.json"), JSON.stringify({ nocode: { kind: "fastapi" } }));
-    expect(await runOf(folder, APP_KINDS)).toEqual(NEST);
+    expect(await runOf(folder, APP_KINDS)).toBeUndefined();
   });
 
-  it("runs as before a folder whose kind it cannot tell: no manifest, or one that does not read", async () => {
-    expect(await runOf(folder)).toEqual(NEST);
+  it("does not run a folder whose kind it cannot tell: no manifest, or one that does not read", async () => {
+    expect(await runOf(folder, KINDS)).toBeUndefined();
     await writeFile(join(folder, "package.json"), "{ not json");
-    expect(await runOf(folder)).toEqual(NEST);
+    expect(await runOf(folder, KINDS)).toBeUndefined();
     await writeFile(join(folder, "package.json"), "[]");
-    expect(await runOf(folder)).toEqual(NEST);
+    expect(await runOf(folder, KINDS)).toBeUndefined();
+  });
+
+  it("does not run a kind that does not run, as a site", async () => {
+    await writeFile(join(folder, "package.json"), JSON.stringify({ dependencies: { vite: "8" } }));
+    expect(await runOf(folder, KINDS)).toBeUndefined();
   });
 });
 
