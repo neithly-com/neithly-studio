@@ -295,6 +295,14 @@
     "maybe": "{{why}}. L'écriture a pu se faire : relisez la table avant de recommencer.",
     "failed": "L'outil n'a pas pu écrire dans cet environnement."
   },
+  "views": {
+    "open": "Vues",
+    "title": "Vues de {{table}}",
+    "none": "Aucune vue enregistrée : triez et filtrez les lignes, puis enregistrez votre façon de les lire.",
+    "name": "Nom de la vue",
+    "save": "Enregistrer la vue",
+    "remove": "Retirer la vue {{name}}"
+  },
   "home": {
     "search": "Chercher parmi les tables",
     "noMatch": "Aucune table ne correspond à cette recherche.",
