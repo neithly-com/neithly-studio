@@ -51,7 +51,11 @@ import {
   useSelectChoice,
   writeFailed,
 } from "#src/components/organigram/part-settings";
-import { parameterValueType, type ValueType } from "#src/components/organigram/value-types";
+import {
+  fitsType,
+  parameterValueType,
+  type ValueType,
+} from "#src/components/organigram/value-types";
 import { methodTone } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
@@ -317,6 +321,8 @@ const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 interface Suggestion {
   value: string;
   hint?: string | undefined;
+  /** Of another type than the field expects: shown greyed, after the others of its group. */
+  dimmed?: true;
 }
 
 /** Suggestions under a label; an empty label, a list of one group. */
@@ -333,6 +339,7 @@ function referenceGroups(
   names: readonly OfferedName[],
   inputFields: readonly string[],
   fields: ReadonlyMap<string, readonly string[]>,
+  expected?: ValueType,
 ) {
   const groups = new Map<string, Suggestion[]>();
   for (const name of names) {
@@ -354,7 +361,16 @@ function referenceGroups(
     }
     groups.set(group, items);
   }
-  return [...groups].map(([value, items]): SuggestionGroup => ({ value, items }));
+  // Those of another type go last in their group, in the order they had (#516).
+  return [...groups].map(([value, items]): SuggestionGroup => {
+    const marked = items.map((item): Suggestion =>
+      fitsType(item.hint, expected) ? item : { ...item, dimmed: true },
+    );
+    return {
+      value,
+      items: [...marked.filter((item) => !item.dimmed), ...marked.filter((item) => item.dimmed)],
+    };
+  });
 }
 
 /**
@@ -654,6 +670,7 @@ function NamesField({
                         className={cn(
                           menuItem,
                           "mx-1 flex justify-between gap-3 px-2 font-mono text-xs",
+                          item.dimmed && "opacity-50",
                         )}
                       >
                         <span className="truncate">{item.value}</span>
@@ -773,8 +790,8 @@ export function ValueEditor({
   // The fields of the names, asked of TypeScript at the focus of the reference.
   const fieldsOf = useFieldsOf(names);
   const groups = useMemo(
-    () => referenceGroups(names, inputFields, fieldsOf.fields),
-    [names, inputFields, fieldsOf.fields],
+    () => referenceGroups(names, inputFields, fieldsOf.fields, expected),
+    [names, inputFields, fieldsOf.fields, expected],
   );
   // Something to put back: a kind, a draft or a refusal the code does not say.
   const differs =
