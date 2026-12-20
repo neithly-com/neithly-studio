@@ -787,7 +787,7 @@ export class ProjectsController {
 
   /**
    * Which variables each API of the environment lacks of what its code expects: their names, never
-   * a value (ADR 0042). Read against the `.env.example` of the branch the environment runs.
+   * a value (ADR 0043). Read against the `.env.example` of the branch the environment runs.
    */
   @Get(":projectId/environments/:environmentId/variables")
   @OnAProject("No such environment in this project", "projectId", "environmentId")

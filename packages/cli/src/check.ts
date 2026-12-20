@@ -54,7 +54,7 @@ export interface CheckInput {
 }
 
 /**
- * Compares the code to deploy with what runs in an environment (ADR 0043): the variables each
+ * Compares the code to deploy with what runs in an environment (ADR 0044): the variables each
  * application expects and has no value for, and the unfinished runs on versions the code no longer
  * has. Reads only, and says names and counts: never a value.
  */

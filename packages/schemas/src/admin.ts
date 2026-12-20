@@ -88,7 +88,7 @@ export const ADMIN_FEATURES = [
   "explicit",
   "runs",
   "workflows",
-  // Revision 21 (ADR 0042): which of the variables asked for the app has no value, by name
+  // Revision 21 (ADR 0043): which of the variables asked for the app has no value, by name
   // (`/admin/v1/variables?names=`). Never a value, never a name that was not asked.
   "variables",
 ] as const;
@@ -915,7 +915,7 @@ export const adminVariablesQuerySchema = z.object({
 
 /**
  * Revision 21: which of the names asked for the app has no value (not set, or empty), in the order
- * asked. The tool lists what is missing in an environment and never what it holds (ADR 0042).
+ * asked. The tool lists what is missing in an environment and never what it holds (ADR 0043).
  */
 export const adminVariablesSchema = z.object({ missing: z.array(variableNameSchema) });
 export type AdminVariables = z.infer<typeof adminVariablesSchema>;

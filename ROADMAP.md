@@ -114,7 +114,7 @@ Each item says what changes for someone who uses the tool. The decisions behind 
 - **GitHub and GitLab through their API**: pull requests, webhooks, protected branches, history.
 - **User accounts and roles**, needed before the tool can be exposed to the internet.
 - **Environment variables**: the tool lists which ones an environment lacks, by name, and never holds
-  a value ([ADR 0042](docs/decisions/0042-missing-environment-variables.md)). Setting them stays at
+  a value ([ADR 0043](docs/decisions/0043-missing-environment-variables.md)). Setting them stays at
   the host.
 - **Data types** shared between applications.
 - **Generated tests** for workflows, functions and modules, run from the editor.

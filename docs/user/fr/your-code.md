@@ -95,6 +95,27 @@ Le secret voyage dans l'en-tête `x-apps-secret`, qui n'est jamais journalisé.
 `APP_URL_<ID>` est l'identifiant de l'application en majuscules, un tiret devenant `_` :
 `billing-api` lit `APP_URL_BILLING_API`.
 
+## Qui peut appeler une route
+
+Une route qu'un workflow sert est publique tant que vous ne la protégez pas : écrivez
+`access: "key"` dans sa route. Une route protégée ne répond qu'à un appelant qui envoie la clé de
+l'API dans l'en-tête `x-api-key`, et refuse les autres par un 401. La clé est `API_KEY`, dans le
+`.env` de l'application : donnez-la à ceux qui appellent, et gardez-la à part de `ADMIN_API_KEY`, que
+seul l'outil utilise. Sans `API_KEY`, une route protégée refuse tous les appels. L'OpenAPI de
+l'API dit quelles routes demandent la clé.
+
+## Les tests d'un workflow
+
+Le générateur écrit un test à côté de chaque workflow, `<workflow>.workflow.test.ts` : il démarre
+l'application et vérifie que le workflow est enregistré, qu'une route refuse une entrée invalide (un
+champ obligatoire absent, un paramètre de chemin qui n'est pas ce qu'il dit) et, pour une route
+protégée, qu'un appel sans la clé est refusé. Il n'exécute jamais les étapes : elles demandent des
+lignes et des services que vous seul savez fabriquer, donc ce que fait un workflow, c'est à vous de
+le tester, dans ce même fichier. Un test que vous écrivez reste : générer à nouveau fusionne vos
+changements avec ceux du générateur, et garde les vôtres.
+
+Lancez-les avec `pnpm turbo run test`.
+
 ## Avant de pousser
 
 ```bash

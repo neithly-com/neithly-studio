@@ -58,6 +58,7 @@ const sha = () => randomBytes(20).toString("hex");
 /** The steps of each kind of job, as the real one runs them (apps/executor/src/jobs.ts). */
 const STEPS = {
   checks: ["checkout", "install", "checks"],
+  tests: ["checkout", "install", "tests"],
   dev: ["checkout", "install", "build", "database", "migrate", "start"],
   migrations: ["checkout", "install", "generate", "commit"],
   lockfile: ["checkout", "lock", "commit"],
@@ -1041,6 +1042,14 @@ export class FakeExecutor implements Public<ExecutorClient> {
     const job = this.queue(projectId, "checks", branch);
     if (drafts) job.drafts = { count: drafts.changes.length, savedAt: drafts.savedAt };
     return job;
+  }
+
+  async startTests(projectId: string, branch: string) {
+    this.record("startTests", projectId);
+    if (this.workspace(projectId).branches.get(branch) === undefined) {
+      throw new ExecutorError(404, "not_found", `No branch ${branch}`);
+    }
+    return this.queue(projectId, "tests", branch);
   }
 
   async jobs(projectId: string, branch: string | undefined, kind: Job["kind"] = "checks") {

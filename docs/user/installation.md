@@ -94,6 +94,20 @@ of the sidebar. Then make [your first project](first-project.md).
 Until this account exists, anyone who reaches the address of the tool can create it: create it as soon
 as the tool is up, and after updating a tool that had no accounts yet.
 
+## 5. Invite people
+
+An admin opens **People** in the sidebar. Each person has a role, which an admin changes there:
+
+- **Admin** does everything, and manages the people. At least one admin always remains.
+- **Developer** builds: edits the code, deploys, acts on the runs.
+- **Reader** reads everything and changes nothing.
+
+To invite someone, pick a role and choose **Make a link**, then give the link to the person as you
+like: no email is sent. The link is shown only once, works once, and ends after 7 days. The person
+opens it, gives a name, an email address and a password, and is signed in. **Pending links** lists
+the links that wait, and each can be revoked. **Remove** signs a person out at once and closes their
+account; what they did in the projects stays.
+
 ## What runs in the container
 
 | Process          | User       | Role                                                          |

@@ -1,4 +1,4 @@
-# 0042. The environment variables an environment lacks
+# 0043. The environment variables an environment lacks
 
 Date: 20 December 2026. Status: accepted (#571). Follows ADR 0019 (the variables are declared in the
 code, their values live at the host).

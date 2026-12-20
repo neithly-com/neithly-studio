@@ -131,12 +131,12 @@ for the wake-up, the `wf` tables.
 - **The deployed application says what it is.** The admin API gives its commit and the versions of
   its workflows.
 - **`nocode check --env <environment>`**, optional, compares the code to deploy with what is running
-  before a deployment. Built in ADR 0043.
+  before a deployment. Built in ADR 0044.
 - **As it starts, the engine** finds the unfinished runs whose version is no longer in the code and
   marks them "blocked: version missing", instead of resuming them wrongly.
 - **The environment variables** are declared per project, in the env schema. Their values live at
   the hosting provider, per environment. The tool only knows the names; the admin API says which
-  ones are missing, never their value (ADR 0042).
+  ones are missing, never their value (ADR 0043).
 
 ### The CLI
 

@@ -29,6 +29,7 @@
     "@repo/queue": "workspace:*",
     "@repo/schemas": "workspace:*",
     "@repo/workflow": "workspace:*",
+    "@simplewebauthn/server": "catalog:",
     "@t3-oss/env-core": "catalog:",
     "bullmq": "catalog:",
     "drizzle-orm": "catalog:",

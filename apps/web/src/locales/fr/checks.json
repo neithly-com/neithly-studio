@@ -3,6 +3,7 @@
     "checkout": "Récupération du code",
     "install": "Installation (pnpm install)",
     "checks": "Vérifications (types, lint)",
+    "tests": "Tests",
     "build": "Construction",
     "database": "Base et Valkey",
     "migrate": "Migrations de la base",

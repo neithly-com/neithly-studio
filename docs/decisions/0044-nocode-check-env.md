@@ -1,7 +1,7 @@
-# 0043. `nocode check --env`: what a deployment would break
+# 0044. `nocode check --env`: what a deployment would break
 
 Date: 20 December 2026. Status: accepted (#560). Follows ADR 0019 (the CLI is `nocode`, with
-`check --env` optional), ADR 0022 (versions, "blocked: version missing") and ADR 0042 (the
+`check --env` optional), ADR 0022 (versions, "blocked: version missing") and ADR 0043 (the
 variables an environment lacks).
 
 ## Context
@@ -23,7 +23,7 @@ puts them in front of someone who deploys by hand to Staging or Production, from
   (`NOCODE_KEY_STAGING`), as the file is committed and the key must not be. The key goes to the
   addresses of the file and nowhere else, and no redirect is followed.
 - **It says two things.**
-  - **Variables**, per application: those its `.env.example` expects (ADR 0042) that the environment
+  - **Variables**, per application: those its `.env.example` expects (ADR 0043) that the environment
     has no value for, by name. The same reading as the console, from `@repo/environment-reader`.
   - **Versions**, once per environment, as its applications share their database: for each
     version of a workflow that has unfinished runs and whose code is not in the files of `apps/`,
