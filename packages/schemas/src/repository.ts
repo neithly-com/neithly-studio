@@ -871,6 +871,7 @@ export const JOB_STEPS = [
   "checkout",
   "install",
   "checks",
+  "tests",
   "build",
   "database",
   "migrate",
@@ -972,7 +973,7 @@ export const migrationWarningSchema = z.object({
  */
 export const jobSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["checks", "dev", "migrations", "lockfile"]),
+  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile"]),
   branch: z.string(),
   /** The commit it checks; null until it is read. */
   commit: z.string().nullable(),
@@ -1040,6 +1041,9 @@ export const deployDevSchema = z.object({ anyway: z.boolean().default(false) }).
 
 /** The latest jobs, the latest first: kept by the executor until it restarts. */
 export const jobsSchema = z.object({ jobs: z.array(jobSchema) });
+
+/** The tests of a branch, as they are committed (ADR 0042). */
+export const startTestsSchema = z.object({ branch: branchNameSchema });
 
 export const startChecksSchema = z.object({
   branch: branchNameSchema,

@@ -52,7 +52,8 @@ read and committed to without a checkout, and two actions on two branches do not
 1. **The code**: the head of the branch in `work/<branch>` of the project's folder; what git did not write there
    (`node_modules`) stays from one time to the next.
 2. **The install**: `pnpm install`, with a pnpm store of the project's own.
-3. **The checks**: `pnpm` followed by `CHECK_ARGS` (`turbo run typecheck lint` by default).
+3. **The checks**: `pnpm` followed by `CHECK_ARGS` (`turbo run typecheck lint` by default). A **tests** job has the same
+   first two steps, then `pnpm` followed by `TEST_ARGS` (`turbo run test` by default).
 
 Each step runs as the user of the project, at low priority (`nice`), for `JOB_STEP_TIMEOUT_MS` at most (15 min). It keeps the
 end of what it wrote, which the job already shows while it runs. A step that is stopped keeps it too, followed by the reason
