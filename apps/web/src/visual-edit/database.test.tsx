@@ -1021,6 +1021,35 @@ return orderRow;`);
     expect(formats).toHaveLength(2);
   });
 
+  it("adds a column a read computes, from a name and an expression, and takes it off (#519)", async () => {
+    const types = { id: "uuid", status: "text", total_cents: "integer" };
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: Object.entries(types).map(([name, type]) => ({ name, type, at: AT })),
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    await drawer.getByRole("button", { name: "Ajouter une colonne calculée" }).click();
+    await drawer.getByRole("textbox", { name: "Nom de la colonne" }).fill("double");
+    await drawer.getByRole("textbox", { name: "Expression" }).fill("total_cents * 2");
+    await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("double: sql<number>`${ordersTable.total_cents} * 2`");
+    expect(formats.at(-1)).toMatch(/import \{[^}]*\bsql\b[^}]*\} from "drizzle-orm";/);
+    // Said back, with a trash.
+    await drawer.getByRole("button", { name: "Retirer la colonne calculée double" }).click(SOON);
+    await expect.poll(() => formats.at(-1), SOON).not.toContain("double:");
+  });
+
   it("gives back the fields of a write checked in its drawer, in its returning (« Champs rendus »)", async () => {
     served.chargeOrder = STOCK.replace(
       'await this.db.update(ordersTable).set({ status: "paid" }).where(eq(ordersTable.id, orderId));',

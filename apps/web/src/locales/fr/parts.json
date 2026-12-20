@@ -698,5 +698,14 @@
   "writeFailed": "Cette modification n'a pas pu s'écrire : faites-la dans la vue Code.",
   "run": {
     "unreached": "Pas atteint"
+  },
+  "virtual": {
+    "title": "Colonnes calculées",
+    "add": "Ajouter une colonne calculée",
+    "name": "Nom de la colonne",
+    "expression": "Expression",
+    "hint": "Écrite sur les colonnes : prenom || ' ' || nom. Texte, nombres, + - * / %, || et lower, upper, concat, coalesce, length, abs, round.",
+    "addThis": "Ajouter",
+    "remove": "Retirer la colonne calculée {{name}}"
   }
 }

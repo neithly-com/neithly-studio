@@ -691,5 +691,14 @@
   "writeFailed": "This change could not be written: make it in the Code view.",
   "run": {
     "unreached": "Not reached"
+  },
+  "virtual": {
+    "title": "Computed columns",
+    "add": "Add a computed column",
+    "name": "Name of the column",
+    "expression": "Expression",
+    "hint": "Written over the columns: first_name || ' ' || last_name. Text, numbers, + - * / %, || and lower, upper, concat, coalesce, length, abs, round.",
+    "addThis": "Add",
+    "remove": "Remove the computed column {{name}}"
   }
 }

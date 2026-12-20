@@ -299,6 +299,19 @@ export type DatabaseEdit =
    * one at least.
    */
   | ({ kind: "kept"; columns: readonly string[] | undefined } & PartAt)
+  /**
+   * A column a read computes (#519): `name: sql<…>\`…\`` in its `select`, from an expression over
+   * the columns of the table (`first || ' ' || last`). `columns` are those of the table: a read of
+   * all of them lists them to add one.
+   */
+  | ({
+      kind: "virtual-add";
+      name: string;
+      expression: string;
+      columns: readonly string[];
+    } & PartAt)
+  /** One of them taken off, by its name. */
+  | ({ kind: "virtual-remove"; name: string } & PartAt)
   /** How many rows a read of rows gives at most (`limit(…)`, J16): all of them when undefined. */
   | ({ kind: "limit"; limit: number | undefined } & PartAt)
   /** How many rows a read of rows skips (`offset(…)`, #522), for the next page: none when undefined. */
@@ -364,6 +377,8 @@ function make(writer: Writer, edit: Edit) {
     case "no-row":
     case "table":
     case "kept":
+    case "virtual-add":
+    case "virtual-remove":
     case "limit":
     case "offset":
     case "summed":

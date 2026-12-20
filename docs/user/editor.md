@@ -50,6 +50,8 @@ Code view. Nothing is lost by switching views.
 
 The condition of an If has two sides, **As code** and **Form**: the form lists comparisons joined by _and_ or _or_, and is offered when the condition is made of such comparisons.
 
+A step that reads rows can compute a column: under the columns it keeps, **Add a computed column** takes a name and an expression over the columns of the table (`first_name || ' ' || last_name`, `total_cents * 2`), with text, numbers, `+ - * / %`, `||` and the functions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` and `round`. It is written in the `select` of the step, and its trash can takes it off.
+
 A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
 menu key on it, to **Open** it, **Rename** it, **See in the code** where it is written, or
 **Delete** it. Renaming and deleting open its drawer on its name or on the question that asks you to

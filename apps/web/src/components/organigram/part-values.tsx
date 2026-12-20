@@ -2649,6 +2649,119 @@ function NoRowSettings({
   );
 }
 
+/** The columns a read computes (#519): listed with their expression, added from a name and an expression. */
+function VirtualColumns({
+  virtual,
+  columns,
+  part,
+  locked,
+  onEdit,
+}: {
+  virtual: NonNullable<DbOperation["virtual"]>;
+  columns: readonly string[];
+  part: PartAt;
+  locked: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation(["parts", "common"]);
+  const id = useId();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [expression, setExpression] = useState("");
+  const [error, setError] = useState<string>();
+  const add = async () => {
+    const why = await onEdit({
+      kind: "virtual-add",
+      ...part,
+      name: name.trim(),
+      expression: expression.trim(),
+      columns,
+    });
+    setError(why);
+    if (why === undefined) {
+      setAdding(false);
+      setName("");
+      setExpression("");
+    }
+  };
+  // Without the columns of the table the writer cannot check an expression: none to add.
+  if (columns.length === 0 && virtual.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {virtual.length > 0 && (
+        <ul aria-label={t("virtual.title")} className="flex flex-col gap-1">
+          {virtual.map((each) => (
+            <li
+              key={each.name}
+              className="flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-2 py-1 font-mono text-xs"
+            >
+              <span>
+                {each.name} <span className="text-muted-foreground">= {each.expression}</span>
+              </span>
+              <RemoveButton
+                type="button"
+                label={t("virtual.remove", { name: each.name })}
+                disabled={locked}
+                onClick={() =>
+                  void onEdit({ kind: "virtual-remove", ...part, name: each.name }).then(setError)
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <fieldset className="flex flex-col gap-2 rounded-lg border p-2">
+          <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
+            {t("virtual.name")}
+          </label>
+          <Input
+            id={`${id}-name`}
+            value={name}
+            className="font-mono"
+            onChange={(event) => setName(event.target.value)}
+          />
+          <label htmlFor={`${id}-expression`} className="text-xs text-muted-foreground">
+            {t("virtual.expression")}
+          </label>
+          <Input
+            id={`${id}-expression`}
+            value={expression}
+            className="font-mono"
+            placeholder="first_name || ' ' || last_name"
+            onChange={(event) => setExpression(event.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">{t("virtual.hint")}</p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
+              {t("common:actions.cancel")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={locked || name.trim() === "" || expression.trim() === ""}
+              onClick={() => void add()}
+            >
+              {t("virtual.addThis")}
+            </Button>
+          </div>
+        </fieldset>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={locked}
+          onClick={() => setAdding(true)}
+        >
+          <Plus aria-hidden /> {t("virtual.add")}
+        </Button>
+      )}
+      {error && <FieldError>{error}</FieldError>}
+    </div>
+  );
+}
+
 /**
  * The columns a read keeps of its row (F-tiroirs-donnees, « Champs gardés »): a box each, in the
  * order of its table, all of them by default (`select()`), each box written as it is checked.
@@ -2658,6 +2771,7 @@ function KeptFields({
   many,
   write: writes = false,
   kept,
+  virtual = [],
   columns,
   types,
   part,
@@ -2673,6 +2787,8 @@ function KeptFields({
    */
   write?: boolean;
   kept: DbOperation["kept"];
+  /** The columns the read computes (#519): none for a write, which gives back its own. */
+  virtual?: DbOperation["virtual"];
   /** The columns of its table, as the index knows them: none when it does not. */
   columns: readonly string[];
   /** The type of each, by name: `uuid`. */
@@ -2726,7 +2842,12 @@ function KeptFields({
     }
     setError(undefined);
     setPending(next);
-    const why = await onEdit({ kind: "kept", ...part, columns: all ? undefined : next });
+    // All of them with computed columns beside: listed, as `select()` would drop the others.
+    const why = await onEdit({
+      kind: "kept",
+      ...part,
+      columns: all && virtual.length === 0 ? undefined : next,
+    });
     if (why !== undefined) {
       setPending(undefined);
       setError(why);
@@ -2795,6 +2916,15 @@ function KeptFields({
         </ul>
       ) : (
         <p className="text-xs text-muted-foreground">{t("kept.unknown")}</p>
+      )}
+      {!writes && (
+        <VirtualColumns
+          virtual={virtual}
+          columns={columns}
+          part={part}
+          locked={locked || readOnly}
+          onEdit={onEdit}
+        />
       )}
       <p id={`${id}-shape`} className="text-xs text-muted-foreground">
         {shape.length > 0 ? (
@@ -3030,6 +3160,7 @@ function DatabaseValues({
           key={part.at}
           many={database.operation === "list"}
           kept={database.kept}
+          virtual={database.virtual}
           columns={columns}
           types={types}
           part={part}
