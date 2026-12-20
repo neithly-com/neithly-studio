@@ -42,7 +42,7 @@
     "time": "Time",
     "direction": "Direction",
     "event": "Event",
-    "payload": "Content",
+    "payload": "Payload",
     "of": "The emissions of {{environment}}.",
     "ofLocal": "The emissions of your local project.",
     "stays": "They stay in {{environment}}.",
@@ -52,14 +52,14 @@
   "emit": {
     "action": "Emit {{event}}",
     "awaited": "Emits the event this run is waiting for. Any other run waiting for the same one, and any workflow it starts, receive it too.",
-    "payload": "Content of {{event}}",
+    "payload": "Payload of {{event}}",
     "awaitedHint": "The schema of the event checks it when it is sent. This run receives it only if it contains what is expected.",
     "awaitedExample": "An example taken from the schema of {{event}}, with what this run expects: complete it with your values.",
-    "awaitedFilter": "What this run expects: add the rest of the content to it.",
+    "awaitedFilter": "What this run expects: add the rest of the payload to it.",
     "checked": "The schema of the event checks it when it is sent.",
     "last": "Taken from the last emission of {{event}}.",
     "example": "An example taken from the schema of {{event}}: give it your values.",
-    "intro": "Emits the event that starts <code>{{workflow}}</code>, with the content below."
+    "intro": "Emits the event that starts <code>{{workflow}}</code>, with the payload below."
   },
   "json": {
     "cut": "This is not valid JSON: it stops before the end, a brace, a bracket or a quotation mark is missing.",
