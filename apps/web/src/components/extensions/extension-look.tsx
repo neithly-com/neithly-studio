@@ -1,5 +1,5 @@
 import type { PlaceColor } from "@repo/schemas";
-import { AppWindow, BadgeCheck, Server, Users } from "lucide-react";
+import { AppWindow, BadgeCheck, Blocks, Server, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
@@ -24,14 +24,15 @@ const PALETTE = Object.keys(PLACE_COLOR) as PlaceColor[];
 
 /** The colour of an extension: its language's, else one of the palette that its name always gets. */
 export function colorOf(extension: Pick<ExtensionItem, "language" | "id">) {
-  const known = LANGUAGE_COLOR[extension.language.toLowerCase()];
+  const known =
+    extension.language === null ? undefined : LANGUAGE_COLOR[extension.language.toLowerCase()];
   if (known) return PLACE_COLOR[known];
   let hash = 0;
   for (const char of extension.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return PLACE_COLOR[PALETTE[hash % PALETTE.length]!];
 }
 
-/** The icon of what an extension brings: a server for an API, a window for a web app. */
+/** The icon of what an extension brings: a server for an API, a window for a web app; blocks for a module. */
 export const FAMILY_ICON = { api: Server, web: AppWindow } as const;
 
 /** The mark of an extension: the icon of its family, on a tile of its language's colour. */
@@ -43,7 +44,8 @@ export function ExtensionMark({
   className?: string;
 }) {
   const color = colorOf(extension);
-  const Icon = FAMILY_ICON[extension.family];
+  // A module brings no kind of application: blocks added to some.
+  const Icon = extension.family === null ? Blocks : FAMILY_ICON[extension.family];
   return (
     <span
       aria-hidden

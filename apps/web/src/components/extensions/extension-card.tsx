@@ -76,8 +76,14 @@ export function ExtensionCard({
           <li className={cn("rounded-md px-1.5 leading-5 font-medium", color.tint, color.text)}>
             {t(`type.${extension.type}`)}
           </li>
-          <li className="rounded-md border px-1.5 leading-5">{extension.language}</li>
-          <li className="rounded-md border px-1.5 leading-5">{t(`family.${extension.family}`)}</li>
+          {extension.language !== null && (
+            <li className="rounded-md border px-1.5 leading-5">{extension.language}</li>
+          )}
+          {extension.family !== null && (
+            <li className="rounded-md border px-1.5 leading-5">
+              {t(`family.${extension.family}`)}
+            </li>
+          )}
           {extension.tools.length > 0 && (
             <li
               className="inline-flex items-center gap-1 rounded-md border px-1.5 leading-5"

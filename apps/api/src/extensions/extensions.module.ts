@@ -3,12 +3,20 @@ import { Module } from "@nestjs/common";
 import { ExtensionsController } from "#src/extensions/extensions.controller";
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { GitHub } from "#src/extensions/github";
+import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { ProjectsModule } from "#src/projects/projects.module";
 
-/** What the console shows and does of the extensions: list, import from GitHub, remove. */
+/**
+ * What the console shows and does of the extensions: list, import from GitHub, remove, and add a
+ * module to the applications of a project.
+ */
 @Module({
   imports: [ProjectsModule],
   controllers: [ExtensionsController],
-  providers: [ExtensionsService, { provide: GitHub, useFactory: () => new GitHub() }],
+  providers: [
+    ExtensionsService,
+    ProjectExtensionsService,
+    { provide: GitHub, useFactory: () => new GitHub() },
+  ],
 })
 export class ExtensionsModule {}

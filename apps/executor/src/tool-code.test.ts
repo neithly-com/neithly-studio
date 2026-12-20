@@ -203,13 +203,22 @@ describe("the code of the tool, brought up to date (K2)", { timeout: 60_000 }, (
   it("finds the last commit where the tool wrote its code, and the applications it had there", async () => {
     const { id, starter } = await project();
     const head = await commit(id, { "apps/api/src/orders.ts": "orders\n" });
-    expect((await find(id).expect(200)).body).toEqual({ head, commit: starter, apps: ["api"] });
+    const found = (await find(id).expect(200)).body;
+    expect(found).toEqual({ head, commit: starter, since: expect.any(String), apps: ["api"] });
+    // The date of the starter commit, as git writes it (ISO 8601): the console says since when.
+    expect(found.since).toBe(
+      (await inRepository(id, ["log", "-1", "--format=%cI", starter])).trim(),
+    );
 
     // A message anyone may write, in a repository the tool did not make.
     const other = randomUUID();
     await api("put", `/v1/projects/${other}/workspace`).send({ defaultBranch: "main" }).expect(201);
     await commit(other, { "a.ts": "a\n" }, { message: STARTER });
-    expect((await find(other).expect(200)).body).toMatchObject({ commit: null, apps: [] });
+    expect((await find(other).expect(200)).body).toMatchObject({
+      commit: null,
+      since: null,
+      apps: [],
+    });
   });
 
   it("says on its branch that the migration of main is missing, when it is (O1)", async () => {
