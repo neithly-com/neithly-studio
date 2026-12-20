@@ -9,8 +9,8 @@ import {
 import { z } from "zod";
 
 import { AdminKeyGuard } from "#src/admin/admin.guard";
-import { LOG_LEVEL_NAMES, LOG_LIMITS, type LogTail } from "#src/admin/log-tail";
-import { DURATION_BOUNDS, METRIC_WINDOW_NAMES, type Metrics } from "#src/admin/metrics";
+import { LOG_LEVEL_NAMES, LOG_LIMITS, type LogTail } from "#src/admin/process/log-tail";
+import { DURATION_BOUNDS, METRIC_WINDOW_NAMES, type Metrics } from "#src/admin/process/metrics";
 import { INSTANCE } from "#src/instance";
 
 /** What this process measures of itself, and the lines it wrote: see the admin module. */

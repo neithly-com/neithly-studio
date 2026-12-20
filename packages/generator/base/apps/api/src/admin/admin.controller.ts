@@ -40,7 +40,7 @@ import { z } from "zod";
 import { AdminKeyGuard } from "#src/admin/admin.guard";
 import { describeApp } from "#src/admin/app-description";
 // piece:!engine
-import type { LeanAdmin } from "#src/admin/lean-admin";
+import type { LeanAdmin } from "#src/admin/process/lean-admin";
 // end piece:!engine
 import { IDENTITY } from "#src/identity";
 // piece:engine

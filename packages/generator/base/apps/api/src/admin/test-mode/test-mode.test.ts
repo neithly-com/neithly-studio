@@ -9,7 +9,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { TEST_WRITES } from "#src/admin/test.controller";
+import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 import { createOpenApiDocument } from "#src/app.setup";
 import { DB } from "#src/database";
 import { testModeOpen } from "#src/env";

@@ -530,6 +530,32 @@ describe("the form of a table", () => {
       .toEqual(["montant", "décimal", false, ""]);
   });
 
+  it("(#532) adds a uniqueness over two columns, in the third argument of the table", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Ajouter une unicité ou un index" }).click(SOON);
+    await screen.getByRole("checkbox", { name: "nom" }).click();
+    await screen.getByRole("checkbox", { name: "adresse" }).click();
+    await screen.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("(table) => [\n  unique().on(table.nom, table.adresse),\n]");
+    expect(formats.at(-1)).toMatch(/import \{[^}]*\bunique\b[^}]*\} from "drizzle-orm\/pg-core";/);
+  });
+
+  it("(#535) adds a named constraint over the row, typed over value, proposed its columns", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Ajouter une contrainte sur la ligne" }).click(SOON);
+    await screen.getByRole("textbox", { name: "Nom de la contrainte" }).fill("nom_rempli");
+    const field = screen.getByRole("textbox", { name: "Expression" });
+    await field.fill("value.n");
+    await screen.getByRole("option", { name: /^nom/ }).click(SOON);
+    await field.fill('value.nom != "" && value.adresse != ""');
+    await screen.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("check(\"nom_rempli\", sql`${table.nom} <> '' AND ${table.adresse} <> ''`),");
+  });
+
   it("(#530) adds a column that is a list of values", async () => {
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Ajouter une colonne" }).click(SOON);

@@ -18,8 +18,8 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { ADMIN_DB, ADMIN_WRITE_DB, dataWritesOpen } from "#src/admin/admin.module";
-import { createData, tablesOf } from "#src/admin/data";
-import { DATA } from "#src/admin/data.controller";
+import { createData, tablesOf } from "#src/admin/data/data";
+import { DATA } from "#src/admin/data/data.controller";
 import { createOpenApiDocument } from "#src/app.setup";
 import { DB } from "#src/database";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
