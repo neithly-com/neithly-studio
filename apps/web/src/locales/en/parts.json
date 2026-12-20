@@ -526,6 +526,10 @@
     "all": "All",
     "hint": "The log of the run keeps the rows the step returns. Empty: all of them."
   },
+  "problem": {
+    "error": "Error: {{text}}",
+    "warning": "Warning: {{text}}"
+  },
   "offset": {
     "label": "Rows to skip",
     "none": "None",
