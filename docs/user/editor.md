@@ -18,7 +18,8 @@ The explorer shows the project by its elements (workflows, functions, events, ta
 files. Right-click a folder to create something in it or to delete it, a file to rename, move or
 delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. **Collapse all**, at the head of the explorer, folds every folder. Search looks through the whole branch. The system files, the configuration of the tools
 and the packages that run the engine, are greyed: the **Secondary files** setting hides them or shows them
-as the others.
+as the others. The settings page also says the view each kind of file opens in (workflows, events,
+tables, CSV and Markdown files), until you choose another one in the editor.
 
 A folder is deleted with all its files, 200 at most, in your changes: nothing leaves the branch before
 the commit. The window says what it takes out of other files, what still uses the folder, and which
