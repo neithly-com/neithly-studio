@@ -71,6 +71,10 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   Les outils qu'elle a téléchargés partent avec elle, sauf si une autre extension s'en sert.
 - Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la
   démarre pas : son déploiement le dit. Importez de nouveau l'extension pour la faire tourner.
+- Pour écrire votre propre module, `pnpm nocode extension init <dossier> --id <propriétaire>/<nom>`
+  en démarre un. `pnpm nocode extension build` écrit ses plans depuis son `extension.ts`, et
+  `pnpm nocode extension check` dit ce qui manque avant de le publier : une description, une
+  licence, un README, une icône PNG de 256 × 256, des plans pas à jour, une permission non déclarée.
 
 ## Avec ou sans remote
 

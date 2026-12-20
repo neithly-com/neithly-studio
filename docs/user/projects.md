@@ -68,6 +68,10 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   it downloaded are removed with it, unless another extension uses them.
 - An application whose extension is not installed is named by its family alone, and Dev does not
   start it: its deploy says so. Import the extension again to run it.
+- To write a module of your own, `pnpm nocode extension init <folder> --id <owner>/<name>` starts
+  one. `pnpm nocode extension build` writes its plans from its `extension.ts`, and
+  `pnpm nocode extension check` says what is missing before you publish it: a description, a
+  license, a README, a 256 × 256 PNG icon, plans out of date, a permission not declared.
 
 ## With or without a remote
 
