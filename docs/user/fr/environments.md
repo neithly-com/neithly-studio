@@ -17,6 +17,13 @@ tableau de bord. Récupérez le code (clonez le remote, ou téléchargez-le), pu
 `apps/api/.env`. Votre navigateur lit directement votre machine : ni la clé ni les données ne
 passent par le serveur de l'outil. Le navigateur demande une fois l'accès au réseau local.
 
+Local est votre propre machine. Chaque personne d'un projet relie son propre Local, avec sa propre
+clé gardée dans son navigateur : ce que l'une y fait ne touche pas les autres, et relier le vôtre ne
+change pas le leur. Modifiez le code dans l'outil, ou dans VS Code ou tout autre IDE sur votre
+clone : les deux travaillent sur les mêmes fichiers. Enregistrez et validez comme avec git, puis
+poussez votre branche ; l'outil montre ce que vous avez poussé sur le dépôt, comme tout autre
+changement.
+
 ## Dev
 
 L'outil construit la branche `dev` et fait tourner chaque API avec une base de données à elle. Sa
@@ -27,6 +34,10 @@ Une API de Dev peut prendre 1 Go de mémoire au plus. Au-delà, l'outil arrête 
 la page le dit. Une étape qui remplit la mémoire trois fois de suite échoue.
 
 Dev contient des données de test : le mode test peut les remettre à zéro.
+
+Un projet n'a qu'un seul Dev, partagé par toutes les personnes qui le modifient : le serveur fait
+tourner une copie du projet, pas une par personne. Ce que l'une déploie sur Dev, les autres le voient
+là. Pour essayer quelque chose seul·e, utilisez votre Local.
 
 ### Quand une migration bloque Dev
 

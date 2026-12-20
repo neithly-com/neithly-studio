@@ -1,7 +1,7 @@
 # 0034. One Dev per project, each person's own Local, and merged saves
 
-Date: 20 December 2026. Status: accepted on 20 December 2026, not built yet (epic #613, features
-#614 and #615). Completes ADR 0020 on who shares Local and Dev.
+Date: 20 December 2026. Status: accepted on 20 December 2026. Shared Dev and own Local are built (#614); merged saves are not yet
+built (#615), epic #613. Completes ADR 0020 on who shares Local and Dev.
 
 ## Context
 

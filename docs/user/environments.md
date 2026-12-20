@@ -17,6 +17,12 @@ Local, paste the `ADMIN_API_KEY` of `apps/api/.env`. Your browser reads your mac
 directly: neither the key nor the data goes through the server of the tool. The browser asks once
 for access to the local network.
 
+Local is your own machine. Each person of a project links their own Local, with their own key kept
+in their browser: what one person does there does not touch the others, and linking yours does not
+change theirs. Edit the code in the tool, or in VS Code or any other IDE on your clone: both work on
+the same files. Save and commit as you do with git, then push your branch; the tool shows what you
+pushed on the repository like any other change.
+
 ## Dev
 
 The tool builds the `dev` branch and runs each API with a database of its own. Its page gives the
@@ -27,6 +33,10 @@ An API of Dev may take 1 GB of memory at most. Over it, the tool stops the API a
 and the page says so. A step that fills the memory three times in a row fails.
 
 Dev holds test data: the test mode can reset it.
+
+A project has a single Dev, shared by everyone who edits it: the server runs one copy of the
+project, not one per person. What one person deploys to Dev is what the others see there. To try
+something on your own, use your Local.
 
 ### When a migration blocks Dev
 
