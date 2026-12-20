@@ -1,13 +1,20 @@
 # Tests
 
-| Kind                  | Where                                            | Needs                    |
-| --------------------- | ------------------------------------------------ | ------------------------ |
-| Units                 | `*.test.ts` beside the code                      | Nothing                  |
-| API, engine, executor | `apps/api`, `apps/executor`, `packages/workflow` | `pnpm infra:up`          |
-| Console               | `apps/web`, in Chromium, the API replaced by MSW | Playwright's Chromium    |
-| End to end            | `apps/e2e`, in Chromium, WebKit and Firefox      | `pnpm infra:up`, a build |
-| Generated project     | `check-project`                                  | Docker, several minutes  |
-| Linux only            | `pnpm test:linux`                                | `pnpm infra:up`          |
+| Kind                  | Where                                            | Needs                         |
+| --------------------- | ------------------------------------------------ | ----------------------------- |
+| Units                 | `*.test.ts` beside the code                      | Nothing                       |
+| API, engine, executor | `apps/api`, `apps/executor`, `packages/workflow` | `pnpm infra:up` (or `:local`) |
+| Console               | `apps/web`, in Chromium, the API replaced by MSW | Playwright's Chromium         |
+| End to end            | `apps/e2e`, in Chromium, WebKit and Firefox      | `pnpm infra:up`, a build      |
+| Generated project     | `check-project`                                  | Docker, several minutes       |
+| Linux only            | `pnpm test:linux`                                | `pnpm infra:up`               |
+
+Without Docker (a cloud session, a machine without it), `pnpm infra:local` starts the same Postgres and
+Valkey from binaries, on the same ports, with the same roles and databases: Postgres of the version of
+`docker/postgres/Dockerfile`, fetched once from npm into `.infra/` unless it is on the `PATH`, and
+`valkey-server` or `redis-server` from the `PATH`. It needs `psql` the first time, to make the roles.
+`pnpm infra:local down` stops them; their data stays in `.infra/` until it is deleted. Then migrate the
+database of the tests: `pnpm --filter @repo/db db:migrate:test`.
 
 Tests use a database of their own, the one of dev with `_test`. Never run the e2e tests and the API
 tests at the same time: they share it.
