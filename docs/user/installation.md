@@ -21,16 +21,13 @@ Install [Docker Engine](https://docs.docker.com/engine/install/). Then, two sett
 
 ## 2. Start the tool
 
-The image is not published yet: build it from the repository. It takes a few minutes.
+The image is published at `ghcr.io/neithly-com/nocode-platform`. `latest` is the last release:
 
 ```bash
-git clone https://github.com/NachtTheFerret/nocode-platform.git
-cd nocode-platform
-docker build -t nocode .
 docker run -d --name nocode --restart unless-stopped \
   -p 80:80 -p 443:443 -v nocode-data:/data \
   -e SITE_ADDRESS=tool.example.com \
-  nocode
+  ghcr.io/neithly-com/nocode-platform:latest
 ```
 
 On your own machine, without a domain, replace the `docker run` by this one, then open
@@ -38,8 +35,29 @@ On your own machine, without a domain, replace the `docker run` by this one, the
 
 ```bash
 docker run -d --name nocode --restart unless-stopped \
-  -p 127.0.0.1:8080:80 -v nocode-data:/data nocode
+  -p 127.0.0.1:8080:80 -v nocode-data:/data ghcr.io/neithly-com/nocode-platform:latest
 ```
+
+### Another version
+
+| Tag              | What it is                                      |
+| ---------------- | ----------------------------------------------- |
+| `latest`         | The last release, made from `main`              |
+| `v2026.12.20`, … | A given release, to stay on it                  |
+| `staging`        | What is being tested before the next release    |
+| `dev`            | Every change as soon as it is merged: may break |
+
+The tool follows the branch its image was made from, and tells about the newer versions of that
+branch. To build the image yourself from the repository instead, which takes a few minutes:
+
+```bash
+git clone https://github.com/neithly-com/nocode-platform.git
+cd nocode-platform
+docker build -t nocode .
+```
+
+Then use `nocode` instead of the name of the image. An image built this way does not know its
+version: update it from its source.
 
 ### Settings
 
@@ -90,12 +108,13 @@ The new version migrates the database as it starts, and cannot go back. Copy the
 
 ```bash
 docker exec -u postgres nocode pg_dump -Fc nocode > before.dump
-git pull
-docker build -t nocode .
+docker pull ghcr.io/neithly-com/nocode-platform:latest
 docker rm -f nocode
 ```
 
-Then run the same `docker run` as at the start. The volume `nocode-data` keeps everything.
+Then run the same `docker run` as at the start. The volume `nocode-data` keeps everything. Pull the
+tag you started from: `staging`, `dev` or a release. An image you built yourself is updated with
+`git pull`, then `docker build -t nocode .`, in place of `docker pull`.
 
 ## Back up
 

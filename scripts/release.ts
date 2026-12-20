@@ -6,7 +6,7 @@
  * Promotions are fast-forwards, so a promotion cannot carry a commit of its own: the changelog
  * is committed to `dev`, and reaches `main` with the next promotion.
  */
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 
 /** The sections of the notes, in their order. The other types concern no one who uses the tool. */
 const SECTIONS = [
@@ -117,6 +117,8 @@ async function main() {
     }),
   });
   console.log(`Released ${tag}: ${release.html_url}`);
+  // The job that publishes the image of the release reads it (release.yml).
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `tag=${tag}\n`);
 
   // The file of dev, written through the API: the job needs no clone, and a concurrent change of
   // dev makes the write fail on its sha rather than lose it.
