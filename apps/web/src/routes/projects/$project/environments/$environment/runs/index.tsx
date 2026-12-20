@@ -12,6 +12,7 @@ import {
 import type { EnvironmentHealth } from "#src/api/generated/api.schemas";
 import { usePlace } from "#src/components/environment-state";
 import { Loading, MissingEnvironment, QueryState, StaleNotice } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { RunPeek } from "#src/components/run-peek";
@@ -62,7 +63,7 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
   // Another environment is another list: nothing of the previous one stays, not even its rows
   // shown while the new ones load.
   remountDeps: ({ params }) => params,
-  component: RunsPage,
+  component: GatedRunsPage,
 });
 
 type Place = ReturnType<typeof usePlace>;
@@ -448,5 +449,14 @@ function RunsList({
         )}
       </div>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedRunsPage() {
+  return (
+    <LocalGated page="runs">
+      <RunsPage />
+    </LocalGated>
   );
 }

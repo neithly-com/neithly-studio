@@ -51,7 +51,7 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type DeploymentRow = typeof deploymentsTable.$inferSelect;
 
 /** What a form says an environment deploys of an application. */
-type DeploymentInput = { deployed: true; url: string } | { deployed: false };
+type DeploymentInput = { deployed: true; url: string; connected?: boolean } | { deployed: false };
 
 /** The unique indexes, which drizzle-kit names: a 409 says which one refused. */
 const PROJECT_SLUG = "projects_slug_index";
@@ -171,6 +171,7 @@ export class ProjectsService {
           environmentId: deploymentsTable.environmentId,
           applicationId: deploymentsTable.applicationId,
           url: deploymentsTable.url,
+          connected: deploymentsTable.connected,
           type: applicationsTable.type,
         })
         .from(deploymentsTable)
@@ -198,6 +199,7 @@ export class ProjectsService {
           const deployed = (deploymentsOf.get(row.id) ?? []).map((deployment) => ({
             applicationId: deployment.applicationId,
             url: deployment.url,
+            connected: deployment.connected,
             // When the key of the environment was given, for an address it goes to (ADR 0022).
             keySetAt:
               servesAdmin(deployment) && row.adminKey && row.keyUrls.includes(deployment.url)
@@ -478,7 +480,7 @@ export class ProjectsService {
     const id = existing?.id ?? randomUUIDv7();
     // The key is the environment's (saveKey). That of each deployment, from before the single
     // key, is left as it was: the environment's first use read it.
-    const values = { url: input.url };
+    const values = { url: input.url, connected: input.connected ?? true };
     if (existing) {
       await tx.update(deploymentsTable).set(values).where(eq(deploymentsTable.id, existing.id));
     } else {
@@ -518,7 +520,10 @@ export class ProjectsService {
     const urls: string[] = [];
     for (const application of applications) {
       const input = inputs.get(application.id)!;
-      if (input.deployed && servesAdmin(application)) urls.push(input.url);
+      // One not connected is never called (ADR 0033): the key does not go to it.
+      if (input.deployed && input.connected !== false && servesAdmin(application)) {
+        urls.push(input.url);
+      }
     }
     const key = given;
     if (key !== undefined) {
@@ -611,7 +616,14 @@ export class ProjectsService {
       })
       .from(deploymentsTable)
       .innerJoin(applicationsTable, eq(applicationsTable.id, deploymentsTable.applicationId))
-      .where(eq(deploymentsTable.environmentId, environment.id))
+      // One not connected is deployed where the tool does not reach (ADR 0033): no request of
+      // the admin API goes to it, so no reader, health or relay ever sees it.
+      .where(
+        and(
+          eq(deploymentsTable.environmentId, environment.id),
+          eq(deploymentsTable.connected, true),
+        ),
+      )
       .orderBy(asc(applicationsTable.createdAt), asc(applicationsTable.id));
     return rows.map((row) => ({
       deploymentId: row.id,

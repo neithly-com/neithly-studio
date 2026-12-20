@@ -127,7 +127,9 @@
     "backToForm": "Revenir au formulaire",
     "saveAnyway": "Enregistrer quand même",
     "title": "Modifier l'environnement {{name}}",
-    "titleHint": "Chaque connexion est testée avant d'enregistrer."
+    "titleHint": "Chaque connexion est testée avant d'enregistrer.",
+    "notConnected": "non connectée : pas testée",
+    "noneConnected": "Aucune application connectée : rien à tester."
   },
   "test": {
     "up": "Répond · révision {{revision}} · {{ms}} ms",
@@ -161,7 +163,10 @@
     "test": "Tester la connexion",
     "testing": "Test en cours…",
     "keyFirst": "La clé de l'environnement d'abord",
-    "none": "Non déployée : l'outil n'a pas d'adresse pour elle dans {{where}}."
+    "none": "Non déployée : l'outil n'a pas d'adresse pour elle dans {{where}}.",
+    "connected": "<hidden>{{name}} : </hidden>Connectée à l'outil",
+    "connectedHint": "L'outil la lit par son API d'administration : sa console s'affiche ici.",
+    "notConnectedHint": "L'outil ne lui envoie rien : elle peut tourner sur n'importe quel serveur, sans adresse publique. Elle n'a pas de console, seulement ses infos dans la barre de navigation."
   },
   "dev": {
     "status": {
@@ -232,6 +237,11 @@
     "silentHint": "Rien ne répond sur <addresses/>. Lancez <code>pnpm dev</code>, puis Réessayer.",
     "tried": "Essayé <when/>.",
     "firstTime": "La première fois, lancez <code>pnpm install</code> puis <code>pnpm bootstrap</code> avant.",
-    "illustration": "Votre machine, reliée à ce navigateur par sa clé d'administration locale"
+    "illustration": "Votre machine, reliée à ce navigateur par sa clé d'administration locale",
+    "unlinked": {
+      "title": "Relier votre projet local",
+      "hint": "Ce navigateur n'a pas encore la clé de votre projet local. Reliez-le depuis son tableau de bord : cette page le lira ensuite.",
+      "action": "Le relier depuis le tableau de bord"
+    }
   }
 }

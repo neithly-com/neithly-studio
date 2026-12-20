@@ -30,7 +30,7 @@ import { ACTIVE, activeFilter } from "#src/components/workflow-view";
 import { i18n } from "#src/i18n/i18n";
 import { awaitsTheTool } from "#src/lib/applications-read";
 import { useRunsOfTheDay } from "#src/lib/day-stats";
-import { staleHealth, unverified, upOf } from "#src/lib/environment";
+import { connectedDeployments, staleHealth, unverified, upOf } from "#src/lib/environment";
 import { formatCount, perLanguage } from "#src/lib/format";
 import { hiddenAmong, NONE_HIDDEN, statsWithout, useHiddenStats } from "#src/lib/hidden-stats";
 import {
@@ -136,7 +136,7 @@ function Applications({
               </thead>
               <tbody className="[&>tr+tr]:border-t">
                 {project.applications.map((application) => {
-                  const deployment = environment.deployments.find(
+                  const deployment = connectedDeployments(environment).find(
                     (candidate) => candidate.applicationId === application.id,
                   );
                   const state = health.data!.applications.find(
@@ -487,7 +487,9 @@ function OfAnApi({
   const apis = project.applications.filter(
     (application) =>
       servesAdmin(application) &&
-      environment.deployments.some((deployment) => deployment.applicationId === application.id),
+      connectedDeployments(environment).some(
+        (deployment) => deployment.applicationId === application.id,
+      ),
   );
   const [chosen, setChosen] = useState<string>();
   const [span, setSpan] = useState<MeasureWindow>("1h");

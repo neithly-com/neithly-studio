@@ -7,7 +7,7 @@ import type {
   EnvironmentHealth,
   EnvironmentPlan,
 } from "#src/api/generated/api.schemas";
-import { lastUpOf } from "#src/lib/environment";
+import { connectedDeployments, lastUpOf } from "#src/lib/environment";
 import { currentVersionOf, triggerText } from "#src/lib/workflow-rows";
 
 /** What starts a workflow, as its API describes it: its type, an HTTP route, an event. */
@@ -104,10 +104,12 @@ export function fluxGraph({
   const labels = new Map<string, string | null>();
   const boxes: FluxBox[] = [];
   const deployed = applications.filter((application) =>
-    environment.deployments.some((deployment) => deployment.applicationId === application.id),
+    connectedDeployments(environment).some(
+      (deployment) => deployment.applicationId === application.id,
+    ),
   );
   for (const application of deployed) {
-    const url = environment.deployments.find(
+    const url = connectedDeployments(environment).find(
       (deployment) => deployment.applicationId === application.id,
     )?.url;
     if (application.type === "web") {

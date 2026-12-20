@@ -39,7 +39,14 @@ const boutique: Project = {
       ? {
           ...environment,
           readByBrowser: true,
-          deployments: [{ applicationId: MAIN_API, url: "http://localhost:3000", keySetAt: null }],
+          deployments: [
+            {
+              applicationId: MAIN_API,
+              url: "http://localhost:3000",
+              connected: true,
+              keySetAt: null,
+            },
+          ],
         }
       : environment,
   ),
@@ -69,7 +76,7 @@ const withSite: Project = {
           ...environment,
           deployments: [
             ...environment.deployments,
-            { applicationId: SITE, url: PAGE, keySetAt: null },
+            { applicationId: SITE, url: PAGE, connected: true, keySetAt: null },
           ],
         }
       : environment,
@@ -124,6 +131,31 @@ beforeEach(() => {
 });
 
 describe("Local, read by this browser", () => {
+  it("shows its pages, until it is linked, as the setup alone, which asks nothing of Local", async () => {
+    const screen = await renderApp(`${page}/runs`);
+    await expect
+      .element(screen.getByRole("heading", { name: "Relier votre projet local" }))
+      .toBeVisible();
+    expect(screen.getByRole("heading", { level: 1 }).query()).toBeNull();
+    // The page says no error of its own (the sidebar keeps the state of each application).
+    expect(
+      screen
+        .getByRole("main")
+        .getByText(/Clé refusée/)
+        .query(),
+    ).toBeNull();
+    expect(toLocal).toEqual([]);
+    expect(toTool).toEqual([]);
+
+    await screen.getByRole("link", { name: "Le relier depuis le tableau de bord" }).click();
+    const card = screen.getByRole("region", { name: "Relier votre projet local" });
+    await card.getByLabelText("Collez la clé d'administration locale").fill(KEY);
+    await card.getByRole("button", { name: "Relier" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
+      .toBeVisible();
+  });
+
   it("shows what linking is, then its three steps in order, the key last", async () => {
     const screen = await renderApp(page);
     const card = screen.getByRole("region", { name: "Relier votre projet local" });

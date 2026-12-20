@@ -862,6 +862,7 @@ describe("the projects of the platform and their environments", () => {
               {
                 applicationId: body.projects[0].applications[0].id,
                 url: adminUrl,
+                connected: true,
                 keySetAt: expect.any(String),
               },
             ],
@@ -2257,6 +2258,71 @@ describe("the projects of the platform and their environments", () => {
       expect((await keyRowOf(environment)).keyUrls).toEqual(both);
     });
 
+    it("saves an application not connected at its address, which the key never goes to (ADR 0033)", async () => {
+      const created = await projectWith(
+        { name: "Boutique", applications: [apiApp("api"), apiApp("notifications")] },
+        {
+          name: "Staging",
+          key: KEY,
+          deployments: [
+            { application: "api", deployed: true, url: adminUrl },
+            {
+              application: "notifications",
+              deployed: true,
+              url: "http://notifications.internal:3000",
+              connected: false,
+            },
+          ],
+        },
+      );
+      const environment = stagingOf(created);
+      const [main, notifications] = [idOf(created, "api"), idOf(created, "notifications")];
+      const staging = created.environments.find((item) => item.id === environment)!;
+      expect(staging.deployments).toEqual([
+        { applicationId: main, url: adminUrl, connected: true, keySetAt: expect.any(String) },
+        {
+          applicationId: notifications,
+          url: "http://notifications.internal:3000",
+          connected: false,
+          keySetAt: null,
+        },
+      ]);
+      expect((await keyRowOf(environment)).keyUrls).toEqual([adminUrl]);
+
+      // A new address of an application not connected asks no key: nothing is sent there.
+      const path = `/projects/${created.id}/environments/${environment}`;
+      await api()
+        .put(path)
+        .send({
+          name: "Staging",
+          deployments: [
+            { application: main, deployed: true, url: adminUrl },
+            {
+              application: notifications,
+              deployed: true,
+              url: "http://10.0.0.7:3000",
+              connected: false,
+            },
+          ],
+        })
+        .expect(200);
+      expect((await deploymentOf(environment, notifications))?.url).toBe("http://10.0.0.7:3000");
+
+      // Connected again, it is an API like the others: its address needs the key.
+      const connected = await api()
+        .put(path)
+        .send({
+          name: "Staging",
+          deployments: [
+            { application: main, deployed: true, url: adminUrl },
+            { application: notifications, deployed: true, url: "http://10.0.0.7:3000" },
+          ],
+        })
+        .expect(400);
+      expect(JSON.stringify(connected.body)).toContain("A new address needs the key again");
+      expect((await deploymentOf(environment, notifications))?.connected).toBe(false);
+    });
+
     it("saves an environment: a key left out stays at its address, and never goes to another", async () => {
       const created = await projectWith(
         { name: "Boutique", applications: [apiApp("api"), webApp("site")] },
@@ -2422,7 +2488,9 @@ describe("the projects of the platform and their environments", () => {
     }
 
     /** A project whose Staging deploys these applications at these addresses. */
-    async function deployedAt(applications: { slug: string; type?: "api" | "web"; url: string }[]) {
+    async function deployedAt(
+      applications: { slug: string; type?: "api" | "web"; url: string; connected?: boolean }[],
+    ) {
       const { body } = await api()
         .post("/projects")
         .send({
@@ -2443,10 +2511,11 @@ describe("the projects of the platform and their environments", () => {
           name: "Staging",
           protected: false,
           key: KEY,
-          deployments: applications.map(({ slug, url }) => ({
+          deployments: applications.map(({ slug, url, connected }) => ({
             application: idOf(slug),
             deployed: true,
             url,
+            ...(connected === undefined ? {} : { connected }),
           })),
         })
         .expect(200);
@@ -2579,6 +2648,25 @@ describe("the projects of the platform and their environments", () => {
         workflows: ["fulfill-order", "ship-order"],
         recent: { runs: 9, failed: 1 },
       });
+    });
+
+    it("sends nothing to an application not connected, and says nothing of it (ADR 0033)", async () => {
+      const { projectId, environmentId, idOf } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+        { slug: "notifications", url: `${adminUrl}/r2/notifications`, connected: false },
+      ]);
+      const base = `/projects/${projectId}/environments/${environmentId}`;
+
+      const { body } = await api().get(`${base}/health`).expect(200);
+      await api()
+        .get(`${base}/applications/${idOf("notifications")}/routes`)
+        .expect(404);
+
+      expect(
+        body.applications.map((item: { applicationId: string }) => item.applicationId),
+      ).toEqual([idOf("api")]);
+      expect(body.notices).toEqual([]);
+      expect(received.some((call) => call.path.includes("notifications"))).toBe(false);
     });
 
     it("tells an application that reads another database by a durable workflow the list does not know", async () => {
@@ -7659,6 +7747,7 @@ describe("the Dev of a project", () => {
       {
         applicationId: applications[0]!.id,
         url: "http://127.0.0.1:4100",
+        connected: true,
         keySetAt: expect.any(String),
       },
     ]);
@@ -8390,8 +8479,18 @@ describe("Local, read by the browser", () => {
       deployedByTool: false,
     });
     expect(environment.deployments).toEqual([
-      { applicationId: applications[0]!.id, url: "http://localhost:3000", keySetAt: null },
-      { applicationId: applications[1]!.id, url: "http://localhost:5173", keySetAt: null },
+      {
+        applicationId: applications[0]!.id,
+        url: "http://localhost:3000",
+        connected: true,
+        keySetAt: null,
+      },
+      {
+        applicationId: applications[1]!.id,
+        url: "http://localhost:5173",
+        connected: true,
+        keySetAt: null,
+      },
     ]);
     const [row] = await db
       .select({ adminKey: environmentsTable.adminKey })

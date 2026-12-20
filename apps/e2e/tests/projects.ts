@@ -6,9 +6,17 @@ const chrome = devices["Desktop Chrome"];
 const DESKTOP_SPECS = ["**/console.spec.ts", "**/keyboard.spec.ts"];
 
 /**
+ * Once at each end of the widths, in Chromium: axe reads the markup and the colours, which neither
+ * a tablet's width nor another engine changes; its windows that show at some widths only (under
+ * 1024 px, from 768 px) are all at one of these two. Run on every project, it took a third of the
+ * time of the CI's e2e for no other finding.
+ */
+const AXE_SPEC = "**/a11y.spec.ts";
+
+/**
  * The projects the specs run in: Chromium at four widths; WebKit (Safari, every browser of an
- * iPad) and Firefox where their engines differ: the layouts of touch, the keyboard, the checks of
- * a desktop (README).
+ * iPad) and Firefox where their engines differ: the layouts of touch, the keyboard, the layout of
+ * a desktop at its own width (README).
  */
 export const PROJECTS = [
   {
@@ -25,12 +33,12 @@ export const PROJECTS = [
   },
   {
     name: "tablet-portrait",
-    testIgnore: ["**/smoke.spec.ts", ...DESKTOP_SPECS],
+    testIgnore: ["**/smoke.spec.ts", AXE_SPEC, ...DESKTOP_SPECS],
     use: { ...chrome, viewport: { width: 768, height: 1024 }, hasTouch: true },
   },
   {
     name: "tablet-landscape",
-    testIgnore: ["**/smoke.spec.ts", ...DESKTOP_SPECS],
+    testIgnore: ["**/smoke.spec.ts", AXE_SPEC, ...DESKTOP_SPECS],
     use: { ...chrome, viewport: { width: 1024, height: 768 }, hasTouch: true },
   },
   { name: "desktop", use: { ...chrome, viewport: { width: 1440, height: 900 } } },
@@ -43,9 +51,10 @@ export const PROJECTS = [
     use: { ...devices["iPad Pro 11"] },
   },
   {
-    // Firefox at the width of the desktop: the keyboard, and the checks of a desktop.
+    // Firefox at the width of the desktop: the keyboard, and the layout at that width alone (the
+    // widths around it are Chromium's, layout.spec).
     name: "desktop-firefox",
-    testMatch: ["**/keyboard.spec.ts", "**/layout.spec.ts", "**/a11y.spec.ts"],
+    testMatch: ["**/keyboard.spec.ts", "**/layout.spec.ts"],
     use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } },
   },
 ] satisfies PlaywrightTestProject[];

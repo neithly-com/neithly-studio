@@ -182,9 +182,9 @@ function RepositoryGate({
   }
   if (repository.createdAt === null) {
     return (
+      // A setup to do: alone, with no title (docs/dev/interface.md).
       <PageState
         icon={FolderGit2}
-        heading={heading}
         actions={
           <Link {...projectSettingsLink(project.slug, "repository")} className={buttonVariants()}>
             {t("requests:createRepository")}

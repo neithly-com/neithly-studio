@@ -36,7 +36,16 @@
     "failures_one": "{{state}} dans {{environment}}, {{count, number}} échec en 24 h",
     "failures_many": "{{state}} dans {{environment}}, {{count, number}} échecs en 24 h",
     "failures_other": "{{state}} dans {{environment}}, {{count, number}} échecs en 24 h",
-    "stateIn": "{{state}} dans {{environment}}"
+    "stateIn": "{{state}} dans {{environment}}",
+    "notConnectedIn": "Non connectée à l'outil dans {{environment}}",
+    "notConnectedHint": "Non connectée : elle tourne là où l'outil ne la joint pas, elle n'a donc pas de console.",
+    "facts": {
+      "kind": "Type",
+      "address": "Adresse",
+      "branch": "Branche",
+      "noBranch": "aucune",
+      "environment": "Environnement"
+    }
   },
   "palette": {
     "actions": {
