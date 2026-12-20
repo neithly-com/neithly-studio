@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { usePlace } from "#src/components/environment-state";
 import { MissingEnvironment } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { WorkflowsList } from "#src/components/workflows-list";
@@ -21,7 +22,7 @@ const search = z.object({
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/workflows/")({
   validateSearch: search,
-  component: WorkflowsPage,
+  component: GatedWorkflowsPage,
 });
 
 /** The workflows of an environment, grouped by the application whose description claims them. */
@@ -71,5 +72,14 @@ function WorkflowsPage() {
         />
       </PageBody>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedWorkflowsPage() {
+  return (
+    <LocalGated page="workflows">
+      <WorkflowsPage />
+    </LocalGated>
   );
 }

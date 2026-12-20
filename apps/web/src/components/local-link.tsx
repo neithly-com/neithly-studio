@@ -76,7 +76,7 @@ function Commands({ children }: { children: string }) {
  * The machine and this browser, linked by a key: what linking Local is, at a glance. Drawn with
  * the icons of the console, in its colours, so that it follows the theme.
  */
-function LinkIllustration({ label }: { label: string }) {
+export function LinkIllustration({ label }: { label: string }) {
   return (
     <div role="img" aria-label={label} className="flex flex-none items-center gap-2 text-primary">
       <span className="flex size-14 items-center justify-center rounded-2xl border bg-card shadow-sm">

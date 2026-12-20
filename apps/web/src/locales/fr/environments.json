@@ -232,6 +232,11 @@
     "silentHint": "Rien ne répond sur <addresses/>. Lancez <code>pnpm dev</code>, puis Réessayer.",
     "tried": "Essayé <when/>.",
     "firstTime": "La première fois, lancez <code>pnpm install</code> puis <code>pnpm bootstrap</code> avant.",
-    "illustration": "Votre machine, reliée à ce navigateur par sa clé d'administration locale"
+    "illustration": "Votre machine, reliée à ce navigateur par sa clé d'administration locale",
+    "unlinked": {
+      "title": "Relier votre projet local",
+      "hint": "Ce navigateur n'a pas encore la clé de votre projet local. Reliez-le depuis son tableau de bord : cette page le lira ensuite.",
+      "action": "Le relier depuis le tableau de bord"
+    }
   }
 }

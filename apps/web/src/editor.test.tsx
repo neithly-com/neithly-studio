@@ -272,6 +272,24 @@ const editor = "/projects/boutique/editor";
 const editorText = () => document.querySelector(".cm-content")?.textContent ?? "";
 
 describe("the editor of a project", () => {
+  it("shows the setup alone, centred and with no title, while the project has no repository", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository", () =>
+        HttpResponse.json({ ...repository, createdAt: null, workspace: null }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/editor");
+    await expect
+      .element(
+        screen.getByText(
+          "Ce projet n'a pas encore de dépôt : le code s'ouvre ici une fois qu'il en a un.",
+        ),
+      )
+      .toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Créer le dépôt" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1 }).query()).toBeNull();
+  });
+
   it("opens a file from the tree, reading each folder as it opens", async () => {
     asked.length = 0;
     const screen = await renderApp(editor);

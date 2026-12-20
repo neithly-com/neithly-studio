@@ -13,6 +13,7 @@ import {
   PageState,
   StaleNotice,
 } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import {
   environmentCrumbs,
@@ -47,7 +48,7 @@ import { useEngineNow } from "#src/lib/time";
 // page of a browser test as it renders.
 export const Route = createFileRoute("/projects/$project/environments/$environment/runs/$runId/")({
   validateSearch: z.object({ step: z.string().optional().catch(undefined) }),
-  component: RunPage,
+  component: GatedRunPage,
 });
 
 /** What a run that will not come says: one the environment does not have, or a link that is no id. */
@@ -285,5 +286,14 @@ function RunView({
         <RunValues key={data.id} run={data} shown={chosen} />
       </PageBody>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedRunPage() {
+  return (
+    <LocalGated page="runs">
+      <RunPage />
+    </LocalGated>
   );
 }
