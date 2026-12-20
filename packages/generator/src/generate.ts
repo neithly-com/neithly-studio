@@ -49,7 +49,7 @@ import {
 import { ALL_PIECES, type Piece } from "./pieces";
 import { forEachStep } from "./steps";
 import { type CodePaths, workflowSource } from "./workflow";
-import { workflowTestSource } from "./workflow-test";
+import { moduleTestSource, workflowTestSource } from "./workflow-test";
 
 export interface GeneratedFile {
   /** From the root of the project, with `/`. */
@@ -426,6 +426,13 @@ export function generate(
         path: moduleFile(at, "controller").path,
         content: controllerSource(at, list, catalog),
       });
+      const moduleTest = moduleTestSource(at, list);
+      if (moduleTest !== undefined) {
+        appFiles.push({
+          path: moduleFile(at, "module").path.replace(/\.ts$/, ".test.ts"),
+          content: moduleTest,
+        });
+      }
       controllers.set(module, {
         name: `${at.className}Controller`,
         from: moduleFile(at, "controller").alias,
