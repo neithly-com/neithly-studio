@@ -3658,12 +3658,14 @@ describe("the repository of a project", () => {
     }
   });
 
-  it("names the application api when the project declares none", async () => {
+  it("starts from the core alone when the project declares no application", async () => {
     const id = await newProject([]);
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
-    expect(executor.commits[0]!.changes.map((change) => change.path)).toContain(
-      "apps/api/package.json",
-    );
+    const paths = executor.commits[0]!.changes.map((change) => change.path);
+    expect(paths).toContain("pnpm-workspace.yaml");
+    expect(paths.filter((path) => /^(apps|packages\/db)\//.test(path))).toEqual([]);
+    // No table, so no first migration to write.
+    expect(executor.migrations).toEqual([]);
   });
 
   it("pushes the new monorepo to an empty remote, and keeps the token sealed", async () => {
@@ -4797,6 +4799,41 @@ export const parcelsTable = snakeCase.table("parcels", {
     }
 
     const billing = { name: "Facturation", slug: "billing", type: "api", port: 3001 };
+
+    it("brings the API piece with the first application of a project that has its core alone", async () => {
+      const id = await started([]);
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      const drafts = await draftsOf(id, "main");
+      const text = (path: string) => drafts.find((draft) => draft.path === path)?.content;
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["apps/billing/package.json", "tooling/rspack-config/package.json"]),
+      );
+      // A shared file the project had, with the share of the piece.
+      expect(JSON.parse(text("package.json")!).scripts).toHaveProperty("bootstrap");
+      expect(
+        drafts.map((draft) => draft.path).filter((path) => path.startsWith("packages/db/")),
+      ).toEqual([]);
+    });
+
+    it("refuses to add the API piece to a shared file changed since the project was made", async () => {
+      const id = await started([]);
+      const head = executor.workspaces.get(id)!.branches.get("main")!;
+      await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path: "turbo.json", content: "{}\n" }],
+      });
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(409);
+    });
 
     it("makes a new application as drafts of a branch, « À venir » until the default branch has its folder", async () => {
       const id = await started([{ slug: "shop", name: "Boutique", type: "api" }]);
@@ -7033,7 +7070,7 @@ describe("the checks of a project", () => {
   async function started() {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Vérifié", applications: [] })
+      .send({ name: "Vérifié", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
       .expect(201);
     const id = body.id as string;
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);

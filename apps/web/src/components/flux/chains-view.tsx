@@ -37,7 +37,7 @@ import {
   matchOf,
   startText,
 } from "./chains";
-import type { FluxRow } from "./graph";
+import { eventKey, type FluxRow } from "./graph";
 
 /** What every card and pill of the view reads: what is chosen, pointed at, found. */
 interface View {
@@ -152,7 +152,7 @@ export function FluxChainsView({
     <ViewContext value={view}>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <label className="relative flex w-full items-center sm:w-80">
+          <label className="relative flex w-full min-w-48 flex-1 items-center">
             <span className="sr-only">{t("filter.label")}</span>
             <Search
               aria-hidden
@@ -529,7 +529,7 @@ function LinkView({ link, chain }: { link: ChainLink; chain: Chain }) {
 
 function EventPill({ link }: { link: ChainLink }) {
   const { t } = useTranslation("flow");
-  const { found } = useView();
+  const { found, onSelect } = useView();
   const waits = link.kind === "waits";
   // An event and the wait it unblocks are in two chains, each drawn apart: the pill of each says
   // the other's workflows. An event a workflow waits for is not one nobody listens to (test of
@@ -537,9 +537,12 @@ function EventPill({ link }: { link: ChainLink }) {
   const across = waits ? link.event.emitters : link.event.waiters;
   const unheard = !waits && link.next.length === 0 && across.length === 0;
   return (
-    <span
+    // A button: the click opens the detail of the event (what emits it, starts it, awaits it).
+    <button
+      type="button"
+      onClick={() => onSelect(eventKey(link.event.name))}
       className={cn(
-        "inline-flex h-6 items-center gap-1 rounded-full border bg-card px-2 text-xs whitespace-nowrap",
+        "hit-area inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border bg-card px-2 text-xs whitespace-nowrap outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring",
         (waits || unheard) && "border-dashed border-muted-foreground/60",
         found.events.has(link.event.name) && "ring-2 ring-primary/60",
       )}
@@ -578,7 +581,7 @@ function EventPill({ link }: { link: ChainLink }) {
           />
         </span>
       )}
-    </span>
+    </button>
   );
 }
 

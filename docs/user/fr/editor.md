@@ -19,7 +19,9 @@ L'explorateur montre le projet par ses éléments (workflows, fonctions, événe
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
 fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. **Tout replier**, en tête de l'explorateur, referme tous les dossiers. La recherche parcourt toute la branche.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
-grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres.
+grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres. La page des réglages dit aussi la vue où s'ouvre chaque type de fichier
+(workflows, événements, tables, fichiers CSV et Markdown), tant que vous n'en choisissez pas une autre
+dans l'éditeur.
 
 Un dossier se supprime avec tous ses fichiers, 200 au plus, dans vos changements : rien ne quitte la
 branche avant le commit. La fenêtre dit ce qu'il retire d'autres fichiers, ce qui se sert encore du
@@ -49,7 +51,7 @@ concernées, et garde vos commentaires et votre mise en forme.
 Certains codes n'ont pas de forme visuelle. Ils s'affichent comme un nœud **Code**, gardé tel quel,
 que vous changez dans la vue Code. Rien n'est perdu en changeant de vue.
 
-Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Faites un clic droit sur un
+Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
 nœud, ou appuyez sur la touche menu dessus, pour l'**Ouvrir**, le **Renommer**, le **Voir dans le
 code** là où il est écrit, ou le **Supprimer**. Renommer et supprimer ouvrent son tiroir sur son nom
 ou sur la question qui vous demande de confirmer la suppression.

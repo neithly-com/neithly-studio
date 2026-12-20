@@ -60,6 +60,50 @@
       "normal": "Normaux",
       "dimmed": "Grisés",
       "hidden": "Masqués"
+    },
+    "views": {
+      "editorView": {
+        "label": "Vue des workflows",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "organigram": "Organigramme",
+          "pile": "Pile",
+          "code": "Code"
+        }
+      },
+      "eventView": {
+        "label": "Vue des événements",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "form": "Formulaire",
+          "code": "Code"
+        }
+      },
+      "tableView": {
+        "label": "Vue des tables",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "form": "Formulaire",
+          "code": "Code"
+        }
+      },
+      "csvView": {
+        "label": "Vue des fichiers csv",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "table": "Tableau",
+          "source": "Source"
+        }
+      },
+      "markdownView": {
+        "label": "Vue des fichiers markdown",
+        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "choices": {
+          "split": "Côte à côte",
+          "source": "Source",
+          "preview": "Aperçu"
+        }
+      }
     }
   },
   "commits": {

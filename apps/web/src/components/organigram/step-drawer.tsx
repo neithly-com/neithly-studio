@@ -11,6 +11,7 @@ import { describe, lines } from "#src/components/organigram/outline-words";
 import { type MakeEdit, type PartAt, PartSettings } from "#src/components/organigram/part-settings";
 import { hasValues, PartValues, type ValuesContext } from "#src/components/organigram/part-values";
 import { ActionList, actionRows, hasActions } from "#src/components/organigram/step-actions";
+import { StepDocumentation } from "#src/components/organigram/step-documentation";
 import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -98,6 +99,7 @@ export function StepDrawer({
   locked = false,
   values,
   text,
+  path,
   action,
   openFor,
 }: {
@@ -135,6 +137,8 @@ export function StepDrawer({
   values?: ValuesContext | undefined;
   /** The text the outline was read in: where a block of code takes its code. */
   text?: string | undefined;
+  /** The file it was read in: where the documentation of a step is read (#515). */
+  path?: string | undefined;
   /** The action chosen from its row in the pile, by its place among the rows of the step. */
   action?: number | undefined;
   /** Opened from the menu of a right click: on its name, or on the question of its deletion. */
@@ -285,6 +289,15 @@ export function StepDrawer({
                   part={part}
                   disabled={disabled}
                   naming={openFor === "rename"}
+                  onEdit={onEdit}
+                />
+              )}
+              {node.kind === "step" && text !== undefined && path !== undefined && (
+                <StepDocumentation
+                  path={path}
+                  text={text}
+                  part={part}
+                  disabled={disabled}
                   onEdit={onEdit}
                 />
               )}

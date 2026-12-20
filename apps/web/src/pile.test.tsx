@@ -337,7 +337,7 @@ describe("the pile of a workflow", () => {
       .toBeVisible();
     // A Si: its condition in words, the branch it lacks, the first row of the other.
     await expect
-      .element(pile.getByRole("button", { name: /^input\.order_id est vide Si Sinon : rien$/ }))
+      .element(pile.getByRole("button", { name: /^input\.order_id est vide Si$/ }))
       .toBeVisible();
     await expect
       .element(pile.getByRole("button", { name: /^Alors Échouer 400 « No order »$/ }))
@@ -504,7 +504,7 @@ describe("the pile of a workflow", () => {
 
     // `>=` is ≥, `&&` et, `!….includes(…)` ne contient pas: P10 A.
     const condition = pile.getByRole("button", {
-      name: /^input\.score ≥ RISK_REVIEW = 70 et input\.tags ne contient pas "vip" Si Sinon : rien$/,
+      name: /^input\.score ≥ RISK_REVIEW = 70 et input\.tags ne contient pas "vip" Si$/,
     });
     await expect.element(condition).toBeVisible();
     expect(pills(condition)).toEqual(["input.score", "RISK_REVIEW = 70", "input.tags", '"vip"']);

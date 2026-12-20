@@ -9,11 +9,11 @@ This page makes a project, adds a workflow to it and runs it. The tool must be
    project**), and give it a name.
 2. Keep **Start from scratch**. The tool writes a starter repository on its own server. You can link
    it to GitHub or another host now, or later in the project settings.
-3. Keep the first application: an API.
-4. Choose **Create the project**.
+3. Choose **Create the project**.
 
-The first start installs the packages, writes the first database migration and reads the project. It
-can take a few minutes. The editor opens when it is done.
+The project starts with its core only: no application, no database. The first start reads the
+project, and the editor opens when it is done. Its home offers **New application**, which brings
+what an API needs; the database and the workflows come with the first table or workflow.
 
 You now have a `main` branch, a `dev` branch where you work, and two environments that follow `dev`:
 Local, on your machine, and Dev, which the tool runs.

@@ -1,11 +1,15 @@
 import {
+  // piece:engine
   BadRequestException,
+  // end piece:engine
   Controller,
   Get,
   Inject,
+  // piece:engine
   NotFoundException,
   Param,
   Query,
+  // end piece:engine
   SerializeOptions,
   UseGuards,
 } from "@nestjs/common";
@@ -16,6 +20,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
+// piece:engine
 import {
   type Admin,
   ADMIN_FEATURES,
@@ -29,26 +34,39 @@ import {
   WORKFLOW_COUNTS,
 } from "@repo/workflow/admin";
 import { toResponse } from "@repo/workflow/runtime";
+// end piece:engine
 import { z } from "zod";
 
 import { AdminKeyGuard } from "#src/admin/admin.guard";
 import { describeApp } from "#src/admin/app-description";
+// piece:!engine
+import type { LeanAdmin } from "#src/admin/lean-admin";
+// end piece:!engine
 import { IDENTITY } from "#src/identity";
+// piece:engine
 import { WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
+// end piece:engine
 
 export const ADMIN = Symbol("ADMIN");
 
 const instant = z.iso.datetime({ offset: true }).nullable();
 /** What a run or a step holds, as plain JSON: a date as its ISO string, a bigint as its digits. */
+// piece:engine
 const value = z.unknown();
 const runStatus = z.enum(RUN_STATUSES);
+// end piece:engine
 
 const metaResponse = z
   .object({
     api: z.literal("admin"),
     version: z.literal(1),
     revision: z.int(),
+    // piece:engine
     features: z.array(z.enum(ADMIN_FEATURES)),
+    // end piece:engine
+    // piece:!engine
+    features: z.array(z.string()),
+    // end piece:!engine
     limits: z.object({ runs: z.int(), steps: z.int() }),
     now: instant,
     /** Revision 2: which app of the project answers. */
@@ -104,6 +122,7 @@ const appResponse = z
   })
   .meta({ id: "AdminApp" });
 
+// piece:engine
 /**
  * Revision 12: the processes of every app of the project, from wf.instances. A process runs while
  * it was seen within the last 30 s; its description is what `GET /admin/v1/app` said of its code.
@@ -420,6 +439,7 @@ async function statsOf<T>(read: () => Promise<T>) {
 
 const runParams = z.object({ id: z.uuid() });
 const stepParams = z.object({ id: z.uuid(), key: z.string().min(1) });
+// end piece:engine
 
 /**
  * The runs of the project, for the no-code tool or any client of its own: every API of the project
@@ -434,8 +454,13 @@ const stepParams = z.object({ id: z.uuid(), key: z.string().min(1) });
 @Controller("admin/v1")
 export class AdminController {
   constructor(
+    // piece:engine
     @Inject(ADMIN) private readonly admin: Admin,
     @Inject(WORKFLOW_CATALOG) private readonly catalog: WorkflowCatalog,
+    // end piece:engine
+    // piece:!engine
+    @Inject(ADMIN) private readonly admin: LeanAdmin,
+    // end piece:!engine
   ) {}
 
   /** The revision, what it adds, its limits, and the clock of Postgres. */
@@ -443,7 +468,12 @@ export class AdminController {
   @SerializeOptions({ schema: metaResponse })
   @ApiOkResponse({ standardSchema: metaResponse })
   async adminReadMeta() {
+    // piece:engine
     return toResponse(await this.admin.meta());
+    // end piece:engine
+    // piece:!engine
+    return this.admin.meta();
+    // end piece:!engine
   }
 
   /**
@@ -454,8 +484,15 @@ export class AdminController {
   @SerializeOptions({ schema: appResponse })
   @ApiOkResponse({ standardSchema: appResponse })
   adminReadApp() {
+    // piece:engine
     return describeApp(IDENTITY, this.catalog);
+    // end piece:engine
+    // piece:!engine
+    return describeApp(IDENTITY);
+    // end piece:!engine
   }
+
+  // piece:engine
 
   /** Revision 12: the processes of every app of the project, and whether each still runs. */
   @Get("instances")
@@ -554,4 +591,5 @@ export class AdminController {
     }
     return toResponse(step);
   }
+  // end piece:engine
 }

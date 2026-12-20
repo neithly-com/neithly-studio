@@ -8,7 +8,7 @@ import {
   getTestConnectionMockHandler,
 } from "#src/api/generated/api.msw";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
-import { MAIN_API, project } from "#src/test-fixtures";
+import { linkedRepository, MAIN_API, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const KEY = "a-key-of-the-admin-api-for-the-tests-only";
@@ -440,6 +440,39 @@ describe("the first settings of Staging", () => {
 
     await expect.element(screen.getByText("Enregistré.")).toBeVisible();
     expect(sent).toEqual([expect.objectContaining({ branch: "recette", protected: false })]);
+  });
+});
+
+describe("the branch of an environment", () => {
+  it("is chosen among the branches of the repository when it has some", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/repository", () =>
+        HttpResponse.json({
+          ...linkedRepository,
+          workspace: {
+            ...linkedRepository.workspace,
+            branches: [
+              { name: "staging", head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b" },
+              { name: "recette", head: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432" },
+            ],
+          },
+        }),
+      ),
+      getSaveEnvironmentMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return { ...staging, branch: "recette" };
+      }),
+    );
+    const screen = await renderApp(settingsOf(staging));
+    await expect
+      .element(screen.getByRole("combobox", { name: "Branche du dépôt" }))
+      .toHaveValue("staging");
+    await screen.getByRole("combobox", { name: "Branche du dépôt" }).selectOptions("recette");
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("Enregistré.")).toBeVisible();
+    expect(sent).toEqual([expect.objectContaining({ branch: "recette" })]);
   });
 });
 

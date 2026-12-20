@@ -2,7 +2,8 @@
 //
 // Generates the whole monorepo of the test definitions, in a folder next to the platform, and
 // runs it as its user would: install, bootstrap, then the full check with the tests of fixtures/.
-// Before it, the small projects (ADR 0025): the core alone, then the core and the database.
+// Before it, the small projects (ADR 0025): the core alone, then the core and the database, then
+// an API alone.
 // Two APIs: the boutique, and shipping, which serves orders/shipping and shares with it events
 // and a block through packages.
 // Nothing of it touches the platform: the project has its own containers, on ports of its own.
@@ -338,6 +339,7 @@ async function main() {
     refuseOthersContainers(projectName(SMALL_TITLE), SMALL);
     await checkSmall([]);
     await checkSmall(["database"]);
+    await checkSmall([], true);
     await check(keep);
   } finally {
     release();
@@ -354,10 +356,13 @@ export const notesTable = snakeCase.table("notes", {
 `;
 
 /** A project with no application, as its user would run it: its own check passes. */
-async function checkSmall(pieces: Piece[]) {
-  console.log(`\nA project with ${pieces.join(", ") || "no piece"}.`);
+async function checkSmall(pieces: Piece[], api = false) {
+  console.log(
+    `\nA project with ${[...pieces, ...(api ? ["an API alone"] : [])].join(", ") || "no piece"}.`,
+  );
   removeProject(SMALL);
-  for (const { path, content } of await projectFiles(SMALL_TITLE, { pieces })) {
+  const apps = api ? [{ id: "api", port: 3000 }] : undefined;
+  for (const { path, content } of await projectFiles(SMALL_TITLE, { pieces, apps })) {
     const file = join(SMALL, path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
@@ -372,7 +377,8 @@ async function checkSmall(pieces: Piece[]) {
     moveToOwnPorts(SMALL);
   }
   run("pnpm install", SMALL);
-  if (pieces.includes("database")) {
+  // An API alone has the bootstrap too: it writes its .env.
+  if (pieces.includes("database") || api) {
     run("pnpm bootstrap", SMALL);
   }
   run("pnpm format:check", SMALL);

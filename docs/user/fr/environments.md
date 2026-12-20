@@ -88,7 +88,8 @@ Dev est déployé par l'outil, sur son propre serveur : ses applications sont to
 **Événements** liste les événements d'un environnement : ce qui émet chacun, ce qu'il lance et ce qui
 l'attend. Cherchez par nom, ne gardez que les événements qui ne lancent rien, que rien n'émet ou que
 quelque chose attend, et cliquez un nom pour le lire dans un panneau à côté de la liste, chaque
-workflow étant un lien vers sa page.
+workflow étant un lien vers sa page. La page **Flux** ouvre le même panneau quand vous cliquez un
+événement dans une chaîne.
 
 ## Variables qui manquent à l’environnement
 
