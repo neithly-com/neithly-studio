@@ -14,27 +14,11 @@ import { and, eq } from "drizzle-orm";
 
 import { AccountsService, WrongSignIn } from "#src/accounts/accounts.service";
 import { PasskeyChallenges } from "#src/accounts/passkey-challenges";
+import { whereIs } from "#src/accounts/where-is";
 import { DB } from "#src/database";
 
 /** What a passkey is shown with by the browser and the manager that keeps it. */
 const RP_NAME = "No:Code";
-
-/**
- * Where the browser is, which is what a passkey is bound to (its relying party): the tool has no
- * address of its own to configure, it is reached at the one the request came to (its `Host`, which
- * `ALLOWED_HOSTS` already vets, and `X-Forwarded-Proto` that Caddy sets). A request from a page of another origin is refused: a
- * passkey made for a look-alike address is not the tool's.
- */
-function whereIs(request: Pick<IncomingMessage, "headers">) {
-  const { headers } = request;
-  const host = headers.host ?? "";
-  const proto = headers["x-forwarded-proto"] === "https" ? "https" : "http";
-  const origin = `${proto}://${host}`;
-  if (host === "" || headers.origin !== origin) {
-    throw new BadRequestException("Passkeys need the page of the tool: its origin did not match");
-  }
-  return { origin, id: new URL(origin).hostname };
-}
 
 function toRow(row: typeof passkeysTable.$inferSelect): Passkey {
   return {

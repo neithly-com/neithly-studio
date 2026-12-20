@@ -47,6 +47,18 @@ is who, and what each may do.
   Making, listing and removing a passkey is for whoever is signed in, a reader included: it is
   their own. A passkey is bound to the address it was made at: moving the tool to another name
   leaves the passwords as the way in, and each person makes their passkeys again.
+- **GitHub** (#658): the owner makes an OAuth App and gives the tool its `GITHUB_CLIENT_ID` and
+  `GITHUB_CLIENT_SECRET`; without them the button is not offered. A GitHub account is **linked by
+  its owner**, from the preferences (signed in), or when the person accepts an invitation with
+  GitHub; it is never linked by a guess from an address, and never makes an account by itself.
+  Only a linked GitHub account signs in; its number (not its login, which can be renamed) is what
+  is kept. The trip is the authorization-code flow: the state is random, kept in memory for 10
+  minutes, serves once, and is also in an HttpOnly cookie of the browser that started it, so that
+  a link someone else made signs nobody in. The callback is
+  `<address of the tool>/api/session/github/callback`, built from `Host` and
+  `X-Forwarded-Proto` as for passkeys. An account made by an invitation takes the primary
+  _verified_ address of GitHub (none: refused, the invitation is kept), and has no password
+  (`none`, which no password matches): unlinking it needs a passkey first, or it locks out.
 - **Failed sign-ins are counted by address**, in memory: after 5 in 15 minutes the address waits.
   The tool is one process (ADR 0021); a restart gives a guesser 5 more tries, not a way in. An
   unknown address costs the same scrypt as a wrong password, and gets the same answer.

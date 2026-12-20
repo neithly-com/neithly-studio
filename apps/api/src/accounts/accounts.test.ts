@@ -1,9 +1,17 @@
 import type { INestApplication } from "@nestjs/common";
-import { accountsTable, type Db, invitationsTable, passkeysTable, sessionsTable } from "@repo/db";
-import { sql } from "drizzle-orm";
+import {
+  accountsTable,
+  type Db,
+  githubIdentitiesTable,
+  invitationsTable,
+  passkeysTable,
+  sessionsTable,
+} from "@repo/db";
+import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { GithubClient, GithubFailed, type GithubIdentity } from "#src/accounts/github-client";
 import { PasskeyDevice } from "#src/accounts/passkey-device";
 import { hashPassword } from "#src/accounts/passwords";
 import { SESSION_COOKIE } from "#src/accounts/session-cookie";
@@ -18,8 +26,25 @@ let db: Db;
 
 const FIRST = { email: "Ada@Example.com", name: "Ada", password: "correct horse" };
 
+/** GitHub, as the tests of the sign-in with it have it: who the next code is worth. */
+const github = {
+  on: true,
+  codes: new Map<string, GithubIdentity | "fails">(),
+  enabled: () => github.on,
+  authorizeUrl: (redirectUri: string, state: string) =>
+    `https://github.com/login/oauth/authorize?state=${state}&redirect_uri=${encodeURIComponent(redirectUri)}`,
+  async identityOf(code: string) {
+    const who = github.codes.get(code);
+    if (!who || who === "fails") throw new GithubFailed("GitHub did not answer");
+    return who;
+  },
+};
+
 beforeAll(async () => {
-  app = await startApp({ sessions: "real" });
+  app = await startApp({
+    sessions: "real",
+    override: (builder) => builder.overrideProvider(GithubClient).useValue(github),
+  });
   db = app.get<Db>(DB);
 });
 
@@ -582,5 +607,265 @@ describe("the passkeys", () => {
   it("asks a session to make one", async () => {
     await asBrowser(api().post("/account/passkeys/options")).expect(401);
     await asBrowser(api().get("/account/passkeys")).expect(401);
+  });
+});
+
+describe("GitHub", () => {
+  const PASSWORD = "correct horse";
+  const ADA = { id: 4242, login: "ada-l", name: "Ada L.", email: "ada@github.example" };
+
+  async function signedIn(role: string) {
+    await db
+      .insert(accountsTable)
+      .values({
+        email: `${role}@example.com`,
+        name: role,
+        passwordHash: await hashPassword(PASSWORD),
+        role,
+      })
+      .onConflictDoNothing();
+    const response = await api()
+      .post("/session")
+      .send({ email: `${role}@example.com`, password: PASSWORD })
+      .expect(201);
+    return String(response.headers["set-cookie"]![0]).split(";")[0]!;
+  }
+
+  /** The trip to GitHub, started: the state it holds and the cookie that keeps it. */
+  async function start(intent: string, cookie?: string, token?: string) {
+    const query = token ? `intent=${intent}&token=${token}` : `intent=${intent}`;
+    const test = api().get(`/session/github/start?${query}`).set("Host", "localhost");
+    const response = await (cookie ? test.set("Cookie", cookie) : test).expect(302);
+    const location = String(response.headers.location);
+    return {
+      location,
+      state: location.includes("github.com")
+        ? new URL(location).searchParams.get("state")!
+        : undefined,
+      cookie: String(response.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "",
+    };
+  }
+
+  /** The browser back from GitHub with a code, with the cookie it kept (or another). */
+  function back(code: string, state: string | undefined, cookie: string) {
+    return api()
+      .get(`/session/github/callback?code=${code}&state=${state ?? ""}`)
+      .set("Host", "localhost")
+      .set("Cookie", cookie)
+      .expect(302);
+  }
+
+  const sessionOf = (response: request.Response) =>
+    ([response.headers["set-cookie"] ?? []].flat() as string[])
+      .find((one) => one.startsWith(`${SESSION_COOKIE}=`) && !one.startsWith(`${SESSION_COOKIE}=;`))
+      ?.split(";")[0];
+
+  /** Links GitHub as `ada` to the account of `cookie`. */
+  async function link(cookie: string, code = "ada") {
+    github.codes.set(code, ADA);
+    const trip = await start("link", cookie);
+    await back(code, trip.state, `${cookie}; ${trip.cookie}`).expect(
+      "location",
+      "/settings?github=linked",
+    );
+  }
+
+  beforeEach(async () => {
+    await db.delete(accountsTable);
+    github.on = true;
+    github.codes.clear();
+  });
+
+  it("says whether it is offered", async () => {
+    await api().get("/session/github").expect(200, { enabled: true });
+    github.on = false;
+    await api().get("/session/github").expect(200, { enabled: false });
+    const trip = await start("signin");
+    expect(trip.location).toBe("/?github=refused");
+  });
+
+  it("sends to GitHub with a state, and its redirect address under /api", async () => {
+    const trip = await start("signin");
+    const url = new URL(trip.location);
+    expect(url.origin + url.pathname).toBe("https://github.com/login/oauth/authorize");
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      "http://localhost/api/session/github/callback",
+    );
+    expect(trip.cookie).toBe(`nocode_github=${trip.state}`);
+  });
+
+  it("links an account from its owner's session, then signs it in", async () => {
+    const admin = await signedIn("admin");
+    await link(admin);
+    await api().get("/account/github").set("Cookie", admin).expect(200, { login: "ada-l" });
+
+    github.codes.set("again", { ...ADA, login: "ada-renamed" });
+    const trip = await start("signin");
+    const end = await back("again", trip.state, trip.cookie).expect(
+      "location",
+      "/?github=signed-in",
+    );
+    const cookie = sessionOf(end);
+    expect(cookie).toBeDefined();
+    const state = await api().get("/session").set("Cookie", cookie!).expect(200);
+    expect(state.body.account).toMatchObject({ email: "admin@example.com" });
+    const [row] = await db.select().from(githubIdentitiesTable);
+    expect(row).toMatchObject({ githubId: 4242, login: "ada-renamed" });
+  });
+
+  it("does not sign in a GitHub account nobody linked, and makes no account", async () => {
+    github.codes.set("stranger", ADA);
+    const trip = await start("signin");
+    const end = await back("stranger", trip.state, trip.cookie).expect(
+      "location",
+      "/?github=unknown",
+    );
+    expect(sessionOf(end)).toBeUndefined();
+    expect(await db.select().from(accountsTable)).toEqual([]);
+  });
+
+  it("serves a state once, and only to the browser that started the trip", async () => {
+    const admin = await signedIn("admin");
+    await link(admin);
+    github.codes.set("c", ADA);
+    const trip = await start("signin");
+    const other = await start("signin");
+    // Another browser's cookie, or none: a link followed for someone else signs nobody in.
+    const hijacked = await back("c", trip.state, other.cookie).expect(
+      "location",
+      "/?github=refused",
+    );
+    expect(sessionOf(hijacked)).toBeUndefined();
+    // The state is gone, even for the right browser.
+    await back("c", trip.state, trip.cookie).expect("location", "/?github=refused");
+    const fresh = await start("signin");
+    await back("c", fresh.state, fresh.cookie).expect("location", "/?github=signed-in");
+  });
+
+  it("refuses a code GitHub does not honour, and a refusal on its side", async () => {
+    github.codes.set("bad", "fails");
+    const trip = await start("signin");
+    await back("bad", trip.state, trip.cookie).expect("location", "/?github=refused");
+    const denied = await start("signin");
+    await api()
+      .get(`/session/github/callback?error=access_denied&state=${denied.state}`)
+      .set("Host", "localhost")
+      .set("Cookie", denied.cookie)
+      .expect(302)
+      .expect("location", "/?github=refused");
+  });
+
+  it("links to a session only: without one, the trip does not start", async () => {
+    const trip = await start("link");
+    expect(trip.location).toBe("/?github=refused");
+  });
+
+  it("does not link a GitHub account that another account has", async () => {
+    const admin = await signedIn("admin");
+    const developer = await signedIn("developer");
+    await link(admin);
+    github.codes.set("dev", ADA);
+    const trip = await start("link", developer);
+    await back("dev", trip.state, `${developer}; ${trip.cookie}`).expect(
+      "location",
+      "/settings?github=taken",
+    );
+    await api().get("/account/github").set("Cookie", developer).expect(200, { login: null });
+  });
+
+  it("makes the account of an invitation accepted with GitHub: no password, its verified address", async () => {
+    const admin = await signedIn("admin");
+    const created = await api()
+      .post("/invitations")
+      .set("Cookie", admin)
+      .send({ role: "developer" })
+      .expect(201);
+    const token = created.body.token as string;
+    github.codes.set("new", ADA);
+    const trip = await start("invite", undefined, token);
+    const end = await back("new", trip.state, trip.cookie).expect("location", "/?github=signed-in");
+    const cookie = sessionOf(end)!;
+    const state = await api().get("/session").set("Cookie", cookie).expect(200);
+    expect(state.body.account).toMatchObject({
+      email: "ada@github.example",
+      name: "Ada L.",
+      role: "developer",
+    });
+    // No password at all: neither the empty one nor any other opens it.
+    await api()
+      .post("/session")
+      .send({ email: "ada@github.example", password: "none" })
+      .expect(401);
+    // The link is used up.
+    const again = await start("invite", undefined, token);
+    github.codes.set("late", { ...ADA, id: 1, email: "other@github.example" });
+    await back("late", again.state, again.cookie).expect(
+      "location",
+      `/invitations/${token}?github=gone`,
+    );
+  });
+
+  it("keeps the invitation when the GitHub account has no verified address, or one an account has", async () => {
+    const admin = await signedIn("admin");
+    const { body } = await api()
+      .post("/invitations")
+      .set("Cookie", admin)
+      .send({ role: "reader" })
+      .expect(201);
+    github.codes.set("none", { ...ADA, email: null });
+    let trip = await start("invite", undefined, body.token);
+    await back("none", trip.state, trip.cookie).expect(
+      "location",
+      `/invitations/${body.token}?github=no-email`,
+    );
+    github.codes.set("taken", { ...ADA, email: "ADMIN@example.com".toLowerCase() });
+    trip = await start("invite", undefined, body.token);
+    await back("taken", trip.state, trip.cookie).expect(
+      "location",
+      `/invitations/${body.token}?github=email-taken`,
+    );
+    expect(await db.select().from(invitationsTable)).toHaveLength(1);
+  });
+
+  it("unlinks, so that the account no longer signs in with it", async () => {
+    const admin = await signedIn("admin");
+    await link(admin);
+    await api().delete("/account/github").set("Cookie", admin).expect(204);
+    await api().get("/account/github").set("Cookie", admin).expect(200, { login: null });
+    github.codes.set("c", ADA);
+    const trip = await start("signin");
+    await back("c", trip.state, trip.cookie).expect("location", "/?github=unknown");
+  });
+
+  it("refuses to unlink the account GitHub made, which would lock it out, unless it has a passkey", async () => {
+    const admin = await signedIn("admin");
+    const { body } = await api()
+      .post("/invitations")
+      .set("Cookie", admin)
+      .send({ role: "reader" })
+      .expect(201);
+    github.codes.set("new", ADA);
+    const trip = await start("invite", undefined, body.token);
+    const end = await back("new", trip.state, trip.cookie);
+    const cookie = sessionOf(end)!;
+    await api().delete("/account/github").set("Cookie", cookie).expect(409);
+    await api().get("/account/github").set("Cookie", cookie).expect(200, { login: "ada-l" });
+
+    const [account] = await db
+      .select()
+      .from(accountsTable)
+      .where(eq(accountsTable.email, "ada@github.example"));
+    await db.insert(passkeysTable).values({
+      accountId: account!.id,
+      credentialId: "cred",
+      publicKey: "key",
+      name: "Phone",
+    });
+    await api().delete("/account/github").set("Cookie", cookie).expect(204);
+  });
+
+  it("asks a session to read or unlink", async () => {
+    await api().get("/account/github").expect(401);
+    await api().delete("/account/github").expect(401);
   });
 });
