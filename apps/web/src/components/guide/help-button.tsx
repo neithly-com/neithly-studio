@@ -1,4 +1,4 @@
-import { Link, useMatches } from "@tanstack/react-router";
+import { Link, useMatches, useRouter } from "@tanstack/react-router";
 import { CircleHelp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -39,6 +39,12 @@ export const HELP_OF: Readonly<Record<string, { page: GuidePage; section?: strin
  * console. Nothing on a page the guide does not cover.
  */
 export function HelpButton() {
+  // A header drawn outside the router (a test of the foundations) has no page to help with.
+  const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | null;
+  return router ? <HelpLink /> : null;
+}
+
+function HelpLink() {
   const { t } = useTranslation("shell");
   const matches = useMatches();
   const help = HELP_OF[matches.at(-1)?.routeId ?? ""];
