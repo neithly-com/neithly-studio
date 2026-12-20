@@ -76,6 +76,9 @@ COPY apps/web/Caddyfile /etc/caddy/Caddyfile
 # Node runs the supervisor as it is: it has no dependency.
 COPY apps/supervisor/package.json /app/supervisor/
 COPY apps/supervisor/src /app/supervisor/src
+# The updater runs from this image too, in a container of its own (ADR 0046); it has no dependency.
+COPY apps/updater/package.json /app/updater/
+COPY apps/updater/src /app/updater/src
 
 # What the image is, which the API compares with GitHub to tell a newer version (ADR 0040). The
 # published images get them from .github/workflows/image.yml; one built by hand has none, and the

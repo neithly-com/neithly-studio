@@ -1,7 +1,7 @@
 # 0040. Updating the tool itself
 
 Date: 20 December 2026. Status: accepted, built in steps (#663): the published image (#664), the
-check of the API (#665, `GET /tool/version`) and the panel of the console (#666: Settings › Version of the tool, and a link in the sidebar). The update button is not decided.
+check of the API (#665, `GET /tool/version`) and the panel of the console (#666: Settings › Version of the tool, and a link in the sidebar). The update button: ADR 0046.
 
 Not to be confused with ADR 0030, which brings the code the tool writes into a **project**. This
 record is about the **tool**: the image an instance runs.
@@ -55,8 +55,8 @@ reached, the API says the check could not be made: the console shows nothing, as
 
 ## Set aside for now
 
-- **The update button.** The container cannot replace itself. Giving it, or a companion, the Docker
-  socket gives it the host. It waits for the accounts and an Admin role, and for its own decision.
+- **The update button.** The container cannot replace itself, and the Docker socket gives the host:
+  settled by ADR 0046, with an updater container beside the tool.
 - **Choosing the channel in the console**: it is the image's.
 - **Building from the source on the server**: what publishing the image avoids.
 
