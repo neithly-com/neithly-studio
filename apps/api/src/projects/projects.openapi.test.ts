@@ -71,6 +71,7 @@ describe("the document of the routes of the projects", () => {
       deleteEnvironmentRows: written("200"),
       readEnvironmentHealth: ["200", "400", "404", "409"],
       readEnvironmentPlan: ["200", "400", "404", "409"],
+      readEnvironmentVariables: ["200", "400", "404", "409"],
       readApplicationRoutes: relayed,
       readApplicationMetrics: relayed,
       readApplicationLogs: relayed,

@@ -57,6 +57,8 @@ request of its own when nothing is built yet.
 | [0040](0040-updating-the-tool.md)                     | Updating the tool itself: a published image, a version check    | accepted, built in steps              |
 | [0041](0041-api-routes.md)                            | API routes made of actions, protected by a key of the app       | accepted, access built (#557)         |
 | [0042](0042-running-the-tests.md)                     | Running the tests of a project from the editor                  | accepted, API built (#564)            |
+| [0043](0043-missing-environment-variables.md)         | The variables an environment lacks: names only, never a value   | accepted                              |
+| [0044](0044-nocode-check-env.md)                      | `nocode check --env`: what a deployment would break             | accepted                              |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).

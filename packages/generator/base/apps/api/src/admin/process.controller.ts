@@ -126,6 +126,25 @@ const logsResponse = z
   })
   .meta({ id: "AdminLogs" });
 
+/** The most names one question asks about, and the shape of one: a name as a `.env` file writes it. */
+const MAX_VARIABLES = 200;
+const variableName = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+  .max(200);
+
+const variablesQuery = z.object({
+  names: z
+    .string()
+    .transform((value) => value.split(",").filter((name) => name !== ""))
+    .pipe(z.array(variableName).min(1).max(MAX_VARIABLES))
+    .meta({ description: "The variables to look for, with commas: DATABASE_URL,APPS_SECRET" }),
+});
+
+const variablesResponse = z
+  .object({ missing: z.array(variableName) })
+  .meta({ id: "AdminVariables" });
+
 /**
  * Revision 9: what this process says of itself, in memory since it started, nothing kept past a
  * restart. The history of the logs is where the host or OpenTelemetry sends it.
@@ -152,6 +171,20 @@ export class AdminProcessController {
       durationBounds: DURATION_BOUNDS,
       ...this.metrics.read(window),
     };
+  }
+
+  /**
+   * Revision 21: which of the variables asked for this process has no value, not set or empty, in
+   * the order asked. Only the names asked about are looked at, and only the missing ones answered:
+   * never a value, and never what else its environment holds.
+   */
+  @Get("variables")
+  @SerializeOptions({ schema: variablesResponse })
+  @ApiOkResponse({ standardSchema: variablesResponse })
+  adminReadVariables(
+    @Query({ schema: variablesQuery }) { names }: z.output<typeof variablesQuery>,
+  ) {
+    return { missing: names.filter((name) => (process.env[name] ?? "") === "") };
   }
 
   /** The last lines of its log, oldest first, as it wrote them on its standard output. */

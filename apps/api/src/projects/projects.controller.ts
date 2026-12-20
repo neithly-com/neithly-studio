@@ -61,6 +61,7 @@ import {
   environmentErrorSchema,
   environmentHealthSchema,
   environmentPlanSchema,
+  environmentVariablesSchema,
   environmentSchema,
   filtersUseIn,
   insertRowSchema,
@@ -98,6 +99,7 @@ import { z } from "zod";
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/admin-client";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { EnvironmentHealthService } from "#src/projects/environment-health";
+import { EnvironmentVariablesService } from "#src/projects/environment-variables.service";
 import { ExecutorErrorFilter } from "#src/projects/executor-client";
 import { HiddenStatsService } from "#src/projects/hidden-stats.service";
 import { ProjectsService } from "#src/projects/projects.service";
@@ -296,6 +298,8 @@ export class ProjectsController {
     @Inject(HiddenStatsService) private readonly hiddenStats: HiddenStatsService,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
+    @Inject(EnvironmentVariablesService)
+    private readonly variables: EnvironmentVariablesService,
   ) {}
 
   @Get()
@@ -779,6 +783,23 @@ export class ProjectsController {
     @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
   ) {
     return this.health.plan(params);
+  }
+
+  /**
+   * Which variables each API of the environment lacks of what its code expects: their names, never
+   * a value (ADR 0043). Read against the `.env.example` of the branch the environment runs.
+   */
+  @Get(":projectId/environments/:environmentId/variables")
+  @OnAProject("No such environment in this project", "projectId", "environmentId")
+  @readByBrowser
+  @SerializeOptions({ schema: environmentVariablesSchema })
+  @ApiOkResponse({
+    standardSchema: environmentVariablesSchema.meta({ id: "EnvironmentVariables" }),
+  })
+  readEnvironmentVariables(
+    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
+  ) {
+    return this.variables.read(params);
   }
 
   /** The views of the runs of a project, in the order they were saved (ADR 0018). */

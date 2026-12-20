@@ -1,0 +1,175 @@
+import { NotFoundException } from "@nestjs/common";
+import type { Db } from "@repo/db";
+import { AdminReader, type Deployed } from "@repo/environment-reader";
+import { describe, expect, it, vi } from "vitest";
+
+import type { AdminClient } from "#src/projects/admin-client";
+import { EnvironmentVariablesService } from "#src/projects/environment-variables.service";
+import { type ExecutorClient, ExecutorError } from "#src/projects/executor-client";
+import type { ProjectsService } from "#src/projects/projects.service";
+
+const params = { projectId: "p", environmentId: "e" };
+
+/** `.env.example` files by path, and the variables each app of the environment lacks by slug. */
+function setup({
+  environment = { branch: "release", deployedByTool: false } as {
+    branch: string | null;
+    deployedByTool: boolean;
+  } | null,
+  files = {} as Record<string, string>,
+  lacking = {} as Record<string, string[]>,
+  apps = ["api"],
+  features = ["meta", "variables", "explicit"],
+  status = 200,
+} = {}) {
+  const asked: { slug: string; names: string }[] = [];
+  const db = {
+    select: () => ({ from: () => ({ where: async () => (environment ? [environment] : []) }) }),
+  } as unknown as Db;
+  const deployed = apps.map(
+    (slug) =>
+      ({
+        applicationId: `id-${slug}`,
+        slug,
+        type: "api",
+        url: `http://${slug}.test`,
+        target: async () => ({ url: `http://${slug}.test`, key: "key" }),
+      }) as unknown as Deployed,
+  );
+  const projects = { deployed: async () => deployed } as unknown as ProjectsService;
+  const reader = new AdminReader({
+    transport: async (target, url) => {
+      if (status !== 200) {
+        return new Response("no", { status });
+      }
+      if (url.pathname.endsWith("/meta")) {
+        return Response.json({
+          api: "admin",
+          version: 1,
+          revision: 21,
+          features,
+          limits: { runs: 100, steps: 2000 },
+          now: null,
+        });
+      }
+      const slug = new URL(target.url).hostname.replace(".test", "");
+      const names = url.searchParams.get("names") ?? "";
+      asked.push({ slug, names });
+      return Response.json({
+        missing: names.split(",").filter((name) => lacking[slug]?.includes(name)),
+      });
+    },
+  });
+  const file = vi.fn(async (_project: string, branch: string, path: string) => {
+    const content = files[`${branch}:${path}`];
+    if (content === undefined) {
+      throw new ExecutorError(404, "not_found", `No file ${path}`);
+    }
+    return { content };
+  });
+  const service = new EnvironmentVariablesService(
+    db,
+    projects,
+    { reader } as unknown as AdminClient,
+    { file } as unknown as ExecutorClient,
+  );
+  return { service, asked, file };
+}
+
+describe("the variables an environment lacks (ADR 0043)", () => {
+  it("lists, for each API, what its code expects and its environment has no value for", async () => {
+    const { service, asked, file } = setup({
+      files: {
+        "release:apps/api/.env.example":
+          "DATABASE_URL=postgres://x\nADMIN_API_KEY=\nSTRIPE_KEY=sk_test_secret\n",
+        "release:apps/billing/.env.example": "APPS_SECRET=changeme\n",
+      },
+      apps: ["api", "billing"],
+      lacking: { api: ["STRIPE_KEY"], billing: [] },
+    });
+
+    const read = await service.read(params);
+
+    expect(read).toEqual({
+      branch: "release",
+      applications: [
+        { applicationId: "id-api", state: "checked", declared: 2, missing: ["STRIPE_KEY"] },
+        { applicationId: "id-billing", state: "checked", declared: 1, missing: [] },
+      ],
+    });
+    // The code is read on the branch the environment runs, in the folder of each application.
+    expect(file).toHaveBeenCalledWith("p", "release", "apps/api/.env.example");
+    // Only names go out: the optional one is not asked, and no value of the example either.
+    expect(asked).toContainEqual({ slug: "api", names: "DATABASE_URL,STRIPE_KEY" });
+    expect(JSON.stringify(read)).not.toMatch(/sk_test_secret|postgres:\/\/x|changeme/);
+  });
+
+  it("expects nothing of an application whose code has no .env.example, and asks nothing", async () => {
+    const { service, asked } = setup();
+
+    expect((await service.read(params)).applications).toEqual([
+      { applicationId: "id-api", state: "checked", declared: 0, missing: [] },
+    ]);
+    expect(asked).toEqual([]);
+  });
+
+  it("reads the branch `dev` for Dev, which has none until it is given one", async () => {
+    const { service, file } = setup({ environment: { branch: null, deployedByTool: true } });
+
+    expect((await service.read(params)).branch).toBe("dev");
+    expect(file).toHaveBeenCalledWith("p", "dev", "apps/api/.env.example");
+  });
+
+  it("says no branch where an environment runs none, instead of nothing missing", async () => {
+    const { service, file } = setup({ environment: { branch: null, deployedByTool: false } });
+
+    expect(await service.read(params)).toEqual({
+      branch: null,
+      applications: [{ applicationId: "id-api", state: "no_branch", declared: 0, missing: [] }],
+    });
+    expect(file).not.toHaveBeenCalled();
+  });
+
+  it("tells an API of an older revision apart from one with nothing missing", async () => {
+    const { service } = setup({
+      files: { "release:apps/api/.env.example": "DATABASE_URL=x\n" },
+      features: ["meta", "explicit"],
+    });
+
+    expect((await service.read(params)).applications).toEqual([
+      {
+        applicationId: "id-api",
+        state: "outdated",
+        declared: 1,
+        missing: [],
+        message: expect.stringContaining("without variables"),
+      },
+    ]);
+  });
+
+  it("tells an environment that does not answer apart from one with nothing missing", async () => {
+    const { service } = setup({
+      files: { "release:apps/api/.env.example": "DATABASE_URL=x\n" },
+      status: 401,
+    });
+
+    expect((await service.read(params)).applications[0]).toMatchObject({
+      state: "refused",
+      declared: 1,
+      missing: [],
+    });
+  });
+
+  it("fails when the repository itself cannot be read, as nothing says it is complete", async () => {
+    const { service, file } = setup();
+    file.mockRejectedValueOnce(new ExecutorError(503, "dev_unavailable", "The executor is down"));
+
+    await expect(service.read(params)).rejects.toBeInstanceOf(ExecutorError);
+  });
+
+  it("is a 404 for an environment of no such project", async () => {
+    const { service } = setup({ environment: null });
+
+    await expect(service.read(params)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});

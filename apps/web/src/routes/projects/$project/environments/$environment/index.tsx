@@ -13,6 +13,7 @@ import {
   HealthBand,
   RunsByApplication,
 } from "#src/components/overview/environment-blocks";
+import { MissingVariables } from "#src/components/overview/missing-variables";
 import { RecentFailures } from "#src/components/overview/recent-failures";
 import { RunCharts, STATS_REVISION } from "#src/components/overview/run-charts";
 import { Tiles } from "#src/components/overview/tiles";
@@ -212,6 +213,8 @@ function EnvironmentPage() {
               </LoadError>
             )}
             <HealthBand ids={ids} health={data} />
+            {/* Local is read by the browser: the tool never calls it, nor asks it which variables it lacks. */}
+            {up && !local && <MissingVariables ids={ids} project={project} />}
             {up && (
               <section aria-labelledby="runs" className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
