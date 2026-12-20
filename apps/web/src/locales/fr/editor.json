@@ -63,6 +63,10 @@
   "branch": {
     "repositoryDefault": "branche par défaut du dépôt",
     "locked": "protégée : elle s'ouvre en lecture seule",
+    "readOnly": "Lecture seule",
+    "environmentsMore_one": "{{first}} +{{count, number}} autre",
+    "environmentsMore_many": "{{first}} +{{count, number}} autres",
+    "environmentsMore_other": "{{first}} +{{count, number}} autres",
     "unfollowed": "Aucun environnement ne la suit.",
     "ofRepository": "Branches du dépôt",
     "createFrom": "Créer une branche depuis…",

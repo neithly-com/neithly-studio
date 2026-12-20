@@ -148,6 +148,73 @@ describe("the branch menu of the editor", () => {
       .toHaveAttribute("aria-expanded", "true");
   });
 
+  it("marks a protected branch with a read-only badge, and names one environment and how many more", async () => {
+    reset();
+    const [dev, staging, production] = withEnvironments.environments;
+    // Dev is followed by Local and by two more environments.
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...withEnvironments,
+            environments: [
+              dev!,
+              { ...dev!, id: "0198f0b2-0000-7000-8000-0000000000b3", slug: "qa", name: "QA" },
+              { ...dev!, id: "0198f0b2-0000-7000-8000-0000000000b4", slug: "demo", name: "Démo" },
+              staging!,
+              production!,
+            ],
+          },
+        ],
+      }),
+    );
+    const screen = await renderApp(editor);
+    const list = await openMenu(screen, "dev");
+
+    const staged = list.getByRole("option", { name: /^staging,/ });
+    await expect.element(staged).toMatchTextContent(/^staging\s*Lecture seule\s*Staging$/);
+    // The whole list for whoever hears it.
+    await expect
+      .element(
+        list
+          .getByRole("option", {
+            name: "dev, branche de travail, par défaut, Local · QA · Démo",
+          })
+          .first(),
+      )
+      .toMatchTextContent(/^dev\s*Local \+2 autres$/);
+  });
+
+  it("scrolls only the branches of the repository: the branch worked on and « Créer une branche depuis… » stay", async () => {
+    reset();
+    branches = [...START, ...Array.from({ length: 40 }, (_, index) => `topic-${index}`)];
+    const screen = await renderApp(editor);
+    const list = await openMenu(screen, "dev");
+    const scroller = list.element().querySelector<HTMLElement>("[data-branches]")!;
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    expect(list.element().scrollHeight).toBe(list.element().clientHeight);
+
+    const inside = (option: string) => {
+      const box = list
+        .getByRole("option", { name: option })
+        .first()
+        .element()
+        .getBoundingClientRect();
+      const frame = list.element().getBoundingClientRect();
+      return box.top >= frame.top && box.bottom <= frame.bottom;
+    };
+    expect(inside("Créer une branche depuis…")).toBe(true);
+    expect(inside("dev, branche de travail, par défaut, Local")).toBe(true);
+    // The keys reach it from the last branch, scrolled to.
+    await userEvent.keyboard("{ArrowUp}");
+    await expect
+      .element(list.getByRole("option", { name: "Créer une branche depuis…" }))
+      .toHaveAttribute("aria-selected", "true");
+    scroller.scrollTop = scroller.scrollHeight;
+    expect(inside("Créer une branche depuis…")).toBe(true);
+    expect(inside("dev, branche de travail, par défaut, Local")).toBe(true);
+  });
+
   it("opens a branch chosen with a click, or with the keys after a search", async () => {
     reset();
     const screen = await renderApp(editor);
