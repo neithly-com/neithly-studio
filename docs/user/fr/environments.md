@@ -64,6 +64,10 @@ L'outil ne les héberge pas : il les lit. Pour en ajouter un :
 3. Dans l'outil, créez l'environnement, avec l'adresse de chaque application et cette clé. Les
    connexions sont testées avant l'enregistrement.
 
+Rien ne le déploie à votre place : quand sa branche avance, la page de surveillance de l'environnement
+dit que le commit qu'il fait tourner n'est pas encore la tête de la branche, et vous déployez de
+nouveau avec votre hébergeur. Dev est le seul à suivre sa branche tout seul.
+
 Marquez-le comme **protégé**. Sa branche passe en lecture seule dans l'éditeur, et chaque action sur
 ses runs vous demande de taper son nom.
 
