@@ -132,6 +132,9 @@ describe("the text and the targets", () => {
       .element(screen.getByText("Relire maintenant (R)"), { timeout: 3000 })
       .toBeVisible();
     await expect.element(button).toHaveAttribute("aria-keyshortcuts", "R");
+    // Gone before the next test: a tooltip leaving is a transition that test would record.
+    await userEvent.unhover(button);
+    await expect.poll(() => screen.getByText("Relire maintenant (R)").query()).toBeNull();
   });
 });
 
