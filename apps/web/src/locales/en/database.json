@@ -22,7 +22,13 @@
     "oneToOne": "1 to 1",
     "oneToMany": "1 to N",
     "columns_one": "{{count, number}} column",
-    "columns_other": "{{count, number}} columns"
+    "columns_other": "{{count, number}} columns",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Back to 100 %",
+    "required": "required",
+    "optional": "may be null",
+    "hasDefault": "has a default"
   },
   "relation": {
     "search": "Search in {{name}}",

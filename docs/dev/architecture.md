@@ -30,6 +30,7 @@ flowchart LR
 | `packages/schemas`                      | The contract between the console and the API, in Zod                       |
 | `packages/element-index`                | Reads the elements of a project from its code, and writes the visual edits |
 | `packages/cli`                          | The `nocode` command: `check --env` compares the code with an environment  |
+| `packages/mcp`                          | The `nocode-mcp` command: an MCP server that reads projects, for an AI     |
 | `packages/environment-reader`           | Reads the admin API of an environment, from the API or from the browser    |
 | `packages/generator`                    | The starter project (`base/`), and what the tool writes in a project       |
 | `packages/definition`                   | The no-code definition format, and its validation                          |
