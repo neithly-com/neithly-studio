@@ -1,9 +1,11 @@
 import type { Edit } from "@repo/element-index";
+import { Code } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ExpressionField } from "#src/components/organigram/expression-field";
 import { type MakeEdit, useCommit } from "#src/components/organigram/part-settings";
+import { Button } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 
 // The code of a block of code in its drawer (lot 8 of the big test): in the colours of the
@@ -18,6 +20,7 @@ export function CodeBlockField({
   editOf,
   disabled,
   onEdit,
+  onOpen,
 }: {
   /** Its code, as its drawer shows it: `blockCode`. */
   current: string;
@@ -26,6 +29,8 @@ export function CodeBlockField({
   /** A protected branch, a generated file, a merge on its way: nothing is written. */
   disabled: boolean;
   onEdit: MakeEdit;
+  /** Opens the code in the editor, at this block: the way to a longer view than the drawer's. */
+  onOpen?: (() => void) | undefined;
 }) {
   const { t } = useTranslation("parts");
   const id = useId();
@@ -39,9 +44,16 @@ export function CodeBlockField({
   const field = fieldProps(id, !disabled);
   return (
     <Field data-invalid={error ? true : undefined} className="gap-1">
-      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
-        {t("kinds.block")}
-      </FieldLabel>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
+          {t("kinds.block")}
+        </FieldLabel>
+        {onOpen && (
+          <Button variant="outline" size="xs" onClick={onOpen}>
+            <Code aria-hidden /> {t("codeOpen")}
+          </Button>
+        )}
+      </div>
       <ExpressionField
         {...field}
         id={id}

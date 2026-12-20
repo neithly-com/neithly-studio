@@ -684,6 +684,7 @@
     "web": "Web address…",
     "text": "text"
   },
+  "codeOpen": "Open in the editor",
   "codeHint": "Enter starts a line; Ctrl Enter writes it, as leaving the field does; Esc puts the code back.",
   "expression": {
     "none": "Nothing to suggest here.",
