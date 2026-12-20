@@ -1,0 +1,307 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import type { Transport } from "@repo/environment-reader";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { readCode } from "#src/code";
+import { run } from "#src/main";
+
+const KEY = "k".repeat(40);
+const SECRET_VALUE = "sk_live_must_never_be_printed";
+
+const workflowSource = (version: number) => `import { step, Workflow } from "@repo/workflow";
+
+@Workflow({
+  slug: "ship-order",
+  version: ${version},
+  trigger: { type: "event", event: "order.paid" },
+})
+export class ShipOrder${version === 1 ? "V1" : ""}Workflow {
+  async run() {
+    await step("label", async () => "label");
+  }
+}
+`;
+
+let root: string;
+const put = async (path: string, text: string) => {
+  await mkdir(dirname(join(root, path)), { recursive: true });
+  await writeFile(join(root, path), text);
+};
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "nocode-cli-"));
+  await put(
+    "nocode.json",
+    JSON.stringify({
+      environments: {
+        staging: { applications: { api: "http://api.test", billing: "http://billing.test" } },
+      },
+    }),
+  );
+  await put(
+    "apps/api/.env.example",
+    `DATABASE_URL=postgres://u:p@localhost/db\nSTRIPE_KEY=${SECRET_VALUE}\nADMIN_API_KEY=\n`,
+  );
+  await put("apps/billing/.env.example", "APPS_SECRET=changeme\n");
+  await put("apps/api/src/orders/ship-order.workflow.ts", workflowSource(2));
+});
+afterEach(() => rm(root, { recursive: true, force: true }));
+
+/** What a running environment says: its variables lacking by slug, its versions, its blocked runs. */
+function environment({
+  lacking = {} as Record<string, string[]>,
+  versions = [{ version: 2, unfinished: 3 }] as { version: number; unfinished?: number }[],
+  blocked = 0,
+  features = ["meta", "explicit", "workflows", "variables", "versions.unfinished"],
+  down = [] as string[],
+} = {}): Transport {
+  return async (target, url) => {
+    const slug = new URL(target.url).hostname.replace(".test", "");
+    if (down.includes(slug)) {
+      return new Response("no", { status: 401 });
+    }
+    if (url.pathname.endsWith("/meta")) {
+      return Response.json({
+        api: "admin",
+        version: 1,
+        revision: 21,
+        features,
+        limits: { runs: 100, steps: 2000 },
+        now: null,
+      });
+    }
+    if (url.pathname.endsWith("/variables")) {
+      const names = url.searchParams.get("names")?.split(",") ?? [];
+      return Response.json({ missing: names.filter((name) => lacking[slug]?.includes(name)) });
+    }
+    return Response.json({
+      workflows: [
+        {
+          slug: "ship-order",
+          name: "ship-order",
+          enabled: true,
+          currentVersion: 2,
+          versions: versions.map((version) => ({
+            ...version,
+            status: "active",
+            trigger: "event",
+            createdAt: null,
+          })),
+          runs: blocked > 0 ? { blocked } : {},
+        },
+      ],
+    });
+  };
+}
+
+async function check(
+  transport: Transport,
+  args = ["check", "--env", "staging"],
+  env = { NOCODE_KEY_STAGING: KEY },
+) {
+  let out = "";
+  let err = "";
+  const code = await run(
+    [...args, "--root", root],
+    env,
+    { out: (t) => (out += t), err: (t) => (err += t) },
+    { transport },
+  );
+  return { code, out, err };
+}
+
+describe("nocode check --env", () => {
+  it("says nothing is in the way, and exits 0, when every variable is set and every run has its code", async () => {
+    const { code, out, err } = await check(environment());
+
+    expect(code).toBe(0);
+    expect(err).toBe("");
+    expect(out).toContain("api: all 2 variables set");
+    expect(out).toContain("billing: all 1 variable set");
+    expect(out).toContain("versions: every unfinished run has its code");
+  });
+
+  it("names the variables an application has no value for, and exits 1, never printing a value", async () => {
+    const { code, out } = await check(environment({ lacking: { api: ["STRIPE_KEY"] } }));
+
+    expect(code).toBe(1);
+    expect(out).toContain("api: no value for 1 variable: STRIPE_KEY");
+    expect(out).not.toContain(SECRET_VALUE);
+    expect(out).not.toContain("postgres://");
+    // The optional variable (no value in .env.example) is not asked.
+    expect(out).not.toContain("ADMIN_API_KEY");
+  });
+
+  it("says which runs a deployment would leave without code: blocked, version missing", async () => {
+    const { code, out } = await check(
+      environment({
+        versions: [
+          { version: 1, unfinished: 4 },
+          { version: 2, unfinished: 1 },
+        ],
+      }),
+    );
+
+    expect(code).toBe(1);
+    expect(out).toContain(
+      "ship-order v1: 4 unfinished runs, and no code for this version: blocked, version missing",
+    );
+    expect(out).not.toContain("ship-order v2");
+  });
+
+  it("keeps an old version that the code still has beside the new one", async () => {
+    await put("apps/api/src/orders/ship-order.v1.workflow.ts", workflowSource(1));
+
+    const { code } = await check(environment({ versions: [{ version: 1, unfinished: 4 }] }));
+
+    expect(code).toBe(0);
+  });
+
+  it("ignores a version with no unfinished run, and one that revision 14 does not count", async () => {
+    const { code } = await check(
+      environment({ versions: [{ version: 1, unfinished: 0 }, { version: 0 }] }),
+    );
+
+    expect(code).toBe(0);
+  });
+
+  it("tells the runs already blocked without failing: the code to deploy may be what brings them back", async () => {
+    const { code, out } = await check(environment({ blocked: 2 }));
+
+    expect(code).toBe(0);
+    expect(out).toContain("already blocked, version missing: 2 runs");
+  });
+
+  it("exits 2 and never says all is set when an application does not answer", async () => {
+    const { code, out } = await check(environment({ down: ["billing"] }));
+
+    expect(code).toBe(2);
+    expect(out).toContain("billing: variables not read (refused)");
+    expect(out).not.toContain("billing: all");
+    expect(out).toContain("could not be checked");
+  });
+
+  it("reads the versions from the next application when the first does not answer", async () => {
+    const { out } = await check(environment({ down: ["api"] }));
+
+    expect(out).toContain("versions: every unfinished run has its code");
+  });
+
+  it("exits 2 for an application of an older revision", async () => {
+    const { code, out } = await check(environment({ features: ["meta", "explicit", "workflows"] }));
+
+    expect(code).toBe(2);
+    expect(out).toContain("variables not read (outdated)");
+    expect(out).toContain("versions not read (outdated)");
+  });
+
+  it("gives the check as JSON, with names and counts only", async () => {
+    const { code, out } = await check(environment({ lacking: { api: ["STRIPE_KEY"] } }), [
+      "check",
+      "--env",
+      "staging",
+      "--json",
+    ]);
+    const json = JSON.parse(out);
+
+    expect(code).toBe(1);
+    expect(json).toMatchObject({
+      environment: "staging",
+      exitCode: 1,
+      applications: [
+        { slug: "api", variables: { state: "checked", declared: 2, missing: ["STRIPE_KEY"] } },
+        { slug: "billing", variables: { state: "checked", missing: [] } },
+      ],
+      versions: { state: "checked", atRisk: [] },
+    });
+    expect(out).not.toContain(SECRET_VALUE);
+    expect(out).not.toContain(KEY);
+  });
+
+  it("sends the key to the addresses of nocode.json and nowhere else", async () => {
+    const seen: { url: string; key: string }[] = [];
+    const inner = environment();
+
+    await check(async (target, url, sent) => {
+      seen.push({ url: url.origin, key: target.key });
+      return inner(target, url, sent);
+    });
+
+    expect(new Set(seen.map((call) => call.url))).toEqual(
+      new Set(["http://api.test", "http://billing.test"]),
+    );
+    expect(seen.every((call) => call.key === KEY)).toBe(true);
+  });
+});
+
+describe("what the command refuses", () => {
+  it("asks for the environment, and for the check", async () => {
+    expect((await check(environment(), ["check"])).code).toBe(2);
+    expect((await check(environment(), ["deploy", "--env", "staging"])).code).toBe(2);
+    expect((await check(environment(), [])).code).toBe(2);
+  });
+
+  it("refuses an option it does not know, and gives its usage on --help", async () => {
+    const unknown = await check(environment(), ["check", "--env", "staging", "--nope"]);
+    const help = await check(environment(), ["--help"]);
+
+    expect(unknown.code).toBe(2);
+    expect(unknown.err).toContain("Usage: nocode check");
+    expect(help).toMatchObject({ code: 0, err: "" });
+    expect(help.out).toContain("Usage: nocode check");
+  });
+
+  it("says which environments exist when the one asked for does not", async () => {
+    const { code, err } = await check(environment(), ["check", "--env", "production"]);
+
+    expect(code).toBe(2);
+    expect(err).toContain("No environment production in nocode.json: staging");
+  });
+
+  it("names the variable that must hold the key, never printing a key", async () => {
+    const { code, err } = await check(
+      environment(),
+      undefined,
+      {} as { NOCODE_KEY_STAGING: string },
+    );
+
+    expect(code).toBe(2);
+    expect(err).toContain("NOCODE_KEY_STAGING");
+  });
+
+  it("says what nocode.json lacks, or holds that is wrong", async () => {
+    await rm(join(root, "nocode.json"));
+    expect((await check(environment())).err).toContain("No nocode.json");
+
+    await put("nocode.json", "{");
+    expect((await check(environment())).err).toContain("is not JSON");
+
+    await put(
+      "nocode.json",
+      JSON.stringify({ environments: { staging: { applications: { api: "ftp://x" } } } }),
+    );
+    const refused = await check(environment());
+    expect(refused.code).toBe(2);
+    expect(refused.err).toContain("nocode.json: environments.staging.applications.api");
+  });
+});
+
+describe("readCode", () => {
+  it("reads the .env.example of each application and the versions of the workflows of apps/", async () => {
+    await put("apps/api/node_modules/dep/ghost.workflow.ts", workflowSource(9));
+
+    const code = await readCode(root);
+
+    expect([...code.examples.keys()].toSorted()).toEqual(["api", "billing"]);
+    expect([...code.versions]).toEqual(["ship-order@2"]);
+  });
+
+  it("reads a project with no apps/ as one that expects nothing", async () => {
+    await rm(join(root, "apps"), { recursive: true });
+
+    expect(await readCode(root)).toEqual({ examples: new Map(), versions: new Set() });
+  });
+});

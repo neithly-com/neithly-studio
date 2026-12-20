@@ -32,6 +32,8 @@ A project is what users build in the console, with its environments and runs
   browser-safe), `env` (t3-env), `logger` (pino), `db` (Drizzle, one file per table).
 - `packages/definition` the format of a no-code definition, in Zod, and its validation
   (`docs/nocode/design.md`, section 3). Browser-safe.
+- `packages/cli` the `nocode` command (ADR 0043): `nocode check --env` compares the code with a
+  running environment. Bundled by Rspack into one file: `pnpm nocode check --env <name>`.
 - `packages/environment-reader` what reads the admin API of an environment: the reader, the
   health, the routes. The API reads the environments through it with undici; the console reads
   Local through it from the browser (ADR 0020). Browser-safe, the network given by its caller.

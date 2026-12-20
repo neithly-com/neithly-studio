@@ -87,6 +87,49 @@ manque.
 Elle ne dit rien quand l’environnement ne peut pas répondre : une API d’une ancienne version (voir le
 tableau ci-dessous), ou qui ne répond pas.
 
+## Vérifier un environnement avant de déployer
+
+`nocode check --env <environnement>` compare le code que vous allez déployer avec ce qui tourne là.
+Il lit votre arbre de travail et l’API d’administration de l’environnement, et ne change rien.
+
+Dites où tourne l’environnement dans `nocode.json`, à la racine du dépôt : l’adresse de chaque
+application de `apps/`. Il ne contient aucune clé.
+
+```json
+{
+  "environments": {
+    "staging": {
+      "applications": {
+        "api": "https://api.staging.example.com",
+        "billing": "https://billing.staging.example.com"
+      }
+    }
+  }
+}
+```
+
+La clé d’administration de l’environnement (`ADMIN_API_KEY`) va dans la variable
+`NOCODE_KEY_<NOM>`, ici `NOCODE_KEY_STAGING`. Puis, depuis le dépôt de l’outil :
+
+```bash
+NOCODE_KEY_STAGING=… pnpm nocode check --env staging
+```
+
+Il dit, pour chaque application, les variables que son `.env.example` attend et pour lesquelles
+l’environnement n’a pas de valeur (leur nom seulement, comme sur le tableau de bord), et les runs non
+terminés qu’un déploiement laisserait **bloqués · version manquante** : des runs d’une version de
+workflow dont le code n’est plus dans `apps/`. Gardez cette version à côté de la nouvelle, comme le
+fait l’éditeur, ou annulez d’abord ces runs. Les runs déjà bloqués sont listés aussi, et ne font pas
+échouer la vérification.
+
+| Code de sortie | Veut dire                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| 0              | Rien ne gêne un déploiement                                                                                   |
+| 1              | Un déploiement casserait quelque chose : variables manquantes, ou runs privés de leur code                    |
+| 2              | Quelque chose n’a pas pu être vérifié (une application ne répond pas, ou est trop ancienne), ou mauvais appel |
+
+`--json` écrit la même chose en JSON, pour une CI. `--root <dossier>` lit un autre dossier que le dossier courant.
+
 ## Quand un environnement ne répond pas
 
 | L'outil dit       | Regardez                                                                                     |
