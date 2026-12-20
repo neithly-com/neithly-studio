@@ -313,3 +313,28 @@ describe("the projects of the home page", () => {
       .toHaveAttribute("aria-pressed", "false");
   });
 });
+
+describe("the new project", () => {
+  it("is offered right of the search, and as the last card of the list", async () => {
+    const screen = await renderApp("/");
+    const search = screen.getByRole("searchbox", { name: "Chercher un projet" });
+    await expect.element(search).toBeVisible();
+
+    // One button, on the line of the search, at its right: none in the header of the page.
+    const button = screen.getByRole("link", { name: "Nouveau projet" });
+    expect(button.elements()).toHaveLength(1);
+    expect(button.element().closest("header")).toBeNull();
+    const box = button.element().getBoundingClientRect();
+    const field = search.element().getBoundingClientRect();
+    expect(box.left).toBeGreaterThan(field.right);
+    expect(box.top + box.height / 2).toBeCloseTo(field.top + field.height / 2, -1);
+    await expect.element(button).toHaveAttribute("href", "/projects/new");
+
+    // Filed by group: the card closes the last of them, after the projects of no group.
+    const last = screen.getByRole("region", { name: "Groupe sans groupe" }).getByRole("listitem");
+    const place = last.elements().at(-1)!;
+    expect(place.querySelector("a")?.textContent).toBe("Créer un projet");
+    expect(place.querySelector("a")?.getAttribute("href")).toBe("/projects/new");
+    expect(cards()).toEqual(["Boutique", "Atelier", "École"]);
+  });
+});
