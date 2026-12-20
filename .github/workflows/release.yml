@@ -22,6 +22,8 @@ jobs:
     if: github.repository == 'neithly-com/nocode-platform' && github.event.pull_request.merged
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,6 +35,18 @@ jobs:
           node-version: 26
 
       - name: Release
+        id: release
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/release.ts
+
+  # The image of the release, at its tag and at `latest` (ADR 0040).
+  image:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
