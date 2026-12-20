@@ -49,6 +49,8 @@ export const preferencesSchema = z.object({
   shortcuts: z.boolean().catch(true),
   pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]).catch(50),
   sidebar: z.enum(["open", "closed"]).catch("open"),
+  /** The projects of the home page as cards or as a list (PRJ-1): the choice stays. */
+  projectsView: z.enum(["cards", "list"]).catch("cards"),
   /**
    * The view a workflow file opens in, in the editor (ADR 0019): the flowchart by default, as the
    * owner asked after the tests of December 2026; a view chosen once stays.
