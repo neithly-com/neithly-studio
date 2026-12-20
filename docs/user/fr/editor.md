@@ -17,7 +17,7 @@ un enregistrement dure un instant, et rien n'est perdu.
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
-fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. **Tout replier**, en tête de l'explorateur, referme tous les dossiers. La recherche parcourt toute la branche.
+fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
 grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres. La page des réglages dit aussi la vue où s'ouvre chaque type de fichier
 (workflows, événements, tables, fichiers CSV et Markdown), tant que vous n'en choisissez pas une autre
@@ -60,6 +60,8 @@ ou sur la question qui vous demande de confirmer la suppression.
 
 Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus courantes sont un nom
 déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
+
+L'étape qui additionne une colonne en donne aussi la moyenne, la plus petite ou la plus grande valeur : choisissez le **Calcul** dans son tiroir.
 
 ## Vue Code
 
@@ -114,8 +116,9 @@ commitiez.
 
 ## Commiter
 
-**Changements** liste vos brouillons avec leurs différences. Cochez ce qui entre dans le commit. La
-fenêtre vous prévient :
+**Changements** liste vos brouillons avec leurs différences. Cochez ce qui entre dans le commit. Des flèches passent d'un
+changement au suivant, une icône ouvre le fichier dans l'éditeur, et la fenêtre se ferme d'elle-même
+quand vous abandonnez le dernier changement. La fenêtre vous prévient :
 
 - d'un fichier dont d'autres ont besoin et que vous n'avez pas coché ;
 - des erreurs TypeScript dans les fichiers ouverts ;

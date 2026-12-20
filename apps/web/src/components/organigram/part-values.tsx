@@ -1087,6 +1087,9 @@ export function ValueEditor({
   );
 }
 
+/** What a calculation over a column can be: the Drizzle functions the reader knows. */
+const AGGREGATES = ["sum", "avg", "min", "max"] as const;
+
 /**
  * The condition of an If: a form of comparisons when the code is one the form can say, with a
  * switch to the code; the code alone else (#518).
@@ -2908,6 +2911,20 @@ function DatabaseValues({
           <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
         )}
       </div>
+      {database.operation === "sum" && (
+        // The function of Drizzle the total calls, under its name in the code.
+        <ChoiceSelect
+          label={t("calculation")}
+          value={database.aggregate ?? "sum"}
+          options={AGGREGATES}
+          disabled={disabled || readOnly}
+          className="w-48"
+          tone={() => "font-mono"}
+          onChoose={(next) =>
+            onEdit({ kind: "aggregate", ...part, function: next as (typeof AGGREGATES)[number] })
+          }
+        />
+      )}
       {database.operation === "sum" && (
         // The columns of numbers of its table; one written otherwise shows as the code names it.
         <ChoiceSelect

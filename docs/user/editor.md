@@ -16,7 +16,7 @@ nothing is lost.
 
 The explorer shows the project by its elements (workflows, functions, events, tables) or by its
 files. Right-click a folder to create something in it or to delete it, a file to rename, move or
-delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. **Collapse all**, at the head of the explorer, folds every folder. Search looks through the whole branch. The system files, the configuration of the tools
+delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. **Collapse all**, at the head of the explorer, folds every folder, and the **+** next to it creates a workflow, a function, an event or a table. Search looks through the whole branch. The system files, the configuration of the tools
 and the packages that run the engine, are greyed: the **Secondary files** setting hides them or shows them
 as the others. The settings page also says the view each kind of file opens in (workflows, events,
 tables, CSV and Markdown files), until you choose another one in the editor.
@@ -57,6 +57,8 @@ confirm the deletion.
 
 When an edit is refused, the tool says why. The most common reasons are a name already taken, a
 value used further down, and code that only exists in the Code view.
+
+The step that adds up a column also averages it, or gives its smallest or largest value: pick the **Calculation** in its drawer.
 
 ## Code view
 
@@ -105,8 +107,9 @@ than the new length is cut. The commit window says so before you commit.
 
 ## Commit
 
-**Changes** lists your drafts with their differences. Tick what goes into the commit. The window
-warns you about:
+**Changes** lists your drafts with their differences. Tick what goes into the commit. Arrows move from one change to the
+next, an icon opens the file in the editor, and the window closes by itself when you discard the last
+change. The window warns you about:
 
 - a file that others need and that you did not tick;
 - TypeScript errors in the open files;

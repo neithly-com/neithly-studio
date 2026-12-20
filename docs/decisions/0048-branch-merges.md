@@ -1,6 +1,6 @@
 # 0048. Merging branches from the editor
 
-Date: 20 December 2026. Status: accepted on 20 December 2026 (the owner, 19 December). The routes built (#578); the editor and the removal of the merge requests (#577) follow.
+Date: 20 December 2026. Status: accepted on 20 December 2026 (the owner, 19 December). The routes and the editor built (#578); the merge requests are removed (#577).
 Replaces the merge requests of ADR 0029 once they are removed.
 
 ## Context

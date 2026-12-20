@@ -7,7 +7,6 @@ import { DevDeployment } from "#src/components/dev-deployment";
 import { usePlace } from "#src/components/environment-state";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
 import { LocalLink, useLocalKey } from "#src/components/local-link";
-import { PromotionCard } from "#src/components/merge-requests";
 import {
   ApplicationCards,
   HealthBand,
@@ -134,9 +133,6 @@ function EnvironmentPage() {
             )}
           </div>
         )}
-
-        {/* Staging and Production: what brings the branch before into theirs (ADR 0029). */}
-        <PromotionCard project={project} environment={environment} />
 
         {/* Dev: what the executor runs, read apart from its health, which says nothing when
             Dev does not answer, and its deploy says why. */}

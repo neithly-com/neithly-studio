@@ -8,13 +8,12 @@ import { DB } from "#src/database";
 import { bestEffort } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branch-commits.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/executor-client";
-import { MergeRequestsService } from "#src/projects/merge-requests.service";
 import { RepositoryService } from "#src/projects/repository.service";
 
 /**
  * Making a branch of a project, and deleting one (ADR 0029), once merged or given up: what it would
  * take with it, said first, then the deletion, on the remote too. Never the branch an environment
- * runs, nor one an open merge request needs.
+ * runs.
  */
 @Injectable()
 export class BranchesService {
@@ -23,7 +22,6 @@ export class BranchesService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
-    @Inject(MergeRequestsService) private readonly requests: MergeRequestsService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
   ) {}
@@ -48,15 +46,6 @@ export class BranchesService {
     return this.repositories.createBranch(projectId, body);
   }
 
-  /** The numbers of the open requests that start from a branch or lead to it. */
-  private async openRequests(projectId: string, branch: string) {
-    const { requests } = await this.requests.list(projectId);
-    return requests
-      .filter((request) => request.state === "open")
-      .filter((request) => request.source === branch || request.target === branch)
-      .map((request) => request.number);
-  }
-
   /** What deleting a branch would take with it: its own commits, and the drafts kept on it. */
   async deletion(projectId: string, branch: string): Promise<BranchDeletion> {
     await this.repositories.existing(projectId);
@@ -70,7 +59,6 @@ export class BranchesService {
       head: own.head,
       commits: { total: own.total, items: own.items },
       drafts: drafts?.files ?? 0,
-      requests: await this.openRequests(projectId, branch),
     };
   }
 
@@ -93,14 +81,6 @@ export class BranchesService {
         409,
         "branch_of_environment",
         `The branch ${body.name} is the one of ${environment.name}`,
-      );
-    }
-    const requests = await this.openRequests(projectId, body.name);
-    if (requests.length > 0) {
-      throw new ExecutorError(
-        409,
-        "branch_in_request",
-        `The branch ${body.name} is in ${requests.map((number) => `#${number}`).join(", ")}, still open`,
       );
     }
     try {
