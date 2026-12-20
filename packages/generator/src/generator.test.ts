@@ -327,6 +327,25 @@ describe("generate", () => {
     expect(controller).toContain("this.workflows.run(CreateOrderWorkflow, body)");
   });
 
+  it("guards with the key of the API only the routes that are not public (ADR 0041)", () => {
+    const documents = boutique();
+    const createOrder = documents.workflows.find((workflow) => workflow.id === "create-order")!;
+    if (createOrder.trigger.type !== "http") {
+      throw new Error("create-order is a route");
+    }
+    const before = contentOf(generate(documents).files, `${ORDERS}/orders.controller.ts`);
+    createOrder.trigger.access = "key";
+    const controller = contentOf(generate(documents).files, `${ORDERS}/orders.controller.ts`);
+
+    // Left out, a route is public: no guard, no key in its OpenAPI.
+    expect(before).not.toContain("ForKey");
+    expect(controller).toContain(`import { ForKey } from "#src/apps/api-key.guard"`);
+    expect(controller).toContain("@ForKey()");
+    expect(controller).toContain("ApiUnauthorizedResponse");
+    // One route is guarded, the others are not.
+    expect(controller.match(/@ForKey\(\)/g)).toHaveLength(1);
+  });
+
   it("imports the events and the blocks of other modules", () => {
     const { files } = generate(boutique());
     const ship = contentOf(files, `${ORDERS}/shipping/workflows/ship-order.workflow.ts`);

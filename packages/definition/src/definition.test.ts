@@ -121,6 +121,12 @@ describe("a valid definition", () => {
     expect(issues).toEqual([]);
   });
 
+  it("takes the access of an HTTP route, key or public, and nothing else", () => {
+    expect(issuesAfter((d) => (createOrder(d).trigger.access = "key"))).toEqual([]);
+    expect(issuesAfter((d) => (createOrder(d).trigger.access = "public"))).toEqual([]);
+    expect(issuesAfter((d) => (createOrder(d).trigger.access = "private"))).not.toEqual([]);
+  });
+
   it("accepts a path parameter that is an input", () => {
     const issues = issuesAfter((d) => {
       createOrder(d).trigger.path = "/products/:product_id/orders";

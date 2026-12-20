@@ -24,6 +24,12 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
         .string()
         .regex(/^[\x21-\x7E]{32,512}$/, "32 to 512 visible ASCII characters, no space")
         .optional(),
+      // The key of the application's own routes marked `access: key`: sent by their callers in
+      // x-api-key. None: those routes refuse every call. Not the admin key, which only the tool uses.
+      API_KEY: z
+        .string()
+        .regex(/^[\x21-\x7E]{32,512}$/, "32 to 512 visible ASCII characters, no space")
+        .optional(),
       // Whether the admin API writes the rows of the tables (/admin/v1/tables): `on` or `off`.
       // Unset, it does in development only: in production, the key would write the data.
       ADMIN_DATA_WRITES: z.enum(["on", "off"]).optional(),
