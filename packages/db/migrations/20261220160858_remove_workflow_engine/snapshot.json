@@ -1,0 +1,688 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "79758cc1-f813-4332-b6cd-ad04d6765fc4",
+  "prevIds": [
+    "c76c5489-b5d0-405c-8d54-004f13b7981a"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "event_occurrences"
+      ],
+      "writes": [
+        "s|fk|wf.event_occurrences.event_occurrences_event_id_events_id_fkey",
+        "n|fk|wf.event_occurrences.event_occurrences_event_id_events_id_fkey",
+        "e|fk|wf.event_occurrences.event_occurrences_event_id_events_id_fkey",
+        "n|con|wf.event_occurrences.event_occurrences_event_id_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.event_occurrences",
+        "n|sch|wf",
+        "e|col|wf.event_occurrences.event_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "event_occurrences"
+      ],
+      "writes": [
+        "s|fk|wf.event_occurrences.event_occurrences_source_run_id_runs_id_fkey",
+        "n|fk|wf.event_occurrences.event_occurrences_source_run_id_runs_id_fkey",
+        "e|fk|wf.event_occurrences.event_occurrences_source_run_id_runs_id_fkey",
+        "n|con|wf.event_occurrences.event_occurrences_source_run_id_runs_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.event_occurrences",
+        "n|sch|wf",
+        "e|col|wf.event_occurrences.source_run_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|wf.runs.runs_workflow_id_workflows_id_fkey",
+        "n|fk|wf.runs.runs_workflow_id_workflows_id_fkey",
+        "e|fk|wf.runs.runs_workflow_id_workflows_id_fkey",
+        "n|con|wf.runs.runs_workflow_id_workflows_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.runs",
+        "n|sch|wf",
+        "e|col|wf.runs.workflow_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|wf.runs.runs_trigger_occurrence_id_event_occurrences_id_fkey",
+        "n|fk|wf.runs.runs_trigger_occurrence_id_event_occurrences_id_fkey",
+        "e|fk|wf.runs.runs_trigger_occurrence_id_event_occurrences_id_fkey",
+        "n|con|wf.runs.runs_trigger_occurrence_id_event_occurrences_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.runs",
+        "n|sch|wf",
+        "e|col|wf.runs.trigger_occurrence_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|wf.runs.runs_workflow_version_fkey",
+        "n|fk|wf.runs.runs_workflow_version_fkey",
+        "e|fk|wf.runs.runs_workflow_version_fkey",
+        "n|con|wf.runs.runs_workflow_version_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.runs",
+        "n|sch|wf",
+        "e|col|wf.runs.workflow_id",
+        "e|col|wf.runs.version"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "steps"
+      ],
+      "writes": [
+        "s|fk|wf.steps.steps_run_id_runs_id_fkey",
+        "n|fk|wf.steps.steps_run_id_runs_id_fkey",
+        "e|fk|wf.steps.steps_run_id_runs_id_fkey",
+        "n|con|wf.steps.steps_run_id_runs_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.steps",
+        "n|sch|wf",
+        "e|col|wf.steps.run_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "steps"
+      ],
+      "writes": [
+        "s|fk|wf.steps.steps_event_id_events_id_fkey",
+        "n|fk|wf.steps.steps_event_id_events_id_fkey",
+        "e|fk|wf.steps.steps_event_id_events_id_fkey",
+        "n|con|wf.steps.steps_event_id_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.steps",
+        "n|sch|wf",
+        "e|col|wf.steps.event_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "steps"
+      ],
+      "writes": [
+        "s|fk|wf.steps.steps_matched_occurrence_id_event_occurrences_id_fkey",
+        "n|fk|wf.steps.steps_matched_occurrence_id_event_occurrences_id_fkey",
+        "e|fk|wf.steps.steps_matched_occurrence_id_event_occurrences_id_fkey",
+        "n|con|wf.steps.steps_matched_occurrence_id_event_occurrences_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.steps",
+        "n|sch|wf",
+        "e|col|wf.steps.matched_occurrence_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "workflow_versions"
+      ],
+      "writes": [
+        "s|fk|wf.workflow_versions.workflow_versions_workflow_id_workflows_id_fkey",
+        "n|fk|wf.workflow_versions.workflow_versions_workflow_id_workflows_id_fkey",
+        "e|fk|wf.workflow_versions.workflow_versions_workflow_id_workflows_id_fkey",
+        "n|con|wf.workflow_versions.workflow_versions_workflow_id_workflows_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.workflow_versions",
+        "n|sch|wf",
+        "e|col|wf.workflow_versions.workflow_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "wf",
+        "workflow_versions"
+      ],
+      "writes": [
+        "s|fk|wf.workflow_versions.workflow_versions_trigger_event_id_events_id_fkey",
+        "n|fk|wf.workflow_versions.workflow_versions_trigger_event_id_events_id_fkey",
+        "e|fk|wf.workflow_versions.workflow_versions_trigger_event_id_events_id_fkey",
+        "n|con|wf.workflow_versions.workflow_versions_trigger_event_id_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wf.workflow_versions",
+        "n|sch|wf",
+        "e|col|wf.workflow_versions.trigger_event_id"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "wf",
+        "event_occurrences"
+      ],
+      "writes": [
+        "s|tbl|wf.event_occurrences",
+        "n|tbl|wf.event_occurrences",
+        "e|tbl|wf.event_occurrences",
+        "n|rel|wf.event_occurrences",
+        "n|type|wf.event_occurrences"
+      ],
+      "reads": [
+        "n|sch|wf"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "wf",
+        "events"
+      ],
+      "writes": [
+        "s|tbl|wf.events",
+        "n|tbl|wf.events",
+        "e|tbl|wf.events",
+        "n|rel|wf.events",
+        "n|type|wf.events"
+      ],
+      "reads": [
+        "n|sch|wf"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "wf",
+        "runs"
+      ],
+      "writes": [
+        "s|tbl|wf.runs",
+        "n|tbl|wf.runs",
+        "e|tbl|wf.runs",
+        "n|rel|wf.runs",
+        "n|type|wf.runs"
+      ],
+      "reads": [
+        "n|sch|wf"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "wf",
+        "steps"
+      ],
+      "writes": [
+        "s|tbl|wf.steps",
+        "n|tbl|wf.steps",
+        "e|tbl|wf.steps",
+        "n|rel|wf.steps",
+        "n|type|wf.steps"
+      ],
+      "reads": [
+        "n|sch|wf"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "wf",
+        "workflow_versions"
+      ],
+      "writes": [
+        "s|tbl|wf.workflow_versions",
+        "n|tbl|wf.workflow_versions",
+        "e|tbl|wf.workflow_versions",
+        "n|rel|wf.workflow_versions",
+        "n|type|wf.workflow_versions"
+      ],
+      "reads": [
+        "n|sch|wf"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "wf",
+        "workflows"
+      ],
+      "writes": [
+        "s|tbl|wf.workflows",
+        "n|tbl|wf.workflows",
+        "e|tbl|wf.workflows",
+        "n|rel|wf.workflows",
+        "n|type|wf.workflows"
+      ],
+      "reads": [
+        "n|sch|wf"
+      ]
+    },
+    {
+      "statementType": "drop_schema",
+      "statementTarget": [
+        "schema",
+        "wf"
+      ],
+      "writes": [
+        "s|sch|wf",
+        "n|sch|wf",
+        "e|sch|wf"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "schemas\u0000[\"wf\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"wf\",\"event_occurrences\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"wf\",\"events\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"wf\",\"runs\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"wf\",\"steps\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"wf\",\"workflow_versions\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"wf\",\"workflows\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"event_occurrences\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"event_occurrences\",\"event_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"event_occurrences\",\"payload\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"event_occurrences\",\"source_run_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"event_occurrences\",\"source_step_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"event_occurrences\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"event_occurrences\",\"dispatched_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"events\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"events\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"events\",\"source\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"events\",\"payload_schema\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"events\",\"description\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"events\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"workflow_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"input\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"output\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"error\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"trigger_occurrence_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"idempotency_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"lease_owner\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"lease_until\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"wake_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"runs\",\"finished_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"run_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"step_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"kind\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"attempts\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"input\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"output\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"error\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"wake_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"event_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"match\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"matched_occurrence_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"started_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"steps\",\"finished_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflow_versions\",\"workflow_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflow_versions\",\"version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflow_versions\",\"definition\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflow_versions\",\"hash\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflow_versions\",\"trigger_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflow_versions\",\"trigger_event_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflow_versions\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflow_versions\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflows\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflows\",\"slug\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflows\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflows\",\"enabled\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflows\",\"current_version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflows\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"wf\",\"workflows\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"wf\",\"event_occurrences_created_at_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"wf\",\"event_occurrences_event_id_created_at_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"wf\",\"event_occurrences_payload_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"wf\",\"runs_wake_at_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"wf\",\"runs_lease_until_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"wf\",\"runs_workflow_id_created_at_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"wf\",\"steps_run_id_matched_occurrence_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"wf\",\"steps_event_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"wf\",\"workflow_versions_trigger_event_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"event_occurrences\",\"event_occurrences_event_id_events_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"event_occurrences\",\"event_occurrences_source_run_id_runs_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"runs\",\"runs_workflow_id_workflows_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"runs\",\"runs_trigger_occurrence_id_event_occurrences_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"runs\",\"runs_workflow_version_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"steps\",\"steps_run_id_runs_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"steps\",\"steps_event_id_events_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"steps\",\"steps_matched_occurrence_id_event_occurrences_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"workflow_versions\",\"workflow_versions_workflow_id_workflows_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"wf\",\"workflow_versions\",\"workflow_versions_trigger_event_id_events_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"wf\",\"steps\",\"steps_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"wf\",\"workflow_versions\",\"workflow_versions_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"wf\",\"event_occurrences\",\"event_occurrences_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"wf\",\"events\",\"events_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"wf\",\"runs\",\"runs_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"wf\",\"workflows\",\"workflows_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"wf\",\"events\",\"events_name_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"wf\",\"runs\",\"runs_idempotency_key_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"wf\",\"workflows\",\"workflows_slug_key\"]"
+    }
+  ]
+}

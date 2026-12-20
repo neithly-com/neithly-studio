@@ -581,7 +581,10 @@
     "right": "Côté droit",
     "connective": "Reliées par",
     "add": "Ajouter une condition",
-    "remove": "Retirer la condition"
+    "remove": "Retirer la condition",
+    "addGroup": "Ajouter un groupe",
+    "group": "Groupe",
+    "removeGroup": "Retirer le groupe"
   },
   "conditionHint": "Vraie : Alors ; fausse : Sinon.",
   "settings": {

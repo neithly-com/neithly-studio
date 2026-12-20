@@ -4,6 +4,7 @@ import { defineNestRspackConfig } from "@repo/rspack-config";
 
 const migrations = fileURLToPath(new URL("../migrations", import.meta.resolve("@repo/db")));
 const generatorBase = fileURLToPath(new URL("../base", import.meta.resolve("@repo/generator")));
+const extensionSdk = fileURLToPath(new URL("..", import.meta.resolve("@repo/extension-sdk")));
 
 export default defineNestRspackConfig({
   appDir: import.meta.dirname,
@@ -22,5 +23,7 @@ export default defineNestRspackConfig({
       to: "generator-base",
       ignore: ["**/node_modules/**", "**/.turbo/**", "**/dist/**", "**/.env"],
     },
+    // What a project receives with its first extension, see src/extensions/project-extensions.service.ts.
+    { from: extensionSdk, to: "extension-sdk", ignore: ["**/node_modules/**", "**/.turbo/**"] },
   ],
 });

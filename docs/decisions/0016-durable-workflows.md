@@ -1,7 +1,8 @@
 # 0016 — Durable workflows
 
 - Date: 9 November 2026
-- Status: accepted
+- Status: accepted. The engine now lives only in the base of the generator, and so in each generated
+  project; the platform dropped its own copy (ADR 0056).
 
 ## Context
 
