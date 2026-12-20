@@ -2,6 +2,10 @@
 
 Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans remote.
 
+## La page des projets
+
+La page d'accueil liste les projets en **Cartes** ou en **Liste**, une ligne chacun avec ses étiquettes, ce à quoi il sert, ses environnements et la date de son ouverture ici. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux affichages.
+
 ## Applications
 
 Chaque dossier de `apps/` est une application. Une **API** fait tourner NestJS et le moteur de
@@ -29,6 +33,10 @@ L'outil trouve aussi les applications que vous ajoutez vous-même au dépôt. Il
 par défaut et sur la branche de Dev. Quand il ne reconnaît pas un dossier, il dit pourquoi dans les
 réglages du projet.
 
+## Le menu des projets
+
+Le menu des projets de la barre latérale liste les cinq projets ouverts en dernier, ceux d'un groupe sous son nom, et ouvre chacun sur l'environnement que vous y avez utilisé en dernier. **Tous les projets** mène aux autres.
+
 ## Extensions
 
 Une extension apprend à l'outil un nouveau type d'application, comme FastAPI en Python. Elle
@@ -39,6 +47,15 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 - **Extensions**, en bas de la barre latérale, montre chaque extension de l'instance en carte : qui
   est derrière (officielle ou communauté), ce qu'elle apporte, sa version, et combien d'applications
   s'en servent. Avec un projet ouvert, celles qu'utilisent ses applications viennent en premier.
+- **Découvrir** est la marketplace : les extensions listées dans le registre public
+  `neithly-com/nocode-registry`, trouvées par un mot ou selon qui est derrière (officielle,
+  vérifiée par le registre, communauté). Ouvrez-en une pour voir sa page : ce qu'elle demande
+  (tables, routes, variables, adresses), ses versions, ses captures et son README, dans votre langue
+  quand elle l'a. **Installer** prend la version la plus récente que votre outil accepte, sans taper
+  de dépôt ; quand la plus récente demande un outil plus récent, la page le dit. Une extension
+  installée par **Importer depuis GitHub** est marquée **Non listée** : personne ne l'a vérifiée. Une
+  version que le registre retire est signalée sur sa carte, et son panneau demande de la mettre à
+  jour.
 - Un **module** est une extension d'une autre sorte : au lieu d'un type d'application, il ajoute du
   code aux applications d'un type (NestJS), comme des routes, des tables ou une façon de se
   connecter. Sa carte nomme les types auxquels il s'ajoute.
@@ -77,6 +94,10 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   Les outils qu'elle a téléchargés partent avec elle, sauf si une autre extension s'en sert.
 - Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la
   démarre pas : son déploiement le dit. Importez de nouveau l'extension pour la faire tourner.
+- Pour écrire votre propre module, `pnpm nocode extension init <dossier> --id <propriétaire>/<nom>`
+  en démarre un. `pnpm nocode extension build` écrit ses plans depuis son `extension.ts`, et
+  `pnpm nocode extension check` dit ce qui manque avant de le publier : une description, une
+  licence, un README, une icône PNG de 256 × 256, des plans pas à jour, une permission non déclarée.
 
 ## Avec ou sans remote
 

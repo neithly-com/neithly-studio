@@ -111,6 +111,33 @@ export const passkeysSchema = z.object({ passkeys: z.array(passkeySchema) });
 export type Passkey = z.infer<typeof passkeySchema>;
 export const passkeyParams = z.object({ passkeyId: z.uuid() });
 
+/** An API key of the account, as its list shows it: never the key itself (ADR 0051). */
+export const apiKeySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  /** The first characters of the key, to tell it from the others. */
+  prefix: z.string(),
+  readOnly: z.boolean(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+export const apiKeysSchema = z.object({ apiKeys: z.array(apiKeySchema) });
+export type ApiKey = z.infer<typeof apiKeySchema>;
+export const apiKeyParams = z.object({ apiKeyId: z.uuid() });
+
+export const newApiKeySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: () => say("account.name") })
+    .max(100, { error: () => say("account.name") }),
+  /** The key only reads, whatever the role of the account. */
+  readOnly: z.boolean().default(false),
+});
+
+/** A key just made: the only time its text is given. */
+export const createdApiKeySchema = apiKeySchema.extend({ key: z.string() });
+
 /**
  * What the browser needs to ask its authenticator, and the id of the challenge the API keeps for
  * the answer (it lasts a few minutes, and serves once).

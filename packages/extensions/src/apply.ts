@@ -211,6 +211,11 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       imports.push(`import ${name} from "${moduleOf(slug, provider.file)}";`);
       return name;
     });
+    const nodes = locked.nodes.map((node) => {
+      const name = local();
+      imports.push(`import ${name} from "${moduleOf(slug, node.file)}";`);
+      return `${JSON.stringify(nodeName(node.file))}: ${name}`;
+    });
     entries.push(
       [
         "  {",
@@ -219,6 +224,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         `    env: ${JSON.stringify(locked.env.map((variable) => variable.name))},`,
         `    routes: [${routes.join(", ")}],`,
         `    providers: [${providers.join(", ")}],`,
+        ...(nodes.length > 0 ? [`    nodes: { ${nodes.join(", ")} },`] : []),
         `    overrides: ${JSON.stringify(locked.overrides)},`,
         "  },",
       ].join("\n"),
@@ -227,7 +233,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
   return [
     "// Written by the tool from nocode.extensions.json (ADR 0051), again on each install, update",
     "// or removal of an extension: change the extensions from the console, not here.",
-    `import type { InstalledExtension } from "@repo/extension-sdk/nestjs";`,
+    `import { type InstalledExtension, nodeRunner } from "@repo/extension-sdk/nestjs";`,
     ...(hasDatabase ? [`import { DB } from "#src/database";`] : []),
     ...imports,
     "",
@@ -238,8 +244,15 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
     "/** The providers of the app the extensions are lent, by name. */",
     `export const EXTENSION_SERVICES = { ${hasDatabase ? "db: DB" : ""} };`,
     "",
+    "/** Runs a node of an extension in a step of a workflow: `runExtensionNode(extension, node, input)`. */",
+    "export const runExtensionNode = nodeRunner(EXTENSIONS);",
+    "",
   ].join("\n");
 }
+
+/** The name a workflow calls a node by: its file without its folder and suffix (`hash-password`). */
+export const nodeName = (file: string) =>
+  file.slice(file.lastIndexOf("/") + 1).replace(/\.node\.ts$/, "");
 
 /** The tables of the extensions, exported by the schema of `packages/db`. */
 export function dbRegistry(lock: Lock) {

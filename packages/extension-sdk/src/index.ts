@@ -206,6 +206,12 @@ export type NodeDefinition<I extends z.ZodType, O extends z.ZodType> = {
   run: (input: z.output<I>, context: ExtensionContext) => Promise<z.input<O>> | z.input<O>;
 };
 
+/** A node as the application lists it, whatever its input and output: its schema checks the input. */
+export type ExtensionNode = Omit<NodeDefinition<z.ZodType, z.ZodType>, "run"> & {
+  kind: "node";
+  run: (input: never, context: ExtensionContext) => unknown;
+};
+
 export function defineNode<I extends z.ZodType, O extends z.ZodType = z.ZodUnknown>(
   definition: NodeDefinition<I, O>,
 ) {

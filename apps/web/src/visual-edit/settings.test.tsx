@@ -1906,6 +1906,18 @@ ${shape}
       .toContain("ou écrit en code : il se lit dans la vue Code");
   });
 
+  it("changes the kind of start of a workflow that no event starts, rewritten in its trigger (ED-18)", async () => {
+    served.shipOrder = TEXT.replace('trigger: { type: "manual" }', 'trigger: { type: "cron" }');
+    const screen = await open();
+    await screen.getByRole("tab", { name: "Réglages" }).click();
+    const kind = screen.getByRole("combobox", { name: "Type de départ" });
+    await expect.element(kind).toHaveValue("cron");
+    await kind.selectOptions("table");
+    await expect.poll(() => formats.at(-1), SOON).toContain('trigger: { type: "table" }');
+    // The code read again says it.
+    await expect.element(kind).toHaveValue("table");
+  });
+
   it("leaves a setting written in code to the Code view", async () => {
     served.payOrder = PAY.replace('slug: "pay-order",', "slug: SLUG,").replace(
       'name: "Payer une commande",',

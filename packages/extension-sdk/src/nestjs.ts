@@ -5,6 +5,7 @@ import { HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
 import {
   type InstalledExtension,
+  lendToNodes,
   type RawRequest,
   RateLimiter,
   routesToMount,
@@ -13,6 +14,7 @@ import {
 } from "./runtime";
 
 export type { InstalledExtension, RouteOverride } from "./runtime";
+export { NodeError, nodeRunner } from "./runtime";
 
 /**
  * The extensions in a NestJS application (ADR 0051). The tool writes their list in
@@ -79,6 +81,7 @@ class ExtensionRoutes implements OnModuleInit {
   onModuleInit() {
     const adapter = this.host.httpAdapter;
     const services = this.services();
+    lendToNodes(services);
     for (const mounted of routesToMount(this.extensions)) {
       const method = mounted.route.method.toLowerCase() as
         | "get"

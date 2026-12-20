@@ -41,6 +41,8 @@ forms; this guide says how they look and respond.
   (`usePressToDrag`, `lib/press-to-drag.ts`).
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
+  A component owns the state of its notice and shows it with `useToast(key, toast)` (`lib/toasts.ts`);
+  closing the toast, by hand or after 8 s (15 s for a failure), calls its `onClose`.
 - A button says what it does: "Open test mode", not "Test".
 - The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in
   `components/guide/help-button.tsx`). A new page adds its line there.
@@ -48,7 +50,9 @@ forms; this guide says how they look and respond.
 ## Status and colors
 
 - One icon and one color per status, from one map, everywhere: lists, badges, charts. A status
-  still loading shows a spinning icon, never the last one known.
+  still loading shows a spinning icon, never the last one known. A job of the tool (a deployment,
+  the checks, the tests) wears the icon of the run status of its outcome (`JobStatusIcon`), never an
+  icon and a color of its own. A term and its value in a `<dl>` is a `Fact` (`components/ui/fact.tsx`).
 - The environments: Local green, Dev blue, Staging amber, Production pink or purple.
 - Code, logs, events and charts are colored. A block of code is highlighted, never plain gray.
 

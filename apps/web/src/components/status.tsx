@@ -144,6 +144,30 @@ export function RunStatusIcon({
   );
 }
 
+/** What a job of the tool (a deployment, the checks, the tests) is, said as the status of a run. */
+const JOB_AS = {
+  running: "running",
+  passed: "completed",
+  failed: "failed",
+  held: "paused",
+  none: "pending",
+} as const;
+
+/**
+ * The icon of a job of the tool, which is the icon of the run status it stands for: a deployment
+ * that passed shows what a completed run shows, a failed one what a failed run shows, in one
+ * colour and one shape on every page. It turns while the job runs.
+ */
+export function JobStatusIcon({
+  state,
+  className,
+}: {
+  state: keyof typeof JOB_AS;
+  className?: string;
+}) {
+  return <RunStatusIcon status={JOB_AS[state]} live={state === "running"} className={className} />;
+}
+
 /**
  * The status of a run: its icon and its word, in its colour. In the middle of the line it sits on
  * (an inline flex box takes its baseline from the bottom of its icon, which would lift it), and cut

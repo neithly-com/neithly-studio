@@ -11,6 +11,7 @@ import {
   Plus,
   Puzzle,
   Sparkles,
+  TriangleAlert,
   Wrench,
   X,
 } from "lucide-react";
@@ -24,10 +25,11 @@ import {
   removeExtension,
   useReadExtensionSources,
 } from "#src/api/generated/api";
-import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
+import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { ExtensionMark, projectsOf, TierBadge } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
+import { listingOf } from "#src/components/extensions/listing";
 import { errorMessage } from "#src/components/form";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -55,11 +57,14 @@ export function useExtensionsChanged() {
  */
 export function ExtensionPanel({
   extension,
+  marketplace,
   project,
   onClose,
 }: {
   /** Undefined when the address names one that is not installed (anymore). */
   extension: ExtensionItem | undefined;
+  /** The marketplace, once read: what it says of this extension. */
+  marketplace?: Marketplace | undefined;
   /** The project open in the sidebar, whose applications a module can be added to. */
   project: Project | undefined;
   onClose: () => void;
@@ -113,7 +118,13 @@ export function ExtensionPanel({
         </IconButton>
       </div>
       {extension ? (
-        <PanelBody key={extension.id} extension={extension} project={project} onRemoved={onClose} />
+        <PanelBody
+          key={extension.id}
+          extension={extension}
+          listing={listingOf(extension, marketplace)}
+          project={project}
+          onRemoved={onClose}
+        />
       ) : (
         <p className="p-3 text-sm text-muted-foreground">{t("panel.missing")}</p>
       )}
@@ -123,10 +134,12 @@ export function ExtensionPanel({
 
 function PanelBody({
   extension,
+  listing,
   project,
   onRemoved,
 }: {
   extension: ExtensionItem;
+  listing: ReturnType<typeof listingOf>;
   project: Project | undefined;
   onRemoved: () => void;
 }) {
@@ -135,6 +148,17 @@ function PanelBody({
   const [adding, setAdding] = useState(false);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3" data-scroll="">
+      {listing?.revoked && (
+        <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {extension.uses.length > 0
+            ? t("market.revokedUsed", { version: extension.version, count: extension.uses.length })
+            : t("market.revoked", { version: extension.version })}
+        </p>
+      )}
+      {listing?.listed === false && (
+        <p className="text-xs text-muted-foreground">{t("market.unlistedHint")}</p>
+      )}
       {extension.description !== null && <p className="text-sm">{extension.description}</p>}
 
       <Part title={t("panel.brings")} icon={Sparkles}>
