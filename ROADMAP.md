@@ -111,7 +111,7 @@ Each item says what changes for someone who uses the tool. The decisions behind 
   without a workflow, with a choice of access per route (an API key or public).
 - **Workflows that call workflows** directly, with their inputs.
 - **Runs laid on the flowchart** of their workflow.
-- **GitHub and GitLab through their API**: pull requests, webhooks, protected branches, history.
+- **GitHub and GitLab through their API**: webhooks, protected branches, history. Pull requests stay at the host ([ADR 0048](docs/decisions/0048-branch-merges.md)).
 - **User accounts and roles**, needed before the tool can be exposed to the internet.
 - **Environment variables**: the tool lists which ones an environment lacks, by name, and never holds
   a value ([ADR 0043](docs/decisions/0043-missing-environment-variables.md)). Setting them stays at
