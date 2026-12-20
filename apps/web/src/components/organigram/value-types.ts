@@ -82,3 +82,22 @@ export function parameterValueType(type: string | undefined): ValueType | undefi
   }
   return { type: "enum", values: [...values] };
 }
+
+/**
+ * Whether a name of the type TypeScript gives it (`string`, `number`, `boolean`) can be the value
+ * of a field expecting `expected`: false only when both are known and differ. A name of any other
+ * type, or a field with no expected type, is never held back.
+ */
+export function fitsType(hint: string | undefined, expected: ValueType | undefined): boolean {
+  if (!hint || !expected) return true;
+  const known = ["string", "number", "boolean"];
+  if (!known.includes(hint.replace(/\[\]$/, ""))) return true;
+  const wanted =
+    expected.type === "text"
+      ? "string"
+      : expected.type === "number" || expected.type === "boolean"
+        ? expected.type
+        : undefined;
+  if (!wanted) return true;
+  return hint === (expected.array ? `${wanted}[]` : wanted);
+}
