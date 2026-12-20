@@ -49,8 +49,8 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 
 ### The plan is the reference format
 
-- A plan is a JSON file, `plans/<hash>.json`, one per combination of the plan settings, the hash
-  being that of the sorted values. Its operations come from a closed list: `files`, `dependency`,
+- A plan is a JSON file, `plans/<key>.json`, one per combination of the plan settings, the key
+  being the settings sorted by name (`registration=true,session=token`). Its operations come from a closed list: `files`, `dependency`,
   `table`, `route`, `provider`, `node`, `workflow`, `env`, `hook`. An unknown one is refused.
 - **An author writes the plan by hand or builds it with the SDK**; the tool does not know which.
   The tool never runs the code of an extension to install it: it applies the plan.
