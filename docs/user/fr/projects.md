@@ -29,6 +29,13 @@ L'outil trouve aussi les applications que vous ajoutez vous-même au dépôt. Il
 par défaut et sur la branche de Dev. Quand il ne reconnaît pas un dossier, il dit pourquoi dans les
 réglages du projet.
 
+## Tags et groupes
+
+Dans les réglages d'un projet, **Général** tient ce que dit sa carte sur l'accueil : une
+description, des tags et un groupe. Sous le champ des tags, ceux que d'autres projets utilisent déjà
+sont proposés comme des boutons : un appui l'ajoute, un second le retire. Le groupe se choisit dans
+une liste des groupes qui existent, ou **Nouveau groupe…** ouvre un champ pour en nommer un autre.
+
 ## Extensions
 
 Une extension apprend à l'outil un nouveau type d'application, comme FastAPI en Python. Elle
