@@ -38,10 +38,7 @@ import { useStaysOn } from "#src/lib/stays-on";
 
 export const Route = createFileRoute("/projects/new/")({ component: NewProjectPage });
 
-/** The folder of the first application of a new monorepo: the API the starter writes. */
-const FIRST_FOLDER = "api";
-
-type FieldName = "name" | "application" | "defaultBranch" | "url" | "token";
+type FieldName = "name" | "defaultBranch" | "url" | "token";
 type Errors = Partial<Record<FieldName, string>>;
 
 /**
@@ -67,7 +64,6 @@ function NewProjectPage() {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState("");
-  const [application, setApplication] = useState(() => t("new.defaultApplication"));
   const [repository, setRepository] = useState<RepositoryStart>(NEW_START);
   const [remoteOpen, setRemoteOpen] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -90,11 +86,9 @@ function NewProjectPage() {
   const empty = repository.start === "empty";
   const sending = phase === "project" || phase === "repository" || phase === "started";
   const set = (change: Partial<RepositoryStart>) => setRepository({ ...repository, ...change });
-  const projectBody = () => ({
-    name,
-    // A repository that exists brings its applications: they are read in its folders apps/*.
-    ...(empty ? { applications: [{ slug: FIRST_FOLDER, name: application, type: "api" }] } : {}),
-  });
+  // A new monorepo starts from its core alone, and an existing one brings its applications: they
+  // are read in its folders apps/* (ADR 0025).
+  const projectBody = () => ({ name });
 
   /** The errors of the fields still to send; false when there is one. */
   const check = () => {
@@ -102,8 +96,7 @@ function NewProjectPage() {
     if (created === undefined) {
       const parsed = createProjectSchema.safeParse(projectBody());
       for (const issue of parsed.success ? [] : parsed.error.issues) {
-        const field = issue.path[0] === "applications" ? "application" : "name";
-        mine[field] ??= issue.message;
+        mine.name ??= issue.message;
       }
     }
     Object.assign(mine, startErrors(repository));
@@ -352,38 +345,6 @@ function NewProjectPage() {
                       />
                     </FieldDescription>
                   </Field>
-                  {created === undefined && (
-                    <Field data-invalid={errors.application !== undefined}>
-                      <FieldLabel htmlFor={`${id}-application`}>
-                        {t("new.firstApplication")}
-                      </FieldLabel>
-                      <div className="flex items-center gap-2">
-                        <Input
-                          id={`${id}-application`}
-                          value={application}
-                          autoComplete="off"
-                          className="min-w-0 flex-1"
-                          aria-invalid={errors.application !== undefined}
-                          aria-describedby={`${id}-application-folder`}
-                          onChange={(event) => setApplication(event.target.value)}
-                        />
-                        <span
-                          id={`${id}-application-folder`}
-                          className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
-                        >
-                          <Trans
-                            t={t}
-                            i18nKey="new.inFolder"
-                            values={{ folder: `apps/${FIRST_FOLDER}` }}
-                            components={{ hidden: <span className="sr-only" /> }}
-                          />
-                        </span>
-                      </div>
-                      {errors.application !== undefined && (
-                        <FieldError errors={[{ message: errors.application }]} />
-                      )}
-                    </Field>
-                  )}
                   <details
                     open={remoteOpen}
                     onToggle={(event) => setRemoteOpen(event.currentTarget.open)}

@@ -148,7 +148,11 @@ The work is done in this order, each stage leaving today's projects intact:
 
 2. **The executor and the API of the tool.** The jobs skip what the project does not have (the
    migration, the database of Dev, the start without an API). "New project" can create a project
-   without an application.
+   without an application. Done on 20 December for the repository: a project with no application row
+   starts from its core alone (`projectFiles`) and writes no first migration. The first
+   application of such a project brings the files of the API piece: those it lacks, and the shared
+   ones it has not changed (a 409 names one changed by hand: no merge yet). To do: Dev and the first
+   start skip what the project lacks.
 3. **The console.**
    - "New project" without an imposed application.
    - The dialogs "New table", "New workflow", "New event" and "New function" bring the missing

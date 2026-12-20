@@ -66,6 +66,11 @@
       "new": "Nouvelle page",
       "loading": "Lecture des pages…",
       "unread": "Les pages de la branche n'ont pas pu se lire."
+    },
+    "noApplication": {
+      "title": "Pas encore d'application",
+      "body": "Le projet ne contient que son socle : les applications, la base de données et les workflows arrivent avec la première partie qui en a besoin.",
+      "action": "Nouvelle application"
     }
   },
   "branch": {

@@ -43,7 +43,7 @@ import { i18n } from "#src/i18n/i18n";
 import { fileName, folderOf } from "#src/lib/files";
 import { listOf } from "#src/lib/format";
 import { keyLabel, KEYMAP, type Shortcut } from "#src/lib/keymap";
-import { overviewLink, projectEditorLink } from "#src/lib/links";
+import { overviewLink, projectEditorLink, projectSettingsLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
 
@@ -469,6 +469,18 @@ export function EditorHome({
           <PageHeading>{t("common:nav.editor")}</PageHeading>
           <p className="text-sm text-muted-foreground">{t("home.hint")}</p>
         </div>
+
+        {project.applications.length === 0 && (
+          <Card title={t("home.noApplication.title")}>
+            <p className="text-sm text-muted-foreground">{t("home.noApplication.body")}</p>
+            <Link
+              {...projectSettingsLink(project.slug, "applications")}
+              className={cn(textLink, "w-fit text-sm")}
+            >
+              {t("home.noApplication.action")}
+            </Link>
+          </Card>
+        )}
 
         {/* The branch, across the columns: its button goes under what it says in a narrow pane. */}
         <section

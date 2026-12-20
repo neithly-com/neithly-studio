@@ -535,6 +535,11 @@
     "error": "Erreur : {{text}}",
     "warning": "Avertissement : {{text}}"
   },
+  "offset": {
+    "label": "Lignes à passer",
+    "none": "Aucune",
+    "hint": "Pour la page suivante : les premières lignes sont laissées de côté. Écrit après le nombre de lignes au plus."
+  },
   "givesCount": "Elle rend leur nombre : 0 quand aucune ligne ne remplit ses conditions.",
   "givesTotal": "Elle rend le total de la colonne : 0 quand aucune ligne ne remplit ses conditions.",
   "payload": "Données envoyées",

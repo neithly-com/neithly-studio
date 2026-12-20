@@ -529,6 +529,11 @@
     "error": "Error: {{text}}",
     "warning": "Warning: {{text}}"
   },
+  "offset": {
+    "label": "Rows to skip",
+    "none": "None",
+    "hint": "For the next page: the first rows are left out. Written after the number of rows at most."
+  },
   "givesCount": "It returns their number: 0 when no row meets its conditions.",
   "givesTotal": "It returns the total of the column: 0 when no row meets its conditions.",
   "payload": "Data sent",

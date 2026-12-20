@@ -6,10 +6,10 @@ import { page } from "vitest/browser";
 import "../../styles.css";
 import { type NodeProblem, ProblemMark, ProblemsContext } from "./problem-mark";
 
-const code: OutlineNode = { kind: "code", at: { from: 10, to: 40 } };
+const code: OutlineNode = { kind: "code", at: { from: 10, to: 40, line: 1, endLine: 1 } };
 const group: OutlineNode = {
   kind: "try",
-  at: { from: 0, to: 100 },
+  at: { from: 0, to: 100, line: 1, endLine: 1 },
   try: [],
   catch: [],
   finally: [],
