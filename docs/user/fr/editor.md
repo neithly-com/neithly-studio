@@ -48,6 +48,11 @@ dernière choisie est gardée, dans ce navigateur.
 L'organigramme et la pile se lisent dans le code, et s'y écrivent. L'outil ne change que les lignes
 concernées, et garde vos commentaires et votre mise en forme.
 
+Une fonction et un contrôleur ont les mêmes vues, en lecture : chaque étape d'une fonction et
+chaque route d'un contrôleur se dessine comme un workflow, une à la fois, choisie par son nom
+au-dessus du schéma. Une partie ouvre sa ligne dans la vue Code. On ne les écrit pas encore depuis
+le schéma : changez-les dans le code.
+
 Certains codes n'ont pas de forme visuelle. Ils s'affichent comme un nœud **Code**, gardé tel quel,
 que vous changez dans la vue Code. Rien n'est perdu en changeant de vue.
 
