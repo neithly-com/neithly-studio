@@ -24,6 +24,14 @@ operationIds), dependencies, environment variables, features. -->
 
 <!-- Tests added or changed, and the use cases of docs/test-plan.md they cover. -->
 
+## Written down with the code
+
+<!-- What this pull request updates beside the code, or "None" for each. -->
+
+- Decisions (`docs/decisions`):
+- Guides (`docs/user`, `docs/dev`):
+- Test plan (`docs/test-plan.md`):
+
 ## Checks
 
 - [ ] `pnpm check`

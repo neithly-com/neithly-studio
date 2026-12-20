@@ -340,7 +340,9 @@ describe("the first start of a new project", () => {
     await expect
       .element(screen.getByRole("radio", { name: /^Relier un dépôt existant/ }))
       .toHaveAttribute("aria-disabled", "true");
-    expect(posts).toBe(1);
+    // The page says the step as soon as it sends it; the request reaches the service worker of MSW
+    // a moment later.
+    await expect.poll(() => posts).toBe(1);
 
     project.release();
     await expect.poll(() => screen.router.state.location.pathname).toBe(editor);

@@ -45,8 +45,9 @@ A project is what users build in the console, with its environments and runs
   (usage in its README). The platform holds no app of a user: what the generator writes is
   checked in a monorepo apart (`pnpm --filter @repo/generator check-project`, minutes long).
 - `tooling/*` shared tsconfig presets, Vitest and Rspack configs, `turbo gen` generators.
-- `scripts/` the bootstrap, the statuses of the Roadmap project (`project-status.ts`) and the
-  releases (`release.ts`).
+- `scripts/` the bootstrap, the statuses of the Roadmap project (`project-status.ts`), the
+  releases (`release.ts`), and what the CI runs for a change (`ci-changes.ts`, `turbo-cache.ts`,
+  `docs/dev/tests.md`).
 
 The queue: Valkey and BullMQ; `packages/queue` (`defineJob`, connection helpers),
 `apps/api/src/valkey.ts`.
@@ -163,8 +164,11 @@ declared in `definitions.ts`, `engine.runSync` runs one in a request.
 
 ## Commits and pull requests
 
-- Work on a branch per task (see GitHub below). Never push to `main` and never merge: the
+- Work on a branch per issue (see GitHub below). Never push to `main` and never merge: the
   reviewer does.
+- A pull request brings, with its code, what the code changes: the record of a decision it
+  makes or changes (`docs/decisions`, see its README), the guides (`docs/user`, `docs/dev`) and
+  the tests with their row of `docs/test-plan.md`. None of them waits for a later pull request.
 - One commit per logical change, each leaving the repo working. A refactor never shares a
   commit with a fix or a feature.
 - Conventional Commits, scoped by workspace without `@repo/` (`feat(api): …`, `fix(web): …`,
@@ -189,8 +193,9 @@ declared in `definitions.ts`, `engine.runSync` runs one in a request.
 
 - Branch from `dev` and open the pull request to `dev`. `staging` and `main` receive only
   promotions, decided by the owner (`docs/dev/releases.md`).
-- Name a branch `<type>/<issue>-<short-topic>`, the type of its first commit:
-  `feat/212-python-api`, `fix/230-menu-fade`.
+- One branch per issue, named by the type of the issue: `task/212-python-api`,
+  `feature/198-guest-kinds`, `bug/230-menu-fade`. A fix of a few lines with no issue takes
+  `task/<short-topic>`.
 - Work comes as issues: an epic (a goal, several features), a feature (something a user can do,
   several tasks), a task (one pull request). A pull request closes its task (`Closes #n`) and
   names its feature (`Part of #n`). Work with no issue gets one first, unless it is a fix of a

@@ -7932,12 +7932,15 @@ describe("the Dev of a project", () => {
     await vi.waitFor(() =>
       expect(executor.devs.get(id)!.apps.map((app) => app.id)).toEqual(["api", "shipping"]),
     );
-    const now = await read(id);
-    const dev = now.environments.find((item: { id: string }) => item.id === environment.id);
-    expect(dev.deployments.map((item: { url: string }) => item.url)).toEqual([
-      "http://127.0.0.1:4100",
-      "http://127.0.0.1:4101",
-    ]);
+    // The API saves the addresses once the executor has started Dev: a moment after it.
+    await vi.waitFor(async () => {
+      const now = await read(id);
+      const dev = now.environments.find((item: { id: string }) => item.id === environment.id);
+      expect(dev.deployments.map((item: { url: string }) => item.url)).toEqual([
+        "http://127.0.0.1:4100",
+        "http://127.0.0.1:4101",
+      ]);
+    });
   });
 
   it("deploys again when an API's folder goes, and leaves Dev alone when a site comes or goes", async () => {

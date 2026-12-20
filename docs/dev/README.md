@@ -7,7 +7,8 @@ For people who work on the tool itself. The [user guide](../user/README.md) says
 - [Translations](translations.md): the texts, the glossary, how to add a language.
 - [Releases](releases.md): the branches, the image, an update in production.
 - [Interface](interface.md): how the pages and the controls of the console look and respond.
-- [Decisions](../decisions): why things are as they are, one record per decision.
+- [Decisions](../decisions/README.md): why things are as they are, one record per decision, kept
+  up to date by the pull request that makes or changes one.
 - [AGENTS.md](../../AGENTS.md): the rules, short. Read it before your first change.
 
 ## Set up
