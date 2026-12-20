@@ -22,7 +22,7 @@ operationIds), dependencies, environment variables, features. -->
 
 ## Tests
 
-<!-- Tests added or changed, and the use cases of docs/test-plan.md they cover. -->
+<!-- Tests added or changed, and the use cases of docs/test-plan/ they cover. -->
 
 ## Written down with the code
 
@@ -30,7 +30,7 @@ operationIds), dependencies, environment variables, features. -->
 
 - Decisions (`docs/decisions`):
 - Guides (`docs/user`, `docs/dev`):
-- Test plan (`docs/test-plan.md`):
+- Test plan (`docs/test-plan/`):
 
 ## Checks
 

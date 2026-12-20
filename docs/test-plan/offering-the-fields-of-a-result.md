@@ -1,0 +1,9 @@
+## Offering the fields of a result
+
+| Cond. | Expected                                                                                    | Status and test                                                                                                                                            |
+| ----- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N     | Under each name, the fields TypeScript gives it, asked once when the field takes the focus. | covered: `web/expression-completion.test.tsx`, `web/components/organigram/part-values.test.tsx`, `web/components/organigram/expression-completion.test.ts` |
+| B     | A field a reference cannot name is left to the expression.                                  | covered: `web/components/organigram/expression-completion.test.ts`, `web/components/organigram/part-values.test.tsx`                                       |
+| P     | While TypeScript is not ready, the names alone are offered.                                 | covered: `web/components/organigram/part-values.test.tsx`                                                                                                  |
+| C     | Leaving the field cancels the questions.                                                    | covered: `web/components/organigram/part-values.test.tsx`                                                                                                  |
+| S     | Nothing is asked for a read-only value.                                                     | covered: `web/components/organigram/part-values.test.tsx`                                                                                                  |

@@ -36,7 +36,7 @@ A pull request is complete when what it changes is written down in the same pull
   [`docs/decisions`](docs/decisions/README.md): a new one, or the record it changes, revised.
 - **The guides**: [`docs/user`](docs/user/README.md) for what a user sees,
   [`docs/dev`](docs/dev/README.md) for how the tool is built and worked on.
-- **The tests**, and their row in [`docs/test-plan.md`](docs/test-plan.md).
+- **The tests**, and their row in [`docs/test-plan/`](docs/test-plan/README.md).
 
 ## Tests
 
