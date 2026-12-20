@@ -755,5 +755,8 @@
     "loading": "Looking for the folder of this project…",
     "hint": "Link this project to a folder of your computer: the clone you edit here and that Local runs. You choose it once.",
     "choose": "Choose the folder"
+  },
+  "flows": {
+    "pick": "Method shown"
   }
 }

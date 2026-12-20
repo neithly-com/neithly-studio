@@ -1265,6 +1265,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 'catalog:'
         version: 1.32.3(supports-color@7.2.0)(zod@4.6.7)
+      '@repo/element-index':
+        specifier: workspace:*
+        version: link:../element-index
       zod:
         specifier: 'catalog:'
         version: 4.6.7

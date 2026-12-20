@@ -21,7 +21,39 @@ Install [Docker Engine](https://docs.docker.com/engine/install/). Then, two sett
 
 ## 2. Start the tool
 
-The image is published at `ghcr.io/neithly-com/nocode-platform`. `latest` is the last release:
+The image is published at `ghcr.io/neithly-com/nocode-platform`. `latest` is the last release. The
+way we recommend is Docker Compose, with the tool and its updater (the container that makes the
+**Update the tool** button of the console work). Put this in `compose.yaml`, and a secret of 16
+characters or more in `.env` next to it (`UPDATER_SECRET=…`), then run `docker compose up -d`:
+
+```yaml
+services:
+  nocode:
+    image: ghcr.io/neithly-com/nocode-platform:latest
+    container_name: nocode
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes: ["nocode-data:/data"]
+    environment:
+      SITE_ADDRESS: tool.example.com
+      UPDATER_URL: http://updater:3300
+      UPDATER_SECRET: ${UPDATER_SECRET}
+  # Replaces the tool by its newer image when an admin asks for it (see "Update").
+  # It holds the Docker socket, so the tool does not: never publish its port.
+  updater:
+    image: ghcr.io/neithly-com/nocode-platform:latest
+    container_name: nocode-updater
+    restart: unless-stopped
+    entrypoint: ["node", "/app/updater/src/main.ts"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock", "./backups:/backups"]
+    environment:
+      UPDATER_SECRET: ${UPDATER_SECRET}
+volumes:
+  nocode-data:
+    name: nocode-data
+```
+
+Without Compose, or without the updater, the tool alone is one command:
 
 ```bash
 docker run -d --name nocode --restart unless-stopped \
@@ -177,15 +209,19 @@ docker pull ghcr.io/neithly-com/nocode-platform:latest
 docker rm -f nocode
 ```
 
-Then run the same `docker run` as at the start. The volume `nocode-data` keeps everything. Pull the
+With Compose, run `docker compose pull && docker compose up -d` instead. Otherwise run the same
+`docker run` as at the start. The volume `nocode-data` keeps everything. Pull the
 tag you started from: `staging`, `dev` or a release. An image you built yourself is updated with
 `git pull`, then `docker build -t nocode .`, in place of `docker pull`.
 
 ### From the console
 
-Optional. An **updater** container next to the tool replaces it for you, when an admin chooses
-**Update the tool** in **Settings → Version of the tool**. The tool never holds the Docker socket:
-only the updater does, so keep it on a private network and never publish its port.
+With the Compose file of step 2, the updater is already there. Without it, the button does not show,
+and you update by hand as above. An **updater** container next to the tool replaces it for you, when
+an admin chooses **Update the tool** in **Settings → Version of the tool**. The tool never holds
+the Docker socket: only the updater does, so keep it on a private network and never publish its port.
+
+To add one to a tool started with `docker run`:
 
 ```bash
 docker network create nocode-net
@@ -202,12 +238,13 @@ them (`docker rm -f nocode`, then the same `docker run` as at the start, with
 `--network nocode-net`).
 
 An update stops the tool for a few minutes: the updater fetches the image, stops the tool, copies
-its whole volume to `/srv/nocode-backups` (the three latest copies are kept, as large as the
-volume), makes the container again from the same settings, and waits until it is healthy. If the new
+its whole volume to the `backups` folder (the three latest copies are kept, as large as the
+volume), makes the container again from the same settings (a Compose container stays one), and
+waits until it is healthy. If the new
 version does not start well, the previous one is started again and the console says so, with the
 name of the backup. **The database is not restored by itself**: the new version may have changed it,
-and the backup is yours to use. The updater is not updated by this button: pull the image and make
-its container again from time to time.
+and the backup is yours to use. The updater is not updated by this button: run
+`docker compose pull updater && docker compose up -d updater` from time to time.
 
 ## Back up
 

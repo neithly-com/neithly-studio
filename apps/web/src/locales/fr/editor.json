@@ -805,5 +805,8 @@
     "loading": "Recherche du dossier de ce projet…",
     "hint": "Reliez ce projet à un dossier de votre ordinateur : le clone que vous éditez ici et que Local fait tourner. Vous le choisissez une seule fois.",
     "choose": "Choisir le dossier"
+  },
+  "flows": {
+    "pick": "Méthode affichée"
   }
 }
