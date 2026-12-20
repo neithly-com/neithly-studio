@@ -240,6 +240,7 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
     <button
       type="button"
       aria-pressed={chosen}
+      data-node={nodeId(node)}
       onClick={() => selection.onSelect(node)}
       className={cn(
         NODE,
@@ -443,7 +444,8 @@ function ActionBox({
   const chosen = selection.selected === nodeId(step) && selection.action === index;
   const Icon = row.icon;
   return (
-    <li>
+    // A right click on an action is one on its step: the step is what the menu acts on.
+    <li data-node={nodeId(step)}>
       <ActionButton
         code={row.kind === "code" ? actionCode(selection.text, row.at) : undefined}
         chosen={chosen}
@@ -503,6 +505,7 @@ function FailNode({
       <button
         type="button"
         aria-pressed={chosen}
+        data-node={nodeId(node)}
         onClick={() => selection.onSelect(node)}
         className={cn(
           PILL_BUTTON,
@@ -552,6 +555,7 @@ function ReturnNode({
     <button
       type="button"
       aria-pressed={chosen}
+      data-node={nodeId(node)}
       title={node.value ? `${verb} ${node.value}` : undefined}
       onClick={() => selection.onSelect(node)}
       className={cn(
@@ -952,6 +956,7 @@ function Piece({
             <button
               type="button"
               aria-pressed={selection.selected === nodeId(node)}
+              data-node={nodeId(node)}
               onClick={() => selection.onSelect(node)}
               className="-mx-3 flex h-full flex-1 items-center gap-2 rounded-t-[11px] px-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -984,6 +989,7 @@ function Piece({
             <button
               type="button"
               aria-pressed={selection.selected === nodeId(node)}
+              data-node={nodeId(node)}
               onClick={() => selection.onSelect(node)}
               className="-mx-3 flex h-full flex-1 items-center gap-2 rounded-t-[11px] px-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >

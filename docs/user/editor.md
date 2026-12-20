@@ -36,6 +36,11 @@ the lines concerned, and keeps your comments and your formatting.
 Some code has no visual form. It shows as a **Code** node, kept as it is, that you change in the
 Code view. Nothing is lost by switching views.
 
+Click a node to open its drawer, where you change its settings. Right-click a node, or press the
+menu key on it, to **Open** it, **Rename** it, **See in the code** where it is written, or
+**Delete** it. Renaming and deleting open its drawer on its name or on the question that asks you to
+confirm the deletion.
+
 When an edit is refused, the tool says why. The most common reasons are a name already taken, a
 value used further down, and code that only exists in the Code view.
 
