@@ -7,7 +7,6 @@ import {
   colorOf,
   ExtensionMark,
   projectsOf,
-  sourceOf,
   TierBadge,
 } from "#src/components/extensions/extension-look";
 import { textLink } from "#src/components/ui/text-link";
@@ -61,9 +60,9 @@ export function ExtensionCard({
             </Heading>
             <span
               className="truncate font-mono text-xs text-muted-foreground"
-              title={sourceOf(extension, t("card.builtIn"))}
+              title={extension.source.repository}
             >
-              {sourceOf(extension, t("card.builtIn"))}
+              {extension.source.repository}
             </span>
           </div>
           <TierBadge tier={extension.tier} />

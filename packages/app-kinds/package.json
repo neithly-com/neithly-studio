@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./extension": "./src/extension.ts",
-    "./store": "./src/store.ts"
+    "./store": "./src/store.ts",
+    "./fixtures": "./src/fixtures.ts"
   },
   "scripts": {
     "lint": "oxlint",

@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import fastapiExtension from "../extensions/fastapi/extension.json";
-import { extensionSchema, withExtensions } from "./extension";
-import { APP_KINDS } from "./index";
+import { extensionSchema, issuesOf, kindOfExtension } from "./extension";
 
 /** An extension of type app-kind, valid, that the tests change one field of. */
 const django = {
@@ -19,12 +17,8 @@ const django = {
 };
 
 describe("an extension", () => {
-  it("of type app-kind brings a kind named and labelled as it says, after the built-in ones", () => {
-    const { kinds, problems } = withExtensions(APP_KINDS, [{ folder: "django", manifest: django }]);
-
-    expect(problems).toEqual([]);
-    expect(kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "django"]);
-    expect(kinds.at(-1)).toEqual({
+  it("of type app-kind brings a kind named and labelled as it says", () => {
+    expect(kindOfExtension(extensionSchema.parse(django))).toEqual({
       id: "django",
       label: "Django",
       family: "api",
@@ -34,32 +28,22 @@ describe("an extension", () => {
     });
   });
 
-  it("that the tool ships with, FastAPI, is valid", () => {
-    expect(extensionSchema.safeParse(fastapiExtension).success).toBe(true);
-  });
-
-  it("is left out with why when it does not parse, or takes the id of a kind known", () => {
-    const { kinds, problems } = withExtensions(APP_KINDS, [
-      { folder: "broken", manifest: { ...django, type: "theme" } },
-      { folder: "nest", manifest: { ...django, id: "nestjs" } },
-      {
-        folder: "no-admin",
-        manifest: { ...django, appKind: { ...django.appKind, capabilities: [] } },
-      },
-      { folder: "no-run", manifest: { ...django, appKind: { ...django.appKind, run: undefined } } },
-      { folder: "bad-id", manifest: { ...django, id: "Django App" } },
-    ]);
-
-    expect(kinds).toEqual(APP_KINDS);
-    expect(problems.map((problem) => problem.folder)).toEqual([
-      "broken",
-      "nest",
-      "no-admin",
-      "no-run",
-      "bad-id",
-    ]);
-    expect(problems[1]!.problem).toBe("A kind nestjs is known already");
-    expect(problems[2]!.problem).toContain("serves the admin API");
+  it("is refused, with where and why, when its type is unknown, its id malformed, or an API neither serves the admin API nor runs", () => {
+    for (const manifest of [
+      { ...django, type: "theme" },
+      { ...django, id: "Django App" },
+      { ...django, appKind: { ...django.appKind, capabilities: [] } },
+      { ...django, appKind: { ...django.appKind, run: undefined } },
+    ]) {
+      expect(extensionSchema.safeParse(manifest).success).toBe(false);
+    }
+    const noAdmin = extensionSchema.safeParse({
+      ...django,
+      appKind: { ...django.appKind, capabilities: [] },
+    });
+    expect(issuesOf(noAdmin.error!)).toBe(
+      "appKind: An API serves the admin API: its capabilities list admin",
+    );
   });
 
   it("of a site needs neither the admin API nor a way to run", () => {
@@ -69,7 +53,7 @@ describe("an extension", () => {
       name: "Astro",
       appKind: { family: "web", language: "typescript", capabilities: [] },
     };
-    expect(withExtensions(APP_KINDS, [{ folder: "astro", manifest: astro }]).problems).toEqual([]);
+    expect(extensionSchema.safeParse(astro).success).toBe(true);
   });
 });
 
@@ -92,8 +76,7 @@ describe("the toolchain of an extension", () => {
   });
 
   it("comes with the kind it brings", () => {
-    const { kinds } = withExtensions(APP_KINDS, [{ folder: "django", manifest: withTool(uv) }]);
-    expect(kinds.at(-1)?.toolchain).toEqual([uv]);
+    expect(kindOfExtension(extensionSchema.parse(withTool(uv))).toolchain).toEqual([uv]);
   });
 
   // What the executor downloads and runs: checked, over https, unpacked where it says.

@@ -19,7 +19,7 @@
   },
   "import": "Importer une extension",
   "noMatch": "Aucune extension ne correspond à ces filtres. <button>Effacer les filtres</button>",
-  "none": "Aucune extension n'est encore installée.",
+  "none": "Aucune extension n'est encore installée. Les extensions officielles, comme FastAPI, sont dans le dépôt neithly-com/nocode-platform-extensions : importez-les avec « Importer une extension ».",
   "loading": "Chargement des extensions…",
   "failed": "Les extensions n'ont pas pu être chargées.",
   "stale": "Les extensions n'ont pas pu être actualisées : cette liste n'est peut-être plus à jour.",
@@ -44,7 +44,6 @@
     "web": "Application web"
   },
   "card": {
-    "builtIn": "Intégrée",
     "applications_one": "{{count}} application",
     "applications_many": "{{count}} applications",
     "applications_other": "{{count}} applications",
@@ -63,7 +62,6 @@
     "toolsHint": "Téléchargés sur le serveur la première fois qu'une application en a besoin.",
     "noTools": "Aucun outil à télécharger.",
     "source": "Source",
-    "shipped": "Fournie avec l'outil.",
     "repository": "Dépôt",
     "folder": "Dossier",
     "ref": "Version",
@@ -84,7 +82,6 @@
     "uninstallUsed_one": "Utilisée par {{count}} application : retirez-la de son projet avant de désinstaller.",
     "uninstallUsed_many": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
     "uninstallUsed_other": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
-    "uninstallShipped": "Elle est fournie avec l'outil : elle ne peut pas être désinstallée.",
     "missing": "Cette extension n'est plus installée."
   },
   "uninstall": {
@@ -116,7 +113,7 @@
     "invalidName": "Cet extension.json ne peut pas être lu",
     "problems": {
       "invalid_extension": "Son extension.json ne suit pas le format.",
-      "shipped": "L'outil a déjà ce type d'application.",
+      "built_in": "L'outil a déjà ce type d'application.",
       "id_taken": "Une extension de cet identifiant vient d'un autre dépôt."
     },
     "refusals": {

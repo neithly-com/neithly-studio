@@ -1,26 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { type Extension, extensionSchema, kindOfExtension } from "./extension";
-import { APP_KINDS, type AppKind } from "./index";
+import { z } from "zod";
 
-/**
- * Where an extension came from: shipped with the tool, or imported from a folder of a public
- * GitHub repository, at a commit.
- */
-export type ExtensionSource =
-  | { kind: "shipped" }
-  | {
-      kind: "github";
-      /** `owner/name`. */
-      repository: string;
-      /** Its folder in the repository, `""` for the root. */
-      folder: string;
-      /** The tag or branch asked for, and the commit it was at. */
-      ref: string;
-      commit: string;
-      installedAt: string;
-    };
+import { type Extension, extensionSchema, issuesOf, kindOfExtension } from "./extension";
+import { APP_KINDS, type AppKind } from "./index";
 
 /** Beside the `extension.json` of an imported extension: where it came from. */
 export const SOURCE_FILE = ".source.json";
@@ -43,22 +27,36 @@ export type Installed = {
 
 const modified = (dir: string) => (existsSync(dir) ? statSync(dir).mtimeMs : 0);
 
+/** Where an extension came from, kept beside it: a folder of a public GitHub repository, at a commit. */
+const sourceSchema = z.object({
+  /** `owner/name`. */
+  repository: z.string().min(1),
+  /** Its folder in the repository, `""` for the root. */
+  folder: z.string(),
+  /** The tag or branch asked for, and the commit it was at. */
+  ref: z.string().min(1),
+  commit: z.string().min(1),
+  installedAt: z.string().min(1),
+});
+export type ExtensionSource = z.infer<typeof sourceSchema>;
+
 /**
- * The extensions of an instance (ADR 0032): those the tool ships with, then those imported into
- * `installed`, one folder each. Read again when a folder is added or removed there, as an import
- * does: the servers know an extension without a restart. One that does not parse, or takes an id
- * known already, is left out and told to `warn`.
+ * The extensions of an instance (ADR 0036): those imported into `dir`, one folder each, beside the
+ * file that says where it came from. The tool itself ships none: an extension, the official ones
+ * included, is imported from GitHub. Read again when a folder is added or removed there, as an
+ * import does: the servers know an extension without a restart. One that does not parse, or takes
+ * an id known already, is left out and told to `warn`.
  */
 export class ExtensionStore {
-  private cache: { key: string; installed: Installed } | undefined;
+  private cache: { key: number; installed: Installed } | undefined;
 
   constructor(
-    readonly dirs: { shipped: string; installed: string },
+    readonly dir: string,
     private readonly warn: (message: string) => void = () => {},
   ) {}
 
   read(): Installed {
-    const key = `${modified(this.dirs.shipped)}:${modified(this.dirs.installed)}`;
+    const key = modified(this.dir);
     if (this.cache?.key === key) return this.cache.installed;
     const installed = this.load();
     this.cache = { key, installed };
@@ -78,50 +76,49 @@ export class ExtensionStore {
   private load(): Installed {
     const kinds: AppKind[] = [...APP_KINDS];
     const extensions: InstalledExtension[] = [];
-    for (const [dir, shipped] of [
-      [this.dirs.shipped, true],
-      [this.dirs.installed, false],
-    ] as const) {
-      const names = existsSync(dir)
-        ? readdirSync(dir, { withFileTypes: true })
-            .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-            .map((entry) => entry.name)
-            .sort()
-        : [];
-      for (const name of names) {
-        const folder = join(dir, name);
-        if (!existsSync(join(folder, "extension.json"))) continue;
-        const problem = (why: string) =>
-          this.warn(`The extension in ${folder} is left out: ${why}`);
-        let manifest: unknown;
-        let source: ExtensionSource = { kind: "shipped" };
-        try {
-          manifest = JSON.parse(readFileSync(join(folder, "extension.json"), "utf8"));
-          if (!shipped) source = JSON.parse(readFileSync(join(folder, SOURCE_FILE), "utf8"));
-        } catch (error) {
-          problem((error as Error).message);
-          continue;
-        }
-        const parsed = extensionSchema.safeParse(manifest);
-        if (!parsed.success) {
-          problem(parsed.error.issues.map((issue) => issue.message).join("; "));
-          continue;
-        }
-        if (kinds.some((kind) => kind.id === parsed.data.id)) {
-          problem(`a kind ${parsed.data.id} is known already`);
-          continue;
-        }
-        const kind = kindOfExtension(parsed.data);
-        kinds.push(kind);
-        const model = join(folder, "model");
-        extensions.push({
-          extension: parsed.data,
-          kind,
-          source,
-          folder,
-          model: existsSync(model) ? model : undefined,
-        });
+    const names = existsSync(this.dir)
+      ? readdirSync(this.dir, { withFileTypes: true })
+          .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+          .map((entry) => entry.name)
+          .sort()
+      : [];
+    for (const name of names) {
+      const folder = join(this.dir, name);
+      if (!existsSync(join(folder, "extension.json"))) continue;
+      const problem = (why: string) => this.warn(`The extension in ${folder} is left out: ${why}`);
+      let manifest: unknown;
+      let source: unknown;
+      try {
+        manifest = JSON.parse(readFileSync(join(folder, "extension.json"), "utf8"));
+        source = JSON.parse(readFileSync(join(folder, SOURCE_FILE), "utf8"));
+      } catch (error) {
+        problem((error as Error).message);
+        continue;
       }
+      const parsed = extensionSchema.safeParse(manifest);
+      if (!parsed.success) {
+        problem(issuesOf(parsed.error));
+        continue;
+      }
+      const from = sourceSchema.safeParse(source);
+      if (!from.success) {
+        problem(`${SOURCE_FILE}: ${issuesOf(from.error)}`);
+        continue;
+      }
+      if (kinds.some((kind) => kind.id === parsed.data.id)) {
+        problem(`a kind ${parsed.data.id} is known already`);
+        continue;
+      }
+      const kind = kindOfExtension(parsed.data);
+      kinds.push(kind);
+      const model = join(folder, "model");
+      extensions.push({
+        extension: parsed.data,
+        kind,
+        source: from.data,
+        folder,
+        model: existsSync(model) ? model : undefined,
+      });
     }
     return { kinds, extensions };
   }

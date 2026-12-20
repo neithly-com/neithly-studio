@@ -3,8 +3,8 @@ import { z } from "zod";
 import { applicationTypeSchema } from "./projects";
 import { say } from "./say";
 
-// The extensions of an instance (ADR 0032), as the API and the console share them: those it
-// ships with, those imported from a folder of a public GitHub repository.
+// The extensions of an instance (ADR 0036), as the API and the console share them: each imported
+// from a folder of a public GitHub repository. The tool ships none.
 
 /**
  * A public GitHub repository, as `owner/name`: also taken as its address, with or without
@@ -41,26 +41,22 @@ const gitRef = z
   .max(200)
   .regex(/^[A-Za-z0-9._/-]+$/, { error: () => say("extension.ref") });
 
-export const extensionSourceSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("shipped") }),
-  z.object({
-    kind: z.literal("github"),
-    repository: z.string(),
-    folder: z.string(),
-    ref: z.string(),
-    commit: z.string(),
-    installedAt: z.iso.datetime({ offset: true }),
-  }),
-]);
+/** Where an installed extension came from: a folder of a GitHub repository, at a commit. */
+export const extensionSourceSchema = z.object({
+  repository: z.string(),
+  folder: z.string(),
+  ref: z.string(),
+  commit: z.string(),
+  installedAt: z.iso.datetime({ offset: true }),
+});
 
 /**
- * Who stands behind an extension: the tool's own (shipped, or from the official repositories),
- * or anyone's. A marketplace will add certified ones.
+ * Who stands behind an extension: the tool's own (from the official repositories), or anyone's. A marketplace will add certified ones.
  */
 export const EXTENSION_TIERS = ["official", "community"] as const;
 
 /** Why an extension of a repository cannot be installed, as the console says it. */
-export const EXTENSION_REFUSALS = ["invalid_extension", "shipped", "id_taken"] as const;
+export const EXTENSION_REFUSALS = ["invalid_extension", "built_in", "id_taken"] as const;
 
 /** An application of a project whose kind an extension brings. */
 export const extensionUseSchema = z.object({

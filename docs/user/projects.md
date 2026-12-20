@@ -9,7 +9,7 @@ FastAPI; a **website** is built with Vite. A project holds 12 at most.
 
 Add an API from the project page: it goes into your changes, as drafts, and exists once committed.
 Choose its model: **NestJS**, with workflows, events and tables, or one an extension brings, such
-as **FastAPI**, in Python, with its health, its admin API and its logs, which reads the tables of
+as **FastAPI**, in Python (import it first, see [Extensions](#extensions)), with its health, its admin API and its logs, which reads the tables of
 the project through SQLAlchemy. Workflows and events stay in the NestJS APIs.
 The page of each application names its framework, as its code says it; a FastAPI one has no tab
 Workflows.
@@ -30,7 +30,9 @@ project settings.
 ## Extensions
 
 An extension teaches the tool a new kind of application, such as FastAPI in Python. It is
-installed once for the whole instance, and every project can use it.
+installed once for the whole instance, and every project can use it. The tool comes with none:
+NestJS and Vite are its own, and every other kind, the official ones included, is imported from
+GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 
 - **Extensions**, at the bottom of the sidebar, shows every extension of the instance as a card:
   who stands behind it (official or community), what it brings, its version, and how many
@@ -42,6 +44,8 @@ installed once for the whole instance, and every project can use it.
   from, the applications that use it. When its repository has a newer version, **Update** installs
   it: the applications already made keep their code.
 - **Uninstall** is refused while an application uses it: remove the application first.
+- An application whose extension is not installed is named by its family alone, and Dev does not
+  start it: its deploy says so. Import the extension again to run it.
 
 ## With or without a remote
 
