@@ -28,7 +28,9 @@ extension (ADR 0036):
   `packages/<slug>` (named `@repo/<slug>`, which the apps bundle), the runtime
   `packages/extension-sdk`, its tables in `packages/db/src/extensions.ts`, its variables, the
   catalog, the lock file `nocode.extensions.json` and the list `src/extensions.ts` of each app,
-  which `app.module.ts` imports once. The API commits it on a branch `ext/<slug>`.
+  which `app.module.ts` imports once. The API commits it on a branch `ext/<slug>`. Installed
+  again, a file the person changed is kept or listed in `merges`, which the API merges from the
+  version installed before (`baseFile`).
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
 
 The official extensions live in `neithly-com/nocode-platform-extensions`, not here.

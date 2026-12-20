@@ -184,6 +184,55 @@ describe("installing a module", () => {
     expect(after["apps/api/src/extensions.ts"]).toContain(`"POST /auth/login":{"path":"/login"}`);
   });
 
+  it("updates the files the person left alone, keeps their changes where the new version has none, and merges the rest", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    once["packages/basic-auth/src/login.route.ts"] = "export default 1; // mine\n";
+    once["packages/basic-auth/src/password.ts"] = "export const hash = 1; // mine\n";
+    const next: Record<string, string> = {
+      ...EXTENSION_FILES,
+      "src/users.table.ts": "export const users = 2;\n",
+      "src/password.ts": "export const hash = 2;\n",
+    };
+    const result = install(once, {
+      extension: { ...basicAuth, version: "1.1.0" },
+      extensionFile: (path) => next[path],
+      baseFile: (path) => EXTENSION_FILES[path],
+    });
+    const after = applied(once, result.changes);
+
+    expect(after["packages/basic-auth/src/users.table.ts"]).toBe("export const users = 2;\n");
+    expect(after["packages/basic-auth/src/login.route.ts"]).toBe("export default 1; // mine\n");
+    expect(result.merges).toEqual([
+      {
+        path: "packages/basic-auth/src/password.ts",
+        ancestor: "export const hash = 1;\n",
+        ours: "export const hash = 1; // mine\n",
+        theirs: "export const hash = 2;\n",
+      },
+    ]);
+    expect(readLock(after[LOCK_FILE]).extensions["basic-auth"]?.version).toBe("1.1.0");
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("says a changed file it replaces or removes without being able to keep the change", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    once["packages/basic-auth/src/login.route.ts"] = "export default 1; // mine\n";
+    once["packages/basic-auth/src/register.route.ts"] = "export default 2; // mine\n";
+    expect(install(once).warnings).toEqual([
+      "packages/basic-auth/src/login.route.ts is replaced: the version installed could not be read to keep your changes",
+      "packages/basic-auth/src/register.route.ts is replaced: the version installed could not be read to keep your changes",
+    ]);
+    const result = install(once, {
+      plan: plan(false),
+      settings: { registration: false },
+      baseFile: (path) => EXTENSION_FILES[path],
+    });
+    expect(result.warnings).toEqual([
+      "packages/basic-auth/src/register.route.ts is removed with your changes: the new version no longer has it",
+    ]);
+    expect(result.merges).toEqual([]);
+  });
+
   it("refuses an application of another kind, a folder already taken, and an app.module it cannot read", () => {
     expect(install(PROJECT, { apps: [{ folder: "site", kind: "vite" }] }).problems).toContain(
       "apps/site is a vite application: Basic Auth is for nestjs",

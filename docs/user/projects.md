@@ -44,6 +44,11 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   pick the applications (those of another kind are greyed out) and its settings, and the dialog
   shows what it would write: files, tables, routes, variables. It is added on a new branch,
   `ext/<name>`, which you review and merge from the editor like any branch.
+- A module already on the default branch opens with its applications and settings: the same
+  dialog updates it to the version of the instance, or applies new settings. A file you changed
+  keeps your change where the new version leaves it alone; where both changed the same lines, it is
+  written with both, between conflict markers, and the dialog lists it: settle it in the editor
+  before you merge the branch.
 - **Import an extension** reads a public GitHub repository, such as
   `neithly-com/nocode-platform-extensions`, at its latest version or the one you choose, and lists
   the extensions it holds, each by its folder (FastAPI is `app-kinds/fastapi`). Pick one and

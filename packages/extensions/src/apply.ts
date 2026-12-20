@@ -84,7 +84,15 @@ export type InstallInput = {
   projectFile: (path: string) => string | undefined;
   /** The files of the runtime package of the tool, by their path in it. */
   sdkFiles: readonly { path: string; content: string }[];
+  /**
+   * A file of the version installed before, read again from its release: the base of a three-way
+   * merge when the person changed a file the new version changes too. Absent for a first install.
+   */
+  baseFile?: (path: string) => string | undefined;
 };
+
+/** A file both the person and the new version changed: merged as git does by the caller. */
+export type FileMerge = { path: string; ancestor: string; ours: string; theirs: string };
 
 export type InstallResult = {
   changes: Change[];
@@ -93,6 +101,11 @@ export type InstallResult = {
   problems: string[];
   /** What the person should know, which does not stop the install. */
   warnings: string[];
+  /**
+   * The files to merge before writing: their change holds the new version until then. Pure code
+   * cannot merge texts; the API asks the executor (ADR 0034).
+   */
+  merges: FileMerge[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -316,24 +329,45 @@ export function planInstall(input: InstallInput): InstallResult {
   }
 
   // Nothing more to say of a module that cannot go where it is asked.
-  if (problems.length > 0) return { changes: [], lock, problems, warnings };
+  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [] };
 
-  // Its files, those of the kinds of its applications.
+  // Its files, those of the kinds of its applications. A file the person changed since the tool
+  // wrote it keeps their change: taken as is when the new version leaves it alone, merged when
+  // both changed it.
   const files: string[] = [];
+  const merges: FileMerge[] = [];
+  const base = (path: string) => (previous ? input.baseFile?.(path) : undefined);
   for (const operation of plan.operations) {
     if (operation.op !== "files" || !forApps(operation.target, apps)) continue;
     for (const path of operation.paths) {
-      const content = input.extensionFile(path);
-      if (content === undefined) {
+      const theirs = input.extensionFile(path);
+      if (theirs === undefined) {
         problems.push(`The extension lacks ${path}, which its plan copies`);
         continue;
       }
       files.push(path);
-      changes.set(`${folder}/${path}`, content);
+      const target = `${folder}/${path}`;
+      const ours = input.projectFile(target);
+      const ancestor = base(path);
+      if (ours !== undefined && ancestor !== undefined && ours !== ancestor && ours !== theirs) {
+        if (theirs === ancestor) continue;
+        merges.push({ path: target, ancestor, ours, theirs });
+      } else if (previous && ours !== undefined && ancestor === undefined && ours !== theirs) {
+        warnings.push(
+          `${target} is replaced: the version installed could not be read to keep your changes`,
+        );
+      }
+      changes.set(target, theirs);
     }
   }
   for (const stale of previous?.files ?? []) {
-    if (!files.includes(stale)) changes.set(`${folder}/${stale}`, null);
+    if (files.includes(stale)) continue;
+    const target = `${folder}/${stale}`;
+    const ours = input.projectFile(target);
+    if (ours !== undefined && base(stale) !== undefined && ours !== base(stale)) {
+      warnings.push(`${target} is removed with your changes: the new version no longer has it`);
+    }
+    changes.set(target, null);
   }
 
   // Its dependencies, from the catalog of the project.
@@ -458,5 +492,5 @@ export function planInstall(input: InstallInput): InstallResult {
   changes.set(LOCK_FILE, json(lock));
   writeRegistries(changes, lock, appFolders, problems);
 
-  return { changes: changes.list(), lock, problems, warnings };
+  return { changes: changes.list(), lock, problems, warnings, merges };
 }

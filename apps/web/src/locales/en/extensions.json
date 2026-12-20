@@ -153,6 +153,11 @@
     "failed": "The module was not added: {{reason}}",
     "done": "{{name}} is on the branch {{branch}}. Review it and merge it from the editor.",
     "openBranch": "Open the branch in the editor",
-    "noRepository": "Connect a repository to the project first: a module is added on a branch of it."
+    "noRepository": "Connect a repository to the project first: a module is added on a branch of it.",
+    "confirmUpdate": "Update on a new branch",
+    "update": "Version {{from}} is on {{branch}}: this updates it to {{to}}. Files you changed keep your changes.",
+    "sameVersion": "Version {{version}} is already on {{branch}}: this applies the settings chosen.",
+    "conflicts_one": "You and the new version changed the same lines of {{count}} file: it is written with both, to settle in the editor before you merge the branch.",
+    "conflicts_other": "You and the new version changed the same lines of {{count}} files: they are written with both, to settle in the editor before you merge the branch."
   }
 }

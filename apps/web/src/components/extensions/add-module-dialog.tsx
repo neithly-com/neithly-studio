@@ -5,7 +5,11 @@ import { GitBranch } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { addProjectExtension, previewProjectExtension } from "#src/api/generated/api";
+import {
+  addProjectExtension,
+  previewProjectExtension,
+  useListProjectExtensions,
+} from "#src/api/generated/api";
 import type {
   AddedExtension,
   ExtensionItem,
@@ -108,34 +112,27 @@ export function AddModuleDialog({
   );
 }
 
-function AddForm({
-  extension,
-  project,
-  busy,
-  failure,
-  onAdd,
-}: {
+type FormProps = {
   extension: ExtensionItem;
   project: Project;
   busy: boolean;
   failure: string | undefined;
   onAdd: (body: { branch: string; apps: string[]; settings: Settings }) => Promise<void>;
-}) {
-  const { t, i18n } = useTranslation(["extensions", "common"]);
-  const read = useApplicationsRead(project.id);
-  const [apps, setApps] = useState<string[]>([]);
-  const [settings, setSettings] = useState<Settings>(() => defaultsOf(extension));
-  const branch = read.data?.branch ?? undefined;
-  const body = { branch: branch ?? "", apps, settings };
-  const preview = useQuery({
-    queryKey: ["extension-preview", project.id, extension.id, body],
-    queryFn: () => previewProjectExtension(project.id, extension.id, body),
-    enabled: branch !== undefined && apps.length > 0,
-    retry: false,
-    staleTime: 30_000,
-  });
-  const french = i18n.language.startsWith("fr");
+};
 
+/**
+ * The form, once the applications of the project and the modules of its default branch are read:
+ * a module already there starts from its applications and settings, and is updated.
+ */
+function AddForm(props: FormProps) {
+  const { t } = useTranslation("extensions");
+  const read = useApplicationsRead(props.project.id);
+  const branch = read.data?.branch ?? undefined;
+  const there = useListProjectExtensions(
+    props.project.id,
+    { branch: branch ?? "" },
+    { query: { enabled: branch !== undefined, retry: false } },
+  );
   if (read.data === undefined) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -146,7 +143,52 @@ function AddForm({
   if (read.data.branch === null) {
     return <p className="text-sm text-muted-foreground">{t("add.noRepository")}</p>;
   }
-  const kinds = read.data.kinds;
+  if (there.data === undefined && !there.isError) {
+    return <p className="text-sm text-muted-foreground">{t("add.reading")}</p>;
+  }
+  // A lock file that cannot be read is no reason to refuse: the preview says what it finds.
+  const installed = there.data?.extensions.find((each) => each.slug === props.extension.id);
+  return (
+    <Choices
+      {...props}
+      branch={read.data.branch}
+      read={read.data}
+      initialApps={installed?.apps ?? []}
+      initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
+    />
+  );
+}
+
+function Choices({
+  extension,
+  project,
+  busy,
+  failure,
+  onAdd,
+  branch,
+  read,
+  initialApps,
+  initialSettings,
+}: FormProps & {
+  branch: string;
+  read: NonNullable<ReturnType<typeof useApplicationsRead>["data"]>;
+  initialApps: string[];
+  initialSettings: Settings;
+}) {
+  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const [apps, setApps] = useState<string[]>(initialApps);
+  const [settings, setSettings] = useState<Settings>(initialSettings);
+  const body = { branch, apps, settings };
+  const preview = useQuery({
+    queryKey: ["extension-preview", project.id, extension.id, body],
+    queryFn: () => previewProjectExtension(project.id, extension.id, body),
+    enabled: apps.length > 0,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const french = i18n.language.startsWith("fr");
+
+  const kinds = read.kinds;
   const shown = preview.data;
   const ready = shown !== undefined && shown.problems.length === 0 && !preview.isFetching;
 
@@ -155,16 +197,16 @@ function AddForm({
       className="flex min-h-0 flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready && branch !== undefined) void onAdd({ branch, apps, settings });
+        if (ready) void onAdd({ branch, apps, settings });
       }}
     >
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
         <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
-          {read.data.applications.length === 0 ? (
+          {read.applications.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
           ) : (
             <ul className="flex flex-col gap-1.5">
-              {read.data.applications.map((application) => {
+              {read.applications.map((application) => {
                 const kind = kinds[application.id];
                 const fits = kind !== undefined && extension.targets.includes(kind);
                 return (
@@ -263,7 +305,7 @@ function AddForm({
                 : t("add.previewing")}
             </p>
           ) : (
-            <Preview preview={shown} branch={branch ?? ""} />
+            <Preview preview={shown} branch={branch} version={extension.version} />
           )}
         </Group>
       </div>
@@ -278,7 +320,7 @@ function AddForm({
           {t("common:actions.cancel")}
         </Dialog.Close>
         <Button type="submit" disabled={!ready || busy}>
-          {busy ? t("add.adding") : t("add.confirm")}
+          {busy ? t("add.adding") : shown?.installed ? t("add.confirmUpdate") : t("add.confirm")}
         </Button>
       </div>
     </form>
@@ -286,7 +328,15 @@ function AddForm({
 }
 
 /** What the plan would write: its problems first, which stop it, then its warnings and its parts. */
-function Preview({ preview, branch }: { preview: ExtensionPreview; branch: string }) {
+function Preview({
+  preview,
+  branch,
+  version,
+}: {
+  preview: ExtensionPreview;
+  branch: string;
+  version: string;
+}) {
   const { t } = useTranslation("extensions");
   if (preview.problems.length > 0) {
     return (
@@ -301,6 +351,28 @@ function Preview({ preview, branch }: { preview: ExtensionPreview; branch: strin
     preview.files.filter((file) => file.change === change).length;
   return (
     <div className="flex flex-col gap-2 text-sm">
+      {preview.installed !== null && (
+        <p>
+          {preview.installed === version
+            ? t("add.sameVersion", { version, branch })
+            : t("add.update", { from: preview.installed, to: version, branch })}
+        </p>
+      )}
+      {preview.conflicts.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-col gap-1 rounded-lg border border-destructive/40 p-2.5"
+        >
+          <p className="text-destructive">
+            {t("add.conflicts", { count: preview.conflicts.length })}
+          </p>
+          <ul className="font-mono text-xs">
+            {preview.conflicts.map((path) => (
+              <li key={path}>{path}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p>
         {t("add.files", {
           added: counted("added"),

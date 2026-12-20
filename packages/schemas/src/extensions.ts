@@ -171,6 +171,13 @@ export const extensionPreviewSchema = z.object({
   /** The key of the plan the settings pick. */
   plan: z.string(),
   settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
+  /** The version on the branch, for an update; null when the module is not there yet. */
+  installed: z.string().nullable(),
+  /**
+   * The files both the person and the new version changed on the same lines: written with
+   * conflict markers, to solve in the editor before the branch is merged.
+   */
+  conflicts: z.array(z.string()),
   files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
   tables: z.array(z.string()),
   routes: z.array(z.object({ method: z.string(), path: z.string() })),

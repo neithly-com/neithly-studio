@@ -313,6 +313,8 @@ describe("adding a module to a project", () => {
   const preview = {
     plan: "registration=false,session=token",
     settings: { registration: false, session: "token" },
+    installed: null,
+    conflicts: [],
     files: [
       { path: "packages/basic-auth/src/users.table.ts", change: "added" },
       { path: "apps/api/src/app.module.ts", change: "changed" },
@@ -330,8 +332,11 @@ describe("adding a module to a project", () => {
     const asked: unknown[] = [];
     const added: unknown[] = [];
     worker.use(
-      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
       http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      // Under /extensions too: before the list of the instance, whose handler would answer it.
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
       http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
         asked.push(await request.json());
         return HttpResponse.json(preview);
@@ -343,6 +348,7 @@ describe("adding a module to a project", () => {
           { status: 201 },
         );
       }),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
     );
     const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
 
@@ -389,11 +395,17 @@ describe("adding a module to a project", () => {
 
   it("does not add it while its plan has a problem, and says the problem", async () => {
     worker.use(
-      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
       http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
       http.post("*/projects/:projectId/extensions/:id/preview", () =>
         HttpResponse.json({ ...preview, problems: ["packages/basic-auth is already taken"] }),
       ),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
     );
     const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
 
@@ -404,6 +416,57 @@ describe("adding a module to a project", () => {
     await expect
       .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
       .toBeDisabled();
+  });
+
+  it("starts an update from the applications and settings on the branch, and names the conflicts", async () => {
+    const asked: unknown[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "main",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "0.9.0",
+              apps: ["api"],
+              settings: { registration: false, session: "cookie" },
+              tables: ["basic_auth_users"],
+              routes: [],
+            },
+          ],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json({
+          ...preview,
+          installed: "0.9.0",
+          conflicts: ["packages/basic-auth/src/login.route.ts"],
+        });
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await expect.element(dialog.getByRole("checkbox", { name: /API principale/ })).toBeChecked();
+    await expect
+      .element(dialog.getByText(/La version 0.9.0 est sur main : ceci la met à jour en 1.0.0/))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText("packages/basic-auth/src/login.route.ts", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Mettre à jour sur une nouvelle branche" }))
+      .toBeEnabled();
+    expect(asked.at(-1)).toEqual({
+      branch: "main",
+      apps: ["api"],
+      settings: { registration: false, session: "cookie" },
+    });
   });
 
   it("asks to open a project first, and a repository for the project", async () => {

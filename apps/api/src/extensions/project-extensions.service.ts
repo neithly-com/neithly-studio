@@ -1,10 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import {
   type InstallResult,
+  type LockedExtension,
   LOCK_FILE,
   planInstall,
   readLock,
@@ -20,6 +23,7 @@ import {
 } from "@repo/extensions/store";
 import type { AddExtension, ExtensionPreview, ProjectExtensions } from "@repo/schemas";
 
+import { GitHub } from "#src/extensions/github";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/executor-client";
 import { PLATFORM_AUTHOR, RepositoryService } from "#src/projects/repository.service";
@@ -116,7 +120,11 @@ export class ProjectExtensionsService {
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
+    @Inject(GitHub) private readonly github: GitHub,
   ) {}
+
+  /** The files of versions installed before, by commit: an archive is read once. */
+  private readonly releases = new Map<string, Promise<Map<string, string>>>();
 
   /** The modules installed on a branch of a project, from its lock file. */
   async list(projectId: string, branch: string): Promise<ProjectExtensions> {
@@ -137,7 +145,11 @@ export class ProjectExtensionsService {
 
   /** What adding the module of `slug` would write, and why it could not. */
   async preview(projectId: string, slug: string, body: AddExtension): Promise<ExtensionPreview> {
-    const { result, settings, key, plan } = await this.work(projectId, slug, body);
+    const { result, settings, key, plan, previous, conflicts } = await this.work(
+      projectId,
+      slug,
+      body,
+    );
     const before = new Set(
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
@@ -145,6 +157,8 @@ export class ProjectExtensionsService {
     return {
       plan: key,
       settings,
+      installed: previous?.version ?? null,
+      conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
         change:
@@ -170,7 +184,7 @@ export class ProjectExtensionsService {
 
   /** Adds the module of `slug` on a new branch from `body.branch`, to merge from the editor. */
   async add(projectId: string, slug: string, body: AddExtension) {
-    const { result, installed } = await this.work(projectId, slug, body);
+    const { result, installed, previous } = await this.work(projectId, slug, body);
     if (result.problems.length > 0) {
       throw new ExtensionNotAdded(`${installed.extension.name} cannot be added`, result.problems);
     }
@@ -182,7 +196,10 @@ export class ProjectExtensionsService {
     const committed = await this.repositories.commit(projectId, {
       branch: created.name,
       parent: created.head,
-      message: `feat: add the extension ${installed.extension.id} ${installed.extension.version}`,
+      message:
+        previous === undefined
+          ? `feat: add the extension ${installed.extension.id} ${installed.extension.version}`
+          : `feat: update the extension ${installed.extension.id} to ${installed.extension.version}`,
       author: PLATFORM_AUTHOR,
       changes: result.changes,
     });
@@ -222,6 +239,8 @@ export class ProjectExtensionsService {
       slug,
       apps.map((app) => app.folder),
     );
+    const previous = readLock(project.get(LOCK_FILE)).extensions[slug];
+    const base = previous ? await this.baseOf(installed, previous) : undefined;
     const result: InstallResult = planInstall({
       extension,
       plan,
@@ -231,8 +250,71 @@ export class ProjectExtensionsService {
       extensionFile: (path) => readExtensionFile(installed, path),
       projectFile: (path) => project.get(path),
       sdkFiles: sdkFiles(),
+      baseFile: base && ((path) => base(path)),
     });
-    return { result, settings, key, plan, installed };
+    // Both the person and the new version changed these: merged as git does, in conflict markers
+    // where they touch the same lines, to solve in the editor before the branch is merged.
+    const conflicts: string[] = [];
+    for (const merge of result.merges) {
+      const merged = await this.executor.mergeTexts(projectId, merge);
+      if (merged.conflicts > 0) conflicts.push(merge.path);
+      const change = result.changes.find((each) => each.path === merge.path);
+      if (change) change.content = merged.content;
+    }
+    return { result, settings, key, plan, installed, previous, conflicts };
+  }
+
+  /**
+   * The files of the version installed on the branch, the base of the merges: those of the
+   * instance when it is the same commit, else read again from its release. Undefined when GitHub
+   * cannot give them: the update then replaces the files, and says which.
+   */
+  private async baseOf(installed: InstalledExtension, previous: LockedExtension) {
+    if (previous.source.commit === installed.source.commit) {
+      return (path: string) => readExtensionFile(installed, path);
+    }
+    const { repository, commit, folder } = previous.source;
+    let files = this.releases.get(commit);
+    if (!files) {
+      files = this.downloadRelease(repository, commit, folder, previous.files);
+      this.releases.set(commit, files);
+      // A few versions at most: an instance updates one extension at a time.
+      if (this.releases.size > 8) this.releases.delete(this.releases.keys().next().value!);
+    }
+    try {
+      const read = await files;
+      return (path: string) => read.get(path);
+    } catch {
+      this.releases.delete(commit);
+      return undefined;
+    }
+  }
+
+  private async downloadRelease(
+    repository: string,
+    commit: string,
+    folder: string,
+    paths: readonly string[],
+  ) {
+    const temporary = await mkdtemp(join(tmpdir(), "extension-base-"));
+    try {
+      const root = await this.github.download(repository, commit, temporary);
+      const files = new Map<string, string>();
+      const top = resolve(root, folder);
+      for (const path of paths) {
+        // The lock file is the project's, anyone's to write: a path out of the folder reads nothing.
+        const file = resolve(top, path);
+        if (relative(root, top).startsWith("..") || relative(top, file).startsWith("..")) continue;
+        try {
+          files.set(path, await readFile(file, "utf8"));
+        } catch {
+          // A file the release lacks has no base: the update replaces it.
+        }
+      }
+      return files;
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
   }
 
   /** The applications asked, by folder, with the kind of each. */

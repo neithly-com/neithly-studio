@@ -6,6 +6,7 @@ import { LOCK_FILE, readLock } from "@repo/extensions/apply";
 import { ExtensionStore } from "@repo/extensions/store";
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import type { GitHub } from "#src/extensions/github";
 import { ProjectExtensionsService, sdkFiles } from "#src/extensions/project-extensions.service";
 import type { ApplicationsService } from "#src/projects/applications.service";
 import { type ExecutorClient, ExecutorError } from "#src/projects/executor-client";
@@ -83,7 +84,50 @@ function instance() {
   return new ExtensionStore(dir);
 }
 
-function service(project = PROJECT) {
+/** GitHub, holding the release of `hello` 0.9.0 at commit b…b, whose route said 0. */
+function github(downloads: string[] = []) {
+  return {
+    download: async (repository: string, commit: string, into: string) => {
+      downloads.push(`${repository}@${commit}`);
+      if (commit !== "b".repeat(40)) throw new Error("No such commit");
+      const root = join(into, "files");
+      mkdirSync(join(root, "hello/src"), { recursive: true });
+      writeFileSync(join(root, "hello/src/hello.route.ts"), "export default 0;\n");
+      writeFileSync(join(into, "secret.txt"), "not for the project\n");
+      return root;
+    },
+  };
+}
+
+/** A project where `hello` 0.9.0 went in, at the commit of its release, its route as given. */
+function withOldHello(route: string, files = ["src/hello.route.ts"]) {
+  return {
+    ...PROJECT,
+    "packages/hello/src/hello.route.ts": route,
+    [LOCK_FILE]: JSON.stringify({
+      version: 1,
+      extensions: {
+        hello: {
+          id: "alice/hello",
+          version: "0.9.0",
+          settings: { loud: false },
+          plan: "loud=false",
+          apps: ["api"],
+          source: { repository: "alice/extensions", folder: "hello", commit: "b".repeat(40) },
+          files,
+          tables: [],
+          env: [],
+          routes: [{ method: "GET", path: "/hello", file: "src/hello.route.ts" }],
+          providers: [],
+          nodes: [],
+          overrides: {},
+        },
+      },
+    }),
+  };
+}
+
+function service(project: Record<string, string> = PROJECT, downloads: string[] = []) {
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
   const branches: { name: string; from: string }[] = [];
   const executor = {
@@ -96,6 +140,14 @@ function service(project = PROJECT) {
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/hello" }] }),
+    // As the fake executor of the projects: one side's change, or both in markers.
+    mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
+      input.ours === input.ancestor
+        ? { content: input.theirs, conflicts: 0 }
+        : {
+            content: `<<<<<<< yours\n${input.ours}=======\n${input.theirs}>>>>>>>\n`,
+            conflicts: 1,
+          },
   };
   const repositories = {
     createBranch: async (_: string, body: { name: string; from: string }) => {
@@ -127,6 +179,7 @@ function service(project = PROJECT) {
       applications as unknown as ApplicationsService,
       executor as unknown as ExecutorClient,
       repositories as unknown as RepositoryService,
+      github(downloads) as unknown as GitHub,
     ),
   };
 }
@@ -213,6 +266,60 @@ describe("adding a module to a project", () => {
         settings: { loud: true },
       }),
     ]);
+  });
+});
+
+describe("updating a module of a project", () => {
+  it("replaces a file the person left alone with the new version, reading the old one from its release", async () => {
+    const downloads: string[] = [];
+    const { extensions, commits } = service(withOldHello("export default 0;\n"), downloads);
+    const preview = await extensions.preview("p", "hello", {
+      branch: "main",
+      apps: ["api"],
+      settings: {},
+    });
+    expect(preview).toMatchObject({ installed: "0.9.0", conflicts: [], warnings: [] });
+
+    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    const route = commits[0]!.changes.find(
+      (change) => change.path === "packages/hello/src/hello.route.ts",
+    );
+    expect(route?.content).toBe("export default 1;\n");
+    expect(commits[0]).toMatchObject({
+      message: "feat: update the extension alice/hello to 1.0.0",
+    });
+    // The release is read once for both.
+    expect(downloads).toEqual([`alice/extensions@${"b".repeat(40)}`]);
+  });
+
+  it("merges a file both the person and the new version changed, and names the conflicts", async () => {
+    const { extensions, commits } = service(withOldHello("export default 0; // mine\n"));
+    const preview = await extensions.preview("p", "hello", {
+      branch: "main",
+      apps: ["api"],
+      settings: {},
+    });
+    expect(preview.conflicts).toEqual(["packages/hello/src/hello.route.ts"]);
+
+    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    const route = commits[0]!.changes.find(
+      (change) => change.path === "packages/hello/src/hello.route.ts",
+    );
+    expect(route?.content).toBe(
+      "<<<<<<< yours\nexport default 0; // mine\n=======\nexport default 1;\n>>>>>>>\n",
+    );
+  });
+
+  it("reads nothing out of the folder of the release, whatever the lock file says", async () => {
+    const project = withOldHello("export default 0; // mine\n", [
+      "src/hello.route.ts",
+      "../secret.txt",
+      "/etc/passwd",
+    ]);
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    const written = commits[0]!.changes.map((change) => change.content ?? "").join("");
+    expect(written).not.toContain("not for the project");
   });
 });
 

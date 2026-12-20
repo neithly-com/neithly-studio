@@ -158,6 +158,12 @@
     "failed": "Le module n'a pas été ajouté : {{reason}}",
     "done": "{{name}} est sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur.",
     "openBranch": "Ouvrir la branche dans l'éditeur",
-    "noRepository": "Reliez d'abord un dépôt au projet : un module s'ajoute sur une de ses branches."
+    "noRepository": "Reliez d'abord un dépôt au projet : un module s'ajoute sur une de ses branches.",
+    "confirmUpdate": "Mettre à jour sur une nouvelle branche",
+    "update": "La version {{from}} est sur {{branch}} : ceci la met à jour en {{to}}. Les fichiers que vous avez modifiés gardent vos changements.",
+    "sameVersion": "La version {{version}} est déjà sur {{branch}} : ceci applique les réglages choisis.",
+    "conflicts_one": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichier : il est écrit avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
+    "conflicts_other": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
+    "conflicts_many": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche."
   }
 }
