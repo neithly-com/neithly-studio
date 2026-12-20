@@ -118,7 +118,9 @@ d'état.
 Le crayon à côté du type d'une colonne le change : choisissez le nouveau type, avec les valeurs d'une
 liste ou la table vers laquelle pointe une relation. Le reste de la colonne reste tel quel ; sa
 valeur par défaut reste quand le nouveau type la comprend de la même façon (un nombre, l'heure de
-l'écriture), et part sinon. La clé d'une table se change dans la vue Code.
+l'écriture), et part sinon. Sur une liste de choix, il modifie aussi les valeurs et garde le type :
+retirer une valeur que porte une ligne fait échouer la migration, ce que la fenêtre du commit dit.
+La clé d'une table se change dans la vue Code.
 
 Supprimer une table ou une colonne supprime ses données dès que la migration est appliquée. Changer
 le type d'une colonne peut changer ses valeurs pour de bon : un décimal devenu entier est arrondi, et

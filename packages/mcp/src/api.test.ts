@@ -21,42 +21,16 @@ function fake(answer: (url: URL, init: RequestInit | undefined, count: number) =
   return { calls, fetchImpl };
 }
 
-const signedIn = () =>
-  json({}, { headers: { "set-cookie": "nocode_session=fresh; Path=/; HttpOnly" } });
-
 describe("the API of an account", () => {
-  it("signs in with the e-mail and the password once, then sends the session", async () => {
-    const { calls, fetchImpl } = fake((url) =>
-      url.pathname === "/session" ? signedIn() : json({ ok: true }),
-    );
-    const api = createApi({ url: "http://t.test", email: "a@b.test", password: "pw" }, fetchImpl);
+  it("sends the API key as a bearer, never as a cookie", async () => {
+    const { calls, fetchImpl } = fake(() => json({ ok: true }));
+    const api = createApi({ url: "http://t.test", key: "nck_abc" }, fetchImpl);
     await api.get("/projects");
     await api.get("/projects");
-    expect(calls.map((call) => call.url.pathname)).toEqual(["/session", "/projects", "/projects"]);
-    expect(JSON.parse(calls[0]!.init?.body as string)).toEqual({
-      email: "a@b.test",
-      password: "pw",
-    });
-    expect(new Headers(calls[1]!.init?.headers).get("cookie")).toBe("nocode_session=fresh");
-  });
-
-  it("signs in again when the session has ended", async () => {
-    let ended = false;
-    const { calls, fetchImpl } = fake((url, init) => {
-      if (url.pathname === "/session") return signedIn();
-      const cookie = new Headers(init?.headers).get("cookie");
-      if (cookie === "nocode_session=old" && !ended) {
-        ended = true;
-        return json({ message: "Sign in first" }, { status: 401 });
-      }
-      return json({ ok: true });
-    });
-    const api = createApi(
-      { url: "http://t.test", session: "old", email: "a@b.test", password: "pw" },
-      fetchImpl,
-    );
-    expect(await api.get("/projects")).toEqual({ ok: true });
-    expect(calls.map((call) => call.url.pathname)).toEqual(["/projects", "/session", "/projects"]);
+    expect(calls.map((call) => call.url.pathname)).toEqual(["/projects", "/projects"]);
+    const headers = new Headers(calls[0]!.init?.headers);
+    expect(headers.get("authorization")).toBe("Bearer nck_abc");
+    expect(headers.get("cookie")).toBeNull();
   });
 
   it("asks nothing of a tool that has no account yet", async () => {
@@ -64,26 +38,21 @@ describe("the API of an account", () => {
     const api = createApi({ url: "http://t.test" }, fetchImpl);
     await api.get("/projects");
     expect(calls).toHaveLength(1);
-    expect(new Headers(calls[0]!.init?.headers).get("cookie")).toBeNull();
+    expect(new Headers(calls[0]!.init?.headers).get("authorization")).toBeNull();
   });
 
-  it("says how to sign in when the tool asks and no credential was given", async () => {
+  it("says how to get a key when the tool asks and none was given", async () => {
     const { fetchImpl } = fake(() => json({ message: "Sign in first" }, { status: 401 }));
     const api = createApi({ url: "http://t.test" }, fetchImpl);
-    await expect(api.get("/projects")).rejects.toThrow(/NOCODE_EMAIL and NOCODE_PASSWORD/);
+    await expect(api.get("/projects")).rejects.toThrow(/NOCODE_API_KEY/);
   });
 
-  it("never quotes the password when the sign in is refused", async () => {
-    const { fetchImpl } = fake(() =>
-      json({ message: "Wrong e-mail or password" }, { status: 401 }),
-    );
-    const api = createApi(
-      { url: "http://t.test", email: "a@b.test", password: "s3cret-pw" },
-      fetchImpl,
-    );
+  it("never quotes the key when the tool refuses it", async () => {
+    const { fetchImpl } = fake(() => json({ message: "Sign in first" }, { status: 401 }));
+    const api = createApi({ url: "http://t.test", key: "nck_s3cret" }, fetchImpl);
     const error = await api.get("/projects").catch((caught: Error) => caught);
-    expect((error as Error).message).toContain("Wrong e-mail or password");
-    expect((error as Error).message).not.toContain("s3cret-pw");
+    expect((error as Error).message).toContain("wrong or revoked");
+    expect((error as Error).message).not.toContain("nck_s3cret");
   });
 
   it("says the tool does not answer when the connection fails", async () => {
@@ -99,26 +68,16 @@ describe("the API of an account", () => {
     expect(calls[0]!.url.search).toBe("?a=1&c=2");
   });
 
-  it("sends an action once, with its body, and signs in again if the session ended", async () => {
-    let ended = false;
-    const { calls, fetchImpl } = fake((url, init) => {
-      if (url.pathname === "/session") return signedIn();
-      if (!ended) {
-        ended = true;
-        return json({ message: "Sign in first" }, { status: 401 });
-      }
-      return json({ done: true }, { status: init?.method === "PUT" ? 200 : 201 });
-    });
-    const api = createApi(
-      { url: "http://t.test", session: "old", email: "a@b.test", password: "pw" },
-      fetchImpl,
+  it("sends an action once, with its body and the key, and does not send it again on a 401", async () => {
+    const { calls, fetchImpl } = fake(() => json({ message: "Sign in first" }, { status: 401 }));
+    const api = createApi({ url: "http://t.test", key: "nck_abc" }, fetchImpl);
+    await expect(api.send("PUT", "/x/enabled", { enabled: true })).rejects.toThrow(
+      /NOCODE_API_KEY/,
     );
-    expect(await api.send("PUT", "/x/enabled", { enabled: true })).toEqual({ done: true });
-    expect(calls.map((call) => [call.init?.method, call.url.pathname])).toEqual([
-      ["PUT", "/x/enabled"],
-      ["POST", "/session"],
-      ["PUT", "/x/enabled"],
-    ]);
-    expect(calls[2]!.init?.body).toBe('{"enabled":true}');
+    expect(calls).toHaveLength(1);
+    const headers = new Headers(calls[0]!.init?.headers);
+    expect(headers.get("authorization")).toBe("Bearer nck_abc");
+    expect(headers.get("content-type")).toBe("application/json");
+    expect(calls[0]!.init?.body).toBe('{"enabled":true}');
   });
 });

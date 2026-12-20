@@ -2,6 +2,10 @@
 
 A project is one git repository. The tool keeps its own copy of it, with or without a remote.
 
+## The projects page
+
+The home page lists the projects as **Cards** or as a **List**, one row each with its tags, what it is for, its environments and when it was opened here. The choice is kept in this browser. Search, tags and group narrow both views.
+
 ## Applications
 
 Each folder of `apps/` is an application. An **API** runs NestJS and the workflow engine, or
@@ -34,6 +38,10 @@ tags and a group. Under the tags field, the tags that other projects already use
 buttons: press one to add it, press it again to remove it. A group is chosen in a list of the
 groups that exist, or **New group…** opens a field to name another.
 
+## The project menu
+
+The project menu of the sidebar lists the five projects opened last, the latest first, and opens each on the environment you last used in it. **All projects** leads to the others.
+
 ## Extensions
 
 An extension teaches the tool a new kind of application, such as FastAPI in Python. It is
@@ -44,30 +52,42 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 - **Extensions**, at the bottom of the sidebar, shows every extension of the instance as a card:
   who stands behind it (official or community), what it brings, its version, and how many
   applications use it. With a project open, those its applications use come first.
+- **Discover** is the marketplace: the extensions listed in the public registry
+  `neithly-com/nocode-registry`, found by a word or by who stands behind them (official, verified
+  by the registry, community). Open one to see its page: what it asks for (tables, routes,
+  variables, addresses), its versions, its screenshots and its README, in your language when it has
+  one. **Install** takes the newest version your tool accepts, without typing a repository; when
+  the newest needs a newer tool, the page says so. An extension installed by **Import from GitHub**
+  instead is marked **Not listed**: nobody checked it. A version the registry revokes is marked on
+  its card, and its panel asks to update it.
 - A **module** is an extension of another sort: instead of a kind of application, it adds code to
   the applications of a kind (NestJS), such as routes, tables or a way to sign in. Its card names
   the kinds it adds to.
 - With a project open, the panel of a module offers **Add to the applications of** the project:
   pick the applications (those of another kind are greyed out) and its settings, and the dialog
   shows what it would write: files, tables, routes, variables. It is added on a new branch,
-  `ext/<name>`, which you review and merge from the editor like any branch.
+  `ext/<owner>--<name>`, which you review and merge from the editor like any branch.
 - A module already on the default branch opens with its applications and settings: the same
   dialog updates it to the version of the instance, or applies new settings. A file you changed
   keeps your change where the new version leaves it alone; where both changed the same lines, it is
   written with both, between conflict markers, and the dialog lists it: settle it in the editor
   before you merge the branch.
 - **Remove from** the project, at the bottom of the same dialog, takes the module away on a new
-  branch, `ext/<name>-removal`: its package and what links the project to it. Its tables stay,
-  with their rows, so that adding it again finds them. To delete them too, tick the box and type
-  its name: the next migration drops them.
+  branch, `ext/<owner>--<name>-removal`: its package and what links the project to it. Its tables
+  stay, with their rows, so that adding it again finds them. To delete them too, tick the box and
+  type its name: the next migration drops them.
 - **Routes**, beside it, changes the path, who may call (anyone, the key of the API, a user signed
-  in) and the rate limit of each route of the module, on a new branch `ext/<name>-routes`. A field
-  left blank keeps what the module says. These changes live in `nocode.extensions.json`, not in the
-  files of the module: an update keeps them, but for a route the new version no longer has.
+  in) and the rate limit of each route of the module, on a new branch `ext/<owner>--<name>-routes`.
+  A field left blank keeps what the module says. These changes live in `nocode.extensions.json`, not
+  in the files of the module: an update keeps them, but for a route the new version no longer has.
 - **Import an extension** reads a public GitHub repository, such as
   `neithly-com/nocode-platform-extensions`, at its latest version or the one you choose, and lists
   the extensions it holds, each by its folder (FastAPI is `app-kinds/fastapi`). Pick one and
-  install it.
+  install it. An extension is known by its owner and its name (`neithly-com/basic-auth`): two of
+  one name from two owners are two extensions. One that needs a newer version of the tool, or
+  brings an application type whose name another extension brings already, cannot be installed:
+  the list says why. When an earlier version works with your version of the tool, the list
+  offers it, and **Update** on its card does the same.
 - Open a card to see its detail: the tools it downloads on first need (Python, uv…), where it comes
   from, the applications that use it. When its repository has a newer version, **Update** installs
   it: the applications already made keep their code.
@@ -75,6 +95,10 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   it downloaded are removed with it, unless another extension uses them.
 - An application whose extension is not installed is named by its family alone, and Dev does not
   start it: its deploy says so. Import the extension again to run it.
+- To write a module of your own, `pnpm nocode extension init <folder> --id <owner>/<name>` starts
+  one. `pnpm nocode extension build` writes its plans from its `extension.ts`, and
+  `pnpm nocode extension check` says what is missing before you publish it: a description, a
+  license, a README, a 256 × 256 PNG icon, plans out of date, a permission not declared.
 
 ## With or without a remote
 

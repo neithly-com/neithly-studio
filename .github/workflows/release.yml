@@ -50,3 +50,13 @@ jobs:
     uses: ./.github/workflows/image.yml
     with:
       tag: ${{ needs.release.outputs.tag }}
+
+  # The installers of the desktop application, attached to the release (ADR 0054).
+  desktop:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/desktop.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}

@@ -428,11 +428,39 @@ const familyOf = (kind: DefaultKind) =>
       ? "time"
       : kind;
 
+/**
+ * The values of the `pgEnum` that a column's chain starts from, written over its list; false when
+ * the column is not one of a `pgEnum` declared in this file.
+ */
+function rewriteEnum(writer: Writer, definition: SyntaxNode, values: string[]) {
+  const start = chainOf(definition).at(-1)!.call;
+  const name = writer.source.text.slice(start.from, start.to).replace(/\(.*$/s, "");
+  for (const { name: declared, value } of constants(writer.source)) {
+    if (declared !== name || value.name !== "CallExpression") continue;
+    if (writer.source.path(calleeOf(value))?.join(".") !== "pgEnum") continue;
+    const list = argumentsOf(value)[1];
+    if (list?.name !== "ArrayExpression") return false;
+    writer.change(list.from, list.to, `[${values.map(quoted).join(", ")}]`);
+    return true;
+  }
+  return false;
+}
+
 function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" }>) {
   const { table, definition, name } = columnNamed(writer, edit.table, edit.column);
   const { column } = indexedColumn(writer, edit.table, edit.column);
   if (isKey(writer, definition)) refuse(KEY());
   if (table.name === undefined) refuse(say("table.inCode"));
+  // A list of choices that stays one: its values are those of its `pgEnum`, rewritten where it is
+  // declared. Other columns that name the same type take them too, as Postgres holds them to it.
+  if (
+    edit.type === "enum" &&
+    edit.values &&
+    column.values &&
+    rewriteEnum(writer, definition, edit.values)
+  ) {
+    return;
+  }
   const wanted: NewColumn = {
     name,
     type: edit.type,

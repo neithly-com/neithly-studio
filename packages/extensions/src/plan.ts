@@ -103,11 +103,12 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
 };
 
 /**
- * What is wrong with a plan for the extension of `slug`, one line each, beyond its shape: a name
- * without the prefix of the extension, a file the plan does not copy or of the wrong suffix, a
+ * What is wrong with a plan for the extension of `slug` (its name) and `key` (its owner and its
+ * name, which name its package), one line each, beyond its shape: a name without the prefix of the
+ * extension, a file the plan does not copy or of the wrong suffix, a
  * hook into another package, the same table, route or variable twice.
  */
-export function problemsOfPlan(plan: Plan, slug: string): string[] {
+export function problemsOfPlan(plan: Plan, slug: string, key = slug): string[] {
   const problems: string[] = [];
   const tablePrefix = `${slug.replaceAll("-", "_")}_`;
   const envPrefix = `${slug.toUpperCase().replaceAll("-", "_")}_`;
@@ -156,9 +157,9 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
         );
         break;
       case "hook":
-        if (operation.from !== `@repo/${slug}` && !operation.from.startsWith(`@repo/${slug}/`)) {
+        if (operation.from !== `@repo/${key}` && !operation.from.startsWith(`@repo/${key}/`)) {
           problems.push(
-            `${at}.from: a hook imports from the package of the extension, @repo/${slug}`,
+            `${at}.from: a hook imports from the package of the extension, @repo/${key}`,
           );
         }
         break;

@@ -61,6 +61,8 @@ catalog:
   drizzle-kit: 1.0.0-rc.5
   drizzle-orm: 1.0.0-rc.5
   echarts: ^6.1.0
+  electron: ^45.8.2
+  electron-builder: ^26.18.0
   i18next: ^27.2.12
   ioredis: ^6.0.0
   lefthook: ^2.2.2
@@ -105,6 +107,10 @@ permissions:
     skills: false
   drizzle-kit:
     skills: false
+  electron:
+    build: false
+  electron-winstaller:
+    build: false
   esbuild:
     build: false
   lefthook:

@@ -2,6 +2,9 @@
   "home": {
     "first": "Créez votre premier projet",
     "create": "Créer un projet",
+    "view": "Affichage des projets",
+    "viewCards": "Cartes",
+    "viewList": "Liste",
     "search": "Chercher un projet",
     "filterByTag": "Filtrer par tag",
     "allGroups": "Tous",

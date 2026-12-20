@@ -331,7 +331,8 @@ function writeRegistries(changes: Changes, lock: Lock, apps: Iterable<string>, p
 /** What installing `input.extension` writes, or why it cannot. */
 export function planInstall(input: InstallInput): InstallResult {
   const { extension, plan, apps, settings } = input;
-  const slug = extension.slug;
+  // Its package and its entry in the lock go by its owner and its name (`owner--name`).
+  const slug = extension.key;
   const problems: string[] = [];
   const warnings: string[] = [];
   const changes = new Changes(input.projectFile);
@@ -340,6 +341,15 @@ export function planInstall(input: InstallInput): InstallResult {
   const folder = `packages/${slug}`;
 
   if (extension.kind !== "module") problems.push(`${extension.id} is not a module`);
+  // Its tables, variables and routes start with its name: two of one name would take the same.
+  const namesake = Object.keys(lock.extensions).find(
+    (key) => key !== slug && (key === extension.slug || key.endsWith(`--${extension.slug}`)),
+  );
+  if (namesake !== undefined) {
+    problems.push(
+      `${namesake} is in the project already: ${extension.id} has its name, so its tables and variables would be the same`,
+    );
+  }
   if (previous === undefined && input.projectFile(`${folder}/package.json`) !== undefined) {
     problems.push(`${folder} is already in the project, and is not ${extension.id}`);
   }

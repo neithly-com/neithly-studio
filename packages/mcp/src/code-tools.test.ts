@@ -37,7 +37,7 @@ async function connect(routes: Record<string, (seen: Seen) => Response>, writes 
     const route = routes[`${call.method} ${call.path}`];
     return route ? route(call) : json({ message: "No such route" }, 404);
   };
-  const server = createServer(createApi({ url: "http://t.test", session: "s" }, fetchImpl), {
+  const server = createServer(createApi({ url: "http://t.test", key: "nck_s" }, fetchImpl), {
     writes,
   });
   const client = new Client({ name: "test", version: "0" });
