@@ -114,8 +114,8 @@
   "noApi": "{{environment}} ne déploie aucune API.",
   "disabled": {
     "failed": "La réactivation a échoué.",
-    "hint": "<code>{{workflow}}</code> est coupé dans {{environment}} : aucun run ne partira, même si son événement est émis.",
+    "hint": "<code>{{workflow}}</code> est suspendu dans {{environment}} : aucun run ne partira, même si son événement est émis.",
     "enable": "Réactiver",
-    "refused": "{{workflow}} est coupé dans {{environment}} : réactivez-le pour qu'il prenne de nouveaux runs."
+    "refused": "{{workflow}} est suspendu dans {{environment}} : réactivez-le pour qu'il prenne de nouveaux runs."
   }
 }

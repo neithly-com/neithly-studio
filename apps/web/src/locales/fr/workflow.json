@@ -84,7 +84,7 @@
   "currentVersion": "Version courante, et le commit qui l'a créée",
   "durable": "Durable : chaque lancement est un run",
   "inRequest": "Dans la requête qui l'appelle",
-  "disabled": "Désactivé",
+  "disabled": "Suspendu",
   "test": "Essayer en mode test",
   "descriptionsStale": "Les descriptions des API n'ont pas pu être relues : elles sont montrées telles qu'elles étaient.",
   "loading": "Lecture du workflow…",

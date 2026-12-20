@@ -986,14 +986,14 @@ describe("the test mode of the editor", () => {
     );
     const screen = await renderApp(page);
     const launch = screen.getByRole("complementary", { name: "Lancer et inspecter" });
-    const notice = launch.getByText(/^ship-order est coupé dans Local : aucun run ne partira/);
+    const notice = launch.getByText(/^ship-order est suspendu dans Local : aucun run ne partira/);
     await expect.element(notice).toBeVisible();
 
     await screen.getByRole("button", { name: "Relancer avec la même entrée" }).click();
     await expect
       .element(
         screen.getByText(
-          "ship-order est coupé dans Local : réactivez-le pour qu'il prenne de nouveaux runs.",
+          "ship-order est suspendu dans Local : réactivez-le pour qu'il prenne de nouveaux runs.",
         ),
       )
       .toBeVisible();
@@ -1003,7 +1003,7 @@ describe("the test mode of the editor", () => {
     expect(switched).toEqual([{ enabled: true }]);
     // The refusal said before goes with it: it no longer holds (#457).
     await expect
-      .element(screen.getByText(/^ship-order est coupé dans Local : réactivez-le/))
+      .element(screen.getByText(/^ship-order est suspendu dans Local : réactivez-le/))
       .not.toBeInTheDocument();
     await expect
       .element(launch.getByRole("button", { name: "Émettre order.created" }))

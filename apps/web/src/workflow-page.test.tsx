@@ -151,7 +151,7 @@ describe("the page of a workflow", () => {
       .element(does.getByRole("link", { name: "pay-order" }))
       .toHaveAttribute("href", `${local}/workflows/pay-order`);
     await expect.element(does.getByText(/qu'aucun workflow décrit n'émet/)).toBeVisible();
-    await expect.element(screen.getByText("Désactivé")).toBeVisible();
+    await expect.element(screen.getByText("Suspendu")).toBeVisible();
     await expect
       .element(screen.getByRole("link", { name: "Expéditions" }))
       .toHaveAttribute("href", `${local}/apps/shipping`);

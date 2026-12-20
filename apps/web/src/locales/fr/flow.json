@@ -54,7 +54,7 @@
     "inChains_one": ", dans {{count}} chaîne",
     "inChains_many": ", dans {{count}} chaînes",
     "inChains_other": ", dans {{count}} chaînes",
-    "disabled": "désactivé",
+    "disabled": "suspendu",
     "failures_one": "échec en 24 h",
     "failures_many": "échecs en 24 h",
     "failures_other": "échecs en 24 h",

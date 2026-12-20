@@ -36,17 +36,17 @@
       "done": "Nouveau run lancé"
     },
     "cut": {
-      "label": "Couper",
-      "again": "Couper de nouveau",
-      "question": "Couper ce workflow dans {{name}} ?",
-      "does": "Il ne lance plus de run, ni sur une émission ni par un appel. Les émissions de la coupure ne seront pas rattrapées. Les runs déjà lancés continuent.",
-      "done": "Workflow coupé"
+      "label": "Suspendre",
+      "again": "Suspendre de nouveau",
+      "question": "Suspendre ce workflow dans {{name}} ?",
+      "does": "Il ne lance plus de run, ni sur une émission ni par un appel. Les émissions de la suspension ne seront pas rattrapées. Les runs déjà lancés continuent.",
+      "done": "Workflow suspendu"
     },
     "enable": {
       "label": "Réactiver",
       "again": "Réactiver de nouveau",
       "question": "Réactiver ce workflow dans {{name}} ?",
-      "does": "Il lance de nouveau des runs. Les émissions venues pendant la coupure ne lancent rien.",
+      "does": "Il lance de nouveau des runs. Les émissions venues pendant la suspension ne lancent rien.",
       "done": "Workflow réactivé"
     }
   },
@@ -58,8 +58,8 @@
     "notFailed": "Seul un run échoué se réessaie ; celui-ci est {{status}}.",
     "versionGone": "{{app}} n'a plus le code de la version {{version}} de {{slug}} : relancez le run avec la même entrée.",
     "handled": "Ce run a déjà traité son échec (un catch, un finally ou une compensation a tourné) : le réessayer laisserait ses données à moitié défaites. Relancez-le avec la même entrée.",
-    "disabled": "{{slug}} est coupé : réactivez-le avant de le relancer.",
-    "inRequest": "{{slug}} tourne dans les requêtes de sa route : il ne se coupe pas, c'est sa route qu'on retire.",
+    "disabled": "{{slug}} est suspendu : réactivez-le avant de le relancer.",
+    "inRequest": "{{slug}} tourne dans les requêtes de sa route : il ne se suspend pas, c'est sa route qu'on retire.",
     "nowInRequest": "{{slug}} tourne maintenant dans les requêtes de sa route : appelez la route plutôt.",
     "noRun": "{{app}} n'a pas ce run.",
     "noWorkflow": "{{app}} ne fait pas tourner {{slug}}.",

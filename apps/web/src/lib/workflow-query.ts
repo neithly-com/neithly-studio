@@ -16,7 +16,10 @@ export type WorkflowState = NonNullable<WorkflowsSearch["show"]>;
 
 /** What the key typed filters on, whichever language it is in. */
 export const workflowKeyOf = wordIndex("workflowKeys");
-const statesOf = wordIndex("workflowStates", { failing: ["échecs"], disabled: ["désactivés"] });
+const statesOf = wordIndex("workflowStates", {
+  failing: ["échecs"],
+  disabled: ["suspendus", "désactivé", "désactivés"],
+});
 
 /** The query the words of the bar say, and what it could not read in them. */
 export function parseWorkflowQuery(text: string) {
