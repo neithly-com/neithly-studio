@@ -1,0 +1,400 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  type InstallResult,
+  type LockedExtension,
+  LOCK_FILE,
+  planInstall,
+  readLock,
+  SDK_FOLDER,
+} from "@repo/extensions/apply";
+import type { Extension } from "@repo/extensions/extension";
+import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
+import {
+  ExtensionStore,
+  type InstalledExtension,
+  readExtensionFile,
+  readPlan,
+} from "@repo/extensions/store";
+import type { AddExtension, ExtensionPreview, ProjectExtensions } from "@repo/schemas";
+
+import { GitHub } from "#src/extensions/github";
+import { ApplicationsService } from "#src/projects/applications.service";
+import { ExecutorClient, ExecutorError } from "#src/projects/executor-client";
+import { PLATFORM_AUTHOR, RepositoryService } from "#src/projects/repository.service";
+
+/**
+ * The runtime of the extensions, which the bundled API ships next to itself (rspack.config.ts).
+ * From the sources, as in the tests, the package itself.
+ */
+const BUNDLED_SDK = join(import.meta.dirname, "extension-sdk");
+const sdkRoot = () =>
+  existsSync(BUNDLED_SDK)
+    ? BUNDLED_SDK
+    : fileURLToPath(new URL("..", import.meta.resolve("@repo/extension-sdk")));
+
+/** The files a project receives of the runtime: its sources without their tests, and a manifest. */
+export function sdkFiles(root = sdkRoot()): { path: string; content: string }[] {
+  const files: { path: string; content: string }[] = [];
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const full = join(folder, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
+        files.push({
+          path: relative(root, full).replaceAll("\\", "/"),
+          content: readFileSync(full, "utf8"),
+        });
+      }
+    }
+  };
+  walk(join(root, "src"));
+  const own = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    exports: Record<string, string>;
+  };
+  files.push(
+    {
+      path: "package.json",
+      content: `${JSON.stringify(
+        {
+          name: "@repo/extension-sdk",
+          private: true,
+          type: "module",
+          exports: own.exports,
+          scripts: { lint: "oxlint", typecheck: "tsc --noEmit" },
+          dependencies: { zod: "catalog:" },
+          devDependencies: {
+            "@nestjs/common": "catalog:",
+            "@nestjs/core": "catalog:",
+            "@repo/tsconfig": "workspace:*",
+            "@types/node": "catalog:",
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    },
+    {
+      path: "tsconfig.json",
+      content: `${JSON.stringify(
+        {
+          extends: "@repo/tsconfig/library.json",
+          compilerOptions: { types: ["node"] },
+          include: ["src"],
+        },
+        null,
+        2,
+      )}\n`,
+    },
+  );
+  return files.sort((a, b) => (a.path < b.path ? -1 : 1));
+}
+
+/** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
+export class ExtensionNotAdded extends ConflictException {
+  constructor(message: string, problems: string[]) {
+    super({ statusCode: 409, problem: "extension_not_added", message, problems });
+  }
+}
+
+const isMissing = (error: unknown) =>
+  error instanceof ExecutorError && error.problem === "not_found";
+
+/** The name of the branch a module is added on: free in the repository. */
+const BRANCH_PREFIX = "ext/";
+
+/**
+ * The modules of the projects (ADR 0051): what adding one to applications writes, shown first,
+ * then committed on a branch of its own that the person merges from the editor. The tool never
+ * runs the code of the extension: it applies its plan.
+ */
+@Injectable()
+export class ProjectExtensionsService {
+  constructor(
+    @Inject(ExtensionStore) private readonly store: ExtensionStore,
+    @Inject(ApplicationsService) private readonly applications: ApplicationsService,
+    @Inject(ExecutorClient) private readonly executor: ExecutorClient,
+    @Inject(RepositoryService) private readonly repositories: RepositoryService,
+    @Inject(GitHub) private readonly github: GitHub,
+  ) {}
+
+  /** The files of versions installed before, by commit: an archive is read once. */
+  private readonly releases = new Map<string, Promise<Map<string, string>>>();
+
+  /** The modules installed on a branch of a project, from its lock file. */
+  async list(projectId: string, branch: string): Promise<ProjectExtensions> {
+    const lock = readLock(await this.read(projectId, branch, LOCK_FILE));
+    return {
+      branch,
+      extensions: Object.entries(lock.extensions).map(([slug, locked]) => ({
+        slug,
+        id: locked.id,
+        version: locked.version,
+        apps: locked.apps,
+        settings: locked.settings,
+        tables: locked.tables.map((table) => table.name),
+        routes: locked.routes.map(({ method, path }) => ({ method, path })),
+      })),
+    };
+  }
+
+  /** What adding the module of `slug` would write, and why it could not. */
+  async preview(projectId: string, slug: string, body: AddExtension): Promise<ExtensionPreview> {
+    const { result, settings, key, plan, previous, conflicts } = await this.work(
+      projectId,
+      slug,
+      body,
+    );
+    const before = new Set(
+      result.changes.filter((change) => change.content !== null).map((change) => change.path),
+    );
+    const existing = await this.existingOf(projectId, body.branch, [...before]);
+    return {
+      plan: key,
+      settings,
+      installed: previous?.version ?? null,
+      conflicts,
+      files: result.changes.map((change) => ({
+        path: change.path,
+        change:
+          change.content === null ? "removed" : existing.has(change.path) ? "changed" : "added",
+      })),
+      tables: plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
+      routes: plan.operations.flatMap((each) =>
+        each.op === "route" ? [{ method: each.method, path: each.path }] : [],
+      ),
+      env: plan.operations.flatMap((each) =>
+        each.op === "env" ? [{ name: each.name, secret: each.secret ?? false }] : [],
+      ),
+      providers: plan.operations.flatMap((each) =>
+        each.op === "provider" ? [{ kind: each.kind, name: each.name }] : [],
+      ),
+      dependencies: plan.operations.flatMap((each) =>
+        each.op === "dependency" ? Object.keys(each.catalog) : [],
+      ),
+      problems: result.problems,
+      warnings: result.warnings,
+    };
+  }
+
+  /** Adds the module of `slug` on a new branch from `body.branch`, to merge from the editor. */
+  async add(projectId: string, slug: string, body: AddExtension) {
+    const { result, installed, previous } = await this.work(projectId, slug, body);
+    if (result.problems.length > 0) {
+      throw new ExtensionNotAdded(`${installed.extension.name} cannot be added`, result.problems);
+    }
+    const { branches } = await this.executor.describeWorkspace(projectId);
+    const taken = new Set(branches.map((branch) => branch.name));
+    let name = `${BRANCH_PREFIX}${slug}`;
+    for (let next = 2; taken.has(name); next++) name = `${BRANCH_PREFIX}${slug}-${next}`;
+    const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
+    const committed = await this.repositories.commit(projectId, {
+      branch: created.name,
+      parent: created.head,
+      message:
+        previous === undefined
+          ? `feat: add the extension ${installed.extension.id} ${installed.extension.version}`
+          : `feat: update the extension ${installed.extension.id} to ${installed.extension.version}`,
+      author: PLATFORM_AUTHOR,
+      changes: result.changes,
+    });
+    return { branch: committed.branch, commit: committed.commit };
+  }
+
+  private async work(projectId: string, slug: string, body: AddExtension) {
+    const installed = this.store.find(slug);
+    if (!installed) throw new NotFoundException(`No extension ${slug} in this instance`);
+    const { extension } = installed;
+    const settings = planSettingsOf(extension, body.settings);
+    const key = planKey(settings);
+    const raw = readPlan(installed, key);
+    if (raw === undefined) {
+      throw new ExtensionNotAdded(`${extension.name} has no plan for ${key}`, [
+        `plans/${key}.json is not in the extension`,
+      ]);
+    }
+    const read = planSchema.safeParse(raw);
+    if (!read.success) {
+      throw new ExtensionNotAdded(`The plan ${key} of ${extension.name} is not valid`, [
+        read.error.message,
+      ]);
+    }
+    const plan = read.data;
+    const planProblems = problemsOfPlan(plan, slug);
+    if (planProblems.length > 0) {
+      throw new ExtensionNotAdded(
+        `The plan ${key} of ${extension.name} is not valid`,
+        planProblems,
+      );
+    }
+    const apps = await this.appsOf(projectId, body.apps);
+    const project = await this.projectFiles(
+      projectId,
+      body.branch,
+      slug,
+      apps.map((app) => app.folder),
+    );
+    const previous = readLock(project.get(LOCK_FILE)).extensions[slug];
+    const base = previous ? await this.baseOf(installed, previous) : undefined;
+    const result: InstallResult = planInstall({
+      extension,
+      plan,
+      settings,
+      apps,
+      source: sourceOf(installed),
+      extensionFile: (path) => readExtensionFile(installed, path),
+      projectFile: (path) => project.get(path),
+      sdkFiles: sdkFiles(),
+      baseFile: base && ((path) => base(path)),
+    });
+    // Both the person and the new version changed these: merged as git does, in conflict markers
+    // where they touch the same lines, to solve in the editor before the branch is merged.
+    const conflicts: string[] = [];
+    for (const merge of result.merges) {
+      const merged = await this.executor.mergeTexts(projectId, merge);
+      if (merged.conflicts > 0) conflicts.push(merge.path);
+      const change = result.changes.find((each) => each.path === merge.path);
+      if (change) change.content = merged.content;
+    }
+    return { result, settings, key, plan, installed, previous, conflicts };
+  }
+
+  /**
+   * The files of the version installed on the branch, the base of the merges: those of the
+   * instance when it is the same commit, else read again from its release. Undefined when GitHub
+   * cannot give them: the update then replaces the files, and says which.
+   */
+  private async baseOf(installed: InstalledExtension, previous: LockedExtension) {
+    if (previous.source.commit === installed.source.commit) {
+      return (path: string) => readExtensionFile(installed, path);
+    }
+    const { repository, commit, folder } = previous.source;
+    let files = this.releases.get(commit);
+    if (!files) {
+      files = this.downloadRelease(repository, commit, folder, previous.files);
+      this.releases.set(commit, files);
+      // A few versions at most: an instance updates one extension at a time.
+      if (this.releases.size > 8) this.releases.delete(this.releases.keys().next().value!);
+    }
+    try {
+      const read = await files;
+      return (path: string) => read.get(path);
+    } catch {
+      this.releases.delete(commit);
+      return undefined;
+    }
+  }
+
+  private async downloadRelease(
+    repository: string,
+    commit: string,
+    folder: string,
+    paths: readonly string[],
+  ) {
+    const temporary = await mkdtemp(join(tmpdir(), "extension-base-"));
+    try {
+      const root = await this.github.download(repository, commit, temporary);
+      const files = new Map<string, string>();
+      const top = resolve(root, folder);
+      for (const path of paths) {
+        // The lock file is the project's, anyone's to write: a path out of the folder reads nothing.
+        const file = resolve(top, path);
+        if (relative(root, top).startsWith("..") || relative(top, file).startsWith("..")) continue;
+        try {
+          files.set(path, await readFile(file, "utf8"));
+        } catch {
+          // A file the release lacks has no base: the update replaces it.
+        }
+      }
+      return files;
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  }
+
+  /** The applications asked, by folder, with the kind of each. */
+  private async appsOf(projectId: string, folders: readonly string[]) {
+    const read = await this.applications.read(projectId);
+    return folders.map((folder) => {
+      const application = read.applications.find((each) => each.slug === folder);
+      return { folder, kind: (application && read.kinds[application.id]) ?? "unknown" };
+    });
+  }
+
+  /** The files of the project the install reads, those absent left out. */
+  private async projectFiles(projectId: string, branch: string, slug: string, apps: string[]) {
+    const lock = readLock(await this.read(projectId, branch, LOCK_FILE));
+    const folders = new Set([...apps, ...(lock.extensions[slug]?.apps ?? [])]);
+    const paths = [
+      LOCK_FILE,
+      "pnpm-workspace.yaml",
+      "packages/db/src/schema.ts",
+      "packages/db/src/extensions.ts",
+      "packages/db/package.json",
+      `packages/${slug}/package.json`,
+      `${SDK_FOLDER}/package.json`,
+      ...(lock.extensions[slug]?.files ?? []).map((file) => `packages/${slug}/${file}`),
+      ...[...folders].flatMap((folder) =>
+        [
+          "package.json",
+          ".env.example",
+          "src/app.module.ts",
+          "src/database.ts",
+          "src/extensions.ts",
+        ].map((file) => `apps/${folder}/${file}`),
+      ),
+    ];
+    const files = new Map<string, string>();
+    await Promise.all(
+      paths.map(async (path) => {
+        const content = await this.read(projectId, branch, path);
+        if (content !== undefined) files.set(path, content);
+      }),
+    );
+    return files;
+  }
+
+  /** Which of `paths` the branch has. */
+  private async existingOf(projectId: string, branch: string, paths: string[]) {
+    const { files } = await this.executor.status(projectId, { branch, paths });
+    return new Set(files.filter((file) => file.sha !== null).map((file) => file.path));
+  }
+
+  private async read(projectId: string, branch: string, path: string) {
+    try {
+      return (await this.executor.file(projectId, branch, path)).content ?? undefined;
+    } catch (error) {
+      if (isMissing(error)) return undefined;
+      throw error;
+    }
+  }
+}
+
+/** The values of the settings that pick a plan: those given, else their defaults. */
+export function planSettingsOf(extension: Extension, given: Record<string, boolean | string>) {
+  const settings: Record<string, boolean | string> = {};
+  for (const [name, setting] of Object.entries(extension.settings ?? {})) {
+    if (setting.type === "boolean") {
+      const value = given[name];
+      settings[name] = typeof value === "boolean" ? value : (setting.default ?? false);
+    } else if (setting.type === "choice") {
+      const value = given[name];
+      settings[name] =
+        typeof value === "string" && setting.options.includes(value)
+          ? value
+          : (setting.default ?? setting.options[0]!);
+    }
+  }
+  return settings;
+}
+
+const sourceOf = (installed: InstalledExtension) => ({
+  repository: installed.source.repository,
+  folder: installed.source.folder,
+  commit: installed.source.commit,
+});

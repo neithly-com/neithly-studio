@@ -1621,18 +1621,29 @@ export class Repository {
       "--date-order",
       "--fixed-strings",
       `--author=<${marks.email}>`,
-      "--format=%H%x00%ae%x00%s",
+      "--format=%H%x00%ae%x00%s%x00%cI",
       head,
       "--",
     ]);
     const fields = stdout.toString().split("\0");
     const subjects = new Set(marks.subjects);
     let commit: string | null = null;
-    for (let at = 0; commit === null && at + 2 < fields.length; at += 3) {
-      const [sha, email, subject] = fields.slice(at, at + 3) as [string, string, string];
-      if (email === marks.email && subjects.has(subject)) commit = objectId(sha);
+    let since: string | null = null;
+    // `-z` ends each record with a NUL that the next one's first field follows (git's own
+    // separator), so a record is four fields.
+    for (let at = 0; commit === null && at + 3 < fields.length; at += 4) {
+      const [sha, email, subject, date] = fields.slice(at, at + 4) as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      if (email === marks.email && subjects.has(subject)) {
+        commit = objectId(sha);
+        since = date.trim();
+      }
     }
-    return { head, commit, apps: commit === null ? [] : await this.appsOf(commit) };
+    return { head, commit, since, apps: commit === null ? [] : await this.appsOf(commit) };
   }
 
   /** The folders of `apps/` in a commit. */
