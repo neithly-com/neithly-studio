@@ -76,7 +76,8 @@
     },
     "noFormat": "None",
     "datesIncludedZone": "Dates included. A moment is written with its time zone: <date>{{date}}</date>.",
-    "titleOf": "Constraints · <name>{{name}}</name>"
+    "titleOf": "Constraints · <name>{{name}}</name>",
+    "customFormat": "Custom"
   },
   "removeValue": "Remove {{value}}",
   "default": {

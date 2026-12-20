@@ -89,6 +89,8 @@ renamed with the tool, in its form or in the Code view: the tool keeps its value
 **Uniqueness and indexes** lists what covers several columns: _Unique over nom, ville_ forbids two rows with the same pair, an index makes searches on its columns faster. Add one by ticking its columns; remove one with its trash can. They are written as the third argument of the table in the code.
 
 **A constraint over the row** compares columns of the same row, like a maximum that must stay above a minimum. Type its name and an expression over `value` (`value.maximum >= value.minimum * 2`), with numbers, text, `+ - * / %`, comparisons, `&&`, `||` and `!`; the field proposes the columns after `value.`. It is written as a named `check` of the table, and listed under _Rules written in the code_, where its trash can takes it off.
+
+In the constraints of a text field, **Format** offers the usual formats (email, URL, UUID, date, IP…) and **Custom**: only Custom shows the **Pattern** field, a regular expression. A format and a pattern do not go together, so picking one removes the other.
 A table, and each column (with its book button), has a display name and documentation. They are kept in the code as comment lines above it (`// @name Invoices` for the name), so the Code view and the form agree.
 A new column can be a list of values of its type: tick **A list of values**. A list has no default value, and a relation cannot be a list.
 
