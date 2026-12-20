@@ -182,7 +182,7 @@ export function CommandPalette({
       },
       {
         value: "settings",
-        label: t("common:nav.settings"),
+        label: t("common:nav.preferences"),
         hint: t("palette.hints.page"),
         run: () => navigate(settingsLink()),
       },

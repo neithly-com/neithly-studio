@@ -75,7 +75,9 @@ describe("the navigation on a phone", () => {
   it("is a drawer opened from the header, which takes the focus and keeps Tab inside", async () => {
     await screenOf(390, 844);
     const screen = await renderApp("/settings");
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
     // No sidebar beside the page, nor any of its reads.
     expect(screen.getByRole("navigation", { name: "Navigation" }).elements()).toEqual([]);
 
@@ -118,7 +120,9 @@ describe("the navigation on a phone", () => {
     // A key of one letter is ignored while the focus is in a dialog.
     await userEvent.keyboard("gs");
 
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
   });
 
   it("closes on a link to the page it is on, the focus back on its button", async () => {
@@ -192,7 +196,9 @@ describe("the navigation on a phone", () => {
     const drawer = screen.getByRole("dialog", { name: "Navigation" });
     await expect.element(drawer.getByRole("link", { name: "Vue du projet" })).toBeVisible();
     // The settings of the tool, at the bottom: those of the environment are named after it.
-    await expect.element(drawer.getByRole("link", { name: "Réglages", exact: true })).toBeVisible();
+    await expect
+      .element(drawer.getByRole("link", { name: "Préférences", exact: true }))
+      .toBeVisible();
     await expect
       .element(drawer.getByRole("button", { name: "Fermer la navigation" }))
       .toBeVisible();
@@ -593,7 +599,7 @@ describe("the pages of the shell", () => {
       for (const [path, title] of [
         ["/", "Projets"],
         [`/projects/boutique`, "Boutique"],
-        ["/settings", "Réglages"],
+        ["/settings", "Préférences"],
         ["/an/old/link", "Page introuvable"],
       ] as const) {
         const screen = await renderApp(path);
@@ -611,7 +617,9 @@ describe("the pages of the shell", () => {
   it("keeps each choice of the settings on one line on a phone", async () => {
     await screenOf(360, 800);
     const screen = await renderApp("/settings");
-    await expect.element(screen.getByRole("heading", { name: "Réglages", level: 1 })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
 
     for (const group of screen.getByRole("group").elements()) {
       const tops = new Set(
@@ -697,7 +705,7 @@ describe("the frame of a page", () => {
    */
   const PAGES: { path: string; heading: RegExp; column: "narrow" | "console"; trail: boolean }[] = [
     { path: "/", heading: /^Projets$/, column: "console", trail: false },
-    { path: "/settings", heading: /^Réglages$/, column: "narrow", trail: false },
+    { path: "/settings", heading: /^Préférences$/, column: "narrow", trail: false },
     { path: "/nulle-part", heading: /^Page introuvable$/, column: "narrow", trail: false },
     { path: `/projects/boutique`, heading: /^Boutique$/, column: "console", trail: true },
     { path: overview, heading: /^Tableau de bord$/, column: "console", trail: true },

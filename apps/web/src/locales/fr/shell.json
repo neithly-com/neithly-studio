@@ -80,7 +80,7 @@
   "shortcuts": {
     "then": "puis",
     "title": "Raccourcis clavier",
-    "off": "Les raccourcis à une touche sont désactivés dans les <to>réglages</to>.",
+    "off": "Les raccourcis à une touche sont désactivés dans les <to>préférences</to>.",
     "failed": "Les raccourcis n'ont pas pu se charger.",
     "groups": {
       "everywhere": "Partout",
@@ -96,7 +96,7 @@
       "flux": "Aller au flux de l'environnement",
       "workflows": "Aller aux workflows de l'environnement",
       "runs": "Aller aux runs de l'environnement",
-      "settings": "Aller aux réglages",
+      "settings": "Aller aux préférences",
       "next": "Run suivant de la liste",
       "previous": "Run précédent de la liste",
       "open": "Ouvrir le run choisi en pleine page",

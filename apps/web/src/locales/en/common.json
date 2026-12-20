@@ -14,7 +14,8 @@
     "events": "Events",
     "database": "Database",
     "applications": "Applications",
-    "projects": "Projects"
+    "projects": "Projects",
+    "preferences": "Preferences"
   },
   "appName": "No-code tool",
   "upcoming": "Coming soon",
