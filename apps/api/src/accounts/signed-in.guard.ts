@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import {
   type CanActivate,
   type ExecutionContext,
+  ForbiddenException,
   Inject,
   Injectable,
   SetMetadata,
@@ -15,9 +16,22 @@ import { AccountsService } from "#src/accounts/accounts.service";
 import { sessionTokenOf } from "#src/accounts/session-cookie";
 
 const OPEN = "accounts:open";
+const ADMIN = "accounts:admin";
+const READERS = "accounts:readers";
 
 /** A route anyone reaches, signed in or not: the health, and those that sign in. */
 export const Open = () => SetMetadata(OPEN, true);
+
+/** A route of the admins alone: the people and their invitations. */
+export const AdminOnly = () => SetMetadata(ADMIN, true);
+
+/**
+ * A route that only reads, though it is a POST (a search asks a body): a reader may call it. The
+ * guard lets a reader through the safe methods alone otherwise.
+ */
+export const ForReaders = () => SetMetadata(READERS, true);
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** The account a request is signed in with, which the guard puts on it. */
 export type SignedInRequest = IncomingMessage & { account?: Account };
@@ -41,7 +55,8 @@ export class SessionReader {
 /**
  * Every route asks a session (ADR 0039), but those marked `@Open()`. While the tool has no
  * account, none is asked: its first opening makes one, and an installation of before the accounts
- * keeps working until then.
+ * keeps working until then. Then the role decides: a reader reads (the safe methods, and the
+ * routes marked `@ForReaders()`), a developer does all but `@AdminOnly()`, an admin does all.
  */
 @Injectable()
 export class SignedInGuard implements CanActivate {
@@ -51,17 +66,32 @@ export class SignedInGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext) {
-    if (
-      this.reflector.getAllAndOverride<boolean>(OPEN, [context.getHandler(), context.getClass()])
-    ) {
+    const where = [context.getHandler(), context.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(OPEN, where)) {
       return true;
     }
-    const request = context.switchToHttp().getRequest<SignedInRequest>();
+    const request = context.switchToHttp().getRequest<SignedInRequest & { method: string }>();
     const who = await this.sessions.read(request);
     if (who === undefined) {
       throw new UnauthorizedException("Sign in first");
     }
-    if (who !== "none yet") request.account = who;
+    const admin = this.reflector.getAllAndOverride<boolean>(ADMIN, where);
+    if (who === "none yet") {
+      // The people have no meaning before the first account: it is made from its own screen.
+      if (admin) throw new UnauthorizedException("Sign in first");
+      return true;
+    }
+    request.account = who;
+    if (admin && who.role !== "admin") {
+      throw new ForbiddenException("Only an admin may do this");
+    }
+    if (
+      who.role === "reader" &&
+      !SAFE_METHODS.has(request.method) &&
+      !this.reflector.getAllAndOverride<boolean>(READERS, where)
+    ) {
+      throw new ForbiddenException("A reader may only read");
+    }
     return true;
   }
 }

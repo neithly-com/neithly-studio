@@ -25,6 +25,16 @@ is who, and what each may do.
   deletes the session on the server.
 - **Every route asks a session** (a global guard), but the health and the routes of the session
   (`@Open()`). The WebSocket of the language server asks it too.
+- **Roles** (#656), read from the database at each request, so a change applies at once:
+  - a **reader** reads: the safe methods (GET, HEAD, OPTIONS), and the POSTs that only read, marked
+    `@ForReaders()` (search, format);
+  - a **developer** does all but what is marked `@AdminOnly()`: the people and the invitations;
+  - an **admin** does all. The tool keeps one admin at least: a demotion or a removal that would
+    leave none is refused (409), under a lock.
+- **Invitations**: an admin makes a link for a role (`/invitations/<token>` in the console), valid
+  7 days, shown once; the table keeps its SHA-256. Opening it, the person gives a name, an
+  address and a password: the link is used up in the same transaction as the account is made.
+  No email is sent: the admin gives the link as they wish.
 - **Failed sign-ins are counted by address**, in memory: after 5 in 15 minutes the address waits.
   The tool is one process (ADR 0021); a restart gives a guesser 5 more tries, not a way in. An
   unknown address costs the same scrypt as a wrong password, and gets the same answer.

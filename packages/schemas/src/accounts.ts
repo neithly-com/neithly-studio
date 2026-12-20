@@ -56,3 +56,39 @@ export const signInSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(PASSWORD_MAX),
 });
+
+/** A person of the tool, as the admins see them. */
+export const personSchema = accountSchema.extend({ createdAt: z.iso.datetime() });
+export const peopleSchema = z.object({ people: z.array(personSchema) });
+export type Person = z.infer<typeof personSchema>;
+
+export const personParams = z.object({ accountId: z.uuid() });
+export const newRoleSchema = z.object({ role: roleSchema });
+
+/** The longest an invitation stays valid, in days: a link left in a chat does not live for ever. */
+export const INVITATION_DAYS = 7;
+
+export const newInvitationSchema = z.object({ role: roleSchema });
+
+/** A pending invitation. Its link is shown once, when it is made: only its hash is kept. */
+export const invitationSchema = z.object({
+  id: z.uuid(),
+  role: roleSchema,
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export const invitationsSchema = z.object({ invitations: z.array(invitationSchema) });
+export const createdInvitationSchema = invitationSchema.extend({
+  /** The secret of the link, `/invitations/<token>` in the console. */
+  token: z.string(),
+});
+export const invitationParams = z.object({ invitationId: z.uuid() });
+export type Invitation = z.infer<typeof invitationSchema>;
+
+/** What the page of an invitation shows before the account is made. */
+export const invitationStateSchema = z.object({ role: roleSchema });
+export const invitationToken = z.object({ token: z.string().min(20).max(200) });
+
+export const acceptInvitationSchema = firstAccountSchema.extend({
+  token: invitationToken.shape.token,
+});
