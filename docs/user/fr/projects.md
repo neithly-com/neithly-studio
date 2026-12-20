@@ -9,7 +9,8 @@ workflows, ou FastAPI ; un **site web** est construit avec Vite. Un projet en co
 
 Ajoutez une API depuis la page du projet : elle va dans vos changements, en brouillons, et existe
 une fois commitée. Choisissez son modèle : **NestJS**, avec workflows, événements et tables, ou un
-modèle qu'apporte une extension, comme **FastAPI**, en Python, avec sa santé, son API
+modèle qu'apporte une extension, comme **FastAPI**, en Python (importez-la d'abord, voir
+[Extensions](#extensions)), avec sa santé, son API
 d'administration et ses journaux, qui lit les tables du projet avec SQLAlchemy. Les workflows et les
 événements restent dans les API NestJS.
 La page de chaque application nomme son framework, tel que son code le dit ; une application FastAPI
@@ -31,18 +32,23 @@ réglages du projet.
 ## Extensions
 
 Une extension apprend à l'outil un nouveau type d'application, comme FastAPI en Python. Elle
-s'installe une fois pour toute l'instance, et chaque projet peut s'en servir.
+s'installe une fois pour toute l'instance, et chaque projet peut s'en servir. L'outil n'en fournit
+aucune : NestJS et Vite sont les siens, et tout autre type, officiel compris, s'importe depuis
+GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extensions`.
 
 - **Extensions**, en bas de la barre latérale, montre chaque extension de l'instance en carte : qui
   est derrière (officielle ou communauté), ce qu'elle apporte, sa version, et combien d'applications
   s'en servent. Avec un projet ouvert, celles qu'utilisent ses applications viennent en premier.
 - **Importer une extension** lit un dépôt GitHub public, comme
   `neithly-com/nocode-platform-extensions`, à sa dernière version ou à celle que vous choisissez, et
-  liste les extensions qu'il contient. Choisissez-en une et installez-la.
+  liste les extensions qu'il contient, chacune par son dossier (FastAPI est `app-kinds/fastapi`).
+  Choisissez-en une et installez-la.
 - Ouvrez une carte pour voir son détail : les outils qu'elle télécharge au premier besoin (Python,
   uv…), d'où elle vient, les applications qui s'en servent. Quand son dépôt a une version plus
   récente, **Mettre à jour** l'installe : les applications déjà faites gardent leur code.
 - **Désinstaller** est refusé tant qu'une application s'en sert : retirez d'abord l'application.
+- Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la
+  démarre pas : son déploiement le dit. Importez de nouveau l'extension pour la faire tourner.
 
 ## Avec ou sans remote
 
