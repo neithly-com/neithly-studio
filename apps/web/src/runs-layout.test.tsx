@@ -293,19 +293,24 @@ describe("the motion of the list", () => {
   });
 
   it("turns the refresh icon for a read the viewer asked for, never for a live one", async () => {
-    let release = () => {};
+    // Every read after the first is held until released. A live read that starts before the
+    // preference changes must be let go as well: holding one resolver would leave it pending, and
+    // the icon would turn for it for ever.
+    const held: Array<() => void> = [];
+    const release = () => held.splice(0).forEach((resolve) => resolve());
     let reads = 0;
     worker.use(
       getListEnvironmentRunsMockHandler(async () => {
         reads += 1;
         if (reads > 1) {
           await new Promise<void>((resolve) => {
-            release = resolve;
+            held.push(resolve);
           });
         }
         return runs;
       }),
     );
+    onTestFinished(release);
     const clock = pollingClock();
     const screen = await renderApp(page);
     delete document.documentElement.dataset.motionOff;
