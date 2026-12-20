@@ -67,6 +67,7 @@ request of its own when nothing is built yet.
 | [0050](0050-mcp-server.md)                            | An MCP server for AI assistants, read only                      | accepted, started                     |
 | [0051](0051-extensions-v2.md)                         | Extensions v2: one manifest, a JSON plan and a marketplace      | accepted (#762)                       |
 | [0052](0052-editor-linter.md)                         | The project's linter in the editor                              | accepted, built                       |
+| [0053](0053-api-keys.md)                              | API keys for programs and AI assistants                         | accepted, built                       |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).

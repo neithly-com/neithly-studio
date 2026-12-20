@@ -16,7 +16,7 @@ const addressOf = (input: Parameters<typeof fetch>[0]) =>
 interface Call {
   method: string;
   url: URL;
-  cookie: string | null;
+  authorization: string | null;
 }
 
 /** The server and a client wired together, over a fake API that records what it is asked. */
@@ -27,11 +27,11 @@ async function connect(answer: (url: URL) => Response) {
     calls.push({
       method: init?.method ?? "GET",
       url,
-      cookie: new Headers(init?.headers).get("cookie"),
+      authorization: new Headers(init?.headers).get("authorization"),
     });
     return answer(url);
   };
-  const api = createApi({ url: "http://tool.test/", session: "token" }, fetchImpl);
+  const api = createApi({ url: "http://tool.test/", key: "nck_token" }, fetchImpl);
   const server = createServer(api);
   const client = new Client({ name: "test", version: "0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -66,7 +66,7 @@ describe("the tools", () => {
     const result = await client.callTool({ name: "list_projects", arguments: {} });
     expect(JSON.parse(textOf(result))).toEqual({ projects: [{ name: "Shop" }] });
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ method: "GET", cookie: "nocode_session=token" });
+    expect(calls[0]).toMatchObject({ method: "GET", authorization: "Bearer nck_token" });
     expect(calls[0]!.url.pathname).toBe("/projects");
   });
 

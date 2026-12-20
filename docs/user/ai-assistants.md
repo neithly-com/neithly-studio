@@ -19,20 +19,20 @@ with the rights of the account you give it. It writes nothing.
 ## Set it up
 
 1. In the repository of the tool, build the server: `pnpm --filter @repo/mcp build`.
-2. Create an account for the assistant in **People** (a Reader is enough: it only reads).
+2. In **Preferences > API keys**, make a key: give it a name, check **Read only** if the assistant
+   should only read, and copy its text: it is shown once, and the tool keeps no copy.
 3. Tell your assistant to start it. For Claude Code:
 
 ```bash
 claude mcp add nocode \
   --env NOCODE_URL=http://localhost:3000 \
-  --env NOCODE_EMAIL=assistant@example.com \
-  --env NOCODE_PASSWORD=… \
+  --env NOCODE_API_KEY=nck_… \
   -- node /path/to/repository/packages/mcp/dist/nocode-mcp.js
 ```
 
-`NOCODE_URL` is the address of the API of the tool. An account that signs in by passkey or GitHub
-has no password: give `NOCODE_SESSION` instead, the value of the `nocode_session` cookie of a
-browser signed in as that account.
+`NOCODE_URL` is the address of the API of the tool. The key has the rights of your account, or
+those of a Reader when it is read only; it never manages people or other keys. Revoke it in the
+same menu when you stop using it: it stops working at once. The menu shows when each key was last
+used.
 
-Keep the password out of files you commit. The assistant sees what the account sees, so give it an
-account that sees only what you want it to read.
+Keep the key out of files you commit.

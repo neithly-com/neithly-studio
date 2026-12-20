@@ -1,11 +1,9 @@
-/** What the server needs to reach the tool: its address, and who it signs in as. */
+/** What the server needs to reach the tool: its address, and the API key it acts with. */
 export interface Credentials {
   /** The address of the API of the tool, with no trailing slash. */
   url: string;
-  /** The session token of an account, as the cookie `nocode_session` holds it. */
-  session?: string;
-  email?: string;
-  password?: string;
+  /** An API key of an account (ADR 0051), sent as `Authorization: Bearer`. */
+  key?: string;
 }
 
 /** A call the API refused or could not answer, in a sentence for the assistant that asked. */
@@ -16,20 +14,6 @@ export type Query = Record<string, string | number | undefined>;
 export interface Api {
   /** Reads a route of the API. There is no other verb: this server only reads (ADR 0050). */
   get: (path: string, query?: Query) => Promise<unknown>;
-}
-
-const SESSION_COOKIE = "nocode_session";
-
-/** The token a `Set-Cookie` header of the API sets for the session, if it sets one. */
-function sessionOf(response: Response) {
-  for (const cookie of response.headers.getSetCookie()) {
-    const [pair] = cookie.split(";");
-    const at = pair?.indexOf("=") ?? -1;
-    if (pair && at > 0 && pair.slice(0, at).trim() === SESSION_COOKIE) {
-      return pair.slice(at + 1).trim() || undefined;
-    }
-  }
-  return undefined;
 }
 
 async function messageOf(response: Response) {
@@ -44,42 +28,19 @@ async function messageOf(response: Response) {
 }
 
 /**
- * The API as an account sees it (ADR 0050): every call carries the session of the account, so the
- * role of the account decides what is read, as in the console. Without a session token, the server
- * signs in with the e-mail and the password, and signs in again when the API says the session
- * ended. A tool with no account yet asks nothing.
+ * The API as an account sees it (ADR 0050): every call carries the API key of the account
+ * (ADR 0051), so the rights of the key decide what is read, as in the console. A tool with no
+ * account yet asks nothing.
  */
 export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fetch): Api {
   const base = credentials.url.replace(/\/+$/, "");
-  let session = credentials.session;
-
-  async function signIn() {
-    if (!(credentials.email && credentials.password)) return;
-    let response: Response;
-    try {
-      response = await fetchImpl(`${base}/session`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: credentials.email, password: credentials.password }),
-        redirect: "manual",
-      });
-    } catch {
-      throw new ApiError(`The tool does not answer at ${base}`);
-    }
-    if (!response.ok) {
-      throw new ApiError(
-        `Signing in with NOCODE_EMAIL was refused (${response.status}): ${await messageOf(response)}`,
-      );
-    }
-    session = sessionOf(response);
-  }
 
   async function call(url: string) {
     try {
       return await fetchImpl(url, {
         headers: {
           accept: "application/json",
-          ...(session ? { cookie: `${SESSION_COOKIE}=${session}` } : {}),
+          ...(credentials.key ? { authorization: `Bearer ${credentials.key}` } : {}),
         },
         redirect: "manual",
         signal: AbortSignal.timeout(30_000),
@@ -96,15 +57,12 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
         if (value !== undefined) params.set(key, String(value));
       }
       const url = `${base}${path}${params.size > 0 ? `?${params.toString()}` : ""}`;
-      if (session === undefined) await signIn();
-      let response = await call(url);
-      if (response.status === 401 && credentials.email && credentials.password) {
-        await signIn();
-        response = await call(url);
-      }
+      const response = await call(url);
       if (response.status === 401) {
         throw new ApiError(
-          "The tool asks to sign in: set NOCODE_EMAIL and NOCODE_PASSWORD, or NOCODE_SESSION",
+          credentials.key
+            ? "The tool refused NOCODE_API_KEY: it is wrong or revoked. Make a key in Preferences > API keys"
+            : "The tool asks for an API key: make one in Preferences > API keys and set NOCODE_API_KEY",
         );
       }
       if (!response.ok) {
