@@ -1,4 +1,12 @@
 export { conditionInWords, type ConditionWords, type Words } from "./condition";
+export {
+  COMPARISONS,
+  type Comparison,
+  type ConditionGroup,
+  type ConditionLeaf,
+  conditionTree,
+  writeCondition,
+} from "./condition-tree";
 export { type Constant, constantsOf, type ImportedName, importedNames } from "./constants";
 export {
   checkNewEvent,

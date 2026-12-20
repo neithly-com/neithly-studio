@@ -9781,6 +9781,38 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     await app.close();
   });
 
+  it("merges a branch into another with no request kept (ADR 0048)", async () => {
+    const id = await project();
+    await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
+    const pair = `source=dev&target=main`;
+    const compared = await api()
+      .get(`/projects/${id}/branch-merges/comparison?${pair}`)
+      .expect(200);
+    expect(compared.body.state).toBe("fast_forward");
+
+    const merged = await api()
+      .post(`/projects/${id}/branch-merges?${pair}`)
+      .send({ expected: { source: head(id, "dev"), target: head(id, "main") }, author: grace })
+      .expect(200);
+    expect(merged.body).toEqual({ commit: head(id, "dev"), method: "fast_forward" });
+    expect(head(id, "main")).toBe(head(id, "dev"));
+    // Nothing is kept: no request exists after it.
+    const { body } = await api().get(`/projects/${id}/merge-requests`).expect(200);
+    expect(body).toEqual({ requests: [] });
+  });
+
+  it("refuses a merge made on heads that moved", async () => {
+    const id = await project();
+    await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
+    const stale = head(id, "main");
+    await change(id, "dev", { "README.md": "dev 2\n" }, "Change it again");
+    await api()
+      .post(`/projects/${id}/branch-merges?source=dev&target=main`)
+      .send({ expected: { source: head(id, "main"), target: stale }, author: grace })
+      .expect(409);
+    expect(head(id, "main")).toBe(stale);
+  });
+
   it("opens requests numbered in their project, and lists the open ones first", async () => {
     const id = await project();
     const first = await open(id, "dev", "main", "Livrer la boutique").expect(201);

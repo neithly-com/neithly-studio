@@ -6,7 +6,7 @@ import { delimiter, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { appEnv } from "#src/env";
-import { CLOSE } from "#src/language-server";
+import { CLOSE } from "#src/language-servers/language-server";
 import { WorkspacesService } from "#src/workspaces.service";
 
 // The language server a guest's kind brings (ADR 0032), as Pyright for FastAPI: started from the
