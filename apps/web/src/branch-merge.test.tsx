@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
+import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -29,6 +30,8 @@ const withProduction: Project = {
 
 let compared: BranchComparison;
 const asked: URLSearchParams[] = [];
+const ORDERS = "apps/api/src/orders.ts";
+const resolved: { query: URLSearchParams; body: unknown }[] = [];
 const sent: { query: URLSearchParams; body: unknown }[] = [];
 
 const comparison = (
@@ -74,6 +77,36 @@ const worker = mockApi(
     asked.push(new URL(request.url).searchParams);
     return HttpResponse.json(compared);
   }),
+  http.get("*/projects/:projectId/branch-merges/conflicts", () =>
+    HttpResponse.json({
+      source: { name: "dev", head: HEAD },
+      target: { name: "main", head: OTHER },
+      files: [
+        {
+          path: ORDERS,
+          base: "text",
+          source: "text",
+          target: "text",
+          settles: true,
+          revision: "1",
+        },
+      ],
+    }),
+  ),
+  http.get("*/projects/:projectId/branch-merges/conflicts/file", () =>
+    HttpResponse.json({
+      path: ORDERS,
+      base: "export const rate = 1;\n",
+      source: "export const rate = 2;\n",
+      target: "export const rate = 3;\n",
+      merged: null,
+    }),
+  ),
+  http.post("*/projects/:projectId/branch-merges/conflicts", async ({ request }) => {
+    resolved.push({ query: new URL(request.url).searchParams, body: await request.json() });
+    compared = comparison("fast_forward");
+    return HttpResponse.json({ branch: "dev", commit: HEAD }, { status: 201 });
+  }),
   http.post("*/projects/:projectId/branch-merges", async ({ request }) => {
     sent.push({ query: new URL(request.url).searchParams, body: await request.json() });
     return HttpResponse.json({ commit: HEAD, method: "fast_forward" });
@@ -84,6 +117,7 @@ function reset(state: BranchComparison["state"], conflicts: string[] = []) {
   compared = comparison(state, conflicts);
   asked.length = 0;
   sent.length = 0;
+  resolved.length = 0;
   worker.resetHandlers();
 }
 
@@ -139,5 +173,28 @@ describe("merging the branch worked on from its menu", () => {
     await expect
       .element(dialog.getByRole("button", { name: "Fusionner", exact: true }))
       .toBeDisabled();
+  });
+
+  it("settles the files in conflict on the source, then lets the merge go", async () => {
+    reset("conflicts", [ORDERS]);
+    setPreferences({ author: { name: "Ada Lovelace", email: "ada@example.test" } });
+    const screen = await renderApp("/projects/boutique/editor", { keepPreferences: true });
+    const dialog = await openDialog(screen);
+    await dialog.getByRole("button", { name: "Régler les conflits" }).click();
+    const settle = screen.getByRole("dialog", { name: "Régler les conflits entre dev et main" });
+    const files = settle.getByRole("list", { name: "Conflits à régler" });
+    await files.getByRole("button", { name: /^orders\.ts/ }).click();
+    await settle.getByRole("button", { name: "Garder dev" }).click();
+    await settle.getByRole("button", { name: "Enregistrer sur dev" }).click();
+
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0]!.query.get("source")).toBe("dev");
+    expect(resolved[0]!.query.get("target")).toBe("main");
+    expect(resolved[0]!.body).toMatchObject({
+      expected: { source: HEAD, target: OTHER },
+      files: [{ path: ORDERS, keep: "source" }],
+    });
+    // Settled: the comparison is read again, and says the merge is a fast-forward.
+    await expect.element(dialog.getByText(/avance jusqu'au dernier commit/)).toBeVisible();
   });
 });
