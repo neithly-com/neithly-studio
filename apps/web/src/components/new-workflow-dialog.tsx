@@ -6,18 +6,22 @@ import {
   defaultStatusOf,
   isSlug,
   decoratorPathOf,
+  guardPathOf,
+  NEW_ROUTE_ACCESSES,
   NEW_ROUTE_METHODS,
   NEW_ROUTE_STATUSES,
+  type NewRouteAccess,
   type NewRouteMethod,
   type NewRouteStatus,
   type NewWorkflow,
   pathParametersOf,
   sameRoute,
+  servesKey,
   servesOperations,
   slugOf,
   workflowPathOf,
 } from "@repo/element-index";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, FilePlus, Globe, Workflow, Zap } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
@@ -98,6 +102,7 @@ export function NewWorkflowDialog({
     method: useId(),
     path: useId(),
     status: useId(),
+    access: useId(),
     event: useId(),
   };
   const [chosenFolder, setChosenFolder] = useState<string>();
@@ -109,6 +114,8 @@ export function NewWorkflowDialog({
   // Nest's own until another is chosen: a method changed then gives its own (J41).
   const [chosenStatus, setChosenStatus] = useState<NewRouteStatus>();
   const status = chosenStatus ?? defaultStatusOf(method);
+  // The key of the API unless another is chosen (ADR 0041): a route made in the editor is protected.
+  const [access, setAccess] = useState<NewRouteAccess>("key");
   const [typedPath, setTypedPath] = useState<string>();
   const [eventName, setEventName] = useState<string>();
   const [tried, setTried] = useState(false);
@@ -162,9 +169,22 @@ export function NewWorkflowDialog({
     name,
     trigger:
       trigger === "http"
-        ? { type: "http", method, path: routePath, status }
+        ? { type: "http", method, path: routePath, status, access }
         : { type: "event", event: event ?? { name: "", variable: "", path: "" } },
   };
+  // Whether the project serves `ForKey`: one made before it has no key to ask for.
+  const guard = guardPathOf(workflow.folder);
+  const keyed =
+    useQuery({
+      queryKey: ["new-workflow", "guard", projectId, branch, guard],
+      queryFn: () =>
+        readShown(projectId, branch, guard).then(
+          (shown) => shown !== null && servesKey(shown.text),
+          () => false,
+        ),
+      enabled: open && trigger === "http",
+      staleTime: 30_000,
+    }).data === true;
   const file = workflowPathOf(workflow);
   const takenBy = workflows.find((known) => known.slug === slug);
   const routeTakenBy =
@@ -207,6 +227,7 @@ export function NewWorkflowDialog({
     setTrigger("http");
     setMethod("POST");
     setChosenStatus(undefined);
+    setAccess("key");
     setTypedPath(undefined);
     setEventName(undefined);
     setTried(false);
@@ -256,7 +277,7 @@ export function NewWorkflowDialog({
         workflow,
         { path: modulePath, text: moduleNow.text },
         place && { ...place, text: controllerNow?.text },
-        { documented },
+        { documented, keyed },
       );
       if ("refused" in created) {
         setFailure(created.refused);
@@ -433,6 +454,26 @@ export function NewWorkflowDialog({
                   : t("workflow.defaultStatus", { status: defaultStatusOf(method), method })}
               </FieldDescription>
             </Field>
+            {keyed && (
+              <Field>
+                <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
+                <Select
+                  id={ids.access}
+                  value={access}
+                  aria-describedby={`${ids.access}-hint`}
+                  onChange={(changed) => setAccess(changed.target.value as NewRouteAccess)}
+                >
+                  {NEW_ROUTE_ACCESSES.map((one) => (
+                    <option key={one} value={one}>
+                      {t(`workflow.accesses.${one}`)}
+                    </option>
+                  ))}
+                </Select>
+                <FieldDescription id={`${ids.access}-hint`}>
+                  {t(`workflow.accessHints.${access}`)}
+                </FieldDescription>
+              </Field>
+            )}
           </div>
         ) : (
           <Field>

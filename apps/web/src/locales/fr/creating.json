@@ -24,6 +24,12 @@
     "method": "Méthode",
     "path": "Chemin",
     "response": "Réponse",
+    "access": "Accès",
+    "accesses": { "key": "Protégée par la clé", "public": "Publique" },
+    "accessHints": {
+      "key": "Un appel demande la clé de l'API dans l'en-tête x-api-key.",
+      "public": "Quiconque connaît l'adresse peut l'appeler."
+    },
     "noContent": "Ce que rend le workflow ne part pas.",
     "defaultStatus": "{{status}} par défaut pour un {{method}}.",
     "noEvents": "Cette application n'a aucun événement.",

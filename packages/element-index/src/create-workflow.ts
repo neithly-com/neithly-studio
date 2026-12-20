@@ -40,6 +40,9 @@ export type NewRouteStatus = (typeof NEW_ROUTE_STATUSES)[number];
 export const defaultStatusOf = (method: NewRouteMethod): NewRouteStatus =>
   method === "POST" ? 201 : 200;
 
+export const NEW_ROUTE_ACCESSES = ["key", "public"] as const;
+export type NewRouteAccess = (typeof NEW_ROUTE_ACCESSES)[number];
+
 /** What starts a new workflow: a request, or an event of its application. */
 export type NewTrigger =
   | {
@@ -48,6 +51,11 @@ export type NewTrigger =
       path: string;
       /** The code its route answers; Nest's own (`defaultStatusOf`) without one. */
       status?: NewRouteStatus;
+      /**
+       * Who may call the route (ADR 0041): `key` writes `@ForKey()` on it, where the project serves
+       * it (see {@link servesKey}); `public` and none write nothing.
+       */
+      access?: NewRouteAccess;
     }
   | {
       type: "event";
@@ -85,6 +93,7 @@ const SLUG = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
 const DECORATOR = "#src/workflows/workflow.decorator";
 const WORKFLOWS = "#src/workflows/workflows.module";
 const NEST = "@nestjs/common";
+const KEY_GUARD = "#src/apps/api-key.guard";
 /** The methods whose input comes in the body; the others take it from the query. */
 const WITH_BODY = new Set<NewRouteMethod>(["POST", "PUT", "PATCH"]);
 
@@ -277,6 +286,7 @@ function controllerSource(
   modulePath: string,
   workflow: NewWorkflow,
   documented: boolean,
+  keyed: boolean,
 ) {
   const tag = /^apps\/[^/]+\/src\/(.+)\/[^/]+$/.exec(modulePath)?.[1];
   const writer = new Writer(
@@ -290,7 +300,7 @@ function controllerSource(
       "",
     ].join("\n"),
   );
-  routeIn(writer, place, workflow, documented);
+  routeIn(writer, place, workflow, documented, keyed);
   const text = applyChanges(writer.text, writer.changes);
   const swagger = [
     ...(tag === undefined ? [] : ["ApiTags"]),
@@ -311,6 +321,7 @@ function controllerSource(
       ],
       [WORKFLOWS, "Workflows"],
       ...(documented ? [[DECORATOR, "operationOf"]] : []),
+      ...(guardsRoute(workflow, keyed) ? [[KEY_GUARD, "ForKey"]] : []),
     ]
       .toSorted(([a], [b]) => a!.localeCompare(b!))
       .map(([from, names]) => `import { ${names} } from ${quoted(from!)};`),
@@ -328,6 +339,20 @@ export const decoratorPathOf = (folder: string) =>
  */
 export const servesOperations = (decoratorText: string) =>
   /export\s+(?:function|const)\s+operationOf\b/.test(decoratorText);
+
+/**
+ * Whether the project's `api-key.guard.ts` serves `ForKey`, which protects a route with the key of
+ * its API: a project generated before it does not.
+ */
+export const servesKey = (guardText: string) => /export\s+const\s+ForKey\b/.test(guardText);
+
+/** The path of the guard of the key of an API, beside the folder of its app. */
+export const guardPathOf = (folder: string) =>
+  `${/^apps\/[^/]+\/src/.exec(folder)?.[0] ?? "apps/api/src"}/apps/api-key.guard.ts`;
+
+/** Whether the route of `workflow` is written with `@ForKey()`. */
+const guardsRoute = (workflow: NewWorkflow, keyed: boolean) =>
+  keyed && workflow.trigger.type === "http" && workflow.trigger.access === "key";
 
 /** The decorators of `@nestjs/common` a route of `workflow` needs. */
 function nestNames(workflow: NewWorkflow) {
@@ -357,6 +382,7 @@ function routeIn(
   place: ControllerPlace,
   workflow: NewWorkflow,
   documented: boolean,
+  keyed: boolean,
 ): boolean {
   if (workflow.trigger.type !== "http") return false;
   const { method, path } = workflow.trigger;
@@ -407,6 +433,7 @@ function routeIn(
     ...(documented ? [`@ApiOperation(operationOf(${className}))`] : []),
     `@${method[0]}${method.slice(1).toLowerCase()}(${quoted(path)})`,
     ...(code === undefined ? [] : [`@HttpCode(${code})`]),
+    ...(guardsRoute(workflow, keyed) ? ["@ForKey()"] : []),
   ];
   let route: string[];
   if (parameters.length === 0) {
@@ -450,13 +477,14 @@ function routeIn(
  * the file does not exist). The files are not formatted: the API formats what it saves.
  * `documented`: the project's `workflow.decorator.ts` serves `operationOf` (see
  * {@link servesOperations}), and the route reads its name and documentation there; a project made
- * before it gets none, as before, rather than an import that does not exist.
+ * before it gets none, as before, rather than an import that does not exist. `keyed`: the project
+ * serves `ForKey` (see {@link servesKey}), which a route of `access: "key"` is written with.
  */
 export function createWorkflow(
   workflow: NewWorkflow,
   module: { path: string; text: string },
   controller?: ControllerPlace & { text: string | undefined },
-  { documented = false }: { documented?: boolean } = {},
+  { documented = false, keyed = false }: { documented?: boolean; keyed?: boolean } = {},
 ): Creation {
   const refusal = checkNewWorkflow(workflow);
   if (refusal) return { refused: refusal };
@@ -503,13 +531,13 @@ export function createWorkflow(
         );
         files.push({
           path: controller.path,
-          text: controllerSource(controller, module.path, workflow, documented),
+          text: controllerSource(controller, module.path, workflow, documented, keyed),
           added: true,
         });
       } else {
         const at = controller.path;
         let [text, constructed] = edited(at, controller.text, (writer) =>
-          routeIn(writer, controller, workflow, documented),
+          routeIn(writer, controller, workflow, documented, keyed),
         );
         const needs: [string[], string][] = [
           [[...nestNames(workflow), ...(constructed ? ["Inject"] : [])], NEST],
@@ -517,6 +545,7 @@ export function createWorkflow(
           [constructed ? ["Workflows"] : [], WORKFLOWS],
           [documented ? ["ApiOperation"] : [], "@nestjs/swagger"],
           [documented ? ["operationOf"] : [], DECORATOR],
+          [guardsRoute(workflow, keyed) ? ["ForKey"] : [], KEY_GUARD],
         ];
         for (const [names, from] of needs) {
           [text] = edited(at, text, (writer) => syncImports(writer, [], names, from));

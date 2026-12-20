@@ -363,6 +363,45 @@ describe("a new workflow", () => {
     expect(await create()).not.toContain("ApiOperation");
   });
 
+  it("asks who may call the route where the project serves ForKey, protected by the key unless public is chosen", async () => {
+    const GUARD = "apps/api/src/apps/api-key.guard.ts";
+    const create = async (access?: string) => {
+      const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+      await screen.getByRole("button", { name: "Nouveau workflow" }).click();
+      const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
+      await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
+      await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
+      if (files[GUARD] === undefined) {
+        await expect
+          .element(dialog.getByRole("combobox", { name: "Accès" }))
+          .not.toBeInTheDocument();
+      } else {
+        const select = dialog.getByRole("combobox", { name: "Accès" });
+        await expect.element(select, SOON).toHaveValue("key");
+        if (access !== undefined) await select.selectOptions(access);
+      }
+      await dialog.getByRole("button", { name: "Créer" }).click();
+      await expect.element(dialog, SOON).not.toBeInTheDocument();
+      await screen.unmount();
+      return batches.at(-1)!.find((draft) => draft.path === CONTROLLER)!.content;
+    };
+
+    files[GUARD] = "export const ForKey = () => applyDecorators();\n";
+    try {
+      const protectedRoute = await create();
+      expect(protectedRoute).toContain('@Post("/prevenir-le-transporteur")\n  @ForKey()');
+      expect(protectedRoute).toContain('import { ForKey } from "#src/apps/api-key.guard";');
+      drafts.clear();
+      expect(await create("public")).not.toContain("ForKey");
+    } finally {
+      delete files[GUARD];
+    }
+
+    // A project made before the key: nothing to ask, nothing written.
+    drafts.clear();
+    expect(await create()).not.toContain("ForKey");
+  });
+
   // A route of a resource (`/chantiers/:id/terminer`) was refused on Créer: its parameter had to be
   // written by hand in the workflow and its controller (test of 2026-12-13, J34).
   it("takes a parameter of its path as a field of its input, which its route reads in the path (J34)", async () => {

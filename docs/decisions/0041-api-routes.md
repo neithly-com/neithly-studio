@@ -13,7 +13,7 @@ open: who can call it, and which answers it gives by itself.
 
 - **Who can call a route.** Each API application has one key. A route is either protected by it, sent
   in the `x-api-key` header, or marked public. A protected route answers 401 without the right key; a
-  public route needs none. A route that says nothing of its access is public, so that documents written before the access existed keep answering; the editor will write `key` for the routes it creates.
+  public route needs none. A route that says nothing of its access is public, so that documents written before the access existed keep answering; the editor writes `key` for the routes it creates (`@ForKey()` on the method of the controller, #557), unless the maker chooses public.
 - **The key is the application's, not the route's**: one key to give to a client, not one per route.
   It is not the admin key of ADR 0017, which only the tool uses. Its value is kept as the other
   secrets of an environment are (never shown in clear once entered, never logged).

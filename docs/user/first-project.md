@@ -22,7 +22,8 @@ Local, on your machine, and Dev, which the tool runs.
 
 1. In the explorer, go to `apps/api/src`, right-click the folder and choose **New workflow**.
 2. Name it, choose **HTTP request** as its trigger, with the method `POST` and a path such as
-   `/hello`.
+   `/hello`. In a project that has the key of the API, **Access** says who may call it: the
+   key (the default) or anyone.
 3. Choose **Create**. The workflow opens as a flowchart.
 4. Use a **+** on the flowchart to add a node: a code step, a condition, a sleep, an HTTP call…
    Select a node to change it in the drawer.
