@@ -57,6 +57,8 @@ ou sur la question qui vous demande de confirmer la suppression.
 Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus courantes sont un nom
 déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
 
+L'étape qui additionne une colonne en donne aussi la moyenne, la plus petite ou la plus grande valeur : choisissez le **Calcul** dans son tiroir.
+
 ## Vue Code
 
 La vue Code a la complétion, les erreurs, **Aller à la définition**, **Trouver les références**,

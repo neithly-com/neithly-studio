@@ -55,6 +55,8 @@ confirm the deletion.
 When an edit is refused, the tool says why. The most common reasons are a name already taken, a
 value used further down, and code that only exists in the Code view.
 
+The step that adds up a column also averages it, or gives its smallest or largest value: pick the **Calculation** in its drawer.
+
 ## Code view
 
 The Code view has completion, errors, **Go to the definition**, **Find the references**, **Rename

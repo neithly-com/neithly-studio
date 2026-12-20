@@ -1069,6 +1069,9 @@ export function ValueEditor({
   );
 }
 
+/** What a calculation over a column can be: the Drizzle functions the reader knows. */
+const AGGREGATES = ["sum", "avg", "min", "max"] as const;
+
 /** How a list of fields names what it holds: fields, or the columns a database step writes. */
 interface FieldWords {
   add: string;
@@ -2829,6 +2832,20 @@ function DatabaseValues({
           <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
         )}
       </div>
+      {database.operation === "sum" && (
+        // The function of Drizzle the total calls, under its name in the code.
+        <ChoiceSelect
+          label={t("calculation")}
+          value={database.aggregate ?? "sum"}
+          options={AGGREGATES}
+          disabled={disabled || readOnly}
+          className="w-48"
+          tone={() => "font-mono"}
+          onChoose={(next) =>
+            onEdit({ kind: "aggregate", ...part, function: next as (typeof AGGREGATES)[number] })
+          }
+        />
+      )}
       {database.operation === "sum" && (
         // The columns of numbers of its table; one written otherwise shows as the code names it.
         <ChoiceSelect

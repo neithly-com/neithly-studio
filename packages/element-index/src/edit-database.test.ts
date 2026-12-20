@@ -1312,6 +1312,30 @@ describe("rows counted, and a column totalled, as the writer writes them (test o
     expect(products).toContain(".select({ total: sum(productsTable.quantity).mapWith(Number) })");
   });
 
+  it("calculates a column another way: the function and its import follow (#527)", () => {
+    const aggregate = (fn: "sum" | "avg" | "min" | "max") => (at: number) =>
+      ({ kind: "aggregate", at, function: fn }) as const;
+    const average = applied("total", aggregate("avg"), TOTALLED);
+    expect(average).toContain(".select({ total: avg(ordersTable.total_cents).mapWith(Number) })");
+    expect(lineWith(average, '"drizzle-orm"')).toBe('import { avg, eq } from "drizzle-orm";');
+    expect(databaseOf(average, "total")).toMatchObject({
+      operation: "sum",
+      summed: "total_cents",
+      aggregate: "avg",
+    });
+    const largest = applied("total", aggregate("max"), average);
+    expect(largest).toContain("max(ordersTable.total_cents).mapWith(Number)");
+    expect(lineWith(largest, '"drizzle-orm"')).toBe('import { eq, max } from "drizzle-orm";');
+    expect(databaseOf(largest, "total")).toMatchObject({ aggregate: "max" });
+    const smallest = applied("total", aggregate("min"), largest);
+    expect(databaseOf(smallest, "total")).toMatchObject({ aggregate: "min" });
+    const back = applied("total", aggregate("sum"), smallest);
+    expect(back).toBe(TOTALLED);
+    expect(apply("countRows", aggregate("avg"), COUNTED)).toEqual({
+      refused: "A column added up is that of a total.",
+    });
+  });
+
   it("refuses a total with no column or one that is no name, a column to total of a count, and what a count does not do", () => {
     expect(add({ kind: "step", name: "total", does: "sum", table: orders, column: "" })).toEqual({
       refused: "A total adds up a column of its table.",

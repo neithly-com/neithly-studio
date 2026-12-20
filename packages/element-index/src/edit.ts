@@ -302,7 +302,9 @@ export type DatabaseEdit =
   /** How many rows a read of rows gives at most (`limit(…)`, J16): all of them when undefined. */
   | ({ kind: "limit"; limit: number | undefined } & PartAt)
   /** The column a total adds up (`sum(t.quantity)`, J16). */
-  | ({ kind: "summed"; column: string } & PartAt);
+  | ({ kind: "summed"; column: string } & PartAt)
+  /** How a calculation over a column goes: its sum, average, smallest or largest value. */
+  | ({ kind: "aggregate"; function: "sum" | "avg" | "min" | "max" } & PartAt);
 
 /** An edit of a setting of a part, made in edit-options.ts. */
 export type SettingEdit = Exclude<
@@ -362,6 +364,7 @@ function make(writer: Writer, edit: Edit) {
     case "kept":
     case "limit":
     case "summed":
+    case "aggregate":
       editDatabase(writer, edit);
       break;
     case "workflow-name":

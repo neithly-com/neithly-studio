@@ -517,6 +517,7 @@
   },
   "table": "Table",
   "transactionHint": "In a transaction: its writes and its emissions leave together.",
+  "calculation": "Calculation",
   "summed": "Column added up",
   "columnValues": "Values",
   "noColumn": "The table {{table}} does not have the column {{column}}.",

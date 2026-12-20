@@ -1410,6 +1410,15 @@ return orderRow;`);
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ total: sum(ordersTable.tip).mapWith(Number) })");
+
+    // (#527) The calculation: its sum, average, smallest or largest value.
+    const calculation = drawer.getByRole("combobox", { name: "Calcul" });
+    await expect.element(calculation).toHaveValue("sum");
+    await calculation.selectOptions("avg");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(".select({ total: avg(ordersTable.tip).mapWith(Number) })");
+    expect(formats.at(-1)).toMatch(/import \{[^}]*\bavg\b[^}]*\} from "drizzle-orm";/);
   });
 
   it("keeps the rows in the menu when the project has no table, and offers to create one", async () => {
