@@ -7,6 +7,7 @@ import {
   getDeleteApplicationMockHandler,
   getDeleteProjectMockHandler,
   getListProjectsMockHandler,
+  getReadBranchProtectionMockHandler,
   getReadApplicationsMockHandler,
   getRenameProjectMockHandler,
 } from "#src/api/generated/api.msw";
@@ -2102,6 +2103,73 @@ describe("the branches of the environments", () => {
     await expect
       .element(table.getByRole("link", { name: "Modifier Production" }))
       .toHaveAttribute("href", "/projects/boutique/environments/production/settings");
+  });
+
+  it("says whether the host protects the branch of each environment, and when it leaves open one the tool protects (#570)", async () => {
+    const withBranches = {
+      ...boutique,
+      environments: boutique.environments.map((environment) =>
+        environment.slug === "production"
+          ? { ...environment, branch: "main", protected: true }
+          : { ...environment, branch: "dev" },
+      ),
+    };
+    const asked: string[] = [];
+    worker.use(
+      getListProjectsMockHandler({ projects: [withBranches] }),
+      http.get("*/projects/:projectId/repository", () =>
+        HttpResponse.json({
+          ...linkedRepository,
+          workspace: {
+            defaultBranch: "main",
+            branches: ["main", "dev"].map((name) => ({
+              name,
+              head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+            })),
+          },
+        }),
+      ),
+      getReadBranchProtectionMockHandler(({ request }) => {
+        const branch = new URL(request.url).searchParams.get("branch")!;
+        asked.push(branch);
+        return branch === "main"
+          ? { branch, state: "unprotected" }
+          : {
+              branch,
+              state: "unknown",
+              reason: "the token cannot read the protection of branches",
+            };
+      }),
+    );
+    const screen = await renderApp(repositoryTab);
+    const table = screen.getByRole("table", { name: "Branches des environnements" });
+    const row = (name: string) => table.getByRole("row").filter({ hasText: name });
+
+    await expect
+      .element(row("Production"))
+      .toMatchTextContent(/L'hébergeur ne la protège pas : un push n'y est pas refusé\./);
+    await expect.element(row("Dev").getByRole("cell").nth(3)).toMatchTextContent(/Non lue/);
+    await expect
+      .element(row("Dev"))
+      .toMatchTextContent(/the token cannot read the protection of branches/);
+    expect(new Set(asked)).toEqual(new Set(["main", "dev"]));
+  });
+
+  it("asks the host nothing without a remote", async () => {
+    const asked: string[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/repository", () => HttpResponse.json(localRepository)),
+      getReadBranchProtectionMockHandler(({ request }) => {
+        asked.push(request.url);
+        return { branch: "main", state: "no_remote" };
+      }),
+    );
+    const screen = await renderApp(repositoryTab);
+    await expect
+      .element(screen.getByRole("table", { name: "Branches des environnements" }))
+      .toBeVisible();
+
+    expect(asked).toEqual([]);
   });
 
   it("says which branch the repository does not have, made by the first merge into it (ADR 0048)", async () => {

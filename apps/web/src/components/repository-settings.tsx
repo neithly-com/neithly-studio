@@ -26,6 +26,7 @@ import {
   setCommitConvention,
   setRepositoryHost,
   useGetRepository,
+  useReadBranchProtection,
 } from "#src/api/generated/api";
 import type {
   Project,
@@ -372,6 +373,7 @@ function EnvironmentBranches({
             <th className="py-1 pr-2 font-medium">{t("common:words.environment")}</th>
             <th className="py-1 pr-2 font-medium">{t("common:fields.branch")}</th>
             <th className="py-1 pr-2 font-medium">{t("branches.protected")}</th>
+            <th className="py-1 pr-2 font-medium">{t("branches.atHost")}</th>
             <th className="py-1 font-medium">
               <span className="sr-only">{t("branches.setting")}</span>
             </th>
@@ -403,6 +405,18 @@ function EnvironmentBranches({
               <td className="py-1.5 pr-2">
                 {environment.protected ? t("common:yes") : t("common:no")}
               </td>
+              <td className="py-1.5 pr-2">
+                <ProtectedAtHost
+                  project={project}
+                  branch={environment.branch}
+                  toolProtects={environment.protected}
+                  linked={
+                    repository?.remote != null &&
+                    environment.branch !== null &&
+                    names?.has(environment.branch) === true
+                  }
+                />
+              </td>
               <td className="py-1.5 text-right">
                 <Link
                   {...environmentSettingsLink({
@@ -425,6 +439,55 @@ function EnvironmentBranches({
       </table>
       <p className="text-xs text-muted-foreground">{t("branches.hint")}</p>
     </div>
+  );
+}
+
+/**
+ * Whether the host of the remote protects the branch of an environment, as its API says (#570,
+ * ADR 0057). Only asked with a remote and a branch the repository has (`linked`); a branch the tool protects
+ * and the host leaves open is said, since the host is where a push is refused.
+ */
+function ProtectedAtHost({
+  project,
+  branch,
+  toolProtects,
+  linked,
+}: {
+  project: Project;
+  branch: string | null;
+  toolProtects: boolean;
+  linked: boolean;
+}) {
+  const { t } = useTranslation(["repository", "common"]);
+  const enabled = linked && branch !== null;
+  const read = useReadBranchProtection(
+    project.id,
+    { branch: branch ?? "" },
+    { query: { enabled, retry: false, staleTime: 60_000 } },
+  );
+  if (!enabled) return <span className="text-muted-foreground">—</span>;
+  if (read.isPending) return <span className="text-muted-foreground">…</span>;
+  const state = read.data?.state;
+  if (state === undefined || state === "unknown") {
+    return (
+      <span className="text-muted-foreground">
+        {t("branches.hostUnknown")}
+        {read.data?.reason !== undefined && (
+          <span className="block text-xs">{read.data.reason}</span>
+        )}
+      </span>
+    );
+  }
+  if (state === "unsupported" || state === "no_remote") {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <>
+      {state === "protected" ? t("common:yes") : t("common:no")}
+      {state === "unprotected" && toolProtects && (
+        <span className="block text-xs text-muted-foreground">{t("branches.hostOpen")}</span>
+      )}
+    </>
   );
 }
 

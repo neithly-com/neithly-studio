@@ -118,6 +118,21 @@ const branchCommitSchema = z.object({
   subject: z.string(),
 });
 
+/** The branch whose protection at the host is asked. */
+export const branchProtectionQuerySchema = z.object({ branch: branchNameSchema });
+
+/**
+ * Whether a branch is protected by its host, asked of its API (#570, ADR 0057). `unknown`: the host
+ * answered, but not what was asked (its token lacks the right, the repository is not visible);
+ * `unsupported`: a host whose protection the tool does not read; `no_remote`: no remote to ask.
+ */
+export const branchProtectionSchema = z.object({
+  branch: z.string(),
+  state: z.enum(["protected", "unprotected", "unknown", "unsupported", "no_remote"]),
+  /** Why it is `unknown`, in a few words. */
+  reason: z.string().optional(),
+});
+
 /** What deleting a branch would take with it, read before it is asked for. */
 export const branchDeletionSchema = z.object({
   branch: z.string(),
@@ -1304,4 +1319,5 @@ export type MergeConflicts = z.infer<typeof mergeConflictsSchema>;
 export type MergeConflict = z.infer<typeof mergeConflictSchema>;
 export type MigrationCheck = z.infer<typeof migrationCheckSchema>;
 export type BranchDeletion = z.infer<typeof branchDeletionSchema>;
+export type BranchProtection = z.infer<typeof branchProtectionSchema>;
 export type BranchComparison = z.infer<typeof branchComparisonSchema>;

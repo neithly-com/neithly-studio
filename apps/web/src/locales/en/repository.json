@@ -108,7 +108,10 @@
       "remote": "It is deleted from the remote repository too.",
       "type": "To confirm, type the name of the branch: <b>{{name}}</b>",
       "deleting": "Deleting…"
-    }
+    },
+    "atHost": "At the host",
+    "hostUnknown": "Not read",
+    "hostOpen": "The host does not protect it: a push is not refused there."
   },
   "conflicts": {
     "open": "Resolve conflicts",
