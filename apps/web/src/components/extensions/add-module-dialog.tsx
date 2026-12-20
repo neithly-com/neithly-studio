@@ -1,0 +1,494 @@
+import { Dialog } from "@base-ui/react/dialog";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { GitBranch, Route } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  addProjectExtension,
+  previewProjectExtension,
+  useListProjectExtensions,
+} from "#src/api/generated/api";
+import type {
+  AddedExtension,
+  ExtensionItem,
+  ExtensionPreview,
+  Project,
+  ProjectExtensionsExtensionsItem,
+} from "#src/api/generated/api.schemas";
+import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
+import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
+import { errorMessage } from "#src/components/form";
+import { Button } from "#src/components/ui/button";
+import { Checkbox } from "#src/components/ui/checkbox";
+import { DialogShell } from "#src/components/ui/dialog";
+import { RemoveButton } from "#src/components/ui/icon-button";
+import { Select } from "#src/components/ui/select";
+import { Switch } from "#src/components/ui/switch";
+import { textLink } from "#src/components/ui/text-link";
+import { useApplicationsRead } from "#src/lib/applications-read";
+import { projectEditorLink } from "#src/lib/links";
+import { cn } from "#src/lib/utils";
+
+type Settings = Record<string, boolean | string>;
+
+/** The settings of a module at their defaults: what the plan is before the person picks. */
+const defaultsOf = (extension: ExtensionItem): Settings =>
+  Object.fromEntries(extension.planSettings.map((setting) => [setting.name, setting.default]));
+
+/**
+ * "Add to…" a module (ADR 0051): the applications of the project, those of a kind it is not made
+ * for greyed out with why; the booleans and choices that pick its plan; then what that plan would
+ * write, read again as they change, before anything is. Added, it is on a branch of its own, to
+ * review and merge from the editor.
+ */
+export function AddModuleDialog({
+  extension,
+  project,
+  open,
+  onOpenChange,
+}: {
+  extension: ExtensionItem;
+  project: Project;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation(["extensions", "common"]);
+  const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState<AddedExtension & { done: "add" | "remove" | "routes" }>();
+  const [failure, setFailure] = useState<string>();
+  /** Removing it or changing its routes, on the branch where it is; the form to add it otherwise. */
+  const [pane, setPane] = useState<Pane>();
+
+  return (
+    <DialogShell
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) return;
+        onOpenChange(next);
+        if (!next) {
+          setAdded(undefined);
+          setFailure(undefined);
+          setPane(undefined);
+        }
+      }}
+      className="flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] flex-col gap-4 p-5"
+    >
+      <Dialog.Title className="text-base font-semibold">
+        {pane === undefined
+          ? t("add.title", { name: extension.name, project: project.name })
+          : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
+      </Dialog.Title>
+      {added ? (
+        <>
+          <p role="status" className="text-sm">
+            {t(`${added.done}.done`, { name: extension.name, branch: added.branch })}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Dialog.Close render={<Button variant="ghost" />}>
+              {t("common:actions.close")}
+            </Dialog.Close>
+            <Button
+              render={<Link {...projectEditorLink(project.slug, { branch: added.branch })} />}
+            >
+              <GitBranch aria-hidden />
+              {t("add.openBranch")}
+            </Button>
+          </div>
+        </>
+      ) : pane?.kind === "remove" ? (
+        <RemoveModuleForm
+          extension={extension}
+          project={project}
+          branch={pane.branch}
+          onRemoved={(result) => setAdded({ ...result, done: "remove" })}
+          onBack={() => setPane(undefined)}
+        />
+      ) : pane?.kind === "routes" ? (
+        <RouteOverridesForm
+          extension={extension}
+          project={project}
+          branch={pane.branch}
+          installed={pane.installed}
+          onSaved={(result) => setAdded({ ...result, done: "routes" })}
+          onBack={() => setPane(undefined)}
+        />
+      ) : (
+        <AddForm
+          key={extension.id}
+          extension={extension}
+          project={project}
+          busy={busy}
+          failure={failure}
+          onPane={setPane}
+          onAdd={async (body) => {
+            setBusy(true);
+            setFailure(undefined);
+            try {
+              setAdded({
+                ...(await addProjectExtension(project.id, extension.id, body)),
+                done: "add",
+              });
+            } catch (error) {
+              setFailure(t("add.failed", { reason: errorMessage(error as Error) }));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      )}
+    </DialogShell>
+  );
+}
+
+type FormProps = {
+  extension: ExtensionItem;
+  project: Project;
+  busy: boolean;
+  failure: string | undefined;
+  onAdd: (body: { branch: string; apps: string[]; settings: Settings }) => Promise<void>;
+  /** Asks to remove it, or to change its routes, on the branch where it is. */
+  onPane: (pane: Pane) => void;
+};
+
+type Pane =
+  | { kind: "remove"; branch: string }
+  | { kind: "routes"; branch: string; installed: ProjectExtensionsExtensionsItem };
+
+/**
+ * The form, once the applications of the project and the modules of its default branch are read:
+ * a module already there starts from its applications and settings, and is updated.
+ */
+function AddForm(props: FormProps) {
+  const { t } = useTranslation("extensions");
+  const read = useApplicationsRead(props.project.id);
+  const branch = read.data?.branch ?? undefined;
+  const there = useListProjectExtensions(
+    props.project.id,
+    { branch: branch ?? "" },
+    { query: { enabled: branch !== undefined, retry: false } },
+  );
+  if (read.data === undefined) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {read.isError ? t("add.unread") : t("add.reading")}
+      </p>
+    );
+  }
+  if (read.data.branch === null) {
+    return <p className="text-sm text-muted-foreground">{t("add.noRepository")}</p>;
+  }
+  if (there.data === undefined && !there.isError) {
+    return <p className="text-sm text-muted-foreground">{t("add.reading")}</p>;
+  }
+  // A lock file that cannot be read is no reason to refuse: the preview says what it finds.
+  const installed = there.data?.extensions.find((each) => each.slug === props.extension.id);
+  return (
+    <Choices
+      {...props}
+      branch={read.data.branch}
+      read={read.data}
+      installed={installed}
+      initialApps={installed?.apps ?? []}
+      initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
+    />
+  );
+}
+
+function Choices({
+  extension,
+  project,
+  busy,
+  failure,
+  onAdd,
+  onPane,
+  branch,
+  read,
+  installed,
+  initialApps,
+  initialSettings,
+}: FormProps & {
+  branch: string;
+  /** It is on the branch already: it can be removed, its routes changed. */
+  installed: ProjectExtensionsExtensionsItem | undefined;
+  read: NonNullable<ReturnType<typeof useApplicationsRead>["data"]>;
+  initialApps: string[];
+  initialSettings: Settings;
+}) {
+  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const [apps, setApps] = useState<string[]>(initialApps);
+  const [settings, setSettings] = useState<Settings>(initialSettings);
+  const body = { branch, apps, settings };
+  const preview = useQuery({
+    queryKey: ["extension-preview", project.id, extension.id, body],
+    queryFn: () => previewProjectExtension(project.id, extension.id, body),
+    enabled: apps.length > 0,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const french = i18n.language.startsWith("fr");
+
+  const kinds = read.kinds;
+  const shown = preview.data;
+  const ready = shown !== undefined && shown.problems.length === 0 && !preview.isFetching;
+
+  return (
+    <form
+      className="flex min-h-0 flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready) void onAdd({ branch, apps, settings });
+      }}
+    >
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
+        <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
+          {read.applications.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {read.applications.map((application) => {
+                const kind = kinds[application.id];
+                const fits = kind !== undefined && extension.targets.includes(kind);
+                return (
+                  <li key={application.id}>
+                    <label
+                      className={cn(
+                        "flex items-center gap-2 text-sm",
+                        !fits && "text-muted-foreground",
+                      )}
+                    >
+                      <Checkbox
+                        checked={apps.includes(application.slug)}
+                        disabled={!fits || busy}
+                        onChange={(event) =>
+                          setApps((now) =>
+                            event.target.checked
+                              ? [...now, application.slug]
+                              : now.filter((slug) => slug !== application.slug),
+                          )
+                        }
+                      />
+                      <span className="truncate">{application.name}</span>
+                      <span className="truncate font-mono text-xs text-muted-foreground">
+                        apps/{application.slug}
+                      </span>
+                      {!fits && (
+                        <span className="ml-auto shrink-0 text-xs">
+                          {t("add.otherKind", { kind: kind ?? "?" })}
+                        </span>
+                      )}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Group>
+
+        {extension.planSettings.length > 0 && (
+          <Group title={t("add.settings")}>
+            <ul className="flex flex-col gap-2">
+              {extension.planSettings.map((setting) => {
+                const label =
+                  setting.label === null
+                    ? setting.name
+                    : french
+                      ? setting.label.fr
+                      : setting.label.en;
+                const value = settings[setting.name];
+                const change = (next: boolean | string) =>
+                  setSettings((now) => ({ ...now, [setting.name]: next }));
+                return (
+                  <li key={setting.name}>
+                    {setting.options.length === 0 ? (
+                      <label className="flex items-center justify-between gap-3 text-sm">
+                        {label}
+                        <Switch
+                          checked={value === true}
+                          disabled={busy}
+                          onCheckedChange={(checked) => change(checked)}
+                        />
+                      </label>
+                    ) : (
+                      <label className="flex items-center justify-between gap-3 text-sm">
+                        {label}
+                        <Select
+                          value={String(value)}
+                          disabled={busy}
+                          onChange={(event) => change(event.target.value)}
+                        >
+                          {setting.options.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </Select>
+                      </label>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Group>
+        )}
+
+        <Group title={t("add.preview")}>
+          {apps.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("add.pickApps")}</p>
+          ) : shown === undefined ? (
+            <p
+              className="text-sm text-muted-foreground"
+              role={preview.isError ? "alert" : undefined}
+            >
+              {preview.isError
+                ? t("add.previewFailed", { reason: errorMessage(preview.error as Error) })
+                : t("add.previewing")}
+            </p>
+          ) : (
+            <Preview preview={shown} branch={branch} version={extension.version} />
+          )}
+        </Group>
+      </div>
+
+      {failure !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {installed && (
+          <div className="mr-auto flex items-center gap-1">
+            <RemoveButton
+              label={t("remove.open", { project: project.name })}
+              disabled={busy}
+              onClick={() => onPane({ kind: "remove", branch })}
+            />
+            {installed.routes.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => onPane({ kind: "routes", branch, installed })}
+              >
+                <Route aria-hidden />
+                {t("routes.open")}
+              </Button>
+            )}
+          </div>
+        )}
+        <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
+          {t("common:actions.cancel")}
+        </Dialog.Close>
+        <Button type="submit" disabled={!ready || busy}>
+          {busy ? t("add.adding") : shown?.installed ? t("add.confirmUpdate") : t("add.confirm")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** What the plan would write: its problems first, which stop it, then its warnings and its parts. */
+function Preview({
+  preview,
+  branch,
+  version,
+}: {
+  preview: ExtensionPreview;
+  branch: string;
+  version: string;
+}) {
+  const { t } = useTranslation("extensions");
+  if (preview.problems.length > 0) {
+    return (
+      <ul role="alert" className="flex flex-col gap-1 text-sm text-destructive">
+        {preview.problems.map((problem) => (
+          <li key={problem}>{problem}</li>
+        ))}
+      </ul>
+    );
+  }
+  const counted = (change: "added" | "changed" | "removed") =>
+    preview.files.filter((file) => file.change === change).length;
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      {preview.installed !== null && (
+        <p>
+          {preview.installed === version
+            ? t("add.sameVersion", { version, branch })
+            : t("add.update", { from: preview.installed, to: version, branch })}
+        </p>
+      )}
+      {preview.conflicts.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-col gap-1 rounded-lg border border-destructive/40 p-2.5"
+        >
+          <p className="text-destructive">
+            {t("add.conflicts", { count: preview.conflicts.length })}
+          </p>
+          <ul className="font-mono text-xs">
+            {preview.conflicts.map((path) => (
+              <li key={path}>{path}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p>
+        {t("add.files", {
+          added: counted("added"),
+          changed: counted("changed"),
+          removed: counted("removed"),
+          branch,
+        })}
+      </p>
+      <Listed title={t("add.tables")} items={preview.tables} />
+      <Listed
+        title={t("add.routes")}
+        items={preview.routes.map((route) => `${route.method} ${route.path}`)}
+      />
+      <Listed title={t("add.env")} items={preview.env.map((variable) => variable.name)} />
+      <Listed title={t("add.dependencies")} items={preview.dependencies} />
+      {preview.warnings.length > 0 && (
+        <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {preview.warnings.map((warning) => (
+            <li key={warning}>{warning}</li>
+          ))}
+        </ul>
+      )}
+      <details className="text-xs">
+        <summary className={cn(textLink, "cursor-pointer")}>{t("add.allFiles")}</summary>
+        <ul className="mt-1 flex flex-col gap-0.5 font-mono">
+          {preview.files.map((file) => (
+            <li key={file.path}>
+              {t(`add.change.${file.change}`)} {file.path}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  );
+}
+
+function Listed({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <p>
+      <span className="text-muted-foreground">{title} </span>
+      <span className="font-mono text-xs">{items.join(", ")}</span>
+    </p>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h3 id={id} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}

@@ -37,6 +37,26 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 - **Extensions**, at the bottom of the sidebar, shows every extension of the instance as a card:
   who stands behind it (official or community), what it brings, its version, and how many
   applications use it. With a project open, those its applications use come first.
+- A **module** is an extension of another sort: instead of a kind of application, it adds code to
+  the applications of a kind (NestJS), such as routes, tables or a way to sign in. Its card names
+  the kinds it adds to.
+- With a project open, the panel of a module offers **Add to the applications of** the project:
+  pick the applications (those of another kind are greyed out) and its settings, and the dialog
+  shows what it would write: files, tables, routes, variables. It is added on a new branch,
+  `ext/<name>`, which you review and merge from the editor like any branch.
+- A module already on the default branch opens with its applications and settings: the same
+  dialog updates it to the version of the instance, or applies new settings. A file you changed
+  keeps your change where the new version leaves it alone; where both changed the same lines, it is
+  written with both, between conflict markers, and the dialog lists it: settle it in the editor
+  before you merge the branch.
+- **Remove from** the project, at the bottom of the same dialog, takes the module away on a new
+  branch, `ext/<name>-removal`: its package and what links the project to it. Its tables stay,
+  with their rows, so that adding it again finds them. To delete them too, tick the box and type
+  its name: the next migration drops them.
+- **Routes**, beside it, changes the path, who may call (anyone, the key of the API, a user signed
+  in) and the rate limit of each route of the module, on a new branch `ext/<name>-routes`. A field
+  left blank keeps what the module says. These changes live in `nocode.extensions.json`, not in the
+  files of the module: an update keeps them, but for a route the new version no longer has.
 - **Import an extension** reads a public GitHub repository, such as
   `neithly-com/nocode-platform-extensions`, at its latest version or the one you choose, and lists
   the extensions it holds, each by its folder (FastAPI is `app-kinds/fastapi`). Pick one and

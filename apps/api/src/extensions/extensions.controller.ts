@@ -10,6 +10,7 @@ import {
   Inject,
   Param,
   Post,
+  Put,
   Query,
   SerializeOptions,
   UseFilters,
@@ -24,17 +25,26 @@ import {
 import { APP_KINDS } from "@repo/extensions";
 import { ExtensionStore } from "@repo/extensions/store";
 import {
+  addedExtensionSchema,
+  addExtensionSchema,
   appKindsSchema,
+  branchNameSchema,
+  extensionPreviewSchema,
+  extensionRemovalSchema,
   extensionItemSchema,
   extensionSourceQuerySchema,
   extensionSourcesSchema,
   extensionsSchema,
   installExtensionSchema,
+  projectExtensionsSchema,
+  removeProjectExtensionSchema,
+  setRouteOverridesSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { GitHubError } from "#src/extensions/github";
+import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 
 const STATUS: Record<GitHubError["problem"], number> = {
   repository_not_found: 404,
@@ -59,6 +69,9 @@ class GitHubErrorFilter implements ExceptionFilter {
 }
 
 const extensionParams = z.object({ extensionId: z.string().min(1).max(40) });
+const projectParams = z.object({ projectId: z.uuid() });
+const projectExtensionParams = projectParams.extend({ extensionId: z.string().min(1).max(40) });
+const branchQuery = z.object({ branch: branchNameSchema });
 
 @ApiTags("extensions")
 @UseFilters(GitHubErrorFilter)
@@ -67,6 +80,7 @@ export class ExtensionsController {
   constructor(
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
     @Inject(ExtensionsService) private readonly extensions: ExtensionsService,
+    @Inject(ProjectExtensionsService) private readonly projectExtensions: ProjectExtensionsService,
   ) {}
 
   /**
@@ -135,5 +149,95 @@ export class ExtensionsController {
     @Param({ schema: extensionParams }) { extensionId }: z.output<typeof extensionParams>,
   ) {
     await this.extensions.remove(extensionId);
+  }
+
+  /** The modules added to a branch of a project (ADR 0051), from its lock file. */
+  @Get("projects/:projectId/extensions")
+  @SerializeOptions({ schema: projectExtensionsSchema })
+  @ApiOkResponse({ standardSchema: projectExtensionsSchema.meta({ id: "ProjectExtensions" }) })
+  listProjectExtensions(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Query({ schema: branchQuery }) { branch }: z.output<typeof branchQuery>,
+  ) {
+    return this.projectExtensions.list(projectId, branch);
+  }
+
+  /** What adding a module to applications would write, and why it could not: nothing is written. */
+  @Post("projects/:projectId/extensions/:extensionId/preview")
+  @HttpCode(200)
+  @SerializeOptions({ schema: extensionPreviewSchema })
+  @ApiOkResponse({ standardSchema: extensionPreviewSchema.meta({ id: "ExtensionPreview" }) })
+  @ApiNotFoundResponse({ description: "No such extension in the instance" })
+  @ApiConflictResponse({ description: "No valid plan for these settings" })
+  previewProjectExtension(
+    @Param({ schema: projectExtensionParams })
+    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    @Body({ schema: addExtensionSchema }) body: z.output<typeof addExtensionSchema>,
+  ) {
+    return this.projectExtensions.preview(projectId, extensionId, body);
+  }
+
+  /** Adds a module to applications on a branch of its own, to merge from the editor. */
+  @Post("projects/:projectId/extensions/:extensionId")
+  @HttpCode(201)
+  @SerializeOptions({ schema: addedExtensionSchema })
+  @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
+  @ApiNotFoundResponse({ description: "No such extension in the instance" })
+  @ApiConflictResponse({ description: "It cannot be added as asked: the problems say why" })
+  addProjectExtension(
+    @Param({ schema: projectExtensionParams })
+    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    @Body({ schema: addExtensionSchema }) body: z.output<typeof addExtensionSchema>,
+  ) {
+    return this.projectExtensions.add(projectId, extensionId, body);
+  }
+
+  /** What removing a module from a branch would write: nothing is written. */
+  @Post("projects/:projectId/extensions/:extensionId/removal/preview")
+  @HttpCode(200)
+  @SerializeOptions({ schema: extensionRemovalSchema })
+  @ApiOkResponse({ standardSchema: extensionRemovalSchema.meta({ id: "ExtensionRemoval" }) })
+  previewProjectExtensionRemoval(
+    @Param({ schema: projectExtensionParams })
+    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    @Body({ schema: removeProjectExtensionSchema })
+    body: z.output<typeof removeProjectExtensionSchema>,
+  ) {
+    return this.projectExtensions.previewRemoval(projectId, extensionId, body);
+  }
+
+  /**
+   * Removes a module on a branch of its own, to merge from the editor: its tables kept, unless
+   * `deleteTables` with its name typed again in `confirm`.
+   */
+  @Post("projects/:projectId/extensions/:extensionId/removal")
+  @HttpCode(201)
+  @SerializeOptions({ schema: addedExtensionSchema })
+  @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
+  @ApiConflictResponse({ description: "It cannot be removed as asked: the problems say why" })
+  removeProjectExtension(
+    @Param({ schema: projectExtensionParams })
+    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    @Body({ schema: removeProjectExtensionSchema })
+    body: z.output<typeof removeProjectExtensionSchema>,
+  ) {
+    return this.projectExtensions.remove(projectId, extensionId, body);
+  }
+
+  /**
+   * Changes the path, access or rate limit of routes of a module, on a branch of its own to merge
+   * from the editor: kept in `nocode.extensions.json`, so its updates keep them.
+   */
+  @Put("projects/:projectId/extensions/:extensionId/overrides")
+  @HttpCode(201)
+  @SerializeOptions({ schema: addedExtensionSchema })
+  @ApiOkResponse({ standardSchema: addedExtensionSchema.meta({ id: "AddedExtension" }) })
+  @ApiConflictResponse({ description: "A route it does not have, or two routes on one path" })
+  setProjectExtensionOverrides(
+    @Param({ schema: projectExtensionParams })
+    { projectId, extensionId }: z.output<typeof projectExtensionParams>,
+    @Body({ schema: setRouteOverridesSchema }) body: z.output<typeof setRouteOverridesSchema>,
+  ) {
+    return this.projectExtensions.setOverrides(projectId, extensionId, body);
   }
 }
