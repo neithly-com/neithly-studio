@@ -1,0 +1,33 @@
+<!-- Fill each section in, as AGENTS.md says. Remove a line that does not apply. -->
+
+Closes #
+Part of #
+
+## Why
+
+<!-- The task or the problem. -->
+
+## What changed
+
+<!-- By workspace: `apps/web`, `apps/api`, `packages/...`. -->
+
+## Decided alone, and unsure
+
+<!-- Names, structure, wording you chose; what you are not sure of. -->
+
+## Contract changes
+
+<!-- One line each, or "None": data model (tables, migrations), API contract (routes, schemas,
+operationIds), dependencies, environment variables, features. -->
+
+## Tests
+
+<!-- Tests added or changed, and the use cases of docs/test-plan.md they cover. -->
+
+## Checks
+
+- [ ] `pnpm check`
+- [ ] `pnpm turbo run e2e` (API contract, routing or app shell)
+- [ ] `pnpm --filter @repo/generator check-project` (`packages/generator`)
+
+<!-- How to try the change by hand. -->
