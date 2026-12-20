@@ -1,0 +1,40 @@
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { readSettings, writeSettings } from "#src/settings";
+
+const folder = () => mkdtempSync(join(tmpdir(), "desktop-settings-"));
+
+describe("settings", () => {
+  it("reads back what it wrote, creating the folder", () => {
+    const file = join(folder(), "app", "settings.json");
+    writeSettings(file, { address: "https://tool.example.com" });
+    expect(readSettings(file)).toEqual({ address: "https://tool.example.com" });
+  });
+
+  it("starts empty when there is no file", () => {
+    expect(readSettings(join(folder(), "settings.json"))).toEqual({});
+  });
+
+  it.each([
+    ["torn json", '{"address": "https://too'],
+    ["not an object", "42"],
+    ["an address that is not the web", '{"address": "file:///etc/passwd"}'],
+    ["an address that is not text", '{"address": 12}'],
+  ])("starts empty on %s", (_name, content) => {
+    const file = join(folder(), "settings.json");
+    writeFileSync(file, content);
+    expect(readSettings(file)).toEqual({});
+  });
+
+  it("replaces the file in one piece, leaving no temporary file", () => {
+    const file = join(folder(), "settings.json");
+    writeSettings(file, { address: "http://localhost:8080" });
+    writeSettings(file, { address: "https://tool.example.com" });
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ address: "https://tool.example.com" });
+    expect(() => readFileSync(`${file}.tmp`)).toThrow(/ENOENT/);
+  });
+});

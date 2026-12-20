@@ -30,6 +30,9 @@ A project is what users build in the console, with its environments and runs
 - `apps/updater` the optional container that replaces the tool by its newer image, holding the
   Docker socket so that the tool does not (ADR 0046): backup of `/data`, new container, old one put
   back if the new is not healthy. No dependency: Node runs its `src` as is.
+- `apps/desktop` the desktop application (ADR 0051): Electron around the console of a tool installed
+  elsewhere, bundled by Rspack, installers by electron-builder (`desktop.yml`). Its binary is
+  downloaded by `pnpm dev`/`dist`, never by an install script.
 - `apps/e2e` Playwright smoke test against the built API and SPA.
 - `packages/*` Just-in-Time packages (`exports` → `src/*.ts`, no build): `schemas` (zod,
   browser-safe), `env` (t3-env), `logger` (pino), `db` (Drizzle, one file per table).

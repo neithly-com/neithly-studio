@@ -138,6 +138,25 @@ compte à partir de votre nom GitHub et de votre adresse e-mail vérifiée, sans
 GitHub que personne n'a relié ne connecte rien. Un compte fait avec GitHub n'a pas de mot de passe :
 faites une clé d'accès avant d'en détacher GitHub.
 
+## L'application de bureau
+
+Si vous préférez une fenêtre à part à un onglet de votre navigateur, installez l'application de
+bureau. C'est la même console, dans une fenêtre : elle ne contient aucun serveur, l'outil doit donc
+tourner d'abord (étapes 1 à 4).
+
+1. Téléchargez l'installeur de votre système depuis la
+   [dernière version](https://github.com/neithly-com/nocode-platform/releases/latest) : `.exe` pour
+   Windows, `.dmg` pour macOS, `.AppImage` pour Linux (`chmod +x`, puis lancez-le).
+2. Ouvrez-le. Les installeurs ne sont pas encore signés, le système prévient donc la première fois :
+   sous Windows, **Informations complémentaires** puis **Exécuter quand même** ; sous macOS, clic droit
+   sur l'application, **Ouvrir**.
+3. L'application ouvre `http://localhost:8080`. Si votre outil est ailleurs, ou ne répond pas, elle
+   demande son adresse. **Fichier → Change the server…** (`Ctrl Maj S`, `Cmd Maj S` sous macOS) la
+   redemande.
+
+L'adresse est gardée sur votre machine. Un lien vers un autre site s'ouvre dans votre navigateur.
+L'application ne se met pas encore à jour seule : téléchargez le nouvel installeur après une version.
+
 ## Ce qui tourne dans le conteneur
 
 | Processus           | Utilisateur | Rôle                                                              |

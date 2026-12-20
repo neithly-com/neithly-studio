@@ -1,0 +1,22 @@
+# The installers of the desktop application (ADR 0051). Unsigned for now: no certificate is held.
+appId: com.neithly.nocode
+productName: No-code platform
+executableName: nocode
+directories:
+  output: release
+files:
+  - dist/**
+  - package.json
+npmRebuild: false
+artifactName: nocode-${version}-${os}-${arch}.${ext}
+win:
+  target: nsis
+mac:
+  target: dmg
+  category: public.app-category.developer-tools
+linux:
+  target: AppImage
+  category: Development
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

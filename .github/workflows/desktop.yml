@@ -1,0 +1,65 @@
+name: Desktop
+
+# The installers of the desktop application (ADR 0051): Windows, macOS and Linux, each built on
+# its own system. Called by release.yml, which attaches them to the GitHub Release of its tag; run
+# by hand, it keeps them as artifacts of the run, to try an installer before a release.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the release to attach the installers to.
+        required: true
+        type: string
+
+jobs:
+  installers:
+    # A repository made from the template does not publish this one.
+    if: github.repository == 'neithly-com/nocode-platform'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      # To attach the installers to the release.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      # The version of the installers is the tag without its `v`: v2026.12.20 is 2026.12.20.
+      - name: Make the installers
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          # No certificate is held (ADR 0051): macOS gets no signature and no notarization.
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          if [ -n "$TAG" ]; then
+            # Not `npm version`, which does not know the `catalog:` of the other fields.
+            node -e 'const f="apps/desktop/package.json",p=JSON.parse(require("fs").readFileSync(f));p.version=process.argv[1];require("fs").writeFileSync(f,JSON.stringify(p,null,2)+"\n")' "${TAG#v}"
+          fi
+          pnpm --filter @repo/desktop dist
+
+      - uses: actions/upload-artifact@v7
+        if: inputs.tag == ''
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.AppImage
+          if-no-files-found: error
+
+      - name: Attach them to the release
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          shopt -s nullglob
+          gh release upload "$TAG" apps/desktop/release/*.{exe,dmg,AppImage} --clobber
