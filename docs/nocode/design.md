@@ -953,9 +953,8 @@ The final mock-up (60 screens) comes before the development.
       execute an HTTP workflow and return its result (`this.workflows.run`), since a durable
       workflow is not waited for in a request (ADR 0019).
 
-    To be settled before building it:
-    - who can call it (a guard, a key);
-    - the responses it says by itself: 404 when the row read is missing, 400 for a refused body.
+    Settled by ADR 0041: a key per application sent as `x-api-key`, with a public option per route;
+    404 when the row read is missing, 400 with the detail for a refused body.
 
     What the console shows of a route, which has no run, is settled by ADR 0027: its requests, its
     errors and its durations in Performance, its lines in the Logs.
