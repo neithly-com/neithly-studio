@@ -286,5 +286,18 @@
     "nextMaybe_other": "{{why}}. Les {{count, number}} suivantes ont pu l'être aussi : relisez la table avant de recommencer.",
     "maybe": "{{why}}. L'écriture a pu se faire : relisez la table avant de recommencer.",
     "failed": "L'outil n'a pas pu écrire dans cet environnement."
+  },
+  "home": {
+    "search": "Chercher parmi les tables",
+    "noMatch": "Aucune table ne correspond à cette recherche.",
+    "tables": "Tables",
+    "columns_one": "{{count, number}} colonne",
+    "columns_other": "{{count, number}} colonnes",
+    "key": "clé {{names}}",
+    "relations_one": "{{count, number}} relation",
+    "relations_other": "{{count, number}} relations",
+    "back": "Toutes les tables",
+    "columns_many": "{{count, number}} colonnes",
+    "relations_many": "{{count, number}} relations"
   }
 }

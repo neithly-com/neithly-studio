@@ -253,5 +253,16 @@
     "nextMaybe_other": "{{why}}. The next {{count, number}} may have been added too: read the table again before you retry.",
     "maybe": "{{why}}. The write may have gone through: read the table again before you retry.",
     "failed": "The tool could not write in this environment."
+  },
+  "home": {
+    "search": "Search the tables",
+    "noMatch": "No table matches this search.",
+    "tables": "Tables",
+    "columns_one": "{{count, number}} column",
+    "columns_other": "{{count, number}} columns",
+    "key": "key {{names}}",
+    "relations_one": "{{count, number}} relation",
+    "relations_other": "{{count, number}} relations",
+    "back": "All tables"
   }
 }

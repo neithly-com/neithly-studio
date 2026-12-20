@@ -44,6 +44,7 @@ const CHECKED: PageName[] = [
   "workflows",
   "database",
   "database engine",
+  "database tables",
   "database rows",
   "database mcd",
   "flux",
