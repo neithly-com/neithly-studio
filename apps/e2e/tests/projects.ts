@@ -3,7 +3,7 @@ import { devices, type PlaywrightTestProject, type TestDetails } from "@playwrig
 const chrome = devices["Desktop Chrome"];
 
 /** Once, on a desktop: the layouts are the other specs', and the keyboard is a desktop's. */
-const DESKTOP_SPECS = ["**/console.spec.ts", "**/keyboard.spec.ts"];
+const DESKTOP_SPECS = ["**/console.spec.ts", "**/keyboard.spec.ts", "**/accounts.spec.ts"];
 
 /**
  * Once at each end of the widths, in Chromium: axe reads the markup and the colours, which neither

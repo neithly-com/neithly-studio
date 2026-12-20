@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 
 import { say } from "./say";
 import { argumentsOf, children, type Source } from "./syntax";
-import type { Bound, Location, TableColumn } from "./types";
+import type { Bound, Location, TableColumn, TableIndex } from "./types";
 
 // The constraints of a column (gardening test of 2026-12-13, J23: nothing kept hours from being
 // negative), as those of a field of an input (G3): written in the database as the checks of its
@@ -440,4 +440,35 @@ export function constraintsOfColumn(read: readonly ReadCheck[], column: string) 
     if (items) constraints.items = { ...constraints.items, ...items };
   }
   return constraints;
+}
+
+/**
+ * The uniqueness and the indexes over columns of a table's third argument: `unique().on(…)` and
+ * `index("name").on(…)`, each over columns of the table by its parameter (`table.a`). Another
+ * form (`uniqueIndex`, an expression, `.using`) stays the code's.
+ */
+export function readIndexes(argument: SyntaxNode | undefined, source: Source) {
+  const extras = extrasOf(argument, source);
+  const found: TableIndex[] = [];
+  for (const element of extras ? children(extras.list) : []) {
+    const callee = element.name === "CallExpression" ? element.firstChild : null;
+    if (callee?.name !== "MemberExpression" || source.of(callee.lastChild!) !== "on") continue;
+    const head = callee.firstChild;
+    const start = head?.name === "CallExpression" ? head.firstChild : null;
+    const kind = start?.name === "VariableName" ? source.of(start) : "";
+    if (kind !== "unique" && kind !== "index") continue;
+    const columns = argumentsOf(element).map((arg) => {
+      const path = source.path(arg);
+      return path?.length === 2 && path[0] === extras!.parameter ? path[1] : undefined;
+    });
+    if (columns.length === 0 || columns.some((column) => column === undefined)) continue;
+    const name = source.string(argumentsOf(head!)[0]);
+    found.push({
+      kind,
+      columns: columns as string[],
+      ...(name === undefined ? {} : { name }),
+      at: source.at(element),
+    });
+  }
+  return found;
 }

@@ -1,0 +1,136 @@
+# 0051. Extensions v2: one manifest, a JSON plan and a marketplace
+
+Date: 20 December 2026. Status: accepted (#764, epic #762). Builds on ADR 0036 (extensions) and
+ADR 0032 (kinds of application); supersedes the idea of #659.
+
+## Context
+
+ADR 0036 gave every extension one format, `extension.json`, with one type so far, `app-kind`,
+which writes nothing into a project. The next type, `module`, adds whole blocks to a project:
+tables, routes, nodes of the visual editor, an authentication provider. It needs a way to change
+the repository of a project, to show that change first, to update it over code the person may have
+edited, and to remove it. Extensions also need a place where anyone can publish them.
+
+## Decision
+
+### One manifest for every kind
+
+- **Manifest 2**: `manifest: 2`, `kind` (was `type`), `id` as `owner/name` (the owner of the
+  GitHub repository), `name`, `version` (SemVer, the tag of its release), `description`,
+  `engines.nocode` (the versions of the tool that can install it), `engines.plan`, `targets` (the
+  kinds of application it can be added to), `settings`, `permissions`, then a block named after
+  the kind (`appKind`, `module`).
+- **Manifest 1 is still read**, and converted in memory to manifest 2, so the rest of the code has
+  one shape. A manifest newer than the tool is refused.
+- **The official extensions live together** in `neithly-com/nocode-platform-extensions`: the
+  marketplace lists each with the repository and the path of its folder.
+- **The short id of a kind of application stays** what an application names in its `package.json`
+  (`"nocode": { "kind": "fastapi" }`): `neithly-com/fastapi` brings the kind `fastapi`.
+
+### How an extension presents itself
+
+- **Fields**: `description` (one sentence), `categories`, `keywords`, `author`, `license` (an SPDX
+  id), `repository`, `homepage`.
+- **Files**, named in the manifest and relative to its folder: `icon` (square SVG or PNG, 256
+  pixels), `banner` (1280 × 320, optional), `screenshots` (optional), `docs.readme`,
+  `docs.changelog` and `docs.locales` (`README.fr.md`…, shown in the language of the console).
+- The marketplace shows a card (icon, name, description, author, badge, installs) and a page
+  (banner, the README rendered, screenshots, changelog, and what the plan does).
+- `check` refuses an extension without a description, an icon, a README or a license, and images
+  of the wrong size.
+
+### Settings
+
+- Five types: `boolean`, `choice`, `string`, `number`, `secret`, each with labels in English and
+  French.
+- **Only `boolean` and `choice` change the plan**, 32 combinations at most for a version. Strings,
+  numbers and secrets become environment variables. A secret can be generated at install and is
+  never written in the repository.
+
+### The plan is the reference format
+
+- A plan is a JSON file, `plans/<key>.json`, one per combination of the plan settings, the key
+  being the settings sorted by name (`registration=true,session=token`). Its operations come from a closed list: `files`, `dependency`,
+  `table`, `route`, `provider`, `node`, `workflow`, `env`, `hook`. An unknown one is refused.
+- **An author writes the plan by hand or builds it with the SDK**; the tool does not know which.
+  The tool never runs the code of an extension to install it: it applies the plan.
+- **A module writes only in its own package**, `packages/<name>` of the project, named
+  `@repo/<name>` because the apps of a generated project bundle only `@repo/*` imports, for now.
+  No path of a plan leaves it. The rest of the project is linked to the package through files the
+  tool owns whole and writes again at each change, never merged: a list per application,
+  `apps/<app>/src/extensions.ts`, imported once in its `app.module.ts`
+  (`ExtensionsModule.forRoot`); `packages/db/src/extensions.ts` for the tables; the runtime of
+  the routes copied into `packages/extension-sdk` (`@repo/extension-sdk`) on first need.
+- Table names and environment variables carry the prefix of the extension (`basic_auth_users`,
+  `BASIC_AUTH_SECRET`).
+
+### Installing, updating, removing
+
+- The tool applies a plan in a branch `ext/<name>` (the next free name when taken) of the project's repository; the
+  person merges it like any branch (ADR 0048). `nocode.extensions.json`, at the root of the
+  project, keeps the version, settings, applications and plan of each extension.
+- **The console never shows "modes"**: "Add to…" lists the applications, those of a kind outside
+  `targets` greyed out with the reason, then a preview of the plan (files, dependencies, tables,
+  routes, variables, permissions, conflicts) before anything is written.
+- **An update diffs the two plans and merges the files three ways**: the base is the file of the
+  installed version, read again from its release. A conflict stays in the branch, solved in the
+  editor.
+- **Removing keeps the tables and their rows** by default: their declaration moves to
+  `packages/db/src/kept/<name>/`, so drizzle-kit generates no `DROP`. "Delete everything" removes
+  them, after the person types the name of the extension.
+- **No dependencies between extensions in v1.** Two modules meet through a contract of the base
+  (a provider kind), never through each other.
+
+### The SDK
+
+- An extension is a TypeScript package laid out as its author likes. `extension.ts`, at its root,
+  is the only required file: `defineExtension` with the id, the settings, and `include` / `exclude`
+  patterns with their conditions on the settings or the target.
+- **Contributions are found by the suffix of their file, anywhere**: `*.table.ts` (`defineTable`),
+  `*.route.ts` (`defineRoute`), `*.provider.ts` (`defineProvider`, of a kind such as `auth`),
+  `*.node.ts` (`defineNode`), and the `*.workflow.ts`, `*.function.ts`, `*.event.ts` the element
+  index already reads. Any other file is free code, copied as is.
+- Routes and providers do not depend on a framework: an adapter of the base mounts them.
+- **A route says its contract**, and the adapter enforces it: `input` (`body`, `query`, `params`,
+  `headers` in Zod, validated before the handler, a 400 otherwise), `output` by HTTP status,
+  `summary` (shown in the OpenAPI document and the console), `access` (`public`, `key`, `user` or
+  `role`), `rateLimit`, `enabled(settings)`, `middleware`. The handler's types are inferred from
+  them.
+- **The person can override a route after install**: its path, its access and its rate limit. The
+  overrides are kept apart, in `nocode.extensions.json`, never in the package's files, so an update
+  keeps them.
+- Decorators may come later, as sugar over the same `define…()` calls.
+
+### The marketplace
+
+- A public registration repository: a pull request adds `registry/<owner>/<name>.json` (the
+  repository and the path); an Action checks it; an hourly Action rebuilds `index.json` from the
+  releases (versions, commit SHA, SHA-256 of the archive, targets, permissions, badges, revoked
+  versions), served by GitHub Pages. Actions cost nothing on a public repository.
+- "Verified" is given by hand, for a range of versions. Import by URL stays, marked "not listed".
+- `nocode extension check`, for every kind: level 1 static (schemas, paths, prefixes, permissions
+  against the code), level 2 a build in a witness project, level 3 the extension's own tests.
+
+### Security
+
+- Installing runs no third-party code in the tool; the archive is pinned by commit SHA and SHA-256;
+  `pnpm install` keeps the rules of the project (no install scripts, no version younger than a day).
+- Once installed, the code of a module runs with the rights of the application. Permissions are
+  declared and shown, compared to the code by `check`, and every update arrives as a branch with
+  its diff.
+
+## Rejected
+
+- Plans computed by running the extension's code in the tool: third-party code in the tool.
+- Patches anywhere in the project: every update would risk breaking code it does not own.
+- "Detaching" a modified module instead of merging: it would stop receiving security fixes.
+- One repository per official extension: the three kinds of application share their scripts and
+  their CI.
+- Imposed folders in an extension (`auth/`, `routes/`): an extension is mostly free code.
+
+## Consequences
+
+- The generated NestJS apps import the list of their extensions; the tool adds that import to an
+  existing app the first time a module is added to it.
+- The plan settings bound the number of plans: a setting that would need more becomes a variable.
+- The design and its steps are in epic #762.

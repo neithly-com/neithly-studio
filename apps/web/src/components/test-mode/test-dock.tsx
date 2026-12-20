@@ -1,17 +1,25 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { TestEmissionsEmissionsItem as Emission } from "#src/api/generated/api.schemas";
+import type {
+  AdminRuns,
+  TestEmissionsEmissionsItem as Emission,
+} from "#src/api/generated/api.schemas";
 import { LogsTab } from "#src/components/app-logs";
 import { LoadError, Loading } from "#src/components/load-state";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
+import { DockEdge } from "#src/components/test-mode/dock-edge";
+import { RunsPanel } from "#src/components/test-mode/runs-panel";
 import { Time } from "#src/components/time";
+import { useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { PageTabs } from "#src/components/ui/page-tabs";
 import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { unverified } from "#src/lib/environment";
 import { eitherOf } from "#src/lib/format";
 import { sentIds, type TestedApi, type TestedEnvironment } from "#src/lib/test-mode";
+import { cn } from "#src/lib/utils";
 
 /** Where an emission comes from, as the test mode says it. */
 function directionOf(emission: Emission, sent: Set<string>) {
@@ -21,6 +29,12 @@ function directionOf(emission: Emission, sent: Set<string>) {
   return emission.sourceRunId === null
     ? i18n.t("testMode:emissions.received")
     : i18n.t("testMode:emissions.emitted");
+}
+
+/** The colour of a direction, as the statuses give theirs: what you sent, what came in, what ran. */
+function directionClass(emission: Emission, sent: Set<string>) {
+  if (sent.has(emission.id)) return "text-status-running";
+  return emission.sourceRunId === null ? "text-status-waiting" : "text-status-completed";
 }
 
 /** Why the emissions could not be read: in a sentence, then what the project or the tool said. */
@@ -84,7 +98,9 @@ function EventsPanel({
                 <td className="py-1 text-xs text-muted-foreground">
                   <Time value={emission.createdAt} />
                 </td>
-                <td className="py-1">{directionOf(emission, sent)}</td>
+                <td className={cn("py-1", directionClass(emission, sent))}>
+                  {directionOf(emission, sent)}
+                </td>
                 <td className="truncate py-1 font-mono text-xs">{emission.event}</td>
                 <td
                   className="truncate py-1 font-mono text-xs"
@@ -101,7 +117,7 @@ function EventsPanel({
   );
 }
 
-type DockTab = "events" | "logs";
+type DockTab = "runs" | "events" | "logs";
 
 /**
  * The logs of the APIs of the environment tested, as Monitoring shows them (revision 9): a 500 is
@@ -164,22 +180,43 @@ export function TestDock({
   apis,
   emissions,
   emissionsFailure,
+  runs,
+  chosenRun,
+  onChooseRun,
 }: {
   tested: TestedEnvironment;
+  /** The latest runs, in the same block as the events and the logs. */
+  runs: UseQueryResult<AdminRuns, unknown>;
+  chosenRun: string | undefined;
+  onChooseRun: (id: string) => void;
   /** The APIs of the environment tested, whose logs it shows. */
   apis: TestedApi[];
   emissions: Emission[] | undefined;
   emissionsFailure: EmissionsFailure | undefined;
 }) {
   const { t } = useTranslation(["testMode", "common"]);
-  const [tab, setTab] = useState<DockTab>("events");
+  const [tab, setTab] = useState<DockTab>("runs");
+  const height = useDrawerWidth("test-dock");
   return (
-    <section aria-label={t("tools")} className="min-h-0 overflow-auto border-t p-3">
+    <section
+      aria-label={t("tools")}
+      className="relative h-56 min-h-0 overflow-auto border-t p-3"
+      style={height.width === undefined ? undefined : { height: height.width }}
+    >
+      <DockEdge label={t("toolsHeight")} size={height} />
       <PageTabs
         label={t("tools")}
         value={tab}
         onChange={setTab}
         tabs={[
+          {
+            value: "runs",
+            label: t("runs.tab"),
+            count: runs.data?.runs.length,
+            content: (
+              <RunsPanel runs={runs} tested={tested} chosen={chosenRun} onChoose={onChooseRun} />
+            ),
+          },
           {
             value: "events",
             label: t("common:nav.events"),
