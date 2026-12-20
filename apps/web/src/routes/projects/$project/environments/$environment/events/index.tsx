@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
 
 import { useReadEnvironmentPlan } from "#src/api/generated/api";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { usePlace } from "#src/components/environment-state";
+import { EventDrawer } from "#src/components/event-drawer";
 import { EventsList } from "#src/components/events-list";
-import { eventsOf, fluxGraph } from "#src/components/flux/graph";
+import { eventsOf, type FluxEvent, fluxGraph } from "#src/components/flux/graph";
 import {
   LoadError,
   Loading,
@@ -19,11 +21,23 @@ import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
+import { Input } from "#src/components/ui/input";
+import { ToggleChip } from "#src/components/ui/toggle-chip";
 import type { EnvironmentPlace } from "#src/lib/links";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/events/")({
+  // The event whose drawer is open, by its name: a link, a reload or Back lands on it.
+  validateSearch: z.object({ event: z.string().optional().catch(undefined) }),
   component: GatedEventsPage,
 });
+
+/** The facets of the list, each what an event must have to stay. */
+const FACETS = {
+  unused: (event: FluxEvent) => event.listeners.length === 0 && event.waiters.length === 0,
+  unemitted: (event: FluxEvent) => event.emitters.length === 0,
+  awaited: (event: FluxEvent) => event.waiters.length > 0,
+};
+type Facet = keyof typeof FACETS;
 
 /**
  * The events of an environment, a row each: what emits it, what it starts, what waits for it, as
@@ -76,6 +90,10 @@ function EventsBody({
   crumbs: Crumb[];
 }) {
   const { t } = useTranslation(["events", "common"]);
+  const navigate = Route.useNavigate();
+  const { event: chosen } = Route.useSearch();
+  const [typed, setTyped] = useState("");
+  const [facets, setFacets] = useState<Facet[]>([]);
   // The descriptions alone: what each workflow emits, listens to and waits for. How the workflows
   // are doing is the Workflows page's.
   const plan = useReadEnvironmentPlan(place.projectId, place.environmentId, {
@@ -95,6 +113,19 @@ function EventsBody({
     [project.applications, environment, plan.data],
   );
   const events = useMemo(() => eventsOf(graph, plan.data), [graph, plan.data]);
+  const shown = useMemo(() => {
+    const words = typed.trim().toLowerCase();
+    return events.filter(
+      (event) =>
+        (words === "" ||
+          event.name.toLowerCase().includes(words) ||
+          (event.label ?? "").toLowerCase().includes(words)) &&
+        facets.every((facet) => FACETS[facet](event)),
+    );
+  }, [events, typed, facets]);
+  const open = (name: string | undefined) =>
+    void navigate({ search: name === undefined ? {} : { event: name }, replace: true });
+  const drawn = events.find((event) => event.name === chosen);
   const apis = graph.boxes.filter((box) => box.kind === "api");
   // An API whose description could not be read: its events are not known, which the page says.
   const unread = apis.filter((box) => !box.described);
@@ -140,11 +171,55 @@ function EventsBody({
                 {t("empty", { name: environment.name })}
               </p>
             ) : (
-              <EventsList events={events} place={place} apps={apis.length > 1} />
+              <>
+                {/* The search takes the free width; the facets are chips under it. */}
+                <Input
+                  type="search"
+                  aria-label={t("search")}
+                  placeholder={t("search")}
+                  maxLength={200}
+                  value={typed}
+                  onChange={(change) => setTyped(change.target.value)}
+                />
+                <div role="group" aria-label={t("facets.label")} className="flex flex-wrap gap-2">
+                  {(Object.keys(FACETS) as Facet[]).map((facet) => (
+                    <ToggleChip
+                      key={facet}
+                      pressed={facets.includes(facet)}
+                      onPressedChange={(on) =>
+                        setFacets((now) =>
+                          on ? [...now, facet] : now.filter((one) => one !== facet),
+                        )
+                      }
+                    >
+                      {t(`facets.${facet}`)}
+                    </ToggleChip>
+                  ))}
+                </div>
+                {shown.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t("noMatch")}</p>
+                ) : (
+                  <EventsList
+                    events={shown}
+                    place={place}
+                    apps={apis.length > 1}
+                    selected={chosen}
+                    onOpen={open}
+                  />
+                )}
+              </>
             )}
           </>
         )}
       </PageBody>
+      {drawn && (
+        <EventDrawer
+          event={drawn}
+          place={place}
+          apps={apis.length > 1}
+          onClose={() => open(undefined)}
+        />
+      )}
     </>
   );
 }

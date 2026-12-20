@@ -140,6 +140,33 @@ describe("the events of an environment", () => {
       .toHaveAttribute("href", "/projects/boutique/environments/local/workflows/pay-order");
   });
 
+  it("searches the events, keeps those with a facet, and opens the detail of one in a drawer", async () => {
+    const screen = await renderApp(events);
+    const table = screen.getByRole("table", { name: "Événements" });
+    await expect.poll(() => table.getByRole("row").elements().length).toBe(4);
+
+    await screen.getByRole("searchbox", { name: "Chercher dans les événements" }).fill("paid");
+    await expect.poll(() => table.getByRole("row").elements().length).toBe(2);
+    await screen.getByRole("searchbox", { name: "Chercher dans les événements" }).fill("zzz");
+    await expect.element(screen.getByText("Aucun événement ne correspond.")).toBeVisible();
+    await screen.getByRole("searchbox", { name: "Chercher dans les événements" }).fill("");
+
+    await screen.getByRole("button", { name: "Émis par aucun workflow" }).click();
+    // order.delivered and order.refunded: nothing emits them.
+    await expect.poll(() => table.getByRole("row").elements().length).toBe(3);
+    await screen.getByRole("button", { name: "Émis par aucun workflow" }).click();
+
+    await screen.getByRole("button", { name: "Ouvrir l'événement order.paid" }).click();
+    const drawer = screen.getByRole("region", { name: /^order\.paid/ });
+    await expect.element(drawer).toBeVisible();
+    await expect
+      .element(drawer.getByRole("link", { name: "pay-order" }))
+      .toHaveAttribute("href", "/projects/boutique/environments/local/workflows/pay-order");
+    expect(screen.router.state.location.search).toMatchObject({ event: "order.paid" });
+    await drawer.getByRole("button", { name: "Fermer" }).click();
+    await expect.element(drawer).not.toBeInTheDocument();
+  });
+
   it("names no application when one API alone is deployed", async () => {
     worker.use(getListProjectsMockHandler({ projects: [project] }));
     worker.use(getReadEnvironmentPlanMockHandler({ applications: [plan.applications[0]!] }));

@@ -82,6 +82,12 @@ environment.
 
 Dev is deployed by the tool, on its own server: its applications are always connected.
 
+## Events
+
+**Events** lists the events of an environment: what emits each, what it starts and what waits for it.
+Search by name, keep only the events that start nothing, that nothing emits or that something
+awaits, and click a name to read it in a panel beside the list, each workflow a link to its page.
+
 ## Variables the environment lacks
 
 Each API lists the variables it expects in its `.env.example`. A line with a value (`STRIPE_KEY=sk_test_…`) is
