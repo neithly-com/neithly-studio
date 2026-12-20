@@ -90,6 +90,20 @@ export const preferencesSchema = z.object({
   /** The project and the environment visited last: the sidebar of a page with none shows them. */
   lastPlace: z.object({ project: z.string(), environment: z.string() }).nullable().catch(null),
   /**
+   * The environment each project was last worked in, by project slug, which the project menu of
+   * the sidebar opens it on (NAV-1): a value that does not read is dropped alone.
+   */
+  lastEnvironments: z
+    .record(z.string(), z.unknown())
+    .transform((places) =>
+      Object.fromEntries(
+        Object.entries(places).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      ),
+    )
+    .catch({}),
+  /**
    * The project and the environment with a test mode, Local or Dev, visited last: the test mode
    * drives it while the console shows Staging or Production, which have none.
    */
