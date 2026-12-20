@@ -623,6 +623,9 @@ importers:
 
   apps/desktop:
     devDependencies:
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.64.1
       '@repo/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig

@@ -1421,21 +1421,21 @@ The single image (ADR 0021).
 
 ## The desktop application
 
-The window of Electron around the console (ADR 0054). Electron itself is not run in the tests.
+The window of Electron around the console (ADR 0054). Playwright starts it (`apps/desktop/launch`) against a tool of a few lines of Node, and `desktop.yml` starts the packaged application on each system.
 
-| Cond. | Expected                                                                                                                                              | Status and test                     |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| N     | The address of a tool, as typed, becomes its origin: with or without a scheme, with a path or a query. This machine is `http`, another is `https`.    | covered: `desktop/address.test.ts`  |
-| N     | The address chosen is kept, and read again at the next launch.                                                                                        | covered: `desktop/settings.test.ts` |
-| N     | On a machine with Electron, the window shows the console of the tool at its address.                                                                  | manual                              |
-| B     | A file saved twice holds the second address, and no temporary file stays.                                                                             | covered: `desktop/settings.test.ts` |
-| I     | An empty text, a `file:`, `javascript:` or `ftp:` address, one with a password or without a host is refused, and never loaded.                        | covered: `desktop/address.test.ts`  |
-| I     | A settings file that is torn, is not an object or holds an unsafe address is read as empty.                                                           | covered: `desktop/settings.test.ts` |
-| P     | A tool that does not answer shows the page that asks for the address, with the one that failed. A load replaced by another is not a failure.          | manual                              |
-| X     | A second launch brings the first window forward instead of opening another.                                                                           | manual                              |
-| E     | The installers of Windows, macOS and Linux are built by `desktop.yml`, each on its own system, and attached to the release.                           | CI only: `desktop.yml` on a release |
-| S     | Another origin than the tool opens in the browser of the machine; another port of the same host too. `file:`, `javascript:` and the like are blocked. | covered: `desktop/address.test.ts`  |
-| S     | Only the page that asks for the address can change it (the frame is checked). The window has no Node, is sandboxed, and refuses camera and location.  | manual                              |
+| Cond. | Expected                                                                                                                                              | Status and test                          |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| N     | The address of a tool, as typed, becomes its origin: with or without a scheme, with a path or a query. This machine is `http`, another is `https`.    | covered: `desktop/address.test.ts`       |
+| N     | The address chosen is kept, and read again at the next launch.                                                                                        | covered: `desktop/settings.test.ts`      |
+| N     | On a machine with Electron, the window shows the console of the tool at its address.                                                                  | covered: `desktop/launch/launch.spec.ts` |
+| B     | A file saved twice holds the second address, and no temporary file stays.                                                                             | covered: `desktop/settings.test.ts`      |
+| I     | An empty text, a `file:`, `javascript:` or `ftp:` address, one with a password or without a host is refused, and never loaded.                        | covered: `desktop/address.test.ts`       |
+| I     | A settings file that is torn, is not an object or holds an unsafe address is read as empty.                                                           | covered: `desktop/settings.test.ts`      |
+| P     | A tool that does not answer shows the page that asks for the address, with the one that failed. A load replaced by another is not a failure.          | covered: `desktop/launch/launch.spec.ts` |
+| X     | A second launch brings the first window forward instead of opening another.                                                                           | manual                                   |
+| E     | The installers of Windows, macOS and Linux are built by `desktop.yml`, each on its own system, and attached to the release.                           | CI only: `desktop.yml` (also on a PR)    |
+| S     | Another origin than the tool opens in the browser of the machine; another port of the same host too. `file:`, `javascript:` and the like are blocked. | covered: `desktop/address.test.ts`       |
+| S     | Only the page that asks for the address can change it (the frame is checked). The window has no Node, is sandboxed, and refuses camera and location.  | covered: `desktop/launch/launch.spec.ts` |
 
 ## Rights and data
 

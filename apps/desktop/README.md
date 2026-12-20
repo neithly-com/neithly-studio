@@ -28,6 +28,12 @@ Writes `release/`: an installer of the system it runs on (NSIS on Windows, DMG o
 AppImage on Linux). They are not signed. In the CI, `.github/workflows/desktop.yml` builds the
 three and `release.yml` attaches them to the release.
 
+## Test it
+
+`pnpm test` runs the units. `pnpm test:launch` starts the real application against a fake tool
+(`launch/`), and `DESKTOP_PACKAGED=1 pnpm test:launch` the one `dist` unpacked; see
+[docs/dev/tests.md](../../docs/dev/tests.md#the-desktop-application).
+
 ## Where things are
 
 - `src/main.ts` the window, its guards, the menu and the single instance.

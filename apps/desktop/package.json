@@ -18,9 +18,11 @@
     "dist": "pnpm build && electron-builder",
     "lint": "oxlint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:launch": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "catalog:",
     "@repo/tsconfig": "workspace:*",
     "@rspack/core": "catalog:",
     "@types/node": "catalog:",

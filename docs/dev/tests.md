@@ -8,6 +8,7 @@
 | End to end            | `apps/e2e`, in Chromium, WebKit and Firefox      | `pnpm infra:up`, a build      |
 | Generated project     | `check-project`                                  | Docker, several minutes       |
 | Linux only            | `pnpm test:linux`                                | `pnpm infra:up`               |
+| Desktop application   | `apps/desktop/launch`, Playwright for Electron   | The Electron binary, a screen |
 
 Without Docker (a cloud session, a machine without it), `pnpm infra:local` starts the same Postgres and
 Valkey from binaries, on the same ports, with the same roles and databases: Postgres of the version of
@@ -25,6 +26,28 @@ One file, or one test:
 pnpm --filter @repo/web exec vitest run src/editor.test.tsx -t "commits"
 pnpm --filter @repo/e2e exec playwright test layout.spec.ts --project desktop
 ```
+
+## The desktop application
+
+`pnpm --filter @repo/desktop test` runs the units. `pnpm --filter @repo/desktop test:launch` starts
+the real application against a tool made of a few lines of Node: it needs the Electron binary
+(`node apps/desktop/node_modules/electron/install.js`, once) and a screen (`xvfb-run -a` on Linux
+without one). With `DESKTOP_PACKAGED=1` it starts the application that `pnpm --filter @repo/desktop dist`
+unpacked in `release/`, as an installer would put it on the disk. `desktop.yml` does this on Windows,
+macOS and Linux for each pull request that touches `apps/desktop`, and keeps the installers as
+artifacts of the run.
+
+To try an installer by hand (Windows), download `installers-windows-latest` from the run of
+`desktop.yml` of the pull request, then:
+
+1. Start the tool (installation guide, step 2), run the `.exe` and accept the SmartScreen warning
+   (**More info**, **Run anyway**): the installers are not signed.
+2. Open the application: the console of `http://localhost:8080` shows. Stop the tool and restart the
+   application: the page that asks for the address shows, naming the one that failed.
+3. Type another address (a server of yours): the console shows, and still does after a restart.
+4. Click a link to another website in the console: it opens in your browser, not in the window.
+5. Start the application twice: the first window comes forward. **File → Change the server…** asks
+   for the address again. Uninstall it from the settings of Windows.
 
 ## In the CI
 

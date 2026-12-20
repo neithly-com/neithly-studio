@@ -30,6 +30,10 @@ console is tested on (Playwright), so nothing in the console has to change for a
 - **Installers by `electron-builder`**: NSIS for Windows, DMG for macOS, AppImage for Linux, each
   built on its own system by `.github/workflows/desktop.yml`. `release.yml` calls it and attaches
   the installers to the GitHub Release; run by hand, it keeps them as artifacts.
+- **Started for real in the CI.** Playwright for Electron (`apps/desktop/launch`) starts the
+  application against a tool of a few lines of Node, and `desktop.yml` does it on Windows, macOS and
+  Linux (Xvfb) with the packaged application, for each pull request that touches `apps/desktop`.
+  It also keeps the installers as artifacts, so that the owner can try the Windows one by hand.
 - **No install script is approved.** The `electron` package would download its binary when it
   installs; the catalog marks it `build: false`, as it does `electron-winstaller`. `electron-builder`
   and `pnpm dev` of the package download the binary they need themselves.

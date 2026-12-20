@@ -19,3 +19,4 @@ apps/e2e/playwright-report/
 .infra/
 # The installers of apps/desktop.
 apps/desktop/release/
+apps/desktop/test-results/
