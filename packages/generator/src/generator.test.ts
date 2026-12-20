@@ -370,7 +370,7 @@ describe("generate", () => {
     expect(durable).toContain("is registered by the app");
     expect(durable).not.toContain("supertest");
 
-    const createOrder = documents.workflows.find((workflow) => workflow.id === "create-order")!;
+    const createOrder = byId(documents.workflows, "create-order");
     if (createOrder.trigger.type !== "http") {
       throw new Error("create-order is a route");
     }
