@@ -559,7 +559,9 @@ describe("the actions of a step in the organigramme", () => {
     const screen = await open(RESERVE);
     const chart = screen.getByRole("group", { name: "Organigramme de reserve-stock" });
     await expect
-      .element(chart.getByRole("button", { name: "reserve Étape de code 4 actions", exact: true }))
+      .element(
+        chart.getByRole("button", { name: /^reserve Étape de code( Avertissement.*)? 4 actions$/ }),
+      )
       .toBeVisible();
     // Three are shown whole; four are folded.
     await expect
