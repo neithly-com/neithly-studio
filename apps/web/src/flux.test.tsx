@@ -338,7 +338,10 @@ describe("the Flux of an environment", () => {
 
   it("opens the detail of an event on a click on its pill, and from a link", async () => {
     const screen = await renderApp(flux);
-    await screen.getByRole("button", { name: "Ouvrir l'événement order.paid" }).first().click();
+    await screen
+      .getByRole("button", { name: /order\.paid/ })
+      .first()
+      .click();
     await expect
       .poll(() => screen.router.state.location.search)
       .toEqual({ sel: "event:order.paid" });

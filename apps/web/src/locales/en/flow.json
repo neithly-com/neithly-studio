@@ -36,8 +36,7 @@
     "unheard": ", which nothing listens to",
     "starts": ", which starts",
     "emittedBy": "emitted by <names/>",
-    "unblocks": "unblocks <names/>",
-    "open": "Open the event {{name}}"
+    "unblocks": "unblocks <names/>"
   },
   "start": {
     "fromOutside": "{{event}} from outside",

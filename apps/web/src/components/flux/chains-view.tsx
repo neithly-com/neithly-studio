@@ -540,7 +540,6 @@ function EventPill({ link }: { link: ChainLink }) {
     // A button: the click opens the detail of the event (what emits it, starts it, awaits it).
     <button
       type="button"
-      aria-label={t("link.open", { name: link.event.name })}
       onClick={() => onSelect(eventKey(link.event.name))}
       className={cn(
         "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border bg-card px-2 text-xs whitespace-nowrap outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring",
