@@ -83,6 +83,8 @@ function completionsAt({ line, character }: Position) {
  */
 const lsp = ws.link("ws://*/api/projects/:projectId/repository/lsp");
 const server = lsp.addEventListener("connection", ({ client }) => {
+  // The linter has its own socket (`?server=lint`), tested by its own handler below.
+  if (new URL(client.url).searchParams.get("server") === "lint") return;
   if (closeWith !== undefined) {
     client.close(closeWith, "not_installed");
     return;
@@ -187,9 +189,58 @@ const server = lsp.addEventListener("connection", ({ client }) => {
   });
 });
 
+/** The linter (oxlint): flags `const` on the first line, and offers to remove it. */
+const lintServer = lsp.addEventListener("connection", ({ client }) => {
+  if (new URL(client.url).searchParams.get("server") !== "lint") return;
+  client.addEventListener("message", (event) => {
+    const message = JSON.parse(typeof event.data === "string" ? event.data : "{}") as Message;
+    const answer = (result: unknown) =>
+      client.send(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
+    if (message.method === "initialize") answer({ capabilities: {} });
+    if (message.method === "textDocument/didOpen") {
+      const uri = (message.params as { textDocument: { uri: string } }).textDocument.uri;
+      client.send(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          method: "textDocument/publishDiagnostics",
+          params: {
+            uri,
+            diagnostics: [
+              {
+                range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } },
+                severity: 2,
+                message: "Unexpected `const` here.",
+              },
+            ],
+          },
+        }),
+      );
+    }
+    if (message.method === "textDocument/codeAction") {
+      const uri = (message.params as { textDocument: { uri: string } }).textDocument.uri;
+      answer([
+        {
+          title: "Remove it",
+          edit: {
+            changes: {
+              [uri]: [
+                {
+                  range: { start: { line: 0, character: 0 }, end: { line: 0, character: 6 } },
+                  newText: "",
+                },
+              ],
+            },
+          },
+        },
+      ]);
+    }
+  });
+});
+
 const worker = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
   server,
+  lintServer,
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
   http.get("*/projects/:projectId/repository/drafts", () =>
     HttpResponse.json({ branch: "main", head: HEAD, drafts: [] }),
@@ -466,6 +517,20 @@ describe("the language server in the editor", () => {
 
   // The errors came raw, in English (test of 2026-12-13): the common ones are said in French,
   // what TypeScript said under it.
+  it("shows what the project's linter flags, with the fix it offers (#502)", async () => {
+    await renderApp(page);
+    await expect
+      .poll(() => document.querySelector(".cm-lintRange-warning")?.textContent)
+      .toBe("const");
+    await userEvent.hover(document.querySelector<HTMLElement>(".cm-lintRange-warning")!);
+    await expect
+      .poll(() => document.querySelector(".cm-tooltip-lint .cm-diagnostic-warning")?.textContent)
+      .toContain("Unexpected `const` here.");
+    expect(document.querySelector(".cm-tooltip-lint .cm-diagnosticAction")?.textContent).toBe(
+      "Remove it",
+    );
+  });
+
   it("says a common error of TypeScript in French, what TypeScript said under it", async () => {
     await renderApp(page);
     await expect
