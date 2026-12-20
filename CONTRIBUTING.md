@@ -21,8 +21,12 @@ made of **Features**, its sub-issues; a Feature is made of **Tasks**, one pull r
 **Bug** stands alone or under any of them. The forms of _New issue_ ask what each one needs.
 
 The status of each issue follows its code through the branches, by itself: _In review_ when its pull
-request is open, then _On dev_, _On staging_ and _Released_ as it is merged and promoted. A Released
-issue is closed, and so is a parent once all its sub-issues are.
+request is open, then _On dev_, _On staging_ and _Released_ as its code reaches those branches. An
+issue is closed once a pull request merged in `dev` closes it (a pull request that says _Part of_
+an issue does not). A Feature or an Epic is _In progress_ as soon as a sub-issue is past _Ready_,
+then as far as its lowest sub-issue (_On dev_, _On staging_, _Released_), and is closed with the
+last of them. Every push to `dev`, `staging` or `main` reads the whole project again, so a missed
+event is made up.
 
 ## Decisions, documentation and tests go with the code
 
