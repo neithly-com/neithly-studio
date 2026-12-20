@@ -165,6 +165,7 @@
   },
   "choice": {
     "event": "Event",
+    "kind": "Kind of start",
     "table": "Table",
     "function": "Function"
   },
