@@ -9,7 +9,7 @@
 
 ## Local
 
-Local est le projet sur votre ordinateur. Il tourne dans l'[application de bureau](installation.md#lapplication-de-bureau) uniquement : dans un navigateur, son environnement est grisé, et ses pages le disent.
+Local est le projet sur votre ordinateur. Il tourne dans l'[application de bureau](installation.md#the-desktop-application) uniquement : dans un navigateur, son environnement est grisé, et ses pages le disent.
 
 Dans l'application, ouvrez l'éditeur du projet : la première fois, elle demande le dossier du clone du projet sur votre ordinateur (clonez le remote, ou téléchargez le code, et choisissez ce dossier). Puis, sur le tableau de bord de Local, **Démarrer Local** : l'application lance `pnpm install` et `pnpm bootstrap` dans un clone neuf, démarre la base si le projet en a une (Docker doit tourner), puis `pnpm dev`, et relie la console avec la clé qu'elle trouve dans `apps/api/.env`. Rien n'est collé. L'état s'y affiche (préparation, en marche, échec, avec ce que les commandes ont écrit), **Arrêter Local** l'arrête, et quitter l'application aussi. Les conteneurs de la base restent actifs.
 
