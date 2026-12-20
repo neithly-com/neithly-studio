@@ -59,6 +59,9 @@ export const extensionSourceSchema = z.discriminatedUnion("kind", [
  */
 export const EXTENSION_TIERS = ["official", "community"] as const;
 
+/** Why an extension of a repository cannot be installed, as the console says it. */
+export const EXTENSION_REFUSALS = ["invalid_extension", "shipped", "id_taken"] as const;
+
 /** An application of a project whose kind an extension brings. */
 export const extensionUseSchema = z.object({
   projectId: z.string(),
@@ -117,8 +120,11 @@ export const extensionSourcesSchema = z.object({
       version: z.string().nullable(),
       description: z.string().nullable(),
       tools: z.array(z.object({ name: z.string(), version: z.string() })),
-      /** Why it cannot be installed: it does not parse, or its id is the tool's or another's. */
-      problem: z.string().nullable(),
+      /**
+       * Why it cannot be installed: it does not parse, its id is a kind of the tool's own, or an
+       * extension of that id comes from another repository.
+       */
+      problem: z.enum(EXTENSION_REFUSALS).nullable(),
       /** The version installed of the same extension, from this repository. */
       installed: z.string().nullable(),
     }),

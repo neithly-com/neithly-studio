@@ -154,8 +154,8 @@ describe("the extensions of the instance", () => {
     });
     expect(sources.extensions.map(({ folder, id, problem }) => ({ folder, id, problem }))).toEqual([
       { folder: "django", id: "django", problem: null },
-      { folder: "fastapi", id: "fastapi", problem: "fastapi comes with the tool" },
-      { folder: "go", id: null, problem: expect.any(String) },
+      { folder: "fastapi", id: "fastapi", problem: "shipped" },
+      { folder: "go", id: null, problem: "invalid_extension" },
     ]);
   });
 

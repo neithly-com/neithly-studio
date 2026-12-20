@@ -227,7 +227,7 @@ export class ExtensionsService {
             version: read.success ? read.data.version : null,
             description: read.success ? (read.data.description ?? null) : null,
             tools: read.success ? toolsOf(read.data) : [],
-            problem: refusal.ok ? null : refusal.message,
+            problem: refusal.ok ? null : refusal.problem,
             installed: refusal.ok ? (refusal.installed?.extension.version ?? null) : null,
           };
         }),
