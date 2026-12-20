@@ -125,7 +125,12 @@ describe("the text and the targets", () => {
     );
 
     const button = screen.getByRole("button", { name: "Relire maintenant", exact: true });
-    await expect.element(button).toHaveAttribute("title", "Relire maintenant (R)");
+    // Its tooltip is styled and shows after a moment: the native `title` cannot be styled.
+    await expect.element(button).not.toHaveAttribute("title");
+    await button.hover();
+    await expect
+      .element(screen.getByText("Relire maintenant (R)"), { timeout: 3000 })
+      .toBeVisible();
     await expect.element(button).toHaveAttribute("aria-keyshortcuts", "R");
   });
 });

@@ -39,6 +39,9 @@ forms; this guide says how they look and respond.
   (`usePressToDrag`, `lib/press-to-drag.ts`).
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
+- An icon says what it does in a tooltip, `IconButton` or `Tooltip` (`components/ui/tooltip.tsx`), never
+  in a native `title`, which cannot be styled and never shows on a touch screen. A popover opened
+  from a button points at it with a notch (`PopoverPopup`, `NOTCH_CLASS`).
 - A button says what it does: "Open test mode", not "Test".
 - The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in
   `components/guide/help-button.tsx`). A new page adds its line there.
