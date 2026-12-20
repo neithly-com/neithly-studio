@@ -96,5 +96,13 @@
   "inRoot": "Dans la racine du dépôt",
   "in": "Dans <path>{{path}}</path>",
   "nameOf": "Déjà le nom de {{file}}",
-  "asDraft": "En brouillon, jusqu'au commit."
+  "asDraft": "En brouillon, jusqu'au commit.",
+  "page": {
+    "title": "Nouvelle page de documentation",
+    "label": "Titre de la page",
+    "hint": "Son fichier va dans docs/, nommé d'après son titre.",
+    "file": "Son fichier : <code>{{path}}</code>.",
+    "noName": "Donnez à la page un titre avec une lettre ou un chiffre.",
+    "create": "Créer la page"
+  }
 }

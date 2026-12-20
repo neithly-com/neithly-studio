@@ -20,6 +20,7 @@ import {
   moveDraft,
   saveDrafts,
   useListDrafts,
+  useReadRepositoryFiles,
 } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { BranchMenu } from "#src/components/branch-menu";
@@ -32,6 +33,8 @@ import {
 } from "#src/components/checks-status";
 import { DeleteFileDialog } from "#src/components/delete-file-dialog";
 import { deleteAsDrafts, type DeletionPlan, deletionPlan } from "#src/components/deletion-plan";
+import { NewPageDialog } from "#src/components/documentation/new-page-dialog";
+import { filesWithDrafts } from "#src/components/documentation/pages";
 import { EditorHome } from "#src/components/editor-home";
 import { type DraftMark, FileExplorer, type MoveOutcome } from "#src/components/file-explorer";
 import { FilePane } from "#src/components/file-pane";
@@ -227,6 +230,13 @@ export function EditorWorkspace({
   const explorerWidth = useDrawerWidth("explorer");
   const [searchRequest, setSearchRequest] = useState<SearchRequest>();
   const [newFile, setNewFile] = useState<{ folder: string }>();
+  // « Nouvelle page » of the documentation (#566), from the home of the editor.
+  const [newPage, setNewPage] = useState(false);
+  const branchFiles = useReadRepositoryFiles(
+    project.id,
+    { branch },
+    { query: { enabled: newPage } },
+  );
   // Ctrl Maj E: the tree takes the focus once it shows.
   const [treeRequest, setTreeRequest] = useState(0);
   const filesPanel = useRef<HTMLDivElement>(null);
@@ -664,10 +674,25 @@ export function EditorWorkspace({
             onNewFunction={() => createFromHome("function")}
             onNewEvent={() => createFromHome("event")}
             onNewTable={() => createFromHome("table")}
+            onNewPage={() => setNewPage(true)}
             onRetire={(file) => setRetiring({ path: file, open: true })}
           />
         )}
       </section>
+      {drafts.data && (
+        <NewPageDialog
+          projectId={project.id}
+          branch={branch}
+          drafts={drafts.data}
+          taken={filesWithDrafts(branchFiles.data?.paths ?? [], drafts.data.drafts)}
+          open={newPage}
+          onOpenChange={setNewPage}
+          onCreated={(page) => {
+            setNewPage(false);
+            onOpen(page);
+          }}
+        />
+      )}
       {retiring && (
         <DeleteFileDialog
           projectId={project.id}

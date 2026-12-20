@@ -58,6 +58,14 @@
     "job": {
       "atStep": "{{state}} : {{step}}",
       "held": "Déploiement retenu, <when/> : la migration de la base n'a pas pu s'écrire."
+    },
+    "docs": {
+      "title": "Documentation",
+      "pages": "Pages de la documentation",
+      "none": "Aucune page pour l'instant. Le README à la racine et les fichiers Markdown de docs/ font la documentation du projet.",
+      "new": "Nouvelle page",
+      "loading": "Lecture des pages…",
+      "unread": "Les pages de la branche n'ont pas pu se lire."
     }
   },
   "branch": {

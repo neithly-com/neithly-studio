@@ -95,5 +95,13 @@
   "inRoot": "In the root of the repository",
   "in": "In <path>{{path}}</path>",
   "nameOf": "Already the name of {{file}}",
-  "asDraft": "As drafts, until the commit."
+  "asDraft": "As drafts, until the commit.",
+  "page": {
+    "title": "New documentation page",
+    "label": "Title of the page",
+    "hint": "Its file goes in docs/, named after its title.",
+    "file": "Its file: <code>{{path}}</code>.",
+    "noName": "Give the page a title with a letter or a digit.",
+    "create": "Create the page"
+  }
 }
