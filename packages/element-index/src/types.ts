@@ -201,6 +201,8 @@ export interface DbOperation {
   order?: { code: string };
   /** A total: the column of the table it adds up (`sum(t.total_cents).mapWith(Number)`). */
   summed?: string;
+  /** How the column is calculated: `avg`, `min` or `max` of Drizzle; none for `sum(…)`. */
+  aggregate?: "sum" | "avg" | "min" | "max";
   /**
    * A read, an update or a delete: the run fails when no row comes back (none read, changed or deleted), its
    * status and its message as a failure has them (`if (!row) throw new WorkflowError(…)`, right
@@ -578,6 +580,9 @@ export interface IndexedTable {
   at: Location;
   declaredAs?: string;
   name?: string;
+  /** Its display name (`// @name Invoices`) and its documentation, the comment above it (#531). */
+  label?: string;
+  doc?: string;
   columns: TableColumn[];
   /** The checks of the table that are not a column's constraints the form writes: the code's. */
   checks?: TableCheck[];
@@ -600,6 +605,9 @@ export interface ColumnSize {
  */
 export interface TableColumn {
   name: string;
+  /** Its display name and its documentation, as a table has them (#531). */
+  label?: string;
+  doc?: string;
   type: string;
   at: Location;
   values?: string[];

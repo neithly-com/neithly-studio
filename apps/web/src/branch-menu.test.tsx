@@ -136,6 +136,7 @@ describe("the branch menu of the editor", () => {
       "staging, Staging, protégée : elle s'ouvre en lecture seule",
       "main, Production, protégée : elle s'ouvre en lecture seule",
       "Créer une branche depuis…",
+      "Fusionner dans une autre branche…",
     ]);
     // The folder of the branch worked on is open, the others closed; a click opens one.
     await expect
@@ -206,7 +207,7 @@ describe("the branch menu of the editor", () => {
     expect(inside("Créer une branche depuis…")).toBe(true);
     expect(inside("dev, branche de travail, par défaut, Local")).toBe(true);
     // The keys reach it from the last branch, scrolled to.
-    await userEvent.keyboard("{ArrowUp}");
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
     await expect
       .element(list.getByRole("option", { name: "Créer une branche depuis…" }))
       .toHaveAttribute("aria-selected", "true");
@@ -230,14 +231,18 @@ describe("the branch menu of the editor", () => {
     await userEvent.keyboard("zzz");
     await expect.element(screen.getByText("Aucune branche ne répond à « zzz ».")).toBeVisible();
     await userEvent.keyboard("{Backspace}{Backspace}{Backspace}inv");
-    expect(names(list)).toEqual(["feature/invoices-pdf", "Créer une branche depuis…"]);
+    expect(names(list)).toEqual([
+      "feature/invoices-pdf",
+      "Créer une branche depuis…",
+      "Fusionner dans une autre branche…",
+    ]);
     await userEvent.keyboard("{Enter}");
     await expect
       .element(screen.getByRole("tree", { name: "Fichiers de la branche feature/invoices-pdf" }))
       .toBeVisible();
     // Down goes past the first, then round from the last to the first.
     list = await openMenu(screen, "feature/invoices-pdf");
-    await userEvent.keyboard("main{ArrowDown}{ArrowDown}{Enter}");
+    await userEvent.keyboard("main{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
     await expect
       .element(screen.getByRole("tree", { name: "Fichiers de la branche main" }))
       .toBeVisible();

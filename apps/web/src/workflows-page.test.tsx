@@ -104,6 +104,15 @@ const revision8: EnvironmentHealth = {
   },
 };
 
+/** An API of revision 22: its statistics count the workflows run in the request too. */
+const revision22: EnvironmentHealth = {
+  ...health,
+  environment: {
+    ...(health.environment as Extract<EnvironmentHealth["environment"], { state: "up" }>),
+    revision: 22,
+  },
+};
+
 const FROM = "2026-11-09T13:00:00.000Z";
 const BUCKETS = Array.from({ length: 24 }, (_, index) =>
   new Date(Date.parse(FROM) + index * 3_600_000).toISOString(),
@@ -275,6 +284,36 @@ describe("the workflows of an environment", () => {
     expect(quiet.getByRole("link", { name: /de old-sync en/ }).elements()).toEqual([]);
     const inRequest = table.getByRole("row").filter({ hasText: "create-order" });
     expect(inRequest.getByRole("img").elements()).toEqual([]);
+  });
+
+  it("draws the workflows run in the request too, from revision 22, with their calls (CO-4)", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler(revision22),
+      getReadEnvironmentRunStatsMockHandler({
+        ...day,
+        workflows: [
+          ...day.workflows,
+          {
+            slug: "create-order",
+            completed: hours({ 4: 6 }),
+            failed: hours({ 4: 1 }),
+            cancelled: hours(),
+            unfinished: hours(),
+          },
+        ],
+      }),
+    );
+    const screen = await renderApp(page);
+    const table = screen.getByRole("table", { name: "Workflows" });
+    const bars = table.getByRole("img", {
+      name: "Runs de create-order par heure sur 24 h : 6 terminés, 1 échoué.",
+    });
+
+    await expect.element(bars).toBeVisible();
+    // Its calls are counted, not opened: no link to runs it does not have.
+    const cell = bars.element().closest("td")!;
+    expect(cell.innerText).toContain("7 appels · 1 échec · dans la requête");
+    expect(cell.querySelectorAll("a")).toHaveLength(0);
   });
 
   it("says when each workflow last ran beside its bars, on a phone", async () => {

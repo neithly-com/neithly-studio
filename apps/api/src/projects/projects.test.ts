@@ -14,7 +14,6 @@ import {
   type Db,
   deploymentsTable,
   environmentsTable,
-  mergeRequestsTable,
   projectsTable,
   repositoriesTable,
 } from "@repo/db";
@@ -9734,21 +9733,23 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     });
   }
 
-  const open = (id: string, source: string, target: string, title = `${source} vers ${target}`) =>
-    api().post(`/projects/${id}/merge-requests`).send({ title, source, target, author: ada });
+  const pair = (source: string, target: string) => `source=${source}&target=${target}`;
+  const compare = (id: string, source: string, target: string) =>
+    api().get(`/projects/${id}/branch-merges/comparison?${pair(source, target)}`);
 
-  /** Merges request `number` on the heads its branches have now, or on those given. */
-  async function merge(
+  /** Merges `source` into `target` on the heads their branches have now, or on those given. */
+  const merge = (
     id: string,
-    number: number,
+    source: string,
+    target: string,
     expected?: { source: string | null; target: string | null },
-  ) {
-    const { body } = await api().get(`/projects/${id}/merge-requests/${number}`).expect(200);
-    const heads = expected ?? { source: head(id, body.source), target: head(id, body.target) };
-    return api()
-      .post(`/projects/${id}/merge-requests/${number}/merge`)
-      .send({ expected: heads, author: grace });
-  }
+  ) =>
+    api()
+      .post(`/projects/${id}/branch-merges?${pair(source, target)}`)
+      .send({
+        expected: expected ?? { source: head(id, source), target: head(id, target) },
+        author: grace,
+      });
 
   /** The body of an answer, once its status is the one expected. */
   function answered(response: Awaited<ReturnType<typeof merge>>, status: number) {
@@ -9781,7 +9782,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     await app.close();
   });
 
-  it("merges a branch into another with no request kept (ADR 0048)", async () => {
+  it("merges a branch into another (ADR 0048)", async () => {
     const id = await project();
     await change(id, "dev", { "README.md": "dev\n" }, "Change the readme");
     const pair = `source=dev&target=main`;
@@ -9796,9 +9797,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       .expect(200);
     expect(merged.body).toEqual({ commit: head(id, "dev"), method: "fast_forward" });
     expect(head(id, "main")).toBe(head(id, "dev"));
-    // Nothing is kept: no request exists after it.
-    const { body } = await api().get(`/projects/${id}/merge-requests`).expect(200);
-    expect(body).toEqual({ requests: [] });
   });
 
   it("refuses a merge made on heads that moved", async () => {
@@ -9813,42 +9811,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     expect(head(id, "main")).toBe(stale);
   });
 
-  it("opens requests numbered in their project, and lists the open ones first", async () => {
-    const id = await project();
-    const first = await open(id, "dev", "main", "Livrer la boutique").expect(201);
-    expect(first.body).toEqual({
-      number: 1,
-      title: "Livrer la boutique",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: ada,
-      createdAt: expect.any(String),
-      mergedAt: null,
-      closedAt: null,
-      merge: null,
-    });
-    await open(id, "dev", "staging").expect(201);
-    const closed = await api().post(`/projects/${id}/merge-requests/1/close`).expect(200);
-    expect(closed.body).toMatchObject({ number: 1, state: "closed", closedAt: expect.any(String) });
-    await executor.createBranch(id, { name: "panier", from: "dev" });
-    await open(id, "panier", "dev").expect(201);
-
-    const { body } = await api().get(`/projects/${id}/merge-requests`).expect(200);
-    expect(
-      body.requests.map((one: { number: number; state: string }) => [one.number, one.state]),
-    ).toEqual([
-      [3, "open"],
-      [2, "open"],
-      [1, "closed"],
-    ]);
-    // A second request on the same two branches, once the first is closed.
-    expect((await open(id, "dev", "main").expect(201)).body.number).toBe(4);
-    // Each project counts its own.
-    const other = await project();
-    expect((await open(other, "dev", "main").expect(201)).body.number).toBe(1);
-  });
-
   it("compares its two branches as they are now", async () => {
     const id = await project();
     await change(
@@ -9857,9 +9819,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       { "apps/shop/src/cart.ts": "export const cart = [];\n" },
       "feat: panier",
     );
-    await open(id, "dev", "main").expect(201);
-
-    const { body } = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+    const { body } = await compare(id, "dev", "main").expect(200);
     expect(body).toMatchObject({
       source: { name: "dev", head: head(id, "dev") },
       target: { name: "main", head: head(id, "main") },
@@ -9876,7 +9836,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       { "apps/shop/src/order.ts": "export const order = 1;\n" },
       "feat: commande",
     );
-    const again = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+    const again = await compare(id, "dev", "main").expect(200);
     expect(again.body.commits.total).toBe(2);
   });
 
@@ -9894,22 +9854,19 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     it("says it, and refuses the merge into the branch of a protected environment", async () => {
       const id = await ready();
       await change(id, "dev", ON_DEV, "feat: commandes");
-      await open(id, "dev", "main").expect(201);
       executor.unwritten.set("dev", "failed");
-      const { body } = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+      const { body } = await compare(id, "dev", "main").expect(200);
       expect(body.unwritten).toBe("failed");
 
       const before = head(id, "main");
-      const refused = answered(await merge(id, 1), 409);
+      const refused = answered(await merge(id, "dev", "main"), 409);
       expect(refused).toMatchObject({ problem: "migration_unwritten" });
       expect(refused.message).toMatch(/Production is protected/);
       expect(head(id, "main")).toBe(before);
-      const still = await api().get(`/projects/${id}/merge-requests/1`).expect(200);
-      expect(still.body.state).toBe("open");
 
       // The answer given, its migration is on the branch: nothing is in the way any more.
       executor.unwritten.clear();
-      expect(answered(await merge(id, 1), 200).state).toBe("merged");
+      answered(await merge(id, "dev", "main"), 200);
       expect(started()).toEqual([]);
     });
 
@@ -9917,11 +9874,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       const id = await ready();
       await executor.createBranch(id, { name: "feature", from: "dev" });
       await change(id, "feature", ON_DEV, "feat: commandes");
-      await open(id, "feature", "dev").expect(201);
       executor.unwritten.set("feature", "failed");
       executor.calls.length = 0;
 
-      expect(answered(await merge(id, 1), 200).state).toBe("merged");
+      answered(await merge(id, "feature", "dev"), 200);
       expect(started()).toEqual(["dev"]);
       await vi.waitFor(() => {
         const asked = executor.calls.map(({ action }) => action);
@@ -9934,10 +9890,11 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       const id = await project();
       await executor.createBranch(id, { name: "feature", from: "dev" });
       await change(id, "feature", ON_DEV, "feat: commandes");
-      await open(id, "feature", "dev").expect(201);
       executor.unwritten.set("feature", "writing");
       const before = head(id, "dev");
-      expect(answered(await merge(id, 1), 409)).toMatchObject({ problem: "migration_writing" });
+      expect(answered(await merge(id, "feature", "dev"), 409)).toMatchObject({
+        problem: "migration_writing",
+      });
       expect(head(id, "dev")).toBe(before);
     });
 
@@ -9956,61 +9913,18 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     });
   });
 
-  // A merged request compared its branches as they are: both have it all (test of 2026-12-15, K28).
-  it("keeps what a merged request brought, whatever its branches became (K28)", async () => {
-    const id = await project();
-    await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    const before = { source: head(id, "dev"), target: head(id, "main") };
-    await open(id, "dev", "main").expect(201);
-    answered(await merge(id, 1), 200);
-    await change(id, "dev", { "b.ts": "b\n" }, "feat: b");
-
-    const compared = () => api().get(`/projects/${id}/merge-requests/1/comparison`);
-    expect((await compared().expect(200)).body).toMatchObject({
-      source: { name: "dev", head: before.source },
-      target: { name: "main", head: before.target },
-      state: "fast_forward",
-      commits: { total: 1, items: [{ subject: "feat: a" }] },
-      files: { total: 1, items: [{ path: "a.ts", status: "added" }] },
-    });
-
-    // Into a branch it made: from nothing.
-    await open(id, "dev", "staging").expect(201);
-    answered(await merge(id, 2), 200);
-    const created = await api().get(`/projects/${id}/merge-requests/2/comparison`).expect(200);
-    expect(created.body).toMatchObject({
-      target: { name: "staging", head: null },
-      state: "absent",
-    });
-
-    // Merged before the commits were kept: said, never guessed.
-    await db
-      .update(mergeRequestsTable)
-      .set({ mergedSource: null, mergedTarget: null })
-      .where(and(eq(mergeRequestsTable.projectId, id), eq(mergeRequestsTable.number, 1)));
-    expect((await compared().expect(409)).body).toMatchObject({ problem: "merge_not_kept" });
-  });
-
   it("fast-forwards the target, then checks it", async () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    await open(id, "dev", "main").expect(201);
     const devHead = head(id, "dev");
 
-    const body = answered(await merge(id, 1), 200);
+    const body = answered(await merge(id, "dev", "main"), 200);
 
-    expect(body).toMatchObject({
-      number: 1,
-      state: "merged",
-      mergedAt: expect.any(String),
-      merge: { by: grace, commit: devHead, method: "fast_forward" },
-    });
+    expect(body).toEqual({ commit: devHead, method: "fast_forward" });
     expect(head(id, "main")).toBe(devHead);
     await vi.waitFor(() =>
       expect(executor.checks).toContainEqual({ projectId: id, branch: "main" }),
     );
-    const listed = await api().get(`/projects/${id}/merge-requests/1`).expect(200);
-    expect(listed.body).toEqual(body);
   });
 
   it("deploys Dev again when a merge moves the branch it runs, as a commit does", async () => {
@@ -10019,14 +9933,12 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const id = await project();
     // The repository made, Dev deploys `dev` a first time.
     await vi.waitFor(() => expect(deploys(id)).toBe(1));
-    await open(id, "dev", "main").expect(201);
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await merge(id, 1), 200);
+    answered(await merge(id, "dev", "main"), 200);
     await executor.createBranch(id, { name: "panier", from: "dev" });
     await change(id, "panier", { "b.ts": "b\n" }, "feat: panier");
-    await open(id, "panier", "dev").expect(201);
 
-    answered(await merge(id, 2), 200);
+    answered(await merge(id, "panier", "dev"), 200);
 
     // Only the merge into `dev` deployed it: `main` is not the branch of Dev.
     await vi.waitFor(() => expect(deploys(id)).toBe(2));
@@ -10039,14 +9951,13 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a on dev\n" }, "feat: a");
     await change(id, "main", { "b.ts": "b on main\n" }, "fix: b");
-    await open(id, "dev", "main", "Livrer a").expect(201);
     const before = { dev: head(id, "dev"), main: head(id, "main") };
 
-    const body = answered(await merge(id, 1), 200);
+    const body = answered(await merge(id, "dev", "main"), 200);
 
-    expect(body.merge).toMatchObject({ by: grace, method: "merge_commit" });
-    expect(body.merge.commit).not.toBe(before.dev);
-    expect(head(id, "main")).toBe(body.merge.commit);
+    expect(body.method).toBe("merge_commit");
+    expect(body.commit).not.toBe(before.dev);
+    expect(head(id, "main")).toBe(body.commit);
     expect(head(id, "dev")).toBe(before.dev);
     expect(executor.merges).toEqual([
       expect.objectContaining({
@@ -10054,7 +9965,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         target: "main",
         expected: { source: before.dev, target: before.main },
         // As git names a merge, which the conventions of commit titles leave alone.
-        message: "Merge branch 'dev' into main\n\nLivrer a\n",
+        message: "Merge branch 'dev' into main\n",
         author: grace,
       }),
     ]);
@@ -10065,16 +9976,15 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
   it("creates an absent target at the source's commit", async () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    await open(id, "dev", "staging").expect(201);
-    const compared = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+    const compared = await compare(id, "dev", "staging").expect(200);
     expect(compared.body).toMatchObject({
       state: "absent",
       target: { name: "staging", head: null },
     });
 
-    const body = answered(await merge(id, 1), 200);
+    const body = answered(await merge(id, "dev", "staging"), 200);
 
-    expect(body.merge).toMatchObject({ method: "created", commit: head(id, "dev") });
+    expect(body).toMatchObject({ method: "created", commit: head(id, "dev") });
     expect(head(id, "staging")).toBe(head(id, "dev"));
   });
 
@@ -10082,69 +9992,47 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a on dev\n" }, "feat: a");
     await change(id, "main", { "a.ts": "a on main\n" }, "fix: a");
-    await open(id, "dev", "main").expect(201);
     const main = head(id, "main");
 
-    const conflict = answered(await merge(id, 1), 409);
+    const conflict = answered(await merge(id, "dev", "main"), 409);
     expect(conflict).toMatchObject({ problem: "merge_conflict", paths: ["a.ts"] });
     expect(head(id, "main")).toBe(main);
-    const still = await api().get(`/projects/${id}/merge-requests/1`).expect(200);
-    expect(still.body).toMatchObject({ state: "open", merge: null });
 
     // The page read the heads before a commit: refused, and read again.
-    await open(id, "main", "dev").expect(201);
     const stale = { source: head(id, "main"), target: head(id, "dev") };
     await change(id, "dev", { "c.ts": "c\n" }, "feat: c");
-    expect(answered(await merge(id, 2, stale), 409).problem).toBe("branch_moved");
+    expect(answered(await merge(id, "main", "dev", stale), 409).problem).toBe("branch_moved");
 
     // A target that has every commit of its source.
     await executor.createBranch(id, { name: "copie", from: "dev" });
-    await open(id, "copie", "dev").expect(201);
-    expect(answered(await merge(id, 3), 409).problem).toBe("up_to_date");
+    expect(answered(await merge(id, "copie", "dev"), 409).problem).toBe("up_to_date");
   });
 
-  it("refuses what is not a request, a branch or an open one", async () => {
+  it("refuses what is not a branch pair, a branch or a body", async () => {
     const id = await project();
-    await open(id, "dev", "dev").expect(400);
-    await open(id, "dev", "-main").expect(400);
-    await open(id, "dev", "main", "  ").expect(400);
+    await compare(id, "dev", "dev").expect(400);
+    await compare(id, "dev", "-main").expect(400);
+    await api().get(`/projects/${id}/branch-merges/comparison?source=dev`).expect(400);
+    expect((await compare(id, "nope", "main").expect(404)).body.problem).toBe("not_found");
     await api()
-      .post(`/projects/${id}/merge-requests`)
-      .send({ title: "Sans auteur", source: "dev", target: "main" })
+      .post(`/projects/${id}/branch-merges?${pair("dev", "main")}`)
+      .send({})
       .expect(400);
-    expect((await open(id, "nope", "main").expect(404)).body.problem).toBe("not_found");
-
-    await open(id, "dev", "main").expect(201);
-    const twice = await open(id, "dev", "main").expect(409);
-    expect(twice.body).toMatchObject({ problem: "merge_request_exists" });
-    expect(twice.body.message).toContain("#1");
-
-    await api().get(`/projects/${id}/merge-requests/2`).expect(404);
-    await api().get(`/projects/${id}/merge-requests/0`).expect(400);
-    await api().get(`/projects/${id}/merge-requests/un`).expect(400);
-    await api().post(`/projects/${id}/merge-requests/2/merge`).send({}).expect(400);
-
-    await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await merge(id, 1), 200);
-    expect(answered(await merge(id, 1), 409).problem).toBe("merge_request_closed");
-    const closing = await api().post(`/projects/${id}/merge-requests/1/close`).expect(409);
-    expect(closing.body).toMatchObject({ problem: "merge_request_closed" });
-    expect(closing.body.message).toContain("merged");
 
     // A project without a repository, and one that is not there.
     const { body } = await api()
       .post("/projects")
       .send({ name: "Vide", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
       .expect(201);
-    await api().get(`/projects/${body.id}/merge-requests`).expect(404);
-    await api().get(`/projects/${randomUUID()}/merge-requests`).expect(404);
+    await compare(body.id, "dev", "main").expect(404);
+    await compare(randomUUID(), "dev", "main").expect(404);
   });
 
-  it("says whether the migrations of an open request apply once merged (K29)", async () => {
+  it("says whether the migrations of a merge apply once it is made (K29)", async () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    await open(id, "dev", "main").expect(201);
-    const check = () => api().get(`/projects/${id}/merge-requests/1/migration-check`);
+    const check = () =>
+      api().get(`/projects/${id}/branch-merges/migration-check?${pair("dev", "main")}`);
 
     const failed: MigrationCheck = {
       state: "failed",
@@ -10159,20 +10047,22 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     // An executor with no Postgres for Dev: said, and the merge still goes.
     executor.devUnavailable = true;
     expect((await check().expect(503)).body.problem).toBe("dev_unavailable");
-    answered(await merge(id, 1), 200);
-    expect((await check().expect(409)).body.problem).toBe("merge_request_closed");
-    await api().get(`/projects/${id}/merge-requests/2/migration-check`).expect(404);
+    answered(await merge(id, "dev", "main"), 200);
   });
 
-  describe("settling the conflicts of a request (K27)", () => {
-    const conflicts = (id: string) => `/projects/${id}/merge-requests/1/conflicts`;
+  describe("settling the conflicts of a merge (K27)", () => {
+    const conflicts = (id: string) =>
+      `/projects/${id}/branch-merges/conflicts?${pair("dev", "main")}`;
+    const conflictFile = (id: string, path?: string) =>
+      api()
+        .get(`/projects/${id}/branch-merges/conflicts/file?${pair("dev", "main")}`)
+        .query(path === undefined ? {} : { path });
 
-    /** `dev` and `main`, which changed `a.ts` and a table each on its side, and their request. */
+    /** `dev` and `main`, which changed `a.ts` and a table each on its side, and the merge of one into the other. */
     async function apart() {
       const id = await project();
       await change(id, "dev", { "a.ts": "a on dev\n", [TABLE]: "dev\n" }, "feat: a");
       await change(id, "main", { "a.ts": "a on main\n", [TABLE]: "main\n" }, "fix: a");
-      await open(id, "dev", "main").expect(201);
       return id;
     }
     const TABLE = "packages/db/src/tables/orders.ts";
@@ -10193,18 +10083,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
           revision: expect.any(String),
         })),
       });
-      const file = await api()
-        .get(`${conflicts(id)}/file`)
-        .query({ path: "a.ts" })
-        .expect(200);
+      const file = await conflictFile(id, "a.ts").expect(200);
       expect(file.body).toMatchObject({ source: "a on dev\n", target: "a on main\n", base: null });
-      await api()
-        .get(`${conflicts(id)}/file`)
-        .query({ path: "b.ts" })
-        .expect(404);
-      await api()
-        .get(`${conflicts(id)}/file`)
-        .expect(400);
+      await conflictFile(id, "b.ts").expect(404);
+      await conflictFile(id).expect(400);
 
       const before = heads(id);
       const files = [
@@ -10219,7 +10101,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect(head(id, "main")).toBe(before.target);
       expect((await executor.file(id, "dev", "a.ts")).content).toBe("a on both\n");
 
-      const compared = await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
+      const compared = await compare(id, "dev", "main").expect(200);
       expect(compared.body).toMatchObject({ state: "fast_forward", conflicts: [] });
       expect(compared.body.commits.items[0]).toMatchObject({
         subject: "Merge branch 'main' into dev",
@@ -10231,9 +10113,9 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       await vi.waitFor(() => {
         expect(executor.checks).toContainEqual({ projectId: id, branch: "dev" });
       });
-      answered(await merge(id, 1), 200);
+      answered(await merge(id, "dev", "main"), 200);
       expect(head(id, "main")).toBe(resolved.body.commit);
-      await api().get(conflicts(id)).expect(409);
+      expect((await api().get(conflicts(id)).expect(200)).body.files).toEqual([]);
     });
 
     it("refuses a file left out, git's marks left in a text, a branch that moved, and a body that says both", async () => {
@@ -10243,10 +10125,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       const table = { path: TABLE, keep: "source" };
       const left = await send([table]).expect(409);
       expect(left.body).toMatchObject({ problem: "merge_conflict", paths: ["a.ts"] });
-      const { body } = await api()
-        .get(`${conflicts(id)}/file`)
-        .query({ path: "a.ts" })
-        .expect(200);
+      const { body } = await conflictFile(id, "a.ts").expect(200);
       const marked = await send([table, { path: "a.ts", content: body.merged }]).expect(409);
       expect(marked.body).toMatchObject({ problem: "merge_conflict", paths: ["a.ts"] });
       await send([]).expect(400);
@@ -10268,7 +10147,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect(executor.migrations.filter((migration) => migration.branch === "dev")).toEqual([]);
     });
 
-    it("refuses the branch of a protected environment, which takes a request only", async () => {
+    it("refuses the branch of a protected environment, which takes a merge only", async () => {
       const id = await apart();
       await db
         .update(environmentsTable)
@@ -10304,8 +10183,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       const id = await project();
       await executor.createBranch(id, { name: "panier", from: "dev" });
       await change(id, "panier", { "a.ts": "a\n" }, "feat: panier");
-      await open(id, "panier", "dev").expect(201);
-      answered(await merge(id, 1), 200);
+      answered(await merge(id, "panier", "dev"), 200);
       const at = head(id, "panier");
 
       expect((await preview(id, "panier").expect(200)).body).toEqual({
@@ -10313,7 +10191,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         head: at,
         commits: { total: 0, items: [] },
         drafts: 0,
-        requests: [],
       });
       expect((await remove(id, "panier").expect(200)).body).toEqual({
         name: "panier",
@@ -10321,8 +10198,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         pushed: false,
       });
       expect(head(id, "panier")).toBeNull();
-      // What the request brought is still read, at the commits it kept.
-      await api().get(`/projects/${id}/merge-requests/1/comparison`).expect(200);
     });
 
     it("says the commits and the drafts a branch alone has, and deletes it only when told so", async () => {
@@ -10352,7 +10227,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect(gone.body.branches).toMatchObject([{ branch: "essai", files: 1 }]);
     });
 
-    it("keeps the branch of an environment, the default one, and one an open request uses", async () => {
+    it("keeps the branch of an environment and the default one", async () => {
       const id = await project();
       // Dev follows `dev`, protected or not.
       expect((await remove(id, "dev").expect(409)).body).toMatchObject({
@@ -10360,21 +10235,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       });
       await saveFixed(api, id, { name: "Production", branch: null, protected: false });
       expect((await remove(id, "main").expect(409)).body.problem).toBe("default_branch");
-      await executor.createBranch(id, { name: "panier", from: "dev" });
-      await change(id, "panier", { "a.ts": "a\n" }, "feat: panier");
-      await executor.createBranch(id, { name: "lot", from: "dev" });
-      await open(id, "panier", "lot").expect(201);
-
-      expect((await preview(id, "panier").expect(200)).body.requests).toEqual([1]);
-      expect((await preview(id, "lot").expect(200)).body.requests).toEqual([1]);
-      for (const name of ["panier", "lot"]) {
-        const { body } = await remove(id, name, { unmerged: true }).expect(409);
-        expect(body.problem).toBe("branch_in_request");
-        expect(body.message).toContain("#1");
-      }
-      await api().post(`/projects/${id}/merge-requests/1/close`).expect(200);
-      await remove(id, "panier", { unmerged: true }).expect(200);
-      expect([...executor.workspaces.get(id)!.branches.keys()]).not.toContain("panier");
     });
 
     it("refuses a branch that moved or is not there, and a name git would read otherwise", async () => {
@@ -10416,27 +10276,14 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     });
   });
 
-  it("lets one of two merges at once through, and numbers requests opened at once apart", async () => {
+  it("lets one of two merges at once through", async () => {
     const id = await project();
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
     await change(id, "main", { "b.ts": "b\n" }, "fix: b");
-    await open(id, "dev", "main").expect(201);
 
-    const answers = await Promise.all([merge(id, 1), merge(id, 1)]);
+    const answers = await Promise.all([merge(id, "dev", "main"), merge(id, "dev", "main")]);
     expect(answers.map((answer) => answer.status).sort((a, b) => a - b)).toEqual([200, 409]);
     expect(executor.merges).toHaveLength(1);
-
-    await executor.createBranch(id, { name: "panier", from: "dev" });
-    await executor.createBranch(id, { name: "compte", from: "dev" });
-    const opened = await Promise.all([
-      open(id, "panier", "dev"),
-      open(id, "compte", "dev"),
-      open(id, "panier", "dev"),
-    ]);
-    const statuses = opened.map((answer) => answer.status).sort((a, b) => a - b);
-    expect(statuses).toEqual([201, 201, 409]);
-    const numbers = opened.flatMap((answer) => (answer.status === 201 ? [answer.body.number] : []));
-    expect(numbers.toSorted((a, b) => a - b)).toEqual([2, 3]);
   });
 
   describe("the code of the tool in a project, brought up to date (K2)", () => {
@@ -10484,7 +10331,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         merge: null,
         files: { total: 0, items: [] },
         conflicts: [],
-        request: null,
       });
 
       const { body } = await api()
@@ -10505,7 +10351,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect(await read(id, "dev")).toMatchObject({ state: "up_to_date", conflicts: [] });
     });
 
-    it("opens a request of what the tool writes today, the changes of the project kept", async () => {
+    it("makes the branch of what the tool writes today, the changes of the project kept", async () => {
       const id = await project();
       const [engine, table] = [await textOf(id, "main", ENGINE), await textOf(id, "main", TABLE)];
       older(id, { [ENGINE]: "old engine\n", [TABLE]: "old table\n", "old.ts": "old\n" });
@@ -10526,15 +10372,12 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
           ],
         },
         conflicts: [],
-        request: null,
       });
       executor.calls.length = 0;
       const { body } = await update(id, code).expect(201);
       expect(body).toEqual({
         branch: "tool-update",
         commit: head(id, "tool-update"),
-        request: 1,
-        refusal: null,
       });
       expect(await textOf(id, body.branch, ENGINE)).toBe(engine);
       expect(await textOf(id, body.branch, TABLE)).toBe(table);
@@ -10544,19 +10387,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       await expect
         .poll(() => executor.calls.map((call) => call.action))
         .toEqual(expect.arrayContaining(["startMigrations", "startChecks"]));
-      const { body: opened } = await api().get(`/projects/${id}/merge-requests/1`).expect(200);
-      expect(opened).toMatchObject({
-        title: "Update the code of the tool",
-        source: "tool-update",
-        target: "main",
-        state: "open",
-        author: grace,
-      });
-      expect((await read(id)).request).toBe(1);
 
-      // Merged, there is nothing left to take.
-      answered(await merge(id, 1), 200);
-      expect(await read(id)).toMatchObject({ state: "up_to_date", request: null });
+      // Merged like any branch, there is nothing left to take.
+      answered(await merge(id, "tool-update", "main"), 200);
+      expect(await read(id)).toMatchObject({ state: "up_to_date" });
     });
 
     it("gives what both changed, and refuses the update while a file is left or has marks", async () => {
@@ -10655,1653 +10489,34 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     });
   });
 
-  it("asks a host it does not know yet, and reads none of its own once the host has them", async () => {
-    // Not recognized at the link, and out of reach still: not taken for a git server.
-    reachable = false;
-    const far = await project("https://far.example.com/equipe/boutique.git");
-    expect((await open(far, "dev", "main").expect(424)).body.problem).toBe("remote_unreachable");
-    reachable = true;
-    await open(far, "dev", "main").expect(201);
-    const repository = await api().get(`/projects/${far}/repository`).expect(200);
-    expect(repository.body.remote.host).toEqual({ kind: "git", chosen: false });
-
-    // A host chosen by hand: the requests are its own now.
-    await api().put(`/projects/${far}/repository/host`).send({ host: "forgejo" }).expect(200);
-    const listed = await api().get(`/projects/${far}/merge-requests`).expect(200);
-    expect(listed.body.requests).toEqual([]);
-    const merged = await api()
-      .post(`/projects/${far}/merge-requests/1/merge`)
-      .send({ expected: { source: head(far, "dev"), target: head(far, "main") }, author: grace });
-    // The tool's own number 1 is not the host's.
-    expect(answered(merged, 404).problem).toBe("not_found");
-    expect(sent).toEqual([
-      "GET https://far.example.com/api/v1/repos/equipe/boutique/pulls?state=all&page=1&limit=50",
-      "GET https://far.example.com/api/v1/repos/equipe/boutique/pulls/1",
-    ]);
-  });
-
   it("pushes the target to a git server, and takes its branches when it refuses or moved", async () => {
     const url = "https://git.example.com/equipe/boutique.git";
     const id = await project(url);
     const server = executor.remotes.get(url)!;
     await change(id, "dev", { "a.ts": "a\n" }, "feat: a");
-    await open(id, "dev", "main").expect(201);
     const main = head(id, "main");
 
     // A protected branch on the server: refused, said, and nothing moved.
     server.refuses = ["main"];
-    const refused = answered(await merge(id, 1), 424);
+    const refused = answered(await merge(id, "dev", "main"), 424);
     expect(refused.problem).toBe("remote_refused");
     expect(refused.message).toContain("pre-receive hook declined");
     expect(head(id, "main")).toBe(main);
     expect(server.branches.get("main")).toBe(main);
     expect(executor.calls.at(-1)?.action).toBe("fetch");
-    expect((await api().get(`/projects/${id}/merge-requests/1`).expect(200)).body.state).toBe(
-      "open",
-    );
 
     // Someone pushed to the server's main: refused, and the tool takes it.
     server.refuses = [];
     await executor.createBranch(id, { name: "hotfix", from: "main" });
     await change(id, "hotfix", { "b.ts": "b\n" }, "fix: b");
     server.branches.set("main", head(id, "hotfix")!);
-    expect(answered(await merge(id, 1), 409).problem).toBe("remote_moved");
+    expect(answered(await merge(id, "dev", "main"), 409).problem).toBe("remote_moved");
     expect(head(id, "main")).toBe(head(id, "hotfix"));
 
-    // Read again, the request merges with a merge commit, pushed.
-    const body = answered(await merge(id, 1), 200);
-    expect(body.merge.method).toBe("merge_commit");
-    expect(server.branches.get("main")).toBe(body.merge.commit);
-    expect(head(id, "main")).toBe(body.merge.commit);
-  });
-});
-
-describe("the pull requests of GitHub, mirrored (ADR 0029)", () => {
-  const executor = new FakeExecutor();
-  const REMOTE = "https://github.com/equipe/boutique.git";
-  const TOKEN = "jeton-de-test";
-  const API = "https://api.github.com/repos/equipe/boutique/";
-
-  /** A pull request of the GitHub of the tests, on the branches of the fake remote. */
-  interface FakePull {
-    number: number;
-    title: string;
-    head: string;
-    base: string;
-    state: "open" | "closed";
-    user: string;
-    created: string;
-    closed: string | null;
-    merged: string | null;
-    mergeCommit: string | null;
-    mergedBy: string | null;
-    /** The owner of the repository its branch is in, when it is not `equipe`. */
-    fork?: string;
-  }
-  let pulls: FakePull[] = [];
-  /** Whether the repository takes merge commits (GitHub's settings may refuse them). */
-  let mergeCommits = true;
-  /** An answer GitHub gives to any call: a refused token, a limit. */
-  let forced: { status: number; text: string } | undefined;
-  let reachable = true;
-  const asked: { method: string; path: string; authorization?: string; body?: unknown }[] = [];
-  let projectId = "";
-  let app: INestApplication;
-  let db: Db;
-  const api = () => request(app.getHttpServer());
-  const ada = { name: "Ada", email: "ada@example.com" };
-  const grace = { name: "Grace", email: "grace@example.com" };
-  const now = () => new Date().toISOString();
-  const remote = () => executor.remotes.get(REMOTE)!;
-
-  const owner = (pull: FakePull) => pull.fork ?? "equipe";
-  const json = (pull: FakePull) => ({
-    number: pull.number,
-    title: pull.title,
-    state: pull.state,
-    html_url: `https://github.com/equipe/boutique/pull/${pull.number}`,
-    user: { login: pull.user },
-    created_at: pull.created,
-    closed_at: pull.closed,
-    merged_at: pull.merged,
-    merge_commit_sha: pull.mergeCommit,
-    merged_by: pull.mergedBy === null ? null : { login: pull.mergedBy },
-    head: {
-      ref: pull.head,
-      label: `${owner(pull)}:${pull.head}`,
-      sha: remote().branches.get(pull.head) ?? "0".repeat(40),
-      repo: { full_name: `${owner(pull)}/boutique` },
-    },
-    base: {
-      ref: pull.base,
-      sha: remote().branches.get(pull.base) ?? "0".repeat(40),
-      repo: { full_name: "equipe/boutique" },
-    },
-  });
-
-  /** As GitHub sees a pull request merged once its base holds its head: after a push. */
-  function settle() {
-    for (const pull of pulls) {
-      const base = remote().branches.get(pull.base);
-      const head = remote().branches.get(pull.head);
-      if (pull.state !== "open" || pull.fork || !base || !head) continue;
-      if (executor.reaches(base, head)) {
-        Object.assign(pull, {
-          state: "closed",
-          merged: now(),
-          mergeCommit: head,
-          mergedBy: "jeton",
-        });
-      }
-    }
-  }
-
-  const reply = (status: number, value: unknown): HostAnswer => ({
-    status,
-    headers: new Headers(),
-    text: JSON.stringify(value),
-  });
-
-  /** GitHub, in memory: the routes of its pull requests the tool calls. */
-  const hosts: Pick<HostClient, "get" | "send"> = {
-    async get() {
-      return { status: 404, headers: new Headers(), text: "" };
-    },
-    async send(method, url, headers, body) {
-      if (!reachable) {
-        throw new TypeError("fetch failed", {
-          cause: new Error(`connect ECONNREFUSED ${url.host}`),
-        });
-      }
-      expect(url.href.startsWith(API), url.href).toBe(true);
-      const path = url.href.slice(API.length);
-      asked.push({ method, path, authorization: headers["authorization"], body });
-      if (forced) return { status: forced.status, headers: new Headers(), text: forced.text };
-      settle();
-      const [route, query] = path.split("?") as [string, string | undefined];
-      const params = new URLSearchParams(query);
-      if (method === "GET" && route === "pulls") {
-        let listed = pulls.toReversed();
-        if (params.get("state") === "open") listed = listed.filter((pull) => pull.state === "open");
-        const head = params.get("head");
-        if (head) listed = listed.filter((pull) => `${owner(pull)}:${pull.head}` === head);
-        const base = params.get("base");
-        if (base) listed = listed.filter((pull) => pull.base === base);
-        return reply(200, listed.map(json));
-      }
-      if (method === "POST" && route === "pulls") {
-        const { title, head, base } = body as { title: string; head: string; base: string };
-        const invalid = (field: string) =>
-          reply(422, {
-            message: "Validation Failed",
-            errors: [{ resource: "PullRequest", field, code: "invalid" }],
-          });
-        if (!remote().branches.has(base)) return invalid("base");
-        if (!remote().branches.has(head)) return invalid("head");
-        if (
-          pulls.some((pull) => pull.state === "open" && pull.head === head && pull.base === base)
-        ) {
-          return reply(422, {
-            message: "Validation Failed",
-            errors: [
-              {
-                resource: "PullRequest",
-                code: "custom",
-                message: `A pull request already exists for equipe:${head}.`,
-              },
-            ],
-          });
-        }
-        const pull: FakePull = {
-          number: 41 + pulls.length,
-          title,
-          head,
-          base,
-          state: "open",
-          user: "jeton",
-          created: now(),
-          closed: null,
-          merged: null,
-          mergeCommit: null,
-          mergedBy: null,
-        };
-        pulls.push(pull);
-        return reply(201, json(pull));
-      }
-      const one = /^pulls\/(\d+)(\/merge)?$/.exec(route);
-      const pull = one ? pulls.find((candidate) => candidate.number === Number(one[1])) : undefined;
-      if (!one || !pull) return reply(404, { message: "Not Found" });
-      if (method === "GET" && !one[2]) return reply(200, json(pull));
-      if (method === "PATCH" && !one[2]) {
-        Object.assign(pull, { state: "closed", closed: now() });
-        return reply(200, json(pull));
-      }
-      if (method === "PUT" && one[2]) {
-        const { merge_method: how, sha } = body as { merge_method: string; sha: string };
-        expect(how).toBe("merge");
-        if (pull.state !== "open") return reply(405, { message: "Pull Request is not mergeable" });
-        if (sha !== remote().branches.get(pull.head)) {
-          return reply(409, {
-            message: "Head branch was modified. Review and try the merge again.",
-          });
-        }
-        if (!mergeCommits) {
-          return reply(405, { message: "Merge commits are not allowed on this repository." });
-        }
-        const commit = executor.hostMergeCommit(
-          projectId,
-          REMOTE,
-          pull.head,
-          pull.base,
-          `Merge pull request #${pull.number} from equipe/${pull.head}`,
-        );
-        Object.assign(pull, {
-          state: "closed",
-          merged: now(),
-          mergeCommit: commit,
-          mergedBy: "jeton",
-        });
-        return reply(200, {
-          sha: commit,
-          merged: true,
-          message: "Pull Request successfully merged",
-        });
-      }
-      return reply(404, { message: "Not Found" });
-    },
-  };
-
-  /** A project whose repository is on GitHub, `main` and `dev` at the same commit. */
-  async function project() {
-    const { body } = await api()
-      .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
-      .expect(201);
-    projectId = body.id as string;
-    await api()
-      .put(`/projects/${projectId}/repository`)
-      .send({ start: "empty", defaultBranch: "main" })
-      .expect(201);
-    executor.remotes.set(REMOTE, { defaultBranch: "main", branches: new Map(), token: TOKEN });
-    await api()
-      .put(`/projects/${projectId}/repository/remote`)
-      .send({ url: REMOTE, token: TOKEN })
-      .expect(200);
-    return projectId;
-  }
-
-  const head = (branch: string) => executor.workspaces.get(projectId)!.branches.get(branch) ?? null;
-
-  /** A commit of `files` on `branch`, pushed to GitHub as a commit of the console is. */
-  const change = (branch: string, files: Record<string, string>, message: string) =>
-    executor.commit(projectId, {
-      branch,
-      parent: head(branch),
-      message,
-      author: ada,
-      token: TOKEN,
-      changes: Object.entries(files).map(([path, content]) => ({ path, content })),
-    });
-
-  const open = (source: string, target: string, title = `${source} vers ${target}`) =>
-    api()
-      .post(`/projects/${projectId}/merge-requests`)
-      .send({ title, source, target, author: ada });
-
-  /** Merges pull request `number` on the heads given, or on GitHub's now. */
-  function merge(number: number, expected?: { source: string | null; target: string | null }) {
-    const pull = pulls.find((candidate) => candidate.number === number)!;
-    const heads = expected ?? {
-      source: remote().branches.get(pull.head) ?? null,
-      target: remote().branches.get(pull.base) ?? null,
-    };
-    return api()
-      .post(`/projects/${projectId}/merge-requests/${number}/merge`)
-      .send({ expected: heads, author: grace });
-  }
-
-  function answered(response: { status: number; body: unknown }, status: number) {
-    expect(response.status, JSON.stringify(response.body)).toBe(status);
-    // oxlint-disable-next-line typescript/no-explicit-any -- a body as the tests read it
-    return response.body as Record<string, any>;
-  }
-
-  beforeAll(async () => {
-    app = await startApp({
-      env: { ENVIRONMENT_KEYS_SECRET: SECRET },
-      override: (builder) =>
-        builder
-          .overrideProvider(ExecutorClient)
-          .useValue(executor)
-          .overrideProvider(HostClient)
-          .useValue(hosts),
-    });
-    db = app.get<Db>(DB);
-  });
-
-  beforeEach(async () => {
-    executor.reset();
-    pulls = [];
-    mergeCommits = true;
-    forced = undefined;
-    reachable = true;
-    asked.length = 0;
-    await db.delete(projectsTable);
-  });
-
-  afterAll(async () => {
-    await db.delete(projectsTable);
-    await app.close();
-  });
-
-  it("settles the conflicts of a pull request on its branch, pushed, so that the host merges it (K27)", async () => {
-    await project();
-    await change("dev", { "a.ts": "a on dev\n" }, "feat: a");
-    await change("main", { "a.ts": "a on main\n" }, "fix: a");
-    const { body: pull } = await open("dev", "main").expect(201);
-    const url = `/projects/${projectId}/merge-requests/${pull.number}/conflicts`;
-    const { body } = await api().get(url).expect(200);
-    expect(body.files).toMatchObject([{ path: "a.ts" }]);
-    const resolved = await api()
-      .post(url)
-      .send({
-        expected: { source: body.source.head, target: body.target.head },
-        author: grace,
-        files: [{ path: "a.ts", keep: "source" }],
-      })
-      .expect(201);
-    expect(remote().branches.get("dev")).toBe(resolved.body.commit);
-    expect(answered(await merge(pull.number), 200).merge.method).toBe("fast_forward");
-    expect(remote().branches.get("main")).toBe(resolved.body.commit);
-  });
-
-  it("keeps the branch of an update of the tool's code when the host does not open its request (K2)", async () => {
-    const id = await project();
-    const tree = executor.workspaces.get(id)!.trees.get(head("main")!)!;
-    tree.set("packages/workflow/src/engine.ts", "old engine\n");
-    const url = `/projects/${id}/repository/tool-code`;
-    const { body: code } = await api().get(url).query({ branch: "main" }).expect(200);
-    const send = () =>
-      api()
-        .post(url)
-        .send({ branch: "main", head: code.head, ...code.merge, files: [], author: grace });
-    forced = { status: 403, text: '{"message":"Resource not accessible"}' };
-    const { body: refused } = await send().expect(201);
-    expect(refused).toMatchObject({
-      branch: "tool-update",
-      request: null,
-      refusal: { problem: "host_forbidden", said: "Resource not accessible" },
-    });
-    expect(remote().branches.get("tool-update")).toBe(refused.commit);
-    // Nor does a host that says no more hide what there is to take.
-    const { body: again } = await api().get(url).query({ branch: "main" }).expect(200);
-    expect(again).toMatchObject({ state: "outdated", request: null });
-
-    forced = undefined;
-    const { body: opened } = await send().expect(201);
-    expect(opened).toMatchObject({ branch: "tool-update-2", request: 41, refusal: null });
-    expect(pulls).toMatchObject([{ head: "tool-update-2", base: "main" }]);
-  });
-
-  it("lists the pull requests of GitHub as its merge requests, the open ones first, and keeps none", async () => {
-    await project();
-    // `dev` ahead of `main`: GitHub sees the open ones unmerged.
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const base = {
-      title: "",
-      user: "ada",
-      created: "2026-12-15T07:00:00Z",
-      closed: null,
-      merged: null,
-      mergeCommit: null,
-      mergedBy: null,
-    };
-    pulls = [
-      {
-        ...base,
-        number: 41,
-        title: "Abandonnée",
-        head: "dev",
-        base: "main",
-        state: "closed",
-        closed: "2026-12-15T08:00:00Z",
-      },
-      { ...base, number: 42, title: "Les commandes", head: "dev", base: "main", state: "open" },
-      {
-        ...base,
-        number: 43,
-        title: "Depuis un fork",
-        head: "panier",
-        base: "main",
-        state: "open",
-        fork: "ada",
-      },
-      {
-        ...base,
-        number: 44,
-        title: "Fusionnée",
-        head: "dev",
-        base: "main",
-        state: "closed",
-        closed: "2026-12-15T09:00:00Z",
-        merged: "2026-12-15T09:00:00Z",
-        mergeCommit: "c".repeat(40),
-        mergedBy: "grace",
-      },
-    ];
-    const { body } = await api().get(`/projects/${projectId}/merge-requests`).expect(200);
-    expect(body.requests.map((request: { number: number }) => request.number)).toEqual([
-      43, 42, 44, 41,
-    ]);
-    expect(body.requests[1]).toEqual({
-      number: 42,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "ada", email: "" },
-      createdAt: "2026-12-15T07:00:00.000Z",
-      mergedAt: null,
-      closedAt: null,
-      merge: null,
-      url: "https://github.com/equipe/boutique/pull/42",
-    });
-    // From a fork: its branch is not one of the repository.
-    expect(body.requests[0].source).toBe("ada:panier");
-    expect(body.requests[2]).toMatchObject({
-      state: "merged",
-      closedAt: null,
-      merge: { by: { name: "grace", email: "" }, commit: "c".repeat(40), method: "host" },
-    });
-    expect(body.requests[3]).toMatchObject({
-      state: "closed",
-      closedAt: "2026-12-15T08:00:00.000Z",
-    });
-    expect(asked[0]).toEqual({
-      method: "GET",
-      path: "pulls?state=all&sort=created&direction=desc&per_page=100",
-      authorization: `Bearer ${TOKEN}`,
-      body: undefined,
-    });
-
-    await api()
-      .get(`/projects/${projectId}/merge-requests/42`)
-      .expect(200)
-      .then(({ body: one }) => expect(one).toEqual(body.requests[1]));
-    const missing = await api().get(`/projects/${projectId}/merge-requests/99`).expect(404);
-    expect(missing.body.problem).toBe("not_found");
-    // GitHub is their reference: the tool keeps none of them.
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("opens a pull request on GitHub, by the token's account, and says why GitHub refuses one", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const opened = answered(await open("dev", "main", "Les commandes"), 201);
-    expect(opened).toMatchObject({
-      number: 41,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "jeton", email: "" },
-      url: "https://github.com/equipe/boutique/pull/41",
-    });
-    expect(asked.at(-1)).toMatchObject({
-      method: "POST",
-      path: "pulls",
-      body: { title: "Les commandes", head: "dev", base: "main" },
-    });
-
-    const again = answered(await open("dev", "main"), 409);
-    expect(again.problem).toBe("merge_request_exists");
-    expect(again.message).toContain("#41");
-    // `staging` before its first promotion: GitHub opens no pull request into it.
-    expect(answered(await open("dev", "staging"), 409).problem).toBe("target_absent");
-    expect(answered(await open("ailleurs", "main"), 404).problem).toBe("not_found");
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("compares a pull request after taking the branches of GitHub; a fork's is not the tool's", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    // Pushed to GitHub from elsewhere: the comparison takes it.
-    await executor.createBranch(projectId, { name: "ailleurs", from: "dev", token: TOKEN });
-    await change("ailleurs", { "b.ts": "b\n" }, "fix: b");
-    remote().branches.set("dev", head("ailleurs")!);
-    executor.workspaces.get(projectId)!.branches.set("dev", head("main")!);
-
-    const { body } = await api()
-      .get(`/projects/${projectId}/merge-requests/41/comparison`)
-      .expect(200);
-    expect(body.state).toBe("fast_forward");
-    expect(body.source.head).toBe(remote().branches.get("dev"));
-    expect(body.commits.items.map((commit: { subject: string }) => commit.subject)).toEqual([
-      "fix: b",
-      "feat: a",
-    ]);
-    expect(head("dev")).toBe(remote().branches.get("dev"));
-
-    pulls.push({ ...pulls[0]!, number: 42, head: "panier", fork: "ada" });
-    const fork = await api().get(`/projects/${projectId}/merge-requests/42/comparison`).expect(409);
-    expect(fork.body.problem).toBe("fork_request");
-    expect(answered(await merge(42, { source: "a".repeat(40), target: null }), 409).problem).toBe(
-      "fork_request",
-    );
-  });
-
-  it("merges by moving the target on GitHub when it can, which GitHub then sees merged", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const dev = head("dev");
-
-    const merged = answered(await merge(41), 200);
-    expect(merged).toMatchObject({
-      number: 41,
-      state: "merged",
-      merge: { by: grace, commit: dev, method: "fast_forward" },
-    });
-    expect(remote().branches.get("main")).toBe(dev);
-    expect(head("main")).toBe(dev);
-    // Pushed, never asked of GitHub's merge button.
-    expect(asked.some((call) => call.method === "PUT")).toBe(false);
-    await vi.waitFor(() => expect(executor.checks).toContainEqual({ projectId, branch: "main" }));
-    const read = await api().get(`/projects/${projectId}/merge-requests/41`).expect(200);
-    expect(read.body).toMatchObject({ state: "merged", merge: { commit: dev, method: "host" } });
-  });
-
-  it("merges by a merge commit of GitHub when its protections refuse the push, or when the target moved on", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const dev = head("dev")!;
-    remote().refuses = ["main"];
-
-    const merged = answered(await merge(41), 200);
-    expect(merged.merge.method).toBe("merge_commit");
-    expect(merged.merge.commit).toBe(remote().branches.get("main"));
-    expect(executor.reaches(merged.merge.commit, dev)).toBe(true);
-    expect(asked.filter((call) => call.method === "PUT")).toEqual([
-      expect.objectContaining({
-        path: "pulls/41/merge",
-        body: { merge_method: "merge", sha: dev },
-      }),
-    ]);
-    // The tool takes GitHub's commit.
-    expect(head("main")).toBe(merged.merge.commit);
-
-    // `main` moved on since `dev` left it: no push is tried, GitHub merges.
-    remote().refuses = [];
-    await change("main", { "b.ts": "b\n" }, "fix: b");
-    await change("dev", { "c.ts": "c\n" }, "feat: c");
-    answered(await open("dev", "main"), 201);
-    const pushes = executor.merges.length;
-    const second = answered(await merge(42), 200);
-    expect(second.merge.method).toBe("merge_commit");
-    expect(executor.merges.length).toBe(pushes);
-  });
-
-  it("says GitHub's refusals as it gives them, and moves nothing", async () => {
-    await project();
-    await change("main", { "b.ts": "b\n" }, "fix: b");
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const main = remote().branches.get("main");
-
-    mergeCommits = false;
-    const refused = answered(await merge(41), 409);
-    expect(refused.problem).toBe("host_refused");
-    expect(refused.message).toContain("Merge commits are not allowed on this repository.");
-    // GitHub's own words, apart, for the console to show as they are.
-    expect(refused.said).toBe("Merge commits are not allowed on this repository.");
-    expect(remote().branches.get("main")).toBe(main);
-    expect(pulls[0]!.state).toBe("open");
-
-    // Heads read before a push: said moved, nothing asked of GitHub's merge.
-    mergeCommits = true;
-    const before = asked.length;
-    const moved = answered(await merge(41, { source: "a".repeat(40), target: main ?? null }), 409);
-    expect(moved.problem).toBe("branch_moved");
-    expect(asked.slice(before).some((call) => call.method === "PUT")).toBe(false);
-
-    const closed = answered(
-      await api().post(`/projects/${projectId}/merge-requests/41/close`),
-      200,
-    );
-    expect(closed).toMatchObject({ state: "closed" });
-    expect(asked.at(-1)).toMatchObject({
-      method: "PATCH",
-      path: "pulls/41",
-      body: { state: "closed" },
-    });
-    expect(
-      answered(await api().post(`/projects/${projectId}/merge-requests/41/close`), 409).problem,
-    ).toBe("merge_request_closed");
-    expect(answered(await merge(41), 409).problem).toBe("merge_request_closed");
-
-    forced = { status: 401, text: '{"message":"Bad credentials"}' };
-    const auth = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(auth.body.problem).toBe("remote_auth");
-    forced = {
-      status: 403,
-      text: '{"message":"Resource not accessible by personal access token"}',
-    };
-    const forbidden = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(forbidden.body).toMatchObject({
-      problem: "host_forbidden",
-      message: "GitHub refused the request: Resource not accessible by personal access token",
-      said: "Resource not accessible by personal access token",
-    });
-    // A limit of calls reached, which GitHub says by a 403 or a 429.
-    forced = { status: 429, text: '{"message":"You have exceeded a secondary rate limit"}' };
-    const limit = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(limit.body).toMatchObject({
-      problem: "host_forbidden",
-      said: "You have exceeded a secondary rate limit",
-    });
-    forced = undefined;
-    reachable = false;
-    const far = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(far.body.problem).toBe("remote_unreachable");
-  });
-});
-
-describe("the merge requests of GitLab, mirrored (ADR 0029)", () => {
-  const executor = new FakeExecutor();
-  const REMOTE = "https://gitlab.com/equipe/boutique.git";
-  const TOKEN = "jeton-de-test";
-  const API = "https://gitlab.com/api/v4/projects/equipe%2Fboutique/";
-  /** The project of the repository, and the one a fork's branch is in. */
-  const PROJECT = 7;
-  const FORK = 9;
-
-  /** A merge request of the GitLab of the tests, on the branches of the fake remote. */
-  interface FakeRequest {
-    iid: number;
-    title: string;
-    source: string;
-    target: string;
-    state: "opened" | "closed" | "locked" | "merged";
-    author: string;
-    created: string;
-    closed: string | null;
-    merged: string | null;
-    mergeCommit: string | null;
-    mergeUser: string | null;
-    sourceProject?: number;
-  }
-  let requests: FakeRequest[] = [];
-  /** The project's merge method: `ff` refuses to merge two branches that went apart. */
-  let method: "merge" | "ff" = "merge";
-  /** An answer GitLab gives to any call: a refused token, a scope it lacks, a limit. */
-  let forced: { status: number; text: string } | undefined;
-  /** An answer GitLab gives to the merge alone: a role that may not merge. */
-  let mergeForced: { status: number; text: string } | undefined;
-  let reachable = true;
-  const asked: { method: string; path: string; token?: string; body?: unknown }[] = [];
-  let projectId = "";
-  let app: INestApplication;
-  let db: Db;
-  const api = () => request(app.getHttpServer());
-  const ada = { name: "Ada", email: "ada@example.com" };
-  const grace = { name: "Grace", email: "grace@example.com" };
-  const now = () => new Date().toISOString();
-  const remote = () => executor.remotes.get(REMOTE)!;
-
-  const json = (one: FakeRequest) => ({
-    iid: one.iid,
-    title: one.title,
-    state: one.state,
-    web_url: `https://gitlab.com/equipe/boutique/-/merge_requests/${one.iid}`,
-    author: { username: one.author },
-    created_at: one.created,
-    closed_at: one.closed,
-    merged_at: one.merged,
-    merge_user: one.mergeUser === null ? null : { username: one.mergeUser },
-    merge_commit_sha: one.mergeCommit,
-    squash_commit_sha: null,
-    sha: remote().branches.get(one.source) ?? "0".repeat(40),
-    source_branch: one.source,
-    target_branch: one.target,
-    source_project_id: one.sourceProject ?? PROJECT,
-    target_project_id: PROJECT,
-  });
-
-  /** As GitLab sees a merge request merged once its target holds its source: after a push. */
-  function settle() {
-    for (const one of requests) {
-      const target = remote().branches.get(one.target);
-      const source = remote().branches.get(one.source);
-      if (one.state !== "opened" || one.sourceProject || !target || !source) continue;
-      if (executor.reaches(target, source)) {
-        // A fast-forward makes no merge commit.
-        Object.assign(one, {
-          state: "merged",
-          merged: now(),
-          mergeCommit: null,
-          mergeUser: "jeton",
-        });
-      }
-    }
-  }
-
-  const reply = (status: number, value: unknown): HostAnswer => ({
-    status,
-    headers: new Headers(),
-    text: JSON.stringify(value),
-  });
-
-  /** GitLab, in memory: the routes of its merge requests the tool calls. */
-  const hosts: Pick<HostClient, "get" | "send"> = {
-    async get() {
-      return { status: 404, headers: new Headers(), text: "" };
-    },
-    async send(verb, url, headers, body) {
-      if (!reachable) {
-        throw new TypeError("fetch failed", {
-          cause: new Error(`connect ECONNREFUSED ${url.host}`),
-        });
-      }
-      expect(url.href.startsWith(API), url.href).toBe(true);
-      const path = url.href.slice(API.length);
-      asked.push({ method: verb, path, token: headers["private-token"], body });
-      if (forced) return { status: forced.status, headers: new Headers(), text: forced.text };
-      settle();
-      const [route, query] = path.split("?") as [string, string | undefined];
-      const params = new URLSearchParams(query);
-      if (verb === "GET" && route === "merge_requests") {
-        let listed = requests.toReversed();
-        const state = params.get("state");
-        if (state && state !== "all") listed = listed.filter((one) => one.state === state);
-        const source = params.get("source_branch");
-        if (source) listed = listed.filter((one) => one.source === source);
-        const target = params.get("target_branch");
-        if (target) listed = listed.filter((one) => one.target === target);
-        return reply(200, listed.map(json));
-      }
-      if (verb === "POST" && route === "merge_requests") {
-        const input = body as { title: string; source_branch: string; target_branch: string };
-        if (!remote().branches.has(input.source_branch)) {
-          return reply(400, {
-            message: [`Source branch "${input.source_branch}" does not exist`],
-          });
-        }
-        if (!remote().branches.has(input.target_branch)) {
-          return reply(400, {
-            message: [`Target branch "${input.target_branch}" does not exist`],
-          });
-        }
-        const open = requests.find(
-          (one) =>
-            one.state === "opened" &&
-            one.source === input.source_branch &&
-            one.target === input.target_branch,
-        );
-        if (open) {
-          return reply(409, {
-            message: [
-              `Another open merge request already exists for this source branch: !${open.iid}`,
-            ],
-          });
-        }
-        const one: FakeRequest = {
-          iid: requests.length + 1,
-          title: input.title,
-          source: input.source_branch,
-          target: input.target_branch,
-          state: "opened",
-          author: "jeton",
-          created: now(),
-          closed: null,
-          merged: null,
-          mergeCommit: null,
-          mergeUser: null,
-        };
-        requests.push(one);
-        return reply(201, json(one));
-      }
-      const single = /^merge_requests\/(\d+)(\/merge)?$/.exec(route);
-      const one = single
-        ? requests.find((candidate) => candidate.iid === Number(single[1]))
-        : undefined;
-      if (!single || !one) return reply(404, { message: "404 Not found" });
-      if (verb === "GET" && !single[2]) return reply(200, json(one));
-      if (verb === "PUT" && !single[2]) {
-        expect(body).toEqual({ state_event: "close" });
-        Object.assign(one, { state: "closed", closed: now() });
-        return reply(200, json(one));
-      }
-      if (verb === "PUT" && single[2]) {
-        if (mergeForced) {
-          return { status: mergeForced.status, headers: new Headers(), text: mergeForced.text };
-        }
-        const { sha, squash } = body as { sha: string; squash: boolean };
-        expect(squash).toBe(false);
-        if (one.state !== "opened") return reply(405, { message: "405 Method Not Allowed" });
-        if (sha !== remote().branches.get(one.source)) {
-          return reply(409, { message: "SHA does not match HEAD of source branch" });
-        }
-        const target = remote().branches.get(one.target)!;
-        if (method === "ff" && !executor.reaches(remote().branches.get(one.source)!, target)) {
-          return reply(422, { message: "Branch cannot be merged" });
-        }
-        const commit = executor.hostMergeCommit(
-          projectId,
-          REMOTE,
-          one.source,
-          one.target,
-          `Merge branch '${one.source}' into '${one.target}'`,
-        );
-        Object.assign(one, {
-          state: "merged",
-          merged: now(),
-          mergeCommit: commit,
-          mergeUser: "jeton",
-        });
-        return reply(200, json(one));
-      }
-      return reply(404, { message: "404 Not found" });
-    },
-  };
-
-  /** A project whose repository is on GitLab, `main` and `dev` at the same commit. */
-  async function project() {
-    const { body } = await api()
-      .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
-      .expect(201);
-    projectId = body.id as string;
-    await api()
-      .put(`/projects/${projectId}/repository`)
-      .send({ start: "empty", defaultBranch: "main" })
-      .expect(201);
-    executor.remotes.set(REMOTE, { defaultBranch: "main", branches: new Map(), token: TOKEN });
-    await api()
-      .put(`/projects/${projectId}/repository/remote`)
-      .send({ url: REMOTE, token: TOKEN })
-      .expect(200);
-    return projectId;
-  }
-
-  const head = (branch: string) => executor.workspaces.get(projectId)!.branches.get(branch) ?? null;
-
-  /** A commit of `files` on `branch`, pushed to GitLab as a commit of the console is. */
-  const change = (branch: string, files: Record<string, string>, message: string) =>
-    executor.commit(projectId, {
-      branch,
-      parent: head(branch),
-      message,
-      author: ada,
-      token: TOKEN,
-      changes: Object.entries(files).map(([path, content]) => ({ path, content })),
-    });
-
-  const open = (source: string, target: string, title = `${source} vers ${target}`) =>
-    api()
-      .post(`/projects/${projectId}/merge-requests`)
-      .send({ title, source, target, author: ada });
-
-  /** Merges request `iid` on the heads given, or on GitLab's now. */
-  function merge(iid: number, expected?: { source: string | null; target: string | null }) {
-    const one = requests.find((candidate) => candidate.iid === iid)!;
-    const heads = expected ?? {
-      source: remote().branches.get(one.source) ?? null,
-      target: remote().branches.get(one.target) ?? null,
-    };
-    return api()
-      .post(`/projects/${projectId}/merge-requests/${iid}/merge`)
-      .send({ expected: heads, author: grace });
-  }
-
-  function answered(response: { status: number; body: unknown }, status: number) {
-    expect(response.status, JSON.stringify(response.body)).toBe(status);
-    // oxlint-disable-next-line typescript/no-explicit-any -- a body as the tests read it
-    return response.body as Record<string, any>;
-  }
-
-  beforeAll(async () => {
-    app = await startApp({
-      env: { ENVIRONMENT_KEYS_SECRET: SECRET },
-      override: (builder) =>
-        builder
-          .overrideProvider(ExecutorClient)
-          .useValue(executor)
-          .overrideProvider(HostClient)
-          .useValue(hosts),
-    });
-    db = app.get<Db>(DB);
-  });
-
-  beforeEach(async () => {
-    executor.reset();
-    requests = [];
-    method = "merge";
-    forced = undefined;
-    mergeForced = undefined;
-    reachable = true;
-    asked.length = 0;
-    await db.delete(projectsTable);
-  });
-
-  afterAll(async () => {
-    await db.delete(projectsTable);
-    await app.close();
-  });
-
-  it("lists the merge requests of GitLab as the project's, the open ones first, and keeps none", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const base = {
-      title: "",
-      author: "ada",
-      created: "2026-12-15T07:00:00Z",
-      closed: null,
-      merged: null,
-      mergeCommit: null,
-      mergeUser: null,
-    };
-    requests = [
-      {
-        ...base,
-        iid: 1,
-        title: "Abandonnée",
-        source: "dev",
-        target: "main",
-        state: "closed",
-        closed: "2026-12-15T08:00:00Z",
-      },
-      { ...base, iid: 2, title: "Les commandes", source: "dev", target: "main", state: "opened" },
-      {
-        ...base,
-        iid: 3,
-        title: "Depuis un fork",
-        source: "panier",
-        target: "main",
-        state: "opened",
-        sourceProject: FORK,
-      },
-      {
-        ...base,
-        iid: 4,
-        title: "Fusionnée",
-        source: "dev",
-        target: "main",
-        state: "merged",
-        merged: "2026-12-15T09:00:00Z",
-        mergeCommit: "c".repeat(40),
-        mergeUser: "grace",
-      },
-      // A merge under way, for a moment: still open.
-      { ...base, iid: 5, title: "En cours", source: "dev", target: "main", state: "locked" },
-    ];
-    const { body } = await api().get(`/projects/${projectId}/merge-requests`).expect(200);
-    expect(body.requests.map((one: { number: number }) => one.number)).toEqual([5, 3, 2, 4, 1]);
-    expect(body.requests[2]).toEqual({
-      number: 2,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "ada", email: "" },
-      createdAt: "2026-12-15T07:00:00.000Z",
-      mergedAt: null,
-      closedAt: null,
-      merge: null,
-      url: "https://gitlab.com/equipe/boutique/-/merge_requests/2",
-    });
-    // From a fork: its project's number, and a colon no branch of the repository has.
-    expect(body.requests[1].source).toBe(`${FORK}:panier`);
-    expect(body.requests[3]).toMatchObject({
-      state: "merged",
-      mergedAt: "2026-12-15T09:00:00.000Z",
-      closedAt: null,
-      merge: { by: { name: "grace", email: "" }, commit: "c".repeat(40), method: "host" },
-    });
-    expect(body.requests[4]).toMatchObject({
-      state: "closed",
-      closedAt: "2026-12-15T08:00:00.000Z",
-    });
-    expect(asked[0]).toEqual({
-      method: "GET",
-      path: "merge_requests?state=all&order_by=created_at&sort=desc&per_page=100",
-      token: TOKEN,
-      body: undefined,
-    });
-
-    await api()
-      .get(`/projects/${projectId}/merge-requests/2`)
-      .expect(200)
-      .then(({ body: one }) => expect(one).toEqual(body.requests[2]));
-    const missing = await api().get(`/projects/${projectId}/merge-requests/99`).expect(404);
-    expect(missing.body.problem).toBe("not_found");
-    // GitLab is their reference: the tool keeps none of them.
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("opens and closes a merge request on GitLab, and says why GitLab refuses one", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const opened = answered(await open("dev", "main", "Les commandes"), 201);
-    expect(opened).toMatchObject({
-      number: 1,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "jeton", email: "" },
-      url: "https://gitlab.com/equipe/boutique/-/merge_requests/1",
-    });
-    expect(asked.at(-1)).toMatchObject({
-      method: "POST",
-      path: "merge_requests",
-      body: { title: "Les commandes", source_branch: "dev", target_branch: "main" },
-    });
-
-    const again = answered(await open("dev", "main"), 409);
-    expect(again.problem).toBe("merge_request_exists");
-    expect(again.message).toContain("#1");
-    // `staging` before its first promotion: GitLab opens no merge request into it.
-    expect(answered(await open("dev", "staging"), 409).problem).toBe("target_absent");
-    expect(answered(await open("ailleurs", "main"), 404).problem).toBe("not_found");
-
-    const closed = answered(await api().post(`/projects/${projectId}/merge-requests/1/close`), 200);
-    expect(closed).toMatchObject({ state: "closed" });
-    expect(asked.at(-1)).toMatchObject({ method: "PUT", path: "merge_requests/1" });
-    expect(
-      answered(await api().post(`/projects/${projectId}/merge-requests/1/close`), 409).problem,
-    ).toBe("merge_request_closed");
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("merges by moving the target on GitLab when it can, else by GitLab's merge, and compares after taking its branches", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const dev = head("dev");
-    const compared = await api()
-      .get(`/projects/${projectId}/merge-requests/1/comparison`)
-      .expect(200);
-    expect(compared.body.state).toBe("fast_forward");
-
-    const pushed = answered(await merge(1), 200);
-    expect(pushed).toMatchObject({
-      number: 1,
-      state: "merged",
-      merge: { by: grace, commit: dev, method: "fast_forward" },
-    });
-    expect(remote().branches.get("main")).toBe(dev);
-    // Pushed, never asked of GitLab's merge.
-    expect(asked.some((call) => call.path.endsWith("/merge"))).toBe(false);
-    const read = await api().get(`/projects/${projectId}/merge-requests/1`).expect(200);
-    expect(read.body).toMatchObject({ state: "merged", merge: { commit: dev, method: "host" } });
-
-    // A protected `main` refuses the push: GitLab's merge, on the head read.
-    await change("dev", { "b.ts": "b\n" }, "feat: b");
-    answered(await open("dev", "main"), 201);
-    remote().refuses = ["main"];
-    const source = head("dev")!;
-    const merged = answered(await merge(2), 200);
-    expect(merged.merge.method).toBe("merge_commit");
-    expect(merged.merge.commit).toBe(remote().branches.get("main"));
-    expect(executor.reaches(merged.merge.commit, source)).toBe(true);
-    expect(asked.filter((call) => call.path.endsWith("/merge"))).toEqual([
-      expect.objectContaining({
-        method: "PUT",
-        path: "merge_requests/2/merge",
-        body: { sha: source, squash: false, should_remove_source_branch: false },
-      }),
-    ]);
-    expect(head("main")).toBe(merged.merge.commit);
-
-    // From a fork: neither compared nor merged.
-    requests.push({
-      ...requests[0]!,
-      iid: 3,
-      state: "opened",
-      source: "panier",
-      sourceProject: FORK,
-    });
-    const fork = await api().get(`/projects/${projectId}/merge-requests/3/comparison`).expect(409);
-    expect(fork.body.problem).toBe("fork_request");
-    expect(fork.body.message).toContain(`${FORK}:panier`);
-  });
-
-  it("says GitLab's refusals as it gives them, and moves nothing", async () => {
-    await project();
-    await change("main", { "b.ts": "b\n" }, "fix: b");
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const main = remote().branches.get("main");
-
-    // A project that fast-forwards only: two branches that went apart are not merged.
-    method = "ff";
-    const refused = answered(await merge(1), 409);
-    expect(refused).toMatchObject({ problem: "host_refused", said: "Branch cannot be merged" });
-    expect(remote().branches.get("main")).toBe(main);
-    expect(requests[0]!.state).toBe("opened");
-
-    // A role that may not merge: its token serves the rest.
-    method = "merge";
-    mergeForced = { status: 401, text: '{"message":"401 Unauthorized"}' };
-    const role = answered(await merge(1), 424);
-    expect(role).toMatchObject({ problem: "host_forbidden", said: "401 Unauthorized" });
-    mergeForced = undefined;
-
-    forced = { status: 401, text: '{"message":"401 Unauthorized"}' };
-    const auth = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(auth.body.problem).toBe("remote_auth");
-    forced = {
-      status: 403,
-      text: JSON.stringify({
-        error: "insufficient_scope",
-        error_description:
-          "The request requires higher privileges than provided by the access token.",
-        scope: "api read_api",
-      }),
-    };
-    const scope = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(scope.body).toMatchObject({
-      problem: "host_forbidden",
-      said: "The request requires higher privileges than provided by the access token.",
-    });
-    forced = { status: 429, text: '{"message":"Retry later"}' };
-    const limit = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(limit.body).toMatchObject({ problem: "host_forbidden", said: "Retry later" });
-    forced = undefined;
-    reachable = false;
-    const far = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(far.body.problem).toBe("remote_unreachable");
-  });
-});
-
-describe.each([
-  { name: "Gitea", origin: "https://gitea.example.com" },
-  { name: "Forgejo", origin: "https://codeberg.example.org" },
-])("the pull requests of $name, mirrored (ADR 0029)", ({ name, origin }) => {
-  const executor = new FakeExecutor();
-  const REMOTE = `${origin}/equipe/boutique.git`;
-  const TOKEN = "jeton-de-test";
-  const API = `${origin}/api/v1/repos/equipe/boutique/`;
-
-  /** A pull request of the host of the tests, on the branches of the fake remote. */
-  interface FakePull {
-    number: number;
-    title: string;
-    head: string;
-    base: string;
-    state: "open" | "closed";
-    user: string;
-    created: string;
-    closed: string | null;
-    merged: string | null;
-    mergeCommit: string | null;
-    mergedBy: string | null;
-    /** The owner of the repository its branch is in, when it is not `equipe`. */
-    fork?: string;
-  }
-  let pulls: FakePull[] = [];
-  /** The merge styles the repository takes (its settings may refuse some). */
-  let styles = new Set(["merge", "fast-forward-only"]);
-  /** What a protected branch answers to any merge. */
-  let notReady: string | undefined;
-  /** An answer the host gives to any call: a refused token, a scope it lacks. */
-  let forced: { status: number; text: string } | undefined;
-  let reachable = true;
-  const asked: { method: string; path: string; authorization?: string; body?: unknown }[] = [];
-  let projectId = "";
-  let app: INestApplication;
-  let db: Db;
-  const api = () => request(app.getHttpServer());
-  const ada = { name: "Ada", email: "ada@example.com" };
-  const grace = { name: "Grace", email: "grace@example.com" };
-  const now = () => new Date().toISOString();
-  const remote = () => executor.remotes.get(REMOTE)!;
-
-  const json = (pull: FakePull) => ({
-    number: pull.number,
-    title: pull.title,
-    state: pull.state,
-    html_url: `${origin}/equipe/boutique/pulls/${pull.number}`,
-    user: { login: pull.user },
-    created_at: pull.created,
-    closed_at: pull.closed,
-    merged: pull.merged !== null,
-    merged_at: pull.merged,
-    merge_commit_sha: pull.mergeCommit,
-    merged_by: pull.mergedBy === null ? null : { login: pull.mergedBy },
-    head: {
-      label: pull.head,
-      // Its branch gone, the host names its own ref of the pull request.
-      ref: remote().branches.has(pull.head) ? pull.head : `refs/pull/${pull.number}/head`,
-      sha: remote().branches.get(pull.head) ?? "0".repeat(40),
-      repo_id: pull.fork ? 9 : 7,
-      repo: { full_name: `${pull.fork ?? "equipe"}/boutique` },
-    },
-    base: {
-      label: pull.base,
-      ref: pull.base,
-      sha: remote().branches.get(pull.base) ?? "0".repeat(40),
-      repo_id: 7,
-      repo: { full_name: "equipe/boutique" },
-    },
-  });
-
-  const reply = (status: number, value: unknown): HostAnswer => ({
-    status,
-    headers: new Headers(),
-    text: value === undefined ? "" : JSON.stringify(value),
-  });
-  const refusal = (status: number, message: string) =>
-    reply(status, { message, url: `${origin}/api/swagger` });
-
-  /** The host, in memory: its version routes, and those of its pull requests the tool calls. */
-  const hosts: Pick<HostClient, "get" | "send"> = {
-    async get(url) {
-      const path = url.pathname;
-      // Forgejo answers Gitea's version route too.
-      if (path === "/api/v1/version") return reply(200, { version: "1.26.0" });
-      if (path === "/api/forgejo/v1/version" && name === "Forgejo") {
-        return reply(200, { version: "14.0.0" });
-      }
-      return { status: 404, headers: new Headers(), text: "" };
-    },
-    async send(method, url, headers, body) {
-      if (!reachable) {
-        throw new TypeError("fetch failed", {
-          cause: new Error(`connect ECONNREFUSED ${url.host}`),
-        });
-      }
-      expect(url.href.startsWith(API), url.href).toBe(true);
-      const path = url.href.slice(API.length);
-      asked.push({ method, path, authorization: headers["authorization"], body });
-      if (forced) return { status: forced.status, headers: new Headers(), text: forced.text };
-      const [route, query] = path.split("?") as [string, string | undefined];
-      const params = new URLSearchParams(query);
-      if (method === "GET" && route === "pulls") {
-        const state = params.get("state");
-        const listed = pulls
-          .filter((pull) => state === "all" || pull.state === state)
-          .toSorted((one, other) => other.number - one.number);
-        const limit = Math.min(Number(params.get("limit")), 50);
-        const from = (Number(params.get("page")) - 1) * limit;
-        return reply(200, listed.slice(from, from + limit).map(json));
-      }
-      const branch = /^branches\/(.+)$/.exec(route);
-      if (method === "GET" && branch) {
-        return remote().branches.has(decodeURIComponent(branch[1]!))
-          ? reply(200, { name: branch[1] })
-          : refusal(404, "The target couldn't be found.");
-      }
-      if (method === "POST" && route === "pulls") {
-        const { title, head, base } = body as { title: string; head: string; base: string };
-        // Which of the two is absent, its words do not say.
-        if (!remote().branches.has(base) || !remote().branches.has(head)) {
-          return refusal(404, "The target couldn't be found.");
-        }
-        const open = pulls.find(
-          (pull) => pull.state === "open" && pull.head === head && pull.base === base,
-        );
-        if (open) {
-          // Ids of its database, never the number.
-          return refusal(
-            409,
-            `pull request already exists for these targets [id: 901, issue_id: 902, head_repo_id: 7, base_repo_id: 7, head_branch: ${head}, base_branch: ${base}]`,
-          );
-        }
-        const pull: FakePull = {
-          number: 41 + pulls.length,
-          title,
-          head,
-          base,
-          state: "open",
-          user: "jeton",
-          created: now(),
-          closed: null,
-          merged: null,
-          mergeCommit: null,
-          mergedBy: null,
-        };
-        pulls.push(pull);
-        return reply(201, json(pull));
-      }
-      const one = /^pulls\/(\d+)(\/merge)?$/.exec(route);
-      const pull = one ? pulls.find((candidate) => candidate.number === Number(one[1])) : undefined;
-      if (!one || !pull) return refusal(404, "The target couldn't be found.");
-      if (method === "GET" && !one[2]) return reply(200, json(pull));
-      if (method === "PATCH" && !one[2]) {
-        expect(body).toEqual({ state: "closed" });
-        Object.assign(pull, { state: "closed", closed: now() });
-        return reply(201, json(pull));
-      }
-      if (method === "POST" && one[2]) {
-        const { Do: style, head_commit_id: sha } = body as { Do: string; head_commit_id: string };
-        if (pull.state !== "open") return refusal(404, "The target couldn't be found.");
-        if (notReady) return refusal(405, notReady);
-        if (!styles.has(style)) {
-          return refusal(405, `${style} is not an allowed merge style for this repository`);
-        }
-        const source = remote().branches.get(pull.head)!;
-        if (sha !== source) return refusal(409, "head out of date");
-        let commit = source;
-        if (style === "fast-forward-only") {
-          expect(executor.reaches(source, remote().branches.get(pull.base)!)).toBe(true);
-          remote().branches.set(pull.base, source);
-        } else {
-          commit = executor.hostMergeCommit(
-            projectId,
-            REMOTE,
-            pull.head,
-            pull.base,
-            `Merge pull request '${pull.title}' (#${pull.number}) from ${pull.head} into ${pull.base}`,
-          );
-        }
-        const at = now();
-        Object.assign(pull, {
-          state: "closed",
-          closed: at,
-          merged: at,
-          mergeCommit: commit,
-          mergedBy: "jeton",
-        });
-        return reply(200, undefined);
-      }
-      return refusal(404, "The target couldn't be found.");
-    },
-  };
-
-  /** A project whose repository is on the host, recognized by its API, `main` and `dev` alike. */
-  async function project() {
-    const { body } = await api()
-      .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
-      .expect(201);
-    projectId = body.id as string;
-    await api()
-      .put(`/projects/${projectId}/repository`)
-      .send({ start: "empty", defaultBranch: "main" })
-      .expect(201);
-    executor.remotes.set(REMOTE, { defaultBranch: "main", branches: new Map(), token: TOKEN });
-    const linked = await api()
-      .put(`/projects/${projectId}/repository/remote`)
-      .send({ url: REMOTE, token: TOKEN })
-      .expect(200);
-    expect(linked.body.remote.host).toEqual({ kind: name.toLowerCase(), chosen: false });
-    return projectId;
-  }
-
-  const head = (branch: string) => executor.workspaces.get(projectId)!.branches.get(branch) ?? null;
-
-  /** A commit of `files` on `branch`, pushed to the host as a commit of the console is. */
-  const change = (branch: string, files: Record<string, string>, message: string) =>
-    executor.commit(projectId, {
-      branch,
-      parent: head(branch),
-      message,
-      author: ada,
-      token: TOKEN,
-      changes: Object.entries(files).map(([path, content]) => ({ path, content })),
-    });
-
-  const open = (source: string, target: string, title = `${source} vers ${target}`) =>
-    api()
-      .post(`/projects/${projectId}/merge-requests`)
-      .send({ title, source, target, author: ada });
-
-  /** Merges pull request `number` on the heads given, or on the host's now. */
-  function merge(number: number, expected?: { source: string | null; target: string | null }) {
-    const pull = pulls.find((candidate) => candidate.number === number)!;
-    const heads = expected ?? {
-      source: remote().branches.get(pull.head) ?? null,
-      target: remote().branches.get(pull.base) ?? null,
-    };
-    return api()
-      .post(`/projects/${projectId}/merge-requests/${number}/merge`)
-      .send({ expected: heads, author: grace });
-  }
-
-  function answered(response: { status: number; body: unknown }, status: number) {
-    expect(response.status, JSON.stringify(response.body)).toBe(status);
-    // oxlint-disable-next-line typescript/no-explicit-any -- a body as the tests read it
-    return response.body as Record<string, any>;
-  }
-
-  /** The merges asked of the host, by their style. */
-  const styled = () =>
-    asked
-      .filter((call) => call.path.endsWith("/merge"))
-      .map((call) => (call.body as { Do: string }).Do);
-
-  beforeAll(async () => {
-    app = await startApp({
-      env: { ENVIRONMENT_KEYS_SECRET: SECRET },
-      override: (builder) =>
-        builder
-          .overrideProvider(ExecutorClient)
-          .useValue(executor)
-          .overrideProvider(HostClient)
-          .useValue(hosts),
-    });
-    db = app.get<Db>(DB);
-  });
-
-  beforeEach(async () => {
-    executor.reset();
-    pulls = [];
-    styles = new Set(["merge", "fast-forward-only"]);
-    notReady = undefined;
-    forced = undefined;
-    reachable = true;
-    asked.length = 0;
-    await db.delete(projectsTable);
-  });
-
-  afterAll(async () => {
-    await db.delete(projectsTable);
-    await app.close();
-  });
-
-  it("lists the pull requests of the host as the project's, the open ones first, over two pages, and keeps none", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const base = {
-      title: "",
-      head: "dev",
-      base: "main",
-      user: "ada",
-      created: "2026-12-15T07:00:00Z",
-      closed: null,
-      merged: null,
-      mergeCommit: null,
-      mergedBy: null,
-    };
-    const at = "2026-12-15T09:00:00Z";
-    pulls = [
-      ...Array.from({ length: 60 }, (_, index) => ({
-        ...base,
-        number: index + 1,
-        state: "closed" as const,
-        closed: "2026-12-15T08:00:00Z",
-      })),
-      { ...base, number: 61, title: "Les commandes", state: "open" },
-      { ...base, number: 62, title: "Un fork", head: "panier", state: "open", fork: "ada" },
-      {
-        ...base,
-        number: 63,
-        title: "Fusionnée",
-        state: "closed",
-        closed: at,
-        merged: at,
-        mergeCommit: "c".repeat(40),
-        mergedBy: "grace",
-      },
-    ];
-    const { body } = await api().get(`/projects/${projectId}/merge-requests`).expect(200);
-    const numbers = body.requests.map((one: { number: number }) => one.number);
-    expect(numbers.slice(0, 4)).toEqual([62, 61, 63, 60]);
-    expect(numbers).toHaveLength(63);
-    expect(body.requests[1]).toEqual({
-      number: 61,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "ada", email: "" },
-      createdAt: "2026-12-15T07:00:00.000Z",
-      mergedAt: null,
-      closedAt: null,
-      merge: null,
-      url: `${origin}/equipe/boutique/pulls/61`,
-    });
-    // From a fork: its branch is not one of the repository.
-    expect(body.requests[0].source).toBe("ada:panier");
-    expect(body.requests[2]).toMatchObject({
-      state: "merged",
-      mergedAt: "2026-12-15T09:00:00.000Z",
-      closedAt: null,
-      merge: { by: { name: "grace", email: "" }, commit: "c".repeat(40), method: "host" },
-    });
-    expect(body.requests[3]).toMatchObject({
-      state: "closed",
-      closedAt: "2026-12-15T08:00:00.000Z",
-    });
-    expect(asked.map((call) => call.path)).toEqual([
-      "pulls?state=all&page=1&limit=50",
-      "pulls?state=all&page=2&limit=50",
-    ]);
-    expect(asked[0]!.authorization).toBe(`token ${TOKEN}`);
-
-    const missing = await api().get(`/projects/${projectId}/merge-requests/99`).expect(404);
-    expect(missing.body.problem).toBe("not_found");
-    // The host is their reference: the tool keeps none of them.
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("opens and closes a pull request on the host, and says why it refuses one", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    const opened = answered(await open("dev", "main", "Les commandes"), 201);
-    expect(opened).toMatchObject({
-      number: 41,
-      title: "Les commandes",
-      source: "dev",
-      target: "main",
-      state: "open",
-      author: { name: "jeton", email: "" },
-      url: `${origin}/equipe/boutique/pulls/41`,
-    });
-    expect(asked.at(-1)).toMatchObject({
-      method: "POST",
-      path: "pulls",
-      body: { title: "Les commandes", head: "dev", base: "main" },
-    });
-
-    const again = answered(await open("dev", "main"), 409);
-    expect(again.problem).toBe("merge_request_exists");
-    // The number of the pull request, not the ids of the host's words.
-    expect(again.message).toContain("#41");
-    // `staging` before its first promotion: the host opens no pull request into it.
-    expect(answered(await open("dev", "staging"), 409).problem).toBe("target_absent");
-    expect(answered(await open("ailleurs", "main"), 404).problem).toBe("not_found");
-
-    const closed = answered(
-      await api().post(`/projects/${projectId}/merge-requests/41/close`),
-      200,
-    );
-    expect(closed).toMatchObject({ state: "closed" });
-    expect(await db.select().from(mergeRequestsTable)).toEqual([]);
-  });
-
-  it("merges by the host's own fast-forward when it can, else by its merge commit, and never by a push", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const dev = head("dev")!;
-    const pushes = executor.merges.length;
-
-    const forwarded = answered(await merge(41), 200);
-    expect(forwarded).toMatchObject({
-      number: 41,
-      state: "merged",
-      merge: { by: grace, commit: dev, method: "fast_forward" },
-    });
-    expect(asked.find((call) => call.path.endsWith("/merge"))?.body).toEqual({
-      Do: "fast-forward-only",
-      head_commit_id: dev,
-      delete_branch_after_merge: false,
-    });
-    expect(remote().branches.get("main")).toBe(dev);
-    expect(head("main")).toBe(dev);
-    // The host sees it merged: a push would have left it open.
-    const read = await api().get(`/projects/${projectId}/merge-requests/41`).expect(200);
-    expect(read.body).toMatchObject({ state: "merged", merge: { commit: dev, method: "host" } });
-
-    // A repository whose settings refuse the style: the host's merge commit.
-    styles = new Set(["merge"]);
-    asked.length = 0;
-    await change("dev", { "b.ts": "b\n" }, "feat: b");
-    answered(await open("dev", "main"), 201);
-    const merged = answered(await merge(42), 200);
-    expect(styled()).toEqual(["fast-forward-only", "merge"]);
-    expect(merged.merge.method).toBe("merge_commit");
-    expect(merged.merge.commit).toBe(remote().branches.get("main"));
-    expect(executor.reaches(merged.merge.commit, head("dev")!)).toBe(true);
-    expect(head("main")).toBe(merged.merge.commit);
-
-    // Two branches that went apart: the merge commit at once.
-    styles = new Set(["merge", "fast-forward-only"]);
-    asked.length = 0;
-    await change("dev", { "c.ts": "c\n" }, "feat: c");
-    answered(await open("dev", "main"), 201);
-    expect(answered(await merge(43), 200).merge.method).toBe("merge_commit");
-    expect(styled()).toEqual(["merge"]);
-    expect(executor.merges.length).toBe(pushes);
-
-    // From a fork: neither compared nor merged.
-    pulls.push({ ...pulls[0]!, number: 50, state: "open", merged: null, head: "x", fork: "ada" });
-    const fork = await api().get(`/projects/${projectId}/merge-requests/50/comparison`).expect(409);
-    expect(fork.body.problem).toBe("fork_request");
-    expect(fork.body.message).toContain("ada:x");
-  });
-
-  it("says the host's refusals as it gives them, and moves nothing", async () => {
-    await project();
-    await change("dev", { "a.ts": "a\n" }, "feat: a");
-    answered(await open("dev", "main"), 201);
-    const main = remote().branches.get("main");
-
-    notReady = "Does not have enough approvals";
-    const refused = answered(await merge(41), 409);
-    expect(refused).toMatchObject({
-      problem: "host_refused",
-      said: "Does not have enough approvals",
-    });
-    expect(remote().branches.get("main")).toBe(main);
-    expect(pulls[0]!.state).toBe("open");
-    notReady = undefined;
-
-    const refusals: [number, string, string, string | undefined][] = [
-      [401, "invalid username, password or token", "remote_auth", undefined],
-      [
-        403,
-        "token does not have at least one of required scope(s)",
-        "host_forbidden",
-        "token does not have at least one of required scope(s)",
-      ],
-      [404, "The target couldn't be found.", "host_forbidden", undefined],
-      [500, "", "remote_failed", undefined],
-    ];
-    for (const [status, message, problem, said] of refusals) {
-      forced = { status, text: JSON.stringify({ message }) };
-      const answer = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-      expect(answer.body.problem).toBe(problem);
-      expect(answer.body.said).toBe(said);
-    }
-    forced = undefined;
-    reachable = false;
-    const far = await api().get(`/projects/${projectId}/merge-requests`).expect(424);
-    expect(far.body.problem).toBe("remote_unreachable");
-    expect(far.body.message).toContain(name);
+    // Read again, the merge makes a merge commit, pushed.
+    const body = answered(await merge(id, "dev", "main"), 200);
+    expect(body.method).toBe("merge_commit");
+    expect(server.branches.get("main")).toBe(body.commit);
+    expect(head(id, "main")).toBe(body.commit);
   });
 });

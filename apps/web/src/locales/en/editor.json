@@ -81,6 +81,7 @@
     "unfollowed": "No environment follows it.",
     "ofRepository": "Branches of the repository",
     "createFrom": "Create a branch from…",
+    "mergeInto": "Merge into another branch…",
     "working": "working branch",
     "change": "Change branch",
     "named": "Branch: {{branch}}",
@@ -126,7 +127,8 @@
     "function": "New function",
     "event": "New event",
     "table": "New table",
-    "file": "New file"
+    "file": "New file",
+    "menu": "Create an element"
   },
   "test": {
     "noEnvironment": "This project has no environment to test.",
@@ -196,7 +198,6 @@
     "explorerWidth": "Width of the explorer",
     "panes": "Panes of the explorer",
     "collapseAll": "Collapse all",
-    "elementsOnly": "Elements only",
     "protectedBranch": "protected branch",
     "sides": {
       "files": "Files",
@@ -491,6 +492,9 @@
     "one": "Commit {{path}}",
     "toMerge": "To merge in the editor",
     "toResolve": "Conflicts to resolve",
+    "previous": "Previous change",
+    "next": "Next change",
+    "position": "{{current}} of {{total}}",
     "differences": "Differences",
     "discard": "Discard this change",
     "draftGone": "This draft no longer exists: it was committed or discarded in the meantime.",

@@ -16,7 +16,7 @@ nothing is lost.
 
 The explorer shows the project by its elements (workflows, functions, events, tables) or by its
 files. Right-click a folder to create something in it or to delete it, a file to rename, move or
-delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. A folder that holds nothing but an empty `.gitkeep` loses it at the commit that adds a file to it, and gets one back when the commit deletes its last file, so that git keeps the folder. **Collapse all**, at the head of the explorer, folds every folder. Search looks through the whole branch. The system files, the configuration of the tools
+delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. A folder that holds nothing but an empty `.gitkeep` loses it at the commit that adds a file to it, and gets one back when the commit deletes its last file, so that git keeps the folder. **Collapse all**, at the head of the explorer, folds every folder, and the **+** next to it creates a workflow, a function, an event or a table. Search looks through the whole branch. The system files, the configuration of the tools
 and the packages that run the engine, are greyed: the **Secondary files** setting hides them or shows them
 as the others. The settings page also says the view each kind of file opens in (workflows, events,
 tables, CSV and Markdown files), until you choose another one in the editor.
@@ -58,6 +58,8 @@ confirm the deletion.
 When an edit is refused, the tool says why. The most common reasons are a name already taken, a
 value used further down, and code that only exists in the Code view.
 
+The step that adds up a column also averages it, or gives its smallest or largest value: pick the **Calculation** in its drawer.
+
 ## Code view
 
 The Code view has completion, errors, **Go to the definition**, **Find the references**, **Rename
@@ -84,6 +86,7 @@ after the commit, the tool generates it with drizzle-kit and commits it in turn.
 have been renamed rather than deleted and created, it asks you. It does not ask about a column you
 renamed with the tool, in its form or in the Code view: the tool keeps its values.
 
+A table, and each column (with its book button), has a display name and documentation. They are kept in the code as comment lines above it (`// @name Invoices` for the name), so the Code view and the form agree.
 A new column can be a list of values of its type: tick **A list of values**. A list has no default value, and a relation cannot be a list.
 
 Renaming a column, or a field of an event, also renames it in the code that reads it, in every
@@ -101,8 +104,9 @@ than the new length is cut. The commit window says so before you commit.
 
 ## Commit
 
-**Changes** lists your drafts with their differences. Tick what goes into the commit. The window
-warns you about:
+**Changes** lists your drafts with their differences. Tick what goes into the commit. Arrows move from one change to the
+next, an icon opens the file in the editor, and the window closes by itself when you discard the last
+change. The window warns you about:
 
 - a file that others need and that you did not tick;
 - TypeScript errors in the open files;
@@ -116,3 +120,12 @@ in the background, and Dev is deployed again.
 The tests run when you ask: the badge of the tests, next to that of the checks, runs those of the
 branch (the ones the generator wrote and yours) and shows how they ended, with their output under
 "See the details". They run on what is committed, not on the drafts.
+
+## Merge branches
+
+The branch menu has **Merge into another branch…**. Choose the branch to merge into: the dialog says
+what the merge does (a fast-forward, a merge commit, nothing to merge), how many commits it brings,
+and lists the files that both branches changed, which it does not merge: **Settle the conflicts** keeps one side of each or lets you write the text, and saves it as one commit on the branch you merge. The merge is made with git, on
+the commits the dialog showed: if either branch moved meanwhile, it is refused and you check again.
+With a remote repository, the tool fetches the branches first and pushes the merged one. When the
+branch is an environment's protected branch, type the name of the environment to confirm.

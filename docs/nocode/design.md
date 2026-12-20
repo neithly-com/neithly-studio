@@ -59,7 +59,7 @@ Staging and Production ──▶ admin API ──▶ console of the tool
   monorepo is in the user's git repository, and it lives without it.
 - **The git repository is the reference (ADR 0019).** The TypeScript code is the definition: there
   is no more regeneration. What the tool wrote (the engine, the admin API, the configuration) is
-  updated through a merge request, when the developer asks for it (ADR 0030).
+  updated on a branch of its own, merged from the editor, when the developer asks for it (ADR 0030).
   - The tool reads the code, prints it again after a visual change, and commits it when the user
     asks for it.
   - What the developers push, the tool reads again.
@@ -849,7 +849,7 @@ comparison of versions (compatible or breaking).
    merges file by file through `git merge-file`. Replaced by ADR 0019: the git repository is the
    reference, and there is no more regeneration. The three-way merge now only serves a draft that
    started from an older commit. Since ADR 0030, the code of the tool is updated in a project
-   through a merge request.
+   on a branch of its own, merged from the editor.
 
 **Phase 3 — the editor.** The run viewer of phase 0 (stage 5) becomes its first screen, then the
 step stack editor. The canvas, the live preview and the other targets (bot, web, mobile) come after.

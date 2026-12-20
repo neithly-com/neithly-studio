@@ -17,7 +17,7 @@ un enregistrement dure un instant, et rien n'est perdu.
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
-fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier, et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers. La recherche parcourt toute la branche.
+fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier, et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
 grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres. La page des réglages dit aussi la vue où s'ouvre chaque type de fichier
 (workflows, événements, tables, fichiers CSV et Markdown), tant que vous n'en choisissez pas une autre
@@ -61,6 +61,8 @@ ou sur la question qui vous demande de confirmer la suppression.
 Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus courantes sont un nom
 déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
 
+L'étape qui additionne une colonne en donne aussi la moyenne, la plus petite ou la plus grande valeur : choisissez le **Calcul** dans son tiroir.
+
 ## Vue Code
 
 La vue Code a la complétion, les erreurs, **Aller à la définition**, **Trouver les références**,
@@ -91,6 +93,7 @@ Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous
 demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
 Code : l'outil garde ses valeurs.
 
+Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
 Une nouvelle colonne peut être une liste de valeurs de son type : cochez **Une liste de valeurs**. Une liste n'a pas de valeur par défaut, et une relation ne peut pas être une liste.
 
 Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le code qui le lit, dans
@@ -110,8 +113,9 @@ commitiez.
 
 ## Commiter
 
-**Changements** liste vos brouillons avec leurs différences. Cochez ce qui entre dans le commit. La
-fenêtre vous prévient :
+**Changements** liste vos brouillons avec leurs différences. Cochez ce qui entre dans le commit. Des flèches passent d'un
+changement au suivant, une icône ouvre le fichier dans l'éditeur, et la fenêtre se ferme d'elle-même
+quand vous abandonnez le dernier changement. La fenêtre vous prévient :
 
 - d'un fichier dont d'autres ont besoin et que vous n'avez pas coché ;
 - des erreurs TypeScript dans les fichiers ouverts ;
@@ -127,3 +131,13 @@ Les tests se lancent à la demande : le badge des tests, à côté de celui des 
 de la branche (ceux que le générateur a écrits et les vôtres) et montre comment ils se sont
 terminés, avec leur sortie sous « Voir le détail ». Ils portent sur ce qui est commité, pas sur les
 brouillons.
+
+## Fusionner des branches
+
+Le menu des branches propose **Fusionner dans une autre branche…**. Choisissez la branche où fusionner :
+la fenêtre dit ce que fait la fusion (une avance rapide, un commit de fusion, rien à fusionner),
+combien de commits elle apporte, et liste les fichiers que les deux branches ont changés, qu'elle ne
+fusionne pas : **Régler les conflits** garde un côté de chacun ou vous laisse écrire le texte, et l'enregistre en un commit sur la branche que vous fusionnez. La fusion se fait avec git, sur les commits que la fenêtre a montrés : si l'une des
+branches a bougé entre-temps, elle est refusée et vous vérifiez de nouveau. Avec un dépôt distant,
+l'outil récupère d'abord les branches et pousse la branche fusionnée. Quand c'est la branche protégée
+d'un environnement, tapez le nom de l'environnement pour confirmer.

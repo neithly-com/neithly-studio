@@ -9,7 +9,6 @@ import { BranchCommits } from "#src/projects/branch-commits.service";
 import { BranchMergesController } from "#src/projects/branch-merges.controller";
 import { BranchMergesService } from "#src/projects/branch-merges.service";
 import { BranchesService } from "#src/projects/branches.service";
-import { ConflictsService } from "#src/projects/conflicts.service";
 import { ConnectionTestsController } from "#src/projects/connection-tests.controller";
 import { DevController } from "#src/projects/dev.controller";
 import { DevService } from "#src/projects/dev.service";
@@ -23,8 +22,6 @@ import { HiddenStatsService } from "#src/projects/hidden-stats.service";
 import { JobsController } from "#src/projects/jobs.controller";
 import { KeyVault } from "#src/projects/key-vault";
 import { LanguageServerRelay } from "#src/projects/language-server.relay";
-import { MergeRequestsController } from "#src/projects/merge-requests.controller";
-import { MergeRequestsService } from "#src/projects/merge-requests.service";
 import { ProjectsController } from "#src/projects/projects.controller";
 import { ProjectsService } from "#src/projects/projects.service";
 import { HostClient } from "#src/projects/repository-hosts";
@@ -50,7 +47,6 @@ import { ViewsService } from "#src/projects/views.service";
     DevController,
     TestModeController,
     RunActionsController,
-    MergeRequestsController,
     BranchMergesController,
   ],
   // The extensions read the applications of each project, to tell which they serve, and ask the
@@ -69,10 +65,8 @@ import { ViewsService } from "#src/projects/views.service";
     Formatter,
     RepositoryService,
     HostClient,
-    MergeRequestsService,
     BranchCommits,
     BranchesService,
-    ConflictsService,
     BranchMergesService,
     ToolCodeService,
     DraftsService,
