@@ -17,7 +17,7 @@ export interface Code {
 async function walk(root: string, folder: string, into: string[]) {
   for (const entry of await readdir(join(root, folder), { withFileTypes: true })) {
     if (SKIPPED.has(entry.name)) continue;
-    const path = `${folder}/${entry.name}`;
+    const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
     if (entry.isDirectory()) {
       await walk(root, path, into);
     } else if (entry.isFile() && isIndexSource(path)) {
@@ -62,4 +62,16 @@ export async function readCode(root: string): Promise<Code> {
     }
   }
   return { examples, versions };
+}
+
+/**
+ * The files the index reads, with their text, from a folder of the working tree (the whole of it
+ * with `""`). Paths are relative to `root`, slash-separated.
+ */
+export async function readSources(root: string, folder = "") {
+  const paths: string[] = [];
+  await walk(root, folder, paths);
+  return Promise.all(
+    paths.map(async (path) => ({ path, text: await readFile(join(root, path), "utf-8") })),
+  );
 }

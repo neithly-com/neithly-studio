@@ -44,7 +44,8 @@ send it. The answer shows under the request.
 A workflow that responds in the request leaves no run. To see a durable run, create a workflow
 started by an **event**, then emit that event from the test mode: the run shows step by step, and
 you can move time forward instead of waiting for a sleep. Drag the left edge of the panel on the right
-to widen it: the width is kept.
+to widen it: the width is kept. The runs, the events and the logs share one block below: drag its top
+edge to make it taller.
 
 ## Next
 

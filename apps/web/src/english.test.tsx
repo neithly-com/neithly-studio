@@ -674,12 +674,18 @@ const PAGES: {
   // Its data, with the panel of a row, a new one, the filters and what is pasted; then its schema
   // and its engine.
   ...[undefined, /^Open the row/, "Add a row", "Import", "Filter"].map((opens) => ({
-    path: `/projects/${project.slug}/environments/${local.slug}/database`,
+    path: `/projects/${project.slug}/environments/${local.slug}/database?table=orders`,
     heading: "Database",
     given: rows,
     called: opens === undefined ? "its data" : `then ${String(opens)}`,
     ...(opens === undefined ? {} : { opens }),
   })),
+  {
+    path: `/projects/${project.slug}/environments/${local.slug}/database`,
+    heading: "Database",
+    given: rows,
+    called: "its tables",
+  },
   ...["mcd", "engine"].map((tab) => ({
     path: `/projects/${project.slug}/environments/${local.slug}/database?tab=${tab}`,
     heading: "Database",

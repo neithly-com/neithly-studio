@@ -586,6 +586,16 @@ export interface IndexedTable {
   columns: TableColumn[];
   /** The checks of the table that are not a column's constraints the form writes: the code's. */
   checks?: TableCheck[];
+  /** Its uniqueness over columns and its indexes, as the third argument lists them (#532). */
+  indexes?: TableIndex[];
+}
+
+/** `unique("name").on(table.a, table.b)` or `index("name").on(table.a)`, over columns of its table. */
+export interface TableIndex {
+  kind: "unique" | "index";
+  columns: string[];
+  name?: string;
+  at: Location;
 }
 
 /** The numbers given to the type of a column, as written. */

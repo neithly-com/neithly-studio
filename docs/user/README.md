@@ -11,6 +11,7 @@ For people who build applications with the tool. No knowledge of its own code is
 6. [Environments](environments.md): Local, Dev, Staging and Production.
 7. [Runs and monitoring](runs.md): find what happened, and act on it.
 8. [Working on the code yourself](your-code.md): the repository, its commands, leaving the tool.
+9. [Working with an AI assistant](ai-assistants.md): let an assistant read your projects.
 
 ## Words used
 

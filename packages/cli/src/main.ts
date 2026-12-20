@@ -5,13 +5,21 @@ import type { Transport } from "@repo/environment-reader";
 import { checkEnvironment } from "#src/check";
 import { readCode } from "#src/code";
 import { CONFIG_FILE, ConfigError, keyVariable, readConfig } from "#src/config";
-import { report } from "#src/report";
+import { report, reportProject } from "#src/report";
+import { checkProject } from "#src/static";
 import { fetchTransport } from "#src/transport";
 
-const USAGE = `Usage: nocode check --env <environment> [--root <folder>] [--json]
+const USAGE = `Usage: nocode check [--root <folder>] [--json]
+       nocode check --env <environment> [--root <folder>] [--json]
 
-Compares the code in the working tree with a running environment: the variables each application
-expects and has no value for, and the unfinished runs of versions the code no longer has.
+Without --env, reads the code in the working tree as the editor does and reports its problems: the
+duplicated slugs, the workflows that cannot be replayed, the declarations that do not match the
+code, the tables and routes that clash. It needs no network and runs nothing.
+Exit code: 0 no error (warnings do not fail), 1 at least one error, 2 the command was misused or
+the folder could not be read.
+
+With --env, compares the code in the working tree with a running environment: the variables each
+application expects and has no value for, and the unfinished runs of versions the code no longer has.
 
   The environments and the address of each application are in ${CONFIG_FILE} at the root.
   The admin key of an environment is read from NOCODE_KEY_<ENVIRONMENT> (NOCODE_KEY_STAGING).
@@ -61,10 +69,18 @@ export async function run(
     io.err(USAGE);
     return 2;
   }
-  // `nocode check` alone is the validation of the code (ADR 0019), which is not built yet.
   if (values.env === undefined) {
-    io.err("Only `nocode check --env <environment>` exists so far.\n");
-    return 2;
+    try {
+      const check = await checkProject(values.root ?? process.cwd());
+      io.out(values.json ? `${JSON.stringify(check, null, 2)}\n` : reportProject(check));
+      return check.exitCode;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        io.err(`Cannot read the folder: ${(error as Error).message}\n`);
+        return 2;
+      }
+      throw error;
+    }
   }
   try {
     const root = values.root ?? process.cwd();

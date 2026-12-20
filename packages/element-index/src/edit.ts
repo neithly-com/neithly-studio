@@ -405,6 +405,10 @@ function make(writer: Writer, edit: Edit) {
     case "column-unique":
     case "column-default":
     case "column-type":
+    case "index-add":
+    case "index-remove":
+    case "check-add":
+    case "check-remove":
       editTable(writer, edit);
       break;
     default:

@@ -87,6 +87,56 @@ export class DraftsService {
 
   /** The row as it was read: unchanged since, by its text and base (a timestamp read in
    * JavaScript loses its microseconds). */
+  /**
+   * The `.gitkeep` that a commit adds or removes by itself (#499): git keeps no empty folder, so an
+   * empty `.gitkeep` holds one. It goes when the commit puts a file in its folder, and comes back
+   * when the commit empties a folder of its files, unless the commit deletes a whole folder (several
+   * files, all under it: the folder is to go). Only an empty `.gitkeep` is the tool's own:
+   * one with a text is the project's and stays.
+   */
+  private async gitkeepChanges(
+    projectId: string,
+    branch: string,
+    rows: readonly Row[],
+  ): Promise<{ path: string; content: string | null }[]> {
+    const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+    const touched = rows.filter((row) => !row.path.endsWith("/.gitkeep"));
+    const deletions = touched.filter((row) => row.content === null);
+    // Several files, all under one folder: a folder deleted. One file alone is a file deleted: its
+    // folder, emptied, stays (a folder of one file deleted from the explorer keeps its `.gitkeep`
+    // all the same: nothing in the commit tells the two apart).
+    const wholeFolder = (folder: string) =>
+      deletions.length > 1 && deletions.every((row) => row.path.startsWith(`${folder}/`));
+    const changes: { path: string; content: string | null }[] = [];
+    for (const folder of new Set(touched.map((row) => folderOf(row.path)))) {
+      if (folder === "") continue;
+      const keep = `${folder}/.gitkeep`;
+      // The commit says what it does to the keeper itself: nothing more to do.
+      if (rows.some((row) => row.path === keep)) continue;
+      let entries: { path: string; type: string; size: number | null }[] = [];
+      try {
+        entries = (await this.executor.tree(projectId, branch, folder)).entries;
+      } catch {
+        // A folder the branch does not have: nothing there to take away, and one to put back only
+        // if it had held something.
+        continue;
+      }
+      const after = new Set(entries.map((entry) => entry.path));
+      for (const row of touched.filter((item) => folderOf(item.path) === folder)) {
+        if (row.content === null) after.delete(row.path);
+        else after.add(row.path);
+      }
+      const held = entries.find((entry) => entry.path === keep);
+      after.delete(keep);
+      if (held && held.size === 0 && after.size > 0) {
+        changes.push({ path: keep, content: null });
+      } else if (!held && after.size === 0 && !wholeFolder(folder)) {
+        changes.push({ path: keep, content: "" });
+      }
+    }
+    return changes;
+  }
+
   private unchanged(row: Row) {
     return and(
       this.where(row.projectId, row.branch, row.path),
@@ -814,17 +864,21 @@ export class DraftsService {
     // the commit adds another file under that folder, it holds nothing, and it went in all the
     // same (test of 2026-12-13, J41). Left out, its draft is given up with the others.
     const kept = rows.filter((row) => !holdsOnlyAFolder(row, rows));
+    const keepers = await this.gitkeepChanges(projectId, body.branch, kept);
     const result = await this.repositories.commit(projectId, {
       branch: body.branch,
       parent: status.head,
       message: body.message,
       author: body.author,
       // A text goes as it always did; the executor reads a text when nothing says otherwise.
-      changes: kept.map((row) => ({
-        path: row.path,
-        content: row.content,
-        ...(row.encoding === "base64" && { encoding: "base64" as const }),
-      })),
+      changes: [
+        ...kept.map((row) => ({
+          path: row.path,
+          content: row.content,
+          ...(row.encoding === "base64" && { encoding: "base64" as const }),
+        })),
+        ...keepers,
+      ],
     });
     // What was saved again during the commit stays a draft, behind the branch now.
     await this.db.transaction(async (tx) => {

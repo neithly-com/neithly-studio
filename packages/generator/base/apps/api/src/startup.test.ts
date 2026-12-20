@@ -2,7 +2,7 @@ import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { LOG_TAIL } from "#src/admin/log-tail";
+import { LOG_TAIL } from "#src/admin/process/log-tail";
 import { AppModule } from "#src/app.module";
 import { APP_OPTIONS, configureApp } from "#src/app.setup";
 

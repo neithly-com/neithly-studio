@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { CodeXml } from "lucide-react";
+import { CodeXml, Minus, Plus, RotateCcw } from "lucide-react";
+import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
 import { buttonVariants } from "#src/components/ui/button";
+import { IconButton } from "#src/components/ui/icon-button";
 import { i18n } from "#src/i18n/i18n";
 import { projectEditorLink } from "#src/lib/links";
 import {
@@ -22,6 +24,28 @@ import { cn } from "#src/lib/utils";
 const MARGIN = 32;
 /** How far a loop of a table on itself goes out of its box. */
 const LOOP = 24;
+
+/** How far the diagram zooms out and in, and by how much a click goes. */
+const ZOOM_MIN = 0.4;
+const ZOOM_MAX = 2;
+const ZOOM_STEP = 0.2;
+
+/** What the pointer is over: a table, or one of its columns. */
+interface Hovered {
+  table: string;
+  column?: string | undefined;
+}
+
+/** Whether a relation touches what is hovered: its table, or its column as a key of the relation. */
+function touches(relation: Relation, hovered: Hovered | undefined) {
+  if (!hovered) return false;
+  const { table, column } = hovered;
+  if (column === undefined) return relation.from === table || relation.to === table;
+  return (
+    (relation.from === table && relation.columns.includes(column)) ||
+    (relation.to === table && relation.foreignColumns.includes(column))
+  );
+}
 
 /** The middle of the row of `column` in a placed table, from the top of the diagram. */
 function rowY(placed: PlacedTable, column: string) {
@@ -72,7 +96,18 @@ export function relationSaid(relation: Relation) {
 }
 
 /** A table in its box: its name and how many columns, then each column, its keys marked. */
-function TableBox({ placed }: { placed: PlacedTable }) {
+function TableBox({
+  placed,
+  hovered,
+  onHover,
+  linked,
+}: {
+  placed: PlacedTable;
+  hovered: Hovered | undefined;
+  onHover: (hovered: Hovered | undefined) => void;
+  /** Whether a relation of what is hovered ends in this table. */
+  linked: boolean;
+}) {
   const { t } = useTranslation("database");
   const { table } = placed;
   const foreign = new Set(table.foreignKeys.flatMap((key) => key.columns));
@@ -80,7 +115,12 @@ function TableBox({ placed }: { placed: PlacedTable }) {
   return (
     <section
       aria-labelledby={id}
-      className="absolute flex flex-col overflow-hidden rounded-lg border bg-card shadow-xs"
+      onPointerEnter={() => onHover({ table: placed.table.name })}
+      onPointerLeave={() => onHover(undefined)}
+      className={cn(
+        "absolute flex flex-col overflow-hidden rounded-lg border bg-card shadow-xs transition-colors duration-base",
+        (linked || hovered?.table === placed.table.name) && "border-primary",
+      )}
       style={{
         left: placed.x + MARGIN,
         top: placed.y + MARGIN,
@@ -110,10 +150,21 @@ function TableBox({ placed }: { placed: PlacedTable }) {
           return (
             <li
               key={column.name}
-              className="flex items-center gap-2 px-3 text-xs"
+              onPointerEnter={() => onHover({ table: table.name, column: column.name })}
+              className={cn(
+                "flex items-center gap-2 px-3 text-xs",
+                hovered?.table === table.name && hovered.column === column.name && "bg-primary/10",
+              )}
               style={{ height: ROW_HEIGHT }}
-              // Both in full, and the short type as the row writes it, which a narrow box cuts.
-              title={`${column.name} ${column.type}${short === column.type ? "" : ` (${short})`}`}
+              // Both in full, and the short type as the row writes it, which a narrow box cuts;
+              // then what a field of a form would need to know: null, a default.
+              title={[
+                `${column.name} ${column.type}${short === column.type ? "" : ` (${short})`}`,
+                column.notNull ? t("schema.required") : t("schema.optional"),
+                column.hasDefault ? t("schema.hasDefault") : undefined,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             >
               <span className="flex w-9 shrink-0 gap-0.5">
                 {keys.map((key) => (
@@ -166,50 +217,139 @@ export function McdView({
   const byName = new Map(diagram.tables.map((placed) => [placed.table.name, placed]));
   const width = diagram.width + MARGIN * 2 + LOOP * 2;
   const height = diagram.height + MARGIN * 2;
+  const [zoom, setZoom] = useState(1);
+  const [hovered, setHovered] = useState<Hovered>();
+  const scroller = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; left: number; top: number }>(null);
   if (tables.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("noTable")}</p>;
   }
+  const zoomTo = (next: number) =>
+    setZoom(Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)) * 100) / 100);
+  // The tables a relation of what is hovered leads to.
+  const linked = new Set(
+    diagram.relations
+      .filter((relation) => touches(relation, hovered))
+      .flatMap((relation) => [relation.from, relation.to]),
+  );
+  // Dragged on the background with a mouse: the diagram follows, as on a canvas. A finger scrolls.
+  const grab = (event: PointerEvent<HTMLDivElement>) => {
+    const box = scroller.current;
+    if (!box || event.pointerType !== "mouse" || event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("section")) return;
+    drag.current = { x: event.clientX, y: event.clientY, left: box.scrollLeft, top: box.scrollTop };
+    box.setPointerCapture(event.pointerId);
+  };
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const box = scroller.current;
+    const from = drag.current;
+    if (!box || !from) return;
+    box.scrollLeft = from.left - (event.clientX - from.x);
+    box.scrollTop = from.top - (event.clientY - from.y);
+  };
   return (
     <div className="flex flex-col gap-4">
-      {/* A scroller of its own, reached by the keyboard too: the arrows scroll a wide diagram. */}
+      <div className="flex items-center gap-1 text-sm">
+        <IconButton
+          size="icon-sm"
+          label={t("schema.zoomOut")}
+          disabled={zoom <= ZOOM_MIN}
+          onClick={() => zoomTo(zoom - ZOOM_STEP)}
+        >
+          <Minus aria-hidden />
+        </IconButton>
+        <span className="w-12 text-center font-mono text-xs">{Math.round(zoom * 100)} %</span>
+        <IconButton
+          size="icon-sm"
+          label={t("schema.zoomIn")}
+          disabled={zoom >= ZOOM_MAX}
+          onClick={() => zoomTo(zoom + ZOOM_STEP)}
+        >
+          <Plus aria-hidden />
+        </IconButton>
+        <IconButton
+          size="icon-sm"
+          label={t("schema.zoomReset")}
+          disabled={zoom === 1}
+          onClick={() => zoomTo(1)}
+        >
+          <RotateCcw aria-hidden />
+        </IconButton>
+      </div>
+      {/* A scroller of its own, reached by the keyboard too: the arrows scroll a wide diagram, + and
+          - zoom it. */}
       <div
+        ref={scroller}
         role="group"
         aria-label={t("schema.label")}
         tabIndex={0}
         data-scroll=""
-        className="overflow-auto rounded-xl border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onKeyDown={(event) => {
+          if (event.key === "+" || event.key === "=") zoomTo(zoom + ZOOM_STEP);
+          else if (event.key === "-") zoomTo(zoom - ZOOM_STEP);
+          else if (event.key === "0") zoomTo(1);
+        }}
+        onPointerDown={grab}
+        onPointerMove={move}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        className="max-h-[70dvh] overflow-auto rounded-xl border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className="relative" style={{ width, height }}>
-          <svg
-            aria-hidden
-            width={width}
-            height={height}
-            className="absolute inset-0 text-muted-foreground"
+        <div style={{ width: width * zoom, height: height * zoom }}>
+          <div
+            className="relative origin-top-left"
+            style={{ width, height, transform: `scale(${zoom})` }}
           >
-            <g transform={`translate(${MARGIN} ${MARGIN})`}>
-              {diagram.relations.map((relation) => {
-                const path = pathOf(relation, byName);
-                return (
-                  <g key={`${relation.from}.${relation.columns.join(",")}`}>
-                    <path d={path.d} fill="none" stroke="currentColor" strokeWidth={1.5} />
-                    <text
-                      x={path.start.x}
-                      y={path.start.y}
-                      className="fill-current text-[0.625rem]"
+            <svg
+              aria-hidden
+              width={width}
+              height={height}
+              className="absolute inset-0 text-muted-foreground"
+            >
+              <g transform={`translate(${MARGIN} ${MARGIN})`}>
+                {diagram.relations.map((relation) => {
+                  const path = pathOf(relation, byName);
+                  const on = touches(relation, hovered);
+                  return (
+                    <g
+                      key={`${relation.from}.${relation.columns.join(",")}`}
+                      className={cn(
+                        "transition-opacity duration-base",
+                        hovered && !on && "opacity-30",
+                        on && "text-primary",
+                      )}
                     >
-                      {relation.one ? "1" : "N"}
-                    </text>
-                    <text x={path.end.x} y={path.end.y} className="fill-current text-[0.625rem]">
-                      1
-                    </text>
-                  </g>
-                );
-              })}
-            </g>
-          </svg>
-          {diagram.tables.map((placed) => (
-            <TableBox key={placed.table.name} placed={placed} />
-          ))}
+                      <path
+                        d={path.d}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={on ? 2.5 : 1.5}
+                      />
+                      <text
+                        x={path.start.x}
+                        y={path.start.y}
+                        className="fill-current text-[0.625rem]"
+                      >
+                        {relation.one ? "1" : "N"}
+                      </text>
+                      <text x={path.end.x} y={path.end.y} className="fill-current text-[0.625rem]">
+                        1
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            </svg>
+            {diagram.tables.map((placed) => (
+              <TableBox
+                key={placed.table.name}
+                placed={placed}
+                hovered={hovered}
+                onHover={setHovered}
+                linked={linked.has(placed.table.name)}
+              />
+            ))}
+          </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
