@@ -66,6 +66,7 @@ export const STEP_NAMES = wordsOf<Job["steps"][number]["name"]>(
     "checkout",
     "install",
     "checks",
+    "tests",
     "build",
     "database",
     "migrate",
@@ -215,7 +216,7 @@ export function JobDialog({
  * alone when all is well, an icon and a word otherwise, the whole sentence on hover and in its
  * name. What it says in full, and what acts on it, opens under it.
  */
-function JobBadge({
+export function JobBadge({
   tone,
   icon,
   word,

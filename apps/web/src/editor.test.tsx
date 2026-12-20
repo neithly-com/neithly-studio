@@ -2617,6 +2617,82 @@ const SOON = { timeout: 5000 };
 const CHECKS = "Vérifications de la branche main";
 const MIGRATION = "Migration de la branche main";
 
+describe("the tests of the branch", () => {
+  const testJob = (status: string, output = "") => ({
+    id: "0198f0b2-0000-7000-8000-0000000000bb",
+    kind: "tests",
+    branch: "main",
+    commit: HEAD,
+    status,
+    createdAt: "2026-11-15T10:00:00.000Z",
+    startedAt: "2026-11-15T10:00:00.000Z",
+    endedAt: status === "running" ? null : "2026-11-15T10:01:00.000Z",
+    steps: ["checkout", "install", "tests"].map((name) => ({
+      name,
+      status: name === "tests" ? status : "passed",
+      startedAt: "2026-11-15T10:00:00.000Z",
+      endedAt: name === "tests" && status === "running" ? null : "2026-11-15T10:01:00.000Z",
+      exitCode: name === "tests" ? (status === "failed" ? 1 : status === "passed" ? 0 : null) : 0,
+      output: name === "tests" ? output : "",
+    })),
+  });
+
+  it("says none ran, runs them on what is committed, and shows how they ended", async () => {
+    resetDrafts();
+    const started: unknown[] = [];
+    const queries: (string | null)[] = [];
+    let jobs: ReturnType<typeof testJob>[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", ({ request }) => {
+        queries.push(new URL(request.url).searchParams.get("kind"));
+        return HttpResponse.json({ jobs });
+      }),
+      http.post("*/projects/:projectId/repository/tests", async ({ request }) => {
+        started.push(await request.json());
+        jobs = [testJob("failed", "1 test en échec : refuse un corps invalide")];
+        return HttpResponse.json(jobs[0], { status: 202 });
+      }),
+    );
+    const screen = await renderApp(editor);
+    const popup = await openBadge(
+      screen,
+      "Tests non lancés : aucun sur cette branche.",
+      "Tests de la branche main",
+    );
+    await expect
+      .element(popup.getByText(/ce qui est commité, pas sur les brouillons/))
+      .toBeVisible();
+    await popup.getByRole("button", { name: "Lancer les tests" }).click();
+
+    // On the commit alone: no drafts are sent.
+    await expect.poll(() => started).toEqual([{ branch: "main" }]);
+    await expect.element(popup.getByText("Tests en échec : tests"), SOON).toBeVisible();
+    expect(queries).toContain("tests");
+    await popup.getByRole("button", { name: "Voir le détail" }).click();
+    await expect
+      .element(screen.getByText(/1 test en échec : refuse un corps invalide/))
+      .toBeVisible();
+  });
+
+  it("does not take the checks for the tests when the list is not filtered", async () => {
+    resetDrafts();
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", () =>
+        HttpResponse.json({ jobs: [{ ...testJob("passed"), kind: "checks" }] }),
+      ),
+    );
+    const screen = await renderApp(editor);
+    await expect
+      .element(
+        branchState(screen).getByRole("button", {
+          name: "Tests non lancés : aucun sur cette branche.",
+        }),
+        SOON,
+      )
+      .toBeVisible();
+  });
+});
+
 describe("the checks of the branch", () => {
   const step = (name: "checkout" | "install" | "checks", status: string, output = "") => ({
     name,
