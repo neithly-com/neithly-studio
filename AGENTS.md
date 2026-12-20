@@ -27,6 +27,9 @@ A project is what users build in the console, with its environments and runs
 - `apps/supervisor` the process of the tool's single image (ADR 0021, root `Dockerfile`): it
   makes the secrets in `/data`, starts Postgres, Valkey, the executor, the API and Caddy, and
   restarts any that stops. No dependency: Node runs its `src` as is.
+- `apps/updater` the optional container that replaces the tool by its newer image, holding the
+  Docker socket so that the tool does not (ADR 0046): backup of `/data`, new container, old one put
+  back if the new is not healthy. No dependency: Node runs its `src` as is.
 - `apps/e2e` Playwright smoke test against the built API and SPA.
 - `packages/*` Just-in-Time packages (`exports` → `src/*.ts`, no build): `schemas` (zod,
   browser-safe), `env` (t3-env), `logger` (pino), `db` (Drizzle, one file per table).

@@ -20,6 +20,7 @@ flowchart LR
 | `apps/api`        | Projects, environments, drafts, merge requests. The only one that writes to PostgreSQL |
 | `apps/executor`   | Git, the checks, Dev and the language server: everything that runs the user's code     |
 | `apps/supervisor` | Starts and restarts everything in the single Docker image                              |
+| `apps/updater`    | Optional container that replaces the tool by its newer image, with a backup (ADR 0046) |
 | `apps/e2e`        | Playwright tests of the whole                                                          |
 
 ## Packages
