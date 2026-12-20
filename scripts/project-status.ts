@@ -45,11 +45,15 @@ export function fieldsOfLabels(labels: string[]) {
   return { Area: value("area:"), Priority: value("priority:") };
 }
 
-/** The issue a branch is for: `<type>/<issue>-<topic>`, the type of a Conventional Commit. */
+/**
+ * The issue a branch is for: `<type>/<issue>-<topic>`, where the type is that of the issue (`task`,
+ * `feature`, `bug`, `epic`), or that of a Conventional Commit, as branches were named before.
+ */
 export function issueOfBranch(branch: string) {
-  const found = /^(?:feat|fix|refactor|perf|test|docs|chore|build|ci|style)\/(\d+)(?:-|$)/.exec(
-    branch,
-  );
+  const found =
+    /^(?:task|feature|bug|epic|feat|fix|refactor|perf|test|docs|chore|build|ci|style)\/(\d+)(?:-|$)/.exec(
+      branch,
+    );
   return found ? Number(found[1]) : undefined;
 }
 

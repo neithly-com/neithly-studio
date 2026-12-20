@@ -29,11 +29,19 @@ describe("issueOfBranch", () => {
     expect(issueOfBranch("docs/12-readme")).toBe(12);
   });
 
+  it("reads the issue of a branch named by the type of its issue", () => {
+    expect(issueOfBranch("task/12-fastapi-template")).toBe(12);
+    expect(issueOfBranch("feature/7-guests")).toBe(7);
+    expect(issueOfBranch("bug/30")).toBe(30);
+    expect(issueOfBranch("epic/4-extensions")).toBe(4);
+  });
+
   it("finds none in another branch, or a number that is not the issue", () => {
     expect(issueOfBranch("feat/fastapi")).toBeUndefined();
     expect(issueOfBranch("feat/12fastapi")).toBeUndefined();
     expect(issueOfBranch("promote/staging-b97821de")).toBeUndefined();
     expect(issueOfBranch("wip/12-readme")).toBeUndefined();
+    expect(issueOfBranch("tasks/12-readme")).toBeUndefined();
     expect(issueOfBranch("claude/feat/12-topic")).toBeUndefined();
   });
 });
