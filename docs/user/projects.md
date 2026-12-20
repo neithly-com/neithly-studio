@@ -33,7 +33,7 @@ project settings.
 
 ## The project menu
 
-The project menu of the sidebar lists the five projects opened last, the latest first, and opens each on the environment you last used in it. **All projects** leads to the others.
+The project menu of the sidebar lists the five projects opened last, those of a group under its name, and opens each on the environment you last used in it. **All projects** leads to the others.
 
 ## Extensions
 

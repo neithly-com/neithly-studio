@@ -279,6 +279,26 @@ describe("the project menu of the sidebar (NAV-1)", () => {
     expect(listed).toHaveLength(5);
   });
 
+  it("files the projects of a group under its name, those of none first (PRJ-3)", async () => {
+    const grouped = many.map((project, index) => ({
+      ...project,
+      group: index === 2 || index === 5 ? "Clients" : null,
+    }));
+    worker.use(getListProjectsMockHandler({ projects: grouped }));
+    const opened = (day: number) => new Date(Date.UTC(2026, 11, day)).toISOString();
+    setPreferences({ opened: { [grouped[2]!.id]: opened(20), [grouped[5]!.id]: opened(19) } });
+    const screen = await renderApp("/projects/p1", { keepPreferences: true });
+    await sidebarOf(screen).getByRole("button", { name: "Projet 1" }).click();
+
+    const menu = screen.getByRole("menu");
+    await expect.element(menu.getByText("Clients", { exact: true })).toBeVisible();
+    const text = (menu.element() as HTMLElement).innerText;
+    // Those on their own come before the heading, the group's projects after it.
+    expect(text.indexOf("Projet 1")).toBeLessThan(text.indexOf("Clients"));
+    expect(text.indexOf("Clients")).toBeLessThan(text.indexOf("Projet 3"));
+    expect(text.indexOf("Projet 3")).toBeLessThan(text.indexOf("Projet 6"));
+  });
+
   it("remembers the environment of a project when its pages are visited", async () => {
     await renderApp("/projects/boutique/environments/production");
     await expect.poll(() => getPreferences().lastEnvironments).toEqual({ boutique: "production" });
