@@ -54,16 +54,19 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   `table`, `route`, `provider`, `node`, `workflow`, `env`, `hook`. An unknown one is refused.
 - **An author writes the plan by hand or builds it with the SDK**; the tool does not know which.
   The tool never runs the code of an extension to install it: it applies the plan.
-- **A module writes only in its own package**, `packages/<name>` of the project (`@ext/<name>`),
-  for now. No path of a plan leaves it. The rest of the project is linked to the package through
-  named, versioned hook points of the generator base (`api.routes@1`, `db.schema@1`,
-  `providers.auth@1`…), which the tool fills.
+- **A module writes only in its own package**, `packages/<name>` of the project, named
+  `@repo/<name>` because the apps of a generated project bundle only `@repo/*` imports, for now.
+  No path of a plan leaves it. The rest of the project is linked to the package through files the
+  tool owns whole and writes again at each change, never merged: a list per application,
+  `apps/<app>/src/extensions.ts`, imported once in its `app.module.ts`
+  (`ExtensionsModule.forRoot`); `packages/db/src/extensions.ts` for the tables; the runtime of
+  the routes copied into `packages/extension-sdk` (`@repo/extension-sdk`) on first need.
 - Table names and environment variables carry the prefix of the extension (`basic_auth_users`,
   `BASIC_AUTH_SECRET`).
 
 ### Installing, updating, removing
 
-- The executor applies a plan in a branch `ext/<name>-<action>` of the project's repository; the
+- The tool applies a plan in a branch `ext/<name>` (the next free name when taken) of the project's repository; the
   person merges it like any branch (ADR 0048). `nocode.extensions.json`, at the root of the
   project, keeps the version, settings, applications and plan of each extension.
 - **The console never shows "modes"**: "Add to…" lists the applications, those of a kind outside
@@ -127,6 +130,7 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 
 ## Consequences
 
-- The generator base gains hook points and a provider contract before the first module installs.
+- The generated NestJS apps import the list of their extensions; the tool adds that import to an
+  existing app the first time a module is added to it.
 - The plan settings bound the number of plans: a setting that would need more becomes a variable.
 - The design and its steps are in epic #762.
