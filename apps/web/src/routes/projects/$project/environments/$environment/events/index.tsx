@@ -14,6 +14,7 @@ import {
   StaleNotice,
   toolFailed,
 } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -21,7 +22,7 @@ import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import type { EnvironmentPlace } from "#src/lib/links";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/events/")({
-  component: EventsPage,
+  component: GatedEventsPage,
 });
 
 /**
@@ -145,5 +146,14 @@ function EventsBody({
         )}
       </PageBody>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedEventsPage() {
+  return (
+    <LocalGated page="events">
+      <EventsPage />
+    </LocalGated>
   );
 }

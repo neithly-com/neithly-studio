@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { usePlace } from "#src/components/environment-state";
 import { MissingEnvironment } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
 import { WORKFLOW_TABS, WorkflowView } from "#src/components/workflow-view";
@@ -19,7 +20,7 @@ export const Route = createFileRoute(
   validateSearch: z.object({
     tab: z.enum(WORKFLOW_TABS).optional().catch(undefined),
   }),
-  component: WorkflowPage,
+  component: GatedWorkflowPage,
 });
 
 /** A workflow of an environment, by its slug. */
@@ -86,5 +87,14 @@ function WorkflowPage() {
         />
       </PageBody>
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedWorkflowPage() {
+  return (
+    <LocalGated page="workflows">
+      <WorkflowPage />
+    </LocalGated>
   );
 }

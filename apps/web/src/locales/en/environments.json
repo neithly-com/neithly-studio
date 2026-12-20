@@ -217,6 +217,11 @@
     "silentHint": "Nothing responds at <addresses/>. Run <code>pnpm dev</code>, then Try again.",
     "tried": "Tried <when/>.",
     "firstTime": "The first time, run <code>pnpm install</code> and <code>pnpm bootstrap</code> before it.",
-    "illustration": "Your machine, linked to this browser by its local admin key"
+    "illustration": "Your machine, linked to this browser by its local admin key",
+    "unlinked": {
+      "title": "Link your local project",
+      "hint": "This browser does not have the key of your local project yet. Link it from its dashboard, then this page reads it.",
+      "action": "Link it from the dashboard"
+    }
   }
 }

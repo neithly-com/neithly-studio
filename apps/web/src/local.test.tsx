@@ -124,6 +124,25 @@ beforeEach(() => {
 });
 
 describe("Local, read by this browser", () => {
+  it("shows its pages, until it is linked, as the setup alone, which asks nothing of Local", async () => {
+    const screen = await renderApp(`${page}/runs`);
+    await expect
+      .element(screen.getByRole("heading", { name: "Relier votre projet local" }))
+      .toBeVisible();
+    expect(screen.getByRole("heading", { level: 1 }).query()).toBeNull();
+    expect(screen.getByText(/Clé refusée/).query()).toBeNull();
+    expect(toLocal).toEqual([]);
+    expect(toTool).toEqual([]);
+
+    await screen.getByRole("link", { name: "Le relier depuis le tableau de bord" }).click();
+    const card = screen.getByRole("region", { name: "Relier votre projet local" });
+    await card.getByLabelText("Collez la clé d'administration locale").fill(KEY);
+    await card.getByRole("button", { name: "Relier" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
+      .toBeVisible();
+  });
+
   it("shows what linking is, then its three steps in order, the key last", async () => {
     const screen = await renderApp(page);
     const card = screen.getByRole("region", { name: "Relier votre projet local" });

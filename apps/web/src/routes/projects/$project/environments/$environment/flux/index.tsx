@@ -11,6 +11,7 @@ import { fluxChains } from "#src/components/flux/chains";
 import { FluxChainsView } from "#src/components/flux/chains-view";
 import { choiceOf, fluxGraph } from "#src/components/flux/graph";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
+import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -30,7 +31,7 @@ const search = z.object({
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/flux/")({
   validateSearch: search,
-  component: FluxPage,
+  component: GatedFluxPage,
 });
 
 /**
@@ -197,5 +198,14 @@ function FluxBody({
         />
       )}
     </>
+  );
+}
+
+/** Local not linked: its setup in place of the page. */
+function GatedFluxPage() {
+  return (
+    <LocalGated page="flow">
+      <FluxPage />
+    </LocalGated>
   );
 }
