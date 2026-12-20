@@ -1,6 +1,8 @@
 // pnpm bootstrap: what a fresh clone needs to run. The .env files, with passwords of their own,
 // the containers of Postgres and Valkey, and the migrations. Run again, it keeps what exists.
+// piece:database
 import { execSync } from "node:child_process";
+// end piece:database
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,10 +10,12 @@ import { parseEnv } from "node:util";
 
 const root = join(import.meta.dirname, "..");
 
+// piece:database
 function run(command: string) {
   console.log(`$ ${command}`);
   execSync(command, { cwd: root, stdio: "inherit" });
 }
+// end piece:database
 
 /** The folders with a .env.example: docker, and the apps and packages that read one. */
 function envFolders() {
@@ -195,6 +199,7 @@ for (const folder of folders) {
   console.log(`Created ${folder}/.env`);
 }
 
+// piece:database
 const compose =
   "docker compose -f docker/compose.yaml exec -T postgres /docker-entrypoint-initdb.d";
 run("pnpm infra:up");
@@ -211,6 +216,7 @@ if (!hasMigrations) {
 }
 run("pnpm --filter @repo/db db:migrate");
 run("pnpm --filter @repo/db db:migrate:test");
+// end piece:database
 // piece:api
 console.log("\nReady: pnpm turbo run dev.");
 console.log(

@@ -328,12 +328,42 @@ describe("the Flux of an environment", () => {
   });
 
   it("opens no drawer for an old link to an application, or a workflow no longer there", async () => {
-    for (const key of ["app:shipping", "event:order.paid", "wf:api/gone"]) {
+    for (const key of ["app:shipping", "wf:api/gone"]) {
       const screen = await renderApp(chosen(key));
       await expect.element(screen.getByRole("button", { name: /^pay-order/ })).toBeVisible();
       expect(screen.getByRole("button", { name: "Fermer" }).elements()).toEqual([]);
       await screen.unmount();
     }
+  });
+
+  it("opens the detail of an event on a click on its pill, and from a link", async () => {
+    const screen = await renderApp(flux);
+    await screen
+      .getByRole("button", { name: /order\.paid/ })
+      .first()
+      .click();
+    await expect
+      .poll(() => screen.router.state.location.search)
+      .toEqual({ sel: "event:order.paid" });
+    const drawer = screen.getByRole("region", { name: /^order\.paid/ });
+    await expect.element(drawer).toBeVisible();
+    await expect
+      .element(drawer.getByRole("link", { name: "pay-order" }))
+      .toHaveAttribute("href", "/projects/boutique/environments/local/workflows/pay-order");
+    await drawer.getByRole("button", { name: "Fermer" }).click();
+    await expect.element(drawer).not.toBeInTheDocument();
+    await screen.unmount();
+
+    // The address of an event, as the page of the events and old links give it.
+    const linked = await renderApp(chosen("event:order.paid"));
+    await expect.element(linked.getByRole("region", { name: /^order\.paid/ })).toBeVisible();
+  });
+
+  it("gives the filter of the chains the free width", async () => {
+    const screen = await renderApp(flux);
+    const filter = screen.getByRole("searchbox", { name: "Filtrer les chaînes" });
+    await expect.element(filter).toBeVisible();
+    expect(filter.element().getBoundingClientRect().width).toBeGreaterThan(400);
   });
 
   it("filters the chains by a workflow or an event, says how many are left, and shows all again", async () => {

@@ -247,6 +247,25 @@ describe("a value of a field whose type its schema says (P15)", () => {
     await userEvent.keyboard("{Enter}");
     expect(onCommit).toHaveBeenCalledExactlyOnceWith({ fixed: 3 });
   });
+
+  it("offers only the type of its field, and nothing, when the schema says it (#523)", async () => {
+    const NAME: SchemaField = { name: "label", type: "text", code: "z.string()", at };
+    const QUANTITY: SchemaField = { name: "quantity", type: "number", code: "z.int()", at };
+    const write = async () => undefined;
+    for (const [field, value, options] of [
+      [NAME, "x", ["text", "null"]],
+      [QUANTITY, 3, ["number", "null"]],
+    ] as const) {
+      const screen = await render(
+        typed(field, { kind: "fixed", fixed: value, code: JSON.stringify(value) }, write),
+      );
+      const select = screen.getByRole("combobox", { name: `${field.name} : son type` });
+      await expect
+        .poll(() => [...select.element().querySelectorAll("option")].map((option) => option.value))
+        .toEqual(options);
+      await screen.unmount();
+    }
+  });
 });
 
 const expression = (code: string): Value => ({ kind: "expression", code });

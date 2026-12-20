@@ -200,6 +200,17 @@ function checkRun(run: SyntaxNode, checked: Checked) {
     }
   }
 
+  // A throw of the run itself (#503): the engine records a failure only from a step, or as
+  // `new WorkflowError(…)`, which the generated guards write. Another one is replayed with the code.
+  for (const thrown of findAll(body, (candidate) => candidate.name === "ThrowStatement").filter(
+    (node) => replayed(node) && outsideSteps(node),
+  )) {
+    const value = thrown.getChild("NewExpression");
+    const type = value?.getChild("VariableName");
+    if (type && source.of(type) === "WorkflowError") continue;
+    report(checked, "warning", "throw-outside-step", said("problem.throwInRun"), thrown);
+  }
+
   for (const clause of findAll(body, (candidate) => candidate.name === "CatchClause")) {
     for (const test of findAll(clause, (candidate) => candidate.name === "BinaryExpression")) {
       const [, operator, type] = children(test);

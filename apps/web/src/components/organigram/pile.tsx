@@ -228,12 +228,10 @@ function NodeDetail({ node, place }: { node: OutlineNode; place: Place }) {
     }
     case "if": {
       const key = keyOfCondition(node);
+      // No « Otherwise: nothing » (#508): an If with no Otherwise is the usual one. An empty Then is
+      // said, since it is the half of the If that was meant to do something.
       const empty =
-        node.whenFalse.length === 0
-          ? t("branch.empty", { branch: t("branch.else") })
-          : node.whenTrue.length === 0
-            ? t("branch.empty", { branch: t("branch.then") })
-            : undefined;
+        node.whenTrue.length === 0 ? t("branch.empty", { branch: t("branch.then") }) : undefined;
       return (
         <Detail>
           {key !== undefined && (

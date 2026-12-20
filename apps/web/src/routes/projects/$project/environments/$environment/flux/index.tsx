@@ -6,10 +6,11 @@ import { z } from "zod";
 import { useListEnvironmentWorkflows, useReadEnvironmentPlan } from "#src/api/generated/api";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { usePlace } from "#src/components/environment-state";
+import { EventDrawer } from "#src/components/event-drawer";
 import { ChainDrawer } from "#src/components/flux/chain-drawer";
 import { fluxChains } from "#src/components/flux/chains";
 import { FluxChainsView } from "#src/components/flux/chains-view";
-import { choiceOf, fluxGraph } from "#src/components/flux/graph";
+import { choiceOf, eventKey, fluxGraph } from "#src/components/flux/graph";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
@@ -109,9 +110,10 @@ function FluxBody({
   );
   const model = useMemo(() => fluxChains(graph), [graph]);
   const choice = choiceOf(graph, query.sel);
-  // Only a workflow has a drawer: an old link to an application or an event opens none.
+  // A workflow or an event has a drawer: an old link to an application opens none.
   const row = choice?.kind === "workflow" ? choice.row : undefined;
-  const chosen = row?.key;
+  const event = choice?.kind === "event" ? choice.event : undefined;
+  const chosen = row?.key ?? (event ? eventKey(event.name) : undefined);
 
   const select = (key: string) =>
     void navigate({ search: (previous) => ({ ...previous, sel: key }) });
@@ -184,6 +186,14 @@ function FluxBody({
           />
         )}
       </PageBody>
+      {event && (
+        <EventDrawer
+          event={event}
+          place={place}
+          apps={graph.boxes.filter((box) => box.kind === "api").length > 1}
+          onClose={close}
+        />
+      )}
       {row && (
         <ChainDrawer
           row={row}

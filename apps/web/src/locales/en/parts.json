@@ -525,6 +525,15 @@
     "all": "All",
     "hint": "The log of the run keeps the rows the step returns. Empty: all of them."
   },
+  "problem": {
+    "error": "Error: {{text}}",
+    "warning": "Warning: {{text}}"
+  },
+  "offset": {
+    "label": "Rows to skip",
+    "none": "None",
+    "hint": "For the next page: the first rows are left out. Written after the number of rows at most."
+  },
   "givesCount": "It returns their number: 0 when no row meets its conditions.",
   "givesTotal": "It returns the total of the column: 0 when no row meets its conditions.",
   "payload": "Data sent",
@@ -560,6 +569,8 @@
   "settings": {
     "unit": "{{name}}: unit",
     "identifier": "Identifier",
+    "documentation": "Documentation",
+    "documentationHint": "Written as comments above the step in the code: what it is for, in a few lines.",
     "identifierHint": "Its name in the log; a step written as a method changes its name with its calls.",
     "ofFunction": "The settings of this step are those of its function, in its file.",
     "attempts": "Attempts",

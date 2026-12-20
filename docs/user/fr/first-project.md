@@ -9,11 +9,12 @@ Cette page crée un projet, lui ajoute un workflow et le lance. L'outil doit êt
    carte, **Créer un projet**), et donnez-lui un nom.
 2. Gardez **Partir de zéro**. L'outil écrit un dépôt de départ sur son propre serveur. Vous pouvez le
    relier à GitHub ou à un autre hébergeur maintenant, ou plus tard dans les réglages du projet.
-3. Gardez la première application : une API.
-4. Choisissez **Créer le projet**.
+3. Choisissez **Créer le projet**.
 
-Le premier démarrage installe les paquets, écrit la première migration de la base et lit le projet.
-Cela peut prendre quelques minutes. L'éditeur s'ouvre quand c'est fait.
+Le projet démarre avec son socle seul : ni application, ni base de données. Le premier démarrage lit
+le projet, et l'éditeur s'ouvre quand c'est fait. Son accueil propose **Nouvelle application**, qui
+apporte ce dont une API a besoin ; la base de données et les workflows arrivent avec la première
+table ou le premier workflow.
 
 Vous avez maintenant une branche `main`, une branche `dev` où vous travaillez, et deux
 environnements qui suivent `dev` : Local, sur votre machine, et Dev, que l'outil fait tourner.

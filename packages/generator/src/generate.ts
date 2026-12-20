@@ -46,9 +46,10 @@ import {
   workflowClass,
   workflowFile as fileName,
 } from "./names";
+import { ALL_PIECES, type Piece } from "./pieces";
 import { forEachStep } from "./steps";
 import { type CodePaths, workflowSource } from "./workflow";
-import { workflowTestSource } from "./workflow-test";
+import { moduleTestSource, workflowTestSource } from "./workflow-test";
 
 export interface GeneratedFile {
   /** From the root of the project, with `/`. */
@@ -191,6 +192,7 @@ interface ToWrite {
 export function generate(
   documents: Documents,
   previous: Versions = { workflows: {}, events: {} },
+  pieces: ReadonlySet<Piece> = ALL_PIECES,
 ): Generation {
   const { issues, definition: parsed } = parseDefinition(documents);
   if (!parsed) {
@@ -351,7 +353,13 @@ export function generate(
       path: `${TABLES}/${table.id}.table.ts`,
       content: tableSource(table),
     })),
-    { path: SCHEMA, content: schemaSource(tables.map((table) => table.id)) },
+    {
+      path: SCHEMA,
+      content: schemaSource(
+        tables.map((table) => table.id),
+        pieces.has("engine"),
+      ),
+    },
     ...events.map((event) => ({
       path: eventFile(folderOf(`events/${event.id}`, event.module), event.id).path,
       content: eventSource(event),
@@ -418,6 +426,13 @@ export function generate(
         path: moduleFile(at, "controller").path,
         content: controllerSource(at, list, catalog),
       });
+      const moduleTest = moduleTestSource(at, list);
+      if (moduleTest !== undefined) {
+        appFiles.push({
+          path: moduleFile(at, "module").path.replace(/\.ts$/, ".test.ts"),
+          content: moduleTest,
+        });
+      }
       controllers.set(module, {
         name: `${at.className}Controller`,
         from: moduleFile(at, "controller").alias,
@@ -468,7 +483,7 @@ export function generate(
     }
     appFiles.push({
       path: moduleFile(place(undefined), "module").path,
-      content: appModuleSource(partsOf("")),
+      content: appModuleSource(partsOf(""), pieces),
     });
     const document = apps.find((item) => item.id === app)!;
     appFiles.push({

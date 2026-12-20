@@ -16,7 +16,7 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
-import { Braces, List, Plus, TriangleAlert, X } from "lucide-react";
+import { Braces, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
   Fragment,
@@ -238,7 +238,12 @@ const startOf = (expected: ValueType | undefined): FixedType | undefined =>
  * The types offered for a fixed value; that of its field first, when it has a control of its own,
  * in a few words: the list is as wide as the longest.
  */
-function fixedTypes(typed: Typed | undefined): { value: FixedType; label: string }[] {
+function fixedTypes(
+  typed: Typed | undefined,
+  expected?: ValueType,
+  /** The type of the value as it stands: kept, whatever the schema says (a value its control cannot show). */
+  current?: FixedType,
+): { value: FixedType; label: string }[] {
   const own =
     typed === "enum"
       ? [{ value: "enum" as const, label: i18n.t("parts:value.types.enum") }]
@@ -247,13 +252,25 @@ function fixedTypes(typed: Typed | undefined): { value: FixedType; label: string
         : typed === "datetime" || typed === "moment"
           ? [{ value: typed, label: i18n.t("parts:value.types.utc") }]
           : [];
-  return [
+  const all = [
     ...own,
-    { value: "text", label: i18n.t("parts:value.types.text") },
-    { value: "number", label: i18n.t("parts:value.types.number") },
-    { value: "boolean", label: i18n.t("parts:value.types.boolean") },
-    { value: "null", label: i18n.t("parts:value.types.null") },
+    { value: "text" as const, label: i18n.t("parts:value.types.text") },
+    { value: "number" as const, label: i18n.t("parts:value.types.number") },
+    { value: "boolean" as const, label: i18n.t("parts:value.types.boolean") },
+    { value: "null" as const, label: i18n.t("parts:value.types.null") },
   ];
+  // The type is certain when the schema says it (#523): only it is offered, and nothing, since
+  // the schema does not say whether a field may be null.
+  const locked: FixedType | undefined =
+    typed ??
+    (expected && !expected.array && (expected.type === "text" || expected.type === "number")
+      ? expected.type
+      : undefined);
+  return locked === undefined
+    ? all
+    : all.filter(
+        (type) => type.value === locked || type.value === "null" || type.value === current,
+      );
 }
 
 /** A day as `z.iso.date()` takes it, and as a date field gives it. */
@@ -936,7 +953,7 @@ export function ValueEditor({
             wrapperClassName="shrink-0"
             {...typeSelect}
           >
-            {fixedTypes(typed).map((type) => (
+            {fixedTypes(typed, expected, drafts.type).map((type) => (
               <option key={type.value} value={type.value}>
                 {type.label}
               </option>
@@ -1292,7 +1309,7 @@ export function FieldsEditor({
                     void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
                   }
                 >
-                  <X aria-hidden />
+                  <Trash2 aria-hidden className="text-destructive" />
                 </IconButton>
               )}
             </div>
@@ -2874,6 +2891,19 @@ function DatabaseValues({
           disabled={disabled || readOnly}
           onCommit={(next) =>
             onEdit({ kind: "limit", ...part, limit: next === "" ? undefined : integer(next) })
+          }
+        />
+      )}
+      {database.operation === "list" && (
+        <SettingField
+          label={t("offset.label")}
+          value={database.offset === undefined ? undefined : String(database.offset)}
+          placeholder={t("offset.none")}
+          inputMode="numeric"
+          hint={t("offset.hint")}
+          disabled={disabled || readOnly}
+          onCommit={(next) =>
+            onEdit({ kind: "offset", ...part, offset: next === "" ? undefined : integer(next) })
           }
         />
       )}
