@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 
 import { describe, expect, it } from "vitest";
 
-import { DURATION_BOUNDS, Metrics, percentile, recordRequests } from "#src/admin/metrics";
+import { DURATION_BOUNDS, Metrics, percentile, recordRequests } from "#src/admin/process/metrics";
 
 const START = Date.parse("2026-12-12T10:00:00.000Z");
 const MINUTE = 60_000;
