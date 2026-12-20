@@ -27,6 +27,18 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 - **The short id of a kind of application stays** what an application names in its `package.json`
   (`"nocode": { "kind": "fastapi" }`): `neithly-com/fastapi` brings the kind `fastapi`.
 
+### How an extension presents itself
+
+- **Fields**: `description` (one sentence), `categories`, `keywords`, `author`, `license` (an SPDX
+  id), `repository`, `homepage`.
+- **Files**, named in the manifest and relative to its folder: `icon` (square SVG or PNG, 256
+  pixels), `banner` (1280 × 320, optional), `screenshots` (optional), `docs.readme`,
+  `docs.changelog` and `docs.locales` (`README.fr.md`…, shown in the language of the console).
+- The marketplace shows a card (icon, name, description, author, badge, installs) and a page
+  (banner, the README rendered, screenshots, changelog, and what the plan does).
+- `check` refuses an extension without a description, an icon, a README or a license, and images
+  of the wrong size.
+
 ### Settings
 
 - Five types: `boolean`, `choice`, `string`, `number`, `secret`, each with labels in English and
