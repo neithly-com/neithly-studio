@@ -8,7 +8,7 @@ import type { EnvironmentPlace } from "#src/lib/links";
 
 /**
  * The variables the code of an application expects that its environment has no value for: their
- * names, never a value (ADR 0041). Said only when there is something to say: a failed read, or
+ * names, never a value (ADR 0042). Said only when there is something to say: a failed read, or
  * an API too old to tell, leaves the page as it was, and nothing missing says nothing.
  */
 export function MissingVariables({ ids, project }: { ids: EnvironmentPlace; project: Project }) {

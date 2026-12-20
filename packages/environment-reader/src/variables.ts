@@ -12,7 +12,7 @@ import { EnvironmentError } from "./errors";
  * The variables an application expects its environment to set, from the `.env.example` of its
  * code: a line `NAME=value` with a value. A line with no value (`ADMIN_API_KEY=`) is optional, as
  * the variables file of the template says; a comment, a blank line or a name that is none is
- * skipped. The values are read to tell the two apart and never kept (ADR 0041).
+ * skipped. The values are read to tell the two apart and never kept (ADR 0042).
  */
 export function declaredVariables(example: string): string[] {
   const names = new Set<string>();

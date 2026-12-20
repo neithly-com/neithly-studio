@@ -136,7 +136,7 @@ for the wake-up, the `wf` tables.
   marks them "blocked: version missing", instead of resuming them wrongly.
 - **The environment variables** are declared per project, in the env schema. Their values live at
   the hosting provider, per environment. The tool only knows the names; the admin API says which
-  ones are missing, never their value (ADR 0041).
+  ones are missing, never their value (ADR 0042).
 
 ### The CLI
 

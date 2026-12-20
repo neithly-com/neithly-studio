@@ -76,7 +76,7 @@ function setup({
   return { service, asked, file };
 }
 
-describe("the variables an environment lacks (ADR 0041)", () => {
+describe("the variables an environment lacks (ADR 0042)", () => {
   it("lists, for each API, what its code expects and its environment has no value for", async () => {
     const { service, asked, file } = setup({
       files: {

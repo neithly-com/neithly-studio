@@ -15,7 +15,7 @@ import { ExecutorClient, ExecutorError } from "#src/projects/executor-client";
 import { ProjectsService } from "#src/projects/projects.service";
 
 /**
- * Which variables each API of an environment lacks of what its code expects (ADR 0041). The code
+ * Which variables each API of an environment lacks of what its code expects (ADR 0042). The code
  * is the `apps/<slug>/.env.example` of the branch the environment runs; the API says, by name,
  * which of them it has no value for. A value never goes through here, in either direction.
  */

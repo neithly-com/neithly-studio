@@ -786,7 +786,7 @@ export const environmentPlanSchema = z.object({
 });
 
 /**
- * Which variables each API of an environment lacks of what its code expects (ADR 0041): the names
+ * Which variables each API of an environment lacks of what its code expects (ADR 0042): the names
  * only, never a value. `state` says whether it could be told: `no_branch` when the environment
  * runs no branch to read the code of, or why the API did not answer.
  */
