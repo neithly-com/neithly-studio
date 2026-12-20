@@ -45,7 +45,6 @@ import {
   Trash2,
   Workflow,
   Wrench,
-  X,
   Zap,
 } from "lucide-react";
 import {
@@ -67,8 +66,6 @@ import type { DeletionPlan } from "#src/components/deletion-plan";
 import { MoveFileDialog } from "#src/components/move-file-dialog";
 import { sourceOf } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
-import { Button } from "#src/components/ui/button";
-import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { menuItem } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
@@ -79,6 +76,7 @@ import { copyAndAnnounce } from "#src/lib/clipboard";
 import { fileName, folderOf, isSecondary, readOnlyReason } from "#src/lib/files";
 import { usePreference } from "#src/lib/preferences";
 import { usePressToDrag } from "#src/lib/press-to-drag";
+import { useToast } from "#src/lib/toasts";
 import { cn } from "#src/lib/utils";
 
 type TreeEntry = RepositoryTree["entries"][number];
@@ -733,6 +731,27 @@ export function FileExplorer({
   const [dropOn, setDropOn] = useState<string>();
   const [notice, setNotice] = useState<MoveNotice>();
   const shownNotice = notice?.branch === branch ? notice : undefined;
+  // A move said as a toast, with « Annuler », closed by hand or by time (#471).
+  useToast(
+    "file-move",
+    shownNotice && {
+      text:
+        "failed" in shownNotice
+          ? shownNotice.failed
+          : movedSentence(shownNotice.from, shownNotice.to) +
+            (shownNotice.outcome ? importsSentence(shownNotice.outcome) : ""),
+      tone: "failed" in shownNotice ? "error" : "info",
+      ...(!("failed" in shownNotice) && {
+        action: {
+          label: shownNotice.undoing ? t("explorer.undoing") : t("explorer.undo"),
+          disabled: shownNotice.undoing,
+          onClick: () => void undoMove(shownNotice),
+        },
+      }),
+      closeLabel: t("explorer.closeNotice"),
+      onClose: () => setNotice(undefined),
+    },
+  );
   // What an item of the menu opened, which takes the focus once it closes.
   const opened = useRef<"field" | "dialog">(undefined);
   const field = useRef<HTMLInputElement>(null);
@@ -1282,38 +1301,6 @@ export function FileExplorer({
             true
           }
         />
-      )}
-      {shownNotice && (
-        // Under the tree, kept in sight as it scrolls.
-        <div
-          role={"failed" in shownNotice ? "alert" : "status"}
-          className="sticky bottom-0 z-10 mx-2 mb-2 flex items-center gap-2 rounded-md border bg-popover px-2 py-1.5 text-xs text-popover-foreground shadow-md"
-        >
-          <p
-            className={cn(
-              "min-w-0 flex-1 break-words",
-              "failed" in shownNotice && "text-destructive",
-            )}
-          >
-            {"failed" in shownNotice
-              ? shownNotice.failed
-              : movedSentence(shownNotice.from, shownNotice.to) +
-                (shownNotice.outcome ? importsSentence(shownNotice.outcome) : "")}
-          </p>
-          {!("failed" in shownNotice) && (
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={shownNotice.undoing}
-              onClick={() => void undoMove(shownNotice)}
-            >
-              {shownNotice.undoing ? t("explorer.undoing") : t("explorer.undo")}
-            </Button>
-          )}
-          <IconButton label={t("explorer.closeNotice")} onClick={() => setNotice(undefined)}>
-            <X aria-hidden />
-          </IconButton>
-        </div>
       )}
     </>
   );
