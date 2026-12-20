@@ -35,6 +35,7 @@
     "keyOnItsWay": "{{name}} does not have the key the tool keeps for it yet: it takes it as it restarts. If this lasts, redeploy it"
   },
   "uncounted": {
+    "noRuns": "It runs no workflow: it has no runs to count.",
     "notNow": "Its runs cannot be read right now.",
     "notInDatabase": "Its runs are not counted here: it declares workflows that the environment database does not know.",
     "outdated": "Its runs are not counted separately: it does not describe its workflows. Update the code of the tool, in the settings of the project, to get revision 2 of the admin API.",
