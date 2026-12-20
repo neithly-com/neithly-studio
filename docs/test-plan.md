@@ -355,6 +355,15 @@ The platform never runs generated code: `pnpm --filter @repo/generator check-pro
 | P     | An API of an older revision says `outdated`, an environment that refuses or does not answer says why, an environment with no branch says `no_branch`: never "nothing missing". A repository that cannot be read fails the request. The dashboard says nothing of variables when the read fails. | covered: `environment-reader/variables.test.ts`, `api/projects/environment-variables.test.ts`, `web/dashboard.test.tsx`                            |
 | S     | 401 without the key. The answer holds the missing names only: no value, no name that was not asked, nothing of what else the process holds.                                                                                                                                                     | covered: `generator/base/apps/api/src/admin/admin.test.ts`, `api/projects/environment-variables.test.ts`; Local is not asked, `web/local.test.tsx` |
 
+## `nocode check`
+
+| Cond. | Expected                                                                                                                                                                                       | Status                      |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| N     | On code with no problem: exit 0 and "no problem". An error (a workflow twice) is named with its file and line: exit 1. A warning is shown and does not fail. `--json` gives the same for a CI. | covered: `cli/main.test.ts` |
+| B     | A project with no `apps/`, or with its code only in `node_modules`, has no problem.                                                                                                            | covered: `cli/main.test.ts` |
+| I     | A folder that cannot be read: exit 2 with the reason.                                                                                                                                          | covered: `cli/main.test.ts` |
+| D     | Nothing to depend on: the check reads files and never calls the network (the test gives a transport that throws).                                                                              | covered: `cli/main.test.ts` |
+
 ## `nocode check --env`
 
 | Cond. | Expected                                                                                                                                                                                                                                                                                                                                                                                                | Status and tests            |
