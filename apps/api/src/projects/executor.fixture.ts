@@ -729,7 +729,8 @@ export class FakeExecutor implements Public<ExecutorClient> {
         const known = this.history.get(one);
         return known?.author.email === email && subjects.includes(known.subject);
       }) ?? null;
-    return { head, commit, apps: commit === null ? [] : this.appsIn(workspace, commit) };
+    const since = commit === null ? null : (this.history.get(commit)?.date ?? null);
+    return { head, commit, since, apps: commit === null ? [] : this.appsIn(workspace, commit) };
   }
 
   private appsIn(workspace: FakeWorkspace, commit: string) {
