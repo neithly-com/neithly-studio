@@ -314,9 +314,9 @@ describe("the language server of a branch", { timeout: 60_000 }, () => {
   }
 
   /** A session: its messages as they come, requests answered by id, its close. */
-  function connect(id: string, { secret = SECRET, branch = "main" } = {}) {
+  function connect(id: string, { secret = SECRET, branch = "main", lint = false } = {}) {
     const socket = new WebSocket(
-      `ws://127.0.0.1:${port}/v1/projects/${id}/lsp?branch=${encodeURIComponent(branch)}`,
+      `ws://127.0.0.1:${port}/v1/projects/${id}/lsp?branch=${encodeURIComponent(branch)}${lint ? "&server=lint" : ""}`,
       { headers: { authorization: `Bearer ${secret}` } },
     );
     type Message = { id?: number; method?: string; result?: unknown; error?: unknown };
@@ -527,6 +527,41 @@ describe("the language server of a branch", { timeout: 60_000 }, () => {
       textDocument: { uri: `${VIRTUAL_ROOT}src/events/paid.event.ts` },
     });
     expect(await errorsOf("src/pay.ts")).toContain("Cannot find module '#src/events/paid.event'");
+    session.socket.close();
+    await session.closed;
+  });
+
+  it("serves the lint errors of a file from the project's own oxlint, and refuses where it is not installed", async () => {
+    const id = await installed();
+    const folder = join(root, "workspaces", id, "work", "main");
+    expect(await connect(id, { lint: true }).closed).toEqual({
+      code: CLOSE.notInstalled,
+      reason: "not_installed",
+    });
+
+    await mkdir(join(folder, "node_modules", ".bin"), { recursive: true });
+    const bin = join(folder, "node_modules", ".bin", "oxlint");
+    await symlink(resolve(import.meta.dirname, "../../../../node_modules/.bin/oxlint"), bin);
+    const session = connect(id, { lint: true });
+    await session.opened;
+    await session.call("initialize", {
+      processId: null,
+      rootUri: VIRTUAL_ROOT,
+      workspaceFolders: [{ uri: VIRTUAL_ROOT, name: "projet" }],
+      capabilities: { textDocument: { publishDiagnostics: {}, codeAction: {} } },
+    });
+    session.notify("initialized", {});
+    session.notify("textDocument/didOpen", {
+      textDocument: {
+        uri: `${VIRTUAL_ROOT}src/total.ts`,
+        languageId: "typescript",
+        version: 1,
+        text: "debugger;\nexport const total = 1;\n",
+      },
+    });
+    // Pushed, under the names of the editor.
+    await vi.waitFor(() => expect(JSON.stringify(session.received)).toContain("no-debugger"));
+    expect(JSON.stringify(session.received)).toContain(`${VIRTUAL_ROOT}src/total.ts`);
     session.socket.close();
     await session.closed;
   });

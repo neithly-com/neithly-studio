@@ -1,0 +1,223 @@
+import type { z } from "zod";
+
+/**
+ * The SDK of an extension (ADR 0051). An extension is a TypeScript package laid out as its author
+ * likes: `extension.ts` at its root says what it is, and each contribution lives in a file found by
+ * its suffix (`*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.table.ts`), exporting by default what
+ * one of the `define…()` below returns. Every other file is free code. The functions only give
+ * their argument a type and a mark: the tool never runs them to install, it reads the plan that
+ * `nocode extension build` writes from them; the application runs them once installed.
+ */
+
+/** The value of a setting that changes the plan, or of a variable. */
+export type SettingValue = boolean | string | number;
+export type Settings = Record<string, SettingValue>;
+
+/** A text in each language of the console. */
+export type Label = { en: string; fr: string };
+
+// ----- The extension -----
+
+export type SettingDefinition =
+  | { type: "boolean"; default?: boolean; label?: Label }
+  | { type: "choice"; options: readonly string[]; default?: string; label?: Label }
+  | { type: "string"; env: string; default?: string; label?: Label }
+  | { type: "number"; env: string; default?: number; label?: Label }
+  | { type: "secret"; env: string; generate?: number; label?: Label };
+
+/** The settings asked at install, by kind. */
+export const setting = {
+  boolean: (options: { default?: boolean; label?: Label } = {}) =>
+    ({ type: "boolean", ...options }) as const,
+  choice: <const O extends readonly [string, ...string[]]>(
+    options: O,
+    more: { default?: O[number]; label?: Label } = {},
+  ) => ({ type: "choice", options, ...more }) as const,
+  string: (options: { env: string; default?: string; label?: Label }) =>
+    ({ type: "string", ...options }) as const,
+  number: (options: { env: string; default?: number; label?: Label }) =>
+    ({ type: "number", ...options }) as const,
+  secret: (options: { env: string; generate?: number; label?: Label }) =>
+    ({ type: "secret", ...options }) as const,
+};
+
+/** The value a setting has once installed. */
+export type ValueOf<D> = D extends { type: "boolean" }
+  ? boolean
+  : D extends { type: "choice"; options: readonly (infer O)[] }
+    ? O
+    : D extends { type: "number" }
+      ? number
+      : string;
+export type SettingsOf<D extends Record<string, SettingDefinition>> = {
+  [K in keyof D]: ValueOf<D[K]>;
+};
+
+/** What a condition of `include` or `exclude` is asked about. */
+export type ConditionContext<S> = { settings: S; target: string };
+export type Condition<S> = (context: ConditionContext<S>) => boolean;
+
+/** A condition true for the applications of one kind: files of that framework only. */
+export const target =
+  (kind: string): Condition<unknown> =>
+  (context) =>
+    context.target === kind;
+
+export type ExtensionDefinition<D extends Record<string, SettingDefinition>> = {
+  /** `owner/name`, the owner of its GitHub repository. */
+  id: string;
+  name: string;
+  version: string;
+  description?: string;
+  targets?: readonly string[];
+  settings?: D;
+  /** Patterns of paths copied only when their condition holds. */
+  include?: Record<string, Condition<SettingsOf<D>>>;
+  /** Patterns of paths never copied: tests, fixtures. */
+  exclude?: readonly string[];
+  [presentation: string]: unknown;
+};
+
+export function defineExtension<const D extends Record<string, SettingDefinition> = {}>(
+  definition: ExtensionDefinition<D>,
+) {
+  return { kind: "extension" as const, ...definition };
+}
+
+// ----- Routes -----
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/**
+ * Who may call a route: anyone, a caller with the key of the application (`x-api-key`, as
+ * `API_KEY`), a user an auth provider recognises, or a user with a role.
+ */
+export type Access = "public" | "key" | "user" | { role: string };
+
+/** Requests per window, by caller address. */
+export type RateLimit = { requests: number; seconds: number };
+
+/** A user, as an auth provider recognises one. */
+export type AuthUser = { id: string; roles?: readonly string[]; [more: string]: unknown };
+
+/** The request, as a route, a provider or a middleware sees it, whatever the framework. */
+export type ExtensionRequest = {
+  method: string;
+  path: string;
+  headers: Record<string, string | undefined>;
+  /** The address of the caller. */
+  ip: string | undefined;
+};
+
+/** What every handler is given beside its input. */
+export type ExtensionContext = {
+  /** The variables the extension declares, read at start. */
+  env: Record<string, string | undefined>;
+  settings: Settings;
+  /** What the application lends its extensions, such as `db`. */
+  services: Record<string, unknown>;
+};
+
+export type RouteInput = {
+  body?: z.ZodType;
+  query?: z.ZodType;
+  params?: z.ZodType;
+  headers?: z.ZodType;
+};
+
+type Parsed<I extends RouteInput, K extends keyof RouteInput> = I[K] extends z.ZodType
+  ? z.output<I[K]>
+  : undefined;
+
+export type RouteContext<I extends RouteInput> = ExtensionContext & {
+  body: Parsed<I, "body">;
+  query: Parsed<I, "query">;
+  params: Parsed<I, "params">;
+  headers: Parsed<I, "headers">;
+  request: ExtensionRequest;
+  /** The user the auth providers recognise, or null. */
+  user: AuthUser | null;
+};
+
+export type RouteResult = { status: number; body?: unknown; headers?: Record<string, string> };
+
+/**
+ * A middleware: runs before the handler, and either answers itself or lets the next one run.
+ */
+export type Middleware = (
+  context: RouteContext<RouteInput>,
+  next: () => Promise<RouteResult>,
+) => Promise<RouteResult> | RouteResult;
+
+export type RouteDefinition<I extends RouteInput> = {
+  method: HttpMethod;
+  path: `/${string}`;
+  /** One line, shown in the OpenAPI document and the console. */
+  summary?: string;
+  access: Access;
+  input?: I;
+  /** The body of each answer, by HTTP status: documentation, and the type of `handle`. */
+  output?: Record<number, z.ZodType>;
+  rateLimit?: RateLimit;
+  /** Mounted only when it says so, from the settings: a route of an option. */
+  enabled?: (settings: Settings) => boolean;
+  middleware?: readonly Middleware[];
+  handle: (context: RouteContext<I>) => Promise<RouteResult> | RouteResult;
+};
+
+export type ExtensionRoute = RouteDefinition<RouteInput> & { kind: "route" };
+
+export function defineRoute<const I extends RouteInput = {}>(
+  definition: RouteDefinition<I>,
+): ExtensionRoute {
+  return { kind: "route", ...(definition as unknown as RouteDefinition<RouteInput>) };
+}
+
+// ----- Providers -----
+
+/**
+ * A provider of a kind the application knows. `auth` is the first: it tells who calls, or null
+ * when the request is not for it. Others (mail, storage) will come the same way.
+ */
+export type AuthProviderDefinition = {
+  kind: "auth";
+  name: string;
+  authenticate: (
+    request: ExtensionRequest,
+    context: ExtensionContext,
+  ) => Promise<AuthUser | null> | AuthUser | null;
+};
+export type ProviderDefinition = AuthProviderDefinition;
+export type ExtensionProvider = ProviderDefinition & { contribution: "provider" };
+
+export function defineProvider(definition: ProviderDefinition): ExtensionProvider {
+  return { contribution: "provider", ...definition };
+}
+
+// ----- Nodes of the visual editor -----
+
+export type NodeDefinition<I extends z.ZodType, O extends z.ZodType> = {
+  name: Label;
+  description?: Label;
+  category: string;
+  icon?: string;
+  input: I;
+  output?: O;
+  run: (input: z.output<I>, context: ExtensionContext) => Promise<z.input<O>> | z.input<O>;
+};
+
+export function defineNode<I extends z.ZodType, O extends z.ZodType = z.ZodUnknown>(
+  definition: NodeDefinition<I, O>,
+) {
+  return { kind: "node" as const, ...definition };
+}
+
+// ----- Tables -----
+
+/**
+ * A table of the extension: a Drizzle table, its name starting with the prefix of the extension
+ * (`basic_auth_users`). Given back as it is, so that it is used as any table of the project.
+ */
+export function defineTable<T>(table: T): T {
+  return table;
+}
