@@ -81,6 +81,8 @@ partir de son titre. Un fichier Markdown s'ouvre avec sa source et son aperçu c
 l'aperçu, un lien vers une autre page (`[Installer](setup.md)`, depuis le dossier de la page) l'ouvre
 dans l'éditeur.
 
+Dans la liste des noms qu'une valeur peut désigner, ceux d'un autre type que celui du champ (un nombre pour un texte, par exemple) viennent en dernier et sont grisés ; vous pouvez quand même les choisir.
+
 ## Tables
 
 Ajoutez une colonne, choisissez son type, sa valeur par défaut et ses contraintes. Vous n'écrivez
