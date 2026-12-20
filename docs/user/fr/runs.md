@@ -27,6 +27,9 @@ et son erreur. Les noms qui ressemblent à des secrets (`password`, `token`, `ap
 dans les entrées des étapes. Les autres valeurs sont montrées telles quelles : ne journalisez pas ce
 que personne ne doit lire.
 
+Le détail d'une étape a des onglets **Entrée**, **Sortie** et, pour une étape échouée, **Erreur**,
+comme la réponse d'une API. Le nom du workflow, en haut de la page, ouvre sa page.
+
 **Organigramme** et **Pile**, à côté de **Chronologie**, posent le run sur le code de sa propre
 version, tel que la branche de l'environnement l'a (ou le dernier commit qui l'avait, pour une
 ancienne version) : chaque étape dit si elle est faite, en cours, échouée ou pas encore atteinte. Un

@@ -156,6 +156,7 @@
     "copyEmission": "Copier l'identifiant de l'émission reçue",
     "timedOut": "aucune : délai dépassé",
     "match": "Ce que l'événement doit contenir",
+    "errorTab": "Erreur",
     "itsError": "Son erreur",
     "nothingElse": "Le journal n'a rien gardé d'autre de cette étape."
   },
@@ -252,6 +253,7 @@
     "badLink": "Ce lien ne désigne aucun run : son identifiant n'est pas valide.",
     "title": "Run {{id}}",
     "loadFailed": "Le run n'a pas pu se charger.",
+    "openWorkflow": "Ouvrir le workflow {{workflow}}",
     "inList": "Dans la liste",
     "missing": "Run introuvable",
     "back": "Revenir aux runs",

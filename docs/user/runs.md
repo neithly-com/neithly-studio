@@ -25,6 +25,9 @@ Its page gives a timeline of the steps, what each one worked on, its result, its
 error. The names that look like secrets (`password`, `token`, `apiKey`…) are masked in the inputs of
 the steps. Other values are shown as they are: do not log what nobody should read.
 
+The detail of a step has tabs **Input**, **Output** and, for a step that failed, **Error**, as the
+answer of an API has them. The name of the workflow, at the top of the page, opens its page.
+
 **Flowchart** and **Stack**, beside **Timeline**, lay the run on the code of its own version, as
 the branch of the environment has it (or the last commit that had it, for an old version): each
 step says whether it is done, in progress, failed or not reached yet. A click on a step the run

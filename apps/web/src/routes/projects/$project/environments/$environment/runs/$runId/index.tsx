@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { List, SearchX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -39,12 +39,14 @@ import { PLACEHOLDER, StepDetail } from "#src/components/run/step-detail";
 import { useRunVersion } from "#src/components/run/use-run-version";
 import { RunStatusPill } from "#src/components/status";
 import { Segmented } from "#src/components/ui/segmented";
+import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { shortId } from "#src/lib/format";
-import { type EnvironmentPlace, runLink, runsLink } from "#src/lib/links";
+import { type EnvironmentPlace, runLink, runsLink, workflowLink } from "#src/lib/links";
 import { useRun } from "#src/lib/run-queries";
 import { failureOf, isFinal, noSuchRun, runStatus, staleRun, statusOf } from "#src/lib/runs";
 import { useEngineNow } from "#src/lib/time";
+import { cn } from "#src/lib/utils";
 
 // In `$runId/index.tsx` and not `$runId.tsx`: a route file whose name starts with `$` reloads the
 // page of a browser test as it renders.
@@ -225,7 +227,14 @@ function RunView({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <PageHeading className="font-mono max-md:text-lg">
-              {data.workflow} <span className="text-muted-foreground">· v{data.version}</span>
+              <Link
+                {...workflowLink(ids, data.workflow)}
+                className={cn("hit-area", textLink)}
+                title={t("page.openWorkflow", { workflow: data.workflow })}
+              >
+                {data.workflow}
+              </Link>{" "}
+              <span className="text-muted-foreground">· v{data.version}</span>
             </PageHeading>
             <RunStatusPill key={data.id} status={data.status} live={!isFinal(data.status)} />
             {/* The id and its button stay together, on one line, the id cut if need be. */}

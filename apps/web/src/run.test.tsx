@@ -92,7 +92,6 @@ describe("the page of a run", () => {
     await expect.element(screen.getByRole("heading", { name: "label", level: 2 })).toBeVisible();
     await expect.element(screen.getByText("Ce sur quoi elle a travaillé")).toBeVisible();
     await expect.element(screen.getByText(/carrier\.example\/labels"/).first()).toBeVisible();
-    await expect.element(screen.getByText("Son erreur")).toBeVisible();
     // In CodeMirror, not only in the coloured text shown while it loads.
     await expect
       .poll(
@@ -104,6 +103,12 @@ describe("the page of a run", () => {
       .element(screen.getByRole("textbox", { name: "Ce sur quoi elle a travaillé" }))
       .toBeVisible();
     await expect.element(screen.getByRole("textbox", { name: "Entrée" })).toBeVisible();
+    // Its error is the third tab, after the output (and the run's, in the values below).
+    await screen
+      .getByRole("tablist", { name: "Valeurs de l'étape" })
+      .getByRole("tab", { name: "Erreur" })
+      .click();
+    await expect.element(screen.getByText("Son erreur")).toBeVisible();
   });
 
   it("shows what a step worked on and what it gave under two tabs, on what it gave first", async () => {
@@ -137,7 +142,7 @@ describe("the page of a run", () => {
     expect(screen.getByText("Ce qu'elle a rendu").query()).toBeNull();
   });
 
-  it("opens a failed step on what it worked on, says it gave nothing, and keeps its error in sight", async () => {
+  it("opens a failed step on what it worked on, says it gave nothing, and gives its error a third tab", async () => {
     const screen = await renderApp(page);
     const values = screen.getByRole("tablist", { name: "Valeurs de l'étape" });
 
@@ -146,6 +151,13 @@ describe("the page of a run", () => {
       .toHaveAttribute("aria-selected", "true");
     await values.getByRole("tab", { name: "Sortie" }).click();
     await expect.element(screen.getByText("Elle a échoué sans rien rendre.")).toBeVisible();
+    expect(
+      values
+        .getByRole("tab")
+        .elements()
+        .map((tab) => tab.textContent),
+    ).toEqual(["Entrée", "Sortie", "Erreur"]);
+    await values.getByRole("tab", { name: "Erreur" }).click();
     await expect.element(screen.getByText("Son erreur")).toBeVisible();
   });
 
