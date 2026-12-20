@@ -72,7 +72,9 @@ function EnvironmentPage() {
   const last = asleep ? lastLocalHealth(place.environmentId) : null;
   // Until this browser has the key, the card that links Local says it all; asleep, the card too,
   // when nothing was ever read.
-  const hidden = (local && key === null) || (asleep && last === null);
+  // Local not linked yet: the page is its setup alone, centred, with no heading above it.
+  const unlinked = local && key === null;
+  const hidden = unlinked || (asleep && last === null);
   const data = last ?? health.data;
   // From the last check that answered: one that fails after it keeps the page, said stale.
   const up = lastUpOf(data);
@@ -103,19 +105,27 @@ function EnvironmentPage() {
           />
         }
       />
-      <PageBody className="gap-6">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <PageHeading>{t("common:nav.dashboard")}</PageHeading>
-          {data && !hidden && (
-            <span className="text-xs text-muted-foreground">
-              <Trans
-                t={t}
-                i18nKey="page.read"
-                components={{ when: <Time value={data.checkedAt} /> }}
-              />
-            </span>
-          )}
-        </div>
+      <PageBody
+        className={
+          unlinked
+            ? "min-h-[calc(100dvh-var(--header-h))] items-center justify-center gap-6"
+            : "gap-6"
+        }
+      >
+        {!unlinked && (
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <PageHeading>{t("common:nav.dashboard")}</PageHeading>
+            {data && !hidden && (
+              <span className="text-xs text-muted-foreground">
+                <Trans
+                  t={t}
+                  i18nKey="page.read"
+                  components={{ when: <Time value={data.checkedAt} /> }}
+                />
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Staging and Production: what brings the branch before into theirs (ADR 0029). */}
         <PromotionCard project={project} environment={environment} />
