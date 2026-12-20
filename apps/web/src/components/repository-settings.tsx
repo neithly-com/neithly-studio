@@ -60,18 +60,6 @@ export const HOST_NAMES: Record<RepositoryHost, string> = wordsOf(
 );
 
 /**
- * Who holds the merge requests of a repository (ADR 0029): the tool, with no remote or a git
- * server with none of its own; or its host, which the tool mirrors. Null while its host is not
- * recognized: it is at the first request.
- */
-export function mergeRequestsOf(repository: Repository): "tool" | "mirror" | null {
-  const remote = repository.remote;
-  if (remote === null) return "tool";
-  if (remote.host === null) return null;
-  return remote.host.kind === "git" ? "tool" : "mirror";
-}
-
-/**
  * The host an address names, as the API recognizes it before asking (ADR 0029); null for any other,
  * recognized once linked.
  */
@@ -372,7 +360,6 @@ function EnvironmentBranches({
   if (project.environments.length === 0) return null;
   const branches = repository?.workspace?.branches;
   const names = branches === undefined ? null : new Set(branches.map((branch) => branch.name));
-  const held = repository === undefined ? null : mergeRequestsOf(repository);
   return (
     <div className="flex flex-col gap-2">
       <h3 id={`${id}-title`} className="text-sm font-semibold">
@@ -406,8 +393,8 @@ function EnvironmentBranches({
                     <>
                       {" "}
                       <span className="font-sans text-xs text-muted-foreground">
-                        {held !== null && PROMOTED.has(environment.slug)
-                          ? t("branches.absentUntilPromotion")
+                        {PROMOTED.has(environment.slug)
+                          ? t("branches.absentUntilMerge")
                           : t("branches.absent")}
                       </span>
                     </>

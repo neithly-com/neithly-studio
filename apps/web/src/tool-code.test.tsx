@@ -83,7 +83,7 @@ function serve(of: (branch: string) => ToolCode, answer?: () => Response) {
       return (
         answer?.() ??
         HttpResponse.json(
-          { branch: "mise-a-jour-outil", commit: UPDATE, request: 7, refusal: null },
+          { branch: "mise-a-jour-outil", commit: UPDATE, request: null, refusal: null },
           { status: 201 },
         )
       );
@@ -100,7 +100,7 @@ async function openDialog() {
   return {
     screen,
     dialog,
-    save: dialog.getByRole("button", { name: "Ouvrir la demande de fusion" }),
+    save: dialog.getByRole("button", { name: "Faire la branche" }),
   };
 }
 
@@ -114,17 +114,8 @@ const conflict = (path: string, revision = "1") => ({
 });
 
 describe("the code of the tool in a project, brought up to date (K2)", () => {
-  it("compares the branch Dev runs, shows what changes, and goes to the request it opens", async () => {
+  it("compares the branch Dev runs, shows what changes, and says the branch it makes", async () => {
     const { asked, sent } = serve(() => outdated());
-    // Where it goes: the page of the request, which these tests do not read.
-    worker.use(
-      http.get("*/projects/:projectId/merge-requests/7", () =>
-        HttpResponse.json(
-          { statusCode: 404, problem: "not_found", message: "No merge request #7" },
-          { status: 404 },
-        ),
-      ),
-    );
     const { screen, dialog, save } = await openDialog();
     await expect.element(dialog.getByRole("combobox")).toHaveValue("dev");
     await dialog.getByText("2 fichiers changent sans conflit").click();
@@ -133,10 +124,11 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
       .toHaveTextContent("package.jsonmodifié");
     expect(dialog.getByText(/pnpm install/).query()).toBeNull();
     await save.click();
+    await expect.element(dialog.getByText(/La branche mise-a-jour-outil est prête/)).toBeVisible();
     await expect
-      .element(screen.getByRole("heading", { name: "Demande de fusion #7" }))
+      .element(dialog.getByRole("link", { name: "Ouvrir mise-a-jour-outil dans l'éditeur" }))
       .toBeVisible();
-    await expect.element(dialog).not.toBeInTheDocument();
+    expect(screen).toBeDefined();
     expect(sent).toEqual([
       {
         branch: "dev",
@@ -182,14 +174,11 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
     });
   });
 
-  it("says when there is nothing to take, what the tool did not write, and an update that waits", async () => {
+  it("says when there is nothing to take, and what the tool did not write", async () => {
     serve((branch) =>
-      branch === "dev"
-        ? outdated({ request: 4 })
-        : outdated({ state: "up_to_date", branch, merge: null, files: { total: 0, items: [] } }),
+      outdated({ state: "up_to_date", branch, merge: null, files: { total: 0, items: [] } }),
     );
     const { screen, dialog, save } = await openDialog();
-    await expect.element(dialog.getByRole("link", { name: "demande #4" })).toBeVisible();
     expect(save.query()).toBeNull();
     await dialog.getByRole("combobox").selectOptions("main");
     await expect.element(dialog.getByText("Le code de l'outil est à jour sur main.")).toBeVisible();
@@ -226,30 +215,19 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
     await expect.element(dialog.getByText("Réglés : 1 sur 2")).toBeVisible();
   });
 
-  it("says the branch it made when its request could not be opened, and the server's refusal", async () => {
-    serve(
-      () => outdated(),
-      () =>
-        HttpResponse.json(
-          {
-            branch: "mise-a-jour-outil",
-            commit: UPDATE,
-            request: null,
-            refusal: { problem: "remote_auth" },
-          },
-          { status: 201 },
-        ),
-    );
-    const { screen, dialog, save } = await openDialog();
+  it("says the branch it made, and where to review it", async () => {
+    serve(() => outdated());
+    const { dialog, save } = await openDialog();
     await save.click();
     await expect
       .element(dialog.getByRole("alert"))
-      .toMatchTextContent(/La branche mise-a-jour-outil est prête, mais sa demande de fusion/);
+      .toMatchTextContent(/La branche mise-a-jour-outil est prête/);
     await expect
-      .element(dialog.getByRole("link", { name: "Voir les demandes de fusion" }))
+      .element(dialog.getByRole("link", { name: "Ouvrir mise-a-jour-outil dans l'éditeur" }))
       .toBeVisible();
-    await screen.unmount();
+  });
 
+  it("says the server's refusal when the branch could not be made", async () => {
     serve(
       () => outdated(),
       () =>
