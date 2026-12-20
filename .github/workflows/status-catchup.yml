@@ -1,0 +1,28 @@
+name: Status catch-up (one-off)
+
+on:
+  push:
+    branches: [claude/project-thread-sp4joa]
+    paths: [.github/workflows/status-catchup.yml, scripts/status-catchup.ts]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  catchup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Set the statuses
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_NUMBER: ${{ vars.ROADMAP_PROJECT_NUMBER }}
+          APPLY: ""
+        run: node scripts/status-catchup.ts
