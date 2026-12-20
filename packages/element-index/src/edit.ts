@@ -17,7 +17,7 @@ import { Refusal, Writer } from "./edit-writer";
 import type { KnownElement } from "./resolve";
 import { say } from "./say";
 import { parseErrors, sourceOf } from "./syntax";
-import type { DbConnective, DbOperator, Reference } from "./types";
+import type { DbConnective, DbOperator, FieldType, Reference } from "./types";
 
 // What the editor changes in a workflow, written as small changes of its text where the index
 // says each part is (ADR 0019, revised 2026-11-25): the rest of the file stays as it is written.
@@ -64,6 +64,19 @@ export type NewPart =
    * variable of the step's name: 0 when no row is there. Its drawer gives the conditions.
    */
   | { kind: "step"; name: string; does: "count"; table: Imported }
+  /**
+   * A step that runs the node `node` of the module `extension` (ADR 0051), through what
+   * `src/extensions.ts` of the app exports, its input given each field with an empty value of its
+   * type: its drawer gives the rest. What it gives is kept under the step's name.
+   */
+  | {
+      kind: "step";
+      name: string;
+      does: "node";
+      extension: string;
+      node: string;
+      fields: readonly { name: string; type: FieldType }[];
+    }
   | { kind: "step"; name: string; does: "sum"; table: Imported; column: string }
   /**
    * A call to a step of a function of the project (`await this.invoices.send();`, ADR 0023): the
