@@ -110,3 +110,17 @@ describe("the extensions of an instance", () => {
     expect(said.find((line) => line.includes("badsource"))).toContain(".source.json: folder: ");
   });
 });
+
+describe("the manifests of the extensions of an instance", () => {
+  it("reads a manifest 1 and a manifest 2 side by side, each found by its slug", () => {
+    const installed = temporary();
+    write(installed, "django", guest("django"), { source });
+    const { type: _type, ...go } = guest("neithly-com/go");
+    write(installed, "go", { ...go, manifest: 2, kind: "app-kind" }, { source });
+    const store = new ExtensionStore(installed);
+
+    expect(store.read().kinds.map((kind) => kind.id)).toEqual(["nestjs", "vite", "django", "go"]);
+    expect(store.find("go")?.extension.id).toBe("neithly-com/go");
+    expect(store.find("django")?.extension.kind).toBe("app-kind");
+  });
+});

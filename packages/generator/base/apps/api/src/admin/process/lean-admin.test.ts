@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createLeanAdmin } from "#src/admin/lean-admin";
+import { createLeanAdmin } from "#src/admin/process/lean-admin";
 
 describe("the admin API of an app with no engine", () => {
   it("lists what it serves, and says it lists all of it", async () => {

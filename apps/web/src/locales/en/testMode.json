@@ -6,6 +6,7 @@
   "unlinked": "This browser does not have the key of your local project yet: link it from its dashboard, then come back here.",
   "runs": {
     "of": "Runs of {{environment}}",
+    "tab": "Runs",
     "latest": "Latest runs",
     "loading": "Loading the runs…",
     "unread": "This run could not be read.",
@@ -89,6 +90,7 @@
     "leavesRun": "This request starts <code>{{workflow}}</code>, whose run shows on the left.",
     "body": "Body (JSON)"
   },
+  "toolsHeight": "Height of the tools",
   "tools": "Tools of the test mode",
   "logs": "Logs",
   "why": {
