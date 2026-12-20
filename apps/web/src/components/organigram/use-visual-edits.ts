@@ -367,6 +367,14 @@ export function useVisualEdits({
     }
   };
   const close = () => pick(undefined);
+  /**
+   * Opens the drawer of a part, chosen or not, drawn afresh (the menu of a right click); the serial
+   * its drawer is drawn under.
+   */
+  const open = (node: OutlineNode) => {
+    pick(node);
+    return serial.current;
+  };
 
   const [addOpen, setAddOpen] = useState(false);
   const startAdding = (next: Adding) => {
@@ -568,6 +576,7 @@ export function useVisualEdits({
     /** The action of the chosen step chosen from its row, by its place among its rows. */
     action: chosen ? action : undefined,
     choose,
+    open,
     close,
     edit,
     /** An edit is on its way. */

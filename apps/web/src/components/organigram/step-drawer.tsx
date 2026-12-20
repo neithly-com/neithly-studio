@@ -6,6 +6,7 @@ import { useTranslation, Trans } from "react-i18next";
 import { CodeText } from "#src/components/code-text";
 import { FormError } from "#src/components/form";
 import { CodeBlockField } from "#src/components/organigram/code-block-field";
+import type { OpenFor } from "#src/components/organigram/node-menu";
 import { describe, lines } from "#src/components/organigram/outline-words";
 import { type MakeEdit, type PartAt, PartSettings } from "#src/components/organigram/part-settings";
 import { hasValues, PartValues, type ValuesContext } from "#src/components/organigram/part-values";
@@ -98,6 +99,7 @@ export function StepDrawer({
   values,
   text,
   action,
+  openFor,
 }: {
   node: OutlineNode;
   /** It is the step that undoes another: it takes no part after it, and goes only in the code. */
@@ -135,13 +137,17 @@ export function StepDrawer({
   text?: string | undefined;
   /** The action chosen from its row in the pile, by its place among the rows of the step. */
   action?: number | undefined;
+  /** Opened from the menu of a right click: on its name, or on the question of its deletion. */
+  openFor?: OpenFor | undefined;
 }) {
   const { t } = useTranslation(["parts", "common"]);
   const { icon: Icon, type, title, detail } = describe(node);
   // What a step does, a row each (P11 C): its section says it, in place of its detail.
   const acted = hasActions(node) ? actionRows(node.actions) : undefined;
   // Supprimer asks first; why it could not be removed.
-  const [confirming, setConfirming] = useState(false);
+  // Opened to delete, it asks at once, where its Supprimer would show.
+  const removable = onEdit && onAdd && readOnly === undefined && !undoing;
+  const [confirming, setConfirming] = useState(openFor === "delete" && !!removable && !locked);
   const size = useDrawerWidth("step");
   const [removal, setRemoval] = useState<string>();
   const [removing, setRemoving] = useState(false);
@@ -274,7 +280,13 @@ export function StepDrawer({
                   />
                 )
               ) : (
-                <PartSettings node={node} part={part} disabled={disabled} onEdit={onEdit} />
+                <PartSettings
+                  node={node}
+                  part={part}
+                  disabled={disabled}
+                  naming={openFor === "rename"}
+                  onEdit={onEdit}
+                />
               )}
             </section>
           )}

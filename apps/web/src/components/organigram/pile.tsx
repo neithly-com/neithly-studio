@@ -522,6 +522,7 @@ function Row({
           ref={button}
           type="button"
           aria-pressed={chosen}
+          data-node={id}
           // The second click of a double-click is the double-click's: it leaves the drawer open.
           onClick={(click) => {
             if (click.detail < 2) context.onSelect(node);
@@ -718,7 +719,8 @@ function ActionLine({
   const chosen = context.selected === nodeId(step) && context.action === index;
   const Icon = row.icon;
   return (
-    <li>
+    // A right click on an action is one on its step: the step is what the menu acts on.
+    <li data-node={nodeId(step)}>
       <div
         className={cn(
           "flex min-h-8 items-center gap-1.5 rounded-lg pr-2 hover:bg-accent/60",

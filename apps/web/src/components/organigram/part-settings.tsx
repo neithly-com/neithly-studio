@@ -414,6 +414,7 @@ export function SettingField({
   inputMode,
   stepper,
   disabled,
+  focused = false,
   onCommit,
 }: {
   label: string;
@@ -435,10 +436,18 @@ export function SettingField({
    */
   stepper?: { min: number; less: string; more: string };
   disabled: boolean;
+  /** Takes the focus, its text selected, when it shows: the drawer was opened to rename. */
+  focused?: boolean;
   onCommit: (next: string) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("parts");
   const id = useId();
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focused) return;
+    field.current?.focus();
+    field.current?.select();
+  }, [focused]);
   const written = value === undefined ? asCode : undefined;
   // A setting written as code starts empty: what is typed is a value of its own.
   const current = value ?? "";
@@ -465,6 +474,7 @@ export function SettingField({
   };
   const input = (
     <Input
+      ref={field}
       id={id}
       value={draft}
       placeholder={value === undefined && asCode === undefined ? placeholder : undefined}
@@ -714,12 +724,15 @@ export function PartSettings({
   node,
   part,
   disabled,
+  naming = false,
   onEdit,
 }: {
   node: OutlineNode;
   /** How its edits name it. */
   part: PartAt;
   disabled: boolean;
+  /** Its name takes the focus: the drawer was opened to rename it. */
+  naming?: boolean;
   onEdit: MakeEdit;
 }) {
   const { t } = useTranslation("parts");
@@ -734,6 +747,7 @@ export function PartSettings({
           mono
           hint={t("settings.identifierHint")}
           disabled={disabled}
+          focused={naming}
           onCommit={(name) => onEdit({ kind: "rename", ...part, name })}
         />
       )}
