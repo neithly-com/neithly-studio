@@ -63,7 +63,8 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   install it. An extension is known by its owner and its name (`neithly-com/basic-auth`): two of
   one name from two owners are two extensions. One that needs a newer version of the tool, or
   brings an application type whose name another extension brings already, cannot be installed:
-  the list says why.
+  the list says why. When an earlier version works with your version of the tool, the list
+  offers it, and **Update** on its card does the same.
 - Open a card to see its detail: the tools it downloads on first need (Python, uv…), where it comes
   from, the applications that use it. When its repository has a newer version, **Update** installs
   it: the applications already made keep their code.

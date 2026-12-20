@@ -68,7 +68,8 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   (`neithly-com/basic-auth`) : deux extensions du même nom de deux propriétaires sont deux
   extensions. Celle qui demande une version plus récente de l'outil, ou qui apporte un type
   d'application dont une autre extension apporte déjà le nom, ne peut pas être installée : la liste
-  dit pourquoi.
+  dit pourquoi. Quand une version précédente marche avec votre version de l'outil, la liste la
+  propose, et **Mettre à jour** sur sa carte fait de même.
 - Ouvrez une carte pour voir son détail : les outils qu'elle télécharge au premier besoin (Python,
   uv…), d'où elle vient, les applications qui s'en servent. Quand son dépôt a une version plus
   récente, **Mettre à jour** l'installe : les applications déjà faites gardent leur code.

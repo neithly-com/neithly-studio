@@ -64,12 +64,22 @@ function archive(files: Record<string, string | { link: string }>) {
 }
 
 /** GitHub as a repository `alice/extensions` with `tags`, whose every ref is at COMMIT. */
-function github(files: Record<string, string | { link: string }>, tags = ["v1.0.0", "v0.9.0"]) {
+function github(
+  files: Record<string, string | { link: string }>,
+  tags = ["v1.0.0", "v0.9.0"],
+  /** The files of earlier tags, read one by one: a tag maps a path to its text. */
+  earlier: Record<string, Record<string, string>> = {},
+) {
   const asked: string[] = [];
   const bytes = archive(files);
   const get: Fetch = async (url) => {
     asked.push(url);
     if (!url.includes("alice/extensions")) return new Response("", { status: 404 });
+    const content = /\/contents\/(.+)\?ref=(.+)$/.exec(url);
+    if (content) {
+      const text = earlier[decodeURIComponent(content[2]!)]?.[decodeURIComponent(content[1]!)];
+      return text === undefined ? new Response("", { status: 404 }) : new Response(text);
+    }
     if (url.endsWith("/repos/alice/extensions")) return Response.json({ default_branch: "main" });
     if (url.includes("/tags")) return Response.json(tags.map((name) => ({ name })));
     if (url.includes("/commits/")) {
@@ -304,6 +314,59 @@ describe("the extensions of the instance", () => {
     expect(await install("v2026.12.20")).toMatchObject({ id: "alice--basic-auth" });
     expect(await install("v2027.01.03")).toMatchObject({ id: "alice--basic-auth" });
     expect(await install(undefined)).toMatchObject({ id: "alice--basic-auth" });
+  });
+
+  it("offers the latest earlier version a tool too old for the latest accepts, if any", async () => {
+    const module = (version: string, nocode?: string) =>
+      JSON.stringify({
+        manifest: 2,
+        kind: "module",
+        id: "alice/basic-auth",
+        name: "Basic Auth",
+        version,
+        targets: ["nestjs"],
+        ...(nocode === undefined ? {} : { engines: { nocode } }),
+      });
+    const read = (toolVersion: string, earlier: Record<string, Record<string, string>>) => {
+      const { asked, gitHub } = github(
+        { "auth/extension.json": module("1.2.0", ">=2026.12.20") },
+        ["v1.2.0", "v1.1.0", "v1.0.0"],
+        earlier,
+      );
+      const sources = service(gitHub, temporary(), {}, toolVersion).extensions.sources(
+        "alice/extensions",
+      );
+      return { asked, sources };
+    };
+
+    // v1.1.0 asks for the same tool, v1.0.0 for an older one: v1.0.0 it is, no tag further.
+    const { asked, sources } = read("v2026.12.19", {
+      "v1.1.0": { "auth/extension.json": module("1.1.0", ">=2026.12.20") },
+      "v1.0.0": { "auth/extension.json": module("1.0.0", ">=2026.12.01") },
+    });
+    expect((await sources).extensions).toEqual([
+      expect.objectContaining({
+        folder: "auth",
+        version: "1.2.0",
+        problem: "tool_too_old",
+        compatible: { ref: "v1.0.0", version: "1.0.0" },
+      }),
+    ]);
+    expect(asked.filter((url) => url.includes("/contents/"))).toHaveLength(2);
+
+    // None this tool accepts, or no extension there at all: nothing to offer.
+    const none = read("v2026.11.30", {
+      "v1.1.0": { "auth/extension.json": module("1.1.0", ">=2026.12.20") },
+    });
+    expect((await none.sources).extensions[0]).toMatchObject({
+      problem: "tool_too_old",
+      compatible: null,
+    });
+
+    // A tool new enough reads no earlier tag.
+    const fine = read("v2026.12.20", {});
+    expect((await fine.sources).extensions[0]).toMatchObject({ problem: null, compatible: null });
+    expect(fine.asked.some((url) => url.includes("/contents/"))).toBe(false);
   });
 
   it("lists a module with the kinds it is added to and the settings that pick its plan", async () => {

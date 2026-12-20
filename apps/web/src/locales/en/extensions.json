@@ -74,6 +74,7 @@
     "updating": "Updating…",
     "updateHint": "Existing applications keep their code: only new ones and the tools follow.",
     "upToDate": "Up to date",
+    "newestNeedsTool": "{{version}}, the latest version, needs a newer version of the tool.",
     "checking": "Looking for a newer version…",
     "checkFailed": "Could not look for a newer version: {{reason}}",
     "updated": "Updated to {{version}}.",
@@ -115,6 +116,7 @@
       "kind_taken": "An application type of this name comes from another extension.",
       "tool_too_old": "This extension needs a newer version of the tool: update the tool first."
     },
+    "compatible": "Install {{version}} instead, which this version of the tool accepts",
     "refusals": {
       "repository_not_found": "This repository does not exist, or is not public.",
       "ref_not_found": "This version does not exist in the repository.",

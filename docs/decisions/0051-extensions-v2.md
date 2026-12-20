@@ -41,7 +41,10 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 - **`engines.nocode` is checked at the import**, which is also how a new version comes: written
   `>=2026.12.20`, the versions of the tool being dates, compared as dates. A tool too old refuses
   it (`tool_too_old`) and says the version it needs. A tool built from its source has no version
-  and takes it.
+  and takes it. An old tool is not stuck with nothing: the API reads the manifest of up to ten
+  earlier tags, newest first, and offers the first it accepts (`compatible` of the sources), for
+  an import and for an update; only the manifest is read, since GitHub allows 60 unsigned
+  requests an hour. With none, the refusal stands.
 
 ### How an extension presents itself
 

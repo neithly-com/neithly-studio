@@ -146,6 +146,11 @@ export const extensionSourcesSchema = z.object({
       problem: z.enum(EXTENSION_REFUSALS).nullable(),
       /** The version installed of the same extension, from this repository. */
       installed: z.string().nullable(),
+      /**
+       * When this tool is too old for it: the newest earlier tag whose version it accepts, to
+       * install instead, if there is one among the recent tags.
+       */
+      compatible: z.object({ ref: z.string(), version: z.string() }).nullable(),
     }),
   ),
 });

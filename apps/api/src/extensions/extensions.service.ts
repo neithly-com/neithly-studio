@@ -33,6 +33,9 @@ import { ExecutorClient } from "#src/projects/executor-client";
 /** The owner whose repositories hold the official extensions. */
 const OFFICIAL_OWNER = "neithly-com";
 
+/** How many earlier tags are read for a version that an older tool accepts. */
+const COMPATIBLE_TAGS = 10;
+
 /** Why an extension cannot be installed or removed, as the API says it (`problem`). */
 export class ExtensionRefused extends ConflictException {
   constructor(
@@ -295,6 +298,10 @@ export class ExtensionsService {
           }
           const read = extensionSchema.safeParse(manifest);
           const refusal = this.refusalOf(manifest, repository);
+          const compatible =
+            !refusal.ok && refusal.problem === "tool_too_old"
+              ? await this.compatibleBefore(repository, folder, tags, at)
+              : null;
           return {
             folder,
             id: read.success ? ownedBy(read.data, repository).key : null,
@@ -304,11 +311,42 @@ export class ExtensionsService {
             tools: read.success ? toolsOf(read.data) : [],
             problem: refusal.ok ? null : refusal.problem,
             installed: refusal.ok ? (refusal.installed?.extension.version ?? null) : null,
+            compatible,
           };
         }),
       );
     });
     return { repository, defaultBranch, tags, ref: at, commit, extensions };
+  }
+
+  /**
+   * The newest tag older than `at` where the extension of `folder` is one this tool accepts: a
+   * tool too old for the latest version can still install an earlier one. Only the manifest is
+   * read, at most COMPATIBLE_TAGS tags back, since GitHub allows 60 requests an hour unsigned.
+   */
+  private async compatibleBefore(
+    repository: string,
+    folder: string,
+    tags: readonly string[],
+    at: string,
+  ) {
+    const index = tags.indexOf(at);
+    const older = tags.slice(index + 1, index + 1 + COMPATIBLE_TAGS);
+    const path = folder === "" ? "extension.json" : `${folder}/extension.json`;
+    for (const tag of older) {
+      let manifest: unknown;
+      try {
+        const text = await this.github.file(repository, tag, path);
+        if (text === undefined) continue;
+        manifest = JSON.parse(text);
+      } catch (error) {
+        this.logger.debug(`${repository}/${path} at ${tag}: ${(error as Error).message}`);
+        return null;
+      }
+      const refusal = this.refusalOf(manifest, repository);
+      if (refusal.ok) return { ref: tag, version: refusal.extension.version };
+    }
+    return null;
   }
 
   /**

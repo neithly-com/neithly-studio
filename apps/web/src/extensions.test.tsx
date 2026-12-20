@@ -112,6 +112,7 @@ const sources = (version: string, ref = `v${version}`): ExtensionSources => ({
       tools: [],
       problem: null,
       installed: "1.0.0",
+      compatible: null,
     },
     {
       folder: "vite",
@@ -122,6 +123,7 @@ const sources = (version: string, ref = `v${version}`): ExtensionSources => ({
       tools: [],
       problem: "built_in",
       installed: null,
+      compatible: null,
     },
   ],
 });
@@ -209,6 +211,37 @@ describe("the panel of an extension", () => {
     const screen = await renderApp("/extensions?extension=django");
 
     const panel = screen.getByRole("region", { name: "Django" });
+    await panel.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
+    await expect.element(panel.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
+    expect(installed).toEqual([
+      { repository: "someone/extensions", folder: "django", ref: "v1.2.0" },
+    ]);
+  });
+
+  it("offers the latest version this tool accepts when the newest needs a newer tool", async () => {
+    const installed: unknown[] = [];
+    const offered = sources("1.3.0");
+    offered.extensions[0] = {
+      ...offered.extensions[0]!,
+      problem: "tool_too_old",
+      installed: null,
+      compatible: { ref: "v1.2.0", version: "1.2.0" },
+    };
+    worker.use(
+      http.get("*/extensions/sources", () => HttpResponse.json(offered)),
+      http.post("*/extensions", async ({ request }) => {
+        installed.push(await request.json());
+        return HttpResponse.json({ ...django, version: "1.2.0" });
+      }),
+    );
+    const screen = await renderApp("/extensions?extension=django");
+
+    const panel = screen.getByRole("region", { name: "Django" });
+    await expect
+      .element(
+        panel.getByText("La 1.3.0, dernière version, demande une version plus récente de l'outil."),
+      )
+      .toBeVisible();
     await panel.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
     await expect.element(panel.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
     expect(installed).toEqual([
@@ -312,6 +345,49 @@ describe("the import of an extension", () => {
       .toBeVisible();
     await expect.element(dialog.getByRole("radio", { name: /Django/ })).toBeDisabled();
     await expect.element(dialog.getByRole("radio", { name: /Rails/ })).toBeDisabled();
+  });
+
+  it("reads the earlier version a tool too old for the latest accepts, and installs it", async () => {
+    const asked: (string | null)[] = [];
+    const installed: unknown[] = [];
+    worker.use(
+      http.get("*/extensions/sources", ({ request }) => {
+        const ref = new URL(request.url).searchParams.get("ref");
+        asked.push(ref);
+        if (ref === "v1.0.0") return HttpResponse.json(sources("1.0.0"));
+        const latest = sources("1.1.0");
+        latest.extensions[0] = {
+          ...latest.extensions[0]!,
+          problem: "tool_too_old",
+          installed: null,
+          compatible: { ref: "v1.0.0", version: "1.0.0" },
+        };
+        return HttpResponse.json(latest);
+      }),
+      http.post("*/extensions", async ({ request }) => {
+        installed.push(await request.json());
+        return HttpResponse.json(django);
+      }),
+    );
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("button", { name: "Importer une extension" }).click();
+
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Dépôt" }).fill("someone/extensions");
+    await dialog.getByRole("button", { name: "Lire" }).click();
+    await dialog
+      .getByRole("button", {
+        name: "Installer plutôt la 1.0.0, que cette version de l'outil accepte",
+      })
+      .click();
+    await expect.element(dialog.getByRole("radio", { name: /Django/ })).toBeChecked();
+    expect(asked).toEqual([null, "v1.0.0"]);
+
+    await dialog.getByRole("button", { name: "Mettre à jour" }).click();
+    await expect.element(screen.getByRole("region", { name: "Django" })).toBeVisible();
+    expect(installed).toEqual([
+      { repository: "someone/extensions", folder: "django", ref: "v1.0.0" },
+    ]);
   });
 });
 
