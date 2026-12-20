@@ -90,3 +90,10 @@ l'éditeur, s'il y en a.
 | `create_workflow` | Un workflow lancé par une requête (avec sa route) ou par un événement  |
 
 Ensuite l'assistant remplit les étapes d'un workflow avec `write_file`, puis commite.
+
+## Le guide
+
+Demandez à votre assistant de lire le guide d'abord : la ressource MCP `nocode://guide/build-an-app`,
+ou l'outil `get_guide` pour les assistants qui ne montrent que des outils. Il contient l'organisation
+d'un projet, les étapes à suivre, les conventions des workflows et des tables avec des exemples, et
+ce que les vérifications de l'éditeur refusent.

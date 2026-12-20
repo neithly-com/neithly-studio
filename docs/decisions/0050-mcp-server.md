@@ -1,8 +1,8 @@
 # 0050. An MCP server for AI assistants
 
 Date: 20 December 2026. Status: accepted on 20 December 2026 (the owner approved the official SDK as
-a dependency and a start read only). The read tools and the first write tools are built (#574); the
-assistant inside the console is not.
+a dependency and a start read only). The read tools, the write tools, the code and element tools and
+the guide are built (#574); the assistant inside the console is not.
 
 ## Context
 
@@ -48,6 +48,14 @@ the way assistants call tools.
   none, and the checks of the editor read them again. A table is a file in `packages/db/src/tables`
   listed in the schema; its migration is written when the drafts are committed, as in the editor.
   Editing the steps of a workflow is done by `write_file`, with the guide.
+- **A guide for the assistant**: the MCP resource `nocode://guide/build-an-app`, and the tool
+  `get_guide` for the clients that show tools and not resources (the same text). It says how a
+  project is laid out, the loop to follow (branch, create, write, fix the problems, commit, check,
+  merge), the conventions of workflows with an example, and what the checks reject. What can be
+  generated is: the examples are what the generators of the editor write, the lists of types are
+  theirs, and the rules are the sentences of the checks (`element-index/words.json`). The workflow
+  example written by hand is read by the checks in a test, so that it stays valid. Each tool's
+  description gives an example of its arguments.
 - **The commit author is the account** the server is signed in as.
 - **The ids are the ones the API gives** (uuids, from `list_projects`): a tool takes them as uuids,
   so that nothing but an id is put in a path.
@@ -64,7 +72,6 @@ the way assistants call tools.
 
 ## Left for the next pieces
 
-- The guide for the assistant (a resource) and a description with an example for each tool.
 - A move or a deletion does not rewrite the imports of the other files: the assistant does it with
   `write_file`.
 - Tokens of an account, for accounts that sign in by passkey or GitHub only (they have no password
