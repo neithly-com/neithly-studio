@@ -46,7 +46,9 @@ forms; this guide says how they look and respond.
 ## Status and colors
 
 - One icon and one color per status, from one map, everywhere: lists, badges, charts. A status
-  still loading shows a spinning icon, never the last one known.
+  still loading shows a spinning icon, never the last one known. A job of the tool (a deployment,
+  the checks, the tests) wears the icon of the run status of its outcome (`JobStatusIcon`), never an
+  icon and a color of its own. A term and its value in a `<dl>` is a `Fact` (`components/ui/fact.tsx`).
 - The environments: Local green, Dev blue, Staging amber, Production pink or purple.
 - Code, logs, events and charts are colored. A block of code is highlighted, never plain gray.
 
