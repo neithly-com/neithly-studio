@@ -39,6 +39,15 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 - **Extensions**, en bas de la barre latérale, montre chaque extension de l'instance en carte : qui
   est derrière (officielle ou communauté), ce qu'elle apporte, sa version, et combien d'applications
   s'en servent. Avec un projet ouvert, celles qu'utilisent ses applications viennent en premier.
+- **Découvrir** est la marketplace : les extensions listées dans le registre public
+  `neithly-com/nocode-registry`, trouvées par un mot ou selon qui est derrière (officielle,
+  vérifiée par le registre, communauté). Ouvrez-en une pour voir sa page : ce qu'elle demande
+  (tables, routes, variables, adresses), ses versions, ses captures et son README, dans votre langue
+  quand elle l'a. **Installer** prend la version la plus récente que votre outil accepte, sans taper
+  de dépôt ; quand la plus récente demande un outil plus récent, la page le dit. Une extension
+  installée par **Importer depuis GitHub** est marquée **Non listée** : personne ne l'a vérifiée. Une
+  version que le registre retire est signalée sur sa carte, et son panneau demande de la mettre à
+  jour.
 - Un **module** est une extension d'une autre sorte : au lieu d'un type d'application, il ajoute du
   code aux applications d'un type (NestJS), comme des routes, des tables ou une façon de se
   connecter. Sa carte nomme les types auxquels il s'ajoute.

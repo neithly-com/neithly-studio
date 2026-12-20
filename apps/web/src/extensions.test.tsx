@@ -9,7 +9,12 @@ import {
   getListExtensionsMockHandler,
   getListProjectsMockHandler,
 } from "#src/api/generated/api.msw";
-import type { ExtensionItem, Extensions, ExtensionSources } from "#src/api/generated/api.schemas";
+import type {
+  ExtensionItem,
+  Extensions,
+  ExtensionSources,
+  Marketplace,
+} from "#src/api/generated/api.schemas";
 import { MAIN_API, PROJECT, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -128,10 +133,81 @@ const sources = (version: string, ref = `v${version}`): ExtensionSources => ({
   ],
 });
 
+// The marketplace (ADR 0051): Basic Auth, whose newest version needs a newer tool, and the
+// version of FastAPI installed here, revoked. Django, imported from its repository, is not listed.
+const listedVersion = (version: string, more: object = {}) => ({
+  version,
+  tag: `v${version}`,
+  commit: "c".repeat(40),
+  published: "2026-12-20T18:00:00.000Z",
+  revoked: false,
+  verified: true,
+  targets: ["nestjs"],
+  permissions: { tables: ["basic_auth_users"], routes: ["POST /auth/login"] },
+  engines: { plan: "1" },
+  docs: {
+    icon: null,
+    banner: null,
+    screenshots: [],
+    readme: null,
+    changelog: null,
+    locales: {},
+  },
+  ...more,
+});
+
+const market: Marketplace = {
+  fetchedAt: "2026-12-20T19:00:00.000Z",
+  stale: false,
+  extensions: [
+    {
+      id: "neithly-com/basic-auth",
+      key: "neithly-com--basic-auth",
+      kind: "module",
+      name: "Basic Auth",
+      description: "Sign in with an email and a password.",
+      author: "neithly-com",
+      categories: ["auth"],
+      license: "MIT",
+      homepage: null,
+      repository: "neithly-com/nocode-platform-extensions",
+      path: "modules/basic-auth",
+      icon: null,
+      badges: ["official", "verified"],
+      installs: null,
+      latest: "1.2.0",
+      offered: "1.1.0",
+      installed: null,
+      versions: [listedVersion("1.2.0"), listedVersion("1.1.0", { tag: "v1.3.0" })],
+    },
+    {
+      id: "neithly-com/fastapi",
+      key: "fastapi",
+      kind: "app-kind",
+      name: "FastAPI",
+      description: null,
+      author: "neithly-com",
+      categories: [],
+      license: "MIT",
+      homepage: null,
+      repository: "neithly-com/nocode-platform-extensions",
+      path: "fastapi",
+      icon: null,
+      badges: ["official"],
+      installs: null,
+      latest: "1.2.0",
+      offered: "1.2.0",
+      installed: "1.1.0",
+      versions: [listedVersion("1.2.0"), listedVersion("1.1.0", { revoked: true })],
+    },
+  ],
+};
+
 const worker = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
   getListExtensionsMockHandler(listed),
   http.get("*/extensions/sources", () => HttpResponse.json(sources("1.0.0"))),
+  http.get("*/marketplace", () => HttpResponse.json(market)),
 );
 
 describe("the extensions page", () => {
@@ -718,5 +794,105 @@ describe("adding a module to a project", () => {
     const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await expect.element(screen.getByText(/Reliez d'abord un dépôt au projet/)).toBeVisible();
+  });
+});
+
+describe("the marketplace", () => {
+  it("installs Basic Auth from its page, without typing its repository", async () => {
+    const installed: unknown[] = [];
+    const docs: string[] = [];
+    worker.use(
+      http.get("*/marketplace/:key/docs", ({ request, params }) => {
+        const url = new URL(request.url);
+        docs.push(
+          `${String(params.key)} ${url.searchParams.get("version")} ${url.searchParams.get("language")}`,
+        );
+        return HttpResponse.json({
+          readme: "# Basic Auth\n\nUne table d'utilisateurs et des routes de connexion.",
+          language: "fr",
+          changelog: null,
+        });
+      }),
+      http.post("*/extensions", async ({ request }) => {
+        installed.push(await request.json());
+        return HttpResponse.json(basicAuth);
+      }),
+    );
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("tab", { name: "Découvrir" }).click();
+
+    const card = screen.getByRole("listitem").filter({ hasText: "Basic Auth" });
+    await expect.element(card.getByText("Vérifiée", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("Par neithly-com")).toBeVisible();
+    await card.getByRole("button", { name: "Basic Auth" }).click();
+
+    const page = screen.getByRole("region", { name: "Basic Auth" });
+    await expect
+      .element(page.getByText("Une table d'utilisateurs et des routes de connexion."))
+      .toBeVisible();
+    await expect.element(page.getByText("basic_auth_users", { exact: true })).toBeVisible();
+    // The newest needs a newer tool: the one this tool accepts is offered.
+    await expect
+      .element(
+        page.getByText(
+          "La version 1.2.0 demande un outil plus récent : cet outil installe la 1.1.0.",
+        ),
+      )
+      .toBeVisible();
+    expect(docs).toEqual(["neithly-com--basic-auth 1.1.0 fr"]);
+
+    await page.getByRole("button", { name: "Installer la 1.1.0" }).click();
+    await expect
+      .element(screen.getByRole("tab", { name: /Installées/ }))
+      .toHaveAttribute("aria-selected", "true");
+    expect(installed).toEqual([
+      {
+        repository: "neithly-com/nocode-platform-extensions",
+        folder: "modules/basic-auth",
+        ref: "v1.3.0",
+      },
+    ]);
+  });
+
+  it("finds an extension by its words and by who stands behind it", async () => {
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("tab", { name: "Découvrir" }).click();
+    await screen.getByRole("searchbox", { name: "Chercher dans la marketplace" }).fill("password");
+    await expect.element(screen.getByRole("button", { name: "Basic Auth" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "FastAPI" })).not.toBeInTheDocument();
+    await screen.getByRole("searchbox", { name: "Chercher dans la marketplace" }).fill("");
+    await screen.getByRole("button", { name: "Communauté" }).click();
+    await expect
+      .element(screen.getByText("Aucune extension de la marketplace ne correspond."))
+      .toBeVisible();
+  });
+
+  it("marks an extension imported by its address, and warns of a revoked version in use", async () => {
+    const screen = await renderApp("/extensions");
+    const django = screen.getByRole("listitem").filter({ hasText: "Django" });
+    await expect.element(django.getByText("Non listée", { exact: true })).toBeVisible();
+    const fastapi = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(fastapi.getByText("Version retirée", { exact: true })).toBeVisible();
+
+    await screen.getByRole("link", { name: "FastAPI" }).click();
+    const panel = screen.getByRole("region", { name: "FastAPI" });
+    await expect
+      .element(panel.getByRole("alert"))
+      .toHaveTextContent(
+        "La marketplace a retiré la version 1.1.0, qu'utilise 1 application : mettez-la à jour.",
+      );
+  });
+
+  it("keeps the import from a repository when the marketplace does not answer", async () => {
+    worker.use(http.get("*/marketplace", () => new HttpResponse(null, { status: 502 })));
+    const screen = await renderApp("/extensions");
+    // The installed ones are shown as they are, with no mark.
+    const django = screen.getByRole("listitem").filter({ hasText: "Django" });
+    await expect.element(django.getByText("someone/extensions")).toBeVisible();
+    await expect.element(django.getByText("Non listée")).not.toBeInTheDocument();
+    await screen.getByRole("tab", { name: "Découvrir" }).click();
+    await expect.element(screen.getByText(/La marketplace n'a pas pu être lue/)).toBeVisible();
+    await screen.getByRole("button", { name: "Importer depuis GitHub" }).click();
+    await expect.element(screen.getByRole("dialog")).toBeVisible();
   });
 });
