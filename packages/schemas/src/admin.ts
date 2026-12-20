@@ -91,6 +91,8 @@ export const ADMIN_FEATURES = [
   // Revision 21 (ADR 0043): which of the variables asked for the app has no value, by name
   // (`/admin/v1/variables?names=`). Never a value, never a name that was not asked.
   "variables",
+  // Revision 22: the statistics count the workflows run in the request too.
+  "stats.requests",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
