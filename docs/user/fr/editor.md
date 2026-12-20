@@ -70,6 +70,10 @@ La vue Code a la complétion, les erreurs, **Aller à la définition**, **Trouve
 installés, ce que l'outil fait de lui-même. Le panneau Problèmes rassemble ce qui ne va pas dans le
 projet.
 
+Le linter du projet (oxlint) marque ses remarques dans le code, à côté des erreurs de type, environ
+une seconde après la dernière frappe. Survolez une marque pour la lire ; quand le linter a une
+correction, elle est proposée sous le message.
+
 Les fichiers Python d'une application FastAPI sont colorés eux aussi, et leurs erreurs viennent de
 Pyright, que l'extension FastAPI apporte. Pyright lit les bibliothèques que l'application a
 installées : il attend donc que la branche soit installée, comme la barre d'état le dit. Il lit les
