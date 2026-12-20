@@ -46,13 +46,14 @@ const TONE: Record<Tone, string> = {
 
 /**
  * The look of a badge of the header: its tone, and, with a word, as wide as it; an icon alone is
- * square. On a touch screen, its box is 32 px.
+ * square. As tall as the buttons of the header, so that the bar reads as one row; 32 px on a
+ * touch screen.
  */
 export const badgeClassName = (tone: Tone, worded: boolean) =>
   cn(
-    "hit-area inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border text-xs font-medium whitespace-nowrap transition-colors pointer-coarse:h-8 [&_svg]:size-3.5 [&_svg]:shrink-0",
+    "hit-area inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border text-xs font-medium whitespace-nowrap transition-colors pointer-coarse:h-8 [&_svg]:size-3.5 [&_svg]:shrink-0",
     TONE[tone],
-    worded ? "px-2" : "w-6 justify-center pointer-coarse:w-8",
+    worded ? "px-2.5" : "w-7 justify-center pointer-coarse:w-8",
   );
 
 /** The badges of the execution server and of the repository, from what the API says of them. */
@@ -233,7 +234,7 @@ export function ProjectStatus({ project, local }: { project: Project; local: boo
     <div
       role="group"
       aria-label={t("status.label")}
-      className="flex shrink-0 items-center gap-1.5 pointer-coarse:gap-3"
+      className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3"
     >
       {shown.map((badge) => {
         const worded = badge.word !== undefined && !phone;
