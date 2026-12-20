@@ -257,5 +257,23 @@
     "back": "Revenir aux runs",
     "copyId": "Copier l'identifiant du run",
     "chooseStep": "Choisissez une étape dans la chronologie pour voir ce sur quoi elle a travaillé."
+  },
+  "views": {
+    "view": "Vue du run",
+    "timeline": "Chronologie",
+    "flowchart": "Organigramme",
+    "stack": "Pile"
+  },
+  "code": {
+    "title": "Code de la v{{version}}",
+    "inBranch": "Code de la v{{version}} <aside>sur la branche <code>{{branch}}</code></aside>",
+    "inCommit": "Code de la v{{version}} <aside>au commit <code>{{commit}}</code> de <code>{{branch}}</code></aside>",
+    "hint": "Chaque étape montre où en est ce run. Une étape par laquelle il est passé ouvre son détail.",
+    "stackOf": "Pile de {{workflow}} v{{version}}",
+    "loading": "Lecture du code de la version du run…",
+    "unread": "Le code de la version du run n'a pas pu se lire.",
+    "notFound": "Aucun commit de la branche <code>{{branch}}</code> n'a le code de la v{{version}} : la chronologie montre toujours ses étapes.",
+    "noRepository": "Ce projet n'a pas de dépôt dans l'outil : la chronologie montre les étapes du run.",
+    "unknown": "Le code de la v{{version}} ne se lit pas comme un workflow : la chronologie montre les étapes du run."
   }
 }

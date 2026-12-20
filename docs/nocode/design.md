@@ -902,7 +902,8 @@ English by default, with French in the settings). In this order:
    next one: the guard of the worker checks its lease, and the status only stops it before the next
    step (ADR 0028, 12 December 2026, which also sets the refusals and the safeguards; revision 10 of
    the admin API).
-4. The runs laid on the stack of their workflow.
+4. The runs laid on the stack of their workflow. Done (20 December 2026, #559): the page of a run
+   draws the code of its version as a flowchart or a stack, each step marked by its journal.
 
 The following stages were reviewed by ADR 0019 (13 November 2026), then by ADR 0020 (15 November
 2026), which sets:

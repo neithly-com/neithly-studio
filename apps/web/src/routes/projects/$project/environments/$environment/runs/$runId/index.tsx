@@ -31,11 +31,13 @@ import {
   StoppingNotice,
   useOperatorActions,
 } from "#src/components/run/run-actions";
+import { RunCode, type RunView } from "#src/components/run/run-code";
 import { RunFacts } from "#src/components/run/run-facts";
 import { RunValues } from "#src/components/run/run-values";
 import { PLACEHOLDER, StepDetail } from "#src/components/run/step-detail";
 import { useRunVersion } from "#src/components/run/use-run-version";
 import { RunStatusPill } from "#src/components/status";
+import { Segmented } from "#src/components/ui/segmented";
 import { i18n } from "#src/i18n/i18n";
 import { shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink, runsLink } from "#src/lib/links";
@@ -46,7 +48,11 @@ import { useEngineNow } from "#src/lib/time";
 // In `$runId/index.tsx` and not `$runId.tsx`: a route file whose name starts with `$` reloads the
 // page of a browser test as it renders.
 export const Route = createFileRoute("/projects/$project/environments/$environment/runs/$runId/")({
-  validateSearch: z.object({ step: z.string().optional().catch(undefined) }),
+  validateSearch: z.object({
+    step: z.string().optional().catch(undefined),
+    // The timeline when none: a view of the code is asked for by the link (#559).
+    view: z.enum(["organigram", "pile"]).optional().catch(undefined),
+  }),
   component: RunPage,
 });
 
@@ -124,7 +130,7 @@ function RunView({
 }) {
   const { t } = useTranslation("run");
   const projectName = project.name;
-  const { step } = Route.useSearch();
+  const { step, view } = Route.useSearch();
   const navigate = Route.useNavigate();
   // The same read as the side pane of the list, and the same pace: they share its cache.
   const run = useRun(ids.projectId, ids.environmentId, runId);
@@ -252,17 +258,44 @@ function RunView({
           )}
         </div>
 
+        <Segmented<RunView>
+          size="sm"
+          label={t("views.view")}
+          value={view ?? "timeline"}
+          options={[
+            { value: "timeline", label: t("views.timeline") },
+            { value: "organigram", label: t("views.flowchart") },
+            { value: "pile", label: t("views.stack") },
+          ]}
+          onChange={(next) =>
+            navigate({
+              search: (search) => ({ ...search, view: next === "timeline" ? undefined : next }),
+              replace: true,
+            })
+          }
+        />
         {/* `items-start`: the timeline is as tall as its steps, not as the detail beside it. */}
         <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <RunTimeline
-            // The timeline of one run: its filters, chips and sort never pass to another one, even
-            // one shown at once from the cache.
-            key={data.id}
-            run={data}
-            now={now}
-            selected={chosen}
-            onSelect={(key) => navigate({ search: { step: key }, replace: true })}
-          />
+          {view ? (
+            <RunCode
+              project={project}
+              environment={environment}
+              run={data}
+              view={view}
+              selected={chosen}
+              onSelect={(key) => navigate({ search: { step: key, view }, replace: true })}
+            />
+          ) : (
+            <RunTimeline
+              // The timeline of one run: its filters, chips and sort never pass to another one,
+              // even one shown at once from the cache.
+              key={data.id}
+              run={data}
+              now={now}
+              selected={chosen}
+              onSelect={(key) => navigate({ search: { step: key }, replace: true })}
+            />
+          )}
           <div className="min-w-0 space-y-4">
             {chosen ? (
               <StepDetail
