@@ -1,6 +1,6 @@
 # @repo/desktop
 
-The desktop application of the tool (ADR 0051): a window of Electron around the console of a tool
+The desktop application of the tool (ADR 0054): a window of Electron around the console of a tool
 that runs elsewhere, on this machine or on a server. It holds no server.
 
 ## Run it

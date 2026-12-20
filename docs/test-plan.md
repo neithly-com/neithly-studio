@@ -1419,7 +1419,7 @@ The single image (ADR 0021).
 
 ## The desktop application
 
-The window of Electron around the console (ADR 0051). Electron itself is not run in the tests.
+The window of Electron around the console (ADR 0054). Electron itself is not run in the tests.
 
 | Cond. | Expected                                                                                                                                              | Status and test                     |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |

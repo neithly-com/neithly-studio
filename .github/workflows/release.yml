@@ -51,7 +51,7 @@ jobs:
     with:
       tag: ${{ needs.release.outputs.tag }}
 
-  # The installers of the desktop application, attached to the release (ADR 0051).
+  # The installers of the desktop application, attached to the release (ADR 0054).
   desktop:
     needs: release
     if: needs.release.outputs.tag != ''

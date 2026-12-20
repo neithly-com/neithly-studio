@@ -1,6 +1,6 @@
 name: Desktop
 
-# The installers of the desktop application (ADR 0051): Windows, macOS and Linux, each built on
+# The installers of the desktop application (ADR 0054): Windows, macOS and Linux, each built on
 # its own system. Called by release.yml, which attaches them to the GitHub Release of its tag; run
 # by hand, it keeps them as artifacts of the run, to try an installer before a release.
 on:
@@ -35,7 +35,7 @@ jobs:
         shell: bash
         env:
           TAG: ${{ inputs.tag }}
-          # No certificate is held (ADR 0051): macOS gets no signature and no notarization.
+          # No certificate is held (ADR 0054): macOS gets no signature and no notarization.
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           if [ -n "$TAG" ]; then

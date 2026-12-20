@@ -83,7 +83,7 @@ Postgres as the source of truth, BullMQ only for the wake-up, the `wf` tables.
 - **A local project that is off** erases nothing: the console shows "Your local project does not
   respond", with the last values greyed.
 - **The site first.** A desktop application comes later, wrapping the same web application with
-  Electron (ADR 0051, which chose it). It will also be able to read the files, start `pnpm dev` and do without the
+  Electron (ADR 0054, which chose it). It will also be able to read the files, start `pnpm dev` and do without the
   permissions of the browser.
 
 ### The infrastructure

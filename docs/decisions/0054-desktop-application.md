@@ -1,4 +1,4 @@
-# 0051. The desktop application
+# 0054. The desktop application
 
 Date: 20 December 2026. Status: accepted on 20 December 2026 (the owner chose Electron, #573). The
 window and the installers are built; signing, the update of the application and the local files are
