@@ -17,7 +17,7 @@ un enregistrement dure un instant, et rien n'est perdu.
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
-fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. **Tout replier**, en tête de l'explorateur, referme tous les dossiers. La recherche parcourt toute la branche.
+fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier, et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers. La recherche parcourt toute la branche.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
 grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres. La page des réglages dit aussi la vue où s'ouvre chaque type de fichier
 (workflows, événements, tables, fichiers CSV et Markdown), tant que vous n'en choisissez pas une autre
