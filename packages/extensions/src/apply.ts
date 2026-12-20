@@ -501,6 +501,9 @@ export function planInstall(input: InstallInput): InstallResult {
   }
 
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
+  const routes = plan.operations.flatMap((each) =>
+    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
+  );
   lock.extensions[slug] = {
     id: extension.id,
     version: extension.version,
@@ -511,21 +514,74 @@ export function planInstall(input: InstallInput): InstallResult {
     files,
     tables: tables.map(({ name, file }) => ({ name, file })),
     env: variables.map((variable) => ({ name: variable.name, secret: variable.secret ?? false })),
-    routes: plan.operations.flatMap((each) =>
-      each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
-    ),
+    routes,
     providers: plan.operations.flatMap((each) =>
       each.op === "provider" ? [{ kind: each.kind, name: each.name, file: each.file }] : [],
     ),
     nodes: plan.operations.flatMap((each) =>
       each.op === "node" ? [{ file: each.file, category: each.category }] : [],
     ),
-    overrides: previous?.overrides ?? {},
+    overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
   changes.set(LOCK_FILE, json(lock));
   writeRegistries(changes, lock, appFolders, problems);
 
   return { changes: changes.list(), lock, problems, warnings, merges };
+}
+
+/** The overrides of the routes the new plan still has; a dropped one is said. */
+function keptOverrides(
+  overrides: Record<string, LockedOverride>,
+  routes: readonly { method: string; path: string }[],
+  warnings: string[],
+) {
+  const known = new Set(routes.map((route) => `${route.method} ${route.path}`));
+  for (const key of Object.keys(overrides)) {
+    if (!known.has(key)) warnings.push(`${key} is gone from this version: its override goes too`);
+  }
+  return Object.fromEntries(Object.entries(overrides).filter(([key]) => known.has(key)));
+}
+
+export type OverridesInput = {
+  slug: string;
+  /** By `METHOD /path` as the extension says it; a route left out takes its own settings again. */
+  overrides: Record<string, LockedOverride>;
+  projectFile: (path: string) => string | undefined;
+};
+
+/**
+ * What changing the routes of an installed module writes (ADR 0051): only the lock file and the
+ * lists of its applications, never the files of its package, so that an update keeps them.
+ */
+export function planOverrides({ slug, overrides, projectFile }: OverridesInput) {
+  const problems: string[] = [];
+  const changes = new Changes(projectFile);
+  const lock = readLock(projectFile(LOCK_FILE));
+  const locked = lock.extensions[slug];
+  if (!locked) {
+    problems.push(`The branch has no extension ${slug}`);
+    return { changes: [], lock, problems };
+  }
+  const known = new Set(locked.routes.map((route) => `${route.method} ${route.path}`));
+  for (const key of Object.keys(overrides)) {
+    if (!known.has(key)) problems.push(`${slug} has no route ${key}`);
+  }
+  const answered = new Map<string, string>();
+  for (const route of locked.routes) {
+    const key = `${route.method} ${route.path}`;
+    const at = `${route.method} ${overrides[key]?.path ?? route.path}`;
+    const other = answered.get(at);
+    if (other) problems.push(`${key} and ${other} would both answer ${at}`);
+    answered.set(at, key);
+  }
+  if (problems.length > 0) return { changes: [], lock, problems };
+  // An empty override is no override.
+  locked.overrides = Object.fromEntries(
+    Object.entries(overrides).filter(([, override]) => Object.keys(override).length > 0),
+  );
+  changes.set(LOCK_FILE, json(lock));
+  writeRegistries(changes, lock, locked.apps, problems);
+  return { changes: changes.list(), lock, problems };
 }
 
 /** A `package.json` without `dependencies` named. */
