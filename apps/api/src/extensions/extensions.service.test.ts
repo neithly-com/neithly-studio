@@ -248,6 +248,27 @@ describe("the extensions of the instance", () => {
     await expect(install("django")).rejects.toMatchObject({ problem: "id_taken" });
   });
 
+  it("installs a manifest 2 of the owner of the repository in the folder of its slug, and refuses another owner's", async () => {
+    const installed = temporary();
+    const manifest2 = (id: string) => {
+      const { type: _type, ...rest } = django();
+      return { ...rest, manifest: 2, kind: "app-kind", id };
+    };
+    const { gitHub } = github({
+      "mine/extension.json": JSON.stringify(manifest2("alice/django")),
+      "theirs/extension.json": JSON.stringify(manifest2("bob/flask")),
+    });
+    const { extensions, store } = service(gitHub, installed);
+    const install = (folder: string) =>
+      extensions.install({ repository: "alice/extensions", folder, ref: "v1.0.0" });
+
+    expect(await install("mine")).toMatchObject({ id: "django", type: "app-kind" });
+    expect(store.find("django")?.extension.id).toBe("alice/django");
+    expect(existsSync(join(installed, "django", "extension.json"))).toBe(true);
+    await expect(install("theirs")).rejects.toMatchObject({ problem: "invalid_extension" });
+    expect(existsSync(join(installed, "flask"))).toBe(false);
+  });
+
   it("removes an extension no application needs, refuses one in use, and says one not installed", async () => {
     const installed = temporary();
     const { gitHub } = github({ "extension.json": JSON.stringify(django()) });

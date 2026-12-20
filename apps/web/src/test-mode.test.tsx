@@ -419,6 +419,8 @@ describe("the test mode of the editor", () => {
     await expect
       .poll(() => asked.find((call) => call.path === "events" && call.method === "POST")?.body)
       .toEqual({ event: "order.created", payload: { order_id: "o-2", quantity: 1 } });
+    // The runs are shown first in the dock; the events are one tab away.
+    await screen.getByRole("tab", { name: /^Événements/ }).click();
     await expect.element(screen.getByRole("cell", { name: "envoyé par vous" })).toBeVisible();
     expect(toTool).toEqual([]);
   });
@@ -498,10 +500,31 @@ describe("the test mode of the editor", () => {
     expect(toTool).toEqual([]);
   });
 
+  it("keeps the runs, the events and the logs in one block, and sizes it from its edge", async () => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    const tools = screen.getByRole("region", { name: "Outils du mode test" });
+
+    await expect.element(tools.getByRole("tab", { name: /^Runs/ })).toBeVisible();
+    await expect.element(tools.getByRole("tab", { name: /^Événements/ })).toBeVisible();
+    await expect.element(tools.getByRole("tab", { name: "Journaux" })).toBeVisible();
+    await expect.element(tools.getByRole("navigation", { name: "Derniers runs" })).toBeVisible();
+
+    const edge = tools.getByRole("separator", { name: "Hauteur des outils" });
+    edge.element().focus();
+    await userEvent.keyboard("{ArrowUp}");
+    await expect
+      .poll(() => Number(edge.element().getAttribute("aria-valuenow")))
+      .toBeGreaterThan(224);
+    edge.element().dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    await expect.element(edge).toHaveAttribute("aria-valuenow", "224");
+  });
+
   it("says the emissions of Local could not be read, when it answers something else", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     worker.use(http.get(`${ADMIN}/test/events`, () => HttpResponse.json({ nothing: true })));
     const screen = await renderApp(page);
+    await screen.getByRole("tab", { name: /^Événements/ }).click();
     await expect
       .element(screen.getByText("Les émissions de Local n'ont pas pu se lire."))
       .toBeVisible();
@@ -1252,6 +1275,8 @@ describe("the test mode of Dev, through the tool", () => {
     await expect
       .poll(() => toDev.find((call) => call.path === "events" && call.method === "POST")?.body)
       .toEqual({ event: "order.created", payload: { order_id: "o-7" } });
+    // The runs are shown first in the dock; the events are one tab away.
+    await screen.getByRole("tab", { name: /^Événements/ }).click();
     await expect.element(screen.getByRole("cell", { name: "envoyé par vous" })).toBeVisible();
     await expect
       .element(screen.getByText(/Elles restent dans Dev : aucune ne part vers Local/))

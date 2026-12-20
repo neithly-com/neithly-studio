@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extensionSchema, issuesOf, kindOfExtension } from "./extension";
+import { extensionSchema, issuesOf, kindOfExtension, MAX_PLANS } from "./extension";
 
 /** An extension of type app-kind, valid, that the tests change one field of. */
 const django = {
@@ -132,5 +132,95 @@ describe("the language server of an extension", () => {
     ]) {
       expect(extensionSchema.safeParse(manifest).success).toBe(false);
     }
+  });
+});
+
+describe("a manifest 2", () => {
+  const { type: _type, ...rest } = django;
+  /** The same Django, in manifest 2. */
+  const v2 = {
+    ...rest,
+    manifest: 2,
+    kind: "app-kind",
+    id: "neithly-com/django",
+    description: "An API in Python, on Django.",
+    license: "MIT",
+    icon: "icon.png",
+    docs: { readme: "README.md", locales: { fr: "README.fr.md" } },
+    settings: {
+      admin: { type: "boolean", default: true },
+      timeout: { type: "number", env: "DJANGO_TIMEOUT", default: 30 },
+    },
+    permissions: { env: ["DJANGO_TIMEOUT"], network: ["pypi.org"] },
+  };
+
+  it("is read as it is, with the slug its folder and its kind take", () => {
+    const read = extensionSchema.parse(v2);
+    expect(read).toMatchObject({
+      manifest: 2,
+      kind: "app-kind",
+      id: "neithly-com/django",
+      slug: "django",
+    });
+    expect(kindOfExtension(read).id).toBe("django");
+  });
+
+  it("is what a manifest 1 becomes, its short id kept", () => {
+    expect(extensionSchema.parse(django)).toMatchObject({
+      manifest: 2,
+      kind: "app-kind",
+      id: "django",
+      slug: "django",
+    });
+  });
+
+  it("refuses a manifest newer than the tool reads, saying so", () => {
+    const read = extensionSchema.safeParse({ ...v2, manifest: 3 });
+    expect(read.success).toBe(false);
+    expect(issuesOf(read.error!)).toMatch(
+      /^manifest: Manifest 3 needs a newer version of the tool/,
+    );
+  });
+
+  it("refuses an id without its owner, a version that is not SemVer, and files out of its folder", () => {
+    for (const manifest of [
+      { ...v2, id: "django" },
+      { ...v2, version: "1.0" },
+      { ...v2, icon: "../icon.png" },
+      { ...v2, docs: { readme: "/etc/passwd" } },
+      { ...v2, homepage: "http://example.com" },
+      { ...v2, kind: "theme" },
+    ]) {
+      expect(extensionSchema.safeParse(manifest).success).toBe(false);
+    }
+  });
+
+  it("refuses a variable without the prefix of the extension, and a default outside the options", () => {
+    const unprefixed = extensionSchema.safeParse({
+      ...v2,
+      settings: { timeout: { type: "number", env: "TIMEOUT" } },
+    });
+    expect(issuesOf(unprefixed.error!)).toBe(
+      "settings.timeout.env: A variable of the extension starts with DJANGO_",
+    );
+    const choice = { type: "choice", options: ["token", "cookie"], default: "jwt" };
+    expect(extensionSchema.safeParse({ ...v2, settings: { session: choice } }).success).toBe(false);
+  });
+
+  it(`takes up to ${MAX_PLANS} combinations of booleans and choices, not more`, () => {
+    const booleans = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [`flag${index}`, { type: "boolean" }]),
+      );
+    expect(extensionSchema.safeParse({ ...v2, settings: booleans(5) }).success).toBe(true);
+    const tooMany = extensionSchema.safeParse({ ...v2, settings: booleans(6) });
+    expect(issuesOf(tooMany.error!)).toMatch(/^settings: At most 32 combinations/);
+    // A secret or a string is a variable: it makes no plan.
+    const withVariables = {
+      ...booleans(5),
+      key: { type: "secret", env: "DJANGO_KEY", generate: 32 },
+      name: { type: "string", env: "DJANGO_NAME" },
+    };
+    expect(extensionSchema.safeParse({ ...v2, settings: withVariables }).success).toBe(true);
   });
 });
