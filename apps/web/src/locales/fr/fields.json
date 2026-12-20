@@ -93,7 +93,8 @@
     "filledByDatabase": "remplie par la base",
     "for": "Par défaut<hidden> pour {{name}}</hidden>",
     "writeDay": "Le jour de l'écriture",
-    "writeMoment": "L'heure de l'écriture"
+    "writeMoment": "L'heure de l'écriture",
+    "done": "Terminé avec la valeur par défaut de {{name}}"
   },
   "table": {
     "rules": "Règles écrites dans le code",
@@ -142,7 +143,9 @@
     "new": "nouvelle",
     "optionalOf": "Facultatif<hidden> : {{name}}</hidden>",
     "toTable": "Vers la table<hidden> pour {{name}}</hidden>",
-    "example": "commande_id"
+    "example": "commande_id",
+    "baseName": "colonne",
+    "describe": "Détailler une nouvelle colonne"
   },
   "values": {
     "of": "Valeurs de {{name}}",

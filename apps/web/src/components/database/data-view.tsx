@@ -51,6 +51,7 @@ import {
   type RowOpened,
   type RowSide,
 } from "#src/components/database/row-panel";
+import { SavedViews } from "#src/components/database/saved-views";
 import { TablesHome } from "#src/components/database/tables-home";
 import { LoadError, StaleNotice } from "#src/components/load-state";
 import { ColumnsPanel } from "#src/components/table/columns-panel";
@@ -821,6 +822,19 @@ function TableRows({
             ))}
           </Select>
         </span>
+        <SavedViews
+          project={ids.projectId}
+          table={table.name}
+          current={{ sort, order, filters }}
+          onApply={(view) =>
+            go({
+              sort: view.sort,
+              order: view.order,
+              filters: view.filters as DataFilter[] | undefined,
+              page: undefined,
+            })
+          }
+        />
         <FiltersPanel
           table={table}
           filters={filters}

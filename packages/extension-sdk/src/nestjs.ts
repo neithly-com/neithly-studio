@@ -1,0 +1,142 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import type { DynamicModule, InjectionToken, OnModuleInit } from "@nestjs/common";
+import { HttpAdapterHost, ModuleRef } from "@nestjs/core";
+
+import {
+  type InstalledExtension,
+  type RawRequest,
+  RateLimiter,
+  routesToMount,
+  runRoute,
+  userOf,
+} from "./runtime";
+
+export type { InstalledExtension, RouteOverride } from "./runtime";
+
+/**
+ * The extensions in a NestJS application (ADR 0051). The tool writes their list in
+ * `src/extensions.ts` of the app and imports this module once in `app.module.ts`:
+ *
+ * ```ts
+ * ExtensionsModule.forRoot(EXTENSIONS, { services: { db: DB } })
+ * ```
+ *
+ * Their routes are mounted on the HTTP adapter of the app before its own "not found", whatever the
+ * platform under it; `services` lends them providers of the app by their token.
+ */
+
+type Request = IncomingMessage & {
+  body?: unknown;
+  query?: unknown;
+  params?: unknown;
+  ip?: string;
+  path?: string;
+};
+
+function headersOf(request: IncomingMessage) {
+  return Object.fromEntries(
+    Object.entries(request.headers).map(([name, value]) => [
+      name,
+      Array.isArray(value) ? value.join(", ") : value,
+    ]),
+  );
+}
+
+function rawOf(request: Request): RawRequest {
+  return {
+    method: request.method ?? "GET",
+    path: request.path ?? (request.url ?? "/").split("?")[0]!,
+    headers: headersOf(request),
+    ip: request.ip ?? request.socket.remoteAddress,
+    body: request.body,
+    query: request.query ?? {},
+    params: request.params ?? {},
+  };
+}
+
+/** Mounts the routes as the module starts, before the app answers anything. */
+class ExtensionRoutes implements OnModuleInit {
+  private readonly limiter = new RateLimiter();
+
+  constructor(
+    private readonly extensions: readonly InstalledExtension[],
+    private readonly tokens: Record<string, InjectionToken>,
+    private readonly host: HttpAdapterHost,
+    private readonly modules: ModuleRef,
+  ) {}
+
+  /** The providers of the app lent to the extensions, by name. */
+  services(): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(this.tokens).map(([name, token]) => [
+        name,
+        this.modules.get(token, { strict: false }),
+      ]),
+    );
+  }
+
+  onModuleInit() {
+    const adapter = this.host.httpAdapter;
+    const services = this.services();
+    for (const mounted of routesToMount(this.extensions)) {
+      const method = mounted.route.method.toLowerCase() as
+        | "get"
+        | "post"
+        | "put"
+        | "patch"
+        | "delete";
+      adapter[method](mounted.path, async (request: Request, response: ServerResponse) => {
+        try {
+          const result = await runRoute(
+            mounted,
+            rawOf(request),
+            this.extensions,
+            services,
+            this.limiter,
+          );
+          for (const [name, value] of Object.entries(result.headers ?? {})) {
+            adapter.setHeader(response, name, value);
+          }
+          adapter.reply(response, result.body ?? "", result.status);
+        } catch (error) {
+          // A handler that throws answers a 500 that says nothing of its inside, as Nest does.
+          console.error(
+            `The route ${mounted.route.method} ${mounted.path} of ${mounted.extension.slug} failed`,
+            error,
+          );
+          adapter.reply(response, { message: "Internal server error" }, 500);
+        }
+      });
+    }
+  }
+
+  /** The user the auth providers of the extensions recognise in a request, for the app's own routes. */
+  userOf(request: IncomingMessage) {
+    return userOf(rawOf(request as Request), this.extensions, this.services());
+  }
+}
+
+/** The token of the service that tells the user of a request: `EXTENSION_USERS.userOf(request)`. */
+export const EXTENSION_USERS = Symbol("EXTENSION_USERS");
+
+export class ExtensionsModule {
+  static forRoot(
+    extensions: readonly InstalledExtension[],
+    options: { services?: Record<string, InjectionToken> } = {},
+  ): DynamicModule {
+    return {
+      module: ExtensionsModule,
+      global: true,
+      providers: [
+        {
+          provide: EXTENSION_USERS,
+          inject: [HttpAdapterHost, ModuleRef],
+          useFactory: (host: HttpAdapterHost, modules: ModuleRef) =>
+            new ExtensionRoutes(extensions, options.services ?? {}, host, modules),
+        },
+      ],
+      exports: [EXTENSION_USERS],
+    };
+  }
+}

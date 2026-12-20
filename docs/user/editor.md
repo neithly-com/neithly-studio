@@ -98,6 +98,8 @@ In the constraints of a text field, **Format** offers the usual formats (email, 
 A table, and each column (with its book button), has a display name and documentation. They are kept in the code as comment lines above it (`// @name Invoices` for the name), so the Code view and the form agree.
 A new column can be a list of values of its type: tick **A list of values**. A list has no default value, and a relation cannot be a list.
 
+**Add a column** writes one at once: an optional text named `column_1` (then `column_2`…), which you rename, retype and constrain in its row. **Describe a new column** opens the form for a column whose type, default and constraints you want to choose first. The pencil beside a default turns its text into a field in the cell: type or pick the value, press Enter, and the cell says it again.
+
 Renaming a column, or a field of an event, also renames it in the code that reads it, in every
 application: each file changed becomes a draft. When something has to be written by hand, the tool
 gives the file and the line. TypeScript must be ready, as the status bar says.
