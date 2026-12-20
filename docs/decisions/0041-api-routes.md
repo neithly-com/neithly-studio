@@ -1,6 +1,6 @@
 # 0041. API routes made of actions
 
-Date: 20 December 2026. Status: accepted on 20 December 2026, not built (issues #556 and #557).
+Date: 20 December 2026. Status: accepted on 20 December 2026. Access built (#557); routes made of actions not built (#556).
 Settles the two points left open in section 11 of `docs/nocode/design.md`.
 
 ## Context
@@ -13,7 +13,7 @@ open: who can call it, and which answers it gives by itself.
 
 - **Who can call a route.** Each API application has one key. A route is either protected by it, sent
   in the `x-api-key` header, or marked public. A protected route answers 401 without the right key; a
-  public route needs none. New routes are protected: opening one is a choice.
+  public route needs none. A route that says nothing of its access is public, so that documents written before the access existed keep answering; the editor will write `key` for the routes it creates.
 - **The key is the application's, not the route's**: one key to give to a client, not one per route.
   It is not the admin key of ADR 0017, which only the tool uses. Its value is kept as the other
   secrets of an environment are (never shown in clear once entered, never logged).
@@ -27,7 +27,7 @@ open: who can call it, and which answers it gives by itself.
 
 - A key per route: too many secrets to give out and to rotate, for no gain a protected/public
   choice does not already give.
-- Public by default: a forgotten route would be open.
+- Protected when nothing is said: it would break the calls of every existing project. The editor's choice for a new route covers the risk of a forgotten one.
 
 ## Consequences
 
