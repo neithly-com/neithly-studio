@@ -50,6 +50,7 @@ French: they are the words of the developers who use the tool.
 | step                       | étape                        | A recorded part of a run                               |
 | node                       | nœud                         | A piece of a workflow in the flowchart or stack        |
 | element                    | élément                      | What a project holds: workflow, function, event, table |
+| action                     | action                       | An operation a node can do                             |
 | draft                      | brouillon                    | A change not committed yet                             |
 | payload                    | charge utile                 | The content of an event                                |
 | trigger                    | déclencheur                  | What starts a workflow                                 |
