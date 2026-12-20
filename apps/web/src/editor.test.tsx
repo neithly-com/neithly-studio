@@ -679,6 +679,40 @@ describe("the editor of a project", () => {
     await expect.element(row("notes.md")).toBeVisible();
   });
 
+  it("lists the elements of the branch under the files, each one opening its file (#495)", async () => {
+    resetDrafts();
+    onTestFinished(resetDrafts);
+    const workflow = "apps/orders/ship.workflow.ts";
+    const tree: Record<string, RepositoryTree["entries"]> = {
+      "": [folder("folder", "apps")],
+      apps: [folder("folder", "apps/orders")],
+      "apps/orders": [file(workflow)],
+    };
+    const { elements } = readFile(
+      workflow,
+      '@Workflow({ slug: "ship", trigger: { type: "manual" } })\nexport class ShipWorkflow {}\n',
+    );
+    worker.use(
+      http.get("*/projects/:projectId/repository/tree", ({ request }) => {
+        const path = new URL(request.url).searchParams.get("path") ?? "";
+        return HttpResponse.json({ branch: "main", path, entries: tree[path] ?? [] });
+      }),
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({ branch: "main", head: HEAD, truncated: false, problems: [], elements }),
+      ),
+    );
+    const screen = await renderApp(editor);
+
+    const list = screen.getByRole("region", { name: "Workflows" });
+    await expect.element(list.getByRole("button", { name: "ship" })).toBeVisible();
+
+    await list.getByRole("button", { name: "ship" }).click();
+
+    await expect
+      .element(screen.getByRole("heading", { level: 1, name: "ship.workflow.ts" }))
+      .toBeVisible();
+  });
+
   it("finds the elements of the project in Ctrl K, and opens one's file (ADR 0020)", async () => {
     const path = "apps/orders/ship.workflow.ts";
     const [element] = readFile(
