@@ -95,5 +95,9 @@
     "repository": "Un dépôt GitHub, sous la forme propriétaire/nom",
     "folder": "Un dossier du dépôt",
     "ref": "Un tag ou une branche"
+  },
+  "account": {
+    "password": "8 caractères au moins",
+    "name": "Votre nom, de 1 à 100 caractères"
   }
 }

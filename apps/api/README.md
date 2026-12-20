@@ -11,11 +11,14 @@ database (role `app_rw`). Its routes are modules, validated and serialized with 
   (`HOST`), and only answers requests addressed to `localhost`, to a subdomain of `localhost`, to an IP
   address or to a name of `ALLOWED_HOSTS` (separated by commas; a leading dot takes the subdomains): a page
   of another site that the DNS points at the machine (DNS rebinding) gets a 403.
+- Accounts ([ADR 0039](../../docs/decisions/0039-accounts.md), `src/accounts`): once the tool has one,
+  every route asks the session cookie (`/session`), but those marked `@Open()`: the health and the session.
 
 To add a route: a module in `AppModule`, its zod schemas in `@repo/schemas` (with a `.meta({ id })`, the
 name of the OpenAPI component), and method names that are unique across the controllers, since they name the
 hooks of the front end. Then `pnpm turbo run generate` generates the client of the front end again. In the
-tests, `apiClient(app)` of `src/testing.ts` calls the API.
+tests, `apiClient(app)` of `src/testing.ts` calls the API; `startApp` signs every request in with a test
+account, unless `sessions: "real"`.
 
 Commands: `pnpm turbo run dev --filter=@repo/api`, with the `.env` that `pnpm bootstrap` writes, and
 `pnpm turbo run openapi --filter=@repo/api`, which writes `openapi.json` for the client of the front end.

@@ -95,5 +95,9 @@
     "repository": "A GitHub repository, as owner/name",
     "folder": "A folder of the repository",
     "ref": "A tag or a branch"
+  },
+  "account": {
+    "password": "8 characters at least",
+    "name": "Your name, from 1 to 100 characters"
   }
 }

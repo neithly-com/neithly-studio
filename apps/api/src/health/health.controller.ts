@@ -6,12 +6,14 @@ import { type Db, pingDb } from "@repo/db";
 import { pingConnection } from "@repo/queue";
 import type { Redis } from "ioredis";
 
+import { Open } from "#src/accounts/signed-in.guard";
 import { DB } from "#src/database";
 import { VALKEY } from "#src/valkey";
 
 const PROBE_TIMEOUT_MS = 3000;
 
 @Controller("health")
+@Open()
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);
 

@@ -10,6 +10,7 @@ import {
 import { HttpAdapterHost } from "@nestjs/core";
 import { type RawData, WebSocket, WebSocketServer } from "ws";
 
+import { SessionReader } from "#src/accounts/signed-in.guard";
 import { type ApiEnv, ENV } from "#src/env";
 import { isAllowedHost } from "#src/host-check";
 import { RepositoryService } from "#src/projects/repository.service";
@@ -61,6 +62,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     @Inject(HttpAdapterHost) private readonly adapter: HttpAdapterHost,
     @Inject(ENV) private readonly env: ApiEnv,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
+    @Inject(SessionReader) private readonly sessions: SessionReader,
   ) {}
 
   onApplicationBootstrap() {
@@ -82,8 +84,18 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
         refuse(socket, 403, "Forbidden");
         return;
       }
-      this.sockets.handleUpgrade(request, socket, head, (ws) =>
-        this.relay(ws, match[1]!, url.searchParams.get("branch") ?? ""),
+      // As every route: a session, once the tool has accounts (ADR 0039).
+      this.sessions.read(request).then(
+        (who) => {
+          if (who === undefined) {
+            refuse(socket, 401, "Unauthorized");
+            return;
+          }
+          this.sockets.handleUpgrade(request, socket, head, (ws) =>
+            this.relay(ws, match[1]!, url.searchParams.get("branch") ?? ""),
+          );
+        },
+        () => refuse(socket, 503, "Service Unavailable"),
       );
     });
   }
