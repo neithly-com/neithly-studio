@@ -1,34 +1,42 @@
-// docs/test-plan.md against the tests themselves (AGENTS.md: a new use case or test goes
+// docs/test-plan/*.md against the tests themselves (AGENTS.md: a new use case or test goes
 // there): each row says how it is checked, each test it cites exists, and each test is cited.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..");
-const planPath = "docs/test-plan.md";
-const plan = readFileSync(join(root, planPath), "utf8").split("\n");
+const planDir = "docs/test-plan";
+const planFiles = readdirSync(join(root, planDir))
+  .filter((name) => name.endsWith(".md"))
+  .sort();
 const CONDITIONS = "NBIPXCES";
 const TEST_FILE = /\.(test|spec)\.tsx?$/;
 
 interface Row {
+  file: string;
   line: number;
+  text: string;
   cells: string[];
 }
 
 /** The rows of the tables of use cases: a condition, what is expected, its status and its tests. */
-const rows: Row[] = plan.flatMap((text, index) => {
-  if (!new RegExp(`^\\| [${CONDITIONS}] +\\|`).test(text)) return [];
-  // A cell may hold an escaped pipe (`\|`).
-  const cells = text
-    .split(/(?<!\\)\|/)
-    .slice(1, -1)
-    .map((cell) => cell.trim());
-  return [{ line: index + 1, cells }];
-});
+const rows: Row[] = planFiles.flatMap((file) =>
+  readFileSync(join(root, planDir, file), "utf8")
+    .split("\n")
+    .flatMap((text, index) => {
+      if (!new RegExp(`^\\| [${CONDITIONS}] +\\|`).test(text)) return [];
+      // A cell may hold an escaped pipe (`\|`).
+      const cells = text
+        .split(/(?<!\\)\|/)
+        .slice(1, -1)
+        .map((cell) => cell.trim());
+      return [{ file, line: index + 1, text, cells }];
+    }),
+);
 // The table of the conditions themselves has the same first column.
-const useCases = rows.filter((row) => !plan[row.line - 1]!.includes("| Code |"));
+const useCases = rows.filter((row) => !row.text.includes("| Code |"));
 
 /**
  * The file a citation names. The plan writes paths from apps/, packages/ or tooling/, without
@@ -47,7 +55,7 @@ const citations = useCases.flatMap((row) =>
   [...(row.cells[2] ?? "").matchAll(/`([^`\s]+)`/g)]
     .map((match) => match[1]!)
     .filter((path) => TEST_FILE.test(path))
-    .map((path) => ({ line: row.line, path, file: resolve(path) })),
+    .map((path) => ({ place: `${row.file}:${row.line}`, path, file: resolve(path) })),
 );
 
 const testFiles = execFileSync(
@@ -68,7 +76,7 @@ const testFiles = execFileSync(
   .split("\n")
   .filter((path) => TEST_FILE.test(path) && existsSync(join(root, path)));
 
-describe("docs/test-plan.md", () => {
+describe("docs/test-plan", () => {
   it("has rows of use cases", () => {
     expect(useCases.length).toBeGreaterThan(100);
   });
@@ -76,14 +84,14 @@ describe("docs/test-plan.md", () => {
   it("says, on each row, how the case is checked", () => {
     const silent = useCases
       .filter((row) => row.cells.length !== 3 || row.cells[2] === "")
-      .map((row) => `line ${row.line}: ${row.cells[1]?.slice(0, 80)}`);
+      .map((row) => `${row.file}:${row.line}: ${row.cells[1]?.slice(0, 80)}`);
     expect(silent).toEqual([]);
   });
 
   it("cites only tests that exist", () => {
     const missing = citations
       .filter((citation) => citation.file === undefined)
-      .map((citation) => `line ${citation.line}: ${citation.path}`);
+      .map((citation) => `${citation.place}: ${citation.path}`);
     expect(missing).toEqual([]);
   });
 

@@ -6,6 +6,7 @@ import { ApplicationsService } from "#src/projects/applications.service";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { BranchMergesController } from "#src/projects/branches/branch-merges.controller";
 import { BranchMergesService } from "#src/projects/branches/branch-merges.service";
+import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
@@ -65,6 +66,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     Formatter,
     RepositoryService,
     HostClient,
+    BranchProtectionService,
     BranchCommits,
     BranchesService,
     BranchMergesService,

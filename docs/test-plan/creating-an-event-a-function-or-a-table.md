@@ -1,0 +1,9 @@
+## Creating an event, a function or a table
+
+| Cond. | Expected                                                                                                                   | Status and test                                                                                                                        |
+| ----- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| N     | Each file is written as the generator writes it, with its fields or columns, types, defaults and lists.                    | covered: `element-index/create-elements.test.ts`, `web/new-elements.test.tsx`, `web/table-form.test.tsx`                               |
+| N     | The window says the folder, whether the name is free and what it will write, drafts included.                              | covered: `web/new-elements.test.tsx`, `web/editor-home.test.tsx`, `web/new-workflow.test.tsx`, `element-index/create-elements.test.ts` |
+| B     | The folders of the tool are not offered. A message that appears does not move the window.                                  | covered: `web/new-workflow.test.tsx`, `web/new-elements.test.tsx`                                                                      |
+| I     | A name, field, column, list or default that is not valid is said at its field; Escape in a list does not close the window. | covered: `element-index/create-elements.test.ts`, `web/new-elements.test.tsx`                                                          |
+| E     | A name already taken in the project or the database, or a file the writer cannot read, is said, and nothing is sent.       | covered: `element-index/create-elements.test.ts`, `web/new-elements.test.tsx`                                                          |

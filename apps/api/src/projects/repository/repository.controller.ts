@@ -31,6 +31,8 @@ import {
 } from "@nestjs/swagger";
 import {
   branchDeletionSchema,
+  branchProtectionQuerySchema,
+  branchProtectionSchema,
   commitConventionSchema,
   createdBranchSchema,
   createRepositorySchema,
@@ -66,6 +68,7 @@ import {
 import { z } from "zod";
 
 import { ForReaders } from "#src/accounts/signed-in.guard";
+import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
@@ -136,6 +139,7 @@ export class RepositoryController {
   constructor(
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(BranchesService) private readonly branches: BranchesService,
+    @Inject(BranchProtectionService) private readonly protection: BranchProtectionService,
     @Inject(ToolCodeService) private readonly toolCode: ToolCodeService,
     @Inject(DevService) private readonly dev: DevService,
   ) {}
@@ -278,6 +282,20 @@ export class RepositoryController {
     @Query({ schema: elementIndexQuerySchema }) query: z.output<typeof elementIndexQuerySchema>,
   ) {
     return this.branches.deletion(projectId, query.branch);
+  }
+
+  /** Whether the host of the remote protects a branch (#570), read through its API. */
+  @Get("branches/protection")
+  @OnTheRepository()
+  @SerializeOptions({ schema: branchProtectionSchema })
+  @ApiOkResponse({ standardSchema: branchProtectionSchema.meta({ id: "BranchProtection" }) })
+  readBranchProtection(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Query({ schema: branchProtectionQuerySchema }) query: z.output<
+      typeof branchProtectionQuerySchema
+    >,
+  ) {
+    return this.protection.read(projectId, query.branch);
   }
 
   /** Deletes a branch, on the remote too: never an environment's, nor the default one. */
