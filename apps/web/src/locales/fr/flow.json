@@ -42,7 +42,8 @@
     "unheard": ", que personne n'écoute",
     "starts": ", qui lance",
     "emittedBy": "émis par <names/>",
-    "unblocks": "débloque <names/>"
+    "unblocks": "débloque <names/>",
+    "open": "Ouvrir l'événement {{name}}"
   },
   "start": {
     "fromOutside": "{{event}} de l'extérieur",
