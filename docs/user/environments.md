@@ -61,6 +61,10 @@ The tool does not host them: it reads them. To add one:
 3. In the tool, create the environment, with the address of each application and that key. The
    connections are tested before saving.
 
+Nothing deploys it for you: when its branch moves on, the monitoring page of the environment says that
+the commit it runs is not the head of the branch yet, and you deploy again with your host. Dev is the
+only one that follows its branch by itself.
+
 Mark it as **protected**. Its branch becomes read-only in the editor, and each action on its runs
 asks you to type its name.
 

@@ -11,7 +11,7 @@ import { packagedExecutable } from "./executable";
 
 // The application really launched, with a tool that is a few lines of Node: the window loads
 // it, asks for another address when it does not answer, and keeps what is not the tool out
-// (docs/test-plan.md, "The desktop application"). Against the packaged application when
+// (docs/test-plan/the-desktop-application.md). Against the packaged application when
 // `DESKTOP_PACKAGED=1` (the CI, on each system), else against `electron .` after `pnpm build`.
 
 let tool: Server;

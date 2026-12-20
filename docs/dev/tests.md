@@ -56,7 +56,10 @@ To try an installer by hand (Windows), download `installers-windows-latest` from
 - `ci`: the format, then lint, typecheck, test and build of every workspace but the tests of the
   console;
 - `web-tests`: the tests of the console, in three parts (`--shard`);
-- `e2e`: the end-to-end tests, in six parts; `bootstrap` and `images`: a fresh clone and the image.
+- `e2e`: the end-to-end tests, in six parts; `bootstrap` and `images`: a fresh clone and the image;
+- `gate`: waits for all of the above and fails if one failed or was cancelled (a skipped one is
+  fine). It is the check the merge queue of `dev` requires: requiring `ci` alone let a pull request
+  through while the other jobs were still running or red.
 
 Each job keeps the cache of turbo (`.turbo/cache`) between the runs of a pull request, and starts a
 new pull request from that of `dev`: a task whose inputs did not change replays its logs instead of
@@ -70,7 +73,7 @@ on `main`, everything runs.
 
 ## The test plan
 
-[The plan](../test-plan.md) lists each use case under eight conditions: nominal, bounds, invalid
+[The plan](../test-plan/README.md) lists each use case under eight conditions: nominal, bounds, invalid
 input, dependency down, interruption, concurrency, environment, security. Each row names the test
 that covers it, and a test checks that every test file is cited. One row holds one idea, in a
 sentence or two: the details stay in the tests.

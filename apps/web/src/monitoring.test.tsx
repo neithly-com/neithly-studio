@@ -4,6 +4,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { page as browser } from "vitest/browser";
 
 import {
+  getGetRepositoryMockHandler,
   getListHiddenStatsMockHandler,
   getListProjectsMockHandler,
   getReadApplicationLogsMockHandler,
@@ -21,7 +22,15 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { unverified } from "#src/lib/environment";
 import { PREFERENCES_KEY } from "#src/lib/preferences";
-import { health, LOCAL, MAIN_API, PRODUCTION, project } from "#src/test-fixtures";
+import {
+  health,
+  LOCAL,
+  localRepository,
+  MAIN_API,
+  noRepository,
+  PRODUCTION,
+  project,
+} from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const DEV = "0198f0b2-0000-7000-8000-0000000000e1";
@@ -186,6 +195,7 @@ const day: AdminRunStats = {
 const asked: URL[] = [];
 const worker = mockApi(
   getListProjectsMockHandler({ projects: [boutique] }),
+  getGetRepositoryMockHandler(noRepository),
   getReadEnvironmentHealthMockHandler(({ params }) => healths[params.environmentId as string]!),
   getReadEnvironmentRunStatsMockHandler(({ request }) => {
     asked.push(new URL(request.url));
@@ -293,6 +303,54 @@ describe("the monitoring of an environment", () => {
     await expect
       .element(table.getByRole("link", { name: "Ajouter l'adresse de Site" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/settings#site");
+  });
+
+  it("says that the branch of Production has moved on since its commit, which is updated by hand", async () => {
+    const MERGED = "9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a39281706";
+    const withBranch = {
+      ...boutique,
+      environments: boutique.environments.map((item) =>
+        item.slug === "production" ? { ...item, branch: "main" } : item,
+      ),
+    };
+    worker.use(
+      getListProjectsMockHandler({ projects: [withBranch] }),
+      getGetRepositoryMockHandler({
+        ...localRepository,
+        workspace: { defaultBranch: "main", branches: [{ name: "main", head: MERGED }] },
+      }),
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: [
+          {
+            ...health.applications[0]!,
+            revision: 8,
+            commit: "4e1f0c2a9b8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f",
+          },
+        ],
+      }),
+    );
+    const screen = await renderApp(pageOf("production"));
+    const applications = panelOf(screen, "Applications");
+
+    await expect
+      .element(applications.getByText(/main a avancé : 9d8c7b6 n'est pas encore déployé ici/))
+      .toBeVisible();
+  });
+
+  it("says nothing of the branch when the environment runs its head, or when the browser reads it", async () => {
+    worker.use(
+      getGetRepositoryMockHandler({
+        ...localRepository,
+        workspace: { defaultBranch: "dev", branches: [{ name: "dev", head: "9d8c7b6a" }] },
+      }),
+    );
+    // Local runs another commit than the remote's head: its checkout may be ahead.
+    const screen = await renderApp(pageOf("local"));
+    const table = panelOf(screen, "Applications").getByRole("table");
+
+    await expect.element(table.getByRole("link", { name: "API principale" })).toBeVisible();
+    expect(panelOf(screen, "Applications").element().textContent).not.toContain("a avancé");
   });
 
   it("counts what the runs wait for now, each count leading to them", async () => {
