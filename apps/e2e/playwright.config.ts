@@ -22,6 +22,10 @@ export default defineConfig({
   // comes late there fails one now and then. Run again, it is reported as flaky, not passed over.
   retries: process.env.CI ? 2 : 0,
   fullyParallel: true,
+  // The machines of the CI have 4 cores, of which Playwright takes half by default: with 4
+  // workers a part runs about 1.4 times faster, the motion budgets still met. Elsewhere, the
+  // default, which leaves room for the rest of the machine.
+  workers: process.env.CI ? 4 : undefined,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: WEB_ORIGIN,

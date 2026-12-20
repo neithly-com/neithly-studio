@@ -146,8 +146,8 @@ jobs:
 
       - *prune
 
-  # Every page of the console in Chromium, WebKit and Firefox (apps/e2e/README.md): about 32 minutes
-  # of tests on one of these machines, so each of several runs its part, in 4 to 7 minutes.
+  # Every page of the console in Chromium, WebKit and Firefox (apps/e2e/README.md): about an hour of
+  # tests for one worker, so six machines run a part each, with 4 workers (playwright.config.ts).
   e2e:
     needs: changes
     # Not on dev: what reaches dev passed it in its pull request.

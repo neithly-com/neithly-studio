@@ -15,7 +15,7 @@ Windows has ports, and a run started just after another could no longer connect.
 
 `pnpm turbo run e2e` builds the API and the SPA, then runs the tests. It needs the infrastructure (`pnpm infra:up`), the browsers of
 Playwright (`pnpm --filter @repo/e2e exec playwright install chromium webkit firefox`) and `apps/api/.env` (`pnpm bootstrap`).
-The GitHub CI divides them among six machines (`--shard`, `.github/workflows/ci.yml`).
+The GitHub CI divides them among six machines (`--shard`, `.github/workflows/ci.yml`), each running 4 workers.
 
 Run them **after** the tests of the API, never at the same time: both write to the same `_test` database, which the API tests empty
 before each test.
