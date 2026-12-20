@@ -266,6 +266,15 @@ export function EditorWorkspace({
   const [guestApp, setGuestApp] = useState(guestFile);
   if (guestFile !== undefined && guestFile !== guestApp) setGuestApp(guestFile);
   const guestServer = useLanguageServer(project.id, branch, guestApp !== undefined, guestApp);
+  // The project's linter, from the first file of code opened: its errors are drawn with the type
+  // errors. A branch that has not installed it (no checks yet) simply shows none.
+  const lintServer = useLanguageServer(
+    project.id,
+    branch,
+    path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined,
+    undefined,
+    "lint",
+  );
 
   // The folders of a file opened, open in the tree: once per file, so that one can close them.
   const [openedFor, setOpenedFor] = useState(path);
@@ -661,7 +670,11 @@ export function EditorWorkspace({
               summary={drafts.data.drafts.find((draft) => draft.path === path)}
               discarded={discards}
               readOnlyBranch={protectedBy ? t("workspace.protectedBranch") : undefined}
-              languageServer={guestFile === undefined ? languageServer : guestServer}
+              languageServer={
+                guestFile === undefined
+                  ? { ...languageServer, lint: lintServer.client }
+                  : guestServer
+              }
               at={at}
               onArrived={onArrived}
               onOpen={onOpen}
