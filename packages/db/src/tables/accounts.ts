@@ -69,3 +69,23 @@ export const passkeysTable = snakeCase.table(
   },
   (table) => [index().on(table.accountId)],
 );
+
+/**
+ * The GitHub account an account signs in with (ADR 0039): linked by its owner from the
+ * preferences, or by accepting an invitation with GitHub, never by a guess from an email address.
+ */
+export const githubIdentitiesTable = snakeCase.table("github_identities", {
+  id: uuid()
+    .primaryKey()
+    .default(sql`uuidv7()`),
+  /** One GitHub account for one account, and the other way round. */
+  accountId: uuid()
+    .notNull()
+    .unique()
+    .references(() => accountsTable.id, { onDelete: "cascade" }),
+  /** GitHub's own number: a login can be renamed, and reused by someone else. */
+  githubId: bigint({ mode: "number" }).notNull().unique(),
+  /** The login at the last sign-in, to show which GitHub account is linked. */
+  login: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

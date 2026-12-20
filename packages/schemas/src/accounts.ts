@@ -137,3 +137,17 @@ export const passkeySignInSchema = z.object({
   challengeId: z.string().min(1).max(100),
   response: webauthnResponseSchema,
 });
+
+// GitHub (ADR 0039): whether the tool offers it, and the account linked to the one signed in.
+export const githubStatusSchema = z.object({ enabled: z.boolean() });
+export const githubAccountSchema = z.object({ login: z.string().nullable() });
+export const GITHUB_INTENTS = ["signin", "link", "invite"] as const;
+export const githubStartQuery = z.object({
+  intent: z.enum(GITHUB_INTENTS),
+  token: z.string().min(20).max(200).optional(),
+});
+export const githubCallbackQuery = z.object({
+  code: z.string().min(1).max(500).optional(),
+  state: z.string().min(1).max(200).optional(),
+  error: z.string().max(200).optional(),
+});

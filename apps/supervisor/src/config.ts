@@ -259,6 +259,8 @@ export function services({ secrets, env, users }: Context): Service[] {
           "TOOL_CHANNEL",
           "UPDATE_CHECK",
           "UPDATE_CHANNEL",
+          "GITHUB_CLIENT_ID",
+          "GITHUB_CLIENT_SECRET",
         ),
       },
       user: users.nocode,

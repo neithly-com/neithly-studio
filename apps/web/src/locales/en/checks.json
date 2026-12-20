@@ -178,5 +178,28 @@
     "unique": "the unique constraint {{name}}",
     "primary_key": "the primary key {{name}}",
     "foreign key": "the foreign key {{name}}"
+  },
+  "tests": {
+    "loading": "Reading the tests…",
+    "unreadable": "Tests unreadable",
+    "unrun": {
+      "word": "Not run",
+      "message": "Tests not run: none on this branch."
+    },
+    "running": {
+      "word": "Tests running",
+      "message": "Tests running: {{step}}"
+    },
+    "passed": "Tests passed",
+    "failed": {
+      "word": "Tests failed",
+      "at": "Tests failed: {{step}}"
+    },
+    "ofBranch": "Tests of the branch {{branch}}",
+    "loadFailed": "The tests could not be read.",
+    "none": "No tests run on this branch.",
+    "takes": "The tests run on what is committed, not on the drafts.",
+    "run": "Run the tests",
+    "ofCode": "Tests of <code>{{branch}}</code>"
   }
 }

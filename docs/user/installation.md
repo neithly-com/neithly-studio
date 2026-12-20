@@ -71,6 +71,8 @@ None is required. At its first start, the tool makes its secrets and its databas
 | `LOG_LEVEL`             | The level of the logs: `info` by default                                                                                                                                |
 | `UPDATE_CHECK`          | `off`: the tool never asks GitHub whether a newer version is out. Without internet, it shows nothing anyway                                                             |
 | `UPDATE_CHANNEL`        | The branch whose newer versions the tool tells, over that of its image: `staging`, `dev`…                                                                               |
+| `GITHUB_CLIENT_ID`      | With `GITHUB_CLIENT_SECRET`: the OAuth App that lets people sign in with GitHub (see "Sign in with GitHub" below). Without them the button is not shown                 |
+| `GITHUB_CLIENT_SECRET`  | The secret of that OAuth App. Keep it out of the repository                                                                                                             |
 
 Behind a platform that already holds ports 80 and 443 (Coolify, Dokploy…), leave `SITE_ADDRESS` out,
 send the platform to port 80 of the container, and put the domain in `ALLOWED_HOSTS`. The platform
@@ -116,6 +118,20 @@ password manager. On the sign-in screen, **Sign in with a passkey** then signs y
 to type. A passkey works only at the address of the tool where it was made, over HTTPS (or on
 localhost): if the tool moves to another name, make your passkeys again, and sign in with your
 password meanwhile.
+
+## 7. Sign in with GitHub
+
+Optional. In GitHub, **Settings → Developer settings → OAuth Apps → New OAuth App**: give any name,
+your site as the homepage, and, as the authorization callback URL, the address of the tool followed
+by `/api/session/github/callback` (for example `https://tool.example.com/api/session/github/callback`).
+Copy the client id, make a client secret, and give both to the tool as `GITHUB_CLIENT_ID` and
+`GITHUB_CLIENT_SECRET`, then restart it.
+
+The sign-in screen then offers **Sign in with GitHub**. A GitHub account is linked to an account by
+its owner, never by guess: signed in, open **Preferences**, **GitHub**, and choose **Link GitHub**;
+or choose **Join with GitHub** on an invitation, which makes the account from your GitHub name and
+verified email address, with no password. A GitHub account nobody linked signs in nothing. An account
+made with GitHub keeps no password: make a passkey before unlinking GitHub from it.
 
 ## What runs in the container
 

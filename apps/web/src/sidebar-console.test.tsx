@@ -207,4 +207,36 @@ describe("the console in the sidebar", () => {
       .poll(() => screen.router.state.location.pathname)
       .toBe("/projects/boutique/environments/production/runs");
   });
+
+  it("offers « Nouvelle application » under the applications once the project has a repository (#480)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () =>
+        HttpResponse.json({
+          branch: "dev",
+          devBranch: "dev",
+          problem: null,
+          changed: false,
+          applications: [],
+          kinds: {},
+          unrecognised: [],
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/environments/local/runs");
+
+    await sidebarOf(screen).getByRole("button", { name: "Nouvelle application" }).click();
+
+    await expect
+      .element(screen.getByRole("dialog", { name: "Nouvelle application" }))
+      .toBeVisible();
+  });
+
+  it("offers no « Nouvelle application » while the project has no repository: its applications come with it (#480)", async () => {
+    const screen = await renderApp("/projects/boutique/environments/local/runs");
+
+    await expect.element(sidebarOf(screen).getByText("Console", { exact: true })).toBeVisible();
+    await expect
+      .element(sidebarOf(screen).getByRole("button", { name: "Nouvelle application" }))
+      .not.toBeInTheDocument();
+  });
 });

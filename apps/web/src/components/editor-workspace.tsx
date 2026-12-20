@@ -49,6 +49,7 @@ import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SearchPanel, type SearchRequest } from "#src/components/search-panel";
 import { TestMode } from "#src/components/test-mode/test-mode";
+import { TestsStatus } from "#src/components/tests-status";
 import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -476,6 +477,7 @@ export function EditorWorkspace({
             className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3"
           >
             <ChecksStatus projectId={project.id} branch={branch} />
+            <TestsStatus projectId={project.id} branch={branch} />
             <LockfileStatus projectId={project.id} branch={branch} />
             <MigrationsStatus
               projectId={project.id}
