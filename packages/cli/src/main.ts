@@ -5,6 +5,12 @@ import type { Transport } from "@repo/environment-reader";
 import { checkEnvironment } from "#src/check";
 import { readCode } from "#src/code";
 import { CONFIG_FILE, ConfigError, keyVariable, readConfig } from "#src/config";
+import {
+  buildExtension,
+  checkExtensionFolder,
+  ExtensionError,
+  initExtension,
+} from "#src/extension";
 import { report, reportProject } from "#src/report";
 import { checkProject } from "#src/static";
 import { fetchTransport } from "#src/transport";
@@ -26,6 +32,16 @@ application expects and has no value for, and the unfinished runs of versions th
 
 Exit code: 0 nothing breaks, 1 a deployment would break something, 2 something could not be checked
 or the command was misused.
+
+       nocode extension init <folder> --id <owner/name>
+       nocode extension build [<folder>]
+       nocode extension check [<folder>]
+
+For the author of an extension (ADR 0051). init starts a module in an empty folder. build writes
+plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
+the extension without building a project: its manifest, its description, icon, README and license,
+its plans against those build writes, its permissions against what its plans do.
+Exit code: 0 it passes, 1 it does not, 2 the command was misused or the folder could not be read.
 `;
 
 export interface Io {
@@ -51,6 +67,7 @@ export async function run(
       allowPositionals: true,
       options: {
         env: { type: "string" },
+        id: { type: "string" },
         root: { type: "string" },
         json: { type: "boolean" },
         help: { type: "boolean", short: "h" },
@@ -65,6 +82,7 @@ export async function run(
     io.out(USAGE);
     return 0;
   }
+  if (positionals[0] === "extension") return runExtension(positionals.slice(1), values.id, io);
   if (positionals[0] !== "check" || positionals.length > 1) {
     io.err(USAGE);
     return 2;
@@ -110,6 +128,41 @@ export async function run(
   } catch (error) {
     if (error instanceof ConfigError) {
       io.err(`${error.message}\n`);
+      return 2;
+    }
+    throw error;
+  }
+}
+
+/** `nocode extension <command> [<folder>]`. */
+async function runExtension(args: readonly string[], id: string | undefined, io: Io) {
+  const [command, folder = process.cwd(), ...more] = args;
+  if (more.length > 0 || !["init", "build", "check"].includes(command ?? "")) {
+    io.err(USAGE);
+    return 2;
+  }
+  try {
+    if (command === "check") {
+      const problems = await checkExtensionFolder(folder);
+      if (problems.length === 0) {
+        io.out("The extension passes the first level of the check.\n");
+        return 0;
+      }
+      io.out(problems.map((problem) => `✗ ${problem}\n`).join(""));
+      return 1;
+    }
+    if (command === "init" && id === undefined) {
+      io.err(`nocode extension init needs --id <owner/name>\n\n${USAGE}`);
+      return 2;
+    }
+    const built =
+      command === "init" ? await initExtension(folder, id!) : await buildExtension(folder);
+    io.out(built.plans.map((plan) => `Wrote ${plan}\n`).join(""));
+    io.out(built.problems.map((problem) => `✗ ${problem}\n`).join(""));
+    return built.problems.length === 0 ? 0 : 1;
+  } catch (error) {
+    if (error instanceof ExtensionError || (error as NodeJS.ErrnoException).code === "ENOENT") {
+      io.err(`${(error as Error).message}\n`);
       return 2;
     }
     throw error;
