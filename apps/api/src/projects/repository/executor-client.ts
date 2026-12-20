@@ -391,7 +391,7 @@ export class ExecutorClient {
 
   /** The last commit of the tool's code a branch has, and the applications it had there (K2). */
   toolCode(projectId: string, { branch, email, subjects }: ToolCodeMarks) {
-    return this.call<{ head: string; commit: string | null; apps: string[] }>(
+    return this.call<{ head: string; commit: string | null; since: string | null; apps: string[] }>(
       "POST",
       projectId,
       "tool-code/search",

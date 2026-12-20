@@ -269,6 +269,49 @@ describe("the extensions of the instance", () => {
     expect(existsSync(join(installed, "flask"))).toBe(false);
   });
 
+  it("lists a module with the kinds it is added to and the settings that pick its plan", async () => {
+    const installed = temporary();
+    const { gitHub } = github({
+      "auth/extension.json": JSON.stringify({
+        manifest: 2,
+        kind: "module",
+        id: "alice/basic-auth",
+        name: "Basic Auth",
+        version: "1.0.0",
+        targets: ["nestjs"],
+        settings: {
+          registration: {
+            type: "boolean",
+            default: true,
+            label: { en: "Sign up", fr: "Inscription" },
+          },
+          session: { type: "choice", options: ["token", "cookie"] },
+          secret: { type: "secret", env: "BASIC_AUTH_SECRET" },
+        },
+      }),
+    });
+    const { extensions } = service(gitHub, installed);
+
+    expect(
+      await extensions.install({ repository: "alice/extensions", folder: "auth", ref: "v1.0.0" }),
+    ).toMatchObject({
+      id: "basic-auth",
+      type: "module",
+      family: null,
+      language: null,
+      targets: ["nestjs"],
+      planSettings: [
+        {
+          name: "registration",
+          options: [],
+          default: true,
+          label: { en: "Sign up", fr: "Inscription" },
+        },
+        { name: "session", options: ["token", "cookie"], default: "token", label: null },
+      ],
+    });
+  });
+
   it("removes an extension no application needs, refuses one in use, and says one not installed", async () => {
     const installed = temporary();
     const { gitHub } = github({ "extension.json": JSON.stringify(django()) });

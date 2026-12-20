@@ -74,8 +74,8 @@ const operationSchema = z.discriminatedUnion("op", [
     /** A named, versioned hook point of the generator base: `api.imports@1`. */
     at: z.string().regex(/^[a-z]+(\.[a-z-]+)+@[1-9]\d*$/),
     import: z.string().regex(/^[A-Za-z_$][A-Za-z0-9_$]*$/),
-    /** A module of the package: `@ext/<slug>` or one of its exports. */
-    from: z.string().regex(/^@ext\/[a-z][a-z0-9-]*(\/[A-Za-z0-9_./-]+)?$/),
+    /** A module of the package: `@repo/<slug>` or one of its files. */
+    from: z.string().regex(/^@repo\/[a-z][a-z0-9-]*(\/[A-Za-z0-9_./-]+)?$/),
   }),
 ]);
 export type PlanOperation = z.infer<typeof operationSchema>;
@@ -156,9 +156,9 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
         );
         break;
       case "hook":
-        if (operation.from !== `@ext/${slug}` && !operation.from.startsWith(`@ext/${slug}/`)) {
+        if (operation.from !== `@repo/${slug}` && !operation.from.startsWith(`@repo/${slug}/`)) {
           problems.push(
-            `${at}.from: a hook imports from the package of the extension, @ext/${slug}`,
+            `${at}.from: a hook imports from the package of the extension, @repo/${slug}`,
           );
         }
         break;

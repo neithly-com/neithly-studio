@@ -218,6 +218,13 @@ const common = {
 const manifest2 = z
   .discriminatedUnion("kind", [
     z.object({ ...common, kind: z.literal("app-kind"), appKind: appKindBlock }),
+    z.object({
+      ...common,
+      kind: z.literal("module"),
+      // A module is added to applications: it says to which kinds.
+      targets: z.array(z.string().regex(ID)).min(1),
+      module: z.object({}).optional(),
+    }),
   ])
   .superRefine((extension, context) => {
     const prefix = `${slugOf(extension.id).toUpperCase().replaceAll("-", "_")}_`;
@@ -284,6 +291,8 @@ export type Extension = z.infer<typeof extensionSchema>;
  * is of it only when its `package.json` names it (`"nocode": { "kind": "<id>" }`).
  */
 export function kindOfExtension(extension: Extension): AppKind {
+  if (extension.kind !== "app-kind")
+    throw new Error(`${extension.id} is a ${extension.kind}, not a kind of application`);
   const { family, language, capabilities, run, toolchain, languageServer } = extension.appKind;
   return {
     id: extension.slug,
