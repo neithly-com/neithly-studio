@@ -311,7 +311,6 @@
     "fetchFrom": "Récupérer le dépôt {{host}}",
     "fetch": "Récupérer le dépôt",
     "branchHint": "L'outil fait aussi la branche <code>{{dev}}</code> depuis celle-ci : l'éditeur y travaille, Local et Dev la suivent. Staging suit <code>{{staging}}</code> et Production <code>{{production}}</code> : ils reçoivent le travail de <code>{{dev}}</code> par des demandes de fusion, dans l'outil ou sur le dépôt distant.",
-    "inFolder": "<hidden>Dans le dossier </hidden>{{folder}}",
     "remote": "Dépôt distant <optional>(facultatif)</optional>",
     "tryAgain": "Réessayez, ou <settings>créez le dépôt plus tard dans les réglages du projet</settings>.",
     "tokenRefused": "Refusé par le dépôt distant",
@@ -332,11 +331,9 @@
     "name": "Nom du projet",
     "namePlaceholder": "Boutique",
     "mainBranch": "Branche principale",
-    "firstApplication": "Première application",
     "noRemoteHint": "Sans dépôt distant, le code ne vit que sur le serveur d'exécution. Vous pourrez en relier un dans Réglages du projet › Dépôt.",
     "linkAction": "Relier ce dépôt",
     "createRepository": "Créer le dépôt",
-    "create": "Créer le projet",
-    "defaultApplication": "API principale"
+    "create": "Créer le projet"
   }
 }

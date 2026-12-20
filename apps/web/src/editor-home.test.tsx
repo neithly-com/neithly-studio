@@ -240,6 +240,19 @@ describe("the home of the editor", () => {
       .toBeVisible();
   });
 
+  it("offers the first application of a project that holds its core alone, and only then", async () => {
+    const screen = await renderApp(editor);
+    await expect
+      .element(screen.getByRole("region", { name: "Pas encore d'application" }))
+      .not.toBeInTheDocument();
+
+    project = { ...project, applications: [] };
+    const alone = await renderApp(editor);
+    const card = alone.getByRole("region", { name: "Pas encore d'application" });
+    await expect.element(card).toBeVisible();
+    await expect.element(card.getByRole("link", { name: "Nouvelle application" })).toBeVisible();
+  });
+
   it("lists the files opened in the project, the latest first", async () => {
     const screen = await renderApp(`${editor}?path=${ORDER}`);
     await expect
