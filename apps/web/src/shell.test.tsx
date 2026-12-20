@@ -403,6 +403,7 @@ describe("the sidebar on a touch screen", () => {
     deployments: applications.map(({ id }) => ({
       applicationId: id,
       url: "https://api.boutique.example",
+      connected: true,
       keySetAt: null,
     })),
   };
@@ -471,6 +472,55 @@ describe("the sidebar on a touch screen", () => {
       }
     });
   }
+});
+
+describe("an application not connected (ADR 0033)", () => {
+  const NOTIFICATIONS = "0198f0b2-0000-7000-8000-0000000002a1";
+  const withNotifications = {
+    ...project,
+    applications: [
+      ...project.applications,
+      {
+        id: NOTIFICATIONS,
+        slug: "notifications",
+        name: "Notifications",
+        type: "api" as const,
+        group: null,
+        missingSince: null,
+        upcoming: false,
+      },
+    ],
+    environments: project.environments.map((environment) => ({
+      ...environment,
+      deployments: [
+        ...environment.deployments,
+        {
+          applicationId: NOTIFICATIONS,
+          url: "http://10.0.0.7:3000",
+          connected: false,
+          keySetAt: null,
+        },
+      ],
+    })),
+  };
+
+  it("shows in the sidebar with its facts, and opens no page of the console", async () => {
+    worker.use(getListProjectsMockHandler({ projects: [withNotifications] }));
+    const screen = await renderApp(overview);
+    const sidebar = screen.getByRole("navigation", { name: "Navigation" });
+    const row = sidebar.getByRole("button", { name: /Notifications/ });
+    await expect.element(row).toBeVisible();
+    expect(sidebar.getByRole("link", { name: /Notifications/ }).elements()).toEqual([]);
+    await expect.element(sidebar.getByRole("link", { name: /API principale/ })).toBeVisible();
+
+    await row.click();
+
+    const facts = screen.getByRole("dialog", { name: "Notifications" });
+    await expect.element(facts.getByText("http://10.0.0.7:3000")).toBeVisible();
+    await expect.element(facts.getByText(/Non connectée : elle tourne/)).toBeVisible();
+    await expect.element(facts.getByText("Local", { exact: true })).toBeVisible();
+    await expect.element(facts.getByText("aucune", { exact: true })).toBeVisible();
+  });
 });
 
 describe("an environment that refuses its key", () => {

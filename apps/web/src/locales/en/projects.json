@@ -50,7 +50,8 @@
     "root": "the root",
     "failures_one": "{{count, number}} failure in {{hours}} h",
     "failures_other": "{{count, number}} failures in {{hours}} h",
-    "lastFailure": ", last <date/>"
+    "lastFailure": ", last <date/>",
+    "notConnected": "Not connected"
   },
   "status": {
     "noRepository": "No repository",

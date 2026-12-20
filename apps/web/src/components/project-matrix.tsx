@@ -438,6 +438,17 @@ function Cell({
       </div>
     );
   }
+  if (!deployment.connected) {
+    // Deployed where the tool does not reach it (ADR 0033): its address, and no state to read.
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="text-muted-foreground">{t("matrix.notConnected")}</span>
+        <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
+          {deployment.url}
+        </code>
+      </div>
+    );
+  }
   const state = health.failed
     ? undefined
     : health.data?.applications.find((item) => item.applicationId === application.id);

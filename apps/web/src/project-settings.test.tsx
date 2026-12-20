@@ -51,7 +51,7 @@ const boutique: Project = {
           ...environment,
           deployments: [
             ...environment.deployments,
-            { applicationId: SITE, url: "http://localhost:5173", keySetAt: null },
+            { applicationId: SITE, url: "http://localhost:5173", connected: true, keySetAt: null },
           ],
         }
       : environment,

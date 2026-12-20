@@ -96,7 +96,8 @@ interface ListedEnvironment {
   id: string;
   readByBrowser?: boolean;
   protected?: boolean;
-  deployments: { applicationId: string; url: string }[];
+  /** `connected` false: deployed where the tool does not reach (ADR 0033), never called. */
+  deployments: { applicationId: string; url: string; connected?: boolean }[];
 }
 
 interface ListedProject {
@@ -345,6 +346,9 @@ function rememberProjects(data: unknown) {
         environmentId: environment.id,
         protected: environment.protected === true,
         deployed: environment.deployments.flatMap((deployment) => {
+          if (deployment.connected === false) {
+            return [];
+          }
           const application = project.applications.find(
             (item) => item.id === deployment.applicationId,
           );
