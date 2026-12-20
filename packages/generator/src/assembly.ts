@@ -1,3 +1,4 @@
+import { ALL_PIECES, type Piece } from "./pieces";
 import { json } from "./source";
 
 // The files that put the modules together, written whole from the definition: no markers or
@@ -77,16 +78,15 @@ export function moduleSource(className: string, parts: ModuleParts) {
  * The module of the app: the infrastructure and the admin API, then the modules of the project and
  * its root.
  */
-export function appModuleSource(parts: ModuleParts) {
+export function appModuleSource(parts: ModuleParts, pieces: ReadonlySet<Piece> = ALL_PIECES) {
   const { entries, used } = moduleEntries(parts);
   const own = new Map(entries);
   const imports = [
     "EnvModule",
     // The lines go to the standard output, and to the end of the log the admin API reads.
     "LoggerModule.forRootAsync({ inject: [ENV], useFactory: (env: ApiEnv) => ({ pinoHttp: [createLoggerOptions(env.LOG_LEVEL), logDestination()] }) })",
-    "DatabaseModule",
-    "ValkeyModule",
-    "WorkflowsModule",
+    ...(pieces.has("database") ? ["DatabaseModule"] : []),
+    ...(pieces.has("engine") ? ["ValkeyModule", "WorkflowsModule"] : []),
     "HealthModule",
     "AdminModule",
     "TelemetryModule",
@@ -104,12 +104,16 @@ export function appModuleSource(parts: ModuleParts) {
     "",
     `import { AdminModule } from "#src/admin/admin.module";`,
     `import { logDestination } from "#src/admin/log-tail";`,
-    `import { DatabaseModule } from "#src/database";`,
+    ...(pieces.has("database") ? [`import { DatabaseModule } from "#src/database";`] : []),
     `import { type ApiEnv, ENV, EnvModule } from "#src/env";`,
     `import { HealthModule } from "#src/health/health.module";`,
     `import { TelemetryModule } from "#src/telemetry.module";`,
-    `import { ValkeyModule } from "#src/valkey";`,
-    ...importLines([WORKFLOWS_MODULE, ...used.filter((item) => item !== WORKFLOWS_MODULE)]),
+    ...(pieces.has("engine") ? [`import { ValkeyModule } from "#src/valkey";`] : []),
+    ...importLines(
+      pieces.has("engine")
+        ? [WORKFLOWS_MODULE, ...used.filter((item) => item !== WORKFLOWS_MODULE)]
+        : used,
+    ),
     "",
     "@Module({",
     `imports: [${imports.join(", ")}],`,

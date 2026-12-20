@@ -2,7 +2,16 @@
 
 <!-- piece:api -->
 
+<!-- piece:database -->
+
 A TypeScript monorepo: NestJS APIs on PostgreSQL, with their durable workflows.
+
+<!-- end piece:database -->
+<!-- piece:!database -->
+
+A TypeScript monorepo: NestJS APIs.
+
+<!-- end piece:!database -->
 
 <!-- end piece:api -->
 
@@ -22,6 +31,23 @@ A TypeScript monorepo.
 ## Start
 
 <!-- piece:api -->
+<!-- piece:!database -->
+
+You need Node 26 and pnpm 12.
+
+```bash
+pnpm install
+pnpm bootstrap
+pnpm dev
+```
+
+`pnpm bootstrap` writes the `.env` files, with the key of the admin API. Run again, it keeps what
+exists. Each API listens on the `PORT` of its `.env` and serves its OpenAPI documentation on
+`/docs`. The database and the workflows come with the first part of the project that needs them:
+the no-code tool adds their files with it.
+
+<!-- end piece:!database -->
+<!-- piece:database -->
 
 You need Node 26, pnpm 12 and Docker.
 
@@ -43,6 +69,7 @@ Each API listens on the `PORT` of its `.env` and serves its OpenAPI documentatio
 following days, `pnpm infra:up` starts Postgres and Valkey again before `pnpm dev`. They take ports
 5432 and 6379: run one project at a time, after `pnpm infra:down` in the other.
 
+<!-- end piece:database -->
 <!-- end piece:api -->
 
 <!-- piece:!api -->

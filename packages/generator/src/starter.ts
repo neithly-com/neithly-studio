@@ -51,7 +51,7 @@ export function projectFiles(
         blocks: [],
       },
       undefined,
-      options,
+      { ...options, pieces: all },
     );
     return formatFiles(files);
   }

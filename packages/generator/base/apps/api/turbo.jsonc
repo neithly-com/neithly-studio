@@ -7,8 +7,14 @@
       "dependsOn": ["openapi"],
     },
     "test": {
+      // piece:database
       "dependsOn": ["transit", "@repo/db#db:migrate:test"],
       "env": ["VALKEY_URL", "VALKEY_PREFIX", "DATABASE_URL", "LOG_LEVEL", "ADMIN_API_KEY"],
+      // end piece:database
+      // piece:!database
+      "dependsOn": ["transit"],
+      "env": ["LOG_LEVEL", "ADMIN_API_KEY"],
+      // end piece:!database
       "inputs": ["$TURBO_DEFAULT$", ".env"],
     },
   },
