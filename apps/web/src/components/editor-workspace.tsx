@@ -36,6 +36,7 @@ import { deleteAsDrafts, type DeletionPlan, deletionPlan } from "#src/components
 import { NewPageDialog } from "#src/components/documentation/new-page-dialog";
 import { filesWithDrafts } from "#src/components/documentation/pages";
 import { EditorHome } from "#src/components/editor-home";
+import { ElementsExplorer } from "#src/components/elements-explorer";
 import { type DraftMark, FileExplorer, type MoveOutcome } from "#src/components/file-explorer";
 import { FilePane } from "#src/components/file-pane";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
@@ -651,6 +652,12 @@ export function EditorWorkspace({
             />
           </Tabs.Panel>
         </Tabs.Root>
+        <ElementsExplorer
+          projectId={project.id}
+          branch={branch}
+          selected={path}
+          onOpen={(file) => onOpen(file)}
+        />
       </nav>
       <section
         aria-label={test ? t("test.title") : t("common:nav.editor")}
