@@ -13,12 +13,16 @@ import {
   projectSchema,
   type Route,
   routeSchema,
+  type SharedType,
   type Table,
   tableSchema,
+  typeSchema,
   type Workflow,
   workflowSchema,
 } from "./documents";
+import type { Fields } from "./fields";
 import { checkRoute } from "./routes";
+import { withSharedTypes } from "./shared-types";
 
 /** The documents of a project, as read from the files or from the database of the platform. */
 export interface Documents {
@@ -29,6 +33,8 @@ export interface Documents {
   workflows: unknown[];
   /** Left out, none: projects written before the routes had them. */
   routes?: unknown[];
+  /** Left out, none: projects written before the shared types had them. */
+  types?: unknown[];
   blocks: unknown[];
 }
 
@@ -53,6 +59,7 @@ export interface Definition {
   events: Event[];
   workflows: Workflow[];
   routes: Route[];
+  types: SharedType[];
   blocks: Block[];
 }
 
@@ -101,6 +108,7 @@ export function parseDefinition(documents: Documents): {
   const events: Event[] = parseAll(eventSchema, documents.events, "events");
   const workflows: Workflow[] = parseAll(workflowSchema, documents.workflows, "workflows");
   const routes: Route[] = parseAll(routeSchema, documents.routes ?? [], "routes");
+  const types: SharedType[] = parseAll(typeSchema, documents.types ?? [], "types");
   const blocks: Block[] = parseAll(blockSchema, documents.blocks, "blocks");
   if (project === undefined || issues.length > 0) {
     return { issues };
@@ -128,6 +136,26 @@ export function parseDefinition(documents: Documents): {
     events: index(events, "events"),
     blocks: index(blocks, "blocks"),
   };
+  const typesById = index(types, "types");
+  // What a document uses of the shared types joins its own fields, before anything reads them.
+  const resolve = <Doc extends { id: string; uses?: string[] | undefined }>(
+    list: Doc[],
+    folder: string,
+    key: "input" | "payload",
+  ) => {
+    for (const document of list) {
+      const say = (path: string, code: string, message: string) =>
+        issues.push({ document: `${folder}/${document.id}`, path, code, message });
+      const own = (document as unknown as Record<string, Fields | undefined>)[key];
+      const merged = withSharedTypes(own, document.uses, typesById, say, key);
+      if (merged !== undefined) {
+        (document as unknown as Record<string, Fields | undefined>)[key] = merged;
+      }
+    }
+  };
+  resolve(workflows, "workflows", "input");
+  resolve(routes, "routes", "input");
+  resolve(events, "events", "payload");
   index(workflows, "workflows");
   index(routes, "routes");
   // A route is written as a workflow, so the two share their ids.
@@ -193,5 +221,8 @@ export function parseDefinition(documents: Documents): {
   if (issues.length > 0) {
     return { issues };
   }
-  return { issues, definition: { project, apps, tables, events, workflows, routes, blocks } };
+  return {
+    issues,
+    definition: { project, apps, tables, events, workflows, routes, types, blocks },
+  };
 }

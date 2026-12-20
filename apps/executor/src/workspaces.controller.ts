@@ -19,8 +19,8 @@ import {
 import { z } from "zod";
 
 import { CommandError } from "#src/command";
-import { DevUnavailable } from "#src/dev-backends";
-import { HINT_NAME, MIGRATION_KINDS } from "#src/migration-hints";
+import { DevUnavailable } from "#src/dev/dev-backends";
+import { HINT_NAME, MIGRATION_KINDS } from "#src/migrations/migration-hints";
 import { InvalidRequest } from "#src/names";
 import { Conflict, NotFound, RemoteFailure, TooLarge } from "#src/repository";
 import { SecretGuard } from "#src/secret";

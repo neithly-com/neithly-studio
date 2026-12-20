@@ -26,8 +26,8 @@ import {
   MAX_MESSAGE,
   rewriter,
   VIRTUAL_ROOT,
-} from "#src/language-server";
-import { textOf } from "#src/language-server.gateway";
+} from "#src/language-servers/language-server";
+import { textOf } from "#src/language-servers/language-server.gateway";
 import { hasSecret } from "#src/secret";
 
 const SECRET = "ef".repeat(32);
@@ -256,7 +256,7 @@ describe("the language server of a branch", { timeout: 60_000 }, () => {
   const links: string[] = [];
 
   /** The TypeScript 7 of this repository, where a project's install would put its own. */
-  const TYPESCRIPT = resolve(import.meta.dirname, "../../../node_modules/@typescript/native");
+  const TYPESCRIPT = resolve(import.meta.dirname, "../../../../node_modules/@typescript/native");
 
   beforeAll(async () => {
     root = await mkdtemp(join(tmpdir(), "executor-lsp-"));

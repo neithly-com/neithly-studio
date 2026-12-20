@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { migrationWarnings, warningLines } from "#src/migration-warnings";
+import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 
 const PATH = "packages/db/migrations/20261214120000_reference/migration.sql";
 /** Statements as drizzle-kit 1.0 RC's `generate` writes them, a breakpoint between two. */
