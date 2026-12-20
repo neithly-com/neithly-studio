@@ -4800,6 +4800,41 @@ export const parcelsTable = snakeCase.table("parcels", {
 
     const billing = { name: "Facturation", slug: "billing", type: "api", port: 3001 };
 
+    it("brings the API piece with the first application of a project that has its core alone", async () => {
+      const id = await started([]);
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      const drafts = await draftsOf(id, "main");
+      const text = (path: string) => drafts.find((draft) => draft.path === path)?.content;
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["apps/billing/package.json", "tooling/rspack-config/package.json"]),
+      );
+      // A shared file the project had, with the share of the piece.
+      expect(JSON.parse(text("package.json")!).scripts).toHaveProperty("bootstrap");
+      expect(
+        drafts.map((draft) => draft.path).filter((path) => path.startsWith("packages/db/")),
+      ).toEqual([]);
+    });
+
+    it("refuses to add the API piece to a shared file changed since the project was made", async () => {
+      const id = await started([]);
+      const head = executor.workspaces.get(id)!.branches.get("main")!;
+      await executor.commit(id, {
+        branch: "main",
+        parent: head,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path: "turbo.json", content: "{}\n" }],
+      });
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(409);
+    });
+
     it("makes a new application as drafts of a branch, « À venir » until the default branch has its folder", async () => {
       const id = await started([{ slug: "shop", name: "Boutique", type: "api" }]);
       await push(executor, id, { "apps/site/package.json": A_SITE });

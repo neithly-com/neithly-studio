@@ -306,6 +306,7 @@ export class ApplicationsService {
       projectId,
       { id: body.slug, port: body.port, kind: body.kind },
       folders.flatMap((folder) => ("type" in folder ? [folder.folder] : [])),
+      body.branch,
     );
     const row = await this.db.transaction(async (tx) => {
       await lockProject(tx, projectId);
@@ -345,7 +346,12 @@ export class ApplicationsService {
     try {
       await this.drafts.saveMany(projectId, {
         branch: body.branch,
-        drafts: files.map(({ path, content }) => ({ path, content, base: head, baseSha: null })),
+        drafts: files.map((file) => ({
+          path: file.path,
+          content: file.content,
+          base: head,
+          baseSha: file.baseSha,
+        })),
       });
     } catch (error) {
       // Its files refused (a protected branch, a draft there already): no row either.

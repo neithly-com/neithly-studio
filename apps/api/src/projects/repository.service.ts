@@ -14,6 +14,8 @@ import {
   applicationFiles,
   DefinitionError,
   guestApplicationFiles,
+  type Piece,
+  pieceFiles,
   formatOptionsOf,
   projectName,
   projectFiles,
@@ -250,6 +252,7 @@ export class RepositoryService {
     projectId: string,
     app: { id: string; port: number; kind: string },
     others: readonly string[],
+    branch?: string,
   ) {
     try {
       // As the starter names the monorepo: the project's name, or its identifier when that gives none.
@@ -260,15 +263,68 @@ export class RepositoryService {
         if (model === undefined) {
           throw new ExecutorError(400, "invalid", `No kind ${app.kind} to make an application of`);
         }
-        return guestApplicationFiles(title, model, app);
+        return guestApplicationFiles(title, model, app).map((file) => ({ ...file, baseSha: null }));
       }
-      return await applicationFiles(title, app, others, { base: this.base });
+      const piece =
+        branch === undefined ? undefined : await this.apiPieceFiles(projectId, branch, title, app);
+      return (
+        piece ??
+        (await applicationFiles(title, app, others, { base: this.base })).map((file) => ({
+          ...file,
+          baseSha: null,
+        }))
+      );
     } catch (error) {
       if (error instanceof DefinitionError) {
         throw new ExecutorError(400, "invalid", error.message);
       }
       throw error;
     }
+  }
+
+  /**
+   * The first application of a project whose branch has no API piece (a core alone, ADR 0025) also
+   * brings the files of that piece: those the project lacks, and the shared ones it has not
+   * changed. One changed by hand is not merged yet: a 409 names it. Undefined where the branch has
+   * the piece already.
+   */
+  private async apiPieceFiles(
+    projectId: string,
+    branch: string,
+    title: string,
+    app: { id: string; port: number },
+  ) {
+    const exists = async (path: string) => {
+      try {
+        await this.executor.file(projectId, branch, path);
+        return true;
+      } catch (error) {
+        if (error instanceof ExecutorError && error.problem === "not_found") return false;
+        throw error;
+      }
+    };
+    if (await exists("tooling/rspack-config/package.json")) return undefined;
+    const pieces: Piece[] = [];
+    if (await exists("packages/db/package.json")) pieces.push("database");
+    if (await exists("packages/workflow/package.json")) pieces.push("engine");
+    const files = await pieceFiles(title, "api", { pieces }, [app], { base: this.base });
+    const written: { path: string; content: string; baseSha: string | null }[] = [];
+    for (const file of files) {
+      let baseSha: string | null = null;
+      if (file.before !== undefined) {
+        const now = await this.executor.file(projectId, branch, file.path);
+        baseSha = now.sha;
+        if (now.content !== file.before) {
+          throw new ExecutorError(
+            409,
+            "file_exists",
+            `${file.path} was changed since the project was made: the API piece cannot be added to it`,
+          );
+        }
+      }
+      written.push({ path: file.path, content: file.content, baseSha });
+    }
+    return written;
   }
 
   /** What the tool writes today for a monorepo it named `title`, with these applications (K2). */
