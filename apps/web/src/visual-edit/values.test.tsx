@@ -114,6 +114,27 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toBeVisible();
   });
 
+  it("(#517) adds a group in the condition, joined the other way, its own switch and border", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    await drawer.getByRole("button", { name: "Formulaire" }).click();
+    await drawer.getByRole("button", { name: "Ajouter un groupe" }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('if (input.order_id === "" && (value === null || value === null)) {');
+    const group = drawer.getByRole("group", { name: "Groupe" });
+    await expect.element(group).toBeVisible();
+    expect(group.element().className).toContain("border-sky");
+    // Its own switch, apart from the one of the whole condition.
+    await group.getByRole("combobox", { name: "Reliées par" }).selectOptions("and");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('if (input.order_id === "" && (value === null && value === null)) {');
+    await group.getByRole("button", { name: "Retirer le groupe" }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id === "") {');
+  });
+
   it("opens the Code view at the condition from « Ouvrir dans le code », and at the value of a field", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();

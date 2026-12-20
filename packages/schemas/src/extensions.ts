@@ -191,6 +191,30 @@ export const extensionPreviewSchema = z.object({
 });
 export type ExtensionPreview = z.infer<typeof extensionPreviewSchema>;
 
+/** Removing a module from a project (ADR 0051), from a branch: its tables kept unless asked. */
+export const removeProjectExtensionSchema = z
+  .object({
+    branch: branchNameSchema,
+    /** Its tables go too, with their rows, at the next migration. */
+    deleteTables: z.boolean().default(false),
+    /** The slug of the module typed again: needed to delete its tables. */
+    confirm: z.string().max(100).optional(),
+  })
+  .refine((body) => !body.deleteTables || body.confirm !== undefined, {
+    message: "Type the name of the module to delete its tables",
+    path: ["confirm"],
+  });
+export type RemoveProjectExtension = z.infer<typeof removeProjectExtensionSchema>;
+
+/** What removing a module would write. */
+export const extensionRemovalSchema = z.object({
+  files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
+  tables: z.array(z.object({ name: z.string(), kept: z.boolean() })),
+  problems: z.array(z.string()),
+  warnings: z.array(z.string()),
+});
+export type ExtensionRemoval = z.infer<typeof extensionRemovalSchema>;
+
 /** The branch that holds a module added, to merge from the editor. */
 export const addedExtensionSchema = z.object({ branch: z.string(), commit: z.string() });
 

@@ -11,7 +11,7 @@ A promotion is a pull request between two of these branches. It contains no chan
 ## Before a promotion
 
 1. CI is green on the commit to promote.
-2. `pnpm turbo run e2e` passes; `check-project` too if `packages/generator` or `packages/workflow`
+2. `pnpm turbo run e2e` passes; `check-project` too if `packages/generator` (its engine included)
    changed since the last one.
 3. List the migrations it brings, and say which ones touch existing rows.
 4. Say what changes for existing projects: a new `ADMIN_REVISION`, code of the tool to update.
