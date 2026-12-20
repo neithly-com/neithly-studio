@@ -64,7 +64,8 @@ request of its own when nothing is built yet.
 | [0047](0047-shared-types.md)                          | The shared types: fields defined once, used by name             | accepted, started                     |
 | [0048](0048-branch-merges.md)                         | Merging branches from the editor, without merge requests        | accepted, started                     |
 | [0049](0049-request-counters.md)                      | A counter for the workflows run in the request                  | accepted, built                       |
-| [0050](0050-editor-linter.md)                         | The project's linter in the editor                              | accepted, built                       |
+| [0050](0050-mcp-server.md)                            | An MCP server for AI assistants, read only                      | accepted, started                     |
+| [0051](0051-editor-linter.md)                         | The project's linter in the editor                              | accepted, built                       |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).

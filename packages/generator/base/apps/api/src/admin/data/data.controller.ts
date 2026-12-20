@@ -37,7 +37,7 @@ import {
   MAX_DELETED,
   MAX_INSERTED,
   MAX_ROWS,
-} from "#src/admin/data";
+} from "#src/admin/data/data";
 
 export const DATA = Symbol("DATA");
 
