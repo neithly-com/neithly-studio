@@ -72,6 +72,8 @@ async function main() {
   await folder(PATHS.caddy, users.caddy, 0o700);
   // The executor makes a folder for each project, its user's alone.
   await folder(PATHS.workspaces, undefined, 0o711);
+  // The tools of the extensions, which the executor installs: run by the users of every project.
+  await folder(PATHS.toolchains, undefined, 0o755);
 
   // Made the first time, or added to the file of an older image: either way, the copy kept apart
   // lacks them.

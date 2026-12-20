@@ -27,6 +27,7 @@ import { DevBackends, DevUnavailable } from "#src/dev-backends";
 import { DEV_MEMORY, DevProcess } from "#src/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev-store";
 import { type AppEnv, ENV } from "#src/env";
+import { INSTALLED_KINDS } from "#src/extensions";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import { holdDeploy, type Job, JobBoard, newJob, type StepName, tail } from "#src/jobs";
 import { CLOSE, LanguageServerRefusal, SESSIONS_PER_PROJECT } from "#src/language-server";
@@ -64,6 +65,7 @@ import {
 } from "#src/repository";
 import { patternOf, type SearchQuery } from "#src/search";
 import { runSearch } from "#src/searcher";
+import { Toolchains, toolsOf } from "#src/toolchains";
 import { defaultWorkspacesDir, repositoryAround } from "#src/workspaces-dir";
 
 /** The largest file the editor gets: larger ones are refused. */
@@ -269,6 +271,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private readonly isolation: Isolation;
   private readonly devStore: DevStore;
   private readonly devBackends: DevBackends;
+  private readonly toolchains: Toolchains;
   /** The applications of Dev that run, by project then by application. */
   private readonly devApps = new Map<string, Map<string, DevProcess>>();
   private readonly logger = new Logger(WorkspacesService.name);
@@ -292,6 +295,16 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     this.isolation = new Isolation(isolationEnabled(env.ISOLATE), runCommand);
     this.devStore = new DevStore(this.root);
     this.devBackends = new DevBackends(env.DEV_DATABASE_URL, env.DEV_VALKEY_URL);
+    this.toolchains = new Toolchains(resolve(env.TOOLCHAINS_DIR));
+  }
+
+  /**
+   * What the commands of a checkout need of the toolchains of its applications' kinds (ADR 0032):
+   * their programs on the PATH and their variables, each tool installed on first need.
+   */
+  private async toolEnv(checkout: string, live?: Live) {
+    const tools = await toolsOf(checkout, INSTALLED_KINDS);
+    return this.toolchains.environment(tools, baseEnv(checkout).PATH!, live);
   }
 
   async onModuleInit() {
@@ -714,6 +727,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const account = await this.isolation.account(projectId, home);
     const linux = process.platform === "linux";
     const pnpm = pnpmCommand(this.env.PNPM);
+    const tools = await this.toolEnv(work, live);
     const { stdout, stderr, exitCode } = await runCommand(
       linux ? "nice" : pnpm.bin,
       linux ? ["-n", "10", pnpm.bin, ...pnpm.args, ...args] : [...pnpm.args, ...args],
@@ -730,6 +744,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           CI: "true",
           TURBO_TELEMETRY_DISABLED: "1",
           NODE_OPTIONS: "--max-old-space-size=2048",
+          ...tools,
           ...extra,
         },
       },
@@ -1562,9 +1577,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const folder = join(home, "dev", config.slot);
     const linux = process.platform === "linux";
     const apps = new Map<string, DevProcess>();
+    // Installed by the build, unless removed since: then Dev starts without, and says so.
+    const tools = await this.toolEnv(folder).catch((error: Error) => {
+      this.logger.warn(`The tools of the Dev of ${projectId} are missing: ${error.message}`);
+      return {};
+    });
     for (const app of config.apps) {
       const env = {
         ...baseEnv(home),
+        ...tools,
         NODE_ENV: "production",
         PORT: String(app.port),
         LOG_LEVEL: "info",

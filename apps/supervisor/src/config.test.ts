@@ -162,6 +162,7 @@ describe("services", () => {
       HOST: "127.0.0.1",
       PORT: "3200",
       WORKSPACES_DIR: "/data/workspaces",
+      TOOLCHAINS_DIR: "/data/toolchains",
       EXECUTOR_SECRET: secrets.executorSecret,
       DEV_DATABASE_URL: `postgres://nocode_executor:${secrets.executorDatabasePassword}@127.0.0.1:5432/postgres`,
       DEV_VALKEY_URL: `redis://executor:${secrets.executorValkeyPassword}@127.0.0.1:6379`,

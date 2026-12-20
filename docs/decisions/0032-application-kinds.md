@@ -186,6 +186,27 @@ repository and its folder; a marketplace may come long after).
 - **An application whose extension is gone** is of no kind: read as an API of the tool when it
   runs, and named by its family alone.
 
+## The languages of the extensions are out of the image (20 December 2026)
+
+An instance that runs no Python should not carry it: the image holds Node and pnpm, the tool's
+own, and nothing of a guest's language.
+
+- **An `app-kind` extension lists its `toolchain`**: each tool by its name and version, the
+  variables its commands get, and for each platform (`linux-x64`, `linux-arm64`, `darwin-arm64`…)
+  a `.tar.gz` over https, its SHA-256 and the folder of its programs inside it. FastAPI needs
+  Python (python-build-standalone) and uv, which keeps to that Python
+  (`UV_PYTHON_PREFERENCE=only-system`, `UV_PYTHON_DOWNLOADS=never`).
+- **The executor installs a tool on first need**: before a command of a checkout whose `apps/`
+  holds an application of the kind, into `TOOLCHAINS_DIR` (`/data/toolchains` in the image),
+  under its name and version, checked, unpacked beside its place then moved there whole. It is
+  kept for every project and every restart, and downloaded once when several jobs ask at once.
+  An archive that is not the one named installs nothing, and the step fails saying so.
+- **The commands get its programs first on their PATH**, with its variables: the install, the
+  checks, the build and Dev. On a platform the extension does not list (Windows, for now), they
+  find the tool on the PATH of the machine, as before.
+- **An instance offline** cannot install a tool it lacks: a guest's build fails there with the
+  download that failed. A copy of the tools in the volume is the way round, not the image.
+
 ## Consequences
 
 - A new kind is an entry in `APP_KINDS` and its tests, then the steps above for what it brings.

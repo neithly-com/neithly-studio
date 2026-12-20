@@ -28,6 +28,7 @@ export const PATHS = {
   valkeyAcl: "/data/valkey/users.acl",
   caddy: "/data/caddy",
   workspaces: "/data/workspaces",
+  toolchains: "/data/toolchains",
   api: "/app/api",
   executor: "/app/executor",
   caddyfile: "/etc/caddy/Caddyfile",
@@ -218,6 +219,7 @@ export function services({ secrets, env, users }: Context): Service[] {
         HOST: "127.0.0.1",
         PORT: String(PORTS.executor),
         WORKSPACES_DIR: PATHS.workspaces,
+        TOOLCHAINS_DIR: PATHS.toolchains,
         EXECUTOR_SECRET: secrets.executorSecret,
         // The executor's own role and user, which make those of each project's Dev.
         DEV_DATABASE_URL: `postgres://${EXECUTOR.role}:${secrets.executorDatabasePassword}@127.0.0.1:${PORTS.postgres}/postgres`,

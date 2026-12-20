@@ -54,7 +54,28 @@ export type AppKind = {
     /** What applies the migrations of the project once, before it starts, and the file it needs. */
     migrate?: { requires: string; command: readonly string[] };
   };
+  /**
+   * The tools its commands need that the tool's image does not hold (a guest's language, its
+   * package manager): the executor installs each on first need, and puts it on their PATH.
+   */
+  toolchain?: readonly Tool[];
 };
+
+/**
+ * A tool a kind needs, as an archive to download for each platform the executor runs on
+ * (`<process.platform>-<process.arch>`, as `linux-x64`). On a platform it does not list, the
+ * commands find the tool on the PATH of the machine, as on a developer's.
+ */
+export type Tool = {
+  name: string;
+  version: string;
+  /** Variables its commands get with it, as those that keep uv on the Python of the toolchain. */
+  env?: Readonly<Record<string, string>>;
+  downloads: Readonly<Record<string, ToolDownload>>;
+};
+
+/** A `.tar.gz` checked by its SHA-256, and the folder of its programs, inside it once unpacked. */
+export type ToolDownload = { url: string; sha256: string; bin: string };
 
 /** An API of the tool: NestJS, and the engine whose admin API it serves. */
 const nestjs: AppKind = {

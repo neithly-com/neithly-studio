@@ -15,6 +15,14 @@ export function defaultWorkspacesDir(home: string = homedir()) {
   return join(home, ".nocode-platform", "workspaces");
 }
 
+/**
+ * Where the tools of the extensions are installed when TOOLCHAINS_DIR says nothing: beside the
+ * projects, shared by them all, as /data/toolchains is in the image.
+ */
+export function defaultToolchainsDir(home: string = homedir()) {
+  return join(home, ".nocode-platform", "toolchains");
+}
+
 /** The repository a folder is in: the nearest folder up that holds a `.git`, if any. */
 export function repositoryAround(folder: string): string | undefined {
   let current = resolve(folder);

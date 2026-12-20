@@ -12,6 +12,42 @@ import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const command = z.array(z.string().min(1)).min(1);
 
+/** A folder inside the archive: relative, without `..`. */
+const inside = z
+  .string()
+  .min(1)
+  .refine((path) => !path.startsWith("/") && !path.split(/[\\/]/).includes(".."), {
+    message: "A folder inside the archive",
+  });
+
+const tool = z.object({
+  name: z.string().regex(ID).max(40),
+  version: z
+    .string()
+    .regex(/^[0-9A-Za-z.+_-]+$/)
+    .max(40),
+  // Neither the PATH nor HOME, which the executor sets itself.
+  env: z
+    .record(
+      z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]*$/)
+        .refine((name) => !["PATH", "HOME"].includes(name), {
+          message: "PATH and HOME are the executor's",
+        }),
+      z.string(),
+    )
+    .optional(),
+  downloads: z.record(
+    z.string().regex(/^[a-z0-9]+-[a-z0-9]+$/),
+    z.object({
+      url: z.url({ protocol: /^https$/ }),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+      bin: inside,
+    }),
+  ),
+});
+
 const appKindExtension = z.object({
   id: z.string().regex(ID).max(40),
   name: z.string().min(1).max(60),
@@ -29,6 +65,7 @@ const appKindExtension = z.object({
           migrate: z.object({ requires: z.string().min(1), command }).optional(),
         })
         .optional(),
+      toolchain: z.array(tool).optional(),
     })
     // The console asks a family what it can do: every API serves the admin API, every API runs.
     .refine((kind) => kind.family !== "api" || kind.capabilities.includes("admin"), {
@@ -47,8 +84,16 @@ export type Extension = z.infer<typeof extensionSchema>;
  * is of it only when its `package.json` names it (`"nocode": { "kind": "<id>" }`).
  */
 export function kindOfExtension(extension: Extension): AppKind {
-  const { family, language, capabilities, run } = extension.appKind;
-  return { id: extension.id, label: extension.name, family, language, capabilities, run };
+  const { family, language, capabilities, run, toolchain } = extension.appKind;
+  return {
+    id: extension.id,
+    label: extension.name,
+    family,
+    language,
+    capabilities,
+    ...(run ? { run } : {}),
+    ...(toolchain ? { toolchain } : {}),
+  };
 }
 
 /**
