@@ -897,13 +897,13 @@ ADR 0027: kept in memory by each API, following OpenTelemetry.
 
 ## The status of the project
 
-| Cond. | Expected                                                                                              | Status and test                                                                                   |
-| ----- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| N     | The header says whether the execution server, the remote and Local answer, with a name for each icon. | covered: `web/project-status.test.tsx`, `web/test-mode.test.tsx`, `web/project-settings.test.tsx` |
-| B     | A project without a repository or without a remote says so.                                           | covered: `web/project-status.test.tsx`, `web/project-settings.test.tsx`                           |
-| P     | A server that does not answer is in red.                                                              | covered: `web/project-status.test.tsx`, `web/test-mode.test.tsx`                                  |
-| E     | On a phone, only what is wrong is shown.                                                              | covered: `web/project-status.test.tsx`                                                            |
-| S     | The address of the remote is text; its token is never in an answer.                                   | by construction: React text                                                                       |
+| Cond. | Expected                                                                                                                                                                                                                    | Status and test                                                                                   |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| N     | The header says whether the execution server, the remote and Local answer, with a name for each icon. The server badge opens its default branch, its branches, its remote and its last read, with the link to its settings. | covered: `web/project-status.test.tsx`, `web/test-mode.test.tsx`, `web/project-settings.test.tsx` |
+| B     | A project without a repository or without a remote says so.                                                                                                                                                                 | covered: `web/project-status.test.tsx`, `web/project-settings.test.tsx`                           |
+| P     | A server that does not answer is in red.                                                                                                                                                                                    | covered: `web/project-status.test.tsx`, `web/test-mode.test.tsx`                                  |
+| E     | On a phone, only what is wrong is shown.                                                                                                                                                                                    | covered: `web/project-status.test.tsx`                                                            |
+| S     | The address of the remote is text; its token is never in an answer.                                                                                                                                                         | by construction: React text                                                                       |
 
 ## The monitoring of an environment
 
