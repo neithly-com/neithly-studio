@@ -87,8 +87,10 @@
     "notes": "Ce qui change",
     "commits_one": "{{count, number}} changement depuis cette version",
     "commits_other": "{{count, number}} changements depuis cette version",
+    "commits_many": "{{count, number}} changements depuis cette version",
     "moreCommits_one": "Et {{count, number}} de plus.",
     "moreCommits_other": "Et {{count, number}} de plus.",
+    "moreCommits_many": "Et {{count, number}} de plus.",
     "howTo": "Pour mettre à jour",
     "thenRun": "Lancez ensuite le même <code>docker run</code> qu'au début, comme le dit le <guide>guide d'installation</guide>.",
     "checks": {
