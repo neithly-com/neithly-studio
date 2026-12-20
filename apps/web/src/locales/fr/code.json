@@ -159,6 +159,9 @@
     "optionalCall": "Ce champ est écrit z.optional(…) : ses contraintes se changent dans la vue Code.",
     "typeBounds": "z.{{head}}() borne aussi le nombre : changez-le dans la vue Code."
   },
+  "access": {
+    "noRoute": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez son accès dans la vue Code."
+  },
   "create": {
     "modulePlace": "Un module se crée dans un dossier sous le src d'une application (apps/<application>/src/…).",
     "moduleName": "Le nom du module vient des dossiers sous src, qui s'écrivent alors en minuscules, chiffres et tirets : orders/shipping.",

@@ -1,4 +1,4 @@
-import { isEngineModule, type WrittenFile } from "@repo/element-index";
+import { guardPathOf, isEngineModule, servesKey, type WrittenFile } from "@repo/element-index";
 import { type QueryClient, useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -293,4 +293,34 @@ export async function saveCreation({
     queryKey: getListDraftsQueryKey(projectId, { branch }),
   });
   void queryClient.invalidateQueries({ queryKey: ["new-workflow-module"] });
+}
+
+/**
+ * Whether the project serves `ForKey` (the key of its API guards a route with it): one made before
+ * it has no key to ask for, and the access of its routes is not offered.
+ */
+export function useServesKey({
+  projectId,
+  branch,
+  folder,
+  enabled,
+}: {
+  projectId: string;
+  branch: string;
+  folder: string;
+  enabled: boolean;
+}) {
+  const guard = guardPathOf(folder);
+  return (
+    useQuery({
+      queryKey: ["new-workflow", "guard", projectId, branch, guard],
+      queryFn: () =>
+        readShown(projectId, branch, guard).then(
+          (shown) => shown !== null && servesKey(shown.text),
+          () => false,
+        ),
+      enabled,
+      staleTime: 30_000,
+    }).data === true
+  );
 }
