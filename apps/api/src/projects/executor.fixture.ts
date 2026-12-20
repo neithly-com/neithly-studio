@@ -1328,6 +1328,19 @@ export class FakeExecutor implements Public<ExecutorClient> {
     };
   }
 
+  /** A merge of whole texts: one side's change, or the two in conflict markers. */
+  async mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+    this.record("mergeTexts", projectId);
+    if (input.theirs === input.ancestor || input.theirs === input.ours) {
+      return { content: input.ours, conflicts: 0 };
+    }
+    if (input.ours === input.ancestor) return { content: input.theirs, conflicts: 0 };
+    return {
+      content: `${CONFLICT_MARKER}\n${input.ours}=======\n${input.theirs}>>>>>>> Saved by someone else\n`,
+      conflicts: 1,
+    };
+  }
+
   async fetch(projectId: string, token: string | undefined) {
     this.record("fetch", projectId, token);
     const workspace = this.workspace(projectId);

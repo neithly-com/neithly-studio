@@ -604,6 +604,8 @@
     "columnInCode": "The name of this column can only be changed in the Code view.",
     "recreated": "The file had been deleted on the branch: your draft creates it again.",
     "mergedClean": "Merged without a conflict with the code of the branch.",
+    "savedMerged": "Saved, merged with what someone else saved in this file.",
+    "savedMergedConflicts": "Saved, merged with what someone else saved in this file. Some lines were changed by both: settle them before the commit.",
     "format": "Format of the file",
     "search": "Search in the file",
     "reading": "Reading the file…",

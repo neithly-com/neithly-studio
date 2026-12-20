@@ -651,6 +651,13 @@ export class ExecutorClient {
     }>("POST", projectId, "merges", { body: input });
   }
 
+  /** Two texts typed over the same one, merged as git does (ADR 0034). */
+  mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+    return this.call<{ content: string; conflicts: number }>("POST", projectId, "merges/texts", {
+      body: input,
+    });
+  }
+
   fetch(projectId: string, token: string | undefined) {
     return this.call<ExecutorWorkspace>("POST", projectId, "fetch", {
       body: token === undefined ? {} : { token },

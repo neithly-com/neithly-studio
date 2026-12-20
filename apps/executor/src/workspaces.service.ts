@@ -2208,6 +2208,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
+  mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+    return this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      return repository.mergeTexts(input);
+    });
+  }
+
   /**
    * What merging a branch into another would do and bring (ADR 0029), each migration the target
    * lacks with what it may do to the rows there, as said at its commit. Given its commits, what it

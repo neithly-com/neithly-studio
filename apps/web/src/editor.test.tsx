@@ -139,6 +139,13 @@ const draftsList = () =>
       })),
   });
 
+/** The texts the page said it typed over, in the saves the fake API merged. */
+const mergedOver: string[] = [];
+/** Whether the fake API merges a stale save that says its ancestor, as the real one; else it refuses. */
+let mergeStaleSaves = false;
+/** The merge of the fake API: theirs, then what was typed here after the module. */
+const mergeOnSave = (theirs: string, typed: string) => `${theirs}${typed.slice(MODULE.length)}`;
+
 const draftHandlers = [
   http.get("*/projects/:projectId/repository/drafts", draftsList),
   http.get("*/projects/:projectId/repository/drafts/file", ({ request }) => {
@@ -152,15 +159,27 @@ const draftHandlers = [
         );
   }),
   http.put("*/projects/:projectId/repository/drafts", async ({ request }) => {
-    const body = (await request.json()) as FakeDraft & { path: string; previous?: string | null };
+    const body = (await request.json()) as FakeDraft & {
+      path: string;
+      previous?: string | null;
+      ancestor?: string;
+    };
     if (holdSaves) await new Promise<void>((resolve) => heldSaves.push(resolve));
-    // As the API: a text typed over a draft saved since is refused.
+    // As the API: a text typed over a draft saved since is refused, or merged when it says the text
+    // it was typed over (ADR 0034).
     const there = serverDrafts.get(body.path);
     if (
       body.previous !== undefined &&
       there !== undefined &&
       body.previous !== (there.updatedAt ?? SAVED_AT)
     ) {
+      if (mergeStaleSaves && body.ancestor !== undefined) {
+        mergedOver.push(body.ancestor);
+        const merged = { content: mergeOnSave(there.content ?? "", body.content ?? "") };
+        saves.push(body);
+        serverDrafts.set(body.path, merged);
+        return HttpResponse.json(draftBody(body.path, merged));
+      }
       return HttpResponse.json(
         { statusCode: 409, problem: "draft_changed", message: "Saved since" },
         { status: 409 },
@@ -1196,6 +1215,34 @@ describe("the drafts of the editor", () => {
     await userEvent.keyboard("{Control>}{End}{/Control}// repris");
     await expect.poll(() => serverDrafts.get(path)?.content).toContain("// repris");
     expect(saves.at(-1)).toMatchObject({ previous: "2026-11-15T10:10:00.000Z" });
+  });
+
+  it("merges a save over a draft saved elsewhere since, and shows the merged text (ADR 0034)", async () => {
+    resetDrafts();
+    mergedOver.length = 0;
+    mergeStaleSaves = true;
+    onTestFinished(() => {
+      mergeStaleSaves = false;
+    });
+    const path = "apps/api/app.module.ts";
+    const screen = await renderApp(`${editor}?path=${path}`);
+    await expect.poll(editorText).toContain("AppModule");
+    document.querySelector<HTMLElement>(".cm-content")!.focus();
+    await userEvent.keyboard("{Control>}{End}{/Control}// ici");
+    await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
+
+    // Another person saves the draft; the next text typed here is merged with it, not refused.
+    const theirs = `${MODULE}// ailleurs\n`;
+    serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
+    await userEvent.keyboard(" encore");
+    await expect
+      .element(screen.getByText(/^Enregistré, fusionné avec ce qu'une autre personne/))
+      .toBeVisible();
+    // The page said the text it was typed over: the draft it saved before.
+    expect(mergedOver).toHaveLength(1);
+    expect(mergedOver[0]).toContain("// ici");
+    await expect.poll(editorText).toContain("// ailleurs");
+    expect(editorText()).toContain("// ici encore");
   });
 
   it("says a file is being edited elsewhere before anything is typed here, not one this tab or long ago saved (ADR 0019)", async () => {

@@ -3,6 +3,15 @@
 The editor works on a branch of the project. What you change is saved as drafts, on the server, and
 goes into the repository when you commit.
 
+## Several people on one file
+
+The drafts of a branch are shared by everyone who edits the project. When someone else saved the file
+since you opened it, the editor says so before you type. Your next save does not overwrite theirs: the
+tool merges the two texts as git does, and keeps the changes of both. A notice says so. Only the lines
+that both of you changed are conflicts, marked in the file: settle them before the commit, as for a
+merge with the branch. The file is not frozen while the other person saves: a save takes a moment, and
+nothing is lost.
+
 ## Find your way
 
 The explorer shows the project by its elements (workflows, functions, events, tables) or by its

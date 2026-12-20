@@ -1182,6 +1182,37 @@ export class Repository {
     return { head, sha: theirs, content: stdout.toString(), conflicts: exitCode, deleted: false };
   }
 
+  /**
+   * Merges two texts typed over the same one, as `git merge-file` does (ADR 0034): the changes of
+   * both, and conflict markers where both changed the same lines.
+   */
+  async mergeTexts(input: { ours: string; ancestor: string; theirs: string }) {
+    const [ours, ancestor, theirs] = await Promise.all([
+      this.writeText(input.ours),
+      this.writeText(input.ancestor),
+      this.writeText(input.theirs),
+    ]);
+    const { stdout, exitCode } = await this.git(
+      [
+        "merge-file",
+        "-p",
+        "--object-id",
+        "-L",
+        // The label the console reads as a conflict still to settle (`CONFLICT_MARKER`).
+        "Your draft",
+        "-L",
+        "Base",
+        "-L",
+        "Saved by someone else",
+        ours,
+        ancestor,
+        theirs,
+      ],
+      { accept: (code) => code > 0 && code < 128 },
+    );
+    return { content: stdout.toString(), conflicts: exitCode };
+  }
+
   /** Takes the branches of the remote as they are: the remote is the reference. */
   async fetch(auth: RemoteAuth) {
     try {

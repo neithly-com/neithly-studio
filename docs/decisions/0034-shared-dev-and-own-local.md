@@ -1,7 +1,6 @@
 # 0034. One Dev per project, each person's own Local, and merged saves
 
-Date: 20 December 2026. Status: accepted on 20 December 2026. Shared Dev and own Local are built (#614); merged saves are not yet
-built (#615), epic #613. Completes ADR 0020 on who shares Local and Dev.
+Date: 20 December 2026. Status: accepted on 20 December 2026. Built: shared Dev and own Local (#614), merged saves (#615), epic #613. Completes ADR 0020 on who shares Local and Dev.
 
 ## Context
 
@@ -30,6 +29,21 @@ overwrite each other's work.
 
 A save based on a version that changed since it was opened is merged the same way, instead of
 overwriting.
+
+### As built (#615)
+
+The simplest design that keeps the promise, chosen alone:
+
+- **A save says the text it was typed over** (`ancestor`, with `previous`). When the draft was saved
+  since, the API merges the two texts with the executor (`git merge-file`, `POST merges/texts`) and
+  saves the result; the lines both changed carry the conflict markers of a draft, settled before the
+  commit. Without `ancestor` the save is still refused (`draft_changed`).
+- **The page takes the merged text** when nothing was typed since; else its next save merges again,
+  over the same draft, where changes both sides share do not conflict.
+- **No freeze and no live "X is saving…"**: a save is a short request, and the merge loses nothing,
+  so the file stays editable. The soft lock of ADR 0019 still says a file was edited lately
+  elsewhere, and the list of drafts, read again, brings the saves of others to a page with nothing
+  typed. A push channel and a name in the notice stay possible later, if needed.
 
 ## Rejected
 

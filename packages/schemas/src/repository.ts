@@ -521,6 +521,12 @@ export const saveDraftSchema = z
     baseSha: objectIdSchema.nullable(),
     previous: previousDraftSchema,
     /**
+     * The text of the draft it was typed over (`previous`), for the server to merge with what was
+     * saved since, as git does, instead of refusing the save (ADR 0034). A text file only; with
+     * none, a draft saved since still refuses the save.
+     */
+    ancestor: z.string().max(MAX_BASE64_LENGTH).optional(),
+    /**
      * The tab it is typed in, an id the console makes for each one: another tab that opens the
      * file is told it is being edited elsewhere (ADR 0019).
      */
