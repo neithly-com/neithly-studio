@@ -215,12 +215,20 @@ describe("the page of an application", () => {
   // VP-4: the name and the group of an application, from its own page.
   it("renames the application and files it in a group from its tab of settings", async () => {
     const sent: unknown[] = [];
+    // The list answers with what was renamed: a refetch after the save must not give the old name back.
+    let renamed = project;
     worker.use(
+      getListProjectsMockHandler(() => ({ projects: [renamed] })),
       getRenameApplicationMockHandler(async ({ request, params }) => {
         const body = (await request.json()) as { name: string; group: string | null };
         sent.push(body);
         const current = project.applications.find((one) => one.id === params.applicationId)!;
-        return { ...current, ...body };
+        const next = { ...current, ...body };
+        renamed = {
+          ...project,
+          applications: project.applications.map((one) => (one.id === next.id ? next : one)),
+        };
+        return next;
       }),
     );
     const screen = await renderApp(`${api}?tab=settings`);
