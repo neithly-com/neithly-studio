@@ -32,7 +32,6 @@
       "draining": "draining"
     },
     "title": "Versions",
-    "how": "How versions work",
     "its": "Its versions",
     "version": "Version",
     "stateLabel": "State",
@@ -68,8 +67,7 @@
     "startedBy": "Started by",
     "emits": "Emits",
     "waitsFor": "Waits for",
-    "nobodyEmits": ", which no described workflow emits",
-    "seeInFlow": "See it in the flow"
+    "nobodyEmits": ", which no described workflow emits"
   },
   "runs": {
     "loading": "Reading its runs…",
@@ -99,5 +97,8 @@
     "hint": "Its runs no longer count in the charts of the dashboard and of Monitoring, in every environment of the project. They stay in the list of runs and on this page.",
     "failed": "The setting could not be saved: try again."
   },
-  "loadFailed": "The workflow could not be loaded."
+  "loadFailed": "The workflow could not be loaded.",
+  "options": {
+    "title": "Options"
+  }
 }
