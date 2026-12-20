@@ -1,0 +1,155 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  getListApiKeysQueryKey,
+  useCreateApiKey,
+  useListApiKeys,
+  useRevokeApiKey,
+} from "#src/api/generated/api";
+import { CopyButton } from "#src/components/copy-button";
+import { errorMessage } from "#src/components/form";
+import { QueryState } from "#src/components/load-state";
+import { Section } from "#src/components/settings-rows";
+import { Button } from "#src/components/ui/button";
+import { Checkbox } from "#src/components/ui/checkbox";
+import { RemoveButton } from "#src/components/ui/icon-button";
+import { Input } from "#src/components/ui/input";
+import { announce } from "#src/lib/announce";
+import { usePreference } from "#src/lib/preferences";
+import { absolute } from "#src/lib/time";
+
+/**
+ * The API keys of the account, in the preferences (ADR 0051): each with its name, the start of
+ * its text, whether it only reads, and its dates; the form to make one; a button to revoke each.
+ * The text of a key is shown once, when it is made: the tool keeps only its hash.
+ */
+export function ApiKeysSection() {
+  const { t } = useTranslation("settings");
+  const queryClient = useQueryClient();
+  const query = useListApiKeys();
+  const create = useCreateApiKey();
+  const revoke = useRevokeApiKey();
+  const timeZone = usePreference((preferences) => preferences.timeZone);
+  const [name, setName] = useState("");
+  const [readOnly, setReadOnly] = useState(false);
+  const [made, setMade] = useState<{ name: string; key: string }>();
+  const [problem, setProblem] = useState<string>();
+  const reload = () => queryClient.invalidateQueries({ queryKey: getListApiKeysQueryKey() });
+
+  return (
+    <Section title={t("apiKeys.title")}>
+      <p className="px-4 py-3 text-sm text-muted-foreground">{t("apiKeys.hint")}</p>
+      <QueryState query={query} loading={t("apiKeys.loading")} error={t("apiKeys.loadError")}>
+        {({ apiKeys }) =>
+          apiKeys.length === 0 ? (
+            <p className="px-4 py-3 text-sm text-muted-foreground">{t("apiKeys.none")}</p>
+          ) : (
+            <ul className="divide-y">
+              {apiKeys.map((apiKey) => (
+                <li key={apiKey.id} className="flex items-center gap-3 px-4 py-3">
+                  <div className="flex min-w-0 grow flex-col">
+                    <span className="truncate text-sm font-medium">
+                      {apiKey.name}
+                      {apiKey.readOnly && (
+                        <span className="ms-2 text-xs font-normal text-muted-foreground">
+                          {t("apiKeys.readOnlyBadge")}
+                        </span>
+                      )}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      <code>{apiKey.prefix}…</code> ·{" "}
+                      {t("apiKeys.created", { date: absolute(apiKey.createdAt, timeZone) })} ·{" "}
+                      {apiKey.lastUsedAt
+                        ? t("apiKeys.used", { date: absolute(apiKey.lastUsedAt, timeZone) })
+                        : t("apiKeys.neverUsed")}
+                    </span>
+                  </div>
+                  <RemoveButton
+                    label={t("apiKeys.revoke", { name: apiKey.name })}
+                    disabled={revoke.isPending}
+                    onClick={() =>
+                      revoke.mutate(
+                        { apiKeyId: apiKey.id },
+                        {
+                          onSuccess: () => {
+                            announce(t("apiKeys.revoked", { name: apiKey.name }));
+                            void reload();
+                          },
+                          onError: (error) =>
+                            setProblem(
+                              t("apiKeys.revokeFailed", {
+                                reason: errorMessage(error as unknown as Error),
+                              }),
+                            ),
+                        },
+                      )
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </QueryState>
+      {made && (
+        <div className="flex flex-col gap-2 border-t px-4 py-3" role="status">
+          <p className="text-sm font-medium">{t("apiKeys.shownOnce", { name: made.name })}</p>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 grow rounded-md bg-muted px-2 py-1 text-xs break-all">
+              {made.key}
+            </code>
+            <CopyButton value={made.key} label={t("apiKeys.copy")} />
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-2 border-t px-4 py-3">
+        <form
+          className="flex flex-wrap items-center gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setProblem(undefined);
+            create.mutate(
+              { data: { name: name.trim(), readOnly } },
+              {
+                onSuccess: (key) => {
+                  setMade({ name: key.name, key: key.key });
+                  setName("");
+                  setReadOnly(false);
+                  announce(t("apiKeys.made", { name: key.name }));
+                  void reload();
+                },
+                onError: (error) =>
+                  setProblem(
+                    t("apiKeys.failed", { reason: errorMessage(error as unknown as Error) }),
+                  ),
+              },
+            );
+          }}
+        >
+          <Input
+            aria-label={t("apiKeys.name")}
+            placeholder={t("apiKeys.namePlaceholder")}
+            value={name}
+            maxLength={100}
+            onChange={(event) => setName(event.target.value)}
+            className="w-56 max-sm:w-full"
+          />
+          <label className="flex min-h-[24px] cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox checked={readOnly} onChange={(event) => setReadOnly(event.target.checked)} />
+            {t("apiKeys.readOnly")}
+          </label>
+          <Button type="submit" disabled={create.isPending || name.trim() === ""}>
+            {t("apiKeys.make")}
+          </Button>
+        </form>
+        {problem && (
+          <p role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
+        )}
+      </div>
+    </Section>
+  );
+}

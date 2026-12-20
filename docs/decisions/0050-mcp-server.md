@@ -18,13 +18,13 @@ the way assistants call tools.
 - **It is a client of the API, not a second door to the data.** Each tool reads one route of the API
   and gives its JSON; nothing is read from the database, the executor or an environment directly.
   Whatever the API refuses, the server refuses.
-- **It reads with the rights of an account** (ADR 0039). `NOCODE_EMAIL` and `NOCODE_PASSWORD` sign
-  it in as that account, or `NOCODE_SESSION` carries a session token; it sends the session cookie
-  on each call and signs in again when the session ended. The role decides what is read. While the
-  tool has no account, nothing is asked. The password is never printed or quoted.
+- **It reads with the rights of an account** (ADR 0039). `NOCODE_API_KEY` is a key of that
+  account (ADR 0053), sent as `Authorization: Bearer` on each call. The role of the key decides
+  what is read or done. While the tool has no account, nothing is asked. The key is never printed or
+  quoted.
 - **Read only, for now**: `list_projects`, `list_applications`, `list_workflows`, `list_routes`,
   `list_runs`, `get_run`, `read_logs`. Every tool is marked `readOnlyHint`, and the API client has
-  no verb but GET (apart from the sign in).
+  no verb but GET unless the write tools are on.
 - **Write tools, off unless the owner turns them on** (`NOCODE_ALLOW_WRITES=true`): `cancel_run`,
   `pause_run`, `resume_run`, `retry_run`, `relaunch_run` and `set_workflow_enabled`, the actions of
   ADR 0028. Without the variable they are not even offered to the assistant. With it, each is one
@@ -63,10 +63,7 @@ the way assistants call tools.
 ## Rejected
 
 - **A route `/mcp` in the API.** The session is a cookie of a browser; an assistant has none, and a
-  second kind of credential (a token of an account) needs a table and a migration. The sign in with
-  the e-mail and password needs neither.
-- **Tokens of an account for assistants.** The right answer once the write tools exist (a token
-  that can be revoked and limited); not needed to read.
+  second kind of credential (a key of an account, ADR 0053) is what an assistant carries.
 - **A module of the API with the SDK.** It would bring the SDK into the server that holds the
   secrets; a process apart, with the rights of one account, has less to lose.
 
@@ -74,6 +71,4 @@ the way assistants call tools.
 
 - A move or a deletion does not rewrite the imports of the other files: the assistant does it with
   `write_file`.
-- Tokens of an account, for accounts that sign in by passkey or GitHub only (they have no password
-  to give the server, so they use `NOCODE_SESSION` until then).
 - The assistant inside the console.
