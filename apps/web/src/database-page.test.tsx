@@ -338,6 +338,27 @@ describe("the database of an environment", () => {
     expect(asked).toEqual([]);
   });
 
+  it("zooms the diagram, and lights the relations of the table the pointer is over", async () => {
+    const screen = await renderApp(`${base}?tab=mcd`);
+    const orders = screen.getByRole("region", { name: "orders" });
+    await expect.element(orders).toBeVisible();
+
+    await screen.getByRole("button", { name: "Agrandir" }).click();
+    await expect.element(screen.getByText("120 %")).toBeVisible();
+    await screen.getByRole("button", { name: "Réduire" }).click();
+    await screen.getByRole("button", { name: "Réduire" }).click();
+    await expect.element(screen.getByText("80 %")).toBeVisible();
+    await screen.getByRole("button", { name: "Revenir à 100 %" }).click();
+    await expect.element(screen.getByText("100 %")).toBeVisible();
+
+    const line = () => document.querySelector("svg g g");
+    expect(line()?.classList.contains("text-primary")).toBe(false);
+    await orders.getByText("product_id").hover();
+    await expect.poll(() => line()?.classList.contains("text-primary")).toBe(true);
+    // What a field says on hover: its type, whether it may be null, its default.
+    await expect.element(orders.getByText("created_at", { exact: true })).toBeVisible();
+  });
+
   // `created_at` was cut to « c »: « timestamp with time zone » took the width of its box (test
   // of 2026-12-13).
   it("writes a type short in the MCD, and gives the name of a column the room first", async () => {
@@ -350,9 +371,7 @@ describe("the database of an environment", () => {
     expect(shown.scrollWidth).toBeLessThanOrEqual(shown.clientWidth);
     // In full on the row, with the short type a narrow box cuts.
     await expect
-      .element(
-        orders.getByTitle("created_at timestamp with time zone (timestamptz)", { exact: true }),
-      )
+      .element(orders.getByTitle(/^created_at timestamp with time zone \(timestamptz\) · /))
       .toBeVisible();
   });
 

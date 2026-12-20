@@ -43,7 +43,7 @@ request of its own when nothing is built yet.
 | [0026](0026-run-statistics.md)                        | The statistics of the runs                                      | accepted                              |
 | [0027](0027-application-performance-and-logs.md)      | The performance and the logs of the applications                | accepted                              |
 | [0028](0028-actions-on-runs.md)                       | The actions on runs                                             | accepted                              |
-| [0029](0029-merge-requests-and-promotions.md)         | Merge requests and promotions                                   | accepted                              |
+| [0029](0029-merge-requests-and-promotions.md)         | Merge requests and promotions                                   | replaced by 0048                      |
 | [0030](0030-updating-the-code-of-the-tool.md)         | Updating the code of the tool in a project                      | accepted                              |
 | [0031](0031-one-run-at-a-time.md)                     | A workflow that runs one run at a time                          | accepted                              |
 | [0032](0032-application-kinds.md)                     | Kinds of application: a platform open to any language           | accepted, built in steps              |
@@ -64,6 +64,7 @@ request of its own when nothing is built yet.
 | [0047](0047-shared-types.md)                          | The shared types: fields defined once, used by name             | accepted, started                     |
 | [0048](0048-branch-merges.md)                         | Merging branches from the editor, without merge requests        | accepted, started                     |
 | [0049](0049-request-counters.md)                      | A counter for the workflows run in the request                  | accepted, built                       |
+| [0050](0050-mcp-server.md)                            | An MCP server for AI assistants, read only                      | accepted, started                     |
 
 The design of the no-code platform, which these records complete, is in
 [`docs/nocode/design.md`](../nocode/design.md).

@@ -66,7 +66,7 @@ elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry]
 
 ## La base de données
 
-**Base de données** s'ouvre sur une carte par table (ses colonnes, sa clé et ses relations) sous une recherche ; une carte ouvre les lignes de la table, et « Toutes les tables » y ramène. Les lignes peuvent être ajoutées, changées et
+**Base de données** s'ouvre sur une carte par table (ses colonnes, sa clé et ses relations) sous une recherche ; une carte ouvre les lignes de la table, et « Toutes les tables » y ramène. Son onglet **Schéma** les dessine sur un canevas, qu'on peut agrandir et déplacer, et qui allume les relations de la table ou de la colonne sous le pointeur. Les lignes peuvent être ajoutées, changées et
 supprimées, une par une, ou importées ensemble depuis un fichier (CSV, TXT, JSON ou les `INSERT` d'un fichier SQL) ou depuis des cellules collées. Une ligne s'ouvre dans un panneau, en formulaire ou en JSON. Il n'y a pas d'annulation.
 
 Un environnement protégé est ici en lecture seule. Ailleurs, une API qui tourne en production

@@ -17,7 +17,7 @@ flowchart LR
 | Folder            | Role                                                                                   |
 | ----------------- | -------------------------------------------------------------------------------------- |
 | `apps/web`        | The console: React, TanStack Router and Query, Tailwind, Base UI, CodeMirror           |
-| `apps/api`        | Projects, environments, drafts, merge requests. The only one that writes to PostgreSQL |
+| `apps/api`        | Projects, environments, drafts, branch merges. The only one that writes to PostgreSQL  |
 | `apps/executor`   | Git, the checks, Dev and the language server: everything that runs the user's code     |
 | `apps/supervisor` | Starts and restarts everything in the single Docker image                              |
 | `apps/updater`    | Optional container that replaces the tool by its newer image, with a backup (ADR 0046) |
@@ -30,6 +30,7 @@ flowchart LR
 | `packages/schemas`                      | The contract between the console and the API, in Zod                       |
 | `packages/element-index`                | Reads the elements of a project from its code, and writes the visual edits |
 | `packages/cli`                          | The `nocode` command: `check --env` compares the code with an environment  |
+| `packages/mcp`                          | The `nocode-mcp` command: an MCP server that reads projects, for an AI     |
 | `packages/environment-reader`           | Reads the admin API of an environment, from the API or from the browser    |
 | `packages/generator`                    | The starter project (`base/`), and what the tool writes in a project       |
 | `packages/definition`                   | The no-code definition format, and its validation                          |

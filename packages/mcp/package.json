@@ -1,0 +1,28 @@
+{
+  "name": "@repo/mcp",
+  "private": true,
+  "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
+  "bin": {
+    "nocode-mcp": "./dist/nocode-mcp.js"
+  },
+  "type": "module",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "node build.ts",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@repo/tsconfig": "workspace:*",
+    "@rspack/core": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

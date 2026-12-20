@@ -23,7 +23,13 @@
     "oneToMany": "1 à N",
     "columns_one": "{{count, number}} colonne",
     "columns_many": "{{count, number}} colonnes",
-    "columns_other": "{{count, number}} colonnes"
+    "columns_other": "{{count, number}} colonnes",
+    "zoomIn": "Agrandir",
+    "zoomOut": "Réduire",
+    "zoomReset": "Revenir à 100 %",
+    "required": "obligatoire",
+    "optional": "peut être nul",
+    "hasDefault": "a une valeur par défaut"
   },
   "relation": {
     "search": "Chercher dans {{name}}",
