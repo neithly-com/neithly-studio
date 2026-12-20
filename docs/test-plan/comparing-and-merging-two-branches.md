@@ -1,0 +1,11 @@
+## Comparing and merging two branches
+
+ADR 0029, stage 1: in the bare repository, without checking files out.
+
+| Cond. | Expected                                                                                                                                                                    | Status and test                           |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| N     | The comparison lists commits, files and migrations, and what the merge would do; The merge moves the target, or makes a merge commit; the target is pushed, never by force. | covered: `executor/branch-merges.test.ts` |
+| B     | 250 commits and 1,000 files at most, with the totals.                                                                                                                       | covered: `executor/branch-merges.test.ts` |
+| I     | A branch with itself: 400; a missing source: 404; a conflict: 409 with its files, and nothing written.                                                                      | covered: `executor/branch-merges.test.ts` |
+| P     | A push the server refuses puts the target back, with what it said.                                                                                                          | covered: `executor/branch-merges.test.ts` |
+| C     | A branch that moved, here or on the server: 409, and nothing is merged.                                                                                                     | covered: `executor/branch-merges.test.ts` |
