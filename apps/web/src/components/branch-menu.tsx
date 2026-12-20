@@ -9,6 +9,7 @@ import {
   Folder,
   GitBranch,
   GitBranchPlus,
+  GitMerge,
   Lock,
   Search,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import { useTranslation } from "react-i18next";
 
 import { createRepositoryBranch, getGetRepositoryQueryKey } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
+import { BranchMergeDialog } from "#src/components/branch-merge";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
@@ -41,7 +43,8 @@ interface Workspace {
 type Line =
   | { kind: "branch"; id: string; name: string; label: string; level: number }
   | { kind: "folder"; id: string; folder: string; count: number; open: boolean }
-  | { kind: "create"; id: string };
+  | { kind: "create"; id: string }
+  | { kind: "merge"; id: string };
 
 /** The folder of a branch, its first part before a « / »; none at the root. */
 function folderOf(name: string) {
@@ -124,6 +127,7 @@ export function BranchMenu({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<string>();
   const [creating, setCreating] = useState(false);
+  const [merging, setMerging] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   // The folder of the branch worked on is open; the others, closed.
@@ -149,7 +153,9 @@ export function BranchMenu({
   const lines = linesOf(names, query, openFolders, environmentOrder);
   const working: Line = { kind: "branch", id: "working", name: branch, label: branch, level: 0 };
   const create: Line = { kind: "create", id: "create" };
-  const options = query.trim() === "" ? [working, ...lines, create] : [...lines, create];
+  const merge: Line = { kind: "merge", id: "merge" };
+  const options =
+    query.trim() === "" ? [working, ...lines, create, merge] : [...lines, create, merge];
   const current = options.find((line) => line.id === active) ?? options[0];
   const optionId = (line: Line) => `${id}-${line.id}`;
 
@@ -171,6 +177,7 @@ export function BranchMenu({
     }
     close();
     if (line.kind === "create") setCreating(true);
+    else if (line.kind === "merge") setMerging(true);
     else if (line.name !== branch) onBranch(line.name);
   };
   const move = (by: number) => {
@@ -255,6 +262,14 @@ export function BranchMenu({
               {t("branch.count", { count: line.count })}
             </span>
           )}
+        </div>
+      );
+    }
+    if (line.kind === "merge") {
+      return (
+        <div key={line.id} {...common} className={look}>
+          <GitMerge aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span>{t("branch.mergeInto")}</span>
         </div>
       );
     }
@@ -400,10 +415,21 @@ export function BranchMenu({
                 {lines.map(row)}
               </div>
             </div>
-            <div className="mt-1 flex flex-col border-t pt-1">{row(create)}</div>
+            <div className="mt-1 flex flex-col border-t pt-1">
+              {row(create)}
+              {row(merge)}
+            </div>
           </div>
         </PopoverPopup>
       </PopoverRoot>
+      <BranchMergeDialog
+        project={project}
+        source={branch}
+        branches={names}
+        open={merging}
+        onOpenChange={setMerging}
+        finalFocus={trigger}
+      />
       <NewBranchDialog
         open={creating}
         onOpenChange={setCreating}
