@@ -1210,16 +1210,21 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return {
       start: async () => {
         const venv = join(appFolder, ".venv");
+        const tools = await this.toolchains.environment(
+          kind.toolchain ?? [],
+          baseEnv(folder).PATH!,
+        );
+        // The virtual environment comes before the tools: Pyright asks the first python of the
+        // PATH for the packages of the application, and the tool's own python has none of them.
         const path = [
           join(venv, process.platform === "win32" ? "Scripts" : "bin"),
-          baseEnv(folder).PATH!,
+          tools.PATH ?? baseEnv(folder).PATH!,
         ].join(delimiter);
-        const tools = await this.toolchains.environment(kind.toolchain ?? [], path);
         return {
           program: program!,
           args,
           cwd: appFolder,
-          env: { PATH: path, ...tools, VIRTUAL_ENV: venv },
+          env: { ...tools, PATH: path, VIRTUAL_ENV: venv },
         };
       },
     };
