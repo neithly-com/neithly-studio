@@ -55,6 +55,7 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
+import { ForReaders } from "#src/accounts/signed-in.guard";
 import { DraftsService } from "#src/projects/drafts.service";
 import { ExecutorErrorFilter } from "#src/projects/executor-client";
 
@@ -270,6 +271,7 @@ export class DraftsController {
    * the editor): the lines that match, by file.
    */
   @Post("search")
+  @ForReaders()
   @HttpCode(200)
   @OnTheDrafts()
   @SerializeOptions({ schema: repositorySearchResultSchema })
