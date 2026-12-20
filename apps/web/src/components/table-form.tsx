@@ -30,6 +30,7 @@ import {
 } from "#src/components/table-columns";
 import { TableDocumentation } from "#src/components/table-documentation";
 import { TableIndexes } from "#src/components/table-indexes";
+import { TableRowChecks } from "#src/components/table-row-checks";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
@@ -340,15 +341,32 @@ export function TableForm({
             {table.checks.map((check) => (
               <li
                 key={check.at.from}
-                className="rounded-md border bg-muted/40 px-2 py-1 font-mono text-[11px] break-all"
+                className="flex items-start justify-between gap-2 rounded-md border bg-muted/40 px-2 py-1 font-mono text-[11px] break-all"
               >
-                {check.code}
+                <span>{check.code}</span>
+                {edits && (
+                  <RemoveButton
+                    type="button"
+                    label={t("rowCheck.remove", { name: check.name ?? check.code })}
+                    disabled={disabled}
+                    onClick={() =>
+                      void write(() =>
+                        edits.edit({ kind: "check-remove", table: place, at: check.at.from }),
+                      )
+                    }
+                  />
+                )}
               </li>
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">{t("table.rulesHint")}</p>
         </div>
       )}
+      <TableRowChecks
+        columns={table.columns}
+        disabled={disabled}
+        onAdd={(check) => write(() => edits!.edit({ kind: "check-add", table: place, ...check }))}
+      />
       <TableIndexes
         indexes={table.indexes ?? []}
         columns={table.columns}
