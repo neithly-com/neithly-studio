@@ -93,6 +93,7 @@ Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous
 demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
 Code : l'outil garde ses valeurs.
 
+**Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un en cochant ses colonnes ; retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
 Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
 Une nouvelle colonne peut être une liste de valeurs de son type : cochez **Une liste de valeurs**. Une liste n'a pas de valeur par défaut, et une relation ne peut pas être une liste.
 

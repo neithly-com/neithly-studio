@@ -108,6 +108,15 @@
     "usedByVersions_many": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise.",
     "usedByVersions_other": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise."
   },
+  "indexes": {
+    "title": "Unicité et index",
+    "unique": "Unique sur",
+    "index": "Index sur",
+    "kind": "Genre",
+    "add": "Ajouter une unicité ou un index",
+    "addThis": "Ajouter",
+    "remove": "Retirer celui sur {{columns}}"
+  },
   "tableDoc": {
     "label": "Nom affiché",
     "doc": "Documentation",
