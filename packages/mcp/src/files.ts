@@ -1,0 +1,101 @@
+import { readFile } from "@repo/element-index";
+
+import { ApiError, type Api } from "#src/api";
+
+export const repository = (project: string) => `/projects/${project}/repository`;
+
+export interface DraftRead {
+  content: string | null;
+  encoding: string;
+  updatedAt: string;
+}
+export interface FileRead {
+  content: string | null;
+  encoding: string;
+  commit: string;
+  sha: string;
+}
+
+/** The answer of a route that says "not there" as 404: undefined, any other refusal is thrown. */
+export async function orMissing<T>(call: Promise<unknown>) {
+  try {
+    return (await call) as T;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+/** The problems the editor would show for a file, in a sentence each. */
+export function problemsOf(filePath: string, content: string) {
+  if (!filePath.endsWith(".ts")) return [];
+  return readFile(filePath, content).problems.map((problem) => ({
+    severity: problem.severity,
+    code: problem.code,
+    message: problem.message,
+    ...(problem.at ? { at: problem.at } : {}),
+  }));
+}
+
+/** A file as the editor shows it: its draft, else the file of the branch; undefined when neither. */
+export interface Shown {
+  text: string;
+  base: string;
+  baseSha: string | null;
+  /** The `updatedAt` of the draft it was read from: a save over it is refused if it moved since. */
+  previous: string | null;
+}
+
+export async function readShown(api: Api, project: string, branch: string, path: string) {
+  const draft = await orMissing<DraftRead & { base: string; baseSha: string | null }>(
+    api.get(`${repository(project)}/drafts/file`, { branch, path }),
+  );
+  if (draft) {
+    // A draft that deletes the file: it is not there.
+    if (draft.content === null) return undefined;
+    return {
+      text: draft.content,
+      base: draft.base,
+      baseSha: draft.baseSha,
+      previous: draft.updatedAt,
+    } satisfies Shown;
+  }
+  const file = await orMissing<FileRead>(api.get(`${repository(project)}/file`, { branch, path }));
+  if (!file || file.encoding !== "utf-8" || file.content === null) return undefined;
+  return {
+    text: file.content,
+    base: file.commit,
+    baseSha: file.sha,
+    previous: null,
+  } satisfies Shown;
+}
+
+/** The commit a branch is at. */
+export async function headOf(api: Api, project: string, branch: string) {
+  const repo = (await api.get(repository(project))) as {
+    workspace: { branches: { name: string; head: string }[] } | null;
+  };
+  const head = repo.workspace?.branches.find((item) => item.name === branch)?.head;
+  if (!head)
+    throw new ApiError(`The branch ${branch} does not exist: create it with create_branch`);
+  return head;
+}
+
+/** TypeScript as the project formats it; the formatter's own refusal for code it cannot parse. */
+export async function formatted(
+  api: Api,
+  project: string,
+  branch: string,
+  path: string,
+  content: string,
+) {
+  if (!path.endsWith(".ts")) return content;
+  const answer = (await api.send("POST", `${repository(project)}/format`, {
+    branch,
+    path,
+    content,
+  })) as {
+    content: string;
+  };
+  return answer.content;
+}
