@@ -6,6 +6,9 @@ on:
     # runs of dev fill the turbo cache that each new pull request starts from.
     branches: [main, dev]
   pull_request:
+  # The merge queue of dev (Settings > Rules) tests the merge of a pull request with the ones ahead
+  # of it, on a branch gh-readonly-queue/dev/…, and merges only if this workflow passes there.
+  merge_group:
 
 concurrency:
   # A new push to a pull request replaces its run; each commit of main has a group, and a run,
