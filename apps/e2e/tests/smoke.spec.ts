@@ -73,7 +73,7 @@ test.describe("without a session", () => {
 
     await page.getByLabel("Email address").fill(E2E_ACCOUNT.email);
     await page.getByLabel("Password").fill(E2E_ACCOUNT.password);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
     await expect(page.getByRole("heading", { name: "Preferences", level: 1 })).toBeVisible();
     await expect(page).toHaveURL(/\/settings$/);

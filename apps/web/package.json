@@ -37,6 +37,7 @@
     "@repo/element-index": "workspace:*",
     "@repo/environment-reader": "workspace:*",
     "@repo/schemas": "workspace:*",
+    "@simplewebauthn/browser": "catalog:",
     "@t3-oss/env-core": "catalog:",
     "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",

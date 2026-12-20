@@ -187,6 +187,10 @@
       "submit": "Se connecter",
       "wrong": "Adresse e-mail ou mot de passe incorrect.",
       "tooMany": "Trop d'essais manqués pour cette adresse : réessayez dans 15 minutes.",
+      "passkey": "Se connecter avec une clé d'accès",
+      "passkeyCancelled": "La clé d'accès n'a pas été utilisée.",
+      "passkeyUnknown": "Aucune clé d'accès de cet outil n'a répondu. Connectez-vous avec votre mot de passe.",
+      "passkeyFailed": "La clé d'accès n'a pas pu servir.",
       "github": "Se connecter avec GitHub"
     },
     "signOut": "Se déconnecter du compte de {{name}}",

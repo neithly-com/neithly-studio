@@ -102,6 +102,26 @@
       "availableUndated": "Une version plus récente est sortie."
     }
   },
+  "passkeys": {
+    "title": "Clés d'accès",
+    "hint": "Connectez-vous avec cet appareil ou votre gestionnaire de mots de passe, sans mot de passe à taper. Une clé d'accès sert à l'adresse de l'outil où elle a été faite.",
+    "unavailable": "Ce navigateur ne peut pas faire de clé d'accès : il faut l'outil à une adresse HTTPS, ou sur localhost.",
+    "loading": "Lecture des clés d'accès…",
+    "loadError": "Les clés d'accès n'ont pas pu être lues.",
+    "none": "Aucune clé d'accès pour le moment.",
+    "created": "Faite le {{date}}",
+    "used": "utilisée pour la dernière fois le {{date}}",
+    "neverUsed": "jamais utilisée",
+    "name": "Nom de la clé d'accès",
+    "namePlaceholder": "Mon téléphone",
+    "make": "Faire une clé d'accès",
+    "made": "La clé d'accès {{name}} est faite.",
+    "remove": "Retirer la clé d'accès {{name}}",
+    "removed": "La clé d'accès {{name}} est retirée.",
+    "removeFailed": "La clé d'accès n'a pas pu être retirée : {{reason}}",
+    "cancelled": "La clé d'accès n'a pas été faite : la demande a été fermée ou a pris fin.",
+    "failed": "La clé d'accès n'a pas pu être faite : {{reason}}"
+  },
   "github": {
     "title": "GitHub",
     "hint": "Connectez-vous avec votre compte GitHub. Seul un compte GitHub relié ici, ou avec lequel on rejoint depuis une invitation, peut se connecter.",

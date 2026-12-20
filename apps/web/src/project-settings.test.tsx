@@ -1197,7 +1197,10 @@ describe("the settings of a project", () => {
     it("makes an application from its dialog: its folder from its name, the next free port, then the editor of its branch", async () => {
       const sent = serveRepository();
       const screen = await renderApp(settings);
-      await screen.getByRole("button", { name: "Nouvelle application" }).click();
+      await screen
+        .getByRole("region", { name: "Applications" })
+        .getByRole("button", { name: "Nouvelle application" })
+        .click();
       const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
       const folder = dialog.getByRole("textbox", { name: /^Dossier/ });
 
@@ -1241,7 +1244,10 @@ describe("the settings of a project", () => {
     it("makes a FastAPI application when the model of its extension is chosen, and says what it brings", async () => {
       const sent = serveRepository();
       const screen = await renderApp(settings);
-      await screen.getByRole("button", { name: "Nouvelle application" }).click();
+      await screen
+        .getByRole("region", { name: "Applications" })
+        .getByRole("button", { name: "Nouvelle application" })
+        .click();
       const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
 
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Facturation");
@@ -1281,7 +1287,10 @@ describe("the settings of a project", () => {
         ),
       );
       const screen = await renderApp(settings);
-      await screen.getByRole("button", { name: "Nouvelle application" }).click();
+      await screen
+        .getByRole("region", { name: "Applications" })
+        .getByRole("button", { name: "Nouvelle application" })
+        .click();
       const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
       const folder = dialog.getByRole("textbox", { name: /^Dossier/ });
 
@@ -1331,7 +1340,10 @@ describe("the settings of a project", () => {
       serveRepository();
       worker.use(getListProjectsMockHandler({ projects: [locked(["main"])] }));
       const screen = await renderApp(settings);
-      await screen.getByRole("button", { name: "Nouvelle application" }).click();
+      await screen
+        .getByRole("region", { name: "Applications" })
+        .getByRole("button", { name: "Nouvelle application" })
+        .click();
       const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
       const branch = dialog.getByRole("combobox", { name: "Branche" });
 
@@ -1343,7 +1355,10 @@ describe("the settings of a project", () => {
       const sent = serveRepository();
       worker.use(getListProjectsMockHandler({ projects: [locked(["main", "feature"])] }));
       const screen = await renderApp(settings);
-      await screen.getByRole("button", { name: "Nouvelle application" }).click();
+      await screen
+        .getByRole("region", { name: "Applications" })
+        .getByRole("button", { name: "Nouvelle application" })
+        .click();
       const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
 
       await expect

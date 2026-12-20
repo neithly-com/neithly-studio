@@ -7,7 +7,7 @@ A project is one git repository. The tool keeps its own copy of it, with or with
 Each folder of `apps/` is an application. An **API** runs NestJS and the workflow engine, or
 FastAPI; a **website** is built with Vite. A project holds 12 at most.
 
-Add an API from the project page: it goes into your changes, as drafts, and exists once committed.
+Add an API from the project page, or with **New application**, under the applications in the sidebar once the project has a repository: it goes into your changes, as drafts, and exists once committed.
 Choose its model: **NestJS**, with workflows, events and tables, or one an extension brings, such
 as **FastAPI**, in Python (import it first, see [Extensions](projects.md#extensions)), with its health, its admin API and its logs, which reads the tables of
 the project through SQLAlchemy. Workflows and events stay in the NestJS APIs.

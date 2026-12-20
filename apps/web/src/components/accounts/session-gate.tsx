@@ -1,7 +1,7 @@
 import { firstAccountSchema, PASSWORD_MIN, signInSchema } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { KeyRound, UserRoundPlus } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -16,9 +16,15 @@ import {
   useGithubEnabled,
   useGithubResult,
 } from "#src/components/accounts/github";
+import {
+  failureOf,
+  passkeysAvailable,
+  signInWithAPasskey,
+} from "#src/components/accounts/passkeys";
 import { useAppForm } from "#src/components/app-form";
 import { errorMessage } from "#src/components/form";
 import { PageLoadError } from "#src/components/load-state";
+import { Button } from "#src/components/ui/button";
 
 /**
  * The console once the browser may use it (ADR 0039): while the tool has no account, the screen
@@ -190,8 +196,51 @@ function SignIn() {
           <form.SubmitButton>{t("account.signIn.submit")}</form.SubmitButton>
         </form.Form>
       </form.AppForm>
+      {passkeysAvailable() && <PasskeySignIn onSignedIn={signedIn} />}
       {github && <GithubButton intent="signin">{t("account.signIn.github")}</GithubButton>}
       <GithubNotice result={githubResult} keys="shell:account.githubResults" />
     </Screen>
+  );
+}
+
+/** The other way in: the browser offers the passkeys it holds for this address, no address typed. */
+function PasskeySignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
+  const { t } = useTranslation("shell");
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={pending}
+        onClick={async () => {
+          setProblem(undefined);
+          setPending(true);
+          try {
+            await signInWithAPasskey();
+            await onSignedIn();
+          } catch (error) {
+            const failure = failureOf(error);
+            setProblem(
+              failure === "cancelled"
+                ? t("account.signIn.passkeyCancelled")
+                : failure === "unknown"
+                  ? t("account.signIn.passkeyUnknown")
+                  : t("account.signIn.passkeyFailed"),
+            );
+          } finally {
+            setPending(false);
+          }
+        }}
+      >
+        <KeyRound aria-hidden /> {t("account.signIn.passkey")}
+      </Button>
+      {problem && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+    </div>
   );
 }

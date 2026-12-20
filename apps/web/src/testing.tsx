@@ -149,6 +149,8 @@ const modules = http.all(/\/(?:src|node_modules|@fs|@id|@vite)\//, () => passthr
 const fallbacks = [
   // Signed in, as every page but the screens of the accounts is shown (ADR 0039).
   http.get("*/session", () => HttpResponse.json(signedIn)),
+  // The preferences list the passkeys of the account: none, unless a test says otherwise.
+  http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
   // No OAuth App of GitHub, unless a test says otherwise: nothing of it is shown.
   http.get("*/session/github", () => HttpResponse.json({ enabled: false })),
   http.get("*/projects/:projectId/environments/:environmentId/health", () =>
