@@ -175,7 +175,7 @@ function Kpi({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-lg border bg-card px-3 py-2">
       <dt className="text-xs text-muted-foreground">{term}</dt>
-      <dd className="min-w-0 text-base">{children}</dd>
+      <dd className="min-w-0 text-base [&_time]:whitespace-normal">{children}</dd>
     </div>
   );
 }

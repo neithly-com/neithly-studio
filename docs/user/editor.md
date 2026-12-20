@@ -18,7 +18,8 @@ The explorer shows the project by its elements (workflows, functions, events, ta
 files. Right-click a folder to create something in it or to delete it, a file to rename, move or
 delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. **Collapse all**, at the head of the explorer, folds every folder. Search looks through the whole branch. The system files, the configuration of the tools
 and the packages that run the engine, are greyed: the **Secondary files** setting hides them or shows them
-as the others.
+as the others. The settings page also says the view each kind of file opens in (workflows, events,
+tables, CSV and Markdown files), until you choose another one in the editor.
 
 A folder is deleted with all its files, 200 at most, in your changes: nothing leaves the branch before
 the commit. The window says what it takes out of other files, what still uses the folder, and which
@@ -47,7 +48,7 @@ the lines concerned, and keeps your comments and your formatting.
 Some code has no visual form. It shows as a **Code** node, kept as it is, that you change in the
 Code view. Nothing is lost by switching views.
 
-Click a node to open its drawer, where you change its settings. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
+A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
 menu key on it, to **Open** it, **Rename** it, **See in the code** where it is written, or
 **Delete** it. Renaming and deleting open its drawer on its name or on the question that asks you to
 confirm the deletion.

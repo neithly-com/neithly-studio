@@ -103,6 +103,7 @@ import { Organigram } from "#src/components/organigram/organigram";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
 import type { KnownTable, ValuesContext } from "#src/components/organigram/part-values";
 import { Pile } from "#src/components/organigram/pile";
+import { ProblemsContext } from "#src/components/organigram/problem-mark";
 import { RouteAccess } from "#src/components/organigram/route-access";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
@@ -1740,41 +1741,43 @@ export function FilePane({
           {/* Behind another tab, the chart waits: each write of a setting or of the documentation
               moves the whole outline, which it would draw again for nobody to see. */}
           <Activity mode={stepsHidden ? "hidden" : "visible"}>
-            <ConstantsContext value={named}>
-              <NodeMenu
-                outline={chart.workflow.outline}
-                writes={readOnly === undefined}
-                locked={mergeLocked}
-                isUndo={(node) => undoesStep(chart.workflow.outline, node)}
-                onOpen={(node, why) => {
-                  const serial = visual.open(node);
-                  setOpenFor(why && { serial, why });
-                }}
-                onShowCode={showCode}
-              >
-                <div className="h-full">
-                  {organigram ? (
-                    <Organigram
-                      {...chart}
-                      {...(visual.addInRun && {
-                        adds: { near: visual.add, inRun: visual.addInRun },
-                      })}
-                      locked={mergeLocked}
-                    />
-                  ) : (
-                    <Pile
-                      {...chart}
-                      {...(visual.addInRun && {
-                        adds: { near: visual.add, inRun: visual.addInRun },
-                        onRename: (node: OutlineNode, name: string) =>
-                          visual.edit({ kind: "rename", at: node.at.from, name }),
-                      })}
-                      locked={mergeLocked}
-                    />
-                  )}
-                </div>
-              </NodeMenu>
-            </ConstantsContext>
+            <ProblemsContext value={elementFile?.problems ?? []}>
+              <ConstantsContext value={named}>
+                <NodeMenu
+                  outline={chart.workflow.outline}
+                  writes={readOnly === undefined}
+                  locked={mergeLocked}
+                  isUndo={(node) => undoesStep(chart.workflow.outline, node)}
+                  onOpen={(node, why) => {
+                    const serial = visual.open(node);
+                    setOpenFor(why && { serial, why });
+                  }}
+                  onShowCode={showCode}
+                >
+                  <div className="h-full">
+                    {organigram ? (
+                      <Organigram
+                        {...chart}
+                        {...(visual.addInRun && {
+                          adds: { near: visual.add, inRun: visual.addInRun },
+                        })}
+                        locked={mergeLocked}
+                      />
+                    ) : (
+                      <Pile
+                        {...chart}
+                        {...(visual.addInRun && {
+                          adds: { near: visual.add, inRun: visual.addInRun },
+                          onRename: (node: OutlineNode, name: string) =>
+                            visual.edit({ kind: "rename", at: node.at.from, name }),
+                        })}
+                        locked={mergeLocked}
+                      />
+                    )}
+                  </div>
+                </NodeMenu>
+              </ConstantsContext>
+            </ProblemsContext>
           </Activity>
           {visual.adding && (
             <AddPartMenu

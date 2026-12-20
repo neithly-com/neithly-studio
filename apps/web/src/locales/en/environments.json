@@ -98,6 +98,8 @@
     "slugHint": "The identifier does not change: it is part of the addresses.",
     "branch": "Repository branch",
     "branchHint": "The one it runs: dev for Local and Dev, staging, the main branch for Production.",
+    "branchNone": "No branch",
+    "branchMissing": "{{branch}} (not in the repository)",
     "protected": "Protected",
     "protectedHint": "Its branch opens read-only in the editor, and the tool does not commit to it. An action on its runs or its workflows, or a merge into its branch, asks you to type its name. For Staging and Production.",
     "addressesLocal": "address of each on your machine",

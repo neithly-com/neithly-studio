@@ -140,6 +140,22 @@ describe("the settings", () => {
     expect(getPreferences().secondaryFiles).toBe("normal");
   });
 
+  it("sets the view each kind of file opens in, flowchart first for a workflow", async () => {
+    const screen = await renderApp("/settings");
+    await expect.element(screen.getByRole("heading", { name: "Éditeur", level: 2 })).toBeVisible();
+    expect(pressed(screen, "Vue des workflows")).toEqual(["Organigramme"]);
+    expect(pressed(screen, "Vue des fichiers markdown")).toEqual(["Côte à côte"]);
+
+    await choose(screen, "Vue des workflows", "Code");
+    await choose(screen, "Vue des fichiers csv", "Source");
+    await choose(screen, "Vue des fichiers markdown", "Aperçu");
+    expect(getPreferences()).toMatchObject({
+      editorView: "code",
+      csvView: "source",
+      markdownView: "preview",
+    });
+  });
+
   it("shows the example date in the format and the zone chosen", async () => {
     vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-11-10T12:00:00.000Z"));
