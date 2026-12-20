@@ -111,7 +111,11 @@
       "remote": "Elle est supprimée du dépôt distant aussi.",
       "type": "Pour confirmer, tapez le nom de la branche : <b>{{name}}</b>",
       "deleting": "Suppression…"
-    }
+    },
+    "hostUnknown": "Hébergeur : non lue",
+    "hostProtected": "Protégée chez l'hébergeur",
+    "hostUnprotected": "Non protégée chez l'hébergeur",
+    "hostOpen": "L'hébergeur ne la protège pas : un push n'y est pas refusé."
   },
   "conflicts": {
     "open": "Régler les conflits",
