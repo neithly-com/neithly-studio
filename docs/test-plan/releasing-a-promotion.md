@@ -1,0 +1,9 @@
+## Releasing a promotion
+
+| Cond. | Expected                                                                                                                                                                                     | Status and test                                                            |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| N     | A promotion merged into `main` is tagged by its day, its notes group its features, fixes, performance and documentation commits with their pull request, and the changelog gets them on top. | covered: `scripts/release.test.ts`; the calls to GitHub by hand            |
+| B     | A second release on the same day takes `.2`; a release with nothing for the users says so.                                                                                                   | covered: `scripts/release.test.ts`                                         |
+| I     | A commit that is not a Conventional Commit, or of a kind no user sees, stays out; a breaking change comes first.                                                                             | covered: `scripts/release.test.ts`                                         |
+| N     | A release publishes the image at its tag and at `latest`; a push to `staging` or `dev` at the name of the branch; each image carries its version, commit and channel.                        | by hand: `.github/workflows/image.yml`, `docker inspect` of a pulled image |
+| E     | A fork publishes no image.                                                                                                                                                                   | by condition in `image.yml`                                                |
