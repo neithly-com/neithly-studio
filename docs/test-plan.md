@@ -202,11 +202,13 @@ The setting `oneAtATime` (ADR 0031). Its engine tests run in a generated project
 
 `packages/definition`, `routes/<id>.json` (ADR 0045).
 
-| Cond. | Expected                                                                                                                                        | Status and test                      |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| N     | A route of actions is valid, and so is a project with no route. It comes back in the definition, and reads as the workflow of one HTTP trigger. | covered: `definition/routes.test.ts` |
-| B     | Two routes, or a route and a workflow, on one path of one app (case, final slash and parameter names aside) are refused.                        | covered: `definition/routes.test.ts` |
-| I     | An action that waits, loops, retries or undoes, an unknown table, an unknown path parameter, a path Express would throw on, a duplicate id.     | covered: `definition/routes.test.ts` |
+| Cond. | Expected                                                                                                                                        | Status and test                            |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| N     | A route of actions is valid, and so is a project with no route. It comes back in the definition, and reads as the workflow of one HTTP trigger. | covered: `definition/routes.test.ts`       |
+| B     | Two routes, or a route and a workflow, on one path of one app (case, final slash and parameter names aside) are refused.                        | covered: `definition/routes.test.ts`       |
+| I     | An action that waits, loops, retries or undoes, an unknown table, an unknown path parameter, a path Express would throw on, a duplicate id.     | covered: `definition/routes.test.ts`       |
+| N     | A workflow, a route or an event uses shared types: their fields join its input or payload, before the checks; a project with no type is valid.  | covered: `definition/shared-types.test.ts` |
+| I     | A type that does not exist, a field named by two types or by a type and the document, two types with one id, an invalid field: refused.         | covered: `definition/shared-types.test.ts` |
 
 ## Generating a project
 
@@ -1168,6 +1170,7 @@ The editor writes small changes in the text, then the API formats the file as it
 | N     | The writer sets, adds and removes fields, also as JSON; a fixed value has the control of its type; the focus stays in the drawer.                                                                    | covered: `element-index/edit-values.test.ts`, `element-index/edit-database.test.ts`, `web/visual-edit/values.test.tsx`, `web/components/organigram/part-values.test.tsx`   |
 | N     | A fixed value whose field is a text or a number offers its type and nothing (null) only; a type the value already has is kept.                                                                       | covered: `web/components/organigram/part-values.test.tsx`                                                                                                                  |
 | N     | In the list of references of a field, the names of another known type than the field expects come last in their group, greyed; any other name stays where it was.                                    | covered: `web/components/organigram/value-types.test.ts`                                                                                                                   |
+| N     | The condition of an If is shown as a form of comparisons joined by and or or, when the code is one the form can say; the code stays one switch away, and is the only side for any other expression.  | covered: `element-index/condition-tree.test.ts`, `web/visual-edit/values.test.tsx`                                                                                         |
 | N     | A part of the flowchart or the stack whose code has a problem carries a mark (error before warning) named for it; a block carries none for what is in its parts.                                     | covered: `web/components/organigram/problem-mark.test.tsx`                                                                                                                 |
 | N     | The button that takes a field or a column value off is a red trash can, named for the field.                                                                                                         | covered: `web/visual-edit/values.test.tsx`                                                                                                                                 |
 | N     | What is written in code is left to the Code view, and said.                                                                                                                                          | covered: `web/visual-edit/values.test.tsx`                                                                                                                                 |

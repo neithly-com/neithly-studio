@@ -48,6 +48,8 @@ the lines concerned, and keeps your comments and your formatting.
 Some code has no visual form. It shows as a **Code** node, kept as it is, that you change in the
 Code view. Nothing is lost by switching views.
 
+The condition of an If has two sides, **As code** and **Form**: the form lists comparisons joined by _and_ or _or_, and is offered when the condition is made of such comparisons.
+
 A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
 menu key on it, to **Open** it, **Rename** it, **See in the code** where it is written, or
 **Delete** it. Renaming and deleting open its drawer on its name or on the question that asks you to
