@@ -181,5 +181,25 @@
     "confirm": "Retirer sur une nouvelle branche",
     "failed": "Le module n'a pas été retiré : {{reason}}",
     "done": "{{name}} est retiré sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur."
+  },
+  "routes": {
+    "open": "Routes",
+    "title": "Routes de {{name}} dans {{project}}",
+    "hint": "Changez le chemin, qui peut appeler ou la limite de débit d'une route. Laissé vide, un champ garde ce que dit le module. Une mise à jour du module garde ces changements.",
+    "path": "Chemin",
+    "access": "Accès",
+    "accessOwn": "Comme le dit le module",
+    "accessPublic": "Tout le monde",
+    "accessKey": "La clé de l'API",
+    "accessUser": "Un utilisateur connecté",
+    "rateLimit": "Limite de débit",
+    "requests": "Requêtes permises pour {{route}}",
+    "seconds": "Fenêtre en secondes pour {{route}}",
+    "per": "par",
+    "secondsUnit": "s",
+    "confirm": "Enregistrer sur une nouvelle branche",
+    "busy": "Enregistrement…",
+    "failed": "Les routes n'ont pas été changées : {{reason}}",
+    "done": "Les routes de {{name}} sont changées sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur."
   }
 }

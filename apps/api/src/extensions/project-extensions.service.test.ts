@@ -394,6 +394,38 @@ describe("removing a module from a project", () => {
   });
 });
 
+describe("overriding the routes of a module", () => {
+  it("commits the overrides on a branch of its own, and lists them", async () => {
+    const { extensions, commits } = service();
+    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    const project = { ...PROJECT };
+    for (const change of commits[0]!.changes)
+      if (change.content) project[change.path] = change.content;
+
+    const routes = service(project);
+    const done = await routes.extensions.setOverrides("p", "hello", {
+      branch: "main",
+      overrides: { "GET /hello": { path: "/hi", access: "user" } },
+    });
+    expect(done.branch).toBe("ext/hello-routes");
+    expect(routes.commits[0]!.changes.map((change) => change.path).sort()).toEqual([
+      "apps/api/src/extensions.ts",
+      LOCK_FILE,
+    ]);
+    const lock = routes.commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!;
+    const listed = await service({ ...project, [LOCK_FILE]: lock }).extensions.list("p", "main");
+    expect(listed.extensions[0]?.overrides).toEqual({
+      "GET /hello": { path: "/hi", access: "user" },
+    });
+    await expect(
+      routes.extensions.setOverrides("p", "hello", {
+        branch: "main",
+        overrides: { "GET /nowhere": { path: "/x" } },
+      }),
+    ).rejects.toMatchObject({ response: { problem: "routes_not_changed" } });
+  });
+});
+
 describe("the runtime a project receives", () => {
   it("is the sources of the SDK without their tests, with a manifest of the project's", () => {
     const files = sdkFiles();

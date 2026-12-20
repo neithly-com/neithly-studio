@@ -45,3 +45,24 @@ of the extension, so an update keeps them.
 
 A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
 process: an application on several instances counts on each.
+
+## Testing an extension
+
+`@repo/extension-sdk/testing` calls a route or a provider as an application would, with no server:
+its input validated, its access asked, its middleware and rate limit run, with the variables, the
+settings and the services the test gives.
+
+```ts
+import { callRoute, authenticate } from "@repo/extension-sdk/testing";
+
+const answer = await callRoute(
+  login,
+  { body: { email: "ada@example.com", password: "correct horse battery" } },
+  { env: { BASIC_AUTH_SECRET: "s".repeat(32) }, services: { db } },
+);
+// A route of access `user`: `{ user: { id: "u1" } }`, or the auth providers that tell who calls.
+const user = await authenticate(basic, { authorization: `Bearer ${token}` }, { env });
+```
+
+A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
+its rate limit at work.
