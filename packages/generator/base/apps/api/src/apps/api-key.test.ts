@@ -35,8 +35,10 @@ describe("API_KEY", () => {
     expect(keyOf(KEY)).toBe(KEY);
     expect(keyOf(undefined)).toBeUndefined();
     expect(keyOf("")).toBeUndefined();
-    expect(() => keyOf("a".repeat(31))).toThrow();
-    expect(() => keyOf(`${"a".repeat(16)} ${"a".repeat(16)}`)).toThrow();
+    expect(() => keyOf("a".repeat(31))).toThrow("Invalid environment variables");
+    expect(() => keyOf(`${"a".repeat(16)} ${"a".repeat(16)}`)).toThrow(
+      "Invalid environment variables",
+    );
   });
 });
 
