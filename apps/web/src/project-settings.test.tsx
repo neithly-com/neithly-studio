@@ -1907,7 +1907,6 @@ describe("the repository of a project", () => {
       head: FEATURE,
       commits: { total: 0, items: [] },
       drafts: 0,
-      requests: [],
       ...more,
     });
     const commit = (subject: string) => ({
@@ -2025,22 +2024,7 @@ describe("the repository of a project", () => {
       expect(sent).toEqual([{ name: "feature/orders", expected: FEATURE, unmerged: true }]);
     });
 
-    it("sends to the open merge request that uses it, and says why the server refused", async () => {
-      serve(localRepository, deletion({ requests: [4] }));
-      const used = await renderApp(repositoryTab);
-      await used.getByRole("button", { name: "Supprimer la branche feature/orders" }).click();
-      await expect
-        .element(
-          used.getByText(
-            "La demande de fusion #4 est ouverte sur cette branche : fusionnez-la ou fermez-la d'abord.",
-          ),
-        )
-        .toBeVisible();
-      expect(
-        used.getByRole("alertdialog").getByRole("button", { name: "Supprimer la branche" }).query(),
-      ).toBeNull();
-      await used.unmount();
-
+    it("says why the server refused", async () => {
       serve(linkedRepository, deletion());
       worker.use(
         http.post("*/projects/:projectId/repository/branches/delete", () =>

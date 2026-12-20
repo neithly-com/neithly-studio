@@ -125,7 +125,6 @@ function Deletion({
   // Never from the cache: a commit may have come since it was last read.
   const read = usePreviewBranchDeletion(project.id, { branch }, { query: { gcTime: 0 } });
   const deletion = read.data;
-  const used = deletion !== undefined && deletion.requests.length > 0;
   const unmerged = deletion !== undefined && deletion.commits.total > 0;
   const exact = !unmerged || typed === branch;
 
@@ -162,7 +161,7 @@ function Deletion({
         event.preventDefault();
         // React bubbles the events of a portal through the tree: not to the form of a new branch.
         event.stopPropagation();
-        if (deletion !== undefined && !used && exact && !busy) void remove(deletion);
+        if (deletion !== undefined && exact && !busy) void remove(deletion);
       }}
     >
       <Dialog.Title className="text-base font-semibold">
@@ -179,7 +178,7 @@ function Deletion({
           <p className="text-muted-foreground">{t("branches.deletion.reading")}</p>
         )}
       </Dialog.Description>
-      {unmerged && !used && (
+      {unmerged && (
         <Field>
           <FieldLabel htmlFor={`${id}-name`}>
             <span>
@@ -208,41 +207,27 @@ function Deletion({
       )}
       <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
         <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
-          {used ? t("common:actions.close") : t("common:actions.cancel")}
+          {t("common:actions.cancel")}
         </Dialog.Close>
-        {!used && (
-          <Button
-            type="submit"
-            variant="destructive"
-            // On a dialog, the usual tint leaves its text at 4.49:1 in the dark theme.
-            className="dark:bg-destructive/15 dark:hover:bg-destructive/25"
-            disabled={deletion === undefined || !exact || busy}
-          >
-            {busy ? t("branches.deletion.deleting") : t("branches.delete")}
-          </Button>
-        )}
+        <Button
+          type="submit"
+          variant="destructive"
+          // On a dialog, the usual tint leaves its text at 4.49:1 in the dark theme.
+          className="dark:bg-destructive/15 dark:hover:bg-destructive/25"
+          disabled={deletion === undefined || !exact || busy}
+        >
+          {busy ? t("branches.deletion.deleting") : t("branches.delete")}
+        </Button>
       </div>
-      {!used && unmerged && (
-        <TypeAllHint done={exact}>{t("shell:confirmDeletion.typeAll")}</TypeAllHint>
-      )}
+      {unmerged && <TypeAllHint done={exact}>{t("shell:confirmDeletion.typeAll")}</TypeAllHint>}
     </form>
   );
 }
 
-/** What goes with a branch, or the requests that keep it. */
+/** What goes with a branch. */
 function Losses({ deletion, remote }: { deletion: BranchDeletion; remote: boolean }) {
   const { t } = useTranslation("repository");
-  const { commits, drafts, requests } = deletion;
-  if (requests.length > 0) {
-    return (
-      <p>
-        {t("branches.deletion.inRequest", {
-          count: requests.length,
-          requests: requests.map((number) => `#${number}`).join(", "),
-        })}
-      </p>
-    );
-  }
+  const { commits, drafts } = deletion;
   const shown = commits.items.slice(0, SHOWN_COMMITS);
   return (
     <>

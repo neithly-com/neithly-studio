@@ -35,7 +35,6 @@ const outdated = (more: Partial<ToolCode> = {}): ToolCode => ({
     ],
   },
   conflicts: [],
-  request: null,
   ...more,
 });
 
@@ -82,10 +81,7 @@ function serve(of: (branch: string) => ToolCode, answer?: () => Response) {
       sent.push(await request.json());
       return (
         answer?.() ??
-        HttpResponse.json(
-          { branch: "mise-a-jour-outil", commit: UPDATE, request: null, refusal: null },
-          { status: 201 },
-        )
+        HttpResponse.json({ branch: "mise-a-jour-outil", commit: UPDATE }, { status: 201 })
       );
     }),
   );
@@ -136,7 +132,6 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
         base: BASE,
         update: UPDATE,
         author: ADA,
-        title: "Mettre à jour le code de l'outil",
         files: [],
       },
     ]);

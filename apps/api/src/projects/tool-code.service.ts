@@ -10,10 +10,9 @@ import {
 } from "@repo/schemas";
 import type { z } from "zod";
 
-import { bestEffort, messageOf } from "#src/projects/background";
+import { bestEffort } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branch-commits.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/executor-client";
-import { MergeRequestsService } from "#src/projects/merge-requests.service";
 import {
   PLATFORM_AUTHOR,
   RepositoryService,
@@ -25,7 +24,6 @@ export const TOOL_MESSAGE = "chore: code of the tool";
 /** Of what it wrote before, for the applications added since the last one. */
 const BEFORE_MESSAGE = "chore: code of the tool, before its update";
 const UPDATE_MESSAGE = "chore: update the code of the tool";
-const REQUEST_TITLE = "Update the code of the tool";
 
 /**
  * The subjects that tell the code of the tool in the history of a project: the French ones are
@@ -40,8 +38,6 @@ const SUBJECTS = [
 
 /** Flat: `tool/…` has no place in a repository with a branch named `tool`. */
 const UPDATE_BRANCH = "tool-update";
-/** An update still open may have the name it had in French. */
-const UPDATE_BRANCHES = new RegExp(`^(?:${UPDATE_BRANCH}|mise-a-jour-outil)(-\\d+)?$`);
 /** The names tried, for a branch made meanwhile under the one that was free. */
 const NAME_ATTEMPTS = 5;
 
@@ -56,8 +52,8 @@ const isMissing = (error: unknown) =>
 
 /**
  * The code the tool wrote in a project, brought up to date (ADR 0030, K2): what it writes today is
- * merged with what the project made of what it wrote last, on a branch of its own, which a merge
- * request brings to the branch it was asked for. Nothing changes before someone merges it.
+ * merged with what the project made of what it wrote last, on a branch of its own, which is merged
+ * into the branch it was asked for like any other (ADR 0048). Nothing changes before someone does.
  */
 @Injectable()
 export class ToolCodeService {
@@ -65,7 +61,6 @@ export class ToolCodeService {
 
   constructor(
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
-    @Inject(MergeRequestsService) private readonly requests: MergeRequestsService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
   ) {}
@@ -86,7 +81,6 @@ export class ToolCodeService {
         merge: null,
         files: { total: 0, items: [] },
         conflicts: [],
-        request: null,
       };
     }
     const title = await this.titleAt(projectId, branch, found.commit);
@@ -122,7 +116,6 @@ export class ToolCodeService {
       merge: outdated ? { base, update } : null,
       files,
       conflicts,
-      request: await this.openRequest(projectId, branch),
     };
   }
 
@@ -138,8 +131,8 @@ export class ToolCodeService {
   }
 
   /**
-   * Makes the branch of the update, every conflict as chosen, and opens its merge request. A host
-   * that refuses the request leaves the branch, and its reason is given with it.
+   * Makes the branch of the update, every conflict as chosen. The merge into the branch asked for is
+   * the person's, from the editor.
    */
   async update(projectId: string, body: z.output<typeof updateToolCodeSchema>) {
     await this.repositories.existing(projectId);
@@ -160,21 +153,7 @@ export class ToolCodeService {
       commit: made.commit,
       paths: made.paths,
     });
-    const answer = { branch: made.name, commit: made.commit };
-    try {
-      const { number } = await this.requests.create(projectId, {
-        title: body.title ?? REQUEST_TITLE,
-        source: made.name,
-        target: body.branch,
-        author: body.author,
-      });
-      return { ...answer, request: number, refusal: null };
-    } catch (error) {
-      if (!(error instanceof ExecutorError)) throw error;
-      this.logger.warn(`No request for ${made.name} of ${projectId}: ${error.message}`);
-      const { problem, said } = error;
-      return { ...answer, request: null, refusal: { problem, ...(said ? { said } : {}) } };
-    }
+    return { branch: made.name, commit: made.commit };
   }
 
   private async makeBranch(projectId: string, body: z.output<typeof updateToolCodeSchema>) {
@@ -200,24 +179,6 @@ export class ToolCodeService {
         }
         throw error;
       }
-    }
-  }
-
-  /** The number of an update of the branch still open. A host that does not say: none. */
-  private async openRequest(projectId: string, branch: string) {
-    try {
-      const { requests } = await this.requests.list(projectId);
-      const open = requests.find(
-        (request) =>
-          request.state === "open" &&
-          request.target === branch &&
-          UPDATE_BRANCHES.test(request.source),
-      );
-      return open?.number ?? null;
-    } catch (error) {
-      if (!(error instanceof ExecutorError)) throw error;
-      this.logger.warn(`The requests of ${projectId} not read: ${messageOf(error)}`);
-      return null;
     }
   }
 

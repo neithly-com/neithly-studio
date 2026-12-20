@@ -7,10 +7,6 @@
     "git": "Serveur git sans interface"
   },
   "refusal": {
-    "forbidden": "L'hébergeur refuse. Le jeton doit pouvoir lire, ouvrir et fusionner ses demandes de fusion : remplacez-le s'il ne le peut pas.",
-    "forbiddenSaying": "L'hébergeur refuse : « {{said}} ». Le jeton doit pouvoir lire, ouvrir et fusionner ses demandes de fusion : remplacez-le s'il ne le peut pas.",
-    "refused": "L'hébergeur a refusé, sans dire pourquoi. Rien n'a changé.",
-    "refusedSaying": "L'hébergeur a refusé : « {{said}} ». Rien n'a changé.",
     "executorUnavailable": "Le serveur d'exécution ne répond pas : réessayez dans un instant.",
     "remoteAuth": "Le dépôt distant refuse le jeton : il doit pouvoir lire et pousser sur ce dépôt.",
     "remoteUnavailable": "Le dépôt distant ne répond pas : vérifiez son adresse.",
@@ -27,11 +23,8 @@
     "fileExists": "Ce fichier existe déjà sur la branche, ou en brouillon.",
     "draftMoved": "Le brouillon a été enregistré ailleurs entre-temps (un autre onglet, ou une autre personne) : recommencez.",
     "devUnavailable": "Le serveur d'exécution n'a pas de base pour Dev : réglez DEV_DATABASE_URL et DEV_VALKEY_URL.",
-    "targetAbsent": "La cible n'existe pas chez l'hébergeur : une demande a besoin d'une branche cible. Créez-la d'abord.",
-    "forkRequest": "Cette demande vient d'un fork, la branche d'un autre dépôt : elle se relit et se fusionne chez l'hébergeur.",
     "defaultBranch": "La branche par défaut ne se supprime pas : le dépôt part d'elle.",
     "environmentBranch": "Un environnement suit cette branche : changez d'abord la branche de l'environnement.",
-    "requestBranch": "Une demande de fusion est ouverte sur cette branche : fusionnez-la ou fermez-la d'abord.",
     "notMerged": "La branche a reçu un commit qu'aucune autre n'a : relisez ce qu'elle contient avant de la supprimer.",
     "migrationsUnreadable": "L'outil ne sait pas lire l'historique des migrations : un « snapshot.json » manque, ou vient d'une autre version de drizzle-kit. Réparez-le sur votre poste.",
     "migrationWriting": "L'outil écrit encore la migration du dernier changement de tables : attendez quelques secondes, puis recommencez.",
@@ -116,9 +109,6 @@
       "drafts_many": "{{count, number}} brouillons y sont gardés : l'éditeur propose ensuite de les déplacer vers une autre branche, ou de les abandonner.",
       "drafts_other": "{{count, number}} brouillons y sont gardés : l'éditeur propose ensuite de les déplacer vers une autre branche, ou de les abandonner.",
       "remote": "Elle est supprimée du dépôt distant aussi.",
-      "inRequest_one": "La demande de fusion {{requests}} est ouverte sur cette branche : fusionnez-la ou fermez-la d'abord.",
-      "inRequest_many": "Les demandes de fusion {{requests}} sont ouvertes sur cette branche : fusionnez-les ou fermez-les d'abord.",
-      "inRequest_other": "Les demandes de fusion {{requests}} sont ouvertes sur cette branche : fusionnez-les ou fermez-les d'abord.",
       "type": "Pour confirmer, tapez le nom de la branche : <b>{{name}}</b>",
       "deleting": "Suppression…"
     }

@@ -549,15 +549,15 @@ The executor (`apps/executor`, ADR 0020): a bare git repository per project, tha
 
 ADR 0029, stage 1: in the bare repository, without checking files out.
 
-| Cond. | Expected                                                                                                                                                                                                                   | Status and test                           |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| N     | The comparison lists commits, files and migrations, and what the merge would do; after the merge it still says what it brought. The merge moves the target, or makes a merge commit; the target is pushed, never by force. | covered: `executor/branch-merges.test.ts` |
-| B     | 250 commits and 1,000 files at most, with the totals.                                                                                                                                                                      | covered: `executor/branch-merges.test.ts` |
-| I     | A branch with itself: 400; a missing source: 404; a conflict: 409 with its files, and nothing written.                                                                                                                     | covered: `executor/branch-merges.test.ts` |
-| P     | A push the server refuses puts the target back, with what it said.                                                                                                                                                         | covered: `executor/branch-merges.test.ts` |
-| C     | A branch that moved, here or on the server: 409, and nothing is merged.                                                                                                                                                    | covered: `executor/branch-merges.test.ts` |
+| Cond. | Expected                                                                                                                                                                    | Status and test                           |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| N     | The comparison lists commits, files and migrations, and what the merge would do; The merge moves the target, or makes a merge commit; the target is pushed, never by force. | covered: `executor/branch-merges.test.ts` |
+| B     | 250 commits and 1,000 files at most, with the totals.                                                                                                                       | covered: `executor/branch-merges.test.ts` |
+| I     | A branch with itself: 400; a missing source: 404; a conflict: 409 with its files, and nothing written.                                                                      | covered: `executor/branch-merges.test.ts` |
+| P     | A push the server refuses puts the target back, with what it said.                                                                                                          | covered: `executor/branch-merges.test.ts` |
+| C     | A branch that moved, here or on the server: 409, and nothing is merged.                                                                                                     | covered: `executor/branch-merges.test.ts` |
 
-## Settling the conflicts of a request
+## Settling the conflicts of a merge
 
 | Cond. | Expected                                                                                                                                                                                                                                                                       | Status and test                                                            |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
@@ -584,27 +584,27 @@ ADR 0029, stage 1: in the bare repository, without checking files out.
 
 ## Deleting a branch
 
-| Cond. | Expected                                                                                                                                                           | Status and test                                                                                             |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| N     | A merged branch is deleted without losing anything; its request still shows what it brought, and its drafts stay. Offered in the settings and on a merged request. | covered: `executor/branch-merges.test.ts`, `api/projects/projects.test.ts`, `web/project-settings.test.tsx` |
-| I     | The branch of an environment, the default one, or one an open request uses is refused.                                                                             | covered: `api/projects/projects.test.ts`, `executor/branch-merges.test.ts`                                  |
-| P     | It is deleted on the remote first; a refusal is said in the window.                                                                                                | covered: `executor/branch-merges.test.ts`, `api/projects/projects.test.ts`, `web/project-settings.test.tsx` |
-| C     | A branch that moved, here or on the server: 409, and no commit is lost.                                                                                            | covered: `executor/branch-merges.test.ts`, `api/projects/projects.test.ts`                                  |
-| E     | The folders of its checks go with it, the others stay.                                                                                                             | covered: `executor/branch-merges.test.ts`                                                                   |
-| S     | Commits no other branch has are listed first, and the name must be typed.                                                                                          | covered: `executor/branch-merges.test.ts`, `api/projects/projects.test.ts`, `web/project-settings.test.tsx` |
+| Cond. | Expected                                                                                          | Status and test                                                                                             |
+| ----- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| N     | A merged branch is deleted without losing anything, and its drafts stay. Offered in the settings. | covered: `executor/branch-merges.test.ts`, `api/projects/projects.test.ts`, `web/project-settings.test.tsx` |
+| I     | The branch of an environment and the default one are refused.                                     | covered: `api/projects/projects.test.ts`, `executor/branch-merges.test.ts`                                  |
+| P     | It is deleted on the remote first; a refusal is said in the window.                               | covered: `executor/branch-merges.test.ts`, `api/projects/projects.test.ts`, `web/project-settings.test.tsx` |
+| C     | A branch that moved, here or on the server: 409, and no commit is lost.                           | covered: `executor/branch-merges.test.ts`, `api/projects/projects.test.ts`                                  |
+| E     | The folders of its checks go with it, the others stay.                                            | covered: `executor/branch-merges.test.ts`                                                                   |
+| S     | Commits no other branch has are listed first, and the name must be typed.                         | covered: `executor/branch-merges.test.ts`, `api/projects/projects.test.ts`, `web/project-settings.test.tsx` |
 
 ## Updating the code of the tool
 
 ADR 0030.
 
-| Cond. | Expected                                                                                                                                                                                                            | Status and test                                                                                                               |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| N     | The last commit of the tool is found in the history; the update is a merge commit on a branch of its own, offered as a merge request, with the changes of the project kept and its conflicts settled in the window. | covered: `generator/starter.test.ts`, `executor/tool-code.test.ts`, `api/projects/projects.test.ts`, `web/tool-code.test.tsx` |
-| B     | Nothing to take: no commit. An application added since gets the code; a deleted one does not come back.                                                                                                             | covered: `executor/tool-code.test.ts`, `api/projects/projects.test.ts`, `web/tool-code.test.tsx`                              |
-| I     | A repository the tool did not write has no update.                                                                                                                                                                  | covered: `api/projects/projects.test.ts`                                                                                      |
-| P     | A host that refuses to open the request leaves the branch, with the reason.                                                                                                                                         | covered: `api/projects/projects.test.ts`, `web/tool-code.test.tsx`                                                            |
-| C     | A branch that moved is compared again, and the choices that still hold are kept.                                                                                                                                    | covered: `executor/tool-code.test.ts`, `api/projects/projects.test.ts`, `web/tool-code.test.tsx`                              |
-| E     | When packages change version, the lockfile is made again.                                                                                                                                                           | covered: `api/projects/projects.test.ts`                                                                                      |
+| Cond. | Expected                                                                                                                                                                                                              | Status and test                                                                                                               |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| N     | The last commit of the tool is found in the history; the update is a merge commit on a branch of its own, left for the person to merge, with the changes of the project kept and its conflicts settled in the window. | covered: `generator/starter.test.ts`, `executor/tool-code.test.ts`, `api/projects/projects.test.ts`, `web/tool-code.test.tsx` |
+| B     | Nothing to take: no commit. An application added since gets the code; a deleted one does not come back.                                                                                                               | covered: `executor/tool-code.test.ts`, `api/projects/projects.test.ts`, `web/tool-code.test.tsx`                              |
+| I     | A repository the tool did not write has no update.                                                                                                                                                                    | covered: `api/projects/projects.test.ts`                                                                                      |
+| P     | A branch that cannot be made says why.                                                                                                                                                                                | covered: `api/projects/projects.test.ts`, `web/tool-code.test.tsx`                                                            |
+| C     | A branch that moved is compared again, and the choices that still hold are kept.                                                                                                                                      | covered: `executor/tool-code.test.ts`, `api/projects/projects.test.ts`, `web/tool-code.test.tsx`                              |
+| E     | When packages change version, the lockfile is made again.                                                                                                                                                             | covered: `api/projects/projects.test.ts`                                                                                      |
 
 ## Recognising the host of a repository
 
@@ -615,43 +615,6 @@ ADR 0030.
 | I     | An unknown host: 400; no remote: 409.                                                                                               | covered: `api/projects/projects.test.ts`                                          |
 | P     | An unreachable server does not prevent the link, and is not taken for a plain git server.                                           | covered: `api/projects/projects.test.ts`, `web/project-settings.test.tsx`         |
 | S     | The token only goes to the server of its address, and no redirection is followed.                                                   | covered: `api/projects/projects.test.ts`, `api/projects/repository-hosts.test.ts` |
-
-## Keeping the merge requests of a project
-
-| Cond. | Expected                                                                                                                            | Status and test                                                                  |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| N     | Open, compare again at each reading, merge at the commits the page read, close. A merged one keeps what it brought.                 | covered: `api/projects/projects.test.ts`, `api/projects/executor-client.test.ts` |
-| I     | A conflict, nothing to merge, a branch that moved or a second request on the same branches: 409. Bad names: 400; unknown ones: 404. | covered: `api/projects/projects.test.ts`                                         |
-| P     | The refusal of a plain git server is given back.                                                                                    | covered: `api/projects/projects.test.ts`, `api/projects/executor-client.test.ts` |
-| C     | Two merges of one request: one passes. Requests opened together have different numbers.                                             | covered: `api/projects/projects.test.ts`                                         |
-| E     | A host is recognised at the first request. A branch an environment follows and the repository lacks is shown.                       | covered: `api/projects/projects.test.ts`, `web/project-settings.test.tsx`        |
-
-## Mirroring the pull requests of GitHub
-
-| Cond. | Expected                                                                                                                                                         | Status and test                                                                                                           |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| N     | They are read at GitHub each time, with the token of the repository; opening, merging and closing happen there, and a fast-forward is a push that is not forced. | covered: `api/projects/projects.test.ts`, `api/projects/github-requests.test.ts`, `api/projects/repository-hosts.test.ts` |
-| I     | An address that names no repository is refused.                                                                                                                  | covered: `api/projects/github-requests.test.ts`                                                                           |
-| P     | A refusal of GitHub is given in its own words.                                                                                                                   | covered: `api/projects/projects.test.ts`                                                                                  |
-| E     | A push the protections refuse becomes a merge commit of GitHub. Forks and deleted accounts are named as GitHub names them.                                       | covered: `api/projects/projects.test.ts`, `api/projects/github-requests.test.ts`                                          |
-
-## Mirroring the merge requests of GitLab
-
-| Cond. | Expected                                                             | Status and test                                                                  |
-| ----- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| N     | The same on gitlab.com or a server of one's own, subgroups included. | covered: `api/projects/projects.test.ts`, `api/projects/gitlab-requests.test.ts` |
-| B     | Without words, a refusal is said by its status.                      | covered: `api/projects/gitlab-requests.test.ts`                                  |
-| I     | An address that names no project is refused.                         | covered: `api/projects/gitlab-requests.test.ts`                                  |
-| P     | A refusal of GitLab is given in its own words, and nothing moves.    | covered: `api/projects/projects.test.ts`                                         |
-
-## Mirroring the pull requests of Gitea and Forgejo
-
-| Cond. | Expected                                                                   | Status and test                                                                 |
-| ----- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| N     | The same at both hosts, where a fast-forward goes through theirs.          | covered: `api/projects/projects.test.ts`, `api/projects/gitea-requests.test.ts` |
-| B     | The source of a request is named even when its branch or its fork is gone. | covered: `api/projects/gitea-requests.test.ts`                                  |
-| I     | An address that names no repository is refused.                            | covered: `api/projects/gitea-requests.test.ts`                                  |
-| P     | A refusal of the host is given in its own words, and nothing moves.        | covered: `api/projects/projects.test.ts`                                        |
 
 ## Giving a project its repository
 
