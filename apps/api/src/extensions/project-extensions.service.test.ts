@@ -103,11 +103,11 @@ function github(downloads: string[] = []) {
 function withOldHello(route: string, files = ["src/hello.route.ts"]) {
   return {
     ...PROJECT,
-    "packages/hello/src/hello.route.ts": route,
+    "packages/alice--hello/src/hello.route.ts": route,
     [LOCK_FILE]: JSON.stringify({
       version: 1,
       extensions: {
-        hello: {
+        "alice--hello": {
           id: "alice/hello",
           version: "0.9.0",
           settings: { loud: false },
@@ -140,7 +140,7 @@ function service(project: Record<string, string> = PROJECT, downloads: string[] 
       head: "h",
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
-    describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/hello" }] }),
+    describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
     mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
       input.ours === input.ancestor
@@ -194,7 +194,7 @@ function service(project: Record<string, string> = PROJECT, downloads: string[] 
 describe("adding a module to a project", () => {
   it("shows what its plan would write, for the settings given, before writing anything", async () => {
     const { extensions, commits } = service();
-    const preview = await extensions.preview("p", "hello", {
+    const preview = await extensions.preview("p", "alice--hello", {
       branch: "main",
       apps: ["api"],
       settings: { loud: true },
@@ -208,7 +208,7 @@ describe("adding a module to a project", () => {
       ],
     });
     expect(preview.files).toContainEqual({
-      path: "packages/hello/src/shout.route.ts",
+      path: "packages/alice--hello/src/shout.route.ts",
       change: "added",
     });
     expect(preview.files).toContainEqual({ path: "apps/api/src/app.module.ts", change: "changed" });
@@ -220,7 +220,7 @@ describe("adding a module to a project", () => {
   });
 
   it("takes the default of a setting not given", async () => {
-    const preview = await service().extensions.preview("p", "hello", {
+    const preview = await service().extensions.preview("p", "alice--hello", {
       branch: "main",
       apps: ["api"],
       settings: {},
@@ -230,15 +230,15 @@ describe("adding a module to a project", () => {
 
   it("commits it on a branch of its own, named after it and free", async () => {
     const { extensions, commits, branches } = service();
-    const added = await extensions.add("p", "hello", {
+    const added = await extensions.add("p", "alice--hello", {
       branch: "main",
       apps: ["api"],
       settings: {},
     });
-    expect(branches).toEqual([{ name: "ext/hello-2", from: "main" }]);
-    expect(added).toEqual({ branch: "ext/hello-2", commit: "c2" });
+    expect(branches).toEqual([{ name: "ext/alice--hello-2", from: "main" }]);
+    expect(added).toEqual({ branch: "ext/alice--hello-2", commit: "c2" });
     const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!;
-    expect(readLock(lock.content!).extensions.hello).toMatchObject({
+    expect(readLock(lock.content!).extensions["alice--hello"]).toMatchObject({
       id: "alice/hello",
       apps: ["api"],
     });
@@ -246,7 +246,7 @@ describe("adding a module to a project", () => {
 
   it("formats the TypeScript and JSON it writes with the project's formatter before committing", async () => {
     const { extensions, formatted, commits } = service();
-    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
     expect(formatted).toContain("apps/api/src/app.module.ts");
     expect(formatted).toContain("apps/api/src/extensions.ts");
     expect(formatted).toContain(LOCK_FILE);
@@ -257,7 +257,7 @@ describe("adding a module to a project", () => {
   it("refuses an application of another kind, and an extension the instance does not have", async () => {
     const { extensions, commits } = service();
     await expect(
-      extensions.add("p", "hello", { branch: "main", apps: ["site"], settings: {} }),
+      extensions.add("p", "alice--hello", { branch: "main", apps: ["site"], settings: {} }),
     ).rejects.toMatchObject({
       response: {
         problem: "extension_not_added",
@@ -272,12 +272,16 @@ describe("adding a module to a project", () => {
 
   it("lists the modules of a branch from its lock file", async () => {
     const { extensions, commits } = service();
-    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: { loud: true } });
+    await extensions.add("p", "alice--hello", {
+      branch: "main",
+      apps: ["api"],
+      settings: { loud: true },
+    });
     const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!;
     const listed = await service({ ...PROJECT, [LOCK_FILE]: lock }).extensions.list("p", "main");
     expect(listed.extensions).toEqual([
       expect.objectContaining({
-        slug: "hello",
+        slug: "alice--hello",
         version: "1.0.0",
         apps: ["api"],
         settings: { loud: true },
@@ -290,16 +294,16 @@ describe("updating a module of a project", () => {
   it("replaces a file the person left alone with the new version, reading the old one from its release", async () => {
     const downloads: string[] = [];
     const { extensions, commits } = service(withOldHello("export default 0;\n"), downloads);
-    const preview = await extensions.preview("p", "hello", {
+    const preview = await extensions.preview("p", "alice--hello", {
       branch: "main",
       apps: ["api"],
       settings: {},
     });
     expect(preview).toMatchObject({ installed: "0.9.0", conflicts: [], warnings: [] });
 
-    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
     const route = commits[0]!.changes.find(
-      (change) => change.path === "packages/hello/src/hello.route.ts",
+      (change) => change.path === "packages/alice--hello/src/hello.route.ts",
     );
     expect(route?.content).toBe("export default 1;\n");
     expect(commits[0]).toMatchObject({
@@ -311,16 +315,16 @@ describe("updating a module of a project", () => {
 
   it("merges a file both the person and the new version changed, and names the conflicts", async () => {
     const { extensions, commits } = service(withOldHello("export default 0; // mine\n"));
-    const preview = await extensions.preview("p", "hello", {
+    const preview = await extensions.preview("p", "alice--hello", {
       branch: "main",
       apps: ["api"],
       settings: {},
     });
-    expect(preview.conflicts).toEqual(["packages/hello/src/hello.route.ts"]);
+    expect(preview.conflicts).toEqual(["packages/alice--hello/src/hello.route.ts"]);
 
-    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
     const route = commits[0]!.changes.find(
-      (change) => change.path === "packages/hello/src/hello.route.ts",
+      (change) => change.path === "packages/alice--hello/src/hello.route.ts",
     );
     expect(route?.content).toBe(
       "<<<<<<< yours\nexport default 0; // mine\n=======\nexport default 1;\n>>>>>>>\n",
@@ -334,7 +338,7 @@ describe("updating a module of a project", () => {
       "/etc/passwd",
     ]);
     const { extensions, commits } = service(project);
-    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
     const written = commits[0]!.changes.map((change) => change.content ?? "").join("");
     expect(written).not.toContain("not for the project");
   });
@@ -344,7 +348,7 @@ describe("removing a module from a project", () => {
   /** The project once `hello` is added, as the commit of the add leaves it. */
   async function withHello() {
     const { extensions, commits } = service();
-    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
     const project = { ...PROJECT };
     for (const change of commits[0]!.changes) {
       if (change.content === null) delete project[change.path];
@@ -355,41 +359,52 @@ describe("removing a module from a project", () => {
 
   it("shows what goes, then commits it on a branch of its own", async () => {
     const { extensions, commits, branches } = service(await withHello());
-    const preview = await extensions.previewRemoval("p", "hello", {
+    const preview = await extensions.previewRemoval("p", "alice--hello", {
       branch: "main",
       deleteTables: false,
     });
     expect(preview.problems).toEqual([]);
     expect(preview.files).toContainEqual({
-      path: "packages/hello/src/hello.route.ts",
+      path: "packages/alice--hello/src/hello.route.ts",
       change: "removed",
     });
     expect(commits).toEqual([]);
 
-    const removed = await extensions.remove("p", "hello", { branch: "main", deleteTables: false });
-    expect(branches).toEqual([{ name: "ext/hello-removal", from: "main" }]);
-    expect(removed.branch).toBe("ext/hello-removal");
+    const removed = await extensions.remove("p", "alice--hello", {
+      branch: "main",
+      deleteTables: false,
+    });
+    expect(branches).toEqual([{ name: "ext/alice--hello-removal", from: "main" }]);
+    expect(removed.branch).toBe("ext/alice--hello-removal");
     const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!;
     expect(readLock(lock.content!).extensions).toEqual({});
     expect(commits[0]).toMatchObject({
-      message: "feat: remove the extension hello, keeping its tables",
+      message: "feat: remove the extension alice--hello, keeping its tables",
     });
   });
 
   it("deletes the tables only with the name typed again, and refuses a module the branch lacks", async () => {
     const { extensions, commits } = service(await withHello());
     await expect(
-      extensions.remove("p", "hello", { branch: "main", deleteTables: true, confirm: "Hello" }),
+      extensions.remove("p", "alice--hello", {
+        branch: "main",
+        deleteTables: true,
+        confirm: "Alice--hello",
+      }),
     ).rejects.toMatchObject({ response: { problem: "extension_not_removed" } });
     await expect(
-      service().extensions.remove("p", "hello", { branch: "main", deleteTables: false }),
+      service().extensions.remove("p", "alice--hello", { branch: "main", deleteTables: false }),
     ).rejects.toMatchObject({
-      response: { problems: ["The branch has no extension hello"] },
+      response: { problems: ["The branch has no extension alice--hello"] },
     });
     expect(commits).toEqual([]);
-    await extensions.remove("p", "hello", { branch: "main", deleteTables: true, confirm: "hello" });
+    await extensions.remove("p", "alice--hello", {
+      branch: "main",
+      deleteTables: true,
+      confirm: "alice--hello",
+    });
     expect(commits[0]).toMatchObject({
-      message: "feat: remove the extension hello and its tables",
+      message: "feat: remove the extension alice--hello and its tables",
     });
   });
 });
@@ -397,17 +412,17 @@ describe("removing a module from a project", () => {
 describe("overriding the routes of a module", () => {
   it("commits the overrides on a branch of its own, and lists them", async () => {
     const { extensions, commits } = service();
-    await extensions.add("p", "hello", { branch: "main", apps: ["api"], settings: {} });
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
     const project = { ...PROJECT };
     for (const change of commits[0]!.changes)
       if (change.content) project[change.path] = change.content;
 
     const routes = service(project);
-    const done = await routes.extensions.setOverrides("p", "hello", {
+    const done = await routes.extensions.setOverrides("p", "alice--hello", {
       branch: "main",
       overrides: { "GET /hello": { path: "/hi", access: "user" } },
     });
-    expect(done.branch).toBe("ext/hello-routes");
+    expect(done.branch).toBe("ext/alice--hello-routes");
     expect(routes.commits[0]!.changes.map((change) => change.path).sort()).toEqual([
       "apps/api/src/extensions.ts",
       LOCK_FILE,
@@ -418,7 +433,7 @@ describe("overriding the routes of a module", () => {
       "GET /hello": { path: "/hi", access: "user" },
     });
     await expect(
-      routes.extensions.setOverrides("p", "hello", {
+      routes.extensions.setOverrides("p", "alice--hello", {
         branch: "main",
         overrides: { "GET /nowhere": { path: "/x" } },
       }),

@@ -165,6 +165,7 @@
   },
   "choice": {
     "event": "Événement",
+    "kind": "Type de départ",
     "table": "Table",
     "function": "Fonction"
   },
@@ -691,6 +692,7 @@
     "web": "Adresse web…",
     "text": "texte"
   },
+  "codeOpen": "Ouvrir dans l'éditeur",
   "codeHint": "Entrée commence une ligne ; Ctrl Entrée l'écrit, comme quitter le champ ; Échap remet le code.",
   "expression": {
     "none": "Aucune proposition ici.",

@@ -532,6 +532,10 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .getByRole("combobox");
     await field.fill("input.");
     await expect.element(screen.getByRole("option", { name: "input.order_id" })).toBeVisible();
+    // A field is a sub-list of its name (#516): indented under it.
+    expect(screen.getByRole("option", { name: "input.order_id" }).element().className).toContain(
+      "ml-4",
+    );
   });
 
   it("offers no field of a name taken out of the input", async () => {
