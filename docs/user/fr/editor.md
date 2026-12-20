@@ -17,7 +17,7 @@ un enregistrement dure un instant, et rien n'est perdu.
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
-fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche.
+fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier, et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
 grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres. La page des réglages dit aussi la vue où s'ouvre chaque type de fichier
 (workflows, événements, tables, fichiers CSV et Markdown), tant que vous n'en choisissez pas une autre
@@ -70,6 +70,10 @@ La vue Code a la complétion, les erreurs, **Aller à la définition**, **Trouve
 installés, ce que l'outil fait de lui-même. Le panneau Problèmes rassemble ce qui ne va pas dans le
 projet.
 
+Le linter du projet (oxlint) marque ses remarques dans le code, à côté des erreurs de type, environ
+une seconde après la dernière frappe. Survolez une marque pour la lire ; quand le linter a une
+correction, elle est proposée sous le message.
+
 Les fichiers Python d'une application FastAPI sont colorés eux aussi, et leurs erreurs viennent de
 Pyright, que l'extension FastAPI apporte. Pyright lit les bibliothèques que l'application a
 installées : il attend donc que la branche soit installée, comme la barre d'état le dit. Il lit les
@@ -93,8 +97,13 @@ Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous
 demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
 Code : l'outil garde ses valeurs.
 
+**Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un en cochant ses colonnes ; retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
+
+**Une contrainte sur la ligne** compare des colonnes de la même ligne, comme un maximum qui doit rester au-dessus d'un minimum. Tapez son nom et une expression sur `value` (`value.maximum >= value.minimum * 2`), avec des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!` ; le champ propose les colonnes après `value.`. Elle est écrite comme un `check` nommé de la table, et listée sous _Règles écrites dans le code_, où sa corbeille la retire.
 Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
 Une nouvelle colonne peut être une liste de valeurs de son type : cochez **Une liste de valeurs**. Une liste n'a pas de valeur par défaut, et une relation ne peut pas être une liste.
+
+**Ajouter une colonne** en écrit une aussitôt : un texte facultatif nommé `colonne_1` (puis `colonne_2`…), que vous renommez, retypez et contraignez dans sa ligne. **Détailler une nouvelle colonne** ouvre le formulaire pour une colonne dont vous voulez d'abord choisir le type, la valeur par défaut et les contraintes. Le crayon à côté d'une valeur par défaut transforme son texte en champ dans la cellule : tapez ou choisissez la valeur, Entrée, et la cellule la redit.
 
 Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le code qui le lit, dans
 chaque application : chaque fichier changé devient un brouillon. Quand quelque chose doit s'écrire à

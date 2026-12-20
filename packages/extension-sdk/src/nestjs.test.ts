@@ -1,0 +1,200 @@
+import "reflect-metadata";
+import { Test } from "@nestjs/testing";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { z } from "zod";
+
+import { defineProvider, defineRoute } from "./index";
+import { EXTENSION_USERS, ExtensionsModule, type InstalledExtension } from "./nestjs";
+
+const STORE = Symbol("STORE");
+
+/** A sign-in of tests: `Bearer <id>:<role>`. */
+const tokens = defineProvider({
+  kind: "auth",
+  name: "tokens",
+  authenticate: (request) => {
+    const match = /^Bearer (\w+):(\w+)$/.exec(request.headers.authorization ?? "");
+    return match ? { id: match[1]!, roles: [match[2]!] } : null;
+  },
+});
+
+const hello = defineRoute({
+  method: "POST",
+  path: "/hello",
+  summary: "Greets someone",
+  access: "public",
+  input: { body: z.object({ name: z.string().min(1) }) },
+  handle: ({ body, env }) => ({
+    status: 200,
+    body: { text: `Hello ${body.name}${env.DEMO_SUFFIX ?? ""}` },
+  }),
+});
+
+const me = defineRoute({
+  method: "GET",
+  path: "/me",
+  access: "user",
+  handle: ({ user }) => ({ status: 200, body: { id: user?.id } }),
+});
+
+const admin = defineRoute({
+  method: "GET",
+  path: "/admin",
+  access: { role: "admin" },
+  handle: () => ({ status: 204 }),
+});
+
+const keyed = defineRoute({
+  method: "GET",
+  path: "/keyed/:id",
+  access: "key",
+  input: { params: z.object({ id: z.coerce.number().int() }) },
+  rateLimit: { requests: 2, seconds: 60 },
+  handle: ({ params, services }) => ({
+    status: 200,
+    body: { id: params.id, store: (services.store as { name: string }).name },
+  }),
+});
+
+const optional = defineRoute({
+  method: "POST",
+  path: "/register",
+  access: "public",
+  enabled: (settings) => settings.registration === true,
+  handle: () => ({ status: 201 }),
+});
+
+const guarded = defineRoute({
+  method: "GET",
+  path: "/guarded",
+  access: "public",
+  middleware: [
+    async (context, next) =>
+      context.request.headers["x-stop"] ? { status: 418, body: { message: "stopped" } } : next(),
+  ],
+  handle: () => ({ status: 200, body: { passed: true } }),
+});
+
+const failing = defineRoute({
+  method: "GET",
+  path: "/failing",
+  access: "public",
+  handle: () => {
+    throw new Error("secret detail");
+  },
+});
+
+const demo = (more: Partial<InstalledExtension> = {}): InstalledExtension => ({
+  slug: "demo",
+  settings: { registration: false },
+  env: ["DEMO_SUFFIX"],
+  routes: [hello, me, admin, keyed, optional, guarded, failing],
+  providers: [tokens],
+  ...more,
+});
+
+async function app(extensions: InstalledExtension[]) {
+  const moduleRef = await Test.createTestingModule({
+    imports: [ExtensionsModule.forRoot(extensions, { services: { store: STORE } })],
+    providers: [{ provide: STORE, useValue: { name: "the store" } }],
+  }).compile();
+  const nest = moduleRef.createNestApplication({ logger: false });
+  await nest.init();
+  onTestFinished(() => nest.close());
+  return nest;
+}
+
+describe("the routes of an extension in a NestJS app", () => {
+  let api: string | undefined;
+  beforeEach(() => {
+    api = process.env.API_KEY;
+    process.env.API_KEY = "the-key";
+    process.env.DEMO_SUFFIX = "!";
+  });
+  afterEach(() => {
+    if (api === undefined) delete process.env.API_KEY;
+    else process.env.API_KEY = api;
+    delete process.env.DEMO_SUFFIX;
+  });
+
+  it("answers with the input it validated and the variables it declares", async () => {
+    const server = (await app([demo()])).getHttpServer();
+    const answer = await request(server).post("/hello").send({ name: "Ada" });
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual({ text: "Hello Ada!" });
+  });
+
+  it("refuses an input that is not valid with a 400 that says where", async () => {
+    const server = (await app([demo()])).getHttpServer();
+    const answer = await request(server).post("/hello").send({ name: "" });
+    expect(answer.status).toBe(400);
+    expect(answer.body.issues).toEqual([expect.objectContaining({ in: "body", path: "name" })]);
+  });
+
+  it("asks a user of the auth providers, and a role where the route needs one", async () => {
+    const server = (await app([demo()])).getHttpServer();
+    expect((await request(server).get("/me")).status).toBe(401);
+    const signedIn = await request(server).get("/me").set("authorization", "Bearer ada:user");
+    expect(signedIn.body).toEqual({ id: "ada" });
+    expect(
+      (await request(server).get("/admin").set("authorization", "Bearer ada:user")).status,
+    ).toBe(403);
+    expect(
+      (await request(server).get("/admin").set("authorization", "Bearer bob:admin")).status,
+    ).toBe(204);
+  });
+
+  it("asks the key of the app, lends the services, and limits the rate", async () => {
+    const server = (await app([demo()])).getHttpServer();
+    expect((await request(server).get("/keyed/7")).status).toBe(401);
+    const keyed = await request(server).get("/keyed/7").set("x-api-key", "the-key");
+    expect(keyed.body).toEqual({ id: 7, store: "the store" });
+    await request(server).get("/keyed/7").set("x-api-key", "the-key");
+    const third = await request(server).get("/keyed/7").set("x-api-key", "the-key");
+    expect(third.status).toBe(429);
+    expect(third.headers["retry-after"]).toBe("60");
+  });
+
+  it("mounts a route of an option only when its setting says so", async () => {
+    expect((await request((await app([demo()])).getHttpServer()).post("/register")).status).toBe(
+      404,
+    );
+    const on = await app([demo({ settings: { registration: true } })]);
+    expect((await request(on.getHttpServer()).post("/register")).status).toBe(201);
+  });
+
+  it("runs the middleware first, which may answer itself", async () => {
+    const server = (await app([demo()])).getHttpServer();
+    expect((await request(server).get("/guarded")).body).toEqual({ passed: true });
+    expect((await request(server).get("/guarded").set("x-stop", "1")).status).toBe(418);
+  });
+
+  it("answers a 500 that tells nothing when a handler throws", async () => {
+    const answer = await request((await app([demo()])).getHttpServer()).get("/failing");
+    expect(answer.status).toBe(500);
+    expect(JSON.stringify(answer.body)).not.toContain("secret detail");
+  });
+
+  it("applies the overrides of the person: path, access, rate limit", async () => {
+    const overridden = demo({
+      overrides: {
+        "POST /hello": { path: "/greet", access: "key" },
+        "GET /keyed/:id": { rateLimit: null },
+      },
+    });
+    const server = (await app([overridden])).getHttpServer();
+    expect((await request(server).post("/hello").send({ name: "Ada" })).status).toBe(404);
+    expect((await request(server).post("/greet").send({ name: "Ada" })).status).toBe(401);
+    for (let index = 0; index < 4; index += 1) {
+      expect((await request(server).get("/keyed/1").set("x-api-key", "the-key")).status).toBe(200);
+    }
+  });
+
+  it("tells the app's own routes who calls", async () => {
+    const nest = await app([demo()]);
+    const users = nest.get<{ userOf: (request: unknown) => Promise<unknown> }>(EXTENSION_USERS);
+    const user = await users.userOf({ headers: { authorization: "Bearer ada:user" }, socket: {} });
+    expect(user).toEqual({ id: "ada", roles: ["user"] });
+  });
+});

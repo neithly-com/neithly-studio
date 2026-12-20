@@ -252,13 +252,19 @@ ${shape}
   tags: z.array(z.string()).min(1),`);
     await fields.getByRole("button", { name: "Contraintes de note" }).click();
     const note = screen.getByRole("dialog", { name: "Contraintes · note" });
-    await note.getByRole("textbox", { name: "Longueur max." }).fill("80");
+    const max = note.getByRole("textbox", { name: "Longueur max." });
+    await max.fill("80");
+    await expect.element(max).toHaveValue("80");
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => formats.at(-1), SOON).toContain("note: z.string().max(80).optional(),");
     await note.getByRole("combobox", { name: "Format" }).selectOptions("Email");
     await expect.poll(() => formats.at(-1), SOON).toContain("note: z.email().max(80).optional(),");
     // Typed without its slashes, the pattern gets them.
-    await note.getByRole("textbox", { name: "Motif" }).fill("^[a-z.@]+$");
+    const pattern = note.getByRole("textbox", { name: "Motif" });
+    // The write of the format is still on its way: the field is read only until it lands.
+    await expect.element(pattern).not.toHaveAttribute("readonly");
+    await pattern.fill("^[a-z.@]+$");
+    await expect.element(pattern).toHaveValue("^[a-z.@]+$");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -271,7 +277,10 @@ ${shape}
     await fields.getByRole("button", { name: "Contraintes de tags" }).click();
     const tags = screen.getByRole("dialog", { name: "Contraintes · tags" });
     await expect.element(tags.getByRole("textbox", { name: "Éléments min." })).toHaveValue("1");
-    await tags.getByRole("textbox", { name: "Éléments max." }).fill("5");
+    const most = tags.getByRole("textbox", { name: "Éléments max." });
+    await expect.element(most).not.toHaveAttribute("readonly");
+    await most.fill("5");
+    await expect.element(most).toHaveValue("5");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -415,6 +424,7 @@ ${shape}
 
     // Its check changed on Entrée: its message stays, the focus where it was.
     await check.fill("(day) => isWorkday(day)");
+    await expect.element(check).toHaveValue("(day) => isWorkday(day)");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -427,12 +437,16 @@ ${shape}
 
     // Its message changed, then emptied: zod says its own.
     const message = changed.getByRole("textbox", { name: "Message" });
+    await expect.element(message).not.toHaveAttribute("readonly");
     await message.fill("Un jour de semaine");
+    await expect.element(message).toHaveValue("Un jour de semaine");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('day: z.iso.date().refine((day) => isWorkday(day), "Un jour de semaine"),');
+    await expect.element(message).not.toHaveAttribute("readonly");
     await message.fill("");
+    await expect.element(message).toHaveValue("");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)

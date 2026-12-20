@@ -1,7 +1,7 @@
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
 
-import { LOG_LIMITS, LogTail } from "#src/admin/log-tail";
+import { LOG_LIMITS, LogTail } from "#src/admin/process/log-tail";
 
 const line = (fields: Record<string, unknown>) => `${JSON.stringify(fields)}\n`;
 

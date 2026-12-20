@@ -81,7 +81,7 @@ describe("projectFiles", () => {
 
   it("is an API with no database, queue or workflow when it is alone", () => {
     const paths = pathsOf(alone);
-    expect(paths).toContain("apps/api/src/admin/lean-admin.ts");
+    expect(paths).toContain("apps/api/src/admin/process/lean-admin.ts");
     expect(paths.filter((path) => /^packages\/(db|queue|workflow)\//.test(path))).toEqual([]);
     expect(paths.filter((path) => path.startsWith("docker/"))).toEqual([]);
     for (const file of [
@@ -118,7 +118,7 @@ describe("projectFiles", () => {
     const paths = pathsOf(withDatabase);
     expect(paths).toContain("packages/db/src/client.ts");
     expect(paths).toContain("apps/api/src/database.ts");
-    expect(paths).toContain("apps/api/src/admin/data.controller.ts");
+    expect(paths).toContain("apps/api/src/admin/data/data.controller.ts");
     expect(paths).not.toContain("apps/api/src/valkey.ts");
     expect(paths.filter((path) => /^packages\/(queue|workflow)\//.test(path))).toEqual([]);
     expect(contentOf(withDatabase, "packages/db/src/schema.ts")).not.toContain("@repo/workflow");

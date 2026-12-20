@@ -102,6 +102,19 @@ environment is hosted. The section disappears once nothing is missing.
 It says nothing when the environment cannot tell: an API of an old version (see the table below), or one
 that does not respond.
 
+## Checking your code
+
+`nocode check` reads the code of your working tree as the editor does and lists its problems, one per
+line with its file and line. It needs no network and no key, and changes nothing.
+
+```bash
+pnpm nocode check
+```
+
+Errors (a workflow declared twice, say) make it exit with 1; warnings are shown and do not fail it. It
+exits with 2 if the folder cannot be read. `--json` prints the same as JSON, for a CI, and `--root
+<folder>` reads another folder than the current one.
+
 ## Checking an environment before you deploy
 
 `nocode check --env <environment>` compares the code you are about to deploy with what runs there. It
