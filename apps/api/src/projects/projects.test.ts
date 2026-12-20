@@ -8294,6 +8294,17 @@ describe("the language server of the editor", () => {
     await editor.closed;
   });
 
+  it("names the application of a guest's language server to the executor", async () => {
+    const id = await withRepository();
+    const editor = open(`/projects/${id}/repository/lsp?branch=main&app=py`);
+    await once(editor.socket, "open");
+    editor.socket.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }));
+    await vi.waitFor(() => expect(editor.messages).toHaveLength(1));
+    expect(seen.map((each) => each.url)).toEqual([`/v1/projects/${id}/lsp?branch=main&app=py`]);
+    editor.socket.close();
+    await editor.closed;
+  });
+
   it("passes the closes of the executor on, and says a project without repository", async () => {
     const id = await withRepository();
     expect(await open(`/projects/${id}/repository/lsp?branch=dev`).closed).toEqual({
