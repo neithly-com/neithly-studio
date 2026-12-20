@@ -31,7 +31,7 @@ réglages du projet.
 
 ## Le menu des projets
 
-Le menu des projets de la barre latérale liste les cinq projets ouverts en dernier, le plus récent d'abord, et ouvre chacun sur l'environnement que vous y avez utilisé en dernier. **Tous les projets** mène aux autres.
+Le menu des projets de la barre latérale liste les cinq projets ouverts en dernier, ceux d'un groupe sous son nom, et ouvre chacun sur l'environnement que vous y avez utilisé en dernier. **Tous les projets** mène aux autres.
 
 ## Extensions
 
