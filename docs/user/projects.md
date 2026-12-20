@@ -37,6 +37,9 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 - **Extensions**, at the bottom of the sidebar, shows every extension of the instance as a card:
   who stands behind it (official or community), what it brings, its version, and how many
   applications use it. With a project open, those its applications use come first.
+- A **module** is an extension of another sort: instead of a kind of application, it adds code to
+  the applications of a kind (NestJS), such as routes, tables or a way to sign in. Its card names
+  the kinds it adds to.
 - **Import an extension** reads a public GitHub repository, such as
   `neithly-com/nocode-platform-extensions`, at its latest version or the one you choose, and lists
   the extensions it holds, each by its folder (FastAPI is `app-kinds/fastapi`). Pick one and

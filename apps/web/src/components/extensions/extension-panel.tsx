@@ -127,10 +127,12 @@ function PanelBody({ extension, onRemoved }: { extension: ExtensionItem; onRemov
         <ul className="flex flex-col gap-1.5 text-sm">
           <li className="flex items-center gap-2">
             <Puzzle aria-hidden className="size-4 shrink-0 text-primary" />
-            {t("panel.kind", {
-              language: extension.language,
-              family: t(`family.${extension.family}`),
-            })}
+            {extension.language !== null && extension.family !== null
+              ? t("panel.kind", {
+                  language: extension.language,
+                  family: t(`family.${extension.family}`),
+                })
+              : t("panel.module", { targets: extension.targets.join(", ") })}
           </li>
           <li className="flex items-center gap-2 text-muted-foreground">
             <Check

@@ -30,6 +30,7 @@ const fastapi: ExtensionItem = {
   family: "api",
   language: "python",
   model: true,
+  targets: [],
   tools: [
     { name: "python", version: "3.13.18" },
     { name: "uv", version: "0.14.0" },
@@ -63,6 +64,7 @@ const django: ExtensionItem = {
   family: "api",
   language: "python",
   model: true,
+  targets: [],
   tools: [],
   uses: [],
 };

@@ -37,7 +37,8 @@
     "community": "Communautaire"
   },
   "type": {
-    "app-kind": "Type d'application"
+    "app-kind": "Type d'application",
+    "module": "Module"
   },
   "family": {
     "api": "API",
@@ -56,6 +57,7 @@
     "width": "Largeur du panneau de l'extension",
     "brings": "Ce qu'elle apporte",
     "kind": "Type d'application {{language}} ({{family}})",
+    "module": "Des blocs ajoutés aux applications {{targets}}",
     "model": "« Nouvelle application » peut en créer une",
     "noModel": "Reconnaît seulement les dossiers existants",
     "tools": "Outils",

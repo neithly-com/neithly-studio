@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { applicationTypeSchema } from "./projects";
+import { branchNameSchema } from "./repository";
 import { say } from "./say";
 
 // The extensions of an instance (ADR 0036), as the API and the console share them: each imported
@@ -55,6 +56,9 @@ export const extensionSourceSchema = z.object({
  */
 export const EXTENSION_TIERS = ["official", "community"] as const;
 
+/** The kinds of extension (ADR 0051): a kind of application, or a module added to applications. */
+export const EXTENSION_KINDS = ["app-kind", "module"] as const;
+
 /** Why an extension of a repository cannot be installed, as the console says it. */
 export const EXTENSION_REFUSALS = ["invalid_extension", "built_in", "id_taken"] as const;
 
@@ -74,12 +78,14 @@ export const extensionItemSchema = z.object({
   name: z.string(),
   version: z.string(),
   description: z.string().nullable(),
-  type: z.literal("app-kind"),
+  type: z.enum(EXTENSION_KINDS),
   tier: z.enum(EXTENSION_TIERS),
   source: extensionSourceSchema,
-  /** What the kind it brings is. */
-  family: applicationTypeSchema,
-  language: z.string(),
+  /** What the kind it brings is: null for a module, which brings none. */
+  family: applicationTypeSchema.nullable(),
+  language: z.string().nullable(),
+  /** The kinds of application a module is added to (ADR 0051): none for a kind. */
+  targets: z.array(z.string()),
   /** « Nouvelle application » can make an application of it. */
   model: z.boolean(),
   /** The tools its applications need, downloaded on first need. */
@@ -133,3 +139,56 @@ export const installExtensionSchema = z.object({
   ref: gitRef,
 });
 export type InstallExtension = z.infer<typeof installExtensionSchema>;
+
+// ----- The modules of a project (ADR 0051) -----
+
+/** Adding a module to applications of a project, from a branch, with its settings. */
+export const addExtensionSchema = z.object({
+  branch: branchNameSchema,
+  /** The folders in `apps/` of the applications it is added to. */
+  apps: z
+    .array(z.string().regex(/^[a-z0-9][a-z0-9-]*$/))
+    .min(1)
+    .max(20),
+  /** The booleans and choices that pick its plan; a setting left out takes its default. */
+  settings: z.record(z.string(), z.union([z.boolean(), z.string()])).default({}),
+});
+export type AddExtension = z.infer<typeof addExtensionSchema>;
+
+/** What adding a module would write, before anything is: what the console shows. */
+export const extensionPreviewSchema = z.object({
+  /** The key of the plan the settings pick. */
+  plan: z.string(),
+  settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
+  files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
+  tables: z.array(z.string()),
+  routes: z.array(z.object({ method: z.string(), path: z.string() })),
+  env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
+  providers: z.array(z.object({ kind: z.string(), name: z.string() })),
+  dependencies: z.array(z.string()),
+  /** Why it cannot be added as asked: nothing would be written. */
+  problems: z.array(z.string()),
+  /** What to know, which does not stop it. */
+  warnings: z.array(z.string()),
+});
+export type ExtensionPreview = z.infer<typeof extensionPreviewSchema>;
+
+/** The branch that holds a module added, to merge from the editor. */
+export const addedExtensionSchema = z.object({ branch: z.string(), commit: z.string() });
+
+/** The modules of a branch of a project, as its lock file says. */
+export const projectExtensionsSchema = z.object({
+  branch: z.string(),
+  extensions: z.array(
+    z.object({
+      slug: z.string(),
+      id: z.string(),
+      version: z.string(),
+      apps: z.array(z.string()),
+      settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
+      tables: z.array(z.string()),
+      routes: z.array(z.object({ method: z.string(), path: z.string() })),
+    }),
+  ),
+});
+export type ProjectExtensions = z.infer<typeof projectExtensionsSchema>;

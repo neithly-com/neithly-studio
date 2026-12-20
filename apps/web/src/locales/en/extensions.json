@@ -36,7 +36,8 @@
     "community": "Community"
   },
   "type": {
-    "app-kind": "Application type"
+    "app-kind": "Application type",
+    "module": "Module"
   },
   "family": {
     "api": "API",
@@ -53,6 +54,7 @@
     "width": "Width of the extension panel",
     "brings": "What it brings",
     "kind": "{{language}} application type ({{family}})",
+    "module": "Blocks added to {{targets}} applications",
     "model": "“New application” can create one",
     "noModel": "Recognises existing folders only",
     "tools": "Tools",

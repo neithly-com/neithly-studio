@@ -23,6 +23,12 @@ extension (ADR 0036):
 - `@repo/extensions/plan`: the format of a plan (`planSchema`), what is wrong with one beyond its
   shape (`problemsOfPlan`), and the name of the plan of some settings (`planKey`), ADR 0051.
 - `@repo/extensions/store`: `ExtensionStore`, the extensions imported into a folder, Node only.
+- `@repo/extensions/apply`: what adding a module to applications writes in a project
+  (`planInstall`), from its plan and the files of the project, without writing them: its package
+  `packages/<slug>` (named `@repo/<slug>`, which the apps bundle), the runtime
+  `packages/extension-sdk`, its tables in `packages/db/src/extensions.ts`, its variables, the
+  catalog, the lock file `nocode.extensions.json` and the list `src/extensions.ts` of each app,
+  which `app.module.ts` imports once. The API commits it on a branch `ext/<slug>`.
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
 
 The official extensions live in `neithly-com/nocode-platform-extensions`, not here.
