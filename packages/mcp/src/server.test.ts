@@ -53,6 +53,7 @@ describe("the tools", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual([
       "compare_branches",
+      "get_guide",
       "get_run",
       "list_applications",
       "list_branches",

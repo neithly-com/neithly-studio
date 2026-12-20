@@ -74,3 +74,26 @@ branche sauf celles d'un environnement protégé, que l'outil refuse.
 Chaque `write_file` est relu par les vérifications de l'éditeur et répond avec leurs problèmes, avec
 l'endroit et la phrase que vous verriez : l'assistant peut les corriger. Un code qui ne se lit même
 pas est refusé avec le message du formateur, et rien n'est enregistré.
+
+## Créer des éléments
+
+Les mêmes générateurs que les fenêtres **nouveau workflow / événement / fonction / table** de
+l'éditeur, avec les écritures permises. Ils trouvent le module, le schéma et le contrôleur comme les
+fenêtres, écrivent tous les fichiers ensemble en brouillons, et répondent avec les problèmes de
+l'éditeur, s'il y en a.
+
+| Outil             | Ce qu'il crée                                                          |
+| ----------------- | ---------------------------------------------------------------------- |
+| `create_table`    | Une table, ses colonnes et ses relations (par le nom de l'autre table) |
+| `create_event`    | Un événement et sa charge                                              |
+| `create_function` | Une fonction, pour des étapes que plusieurs workflows partagent        |
+| `create_workflow` | Un workflow lancé par une requête (avec sa route) ou par un événement  |
+
+Ensuite l'assistant remplit les étapes d'un workflow avec `write_file`, puis commite.
+
+## Le guide
+
+Demandez à votre assistant de lire le guide d'abord : la ressource MCP `nocode://guide/build-an-app`,
+ou l'outil `get_guide` pour les assistants qui ne montrent que des outils. Il contient l'organisation
+d'un projet, les étapes à suivre, les conventions des workflows et des tables avec des exemples, et
+ce que les vérifications de l'éditeur refusent.
