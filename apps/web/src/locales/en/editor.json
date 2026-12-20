@@ -62,6 +62,9 @@
   "branch": {
     "repositoryDefault": "default branch of the repository",
     "locked": "protected: it opens read-only",
+    "readOnly": "Read-only",
+    "environmentsMore_one": "{{first}} +{{count, number}} other",
+    "environmentsMore_other": "{{first}} +{{count, number}} others",
     "unfollowed": "No environment follows it.",
     "ofRepository": "Branches of the repository",
     "createFrom": "Create a branch from…",

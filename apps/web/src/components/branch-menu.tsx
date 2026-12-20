@@ -50,7 +50,8 @@ function folderOf(name: string) {
 }
 
 /**
- * The lines of the menu. Searched, the branches that hold the words, whole. Otherwise, the
+ * The branches of the menu, without the branch worked on and « Créer une branche depuis… », which
+ * stay above and below them as they scroll. Searched, the branches that hold the words, whole. Otherwise, the
  * folders first, each with its branches when open, then the branches at the root: the others
  * first, then those of the environments, in the order of the environments.
  */
@@ -62,12 +63,9 @@ function linesOf(
 ): Line[] {
   const words = query.trim().toLowerCase();
   if (words !== "") {
-    return [
-      ...names
-        .filter((name) => name.toLowerCase().includes(words))
-        .map((name): Line => ({ kind: "branch", id: `b:${name}`, name, label: name, level: 0 })),
-      { kind: "create", id: "create" },
-    ];
+    return names
+      .filter((name) => name.toLowerCase().includes(words))
+      .map((name): Line => ({ kind: "branch", id: `b:${name}`, name, label: name, level: 0 }));
   }
   const folders = new Map<string, string[]>();
   const atRoot: string[] = [];
@@ -96,7 +94,6 @@ function linesOf(
   for (const name of atRoot.toSorted((a, b) => order(a) - order(b) || a.localeCompare(b))) {
     lines.push({ kind: "branch", id: `b:${name}`, name, label: name, level: 0 });
   }
-  lines.push({ kind: "create", id: "create" });
   return lines;
 }
 
@@ -151,7 +148,8 @@ export function BranchMenu({
   const names = workspace.branches.map((known) => known.name);
   const lines = linesOf(names, query, openFolders, environmentOrder);
   const working: Line = { kind: "branch", id: "working", name: branch, label: branch, level: 0 };
-  const options = query.trim() === "" ? [working, ...lines] : lines;
+  const create: Line = { kind: "create", id: "create" };
+  const options = query.trim() === "" ? [working, ...lines, create] : [...lines, create];
   const current = options.find((line) => line.id === active) ?? options[0];
   const optionId = (line: Line) => `${id}-${line.id}`;
 
@@ -205,6 +203,11 @@ export function BranchMenu({
     const environments = environmentsOf.get(name);
     return {
       environments: environments?.join(" · "),
+      // Beside the branch, the first of them and how many more: the line keeps its width.
+      environmentsShort:
+        environments && environments.length > 1
+          ? t("branch.environmentsMore", { first: environments[0], count: environments.length - 1 })
+          : environments?.[0],
       locked: protectedNames.has(name),
       byDefault: name === workspace.defaultBranch,
     };
@@ -257,7 +260,7 @@ export function BranchMenu({
     }
     if (line.kind === "create") {
       return (
-        <div key={line.id} {...common} className={cn(look, "mt-1")}>
+        <div key={line.id} {...common} className={look}>
           <GitBranchPlus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <span>{t("branch.createFrom")}</span>
         </div>
@@ -285,17 +288,17 @@ export function BranchMenu({
           aria-hidden
           className={cn("size-4 shrink-0", isCurrent ? "text-primary" : "text-muted-foreground")}
         />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cn("truncate font-mono", isCurrent && "font-medium")}>{line.label}</span>
-          {notes.locked && (
-            <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-              <Lock aria-hidden className="size-3" /> {t("branch.locked")}
-            </span>
-          )}
+        <span className={cn("min-w-0 flex-1 truncate font-mono", isCurrent && "font-medium")}>
+          {line.label}
         </span>
-        {(notes.environments ?? notes.byDefault) && (
+        {notes.locked && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border px-1 text-[10.5px] leading-4 text-muted-foreground">
+            <Lock aria-hidden className="size-2.5" /> {t("branch.readOnly")}
+          </span>
+        )}
+        {(notes.environmentsShort ?? notes.byDefault) && (
           <span className="shrink-0 text-[11px] text-muted-foreground">
-            {notes.environments ?? t("common:defaultBranch")}
+            {notes.environmentsShort ?? t("common:defaultBranch")}
           </span>
         )}
         {isCurrent && <Check aria-hidden className="size-3.5 shrink-0 text-primary" />}
@@ -303,7 +306,7 @@ export function BranchMenu({
     );
   };
 
-  const empty = query.trim() !== "" && lines.length === 1;
+  const empty = query.trim() !== "" && lines.length === 0;
   return (
     <>
       <PopoverRoot
@@ -363,7 +366,9 @@ export function BranchMenu({
             id={`${id}-list`}
             role="listbox"
             aria-label={t("branch.list")}
-            className="flex max-h-[min(24rem,60vh)] flex-col overflow-y-auto p-1.5"
+            // Only the branches of the repository scroll: the branch worked on stays above them,
+            // and « Créer une branche depuis… » below, however many there are.
+            className="flex max-h-[min(24rem,60vh)] min-h-0 flex-col p-1.5"
           >
             {query.trim() === "" && (
               <div role="group" aria-labelledby={`${id}-working`} className="flex flex-col">
@@ -376,7 +381,7 @@ export function BranchMenu({
                 {row(working)}
               </div>
             )}
-            <div role="group" aria-labelledby={`${id}-all`} className="flex flex-col">
+            <div role="group" aria-labelledby={`${id}-all`} className="flex min-h-0 flex-col">
               <div
                 id={`${id}-all`}
                 className="px-2 pt-2 pb-0.5 text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase"
@@ -388,8 +393,14 @@ export function BranchMenu({
                   {t("branch.noMatch", { query: query.trim() })}
                 </p>
               )}
-              {lines.map(row)}
+              <div
+                data-branches
+                className="flex min-h-0 flex-col overflow-y-auto overscroll-contain"
+              >
+                {lines.map(row)}
+              </div>
             </div>
+            <div className="mt-1 flex flex-col border-t pt-1">{row(create)}</div>
           </div>
         </PopoverPopup>
       </PopoverRoot>
