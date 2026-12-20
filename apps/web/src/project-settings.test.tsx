@@ -256,11 +256,12 @@ describe("the settings of a project", () => {
       .fill("  La boutique en ligne de la marque.  ");
     await general.getByRole("textbox", { name: "Tags" }).fill(" client , e-commerce,, ");
     const group = general.getByRole("combobox", { name: "Groupe" });
-    // The groups of the other projects, to pick one.
+    // The groups of the other projects, to pick one, and a way to name another.
     expect(
-      [...(group.element() as HTMLInputElement).list!.options].map((option) => option.value),
-    ).toEqual(["Interne"]);
-    await group.fill("Clients");
+      [...(group.element() as HTMLSelectElement).options].map((option) => option.text),
+    ).toEqual(["Aucun", "Interne", "Nouveau groupe…"]);
+    await group.selectOptions("Nouveau groupe…");
+    await general.getByRole("textbox", { name: "Nom du nouveau groupe" }).fill("Clients");
     await general.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect.element(general.getByText("Enregistré.")).toBeVisible();
@@ -283,7 +284,7 @@ describe("the settings of a project", () => {
       .toHaveValue("La boutique en ligne de la marque.");
   });
 
-  it("takes a project out of its group with an empty field", async () => {
+  it("takes a project out of its group by choosing none", async () => {
     const sent: unknown[] = [];
     worker.use(
       getListProjectsMockHandler({ projects: [{ ...boutique, group: "Clients" }] }),
@@ -297,11 +298,48 @@ describe("the settings of a project", () => {
     const group = general.getByRole("combobox", { name: "Groupe" });
     await expect.element(group).toHaveValue("Clients");
 
-    await group.fill("");
+    await group.selectOptions("Aucun");
     await general.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect.element(general.getByText("Enregistré.")).toBeVisible();
     expect(sent).toMatchObject([{ group: null }]);
+  });
+
+  it("suggests the tags of the other projects, each added or removed with a click", async () => {
+    const sent: unknown[] = [];
+    const atelier: Project = {
+      ...boutique,
+      id: "0198f0b2-0000-7000-8000-0000000000a2",
+      slug: "atelier",
+      name: "Atelier",
+      tags: ["client", "Interne"],
+    };
+    worker.use(
+      getListProjectsMockHandler({ projects: [{ ...boutique, tags: ["propre"] }, atelier] }),
+      getRenameProjectMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return { ...boutique, tags: ["propre", "client"] };
+      }),
+    );
+    const screen = await renderApp(settings);
+    const general = screen.getByRole("form", { name: "Projet" });
+    const suggestions = general.getByRole("group", { name: "Tags des autres projets" });
+    // Those of the other projects only, not its own.
+    await expect.element(suggestions.getByRole("button", { name: "client" })).toBeVisible();
+    await expect.element(suggestions.getByRole("button", { name: "Interne" })).toBeVisible();
+    await expect
+      .element(suggestions.getByRole("button", { name: "propre" }))
+      .not.toBeInTheDocument();
+
+    await suggestions.getByRole("button", { name: "client" }).click();
+    await expect
+      .element(general.getByRole("textbox", { name: "Tags" }))
+      .toHaveValue("propre, client");
+    await suggestions.getByRole("button", { name: "Interne" }).click();
+    await suggestions.getByRole("button", { name: "Interne" }).click();
+    await general.getByRole("button", { name: "Enregistrer" }).click();
+    await expect.element(general.getByText("Enregistré.")).toBeVisible();
+    expect(sent).toMatchObject([{ tags: ["propre", "client"] }]);
   });
 
   it.each([
