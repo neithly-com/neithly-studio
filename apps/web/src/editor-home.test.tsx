@@ -458,11 +458,14 @@ describe("the state on the home of the editor", () => {
     await expect.element(detail).toBeVisible();
     await detail.getByRole("button", { name: "Fermer" }).click();
 
-    // Deployed again, and passed: the checks alone stay.
+    // Deployed again, and passed: the badge of Dev goes, those of the checks and of the tests stay.
     dev = deployed(job("dev", "passed", [step("start", "passed")]));
     clock.advance(15_000);
     await expect.element(badge, SOON).not.toBeInTheDocument();
-    await expect.element(header.getByRole("button")).toHaveAccessibleName("Vérifications réussies");
+    await expect
+      .element(header.getByRole("button", { name: "Vérifications réussies" }))
+      .toBeVisible();
+    await expect.element(header.getByRole("button", { name: /^Tests / })).toBeVisible();
   });
 
   it("says Dev's deploy held for want of its migration, on the home and a file open (L2)", async () => {
