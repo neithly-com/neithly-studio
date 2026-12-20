@@ -45,6 +45,11 @@ in this browser.
 The flowchart and the stack are read from the code, and written back to it. The tool changes only
 the lines concerned, and keeps your comments and your formatting.
 
+A function and a controller have the same views, to read: each step of a function and each route
+of a controller is drawn as a workflow is, one at a time, picked by its name above the chart. A
+part opens its line in the Code view. They are not written from the chart yet: change them in
+the code.
+
 Some code has no visual form. It shows as a **Code** node, kept as it is, that you change in the
 Code view. Nothing is lost by switching views.
 

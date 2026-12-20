@@ -80,6 +80,7 @@ import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
 import type { Constrain } from "#src/components/field-constraints";
 import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
+import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
@@ -489,6 +490,10 @@ export function FilePane({
   const view = usePreference((preferences) => preferences.editorView);
   const organigram = workflow !== undefined && view === "organigram";
   const pile = workflow !== undefined && view === "pile";
+  // The methods of a function or of a controller are drawn as a workflow is, read only (#510).
+  const flows = workflow || event ? [] : (elementFile?.flows ?? []);
+  const flowView =
+    flows.length > 0 && (view === "organigram" || view === "pile") ? view : undefined;
   const eventView = usePreference((preferences) => preferences.eventView);
   const eventForm = event !== undefined && eventView === "form";
   const tableView = usePreference((preferences) => preferences.tableView);
@@ -502,7 +507,14 @@ export function FilePane({
   const markdownOnly = markdown && markdownView === "preview";
   const markdownBeside = markdown && markdownView === "split";
   // The code stays mounted behind the views that read it, with its caret and its history.
-  const codeHidden = organigram || pile || eventForm || tableForm || csvTable || markdownOnly;
+  const codeHidden =
+    organigram ||
+    pile ||
+    flowView !== undefined ||
+    eventForm ||
+    tableForm ||
+    csvTable ||
+    markdownOnly;
   // The part whose drawer is open, the part being added, and the edits they write (ADR 0019).
   // An event file has no outline: the constraints of its fields are written in the text it was
   // read in, as the edits of a workflow are.
@@ -1399,7 +1411,7 @@ export function FilePane({
         Kept in the row off the steps, hidden and with no width (`-ml-2` takes back the gap): the
         row keeps its height, so the tabs under it do not move, and the names get its room.
       */}
-      {workflow !== undefined && (
+      {(workflow !== undefined || flows.length > 0) && (
         <Segmented
           className={stepsHidden ? "invisible -ml-2 max-w-0 overflow-hidden" : undefined}
           label={t("views.workflow")}
@@ -1765,6 +1777,17 @@ export function FilePane({
           className="flex-1"
           links={pageLinks(project.slug, branch, path)}
         />
+      )}
+      {flowView && elementFile && (
+        <div className="relative min-h-0 flex-1">
+          <FlowCharts
+            path={path}
+            text={elementFile.text}
+            flows={flows}
+            view={flowView}
+            onShowCode={showCode}
+          />
+        </div>
       )}
       {codeHidden && chart && (
         <div className="relative min-h-0 flex-1">

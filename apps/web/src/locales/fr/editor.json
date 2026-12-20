@@ -801,5 +801,8 @@
   },
   "rename": {
     "newName": "Nouveau nom de {{name}}"
+  },
+  "flows": {
+    "pick": "Méthode affichée"
   }
 }

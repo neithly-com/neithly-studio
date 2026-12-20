@@ -33,7 +33,10 @@ pnpm --filter @repo/e2e exec playwright test layout.spec.ts --project desktop
 - `ci`: the format, then lint, typecheck, test and build of every workspace but the tests of the
   console;
 - `web-tests`: the tests of the console, in three parts (`--shard`);
-- `e2e`: the end-to-end tests, in six parts; `bootstrap` and `images`: a fresh clone and the image.
+- `e2e`: the end-to-end tests, in six parts; `bootstrap` and `images`: a fresh clone and the image;
+- `gate`: waits for all of the above and fails if one failed or was cancelled (a skipped one is
+  fine). It is the check the merge queue of `dev` requires: requiring `ci` alone let a pull request
+  through while the other jobs were still running or red.
 
 Each job keeps the cache of turbo (`.turbo/cache`) between the runs of a pull request, and starts a
 new pull request from that of `dev`: a task whose inputs did not change replays its logs instead of
