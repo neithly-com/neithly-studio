@@ -245,6 +245,9 @@ describe("the home of the editor", () => {
     await expect
       .element(screen.getByRole("region", { name: "Pas encore d'application" }))
       .not.toBeInTheDocument();
+    // Left mounted, the first page would read the project without an application too, and the
+    // card would be twice on the screen.
+    await screen.unmount();
 
     project = { ...project, applications: [] };
     const alone = await renderApp(editor);
