@@ -32,6 +32,7 @@ export function routeAsWorkflow(route: Route): Workflow {
       ...(route.access === undefined ? {} : { access: route.access }),
     },
     ...(route.input === undefined ? {} : { input: route.input }),
+    ...(route.uses === undefined ? {} : { uses: route.uses }),
     steps: route.actions,
     ...(route.response === undefined ? {} : { response: route.response }),
   };

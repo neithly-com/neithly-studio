@@ -18,7 +18,7 @@ import {
   LanguageServerRefusal,
   link,
   MAX_MESSAGE,
-} from "#src/language-server";
+} from "#src/language-servers/language-server";
 import { hasSecret } from "#src/secret";
 import { WorkspacesService } from "#src/workspaces.service";
 

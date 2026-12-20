@@ -18,7 +18,7 @@ import { configureApp } from "#src/app.setup";
 import { CommandError, runCommand } from "#src/command";
 import { appEnv, ENV } from "#src/env";
 import { Isolation } from "#src/isolation";
-import { CLOSE } from "#src/language-server";
+import { CLOSE } from "#src/language-servers/language-server";
 import { InvalidRequest } from "#src/names";
 import { RemoteFailure } from "#src/repository";
 import { alive } from "#src/test-processes";
