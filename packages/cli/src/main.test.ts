@@ -238,8 +238,7 @@ describe("nocode check --env", () => {
 });
 
 describe("what the command refuses", () => {
-  it("asks for the environment, and for the check", async () => {
-    expect((await check(environment(), ["check"])).code).toBe(2);
+  it("asks for the check, and for a command it knows", async () => {
     expect((await check(environment(), ["deploy", "--env", "staging"])).code).toBe(2);
     expect((await check(environment(), [])).code).toBe(2);
   });
@@ -303,5 +302,73 @@ describe("readCode", () => {
     await rm(join(root, "apps"), { recursive: true });
 
     expect(await readCode(root)).toEqual({ examples: new Map(), versions: new Set() });
+  });
+});
+
+describe("nocode check", () => {
+  const offline: Transport = () => {
+    throw new Error("the static check reads files only");
+  };
+  const project = (args: string[] = ["check"]) => check(offline, args, {} as never);
+
+  it("says no problem and exits 0 for code that holds, without any network or key", async () => {
+    await rm(join(root, "apps/api/src"), { recursive: true });
+
+    const { code, out, err } = await project();
+
+    expect(code).toBe(0);
+    expect(err).toBe("");
+    expect(out).toContain("no problem");
+  });
+
+  it("shows a warning and does not fail on it", async () => {
+    const { code, out } = await project();
+
+    expect(code).toBe(0);
+    expect(out).toContain("ship-order.workflow.ts:3  warning  workflow-in-no-module");
+    expect(out).toContain("0 errors, 1 warning");
+  });
+
+  it("names each error with its file and line, and exits 1", async () => {
+    await put("apps/api/src/orders/ship-order-again.workflow.ts", workflowSource(2));
+
+    const { code, out } = await project();
+
+    expect(code).toBe(1);
+    expect(out).toMatch(
+      /apps\/api\/src\/orders\/ship-order(-again)?\.workflow\.ts:\d+ {2}error {2}duplicate-workflow/,
+    );
+    expect(out).toMatch(/2 errors/);
+  });
+
+  it("prints the problems as JSON for a CI", async () => {
+    await put("apps/api/src/orders/ship-order-again.workflow.ts", workflowSource(2));
+
+    const { code, out } = await project(["check", "--json"]);
+
+    expect(code).toBe(1);
+    const parsed = JSON.parse(out) as { exitCode: number; problems: { code: string }[] };
+    expect(parsed.exitCode).toBe(1);
+    expect(parsed.problems.map((problem) => problem.code)).toContain("duplicate-workflow");
+  });
+
+  it("reads a project with no apps/ as one with no problem", async () => {
+    await rm(join(root, "apps"), { recursive: true });
+
+    expect((await project()).code).toBe(0);
+  });
+
+  it("skips node_modules and exits 2 when the folder cannot be read", async () => {
+    await put("apps/api/node_modules/dep/ship-order.workflow.ts", workflowSource(2));
+    expect((await project()).code).toBe(0);
+
+    let err = "";
+    const code = await run(
+      ["check", "--root", join(root, "nowhere")],
+      {},
+      { out: () => {}, err: (t) => (err += t) },
+    );
+    expect(code).toBe(2);
+    expect(err).toContain("Cannot read the folder");
   });
 });
