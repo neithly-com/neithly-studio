@@ -1,5 +1,10 @@
 /** The languages the language server reads, by the id the protocol gives them. */
-export type LanguageId = "typescript" | "typescriptreact" | "javascript" | "javascriptreact";
+export type LanguageId =
+  | "typescript"
+  | "typescriptreact"
+  | "javascript"
+  | "javascriptreact"
+  | "python";
 
 /** A draft of a branch: its text, null when it deletes the file, undefined while it is not read. */
 export interface DraftFile {

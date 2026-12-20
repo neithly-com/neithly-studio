@@ -52,6 +52,10 @@ The Code view has completion, errors, **Go to the definition**, **Find the refer
 the symbol** and **Format the file**. They need the packages of the branch to be installed, which the
 tool does by itself. The Problems panel gathers what is wrong in the project.
 
+Python files of a FastAPI application are coloured too, and their errors come from Pyright, which the
+FastAPI extension brings. Pyright reads the libraries the application installed, so it waits until
+the branch is installed, as the status bar says. It reads the other Python files as committed.
+
 ## Documentation
 
 The documentation of the project is its `README.md` and the Markdown files of `docs/`, as GitHub

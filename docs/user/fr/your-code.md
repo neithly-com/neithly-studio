@@ -62,6 +62,39 @@ export class ShipOrder {
 
 `packages/workflow/README.md`, dans votre projet, documente chaque nœud.
 
+## Appeler une autre application
+
+Les applications d'un projet s'appellent en HTTP, avec un secret qu'elles partagent, `APPS_SECRET`.
+Cela marche sur un serveur comme sur plusieurs, que l'application appelée soit connectée à l'outil
+ou non.
+
+```ts
+// In the application that calls: at the address of APP_URL_NOTIFICATIONS, with the secret.
+const response = await callApp("notifications", "/messages", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ team: "ops", text: "Order shipped" }),
+});
+
+// In the application called: only the applications of the project reach this route.
+@Post("messages")
+@ForApps()
+send(@Body() body: Message) { … }
+```
+
+`callApp` et `ForApps` sont dans `apps/<app>/src/apps`. Un appel sans le bon secret reçoit un 401.
+Le secret voyage dans l'en-tête `x-apps-secret`, qui n'est jamais journalisé.
+
+| Où         | Qui règle `APPS_SECRET` et `APP_URL_<ID>`                                                |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| Local      | `pnpm bootstrap`, dans le `.env` de chaque application                                   |
+| Dev        | L'outil, à chaque déploiement                                                            |
+| Staging    | Vous : le même secret dans chaque application, `openssl rand -hex 32`, et chaque adresse |
+| Production | Vous, comme pour Staging, avec un secret à lui                                           |
+
+`APP_URL_<ID>` est l'identifiant de l'application en majuscules, un tiret devenant `_` :
+`billing-api` lit `APP_URL_BILLING_API`.
+
 ## Avant de pousser
 
 ```bash

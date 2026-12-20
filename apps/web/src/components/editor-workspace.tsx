@@ -55,6 +55,8 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { TabList } from "#src/components/ui/page-tabs";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import {
+  appFolderOf,
+  GUEST_LANGUAGE_IDS,
   LANGUAGE_IDS,
   useDraftsInServer,
   useLanguageServer,
@@ -264,6 +266,15 @@ export function EditorWorkspace({
     errors,
     onErrors: countErrors,
   });
+  // From the first file of a guest's application opened (Python, ADR 0032): the language server
+  // its kind brings, in its folder, kept until a file of another such application is opened.
+  const guestFile =
+    path !== undefined && GUEST_LANGUAGE_IDS[languageOf(path)] !== undefined
+      ? appFolderOf(path)
+      : undefined;
+  const [guestApp, setGuestApp] = useState(guestFile);
+  if (guestFile !== undefined && guestFile !== guestApp) setGuestApp(guestFile);
+  const guestServer = useLanguageServer(project.id, branch, guestApp !== undefined, guestApp);
 
   // The folders of a file opened, open in the tree: once per file, so that one can close them.
   const [openedFor, setOpenedFor] = useState(path);
@@ -646,7 +657,7 @@ export function EditorWorkspace({
               summary={drafts.data.drafts.find((draft) => draft.path === path)}
               discarded={discards}
               readOnlyBranch={protectedBy ? t("workspace.protectedBranch") : undefined}
-              languageServer={languageServer}
+              languageServer={guestFile === undefined ? languageServer : guestServer}
               at={at}
               onArrived={onArrived}
               onOpen={onOpen}

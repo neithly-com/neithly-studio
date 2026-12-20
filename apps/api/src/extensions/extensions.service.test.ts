@@ -130,6 +130,7 @@ describe("the extensions of the instance", () => {
         tools: [
           { name: "python", version: "3.13.18" },
           { name: "uv", version: "0.14.0" },
+          { name: "pyright", version: "1.1.414" },
         ],
         uses: [use],
       }),

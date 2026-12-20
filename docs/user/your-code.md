@@ -62,6 +62,39 @@ export class ShipOrder {
 
 `packages/workflow/README.md`, in your project, documents every part.
 
+## Calling another application
+
+The applications of a project call each other over HTTP, with a secret they share, `APPS_SECRET`.
+It works on one server or across several, and whether the application called is connected to the
+tool or not.
+
+```ts
+// In the application that calls: at the address of APP_URL_NOTIFICATIONS, with the secret.
+const response = await callApp("notifications", "/messages", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ team: "ops", text: "Order shipped" }),
+});
+
+// In the application called: only the applications of the project reach this route.
+@Post("messages")
+@ForApps()
+send(@Body() body: Message) { … }
+```
+
+`callApp` and `ForApps` are in `apps/<app>/src/apps`. A call without the right secret gets a 401.
+The secret travels in the `x-apps-secret` header, which is never logged.
+
+| Where      | Who sets `APPS_SECRET` and `APP_URL_<ID>`                                           |
+| ---------- | ----------------------------------------------------------------------------------- |
+| Local      | `pnpm bootstrap`, in the `.env` of each application                                 |
+| Dev        | The tool, at each deploy                                                            |
+| Staging    | You: the same secret in every application, `openssl rand -hex 32`, and each address |
+| Production | You, as for Staging, with a secret of its own                                       |
+
+`APP_URL_<ID>` is the identifier of the application in capitals, a dash becoming `_`:
+`billing-api` reads `APP_URL_BILLING_API`.
+
 ## Before you push
 
 ```bash

@@ -59,6 +59,22 @@ export type AppKind = {
    * package manager): the executor installs each on first need, and puts it on their PATH.
    */
   toolchain?: readonly Tool[];
+  /**
+   * The language server the editor reads its files with, a guest's own (TypeScript is the
+   * project's `tsc`): run from the folder of the application once it is built (`run.built`), with
+   * its environment (`.venv/bin` first on the PATH, where there is one) and its toolchain.
+   */
+  languageServer?: LanguageServer;
+};
+
+/**
+ * A language server over its standard input and output: its command, and the files it reads, by
+ * the language id of the protocol (`python`) and their extensions (`py`).
+ */
+export type LanguageServer = {
+  command: readonly string[];
+  languageId: string;
+  extensions: readonly string[];
 };
 
 /**

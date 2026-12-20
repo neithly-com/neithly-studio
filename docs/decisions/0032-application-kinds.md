@@ -233,6 +233,25 @@ by whoever administers it; the console shows them in cards, as a marketplace wil
   open, those its applications use come first, then the others; with none, all of them at once. The detail of one is a side panel: what it brings, its tools, its source, the
   applications concerned, its update and its removal.
 
+## A guest brings its language server (20 December 2026)
+
+The Code view reads TypeScript with the project's own `tsc --lsp`; a guest's files deserve the same
+help, and the server that gives it is a tool of the language, so it comes with the extension.
+
+- **An `app-kind` extension may name a `languageServer`**: the command of a program of its
+  `toolchain` that speaks the protocol on stdio, the `languageId` it reads, and the extensions of the
+  files it reads. FastAPI brings Pyright (`pyright` from npm, its `langserver.index.js`), run by the
+  Node of the image. A kind with a language server says how its folder is built (`run.built`).
+- **One server per application**, rooted in its folder: the lsp WebSocket takes `app=<folder>`, a
+  folder of `apps/` (no dot first, no slash). The server runs there with the tools of the kind first
+  on its PATH and the folder's `.venv/bin` before them, so that Pyright finds the libraries the
+  application installed without any setting in its code.
+- **It waits for the install** like TypeScript: an application not yet built closes the connection
+  with 4409; a folder whose kind has no server, or that does not exist, with 4404.
+- **The console** colours `.py` and `.pyi` and opens, beside the TypeScript connection, one for the
+  application of the Python file shown; the status bar names Pyright. It sends Pyright the file
+  open, not the drafts of the other Python files, which it reads as committed.
+
 ## Consequences
 
 - A new kind is an entry in `APP_KINDS` and its tests, then the steps above for what it brings.
