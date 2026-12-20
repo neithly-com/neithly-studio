@@ -3,6 +3,8 @@ import { APP_GUARD } from "@nestjs/core";
 
 import { AccountsController } from "#src/accounts/accounts.controller";
 import { AccountsService } from "#src/accounts/accounts.service";
+import { ApiKeysController } from "#src/accounts/api-keys.controller";
+import { ApiKeysService } from "#src/accounts/api-keys.service";
 import { GithubClient } from "#src/accounts/github-client";
 import { GithubController } from "#src/accounts/github.controller";
 import { GithubService } from "#src/accounts/github.service";
@@ -15,9 +17,16 @@ import { SessionReader, SignedInGuard } from "#src/accounts/signed-in.guard";
 /** Global: the relay of the language server asks the session of its WebSocket too. */
 @Global()
 @Module({
-  controllers: [AccountsController, GithubController, PasskeysController, PeopleController],
+  controllers: [
+    AccountsController,
+    ApiKeysController,
+    GithubController,
+    PasskeysController,
+    PeopleController,
+  ],
   providers: [
     AccountsService,
+    ApiKeysService,
     GithubClient,
     GithubService,
     PasskeysService,

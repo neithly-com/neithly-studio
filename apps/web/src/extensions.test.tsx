@@ -9,7 +9,12 @@ import {
   getListExtensionsMockHandler,
   getListProjectsMockHandler,
 } from "#src/api/generated/api.msw";
-import type { ExtensionItem, Extensions, ExtensionSources } from "#src/api/generated/api.schemas";
+import type {
+  ExtensionItem,
+  Extensions,
+  ExtensionSources,
+  Marketplace,
+} from "#src/api/generated/api.schemas";
 import { MAIN_API, PROJECT, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -112,6 +117,7 @@ const sources = (version: string, ref = `v${version}`): ExtensionSources => ({
       tools: [],
       problem: null,
       installed: "1.0.0",
+      compatible: null,
     },
     {
       folder: "vite",
@@ -122,14 +128,86 @@ const sources = (version: string, ref = `v${version}`): ExtensionSources => ({
       tools: [],
       problem: "built_in",
       installed: null,
+      compatible: null,
     },
   ],
 });
+
+// The marketplace (ADR 0051): Basic Auth, whose newest version needs a newer tool, and the
+// version of FastAPI installed here, revoked. Django, imported from its repository, is not listed.
+const listedVersion = (version: string, more: object = {}) => ({
+  version,
+  tag: `v${version}`,
+  commit: "c".repeat(40),
+  published: "2026-12-20T18:00:00.000Z",
+  revoked: false,
+  verified: true,
+  targets: ["nestjs"],
+  permissions: { tables: ["basic_auth_users"], routes: ["POST /auth/login"] },
+  engines: { plan: "1" },
+  docs: {
+    icon: null,
+    banner: null,
+    screenshots: [],
+    readme: null,
+    changelog: null,
+    locales: {},
+  },
+  ...more,
+});
+
+const market: Marketplace = {
+  fetchedAt: "2026-12-20T19:00:00.000Z",
+  stale: false,
+  extensions: [
+    {
+      id: "neithly-com/basic-auth",
+      key: "neithly-com--basic-auth",
+      kind: "module",
+      name: "Basic Auth",
+      description: "Sign in with an email and a password.",
+      author: "neithly-com",
+      categories: ["auth"],
+      license: "MIT",
+      homepage: null,
+      repository: "neithly-com/nocode-platform-extensions",
+      path: "modules/basic-auth",
+      icon: null,
+      badges: ["official", "verified"],
+      installs: null,
+      latest: "1.2.0",
+      offered: "1.1.0",
+      installed: null,
+      versions: [listedVersion("1.2.0"), listedVersion("1.1.0", { tag: "v1.3.0" })],
+    },
+    {
+      id: "neithly-com/fastapi",
+      key: "fastapi",
+      kind: "app-kind",
+      name: "FastAPI",
+      description: null,
+      author: "neithly-com",
+      categories: [],
+      license: "MIT",
+      homepage: null,
+      repository: "neithly-com/nocode-platform-extensions",
+      path: "fastapi",
+      icon: null,
+      badges: ["official"],
+      installs: null,
+      latest: "1.2.0",
+      offered: "1.2.0",
+      installed: "1.1.0",
+      versions: [listedVersion("1.2.0"), listedVersion("1.1.0", { revoked: true })],
+    },
+  ],
+};
 
 const worker = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
   getListExtensionsMockHandler(listed),
   http.get("*/extensions/sources", () => HttpResponse.json(sources("1.0.0"))),
+  http.get("*/marketplace", () => HttpResponse.json(market)),
 );
 
 describe("the extensions page", () => {
@@ -216,6 +294,37 @@ describe("the panel of an extension", () => {
     ]);
   });
 
+  it("offers the latest version this tool accepts when the newest needs a newer tool", async () => {
+    const installed: unknown[] = [];
+    const offered = sources("1.3.0");
+    offered.extensions[0] = {
+      ...offered.extensions[0]!,
+      problem: "tool_too_old",
+      installed: null,
+      compatible: { ref: "v1.2.0", version: "1.2.0" },
+    };
+    worker.use(
+      http.get("*/extensions/sources", () => HttpResponse.json(offered)),
+      http.post("*/extensions", async ({ request }) => {
+        installed.push(await request.json());
+        return HttpResponse.json({ ...django, version: "1.2.0" });
+      }),
+    );
+    const screen = await renderApp("/extensions?extension=django");
+
+    const panel = screen.getByRole("region", { name: "Django" });
+    await expect
+      .element(
+        panel.getByText("La 1.3.0, dernière version, demande une version plus récente de l'outil."),
+      )
+      .toBeVisible();
+    await panel.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
+    await expect.element(panel.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
+    expect(installed).toEqual([
+      { repository: "someone/extensions", folder: "django", ref: "v1.2.0" },
+    ]);
+  });
+
   it("uninstalls an extension no application uses, once confirmed", async () => {
     const removed: string[] = [];
     worker.use(
@@ -285,6 +394,76 @@ describe("the import of an extension", () => {
     await expect
       .element(dialog.getByText("Ce dépôt n'existe pas, ou n'est pas public."))
       .toBeVisible();
+  });
+
+  it("says an extension that needs a newer tool, or brings a kind of a name taken, cannot be installed", async () => {
+    const offered = sources("1.0.0");
+    offered.extensions = [
+      { ...offered.extensions[0]!, problem: "tool_too_old", installed: null },
+      { ...offered.extensions[1]!, id: "someone--rails", name: "Rails", problem: "kind_taken" },
+    ];
+    worker.use(http.get("*/extensions/sources", () => HttpResponse.json(offered)));
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("button", { name: "Importer une extension" }).click();
+
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Dépôt" }).fill("someone/extensions");
+    await dialog.getByRole("button", { name: "Lire" }).click();
+    await expect
+      .element(
+        dialog.getByText(
+          "Cette extension demande une version plus récente de l'outil : mettez d'abord l'outil à jour.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText("Un type d'application de ce nom vient d'une autre extension."))
+      .toBeVisible();
+    await expect.element(dialog.getByRole("radio", { name: /Django/ })).toBeDisabled();
+    await expect.element(dialog.getByRole("radio", { name: /Rails/ })).toBeDisabled();
+  });
+
+  it("reads the earlier version a tool too old for the latest accepts, and installs it", async () => {
+    const asked: (string | null)[] = [];
+    const installed: unknown[] = [];
+    worker.use(
+      http.get("*/extensions/sources", ({ request }) => {
+        const ref = new URL(request.url).searchParams.get("ref");
+        asked.push(ref);
+        if (ref === "v1.0.0") return HttpResponse.json(sources("1.0.0"));
+        const latest = sources("1.1.0");
+        latest.extensions[0] = {
+          ...latest.extensions[0]!,
+          problem: "tool_too_old",
+          installed: null,
+          compatible: { ref: "v1.0.0", version: "1.0.0" },
+        };
+        return HttpResponse.json(latest);
+      }),
+      http.post("*/extensions", async ({ request }) => {
+        installed.push(await request.json());
+        return HttpResponse.json(django);
+      }),
+    );
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("button", { name: "Importer une extension" }).click();
+
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Dépôt" }).fill("someone/extensions");
+    await dialog.getByRole("button", { name: "Lire" }).click();
+    await dialog
+      .getByRole("button", {
+        name: "Installer plutôt la 1.0.0, que cette version de l'outil accepte",
+      })
+      .click();
+    await expect.element(dialog.getByRole("radio", { name: /Django/ })).toBeChecked();
+    expect(asked).toEqual([null, "v1.0.0"]);
+
+    await dialog.getByRole("button", { name: "Mettre à jour" }).click();
+    await expect.element(screen.getByRole("region", { name: "Django" })).toBeVisible();
+    expect(installed).toEqual([
+      { repository: "someone/extensions", folder: "django", ref: "v1.0.0" },
+    ]);
   });
 });
 
@@ -615,5 +794,105 @@ describe("adding a module to a project", () => {
     const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await expect.element(screen.getByText(/Reliez d'abord un dépôt au projet/)).toBeVisible();
+  });
+});
+
+describe("the marketplace", () => {
+  it("installs Basic Auth from its page, without typing its repository", async () => {
+    const installed: unknown[] = [];
+    const docs: string[] = [];
+    worker.use(
+      http.get("*/marketplace/:key/docs", ({ request, params }) => {
+        const url = new URL(request.url);
+        docs.push(
+          `${String(params.key)} ${url.searchParams.get("version")} ${url.searchParams.get("language")}`,
+        );
+        return HttpResponse.json({
+          readme: "# Basic Auth\n\nUne table d'utilisateurs et des routes de connexion.",
+          language: "fr",
+          changelog: null,
+        });
+      }),
+      http.post("*/extensions", async ({ request }) => {
+        installed.push(await request.json());
+        return HttpResponse.json(basicAuth);
+      }),
+    );
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("tab", { name: "Découvrir" }).click();
+
+    const card = screen.getByRole("listitem").filter({ hasText: "Basic Auth" });
+    await expect.element(card.getByText("Vérifiée", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("Par neithly-com")).toBeVisible();
+    await card.getByRole("button", { name: "Basic Auth" }).click();
+
+    const page = screen.getByRole("region", { name: "Basic Auth" });
+    await expect
+      .element(page.getByText("Une table d'utilisateurs et des routes de connexion."))
+      .toBeVisible();
+    await expect.element(page.getByText("basic_auth_users", { exact: true })).toBeVisible();
+    // The newest needs a newer tool: the one this tool accepts is offered.
+    await expect
+      .element(
+        page.getByText(
+          "La version 1.2.0 demande un outil plus récent : cet outil installe la 1.1.0.",
+        ),
+      )
+      .toBeVisible();
+    expect(docs).toEqual(["neithly-com--basic-auth 1.1.0 fr"]);
+
+    await page.getByRole("button", { name: "Installer la 1.1.0" }).click();
+    await expect
+      .element(screen.getByRole("tab", { name: /Installées/ }))
+      .toHaveAttribute("aria-selected", "true");
+    expect(installed).toEqual([
+      {
+        repository: "neithly-com/nocode-platform-extensions",
+        folder: "modules/basic-auth",
+        ref: "v1.3.0",
+      },
+    ]);
+  });
+
+  it("finds an extension by its words and by who stands behind it", async () => {
+    const screen = await renderApp("/extensions");
+    await screen.getByRole("tab", { name: "Découvrir" }).click();
+    await screen.getByRole("searchbox", { name: "Chercher dans la marketplace" }).fill("password");
+    await expect.element(screen.getByRole("button", { name: "Basic Auth" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "FastAPI" })).not.toBeInTheDocument();
+    await screen.getByRole("searchbox", { name: "Chercher dans la marketplace" }).fill("");
+    await screen.getByRole("button", { name: "Communauté" }).click();
+    await expect
+      .element(screen.getByText("Aucune extension de la marketplace ne correspond."))
+      .toBeVisible();
+  });
+
+  it("marks an extension imported by its address, and warns of a revoked version in use", async () => {
+    const screen = await renderApp("/extensions");
+    const django = screen.getByRole("listitem").filter({ hasText: "Django" });
+    await expect.element(django.getByText("Non listée", { exact: true })).toBeVisible();
+    const fastapi = screen.getByRole("listitem").filter({ hasText: "FastAPI" });
+    await expect.element(fastapi.getByText("Version retirée", { exact: true })).toBeVisible();
+
+    await screen.getByRole("link", { name: "FastAPI" }).click();
+    const panel = screen.getByRole("region", { name: "FastAPI" });
+    await expect
+      .element(panel.getByRole("alert"))
+      .toHaveTextContent(
+        "La marketplace a retiré la version 1.1.0, qu'utilise 1 application : mettez-la à jour.",
+      );
+  });
+
+  it("keeps the import from a repository when the marketplace does not answer", async () => {
+    worker.use(http.get("*/marketplace", () => new HttpResponse(null, { status: 502 })));
+    const screen = await renderApp("/extensions");
+    // The installed ones are shown as they are, with no mark.
+    const django = screen.getByRole("listitem").filter({ hasText: "Django" });
+    await expect.element(django.getByText("someone/extensions")).toBeVisible();
+    await expect.element(django.getByText("Non listée")).not.toBeInTheDocument();
+    await screen.getByRole("tab", { name: "Découvrir" }).click();
+    await expect.element(screen.getByText(/La marketplace n'a pas pu être lue/)).toBeVisible();
+    await screen.getByRole("button", { name: "Importer depuis GitHub" }).click();
+    await expect.element(screen.getByRole("dialog")).toBeVisible();
   });
 });

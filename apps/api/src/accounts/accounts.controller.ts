@@ -24,21 +24,32 @@ import { accountSchema, firstAccountSchema, signInSchema, sessionStateSchema } f
 import type { z } from "zod";
 
 import { AccountsService } from "#src/accounts/accounts.service";
+import { ApiKeysService } from "#src/accounts/api-keys.service";
 import { clearedSessionCookie, sessionCookie, sessionTokenOf } from "#src/accounts/session-cookie";
-import { Open } from "#src/accounts/signed-in.guard";
+import { keyOf, Open } from "#src/accounts/signed-in.guard";
 
 /** The session of the browser (ADR 0039): open to all, as one comes here to sign in. */
 @Controller("session")
 @Open()
 export class AccountsController {
-  constructor(@Inject(AccountsService) private readonly accounts: AccountsService) {}
+  constructor(
+    @Inject(AccountsService) private readonly accounts: AccountsService,
+    @Inject(ApiKeysService) private readonly keys: ApiKeysService,
+  ) {}
 
-  /** Whether the tool has accounts, and the one the browser is signed in with. */
+  /**
+   * Whether the tool has accounts, and the one the browser is signed in with, or the one an API
+   * key (`Authorization: Bearer`) stands for (ADR 0051).
+   */
   @Get()
   @SerializeOptions({ schema: sessionStateSchema })
   @ApiOkResponse({ standardSchema: sessionStateSchema.meta({ id: "SessionState" }) })
   async readSession(@Req() request: IncomingMessage) {
-    const account = await this.accounts.accountOf(sessionTokenOf(request));
+    const key = keyOf(request);
+    const account =
+      key === undefined
+        ? await this.accounts.accountOf(sessionTokenOf(request))
+        : await this.keys.accountOf(key);
     return {
       accounts: account !== undefined || (await this.accounts.hasAccounts()),
       account: account ?? null,

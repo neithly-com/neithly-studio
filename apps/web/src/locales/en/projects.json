@@ -2,6 +2,9 @@
   "home": {
     "first": "Create your first project",
     "create": "Create a project",
+    "view": "View of the projects",
+    "viewCards": "Cards",
+    "viewList": "List",
     "search": "Search for a project",
     "filterByTag": "Filter by tag",
     "allGroups": "All",

@@ -333,6 +333,24 @@ export const reservationsTable = snakeCase.table("reservations", {
   const lineOf = (text: string, name: string) =>
     text.split("\n").find((line) => line.startsWith(`  ${name}:`));
 
+  it("rewrites the values of a list of choices where its pgEnum is declared, the column kept", () => {
+    const listed = `import { pgEnum, snakeCase, uuid } from "drizzle-orm/pg-core";
+
+export const statutEnum = pgEnum("statut", ["prévu", "fait"]);
+
+export const chantiersTable = snakeCase.table("chantiers", {
+  id: uuid().primaryKey(),
+  statut: statutEnum().notNull().default("prévu"),
+});
+`;
+    const after = edited(listed, typed("statut", "enum", { values: ["prévu", "fait", "annulé"] }));
+    expect(after).toContain(
+      'export const statutEnum = pgEnum("statut", ["prévu", "fait", "annulé"]);',
+    );
+    expect(lineOf(after, "statut")).toBe('  statut: statutEnum().notNull().default("prévu"),');
+    expect(after.match(/pgEnum\(/g)).toHaveLength(1);
+  });
+
   it("starts its chain from the new function, its imports following, the rest kept", () => {
     const after = edited(table, typed("note", "int"));
     // « à voir » is no whole number: the default goes with the old type.

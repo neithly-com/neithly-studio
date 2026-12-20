@@ -234,6 +234,8 @@
     "titleOf": "Type · <name>{{name}}</name>",
     "label": "Type",
     "hint": "Les lignes déjà là sont converties au commit : sa fenêtre dit ce qu'elles perdent.",
+    "valuesHint": "Les valeurs de la liste sont réécrites dans le code. En retirer une que porte une ligne fait échouer la migration : la fenêtre du commit le dit.",
+    "saveValues": "Enregistrer les valeurs",
     "change": "Changer le type"
   },
   "rowCheck": {
