@@ -397,6 +397,7 @@ function make(writer: Writer, edit: Edit) {
     case "column-add":
     case "column-optional":
     case "column-remove":
+    case "documentation":
     case "column-constraints":
     case "column-unique":
     case "column-default":

@@ -234,6 +234,7 @@ export function moveEdit(edit: Edit, map: OffsetMap): Edit | undefined {
     edit.kind === "column-default" ||
     edit.kind === "index-add" ||
     edit.kind === "index-remove" ||
+    edit.kind === "documentation" ||
     edit.kind === "column-type"
   ) {
     return edit;

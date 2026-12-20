@@ -92,6 +92,7 @@ demande pas pour une colonne que vous avez renommée avec l'outil, dans son form
 Code : l'outil garde ses valeurs.
 
 **Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un en cochant ses colonnes ; retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
+Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
 Une nouvelle colonne peut être une liste de valeurs de son type : cochez **Une liste de valeurs**. Une liste n'a pas de valeur par défaut, et une relation ne peut pas être une liste.
 
 Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le code qui le lit, dans
@@ -128,3 +129,13 @@ Les tests se lancent à la demande : le badge des tests, à côté de celui des 
 de la branche (ceux que le générateur a écrits et les vôtres) et montre comment ils se sont
 terminés, avec leur sortie sous « Voir le détail ». Ils portent sur ce qui est commité, pas sur les
 brouillons.
+
+## Fusionner des branches
+
+Le menu des branches propose **Fusionner dans une autre branche…**. Choisissez la branche où fusionner :
+la fenêtre dit ce que fait la fusion (une avance rapide, un commit de fusion, rien à fusionner),
+combien de commits elle apporte, et liste les fichiers que les deux branches ont changés, qu'elle ne
+fusionne pas : **Régler les conflits** garde un côté de chacun ou vous laisse écrire le texte, et l'enregistre en un commit sur la branche que vous fusionnez. La fusion se fait avec git, sur les commits que la fenêtre a montrés : si l'une des
+branches a bougé entre-temps, elle est refusée et vous vérifiez de nouveau. Avec un dépôt distant,
+l'outil récupère d'abord les branches et pousse la branche fusionnée. Quand c'est la branche protégée
+d'un environnement, tapez le nom de l'environnement pour confirmer.

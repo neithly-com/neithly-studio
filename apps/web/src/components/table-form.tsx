@@ -1,7 +1,7 @@
 import type { IndexedTable, TableColumn, TableEdit, TableReference } from "@repo/element-index";
 import { isSqlName } from "@repo/element-index";
 import type { OldVersionColumn } from "@repo/schemas";
-import { Plus } from "lucide-react";
+import { BookText, Plus } from "lucide-react";
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -28,10 +28,11 @@ import {
   columnOfRow,
   emptyColumnRow,
 } from "#src/components/table-columns";
+import { TableDocumentation } from "#src/components/table-documentation";
 import { TableIndexes } from "#src/components/table-indexes";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
-import { RemoveButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
 import { listOf } from "#src/lib/format";
@@ -177,7 +178,7 @@ export function TableForm({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id={titleId} className="font-mono text-sm font-semibold">
-          {table.name ?? table.declaredAs ?? "table"}
+          {table.label ?? table.name ?? table.declaredAs ?? "table"}
         </h2>
         {table.declaredAs && (
           <p className="text-xs text-muted-foreground">
@@ -190,6 +191,17 @@ export function TableForm({
           </p>
         )}
       </div>
+      {(edits || table.label !== undefined || table.doc !== undefined) && (
+        <TableDocumentation
+          subject={table.name ?? table.declaredAs ?? "table"}
+          label={table.label}
+          doc={table.doc}
+          disabled={disabled}
+          onSave={(next) =>
+            write(() => edits!.edit({ kind: "documentation", table: place, ...next }))
+          }
+        />
+      )}
       <div className="overflow-x-auto rounded-lg border">
         <table
           aria-label={
@@ -268,6 +280,16 @@ export function TableForm({
                   )
                 }
                 tables={tables}
+                onDocument={(next) =>
+                  write(() =>
+                    edits!.edit({
+                      kind: "documentation",
+                      table: place,
+                      column: column.name,
+                      ...next,
+                    }),
+                  )
+                }
                 onDefault={(value) =>
                   edits!.edit({
                     kind: "column-default",
@@ -387,6 +409,7 @@ function ColumnLine({
   onRemove,
   onType,
   tables,
+  onDocument,
   onDefault,
   defaultDisabled,
   constraints,
@@ -400,6 +423,8 @@ function ColumnLine({
   onType: (choice: ColumnTypeChoice) => Promise<string | undefined>;
   /** The tables a relation can point at. */
   tables: readonly TableReference[];
+  /** Writes its display name and its documentation. */
+  onDocument: (next: { label?: string; doc?: string }) => Promise<string | undefined>;
   onDefault: SetDefault;
   /** Its default is not written now. Not while another change is sent: its field says its own. */
   defaultDisabled: boolean;
@@ -436,79 +461,108 @@ function ColumnLine({
     }
   };
   const fill = defaultOf(column);
+  const [documenting, setDocumenting] = useState(false);
   return (
-    <tr className="border-t">
-      {/* In sight while the rest scrolls: whose constraints these are. */}
-      <th scope="row" className="sticky left-0 z-1 bg-card px-2 py-1 text-left font-normal">
-        <Input
-          variant="inline"
-          value={name}
-          className="w-full min-w-32 font-mono"
-          autoComplete="off"
-          spellCheck={false}
-          aria-label={t("column.name", { name: column.name })}
-          disabled={disabled || key}
-          title={key ? keyNote : undefined}
-          onChange={(changed) => setName(changed.target.value)}
-          onBlur={() => void rename()}
-          onKeyDown={onKeyDown}
-        />
-      </th>
-      <td className="px-3 py-1 whitespace-nowrap">
-        <div className="flex items-center justify-between gap-1">
-          <span>
-            {type}
-            {column.values && (
-              <span className="block text-xs text-muted-foreground">
-                {column.values.join(", ")}
-              </span>
-            )}
-          </span>
-          {/* The key, and a list of values of Postgres, stay the code's. */}
-          {!key && !column.array && (
-            <ColumnTypeButton
-              column={column}
-              tables={tables}
-              disabled={defaultDisabled}
-              onType={onType}
-            />
-          )}
-        </div>
-      </td>
-      <td className="px-3 py-1">
-        <Checkbox
-          aria-label={t("column.optional", { name: column.name })}
-          title={key ? keyNote : undefined}
-          checked={!column.notNull && !key}
-          disabled={disabled || key}
-          onChange={(changed) => void onOptional(changed.target.checked)}
-        />
-      </td>
-      <td className="px-3 py-1 text-xs text-muted-foreground">
-        <div className="flex items-center justify-between gap-1">
-          <span className={fill?.code ? "font-mono" : undefined}>{fill?.said}</span>
-          <ColumnDefaultButton column={column} disabled={defaultDisabled} onDefault={onDefault} />
-        </div>
-      </td>
-      <td className="px-3 py-1">
-        <div className="flex min-w-48 items-center gap-1">
-          {/* The chips take the cell, the button at its end: no chip under another. */}
-          <div className="min-w-0 flex-1">
-            <Chips chips={columnChipsOf(column)} />
-          </div>
-          {constraints}
-        </div>
-      </td>
-      <td className="px-1 py-1">
-        {!key && (
-          <RemoveButton
-            type="button"
-            label={t("column.remove", { name: column.name })}
-            disabled={disabled}
-            onClick={() => void onRemove()}
+    <>
+      <tr className="border-t">
+        {/* In sight while the rest scrolls: whose constraints these are. */}
+        <th scope="row" className="sticky left-0 z-1 bg-card px-2 py-1 text-left font-normal">
+          <Input
+            variant="inline"
+            value={name}
+            className="w-full min-w-32 font-mono"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={t("column.name", { name: column.name })}
+            disabled={disabled || key}
+            title={key ? keyNote : undefined}
+            onChange={(changed) => setName(changed.target.value)}
+            onBlur={() => void rename()}
+            onKeyDown={onKeyDown}
           />
-        )}
-      </td>
-    </tr>
+          {column.label !== undefined && (
+            <span className="block px-2 text-xs text-muted-foreground">{column.label}</span>
+          )}
+        </th>
+        <td className="px-3 py-1 whitespace-nowrap">
+          <div className="flex items-center justify-between gap-1">
+            <span>
+              {type}
+              {column.values && (
+                <span className="block text-xs text-muted-foreground">
+                  {column.values.join(", ")}
+                </span>
+              )}
+            </span>
+            {/* The key, and a list of values of Postgres, stay the code's. */}
+            {!key && !column.array && (
+              <ColumnTypeButton
+                column={column}
+                tables={tables}
+                disabled={defaultDisabled}
+                onType={onType}
+              />
+            )}
+          </div>
+        </td>
+        <td className="px-3 py-1">
+          <Checkbox
+            aria-label={t("column.optional", { name: column.name })}
+            title={key ? keyNote : undefined}
+            checked={!column.notNull && !key}
+            disabled={disabled || key}
+            onChange={(changed) => void onOptional(changed.target.checked)}
+          />
+        </td>
+        <td className="px-3 py-1 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-1">
+            <span className={fill?.code ? "font-mono" : undefined}>{fill?.said}</span>
+            <ColumnDefaultButton column={column} disabled={defaultDisabled} onDefault={onDefault} />
+          </div>
+        </td>
+        <td className="px-3 py-1">
+          <div className="flex min-w-48 items-center gap-1">
+            {/* The chips take the cell, the button at its end: no chip under another. */}
+            <div className="min-w-0 flex-1">
+              <Chips chips={columnChipsOf(column)} />
+            </div>
+            {constraints}
+          </div>
+        </td>
+        <td className="px-1 py-1">
+          <div className="flex items-center">
+            <IconButton
+              type="button"
+              label={t("tableDoc.open", { name: column.name })}
+              aria-expanded={documenting}
+              onClick={() => setDocumenting(!documenting)}
+            >
+              <BookText aria-hidden />
+            </IconButton>
+            {!key && (
+              <RemoveButton
+                type="button"
+                label={t("column.remove", { name: column.name })}
+                disabled={disabled}
+                onClick={() => void onRemove()}
+              />
+            )}
+          </div>
+        </td>
+      </tr>
+      {documenting && (
+        <tr>
+          <td colSpan={6} className="px-3 pb-2">
+            <TableDocumentation
+              subject={column.name}
+              label={column.label}
+              doc={column.doc}
+              disabled={disabled}
+              onSave={onDocument}
+            />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }

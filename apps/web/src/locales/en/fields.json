@@ -116,6 +116,13 @@
     "addThis": "Add",
     "remove": "Remove the one over {{columns}}"
   },
+  "tableDoc": {
+    "label": "Display name",
+    "doc": "Documentation",
+    "labelOf": "Display name of {{name}}",
+    "docOf": "Documentation of {{name}}",
+    "open": "Documentation of {{name}}"
+  },
   "column": {
     "array": "A list of values: {{name}}",
     "newOne": "New column",

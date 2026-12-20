@@ -83,6 +83,7 @@
     "unfollowed": "Aucun environnement ne la suit.",
     "ofRepository": "Branches du dépôt",
     "createFrom": "Créer une branche depuis…",
+    "mergeInto": "Fusionner dans une autre branche…",
     "working": "branche de travail",
     "change": "Changer de branche",
     "named": "Branche : {{branch}}",

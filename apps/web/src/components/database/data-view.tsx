@@ -2,14 +2,13 @@ import { Popover } from "@base-ui/react/popover";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { createColumnHelper, useTable } from "@tanstack/react-table";
 import {
-  Braces,
   ChevronLeft,
   ChevronRight,
   Filter,
-  ListPlus,
   Lock,
   PanelRight,
   Plus,
+  Upload,
   Trash2,
   X,
 } from "lucide-react";
@@ -844,7 +843,7 @@ function TableRows({
                 setBulkOpen(true);
               }}
             >
-              <ListPlus aria-hidden /> {t("rows.addMany")}
+              <Upload aria-hidden /> {t("rows.import")}
             </Button>
             {picked.length > 0 && (
               <Button variant="destructive" size="sm" onClick={() => askDelete(picked)}>
@@ -1031,14 +1030,6 @@ function TableRows({
                             onClick={() => show("form")}
                           >
                             <PanelRight aria-hidden />
-                          </IconButton>
-                          <IconButton
-                            label={t("rows.jsonNamed", { name: named })}
-                            title={t("rows.json")}
-                            aria-pressed={open && opened.side === "json"}
-                            onClick={() => show("json")}
-                          >
-                            <Braces aria-hidden />
                           </IconButton>
                         </span>
                       </td>

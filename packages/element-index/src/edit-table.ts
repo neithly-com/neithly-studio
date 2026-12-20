@@ -29,6 +29,7 @@ import {
   readChecks,
   rulesOf,
 } from "./table-checks";
+import { docAbove, docLines } from "./table-doc";
 import type { IndexedTable } from "./types";
 import { calleeOf } from "./workflow";
 
@@ -45,6 +46,11 @@ export type TableEdit =
   /** Whether a row may leave it empty: `.notNull()` written or taken off. */
   | { kind: "column-optional"; at: number; optional: boolean }
   | { kind: "column-remove"; at: number }
+  /**
+   * The display name and the documentation of a column (`column` named) or of the table itself
+   * (none named), the `//` lines above it (#531); both empty takes them off.
+   */
+  | { kind: "documentation"; table: number; column?: string; label?: string; doc?: string }
   /**
    * The constraints of a column, all of them: those the form wrote before are replaced, a check
    * of the code stays as it is. The column by its table's place in the file and its name, not by
@@ -96,13 +102,14 @@ const PG_CORE = "drizzle-orm/pg-core";
  */
 function tablesIn(writer: Writer) {
   const { source } = writer;
-  return constants(source).flatMap(({ value }) => {
+  return constants(source).flatMap(({ value, node }) => {
     if (value.name !== "CallExpression") return [];
     const callee = source.path(calleeOf(value));
     if (!callee || (callee.at(-1) !== "table" && callee.join(".") !== "pgTable")) return [];
     const [id, shape, extras] = argumentsOf(value);
     return [
       {
+        statement: node,
         name: source.string(id),
         shape: shape?.name === "ObjectExpression" ? shape : undefined,
         extras,
@@ -467,7 +474,6 @@ function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" 
   writeAround(writer, code, replaced);
 }
 
-/** Makes an edit of the columns of a table, or refuses it, in French. */
 /** A uniqueness or an index over columns, added to the list of the table or taken off it. */
 function setIndexes(
   writer: Writer,
@@ -518,6 +524,26 @@ function setIndexes(
   else if (gone) syncImports(writer, [{ from: gone.from, to: gone.to }], [], PG_CORE);
 }
 
+/** The comment lines above a table or a column replaced by its name and documentation. */
+function setDocumentation(writer: Writer, edit: Extract<TableEdit, { kind: "documentation" }>) {
+  const table = tablesIn(writer)[edit.table];
+  if (!table) refuse(say("table.columnMoved"));
+  let start: number;
+  if (edit.column === undefined) {
+    start = table.statement.from;
+  } else {
+    const column = columnsOf(writer, table).find((each) => each.name === edit.column);
+    if (!column) refuse(say("table.columnMoved"));
+    start = column.property.from;
+  }
+  const above = docAbove(writer.text, start);
+  const own = writer.lineAt(start);
+  const written = docLines(indentOf(own.text), edit.label, edit.doc);
+  if (writer.text.slice(above.from, above.to) === written) return;
+  writer.change(above.from, above.to, written);
+}
+
+/** Makes an edit of the columns of a table, or refuses it, in French. */
 export function editTable(writer: Writer, edit: TableEdit) {
   switch (edit.kind) {
     case "column-add":
@@ -528,6 +554,9 @@ export function editTable(writer: Writer, edit: TableEdit) {
       break;
     case "column-remove":
       removeColumn(writer, edit.at);
+      break;
+    case "documentation":
+      setDocumentation(writer, edit);
       break;
     case "column-constraints":
       setConstraints(writer, edit);
