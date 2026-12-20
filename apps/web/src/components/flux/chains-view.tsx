@@ -542,7 +542,7 @@ function EventPill({ link }: { link: ChainLink }) {
       type="button"
       onClick={() => onSelect(eventKey(link.event.name))}
       className={cn(
-        "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border bg-card px-2 text-xs whitespace-nowrap outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring",
+        "hit-area inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border bg-card px-2 text-xs whitespace-nowrap outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring",
         (waits || unheard) && "border-dashed border-muted-foreground/60",
         found.events.has(link.event.name) && "ring-2 ring-primary/60",
       )}
