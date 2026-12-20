@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import {
@@ -58,6 +59,13 @@ import { HostClient, recognizeHost } from "#src/projects/repository-hosts";
  * the sources, as in the tests, the generator finds its own.
  */
 const BUNDLED_BASE = join(import.meta.dirname, "generator-base");
+/**
+ * The extensions the tool ships with (ADR 0032), which the bundled API ships next to itself
+ * (rspack.config.ts). From the sources, those of `@repo/app-kinds`.
+ */
+const EXTENSIONS = existsSync(join(import.meta.dirname, "extensions"))
+  ? join(import.meta.dirname, "extensions")
+  : fileURLToPath(new URL("../extensions", import.meta.resolve("@repo/app-kinds")));
 
 /** The branch Production follows as the project is made, before its repository says its own. */
 const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
@@ -254,7 +262,7 @@ export class RepositoryService {
       const project = await this.project(projectId);
       const title = projectName(project.name) === "" ? project.slug : project.name;
       if (app.kind !== "nestjs") {
-        return guestApplicationFiles(title, app.kind, app, { base: this.base });
+        return guestApplicationFiles(title, join(EXTENSIONS, app.kind, "model"), app);
       }
       return await applicationFiles(title, app, others, { base: this.base });
     } catch (error) {
