@@ -62,7 +62,7 @@ measurements are kept in memory by the application and start again with it. For 
 
 ## The database
 
-**Database** shows the tables and their rows. Rows can be added, changed and deleted, one by one or in bulk. There is no undo.
+**Database** shows the tables and their rows; its **Schema** tab draws them as a canvas, which zooms and drags, and lights the relations of the table or the column under the pointer. Rows can be added, changed and deleted, one by one or in bulk. There is no undo.
 
 A protected environment is read-only here. Elsewhere, an API running in production only accepts
 writes with `ADMIN_DATA_WRITES=on` in its environment.
