@@ -181,5 +181,28 @@
     "unique": "la contrainte d'unicité {{name}}",
     "primary_key": "la clé primaire {{name}}",
     "foreign key": "la clé étrangère {{name}}"
+  },
+  "tests": {
+    "loading": "Lecture des tests…",
+    "unreadable": "Tests illisibles",
+    "unrun": {
+      "word": "Non lancés",
+      "message": "Tests non lancés : aucun sur cette branche."
+    },
+    "running": {
+      "word": "Tests en cours",
+      "message": "Tests en cours : {{step}}"
+    },
+    "passed": "Tests réussis",
+    "failed": {
+      "word": "Tests en échec",
+      "at": "Tests en échec : {{step}}"
+    },
+    "ofBranch": "Tests de la branche {{branch}}",
+    "loadFailed": "Les tests n'ont pas pu être lus.",
+    "none": "Aucun test lancé sur cette branche.",
+    "takes": "Les tests portent sur ce qui est commité, pas sur les brouillons.",
+    "run": "Lancer les tests",
+    "ofCode": "Tests de <code>{{branch}}</code>"
   }
 }
