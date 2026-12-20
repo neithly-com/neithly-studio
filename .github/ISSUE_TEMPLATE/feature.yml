@@ -18,7 +18,7 @@ body:
     id: acceptance
     attributes:
       label: Acceptance
-      description: What must be true for it to be done; the use cases of docs/test-plan.md it adds or changes.
+      description: What must be true for it to be done; the use cases of docs/test-plan/ it adds or changes.
       placeholder: |
         - [ ] …
     validations:
