@@ -1831,7 +1831,8 @@ describe("the drafts of the editor", () => {
       .getByRole("button", { name: "Abandonner le brouillon" })
       .click();
     await expect.poll(() => discards).toEqual(["package.json"]);
-    await dialog.getByRole("button", { name: "Fermer" }).click();
+    // The last change given up, nothing is left to show: the dialog closes by itself.
+    await expect.element(dialog).not.toBeInTheDocument();
 
     await expect.poll(editorText).toContain('"name": "boutique"');
     expect(editorText()).not.toContain("brouillon");
@@ -1867,7 +1868,7 @@ describe("the drafts of the editor", () => {
       .getByRole("button", { name: "Abandonner le brouillon" })
       .click();
     await expect.poll(() => discards).toEqual(["package.json"]);
-    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
     await expect.poll(editorText).toContain('"name": "boutique"');
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(screen.getByText(/Fusion impossible/).query()).toBeNull();
@@ -1887,6 +1888,27 @@ describe("the drafts of the editor", () => {
     await expect
       .element(dialog.getByText("Fichier binaire (2 ko) : ses changements ne se montrent pas ici."))
       .toBeVisible();
+  });
+
+  it("moves from one change to the next in Changements, and opens the file with an icon", async () => {
+    resetDrafts();
+    serverDrafts.set("apps/api/a.ts", { content: "export const a = 1;\n" });
+    serverDrafts.set("logo.png", { content: null });
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Changements · 2" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+    const bar = dialog.getByRole("region", { name: "Différences" });
+
+    await expect.element(bar.getByText("1 sur 2")).toBeVisible();
+    await expect.element(bar.getByRole("button", { name: "Changement précédent" })).toBeDisabled();
+    await bar.getByRole("button", { name: "Changement suivant" }).click();
+    await expect.element(bar.getByText("2 sur 2")).toBeVisible();
+    await expect.element(bar.getByRole("button", { name: "Changement suivant" })).toBeDisabled();
+    await expect
+      .element(dialog.getByText("Fichier binaire (2 ko) : ses changements ne se montrent pas ici."))
+      .toBeVisible();
+    await bar.getByRole("button", { name: "Ouvrir dans l'éditeur" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
   });
 
   // Three new tables, one left out: the checks and the migration of the commit failed, and nothing
