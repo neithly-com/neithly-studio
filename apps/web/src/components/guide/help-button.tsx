@@ -18,8 +18,6 @@ export const HELP_OF: Readonly<Record<string, { page: GuidePage; section?: strin
   "/projects/$project/": { page: "projects" },
   "/projects/$project/settings/": { page: "projects", section: "applications" },
   "/projects/$project/editor/": { page: "editor" },
-  "/projects/$project/merge-requests/": { page: "projects", section: "merge-requests" },
-  "/projects/$project/merge-requests/$number": { page: "projects", section: "merge-requests" },
   "/projects/$project/monitoring/": { page: "runs", section: "monitoring" },
   "/extensions/": { page: "projects", section: "extensions" },
   [`${ENVIRONMENT}/`]: { page: "environments" },
