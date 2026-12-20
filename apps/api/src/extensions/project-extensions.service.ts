@@ -10,6 +10,7 @@ import {
   type LockedExtension,
   LOCK_FILE,
   planInstall,
+  planOverrides,
   planRemove,
   readLock,
   SDK_FOLDER,
@@ -28,6 +29,7 @@ import type {
   ExtensionRemoval,
   ProjectExtensions,
   RemoveProjectExtension,
+  SetRouteOverrides,
 } from "@repo/schemas";
 
 import { GitHub } from "#src/extensions/github";
@@ -116,6 +118,13 @@ export class ExtensionNotRemoved extends ConflictException {
   }
 }
 
+/** Why routes of a module cannot be overridden so. */
+export class RoutesNotChanged extends ConflictException {
+  constructor(message: string, problems: string[]) {
+    super({ statusCode: 409, problem: "routes_not_changed", message, problems });
+  }
+}
+
 const isMissing = (error: unknown) =>
   error instanceof ExecutorError && error.problem === "not_found";
 
@@ -153,6 +162,7 @@ export class ProjectExtensionsService {
         settings: locked.settings,
         tables: locked.tables.map((table) => table.name),
         routes: locked.routes.map(({ method, path }) => ({ method, path })),
+        overrides: locked.overrides,
       })),
     };
   }
@@ -261,6 +271,32 @@ export class ProjectExtensionsService {
       message: body.deleteTables
         ? `feat: remove the extension ${slug} and its tables`
         : `feat: remove the extension ${slug}, keeping its tables`,
+      author: PLATFORM_AUTHOR,
+      changes: await this.formatted(projectId, body.branch, result.changes),
+    });
+    return { branch: committed.branch, commit: committed.commit };
+  }
+
+  /**
+   * Changes the path, access or rate limit of routes of a module on a branch of its own: the lock
+   * file and the lists of its apps, never its files.
+   */
+  async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
+    const project = await this.projectFiles(projectId, body.branch, slug, []);
+    const result = planOverrides({
+      slug,
+      overrides: body.overrides,
+      projectFile: (path) => project.get(path),
+    });
+    if (result.problems.length > 0) {
+      throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
+    }
+    const name = await this.freeBranch(projectId, `${BRANCH_PREFIX}${slug}-routes`);
+    const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
+    const committed = await this.repositories.commit(projectId, {
+      branch: created.name,
+      parent: created.head,
+      message: `feat: change the routes of the extension ${slug}`,
       author: PLATFORM_AUTHOR,
       changes: await this.formatted(projectId, body.branch, result.changes),
     });

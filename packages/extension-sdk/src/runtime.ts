@@ -113,11 +113,15 @@ export async function userOf(
   request: ExtensionRequest,
   extensions: readonly InstalledExtension[],
   services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
 ): Promise<AuthUser | null> {
   for (const extension of extensions) {
     for (const provider of extension.providers ?? []) {
       if (provider.kind !== "auth") continue;
-      const user = await provider.authenticate(request, contextOf(extension, services));
+      const user = await provider.authenticate(
+        request,
+        contextOf(extension, services, environment),
+      );
       if (user) return user;
     }
   }
@@ -133,6 +137,8 @@ export async function runRoute(
   all: readonly InstalledExtension[],
   services: Record<string, unknown>,
   limiter: RateLimiter,
+  /** Where the variables are read: the process, but for the tests. */
+  environment: Record<string, string | undefined> = process.env,
 ): Promise<RouteResult> {
   const { route, access, rateLimit, extension } = mounted;
   const at = `${route.method} ${mounted.path}`;
@@ -146,11 +152,11 @@ export async function runRoute(
 
   let user: AuthUser | null = null;
   if (access === "key") {
-    if (!isKey(request.headers["x-api-key"], process.env.API_KEY)) {
+    if (!isKey(request.headers["x-api-key"], environment.API_KEY)) {
       return refused(401, "This route needs the key of the API in x-api-key");
     }
   } else if (access !== "public") {
-    user = await userOf(request, all, services);
+    user = await userOf(request, all, services, environment);
     if (!user) return refused(401, "This route needs a user who is signed in");
     if (typeof access === "object" && !(user.roles ?? []).includes(access.role)) {
       return refused(403, `This route needs the role ${access.role}`);
@@ -175,7 +181,7 @@ export async function runRoute(
     return { status: 400, body: { message: "The request is not valid", issues } };
 
   const context: RouteContext<RouteInput> = {
-    ...contextOf(extension, services),
+    ...contextOf(extension, services, environment),
     body: parsed.body,
     query: parsed.query,
     params: parsed.params,
