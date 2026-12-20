@@ -51,7 +51,7 @@ import { ViewsService } from "#src/projects/views.service";
   ],
   // The extensions read the applications of each project, to tell which they serve, and ask the
   // executor to remove the tools of those gone.
-  exports: [ApplicationsService, ExecutorClient],
+  exports: [ApplicationsService, ExecutorClient, RepositoryService],
   providers: [
     ProjectsService,
     ApplicationsService,

@@ -51,7 +51,7 @@ concernées, et garde vos commentaires et votre mise en forme.
 Certains codes n'ont pas de forme visuelle. Ils s'affichent comme un nœud **Code**, gardé tel quel,
 que vous changez dans la vue Code. Rien n'est perdu en changeant de vue.
 
-La condition d'un Si a deux côtés, **En code** et **Formulaire** : le formulaire liste des comparaisons reliées par _et_ ou _ou_, et il est proposé quand la condition est faite de telles comparaisons.
+La condition d'un Si a deux côtés, **En code** et **Formulaire** : le formulaire liste des comparaisons reliées par _et_ ou _ou_, et il est proposé quand la condition est faite de telles comparaisons. Chaque groupe a son propre interrupteur _et_/_ou_ ; **Ajouter un groupe** en imbrique un dans un autre (trois niveaux au plus, chacun avec une bordure de sa couleur), et la poignée à côté d'une condition ou d'un groupe la glisse ailleurs, dans son groupe ou dans un autre.
 
 Un pas qui lit des lignes peut calculer une colonne : sous les colonnes gardées, **Ajouter une colonne calculée** prend un nom et un type : **Concaténer** (des colonnes et des textes, l'un après l'autre) **Calcul** (des colonnes et des nombres, avec `+ - * / %` entre eux) ou **Date** (l'année, le mois ou le jour d'une date, les jours entre deux dates, une date quelques jours plus tard), construits avec des listes, sans code à écrire. **Avancé** prend une expression sur les colonnes de la table (`prenom || ' ' || nom`, `total_cents * 2`), avec du texte, des nombres, `+ - * / %`, `||` et les fonctions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` et `round`, et `year`, `month`, `day`, `days_between` et `add_days` pour les dates. Elle est écrite dans le `select` du pas, et sa corbeille la retire.
 

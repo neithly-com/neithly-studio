@@ -575,7 +575,10 @@
     "right": "Right side",
     "connective": "Joined by",
     "add": "Add a condition",
-    "remove": "Remove the condition"
+    "remove": "Remove the condition",
+    "addGroup": "Add a group",
+    "group": "Group",
+    "removeGroup": "Remove the group"
   },
   "conditionHint": "True: Then; false: Otherwise.",
   "settings": {

@@ -98,4 +98,27 @@ describe("the API of an account", () => {
     await createApi({ url: "http://t.test" }, fetchImpl).get("/x", { a: "1", b: undefined, c: 2 });
     expect(calls[0]!.url.search).toBe("?a=1&c=2");
   });
+
+  it("sends an action once, with its body, and signs in again if the session ended", async () => {
+    let ended = false;
+    const { calls, fetchImpl } = fake((url, init) => {
+      if (url.pathname === "/session") return signedIn();
+      if (!ended) {
+        ended = true;
+        return json({ message: "Sign in first" }, { status: 401 });
+      }
+      return json({ done: true }, { status: init?.method === "PUT" ? 200 : 201 });
+    });
+    const api = createApi(
+      { url: "http://t.test", session: "old", email: "a@b.test", password: "pw" },
+      fetchImpl,
+    );
+    expect(await api.send("PUT", "/x/enabled", { enabled: true })).toEqual({ done: true });
+    expect(calls.map((call) => [call.init?.method, call.url.pathname])).toEqual([
+      ["PUT", "/x/enabled"],
+      ["POST", "/session"],
+      ["PUT", "/x/enabled"],
+    ]);
+    expect(calls[2]!.init?.body).toBe('{"enabled":true}');
+  });
 });
