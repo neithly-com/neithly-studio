@@ -188,7 +188,55 @@
     "saving": "Création…",
     "moved": "{{branch}} a changé entre-temps : la comparaison est refaite. Vos choix tiennent pour les fichiers restés les mêmes ; vérifiez les autres.",
     "made": "La branche {{branch}} est prête. Relisez-la dans l'éditeur, puis fusionnez-la depuis le menu des branches.",
-    "toEditor": "Ouvrir {{branch}} dans l'éditeur"
+    "toEditor": "Ouvrir {{branch}} dans l'éditeur",
+    "stakes": {
+      "title": "Ce que cette mise à jour touche",
+      "since": "L'outil a écrit son code pour la dernière fois dans <code>{{branch}}</code> <when/>.",
+      "take": "Si vous la prenez :",
+      "leave": "Si vous ne la prenez pas :",
+      "engine": {
+        "name_one": "Le moteur des workflows : {{count, number}} fichier",
+        "name_other": "Le moteur des workflows : {{count, number}} fichiers",
+        "take": "le projet fait tourner le moteur d'aujourd'hui, avec ce qui a été ajouté et corrigé depuis.",
+        "leave": "il garde son moteur, sans ce qui est venu depuis.",
+        "name_many": "Le moteur des workflows : {{count, number}} de fichiers"
+      },
+      "admin": {
+        "name_one": "L'API d'administration : {{count, number}} fichier",
+        "name_other": "L'API d'administration : {{count, number}} fichiers",
+        "take": "chaque application sert ce que la console lit aujourd'hui (runs, tables, actions).",
+        "leave": "la console continue de dire « ancienne version » et il manque les pages récentes pour ce projet.",
+        "name_many": "L'API d'administration : {{count, number}} de fichiers"
+      },
+      "migrations": {
+        "name_one": "Migrations de la base : {{count, number}} fichier",
+        "name_other": "Migrations de la base : {{count, number}} fichiers",
+        "take": "les tables du moteur changent, au prochain déploiement de chaque environnement : lisez d'abord la migration.",
+        "leave": "les tables restent comme elles sont, et la prochaine mise à jour les apportera.",
+        "name_many": "Migrations de la base : {{count, number}} de fichiers"
+      },
+      "configuration": {
+        "name_one": "Configuration (pnpm, Turborepo, TypeScript, Docker) : {{count, number}} fichier",
+        "name_other": "Configuration (pnpm, Turborepo, TypeScript, Docker) : {{count, number}} fichiers",
+        "take": "réinstallez les paquets après la fusion.",
+        "leave": "la configuration reste comme elle est.",
+        "name_many": "Configuration (pnpm, Turborepo, TypeScript, Docker) : {{count, number}} de fichiers"
+      },
+      "other": {
+        "name_one": "Autres fichiers : {{count, number}} fichier",
+        "name_other": "Autres fichiers : {{count, number}} fichiers",
+        "take": "ils changent comme indiqué ci-dessous.",
+        "leave": "ils restent comme ils sont.",
+        "name_many": "Autres de fichiers : {{count, number}} de fichiers"
+      },
+      "riskConflicts_one": "Risque plus élevé : {{count, number}} fichier a été changé par vous et par l'outil. Réglez-le ci-dessous ; la branche n'est faite qu'ensuite.",
+      "riskConflicts_other": "Risque plus élevé : {{count, number}} fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
+      "riskMigrations": "Risque plus élevé : une migration de la base l'accompagne. Relisez-la dans l'éditeur avant de fusionner.",
+      "riskBoth_one": "Risque plus élevé : {{count, number}} fichier a été changé par vous et par l'outil, et une migration de la base l'accompagne. Réglez le fichier ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
+      "riskBoth_other": "Risque plus élevé : {{count, number}} fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
+      "riskConflicts_many": "Risque plus élevé : {{count, number}} de fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
+      "riskBoth_many": "Risque plus élevé : {{count, number}} de fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner."
+    }
   },
   "convention": {
     "kinds": {

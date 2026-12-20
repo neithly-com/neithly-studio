@@ -1,0 +1,47 @@
+# @repo/extension-sdk
+
+What an extension is written with (ADR 0051), and what runs it once installed in an application.
+
+- `@repo/extension-sdk`: `defineExtension` (`extension.ts`, the only file required), `setting`,
+  `target`, and one `define…()` per contribution, each in a file found by its suffix:
+  `defineRoute` (`*.route.ts`), `defineProvider` (`*.provider.ts`), `defineNode` (`*.node.ts`),
+  `defineTable` (`*.table.ts`). Any other file is free code.
+- `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
+  imports in the `app.module.ts` of an application when it installs a first extension there.
+
+```ts
+// src/login.route.ts
+import { defineRoute } from "@repo/extension-sdk";
+import { z } from "zod";
+
+export default defineRoute({
+  method: "POST",
+  path: "/auth/login",
+  summary: "Signs a user in",
+  access: "public",
+  input: { body: z.object({ email: z.email(), password: z.string().min(1) }) },
+  rateLimit: { requests: 10, seconds: 60 },
+  async handle({ body, services }) {
+    // ...
+    return { status: 200, body: { token: "..." } };
+  },
+});
+```
+
+A route says its whole contract, and the runtime (`src/runtime.ts`) keeps it whatever the framework:
+
+| Field        | What the runtime does                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `access`     | `public`; `key`, the `x-api-key` of the app (`API_KEY`); `user` or `{ role }`, asked of the auth providers |
+| `input`      | `body`, `query`, `params`, `headers` validated by their Zod schema, a 400 that says where otherwise        |
+| `rateLimit`  | Requests per window by caller address, a 429 with `retry-after` past it                                    |
+| `enabled`    | Mounted only when the settings say so                                                                      |
+| `middleware` | Run in order before the handler; each may answer itself                                                    |
+| `output`     | The body of each answer by status: documentation and types                                                 |
+
+The person can override the path, the access and the rate limit of a route after install
+(`overrides`, by `METHOD /path`): the tool keeps them in `nocode.extensions.json`, never in the files
+of the extension, so an update keeps them.
+
+A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
+process: an application on several instances counts on each.
