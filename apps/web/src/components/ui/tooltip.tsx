@@ -1,5 +1,5 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 
 import { NOTCH_CLASS, SURFACE } from "#src/components/ui/menu";
 import { cn } from "#src/lib/utils";
@@ -17,12 +17,21 @@ export function Tooltip({
   content: ReactNode;
   children: ReactElement<Record<string, unknown>>;
 }) {
+  const [open, setOpen] = useState(false);
   return (
     <TooltipPrimitive.Root
-      // Escape closes the tooltip and goes on to what is open under it (a menu, a drawer, a pane):
-      // a tip must never take the key from the one thing the viewer means to close.
-      onOpenChange={(_open, details) => {
-        if (details.reason === "escape-key") details.allowPropagation();
+      open={open}
+      onOpenChange={(next, details) => {
+        // Escape closes the tooltip and goes on, untouched, to what is open under it (a menu, a
+        // drawer, a pane): Base UI would stop it and mark it handled, and a tip must never take the
+        // key from the one thing the viewer means to close. Cancelled, it closes by our hand.
+        if (details.reason === "escape-key") {
+          details.cancel();
+          details.allowPropagation();
+          setOpen(false);
+          return;
+        }
+        setOpen(next);
       }}
     >
       <TooltipPrimitive.Trigger render={children} />

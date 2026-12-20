@@ -57,9 +57,13 @@ describe("the tooltips and the notch of a popover", () => {
     await expect.element(screen.getByText("Une aide"), { timeout: 3000 }).toBeVisible();
     // What listens on the page, as a menu or a pane under the tip does.
     const reached = new Promise<boolean>((resolve) => {
-      document.addEventListener("keydown", (event) => resolve(event.key === "Escape"), {
-        once: true,
-      });
+      document.addEventListener(
+        "keydown",
+        (event) => resolve(event.key === "Escape" && !event.defaultPrevented),
+        {
+          once: true,
+        },
+      );
     });
     await userEvent.keyboard("{Escape}");
     expect(await reached).toBe(true);
