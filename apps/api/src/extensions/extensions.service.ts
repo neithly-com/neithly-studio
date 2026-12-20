@@ -20,7 +20,7 @@ import { asc, eq } from "drizzle-orm";
 import { DB } from "#src/database";
 import { GitHub } from "#src/extensions/github";
 import { ApplicationsService } from "#src/projects/applications.service";
-import { ExecutorClient } from "#src/projects/executor-client";
+import { ExecutorClient } from "#src/projects/repository/executor-client";
 
 /** The owner whose repositories hold the official extensions. */
 const OFFICIAL_OWNER = "neithly-com";

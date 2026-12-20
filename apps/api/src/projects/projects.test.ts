@@ -47,17 +47,17 @@ import { WebSocket, WebSocketServer } from "ws";
 
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
-import { LOOKUP } from "#src/projects/addresses";
-import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/admin-client";
-import { EnvironmentHealthService } from "#src/projects/environment-health";
-import { environmentBinding } from "#src/projects/environment-key";
-import { ExecutorClient, ExecutorError } from "#src/projects/executor-client";
-import { FakeExecutor } from "#src/projects/executor.fixture";
-import { Formatter } from "#src/projects/formatter";
-import { KeyVault, repositoryBinding } from "#src/projects/key-vault";
+import { LOOKUP } from "#src/projects/environments/addresses";
+import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
+import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
+import { environmentBinding } from "#src/projects/environments/environment-key";
 import { ProjectsService } from "#src/projects/projects.service";
-import { type HostAnswer, HostClient } from "#src/projects/repository-hosts";
-import { PLATFORM_AUTHOR, STARTER_MESSAGE } from "#src/projects/repository.service";
+import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { FakeExecutor } from "#src/projects/repository/executor.fixture";
+import { Formatter } from "#src/projects/repository/formatter";
+import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
+import { type HostAnswer, HostClient } from "#src/projects/repository/repository-hosts";
+import { PLATFORM_AUTHOR, STARTER_MESSAGE } from "#src/projects/repository/repository.service";
 import { nowhere, startApp } from "#src/testing";
 
 const SECRET = "ab".repeat(32);

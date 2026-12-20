@@ -107,7 +107,7 @@ or for a remote repository: Cloudflare puts its own page in their place, and the
   resolving the name a second time.
   - `any` (default) refuses what is never an admin API: the link-local ranges, where clouds serve the metadata of
     their servers, the other metadata addresses they publish, `0.0.0.0/8`, multicast, the reserved ranges, and the
-    IPv6 forms that carry one of them. The list is in `src/projects/addresses.ts`.
+    IPv6 forms that carry one of them. The list is in `src/projects/environments/addresses.ts`.
   - `public` also refuses every address the internet does not route: the loopback, private networks,
     `100.64.0.0/10`, the documentation and test ranges. Choose it for a tool on a server whose environments are all
     on the internet (`-e ENVIRONMENT_ADDRESSES=public`, `docs/user/installation.md`). Keep `any` when environments

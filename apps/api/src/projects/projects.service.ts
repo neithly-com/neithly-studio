@@ -38,14 +38,14 @@ import type { z } from "zod";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { applicationOf } from "#src/projects/applications.service";
-import { DEV_BRANCH, DevService } from "#src/projects/dev.service";
+import { DEV_BRANCH, DevService } from "#src/projects/dev/dev.service";
 import {
   type EnvironmentKey,
   environmentKey,
   sealedKey,
   urlsOf,
-} from "#src/projects/environment-key";
-import { KeyVault } from "#src/projects/key-vault";
+} from "#src/projects/environments/environment-key";
+import { KeyVault } from "#src/projects/repository/key-vault";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type DeploymentRow = typeof deploymentsTable.$inferSelect;

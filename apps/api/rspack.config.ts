@@ -10,13 +10,13 @@ export default defineNestRspackConfig({
   entry: {
     main: "./src/main.ts",
     openapi: "./src/openapi.ts",
-    // Started by the API, next to it, see src/projects/formatter.ts.
-    "format-worker": "./src/projects/format-worker.ts",
+    // Started by the API, next to it, see src/projects/repository/formatter.ts.
+    "format-worker": "./src/projects/repository/format-worker.ts",
   },
   copy: [
     // Applied at startup, see src/main.ts.
     { from: migrations, to: "migrations" },
-    // What a new project starts from, see src/projects/repository.service.ts.
+    // What a new project starts from, see src/projects/repository/repository.service.ts.
     {
       from: generatorBase,
       to: "generator-base",
