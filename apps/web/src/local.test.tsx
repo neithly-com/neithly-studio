@@ -242,6 +242,31 @@ describe("Local, read by this browser", () => {
       .toBeVisible();
   });
 
+  it("writes no line of ports when no application has a local address", async () => {
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...boutique,
+            environments: boutique.environments.map((environment) =>
+              environment.id === LOCAL ? { ...environment, deployments: [] } : environment,
+            ),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/repository", () => HttpResponse.json(localRepository)),
+    );
+    const screen = await renderApp(page);
+    const card = screen.getByRole("region", { name: "Relier votre projet local" });
+
+    await expect
+      .element(card.getByText("Mettez le projet sur votre machine, puis lancez-le"))
+      .toBeVisible();
+    // Only the commands and the hint remain: no lone full stop under them.
+    expect(card.element().textContent).not.toMatch(/pnpm dev\s*\.(\s|$)/);
+    expect(card.getByText(".", { exact: true }).query()).toBeNull();
+  });
+
   it("asks only to run the project when it has a remote", async () => {
     worker.use(
       http.get("*/projects/:projectId/repository", () => HttpResponse.json(linkedRepository)),

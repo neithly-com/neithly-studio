@@ -232,14 +232,17 @@ export function LocalLink({
                 </span>
               </>
             )}
-            <span className="text-muted-foreground">
-              {applications
-                .map((application) =>
-                  t("local.onPort", { name: application.name, port: portOf(application.url) }),
-                )
-                .join(", ")}
-              .
-            </span>
+            {applications.length > 0 && (
+              <span className="text-muted-foreground">
+                {t("local.ports", {
+                  list: applications
+                    .map((application) =>
+                      t("local.onPort", { name: application.name, port: portOf(application.url) }),
+                    )
+                    .join(", "),
+                })}
+              </span>
+            )}
           </Step>
           <Step number={2} title={t("local.steps.allow")}>
             <span className="text-muted-foreground">{t("local.allowHint")}</span>
