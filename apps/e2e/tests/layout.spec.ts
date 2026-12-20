@@ -9,7 +9,7 @@ import { PAGE_NAMES, type PageName, PAGES } from "#tests/pages";
 import { where } from "#tests/projects";
 
 // Every page of the console, over the fixed data, at the width of each project (phone, tablets,
-// the iPad of WebKit, desktop, and the desktop of Firefox), and at the widths around them: no page wider than its screen, no word broken between
+// the iPad of WebKit, desktop, and the desktop of Firefox), and at the widths around them in Chromium: no page wider than its screen, no word broken between
 // two letters, no scroller where none is declared, targets of 24 px (44 px on touch); in the large
 // text too; text that reads at 4.5:1 in both themes; dialogs and popups within the screen.
 
@@ -21,7 +21,10 @@ const is = (owner: string, project: string) =>
 
 /** The details of a describe whose tests are for `owners` alone (`where`, tests/projects.ts). */
 const owners = (...names: string[]) => where(({ name }) => names.some((owner) => is(owner, name)));
-/** The projects named, without the desktop of Firefox along. */
+/**
+ * The projects named, without the desktop of Firefox along: at a width other than its own, where
+ * Chromium has already measured what the engines share.
+ */
 const exactly = (projects: string[]) => where(({ name }) => projects.includes(name));
 
 for (const name of PAGE_NAMES) {
@@ -83,7 +86,7 @@ const WIDTHS = [
 ];
 
 for (const { project: owner, width, height } of WIDTHS) {
-  test.describe(`at ${width} px`, owners(owner), () => {
+  test.describe(`at ${width} px`, exactly([owner]), () => {
     test.use({ viewport: { width, height } });
     for (const name of PAGE_NAMES) {
       test(`${name} fits the screen`, async ({ page, paths, openConsole }) => {
@@ -153,57 +156,61 @@ async function homeFrame(page: Page, key: string, openHome: () => Promise<void>)
 }
 
 for (const width of [1920, 1440]) {
-  test.describe(`at ${width} px, the frame of a page`, owners("desktop"), () => {
-    test.use({ viewport: { width, height: 1080 } });
-    for (const name of PAGE_NAMES) {
-      const narrow = NARROW.includes(name);
-      test(
-        narrow
-          ? `centres ${name} in a narrow column beside the sidebar, its bar across the page`
-          : `starts ${name} where the home page starts, its bar across the page`,
-        async ({ page, paths, openConsole, projectName }) => {
-          await openConsole(PAGES[name](paths));
-          const frame = await frameOf(page);
-          expect(frame.main.left).toBeGreaterThanOrEqual(frame.sidebar.right - 0.5);
-          if (LONE.includes(name)) {
-            expect(frame.crumb, "no crumbs").toBeNull();
-          } else {
+  test.describe(
+    `at ${width} px, the frame of a page`,
+    width === 1440 ? owners("desktop") : exactly(["desktop"]),
+    () => {
+      test.use({ viewport: { width, height: 1080 } });
+      for (const name of PAGE_NAMES) {
+        const narrow = NARROW.includes(name);
+        test(
+          narrow
+            ? `centres ${name} in a narrow column beside the sidebar, its bar across the page`
+            : `starts ${name} where the home page starts, its bar across the page`,
+          async ({ page, paths, openConsole, projectName }) => {
+            await openConsole(PAGES[name](paths));
+            const frame = await frameOf(page);
+            expect(frame.main.left).toBeGreaterThanOrEqual(frame.sidebar.right - 0.5);
+            if (LONE.includes(name)) {
+              expect(frame.crumb, "no crumbs").toBeNull();
+            } else {
+              expect(
+                Math.abs(frame.crumb!.left - frame.main.left - 1.5 * frame.rem),
+                "crumbs at the left edge of the page",
+              ).toBeLessThanOrEqual(0.5);
+            }
             expect(
-              Math.abs(frame.crumb!.left - frame.main.left - 1.5 * frame.rem),
-              "crumbs at the left edge of the page",
+              Math.abs(frame.main.right - frame.last.right - 1.5 * frame.rem),
+              "what acts at the right edge of the page",
             ).toBeLessThanOrEqual(0.5);
-          }
-          expect(
-            Math.abs(frame.main.right - frame.last.right - 1.5 * frame.rem),
-            "what acts at the right edge of the page",
-          ).toBeLessThanOrEqual(0.5);
-          if (narrow) {
-            const left = frame.column.left - frame.main.left;
-            const right = frame.main.right - frame.column.right;
-            expect(left, "a column narrower than the page").toBeGreaterThan(100);
-            expect(Math.abs(left - right), "as much room on each side").toBeLessThanOrEqual(1);
-          } else {
-            // Once the page is measured: the home page is opened only when no test of the worker
-            // has measured it yet, and never for a narrow page.
-            const home = await homeFrame(page, `${projectName} at ${width} px`, () =>
-              openConsole(paths.home),
-            );
-            expect(
-              Math.abs(frame.heading.left - home.heading.left),
-              "the left edge of the home page",
-            ).toBeLessThanOrEqual(0.5);
-            expect(Math.abs(frame.column.left - home.column.left)).toBeLessThanOrEqual(0.5);
-            expect(Math.abs(frame.column.right - home.column.right)).toBeLessThanOrEqual(0.5);
-          }
-        },
-      );
-    }
-  });
+            if (narrow) {
+              const left = frame.column.left - frame.main.left;
+              const right = frame.main.right - frame.column.right;
+              expect(left, "a column narrower than the page").toBeGreaterThan(100);
+              expect(Math.abs(left - right), "as much room on each side").toBeLessThanOrEqual(1);
+            } else {
+              // Once the page is measured: the home page is opened only when no test of the worker
+              // has measured it yet, and never for a narrow page.
+              const home = await homeFrame(page, `${projectName} at ${width} px`, () =>
+                openConsole(paths.home),
+              );
+              expect(
+                Math.abs(frame.heading.left - home.heading.left),
+                "the left edge of the home page",
+              ).toBeLessThanOrEqual(0.5);
+              expect(Math.abs(frame.column.left - home.column.left)).toBeLessThanOrEqual(0.5);
+              expect(Math.abs(frame.column.right - home.column.right)).toBeLessThanOrEqual(0.5);
+            }
+          },
+        );
+      }
+    },
+  );
 }
 
 // The pane of a chosen run is a block of the column: where the column is narrower than the page,
 // it ends short of the right edge, and closes its own side there.
-test.describe("", owners("desktop"), () => {
+test.describe("", exactly(["desktop"]), () => {
   for (const sidebar of ["open", "closed"] as const) {
     test(`closes the pane of a run on its right at 1920 px, the sidebar ${sidebar}: against the right edge of the page, or with a border`, async ({
       page,
