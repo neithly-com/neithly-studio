@@ -542,6 +542,20 @@ describe("the form of a table", () => {
     expect(formats.at(-1)).toMatch(/import \{[^}]*\bunique\b[^}]*\} from "drizzle-orm\/pg-core";/);
   });
 
+  it("(#535) adds a named constraint over the row, typed over value, proposed its columns", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Ajouter une contrainte sur la ligne" }).click(SOON);
+    await screen.getByRole("textbox", { name: "Nom de la contrainte" }).fill("nom_rempli");
+    const field = screen.getByRole("textbox", { name: "Expression" });
+    await field.fill("value.n");
+    await screen.getByRole("option", { name: /^nom/ }).click(SOON);
+    await field.fill('value.nom != "" && value.adresse != ""');
+    await screen.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("check(\"nom_rempli\", sql`${table.nom} <> '' AND ${table.adresse} <> ''`),");
+  });
+
   it("(#530) adds a column that is a list of values", async () => {
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Ajouter une colonne" }).click(SOON);

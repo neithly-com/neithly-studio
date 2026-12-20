@@ -18,6 +18,7 @@ import { rebased } from "./edit-schema";
 import { indentOf, quoted, refuse, type Writer } from "./edit-writer";
 import { relativeTo, SCRIPT } from "./move-imports";
 import { constants, readFile } from "./read-file";
+import { rowCheckSql } from "./row-check";
 import { say } from "./say";
 import { argumentsOf, children, nextCode } from "./syntax";
 import {
@@ -76,6 +77,10 @@ export type TableEdit =
     }
   /** One of them taken off, by where it is. */
   | { kind: "index-remove"; table: number; at: number }
+  /** A constraint over the whole row, typed over `value` and named, as a `check` of the table (#535). */
+  | { kind: "check-add"; table: number; name: string; expression: string }
+  /** One of the checks of the table the form does not read for a column, taken off by where it is. */
+  | { kind: "check-remove"; table: number; at: number }
   /** Whether no two rows may hold the same value: `.unique()` written or taken off. */
   | { kind: "column-unique"; table: number; column: string; unique: boolean }
   /** What a row takes when it gives none (K9), as typed; left out, none any more. */
@@ -543,6 +548,49 @@ function setDocumentation(writer: Writer, edit: Extract<TableEdit, { kind: "docu
   writer.change(above.from, above.to, written);
 }
 
+/** A check over the whole row, added to the list of the table or taken off it (#535). */
+function setRowChecks(
+  writer: Writer,
+  edit: Extract<TableEdit, { kind: "check-add" | "check-remove" }>,
+) {
+  const table = tablesIn(writer)[edit.table];
+  if (!table?.shape) refuse(OTHER_EXTRAS());
+  const { source } = writer;
+  const { shape, extras } = table;
+  const form = extrasOf(extras, source);
+  if (extras && !form) refuse(OTHER_EXTRAS());
+  const parameter = form?.parameter ?? "table";
+  const elements = form ? children(form.list) : [];
+  let gone: SyntaxNode | undefined;
+  let added: string | undefined;
+  if (edit.kind === "check-remove") {
+    gone = elements.find((element) => element.from === edit.at);
+    if (!gone) refuse(say("table.columnMoved"));
+  } else {
+    if (!/^[a-z_][a-z0-9_]*$/i.test(edit.name)) refuse(say("table.checkName", { name: edit.name }));
+    const names = columnsOf(writer, table).map((column) => column.name);
+    const made = rowCheckSql(edit.expression, parameter);
+    if ("refused" in made) refuse(say("table.checkExpression", { text: made.refused }));
+    for (const column of made.columns) {
+      if (!names.includes(column)) refuse(say("table.indexColumn", { name: column }));
+    }
+    added = `check(${quoted(edit.name)}, sql\`${made.sql}\`)`;
+  }
+  const kept = elements.filter((element) => element !== gone).map((element) => source.of(element));
+  const list = [...kept, ...(added ? [added] : [])];
+  const indent = indentOf(writer.lineAt(table.call.from).text);
+  const written = `[\n${list.map((element) => `${indent}  ${element},\n`).join("")}${indent}]`;
+  if (!form) writer.change(shape!.to, shape!.to, `, (${parameter}) => ${written}`);
+  else if (list.length === 0) writer.change(shape!.to, extras!.to, "");
+  else writer.change(form.list.from, form.list.to, written);
+  if (added) {
+    syncImports(writer, [], ["check"], PG_CORE);
+    ensureImport(writer, "sql", "drizzle-orm");
+  } else if (gone) {
+    syncImports(writer, [{ from: gone.from, to: gone.to }], [], PG_CORE);
+  }
+}
+
 /** Makes an edit of the columns of a table, or refuses it, in French. */
 export function editTable(writer: Writer, edit: TableEdit) {
   switch (edit.kind) {
@@ -573,6 +621,10 @@ export function editTable(writer: Writer, edit: TableEdit) {
     case "index-add":
     case "index-remove":
       setIndexes(writer, edit);
+      break;
+    case "check-add":
+    case "check-remove":
+      setRowChecks(writer, edit);
       break;
   }
 }

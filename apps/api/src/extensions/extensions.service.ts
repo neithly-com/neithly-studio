@@ -145,11 +145,12 @@ export class ExtensionsService {
     const { extension, source } = installed;
     const official = source.repository.split("/")[0] === OFFICIAL_OWNER;
     return {
-      id: extension.id,
+      // The slug, not `owner/name`: an id of the API, in its routes (ADR 0051).
+      id: extension.slug,
       name: extension.name,
       version: extension.version,
       description: extension.description ?? null,
-      type: extension.type,
+      type: extension.kind,
       tier: official ? "official" : "community",
       source,
       family: extension.appKind.family,
@@ -165,7 +166,7 @@ export class ExtensionsService {
     return {
       extensions: this.store
         .read()
-        .extensions.map((each) => this.itemOf(each, byKind.get(each.extension.id) ?? [])),
+        .extensions.map((each) => this.itemOf(each, byKind.get(each.extension.slug) ?? [])),
       unread,
     };
   }
@@ -195,7 +196,16 @@ export class ExtensionsService {
     if (!parsed.success) {
       return { ok: false, problem: "invalid_extension", message: issuesOf(parsed.error) };
     }
-    const { id } = parsed.data;
+    const { slug: id } = parsed.data;
+    // A manifest 2 names the owner of its repository: another's would pass for theirs.
+    const owner = parsed.data.id.includes("/") ? parsed.data.id.split("/")[0] : undefined;
+    if (owner !== undefined && owner.toLowerCase() !== repository.split("/")[0]!.toLowerCase()) {
+      return {
+        ok: false,
+        problem: "invalid_extension",
+        message: `id: ${parsed.data.id} is not of the owner of ${repository}`,
+      };
+    }
     if (APP_KINDS.some((kind) => kind.id === id)) {
       return { ok: false, problem: "built_in", message: `${id} is a kind of the tool's own` };
     }
@@ -230,7 +240,7 @@ export class ExtensionsService {
           const refusal = this.refusalOf(manifest, repository);
           return {
             folder,
-            id: read.success ? read.data.id : null,
+            id: read.success ? read.data.slug : null,
             name: read.success ? read.data.name : null,
             version: read.success ? read.data.version : null,
             description: read.success ? (read.data.description ?? null) : null,
@@ -274,7 +284,7 @@ export class ExtensionsService {
       if (link) {
         throw new ExtensionRefused("links", `The extension holds a link: ${relative(from, link)}`);
       }
-      const { id } = refusal.extension;
+      const id = refusal.extension.slug;
       const source: ExtensionSource = {
         repository,
         folder,

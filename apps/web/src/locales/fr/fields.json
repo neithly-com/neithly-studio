@@ -96,7 +96,7 @@
   },
   "table": {
     "rules": "Règles écrites dans le code",
-    "rulesHint": "Le formulaire ne les écrit pas : elles se changent dans la vue Code.",
+    "rulesHint": "Une règle écrite dans le code peut être retirée ici ; elle se change dans la vue Code.",
     "time": "heure",
     "relation": "relation vers {{table}}",
     "arrayOf": "tableau de {{type}}",
@@ -231,5 +231,14 @@
     "label": "Type",
     "hint": "Les lignes déjà là sont converties au commit : sa fenêtre dit ce qu'elles perdent.",
     "change": "Changer le type"
+  },
+  "rowCheck": {
+    "add": "Ajouter une contrainte sur la ligne",
+    "title": "Contrainte sur la ligne",
+    "name": "Nom de la contrainte",
+    "expression": "Expression",
+    "hint": "Écrite sur value : value.maximum >= value.minimum * 2. Nombres, texte, + - * / %, comparaisons, && || et !.",
+    "addThis": "Ajouter",
+    "remove": "Retirer la contrainte {{name}}"
   }
 }
