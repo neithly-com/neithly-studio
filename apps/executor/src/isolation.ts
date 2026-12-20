@@ -2,7 +2,7 @@ import { lstat, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type Account, CommandError, type CommandOptions, type CommandResult } from "#src/command";
-import { killProcessesOf } from "#src/dev-process";
+import { killProcessesOf } from "#src/dev/dev-process";
 import { PROJECT_ID } from "#src/names";
 
 type Run = (bin: string, args: string[], options: CommandOptions) => Promise<CommandResult>;

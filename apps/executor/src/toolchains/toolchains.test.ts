@@ -15,7 +15,7 @@ import { delimiter, join } from "node:path";
 import type { AppKind, Tool } from "@repo/extensions";
 import { describe, expect, it, onTestFinished } from "vitest";
 
-import { type Download, Toolchains, toolsOf } from "#src/toolchains";
+import { type Download, Toolchains, toolsOf } from "#src/toolchains/toolchains";
 
 function temporary() {
   const dir = mkdtempSync(join(tmpdir(), "toolchains-"));

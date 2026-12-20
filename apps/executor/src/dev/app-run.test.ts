@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { APP_KINDS, type AppKind } from "@repo/extensions";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { runOf, spawnOf } from "#src/app-run";
+import { runOf, spawnOf } from "#src/dev/app-run";
 
 let folder: string;
 

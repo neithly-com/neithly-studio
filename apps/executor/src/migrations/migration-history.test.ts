@@ -4,7 +4,12 @@ import { basename, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { chained, type SnapshotFile, UnknownHistory, without } from "#src/migration-history";
+import {
+  chained,
+  type SnapshotFile,
+  UnknownHistory,
+  without,
+} from "#src/migrations/migration-history";
 
 const ORIGIN = "00000000-0000-0000-0000-000000000000";
 
