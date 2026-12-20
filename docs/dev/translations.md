@@ -9,6 +9,11 @@ English is the source language. The language is chosen in **Settings** and kept 
 | The console                          | `apps/web/src/locales/en/<part>.json`   | `locales/<language>/<part>.json` |
 | Problems and refusals about the code | `packages/element-index/src/words.json` | `locales/<language>/code.json`   |
 | Checks of what is typed in a form    | `packages/schemas/src/words.json`       | `locales/<language>/forms.json`  |
+| The user guide, shown in **Guide**   | `docs/user/<page>.md`                   | `docs/user/<language>/<page>.md` |
+
+A translated page of the guide keeps the sections of the English one, in the same order and at the
+same levels: the console gives each section the anchor of its English heading, which the help
+buttons and the links of the guide name. A test fails on a page that differs.
 
 A component reads a text with `t("part.key")`. A function outside a component uses
 `i18n.t("part:key")`, when it needs the text: never in a constant, which would keep the language of

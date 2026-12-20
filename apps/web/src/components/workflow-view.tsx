@@ -44,7 +44,13 @@ import { Shown } from "#src/components/ui/shown";
 import { Switch } from "#src/components/ui/switch";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
-import { lastUpOf, staleHealth, unverified, upOf } from "#src/lib/environment";
+import {
+  connectedDeployments,
+  lastUpOf,
+  staleHealth,
+  unverified,
+  upOf,
+} from "#src/lib/environment";
 import { formatCount, listOfNodes, shortId } from "#src/lib/format";
 import { useHiddenStats, useToggleHiddenStats } from "#src/lib/hidden-stats";
 import {
@@ -642,7 +648,7 @@ function WorkflowDocumentation({
   // Called over HTTP: how to call its route, as the OpenAPI of its API says.
   const http = httpTriggerOf(described && currentVersionOf(described));
   const deployment = row
-    ? environment.deployments.find((item) => item.applicationId === row.application.id)
+    ? connectedDeployments(environment).find((item) => item.applicationId === row.application.id)
     : undefined;
   const reads = http !== undefined && row !== undefined;
   const routes = useReadApplicationRoutes(

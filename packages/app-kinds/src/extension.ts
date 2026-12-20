@@ -68,6 +68,13 @@ const appKindExtension = z.object({
         })
         .optional(),
       toolchain: z.array(tool).optional(),
+      languageServer: z
+        .object({
+          command,
+          languageId: z.string().regex(ID),
+          extensions: z.array(z.string().regex(/^[a-z0-9]+$/)).min(1),
+        })
+        .optional(),
     })
     // The console asks a family what it can do: every API serves the admin API, every API runs.
     .refine((kind) => kind.family !== "api" || kind.capabilities.includes("admin"), {
@@ -75,6 +82,10 @@ const appKindExtension = z.object({
     })
     .refine((kind) => kind.family !== "api" || kind.run !== undefined, {
       message: "An API says how Dev runs it",
+    })
+    // It starts once the folder is built: what says it is.
+    .refine((kind) => kind.languageServer === undefined || kind.run !== undefined, {
+      message: "A kind with a language server says how its folder is built (run.built)",
     }),
 });
 
@@ -86,7 +97,7 @@ export type Extension = z.infer<typeof extensionSchema>;
  * is of it only when its `package.json` names it (`"nocode": { "kind": "<id>" }`).
  */
 export function kindOfExtension(extension: Extension): AppKind {
-  const { family, language, capabilities, run, toolchain } = extension.appKind;
+  const { family, language, capabilities, run, toolchain, languageServer } = extension.appKind;
   return {
     id: extension.id,
     label: extension.name,
@@ -95,6 +106,7 @@ export function kindOfExtension(extension: Extension): AppKind {
     capabilities,
     ...(run ? { run } : {}),
     ...(toolchain ? { toolchain } : {}),
+    ...(languageServer ? { languageServer } : {}),
   };
 }
 

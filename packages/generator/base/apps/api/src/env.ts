@@ -17,6 +17,13 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
         .string()
         .regex(/^[\x21-\x7E]{32,512}$/, "32 to 512 visible ASCII characters, no space")
         .optional(),
+      // The secret the applications of an environment share, to call each other: sent in
+      // x-apps-secret, checked by the routes marked `@ForApps()`. None: those
+      // routes refuse every call. The addresses of the others are in APP_URL_<ID>.
+      APPS_SECRET: z
+        .string()
+        .regex(/^[\x21-\x7E]{32,512}$/, "32 to 512 visible ASCII characters, no space")
+        .optional(),
       // Whether the admin API writes the rows of the tables (/admin/v1/tables): `on` or `off`.
       // Unset, it does in development only: in production, the key would write the data.
       ADMIN_DATA_WRITES: z.enum(["on", "off"]).optional(),

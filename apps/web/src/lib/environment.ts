@@ -21,6 +21,17 @@ interface Check {
 export const unverified = () => i18n.t("environments:health.unverified");
 
 /**
+ * What an environment deploys that the tool reaches through its admin API: its console reads these
+ * alone. One not connected (ADR 0033) runs where the tool does not reach: it shows only in the
+ * navigation bar and the settings, with its address.
+ */
+export function connectedDeployments<Deployment extends { connected: boolean }>(environment: {
+  deployments: Deployment[];
+}) {
+  return environment.deployments.filter((deployment) => deployment.connected);
+}
+
+/**
  * Whether the platform reads the environment (Local is read by the browser) and keeps no key for
  * one of its APIs: nothing reads there until it has one. Dev's is the tool's to make, at a deploy;
  * another's is given in its settings.
@@ -31,7 +42,7 @@ export function lacksKey(
 ) {
   return (
     !environment.readByBrowser &&
-    environment.deployments.some(
+    connectedDeployments(environment).some(
       (deployment) =>
         deployment.keySetAt === null &&
         project.applications.some(

@@ -22,8 +22,8 @@ A project is what users build in the console, with its environments and runs
 - `apps/executor` NestJS 12: the execution server of the tool (ADR 0020). A bare git repository
   per project, read and committed through a closed list of routes that only the API calls, with
   `EXECUTOR_SECRET`; in the image, each project's commands run as a system user of its own.
-  It also runs Dev, and the language server of the editor (the project's own `tsc --lsp`, over a
-  WebSocket the API relays), and installs the tools a guest's kind needs (`TOOLCHAINS_DIR`).
+  It also runs Dev, and the language servers of the editor (the project's own `tsc --lsp`, and
+  a guest's from its kind, over a WebSocket the API relays), and installs the tools a guest's kind needs (`TOOLCHAINS_DIR`).
 - `apps/supervisor` the process of the tool's single image (ADR 0021, root `Dockerfile`): it
   makes the secrets in `/data`, starts Postgres, Valkey, the executor, the API and Caddy, and
   restarts any that stops. No dependency: Node runs its `src` as is.
@@ -129,7 +129,8 @@ declared in `definitions.ts`, `engine.runSync` runs one in a request.
   moves rows and is written by hand (`drizzle-kit generate --custom`, ADR 0017): another needs
   the owner's approval.
 - Everything in English: code, comments, commits, pull requests, documentation. A change that a
-  user sees updates `docs/user` with it.
+  user sees updates `docs/user` with it, and its translation in `docs/user/fr`: the console shows
+  the guide in its languages, and a test fails on a page whose sections differ from the English.
 
 ## Working method
 

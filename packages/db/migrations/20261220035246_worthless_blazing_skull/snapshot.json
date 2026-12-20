@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "7dc3ae6b-e61e-4ebb-a661-46f4bd8768c7",
+  "prevIds": [
+    "cca125b6-b8a3-48b9-95f9-0d356a1795b5"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "deployments",
+        "connected"
+      ],
+      "writes": [
+        "s|col|public.deployments.connected",
+        "n|col|public.deployments.connected",
+        "e|col|public.deployments.connected"
+      ],
+      "reads": [
+        "n|tbl|public.deployments",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployments",
+        "name": "connected",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

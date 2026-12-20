@@ -1,7 +1,8 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { access, chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -65,7 +66,7 @@ import {
 } from "#src/repository";
 import { patternOf, type SearchQuery } from "#src/search";
 import { runSearch } from "#src/searcher";
-import { Toolchains, toolsOf } from "#src/toolchains";
+import { kindOfFolder, Toolchains, toolsOf } from "#src/toolchains";
 import { defaultWorkspacesDir, repositoryAround } from "#src/workspaces-dir";
 
 /** The largest file the editor gets: larger ones are refused. */
@@ -140,6 +141,22 @@ type Live = (text: string) => void;
 
 /** A language server of a project: counted once asked for, its process known once it runs. */
 type LanguageServerSlot = { server: ChildProcess | undefined };
+
+/**
+ * How a language server starts: what its account runs once the session has its slot (finding
+ * TypeScript's binary, installing a guest's tools), then its program in its folder.
+ */
+type ServerCommand = {
+  start: (account: Awaited<ReturnType<Isolation["account"]>>) => Promise<{
+    program: string;
+    args: string[];
+    cwd: string;
+    env: Record<string, string>;
+  }>;
+};
+
+/** A folder of `apps/`, as the editor names the application of a guest's language server. */
+const APP_FOLDER = /^(?!\.)[A-Za-z0-9._-]{1,100}$/;
 
 /**
  * What the API asks of a project's Dev: its branch, and the admin key of each application. A
@@ -1079,15 +1096,17 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
 
   /**
    * Starts the language server of the editor in the folder of a branch, as the project's user:
-   * the project's own TypeScript 7 (`tsc --lsp --stdio`), the one its checks run. The folder is
-   * the one the checks of the branch installed; without it, nothing starts.
+   * the project's own TypeScript 7 (`tsc --lsp --stdio`), the one its checks run; or, for the
+   * application of `app`, the language server its kind brings (ADR 0032), a guest's. The folder
+   * is the one the checks of the branch installed; without it, nothing starts.
    */
-  async startLanguageServer(projectId: string, branch: string) {
+  async startLanguageServer(projectId: string, branch: string, app?: string) {
     let id: string;
     let name: string;
     try {
       id = validProjectId(projectId);
       name = branchName(branch);
+      if (app !== undefined && !APP_FOLDER.test(app)) throw new Error("Not a folder of apps/");
     } catch {
       throw new LanguageServerRefusal(CLOSE.invalid, "invalid");
     }
@@ -1099,12 +1118,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     }
     const folder = this.workFolder(id, name);
-    const locate = join(folder, "node_modules", "@typescript", "native", "lib", "getExePath.js");
-    try {
-      await stat(locate);
-    } catch {
-      throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
-    }
+    const command =
+      app === undefined ? await this.typescriptServer(folder) : await this.guestServer(folder, app);
     const slots = this.languageServers.get(id) ?? new Set<LanguageServerSlot>();
     if (slots.size >= SESSIONS_PER_PROJECT) throw new LanguageServerRefusal(CLOSE.busy, "busy");
     const slot: LanguageServerSlot = { server: undefined };
@@ -1118,26 +1133,16 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     };
     try {
       const account = await this.isolation.account(id, home);
-      // The binary of TypeScript 7 for this machine, as its own `tsc` finds it.
-      const { stdout } = await runCommand(
-        process.execPath,
-        [
-          "--input-type=module",
-          "-e",
-          `import exe from ${JSON.stringify(pathToFileURL(locate).href)}; console.log(exe());`,
-        ],
-        { cwd: folder, timeoutMs: 30_000, account },
-      );
+      const started = await command.start(account);
       if (this.closing.has(id)) throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
-      const exe = stdout.toString().trim();
       const linux = process.platform === "linux";
       const server = spawn(
-        linux ? "nice" : exe,
-        linux ? ["-n", "10", exe, "--lsp", "--stdio"] : ["--lsp", "--stdio"],
+        linux ? "nice" : started.program,
+        linux ? ["-n", "10", started.program, ...started.args] : started.args,
         {
-          cwd: folder,
+          cwd: started.cwd,
           // Nothing of the executor's: its secret above all.
-          env: { ...baseEnv(home), GOMEMLIMIT: "1536MiB" },
+          env: { ...baseEnv(home), ...started.env },
           stdio: ["pipe", "pipe", "pipe"],
           ...(account ? { uid: account.uid, gid: account.gid } : {}),
         },
@@ -1152,6 +1157,72 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         ? error
         : new LanguageServerRefusal(CLOSE.failed, "failed");
     }
+  }
+
+  /** The project's TypeScript 7, once its checks installed it in the folder of the branch. */
+  private async typescriptServer(folder: string): Promise<ServerCommand> {
+    const locate = join(folder, "node_modules", "@typescript", "native", "lib", "getExePath.js");
+    try {
+      await stat(locate);
+    } catch {
+      throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
+    }
+    return {
+      start: async (account) => {
+        // The binary of TypeScript 7 for this machine, as its own `tsc` finds it.
+        const { stdout } = await runCommand(
+          process.execPath,
+          [
+            "--input-type=module",
+            "-e",
+            `import exe from ${JSON.stringify(pathToFileURL(locate).href)}; console.log(exe());`,
+          ],
+          { cwd: folder, timeoutMs: 30_000, account },
+        );
+        return {
+          program: stdout.toString().trim(),
+          args: ["--lsp", "--stdio"],
+          cwd: folder,
+          env: { GOMEMLIMIT: "1536MiB" },
+        };
+      },
+    };
+  }
+
+  /**
+   * The language server the kind of `apps/<app>` brings, from the folder of the application once
+   * its checks built it (`run.built`), with the tools of its kind, installed on first need, and
+   * the programs of its virtual environment first on the PATH: Pyright reads the libraries of
+   * the application through the Python it finds there.
+   */
+  private async guestServer(folder: string, app: string): Promise<ServerCommand> {
+    const appFolder = join(folder, "apps", app);
+    const kind = await kindOfFolder(appFolder, this.extensions.read().kinds);
+    if (!kind?.languageServer || !kind.run) {
+      throw new LanguageServerRefusal(CLOSE.notFound, "no_language_server");
+    }
+    try {
+      await stat(join(appFolder, kind.run.built));
+    } catch {
+      throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
+    }
+    const [program, ...args] = kind.languageServer.command;
+    return {
+      start: async () => {
+        const venv = join(appFolder, ".venv");
+        const path = [
+          join(venv, process.platform === "win32" ? "Scripts" : "bin"),
+          baseEnv(folder).PATH!,
+        ].join(delimiter);
+        const tools = await this.toolchains.environment(kind.toolchain ?? [], path);
+        return {
+          program: program!,
+          args,
+          cwd: appFolder,
+          env: { PATH: path, ...tools, VIRTUAL_ENV: venv },
+        };
+      },
+    };
   }
 
   // ---- Dev (ADR 0020, 0021): the applications of a project, run by the executor ----
@@ -1584,9 +1655,18 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       this.logger.warn(`The tools of the Dev of ${projectId} are missing: ${error.message}`);
       return {};
     });
+    // How they call each other (ADR 0033): each at the address of the others, with the secret they
+    // share. That secret comes from the key of the environment, which every API of Dev holds
+    // already: no secret more to keep, and it changes with the key. The key cannot be read back
+    // from it, so an application given only the secret could not open the admin API.
+    const addresses = Object.fromEntries(
+      config.apps.map((app) => [appUrlVariable(app.id), `http://127.0.0.1:${app.port}`]),
+    );
     for (const app of config.apps) {
       const env = {
         ...baseEnv(home),
+        ...addresses,
+        APPS_SECRET: appsSecretOf(app.adminKey),
         ...tools,
         NODE_ENV: "production",
         PORT: String(app.port),
@@ -2272,3 +2352,10 @@ function summaryOf(head: string, index: ProjectIndex, truncated: boolean) {
     truncated,
   };
 }
+
+/** The variable that gives the address of an application: `billing-api` → `APP_URL_BILLING_API`. */
+export const appUrlVariable = (id: string) => `APP_URL_${id.toUpperCase().replaceAll("-", "_")}`;
+
+/** The secret the applications of Dev share to call each other, from the key of the environment. */
+export const appsSecretOf = (adminKey: string) =>
+  createHmac("sha256", adminKey).update("nocode:apps-secret:v1").digest("hex");

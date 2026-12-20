@@ -21,9 +21,18 @@ import { cn } from "#src/lib/utils";
 export interface DeploymentDraft {
   deployed: boolean;
   url: string;
+  /**
+   * Reached by the tool through its admin API. Off (ADR 0033): deployed where the tool does not
+   * reach, its address only said; no test, no key, no console.
+   */
+  connected: boolean;
 }
 
-export const emptyDeployment = (): DeploymentDraft => ({ deployed: true, url: "" });
+export const emptyDeployment = (): DeploymentDraft => ({
+  deployed: true,
+  url: "",
+  connected: true,
+});
 
 /** The key the APIs of an environment share (ADR 0022), as typed in its form. */
 export interface KeyDraft {
@@ -67,7 +76,7 @@ function keyOf(
   kept: KeptDeployment | undefined,
   key: KeyDraft,
 ): "none" | "typed" | "kept" | "missing" {
-  if (!servesAdmin(application)) {
+  if (!servesAdmin(application) || !draft.connected) {
     return "none";
   }
   if (key.key.trim() !== "") {
@@ -103,19 +112,29 @@ export function missingKey(
 
 /**
  * What a form sends of a deployment, the application named by `reference` (its id, or its
- * identifier in a new project): its address. The key goes with the environment.
+ * identifier in a new project): its address, and whether the tool reaches it. The key goes with
+ * the environment.
  */
 export function deploymentInput(reference: string, draft: DeploymentDraft) {
   if (!draft.deployed) {
     return { application: reference, deployed: false as const };
   }
-  return { application: reference, deployed: true as const, url: draft.url };
+  // Said only when off: left out, the server takes it as connected, as before ADR 0033.
+  return {
+    application: reference,
+    deployed: true as const,
+    url: draft.url,
+    ...(draft.connected ? {} : { connected: false }),
+  };
 }
 
 /** Whether a change of a deployment makes its test stale: what it tested changed. */
 export function retests(before: DeploymentDraft, after: DeploymentDraft) {
-  return after.url !== before.url;
+  return after.url !== before.url || after.connected !== before.connected;
 }
+
+/** The deployment is one the tool tests and reads: deployed, and connected (ADR 0033). */
+export const reached = (draft: DeploymentDraft) => draft.deployed && draft.connected;
 
 /**
  * What a connection test said, in words: what answered, or why it did not; a test that could not
@@ -416,8 +435,27 @@ export function DeploymentFields({
                 <FieldError id={`${id}-url-error`} errors={[{ message: errors.url }]} />
               )}
             </Field>
+            <div className="flex flex-col gap-1.5">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <Switch
+                  checked={value.connected}
+                  disabled={disabled}
+                  aria-describedby={`${id}-connected-description`}
+                  onCheckedChange={(connected) => onChange({ ...value, connected })}
+                />
+                <Trans
+                  t={t}
+                  i18nKey="deployment.connected"
+                  values={{ name: application.name }}
+                  components={{ hidden: <span className="sr-only" /> }}
+                />
+              </label>
+              <p id={`${id}-connected-description`} className="text-sm text-muted-foreground">
+                {value.connected ? t("deployment.connectedHint") : t("deployment.notConnectedHint")}
+              </p>
+            </div>
           </div>
-          {!browser && (
+          {!browser && value.connected && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Button
                 type="button"

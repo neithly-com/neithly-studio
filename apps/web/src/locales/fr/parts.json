@@ -672,5 +672,8 @@
     "open": "Ouvrir dans le code",
     "suggestions": "{{label}} : propositions"
   },
-  "writeFailed": "Cette modification n'a pas pu s'écrire : faites-la dans la vue Code."
+  "writeFailed": "Cette modification n'a pas pu s'écrire : faites-la dans la vue Code.",
+  "run": {
+    "unreached": "Pas atteint"
+  }
 }

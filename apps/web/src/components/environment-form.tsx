@@ -19,6 +19,7 @@ import {
   type KeptDeployment,
   type KeyDraft,
   missingKey,
+  reached,
   resultOk,
   resultShort,
   resultText,
@@ -55,6 +56,7 @@ function draftsOf(project: Project, environment: Environment) {
         ...emptyDeployment(),
         deployed: deployment !== undefined,
         url: deployment?.url ?? "",
+        connected: deployment?.connected ?? true,
       };
       return [application.id, draft];
     }),
@@ -155,9 +157,10 @@ export function EnvironmentForm({
   const keptOf = (applicationId: string): KeptDeployment | undefined =>
     environment.deployments.find((deployment) => deployment.applicationId === applicationId);
   const draftOf = (applicationId: string) => drafts[applicationId] ?? emptyDeployment();
+  // What the tool tests and reads: one not connected (ADR 0033) has only its address said.
   const deployed = byTool
     ? []
-    : project.applications.filter((application) => draftOf(application.id).deployed);
+    : project.applications.filter((application) => reached(draftOf(application.id)));
   // The key the tool keeps for the environment, said by each address it goes to.
   const sealedAt =
     environment.deployments.find((deployment) => deployment.keySetAt !== null)?.keySetAt ?? null;
@@ -331,7 +334,9 @@ export function EnvironmentForm({
     : byBrowser
       ? t("form.byBrowser")
       : deployed.length === 0
-        ? t("form.noneDeployed")
+        ? project.applications.some((application) => draftOf(application.id).deployed)
+          ? t("form.noneConnected")
+          : t("form.noneDeployed")
         : failing === 0 && untested === 0
           ? t("form.allUp")
           : t("form.testEach", {
@@ -525,11 +530,13 @@ export function EnvironmentForm({
                   const test = tests.tests[application.id];
                   const text = !draft.deployed
                     ? t("form.notDeployed")
-                    : test === undefined
-                      ? t("form.toTest")
-                      : test.status === "testing"
-                        ? t("form.testing")
-                        : resultShort(test.result, application.slug);
+                    : !draft.connected
+                      ? t("form.notConnected")
+                      : test === undefined
+                        ? t("form.toTest")
+                        : test.status === "testing"
+                          ? t("form.testing")
+                          : resultShort(test.result, application.slug);
                   return (
                     <li key={application.id} className="flex flex-wrap items-baseline gap-x-2">
                       <Link
@@ -542,11 +549,11 @@ export function EnvironmentForm({
                       <span
                         className={cn(
                           test?.status === "done" &&
-                            draft.deployed &&
+                            reached(draft) &&
                             (resultOk(test.result, application.slug)
                               ? "text-status-completed"
                               : "text-destructive"),
-                          (test?.status !== "done" || !draft.deployed) && "text-muted-foreground",
+                          (test?.status !== "done" || !reached(draft)) && "text-muted-foreground",
                         )}
                       >
                         {text}

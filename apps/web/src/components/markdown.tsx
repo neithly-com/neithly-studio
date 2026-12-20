@@ -1,3 +1,4 @@
+import { Link, type LinkOptions } from "@tanstack/react-router";
 import { memo, type ReactNode } from "react";
 
 import { elementOf } from "#src/components/element-links";
@@ -162,8 +163,14 @@ function safeHref(href: string) {
 const MARKS =
   /`([^`]+)`|\[([^[\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_/g;
 
+/**
+ * Where a link of the console's own text goes in the console (the guide's links to its other
+ * pages, `runs.md#read-a-run`); undefined for a link that is not one of them.
+ */
+export type InternalLinks = (href: string) => LinkOptions | undefined;
+
 /** The marks of a line, as React nodes. */
-export function inline(text: string, key = "i"): ReactNode[] {
+export function inline(text: string, key = "i", links?: InternalLinks): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   let count = 0;
@@ -195,6 +202,12 @@ export function inline(text: string, key = "i"): ReactNode[] {
           {match[2]}
         </span>,
       );
+    } else if (match[2] !== undefined && links?.(match[3]!)) {
+      out.push(
+        <Link key={id} {...links(match[3]!)} className={sentenceLink}>
+          {inline(match[2], id, links)}
+        </Link>,
+      );
     } else if (match[2] !== undefined) {
       const href = safeHref(match[3]!);
       out.push(
@@ -206,16 +219,16 @@ export function inline(text: string, key = "i"): ReactNode[] {
             rel="noreferrer noopener"
             className={sentenceLink}
           >
-            {inline(match[2], id)}
+            {inline(match[2], id, links)}
           </a>
         ) : (
-          <span key={id}>{inline(match[2], id)}</span>
+          <span key={id}>{inline(match[2], id, links)}</span>
         ),
       );
     } else if (match[4] !== undefined) {
-      out.push(<strong key={id}>{inline(match[4], id)}</strong>);
+      out.push(<strong key={id}>{inline(match[4], id, links)}</strong>);
     } else {
-      out.push(<em key={id}>{inline(match[5] ?? match[6]!, id)}</em>);
+      out.push(<em key={id}>{inline(match[5] ?? match[6]!, id, links)}</em>);
     }
     last = match.index + match[0].length;
   }
@@ -234,33 +247,46 @@ export function inline(text: string, key = "i"): ReactNode[] {
 export const Markdown = memo(function Markdown({
   source,
   level = 3,
+  links,
+  ids,
 }: {
   source: string;
   /** The level of a # in the page. */
-  level?: 2 | 3 | 4;
+  level?: 1 | 2 | 3 | 4;
+  /** The links that stay in the console: the guide's own pages. */
+  links?: InternalLinks | undefined;
+  /** The id of each heading, in order: where a link to a section of the guide lands. */
+  ids?: readonly string[] | undefined;
 }) {
+  let heading = 0;
   return (
     <div className="flex max-w-prose flex-col gap-3 text-sm leading-relaxed">
       {blocksOf(source).map((block, index) => {
         const key = `b${index}`;
         switch (block.kind) {
           case "heading": {
+            const id = ids?.[heading++];
             const rank = Math.min(6, level + block.level - 1);
             const Tag = `h${rank}` as "h3";
             return (
               <Tag
                 key={key}
+                id={id}
                 // A # is larger than the text, at h3 or above only: never larger than the visible
                 // h2s of a workflow's page (text-base), and not under a route's h3 of the text's
                 // size. In the editor's preview, it comes under « Aperçu », a smaller label.
-                className={cn("font-semibold", block.level === 1 && rank <= 3 && "text-base")}
+                className={cn(
+                  "font-semibold",
+                  block.level === 1 && rank <= 3 && "text-base",
+                  id && "scroll-mt-16",
+                )}
               >
-                {inline(block.text, key)}
+                {inline(block.text, key, links)}
               </Tag>
             );
           }
           case "paragraph":
-            return <p key={key}>{inline(block.text, key)}</p>;
+            return <p key={key}>{inline(block.text, key, links)}</p>;
           case "list": {
             const List = block.ordered ? "ol" : "ul";
             return (
@@ -272,7 +298,7 @@ export const Markdown = memo(function Markdown({
                 )}
               >
                 {block.items.map((item, at) => (
-                  <li key={`${key}-${at}`}>{inline(item, `${key}-${at}`)}</li>
+                  <li key={`${key}-${at}`}>{inline(item, `${key}-${at}`, links)}</li>
                 ))}
               </List>
             );
@@ -293,7 +319,7 @@ export const Markdown = memo(function Markdown({
                             ALIGN[block.align[at] ?? "left"],
                           )}
                         >
-                          {inline(cell, `${key}-h${at}`)}
+                          {inline(cell, `${key}-h${at}`, links)}
                         </th>
                       ))}
                     </tr>
@@ -309,7 +335,7 @@ export const Markdown = memo(function Markdown({
                               ALIGN[block.align[at] ?? "left"],
                             )}
                           >
-                            {inline(cell, `${key}-${line}-${at}`)}
+                            {inline(cell, `${key}-${line}-${at}`, links)}
                           </td>
                         ))}
                       </tr>

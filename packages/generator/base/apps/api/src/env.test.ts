@@ -33,3 +33,21 @@ describe("ADMIN_API_KEY", () => {
     expect(() => keyOf(key)).toThrow("Invalid environment variables");
   });
 });
+
+describe("APPS_SECRET", () => {
+  const secretOf = (secret: string | undefined) =>
+    apiEnv({ ...BASE, APPS_SECRET: secret }).APPS_SECRET;
+
+  it("takes 32 to 512 visible ASCII characters, or none", () => {
+    expect(secretOf("s".repeat(32))).toBe("s".repeat(32));
+    expect(secretOf(undefined)).toBeUndefined();
+    expect(secretOf("")).toBeUndefined();
+  });
+
+  it("refuses a secret too short, or with a space", () => {
+    expect(() => secretOf("s".repeat(31))).toThrow("Invalid environment variables");
+    expect(() => secretOf(`${"s".repeat(16)} ${"s".repeat(16)}`)).toThrow(
+      "Invalid environment variables",
+    );
+  });
+});

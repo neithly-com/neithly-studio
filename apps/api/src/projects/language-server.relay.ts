@@ -15,7 +15,10 @@ import { type ApiEnv, ENV } from "#src/env";
 import { isAllowedHost } from "#src/host-check";
 import { RepositoryService } from "#src/projects/repository.service";
 
-/** The path of the language server of a branch: `/projects/<id>/repository/lsp?branch=<name>`. */
+/**
+ * The path of the language server of a branch: `/projects/<id>/repository/lsp?branch=<name>`,
+ * with `&app=<folder>` for the one a guest's kind brings (ADR 0032).
+ */
 const PATH = /^\/projects\/([0-9a-f-]{36})\/repository\/lsp$/;
 
 /** The largest message of the editor: a file of the editor is 2 MB at most. */
@@ -92,7 +95,12 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
             return;
           }
           this.sockets.handleUpgrade(request, socket, head, (ws) =>
-            this.relay(ws, match[1]!, url.searchParams.get("branch") ?? ""),
+            this.relay(
+              ws,
+              match[1]!,
+              url.searchParams.get("branch") ?? "",
+              url.searchParams.get("app") ?? undefined,
+            ),
           );
         },
         () => refuse(socket, 503, "Service Unavailable"),
@@ -100,7 +108,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     });
   }
 
-  private relay(client: WebSocket, projectId: string, branch: string) {
+  private relay(client: WebSocket, projectId: string, branch: string, app: string | undefined) {
     // What the console sends while the executor is being reached waits for it.
     const waiting: string[] = [];
     let upstream: WebSocket | undefined;
@@ -132,6 +140,8 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
       base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
       const target = new URL(`v1/projects/${projectId}/lsp`, `${base.href.replace(/\/*$/, "")}/`);
       target.searchParams.set("branch", branch);
+      // The executor checks it is a folder of apps/.
+      if (app !== undefined) target.searchParams.set("app", app);
       const executor = new WebSocket(target, {
         headers: { authorization: `Bearer ${this.env.EXECUTOR_SECRET}` },
         maxPayload: MAX_MESSAGE,

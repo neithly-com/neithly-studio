@@ -27,6 +27,8 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm deploy --filter=@repo/api --prod --ignore-scripts --store-dir /pnpm/store /prod/api \
     && pnpm deploy --filter=@repo/executor --prod --ignore-scripts --store-dir /pnpm/store /prod/executor
 COPY --from=prune /repo/out/full/ .
+# The user guide, which the console shows (#567): it belongs to no workspace, so prune leaves it.
+COPY docs/user docs/user
 RUN pnpm turbo run build --filter=@repo/api --filter=@repo/web --filter=@repo/executor
 
 FROM postgres:18.6
