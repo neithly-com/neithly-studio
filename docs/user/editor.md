@@ -66,6 +66,10 @@ The Code view has completion, errors, **Go to the definition**, **Find the refer
 the symbol** and **Format the file**. They need the packages of the branch to be installed, which the
 tool does by itself. The Problems panel gathers what is wrong in the project.
 
+The project's own linter (oxlint) marks its findings in the code beside the type errors, about a
+second after you stop typing. Hover a mark to read it; when the linter has a fix, it is offered under
+the message.
+
 Python files of a FastAPI application are coloured too, and their errors come from Pyright, which the
 FastAPI extension brings. Pyright reads the libraries the application installed, so it waits until
 the branch is installed, as the status bar says. It reads the other Python files as committed.
@@ -91,6 +95,8 @@ renamed with the tool, in its form or in the Code view: the tool keeps its value
 **A constraint over the row** compares columns of the same row, like a maximum that must stay above a minimum. Type its name and an expression over `value` (`value.maximum >= value.minimum * 2`), with numbers, text, `+ - * / %`, comparisons, `&&`, `||` and `!`; the field proposes the columns after `value.`. It is written as a named `check` of the table, and listed under _Rules written in the code_, where its trash can takes it off.
 A table, and each column (with its book button), has a display name and documentation. They are kept in the code as comment lines above it (`// @name Invoices` for the name), so the Code view and the form agree.
 A new column can be a list of values of its type: tick **A list of values**. A list has no default value, and a relation cannot be a list.
+
+**Add a column** writes one at once: an optional text named `column_1` (then `column_2`…), which you rename, retype and constrain in its row. **Describe a new column** opens the form for a column whose type, default and constraints you want to choose first. The pencil beside a default turns its text into a field in the cell: type or pick the value, press Enter, and the cell says it again.
 
 Renaming a column, or a field of an event, also renames it in the code that reads it, in every
 application: each file changed becomes a draft. When something has to be written by hand, the tool

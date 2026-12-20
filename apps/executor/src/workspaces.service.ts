@@ -1148,7 +1148,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * application of `app`, the language server its kind brings (ADR 0032), a guest's. The folder
    * is the one the checks of the branch installed; without it, nothing starts.
    */
-  async startLanguageServer(projectId: string, branch: string, app?: string) {
+  async startLanguageServer(
+    projectId: string,
+    branch: string,
+    app?: string,
+    tool: "typescript" | "lint" = "typescript",
+  ) {
     let id: string;
     let name: string;
     try {
@@ -1167,7 +1172,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     const folder = this.workFolder(id, name);
     const command =
-      app === undefined ? await this.typescriptServer(folder) : await this.guestServer(folder, app);
+      tool === "lint"
+        ? await this.lintServer(folder)
+        : app === undefined
+          ? await this.typescriptServer(folder)
+          : await this.guestServer(folder, app);
     const slots = this.languageServers.get(id) ?? new Set<LanguageServerSlot>();
     if (slots.size >= SESSIONS_PER_PROJECT) throw new LanguageServerRefusal(CLOSE.busy, "busy");
     const slot: LanguageServerSlot = { server: undefined };
@@ -1205,6 +1214,21 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         ? error
         : new LanguageServerRefusal(CLOSE.failed, "failed");
     }
+  }
+
+  /**
+   * The project's own linter (`oxlint --lsp`), once its checks installed it in the folder of the
+   * branch: it tells the lint errors of a file and the fixes it offers, as the project's `lint`
+   * script would, with the project's configuration.
+   */
+  private async lintServer(folder: string): Promise<ServerCommand> {
+    const program = join(folder, "node_modules", ".bin", "oxlint");
+    try {
+      await stat(program);
+    } catch {
+      throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
+    }
+    return { start: async () => ({ program, args: ["--lsp"], cwd: folder, env: {} }) };
   }
 
   /** The project's TypeScript 7, once its checks installed it in the folder of the branch. */

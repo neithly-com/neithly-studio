@@ -17,7 +17,8 @@ import { RepositoryService } from "#src/projects/repository.service";
 
 /**
  * The path of the language server of a branch: `/projects/<id>/repository/lsp?branch=<name>`,
- * with `&app=<folder>` for the one a guest's kind brings (ADR 0032).
+ * with `&app=<folder>` for the one a guest's kind brings (ADR 0032), or `&server=lint` for the
+ * project's own linter instead of its type checker.
  */
 const PATH = /^\/projects\/([0-9a-f-]{36})\/repository\/lsp$/;
 
@@ -100,6 +101,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
               match[1]!,
               url.searchParams.get("branch") ?? "",
               url.searchParams.get("app") ?? undefined,
+              url.searchParams.get("server") === "lint",
             ),
           );
         },
@@ -108,7 +110,13 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     });
   }
 
-  private relay(client: WebSocket, projectId: string, branch: string, app: string | undefined) {
+  private relay(
+    client: WebSocket,
+    projectId: string,
+    branch: string,
+    app: string | undefined,
+    lint: boolean,
+  ) {
     // What the console sends while the executor is being reached waits for it.
     const waiting: string[] = [];
     let upstream: WebSocket | undefined;
@@ -142,6 +150,8 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
       target.searchParams.set("branch", branch);
       // The executor checks it is a folder of apps/.
       if (app !== undefined) target.searchParams.set("app", app);
+      // The linter of the project instead of its type checker.
+      if (lint) target.searchParams.set("server", "lint");
       const executor = new WebSocket(target, {
         headers: { authorization: `Bearer ${this.env.EXECUTOR_SECRET}` },
         maxPayload: MAX_MESSAGE,
