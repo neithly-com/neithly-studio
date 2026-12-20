@@ -4,11 +4,17 @@ import { Logger } from "nestjs-pino";
 import { z } from "zod";
 import { createSchema } from "zod-openapi";
 
+// piece:engine
 import { RUN_ACTIONS } from "#src/admin/actions.controller";
+// end piece:engine
+// piece:database
 import { DATA_WRITES } from "#src/admin/data.controller";
+// end piece:database
 import { localCors } from "#src/admin/local";
 import { recordRequests } from "#src/admin/metrics";
+// piece:engine
 import { TEST_WRITES } from "#src/admin/test.controller";
+// end piece:engine
 import { type ApiEnv, ENV } from "#src/env";
 
 /**
@@ -45,9 +51,19 @@ export function configureApp(app: INestApplication) {
   app.useSecurityHeaders();
   // In development, the test mode, the data and the actions of the console write from its own
   // site, behind the key.
+  // piece:engine
   app.enableCsrfProtection(
     development ? { exclude: [...TEST_WRITES, ...DATA_WRITES, ...RUN_ACTIONS] } : {},
   );
+  // end piece:engine
+  // piece:!engine
+  // piece:database
+  app.enableCsrfProtection(development ? { exclude: [...DATA_WRITES] } : {});
+  // end piece:database
+  // piece:!database
+  app.enableCsrfProtection({});
+  // end piece:!database
+  // end piece:!engine
   return app;
 }
 

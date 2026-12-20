@@ -1,12 +1,18 @@
+// piece:engine
 import { once } from "node:events";
 
+// end piece:engine
 import { Controller, Get, type INestApplication } from "@nestjs/common";
+// piece:engine
 import type { Redis } from "ioredis";
+// end piece:engine
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { startApp } from "#src/testing";
+// piece:engine
 import { VALKEY } from "#src/valkey";
+// end piece:engine
 
 /** A route with a parameter written before a literal one, as workflows sorted by id can be. */
 @Controller("probe")
@@ -26,11 +32,13 @@ let app: INestApplication;
 
 beforeAll(async () => {
   app = await startApp({ controllers: [RouteProbeController] });
+  // piece:engine
   // As a deployment waits for /health, which counts a connection still being made as down.
   const valkey = app.get<Redis>(VALKEY);
   if (valkey.status !== "ready") {
     await once(valkey, "ready");
   }
+  // end piece:engine
 });
 
 afterAll(async () => {
