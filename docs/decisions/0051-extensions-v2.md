@@ -76,6 +76,14 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   `*.node.ts` (`defineNode`), and the `*.workflow.ts`, `*.function.ts`, `*.event.ts` the element
   index already reads. Any other file is free code, copied as is.
 - Routes and providers do not depend on a framework: an adapter of the base mounts them.
+- **A route says its contract**, and the adapter enforces it: `input` (`body`, `query`, `params`,
+  `headers` in Zod, validated before the handler, a 400 otherwise), `output` by HTTP status,
+  `summary` (shown in the OpenAPI document and the console), `access` (`public`, `key`, `user` or
+  `role`), `rateLimit`, `enabled(settings)`, `middleware`. The handler's types are inferred from
+  them.
+- **The person can override a route after install**: its path, its access and its rate limit. The
+  overrides are kept apart, in `nocode.extensions.json`, never in the package's files, so an update
+  keeps them.
 - Decorators may come later, as sugar over the same `define…()` calls.
 
 ### The marketplace
