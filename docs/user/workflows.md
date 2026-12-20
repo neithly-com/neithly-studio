@@ -11,6 +11,9 @@ A workflow is started by an **HTTP request** or by an **event**.
 
 For long work started by a request, let the request emit an event, and respond at once.
 
+A workflow that runs in the request leaves no run, so the Workflows page counts its calls instead:
+its bars show them by the hour, with the failures, from an API of revision 22. Nothing opens a call.
+
 ## Parts
 
 | Part                             | What it does                                                       |

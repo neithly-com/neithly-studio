@@ -16,7 +16,7 @@ import {
 } from "@repo/schemas";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, GitCommitHorizontal, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, GitCommitHorizontal, SquarePen, Undo2 } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -374,6 +374,8 @@ export function ChangesDialog({
       );
       refresh();
       if (ran) onDiscarded(path);
+      // Nothing left to commit: the dialog has nothing to show.
+      if (drafts.drafts.every((draft) => draft.path === path)) onOpenChange(false);
     } catch (error) {
       setFailure(repositoryRefusal(error));
     }
@@ -536,10 +538,46 @@ export function ChangesDialog({
           className="flex min-h-0 flex-col rounded-lg border"
         >
           {shown && (
-            <div className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs">{shown.path}</span>
-              <Button variant="ghost" size="sm" onClick={() => onOpenFile(shown.path)}>
-                {t("common:actions.openInEditor")}
+            <div className="flex items-center gap-1 border-b px-3 py-1.5">
+              <span className="min-w-0 flex-1 truncate font-mono text-xs" title={shown.path}>
+                <span className="text-muted-foreground">{folderOf(shown.path)}</span>
+                {folderOf(shown.path) !== "" && <span className="text-muted-foreground">/</span>}
+                <span className="font-medium">{fileName(shown.path)}</span>
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {t("commit.position", { current: index + 1, total: drafts.drafts.length })}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="hit-area"
+                aria-label={t("commit.previous")}
+                title={t("commit.previous")}
+                disabled={index <= 0}
+                onClick={() => setSelected(drafts.drafts[index - 1]?.path)}
+              >
+                <ArrowLeft aria-hidden />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="hit-area"
+                aria-label={t("commit.next")}
+                title={t("commit.next")}
+                disabled={index >= drafts.drafts.length - 1}
+                onClick={() => setSelected(drafts.drafts[index + 1]?.path)}
+              >
+                <ArrowRight aria-hidden />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="hit-area"
+                aria-label={t("common:actions.openInEditor")}
+                title={t("common:actions.openInEditor")}
+                onClick={() => onOpenFile(shown.path)}
+              >
+                <SquarePen aria-hidden />
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setGivingUp(shown.path)}>
                 <Undo2 aria-hidden /> {t("commit.discard")}

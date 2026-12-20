@@ -157,6 +157,11 @@
     "host": "L'hébergeur a refusé la fusion. Rien n'est fusionné : ses règles (protection de la branche, façons de fusionner permises) se changent dans les réglages du dépôt chez lui, ou la demande s'y fusionne.",
     "hostSaying": "L'hébergeur a refusé la fusion : « {{said}} ». Rien n'est fusionné : ses règles (protection de la branche, façons de fusionner permises) se changent dans les réglages du dépôt chez lui, ou la demande s'y fusionne."
   },
+  "branchMerge": {
+    "title": "Fusionner {{source}} dans une autre branche",
+    "target": "Dans la branche",
+    "alone": "Le dépôt n'a pas d'autre branche où fusionner."
+  },
   "back": "Retour",
   "close": {
     "action": "Fermer",

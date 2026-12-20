@@ -23,6 +23,8 @@
     "runsOf_other": "{{count, number}} runs of {{workflow}} in {{hours}} h",
     "failuresOf_one": "{{count, number}} failure of {{workflow}} in {{hours}} h",
     "failuresOf_other": "{{count, number}} failures of {{workflow}} in {{hours}} h",
+    "calls_one": "{{count, number}} call",
+    "calls_other": "{{count, number}} calls",
     "failures_one": "{{count, number}} failure",
     "failures_other": "{{count, number}} failures",
     "byHour": "Runs of {{workflow}} per hour over 24 h: {{completed}}, {{failed}}."
