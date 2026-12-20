@@ -41,6 +41,13 @@ the way assistants call tools.
   `read_file` (the draft first), `list_drafts`, `read_index`, `compare_branches`, `move_file`,
   `delete_file`, `create_branch`, `merge_branches`. A protected branch is refused by the API (409),
   as in the editor. There is no « switch »: every tool takes the branch it works on.
+- **Elements are made by the generators of the editor**: `create_table`, `create_event`,
+  `create_function` and `create_workflow` call `@repo/element-index` (the same functions the « new
+  element » windows call), after finding the nearest module of the folder, the schema, the
+  controller and the event as the windows do. The files are formatted and saved as drafts, all or
+  none, and the checks of the editor read them again. A table is a file in `packages/db/src/tables`
+  listed in the schema; its migration is written when the drafts are committed, as in the editor.
+  Editing the steps of a workflow is done by `write_file`, with the guide.
 - **The commit author is the account** the server is signed in as.
 - **The ids are the ones the API gives** (uuids, from `list_projects`): a tool takes them as uuids,
   so that nothing but an id is put in a path.
@@ -57,8 +64,7 @@ the way assistants call tools.
 
 ## Left for the next pieces
 
-- Tools to create workflows, tables, events and functions with the generators of the editor, and the
-  guide for the assistant.
+- The guide for the assistant (a resource) and a description with an example for each tool.
 - A move or a deletion does not rewrite the imports of the other files: the assistant does it with
   `write_file`.
 - Tokens of an account, for accounts that sign in by passkey or GitHub only (they have no password

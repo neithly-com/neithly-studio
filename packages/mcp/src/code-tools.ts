@@ -1,8 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { readFile } from "@repo/element-index";
 import { z } from "zod";
 
 import { ApiError, type Api } from "#src/api";
+import { type DraftRead, type FileRead, orMissing, problemsOf, repository } from "#src/files";
 import { respond } from "#src/respond";
 
 const projectId = z.uuid().describe("The id of the project, from list_projects");
@@ -24,41 +24,6 @@ const path = z
     "A path from the root of the repository, e.g. apps/api/src/orders/ship-order.workflow.ts",
   );
 const text = z.string().max(2_000_000);
-
-const repository = (project: string) => `/projects/${project}/repository`;
-
-interface DraftRead {
-  content: string | null;
-  encoding: string;
-  updatedAt: string;
-}
-interface FileRead {
-  content: string | null;
-  encoding: string;
-  commit: string;
-  sha: string;
-}
-
-/** The answer of a route that says "not there" as 404: undefined, any other refusal is thrown. */
-async function orMissing<T>(call: Promise<unknown>) {
-  try {
-    return (await call) as T;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return undefined;
-    throw error;
-  }
-}
-
-/** The problems the editor would show for a file, in a sentence each. */
-function problemsOf(filePath: string, content: string) {
-  if (!filePath.endsWith(".ts")) return [];
-  return readFile(filePath, content).problems.map((problem) => ({
-    severity: problem.severity,
-    code: problem.code,
-    message: problem.message,
-    ...(problem.at ? { at: problem.at } : {}),
-  }));
-}
 
 /**
  * The tools that read and write the code of a project (ADR 0050), as the explorer and the editor

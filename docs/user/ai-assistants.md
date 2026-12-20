@@ -73,3 +73,18 @@ environment, which the tool refuses.
 Each `write_file` is read again by the checks of the editor and answers with their problems, with
 the place and the sentence you would see: the assistant can correct them. Code that cannot even be
 parsed is refused with the formatter's message, and nothing is saved.
+
+## Creating elements
+
+The same generators as the **new workflow / event / function / table** windows of the editor, with
+writes allowed. They find the module, the schema and the controller as the windows do, write all
+the files together as drafts, and answer with the editor's problems, if any.
+
+| Tool              | What it creates                                                     |
+| ----------------- | ------------------------------------------------------------------- |
+| `create_table`    | A table, its columns and relations (by the name of the other table) |
+| `create_event`    | An event and its payload                                            |
+| `create_function` | A function, for steps that several workflows share                  |
+| `create_workflow` | A workflow started by a request (with its route) or by an event     |
+
+Then the assistant fills the steps of a workflow with `write_file` and commits.

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { Api, Query } from "#src/api";
 import { registerCodeTools } from "#src/code-tools";
+import { registerElementTools } from "#src/element-tools";
 import { respond } from "#src/respond";
 
 const id = z.uuid();
@@ -198,6 +199,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
   );
 
   registerCodeTools(server, api, { writes });
+  registerElementTools(server, api, { writes });
 
   return server;
 }
