@@ -1,6 +1,7 @@
 import { Link, type LinkOptions } from "@tanstack/react-router";
 import { memo, type ReactNode } from "react";
 
+import { CodeTokens } from "#src/components/code-text";
 import { elementOf } from "#src/components/element-links";
 import { inlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
@@ -18,7 +19,7 @@ type Block =
   | { kind: "heading"; level: 1 | 2 | 3; text: string }
   | { kind: "paragraph"; text: string }
   | { kind: "list"; ordered: boolean; items: string[] }
-  | { kind: "code"; text: string }
+  | { kind: "code"; text: string; fence?: string }
   | { kind: "table"; head: string[]; align: Align[]; rows: string[][] };
 
 type Align = "left" | "center" | "right" | undefined;
@@ -82,7 +83,8 @@ export function blocksOf(source: string): Block[] {
         code.push(lines[index]!);
         index++;
       }
-      blocks.push({ kind: "code", text: code.join("\n") });
+      const fence = trimmed.slice(3).trim();
+      blocks.push({ kind: "code", text: code.join("\n"), ...(fence === "" ? {} : { fence }) });
       continue;
     }
     // A table: its head, the line of its columns, as many cells, then its rows up to a blank line.
@@ -351,7 +353,7 @@ export const Markdown = memo(function Markdown({
                 className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs"
                 data-scroll=""
               >
-                {block.text}
+                <CodeTokens code={block.text} fence={block.fence ?? ""} />
               </pre>
             );
         }

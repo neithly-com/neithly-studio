@@ -161,6 +161,9 @@
     "descriptionHint": "Shown on the project card, on the home page: the first two lines are visible.",
     "tags": "Tags",
     "tagsHint": "Separated by commas, {{max}} at most: the home page filters projects by tag.",
+    "tagSuggestions": "Tags of the other projects",
+    "newGroup": "New group…",
+    "newGroupName": "Name of the new group",
     "noGroup": "None",
     "groupHint": "The home page sorts projects by group: an existing group, or a new one."
   },

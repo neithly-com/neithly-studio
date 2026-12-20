@@ -76,7 +76,8 @@
     },
     "noFormat": "Aucun",
     "datesIncludedZone": "Dates incluses. Un moment s'écrit avec son fuseau : <date>{{date}}</date>.",
-    "titleOf": "Contraintes · <name>{{name}}</name>"
+    "titleOf": "Contraintes · <name>{{name}}</name>",
+    "customFormat": "Personnalisé"
   },
   "removeValue": "Retirer {{value}}",
   "default": {
