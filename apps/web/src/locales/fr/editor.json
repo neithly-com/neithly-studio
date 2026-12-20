@@ -649,6 +649,8 @@
     "columnInCode": "Le nom de cette colonne ne se renomme que dans la vue Code.",
     "recreated": "Le fichier avait été supprimé sur la branche : votre brouillon le recrée.",
     "mergedClean": "Fusionné sans conflit avec le code de la branche.",
+    "savedMerged": "Enregistré, fusionné avec ce qu'une autre personne a enregistré dans ce fichier.",
+    "savedMergedConflicts": "Enregistré, fusionné avec ce qu'une autre personne a enregistré dans ce fichier. Certaines lignes ont été changées des deux côtés : réglez-les avant le commit.",
     "format": "Format du fichier",
     "search": "Chercher dans le fichier",
     "reading": "Lecture du fichier…",

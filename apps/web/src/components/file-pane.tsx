@@ -18,6 +18,7 @@ import {
   toolNames,
   turnProblems,
 } from "@repo/element-index";
+import { draftConflicts } from "@repo/schemas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
@@ -984,6 +985,12 @@ export function FilePane({
   const previousOf = (over: boolean) =>
     over || queue.basedOn() === undefined ? {} : { previous: queue.basedOn() };
 
+  /** The text it was typed over, for the server to merge a draft saved since (ADR 0034). */
+  const ancestorOf = (over: boolean) => {
+    const ancestor = queue.ancestorText();
+    return over || ancestor === undefined ? {} : { ancestor };
+  };
+
   /**
    * The write of a text, run by the queue: a save as a draft, or the draft given up when the text
    * is the file as read. It reads what is known when it runs, not when it was typed. `over` keeps
@@ -1010,12 +1017,26 @@ export function FilePane({
           base: now.base.base,
           baseSha: now.base.baseSha,
           ...previousOf(over),
+          ...ancestorOf(over),
           savedBy: TAB_ID,
           renames,
         });
         // Those renamed during the save are told by the next one.
         renamedColumns.current = renamedColumns.current.slice(renames.length);
-        queue.moveOn(saved.updatedAt);
+        if (saved.content === text || typeof saved.content !== "string") {
+          queue.moveOn(saved.updatedAt, text);
+        } else {
+          // Merged with a draft saved since (ADR 0034): the text saved is theirs and this one
+          // together. Taken in the page when nothing was typed since; else the next save merges
+          // again over the same draft, where the changes both sides share do not conflict.
+          if (latest.current.typed === text && !queue.hasWaiting()) {
+            queue.moveOn(saved.updatedAt, saved.content);
+            setTyped(saved.content);
+          }
+          setMerged(
+            draftConflicts(saved.content) ? t("file.savedMergedConflicts") : t("file.savedMerged"),
+          );
+        }
         queryClient.setQueryData(draftKey, saved);
         setGivenUp(false);
       }
@@ -1023,9 +1044,9 @@ export function FilePane({
     };
 
   // What a write reads when it runs: the latest of each, not the one of the render that set it.
-  const latest = useRef({ base, original, fileSha: file.data?.sha ?? null, persist });
+  const latest = useRef({ base, original, fileSha: file.data?.sha ?? null, persist, typed });
   useEffect(() => {
-    latest.current = { base, original, fileSha: file.data?.sha ?? null, persist };
+    latest.current = { base, original, fileSha: file.data?.sha ?? null, persist, typed };
   });
 
   // Typing waits a moment before it is saved; leaving the file saves what waits, through the
@@ -1048,7 +1069,7 @@ export function FilePane({
   // over. Once something is typed, it stays the draft it was typed over, until a save moves it on.
   useEffect(() => {
     if (typed === undefined && !unsaved && !mergeLocked) {
-      queue.moveOn(draftData?.updatedAt ?? null);
+      queue.moveOn(draftData?.updatedAt ?? null, typeof shown === "string" ? shown : undefined);
     }
   });
   // The list says the draft was saved since the one the pane shows (another tab, someone else),
@@ -1110,7 +1131,8 @@ export function FilePane({
   }, [discarded, queryClient, draftKey, queue]);
 
   const onChange = (text: string) => {
-    if (typed === undefined && text === shown) return;
+    // What the page shows already: the editor says it again when the text it shows is replaced.
+    if (text === shown) return;
     setTyped(text);
     setMerged(undefined);
     setFailure(undefined);
@@ -1229,7 +1251,10 @@ export function FilePane({
     setFailure(undefined);
     queue.save(async () => {
       await queryClient.refetchQueries({ queryKey: draftKey, exact: true });
-      queue.moveOn(queryClient.getQueryData<{ updatedAt: string }>(draftKey)?.updatedAt ?? null);
+      const taken = queryClient.getQueryData<{ updatedAt: string; content: string | null }>(
+        draftKey,
+      );
+      queue.moveOn(taken?.updatedAt ?? null, taken?.content ?? undefined);
       setTyped(undefined);
       refreshList();
     });

@@ -204,21 +204,43 @@ export class DraftsService {
     branch: string,
     path: string,
     previous: string | null | undefined,
-  ) {
-    if (previous === undefined) return;
+    typed?: { content: string | null; encoding: string; ancestor: string | undefined },
+  ): Promise<{ content: string; conflicts: number } | undefined> {
+    if (previous === undefined) return undefined;
     const [current] = await tx
-      .select({ updatedAt: draftsTable.updatedAt })
+      .select({
+        updatedAt: draftsTable.updatedAt,
+        content: draftsTable.content,
+        encoding: draftsTable.encoding,
+      })
       .from(draftsTable)
       .where(this.where(projectId, branch, path))
       .for("update");
     // Compared as the tool gave it, in milliseconds: the same value read the same way.
-    if (current && (previous === null || current.updatedAt.getTime() !== Date.parse(previous))) {
-      throw new ExecutorError(
-        409,
-        "draft_changed",
-        `The draft of ${path} on ${branch} was saved since it was read`,
-      );
+    if (!current || (previous !== null && current.updatedAt.getTime() === Date.parse(previous))) {
+      return undefined;
     }
+    // Saved since, by another tab or someone else (ADR 0034): a text file whose ancestor the page
+    // says is merged as git does, theirs and this one; any other save is refused, as the last would
+    // win over a text the editor never showed.
+    if (
+      typed?.ancestor !== undefined &&
+      typed.content !== null &&
+      typed.encoding === "utf-8" &&
+      current.encoding === "utf-8" &&
+      current.content !== null
+    ) {
+      return this.executor.mergeTexts(projectId, {
+        ours: typed.content,
+        ancestor: typed.ancestor,
+        theirs: current.content,
+      });
+    }
+    throw new ExecutorError(
+      409,
+      "draft_changed",
+      `The draft of ${path} on ${branch} was saved since it was read`,
+    );
   }
 
   /**
@@ -228,9 +250,20 @@ export class DraftsService {
   async save(projectId: string, body: z.output<typeof saveDraftSchema>) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
-    const { previous, savedBy = null, renames, ...draft } = body;
+    const { previous, ancestor, savedBy = null, renames, ...typedDraft } = body;
     return this.db.transaction(async (tx) => {
-      await this.refuseChanged(tx, projectId, draft.branch, draft.path, previous);
+      const merged = await this.refuseChanged(
+        tx,
+        projectId,
+        typedDraft.branch,
+        typedDraft.path,
+        previous,
+        {
+          ...typedDraft,
+          ancestor,
+        },
+      );
+      const draft = merged ? { ...typedDraft, content: merged.content } : typedDraft;
       const [held] = await tx
         .select({ renames: draftsTable.renames })
         .from(draftsTable)

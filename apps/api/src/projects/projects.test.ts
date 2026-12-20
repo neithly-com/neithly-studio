@@ -5494,6 +5494,35 @@ describe("the drafts of a project", () => {
       .expect(400);
   });
 
+  // Two people on one file (ADR 0034): a save over a draft saved since is merged, not refused.
+  it("merges a text typed over a draft saved since, when the page says the text it typed over", async () => {
+    const { id, head } = await started();
+    const file = await read(id, "README.md");
+    const typed = (content: string, previous: string | null, ancestor?: string) =>
+      save(id, {
+        path: "README.md",
+        content,
+        base: head,
+        baseSha: file.sha,
+        previous,
+        ...(ancestor === undefined ? {} : { ancestor }),
+      });
+
+    const first = await typed("# Un\n", null).expect(200);
+    // The second person typed over the file as it was read: the draft saved since is merged in.
+    const merged = await typed("# Autre\n", null, file.content).expect(200);
+    expect(merged.body.content).toContain("# Un");
+    expect(merged.body.content).toContain("# Autre");
+    expect(merged.body.content).toContain("<<<<<<<");
+    // Over a draft saved since that did not change what they typed, theirs comes in, whole.
+    const third = await typed(file.content, first.body.updatedAt, file.content).expect(200);
+    expect(third.body.content).toBe(merged.body.content);
+    // Told no text, the save is refused as before.
+    await typed("# Sans\n", first.body.updatedAt).expect(409);
+    // Up to date, it is a plain save.
+    await typed("# Net\n", third.body.updatedAt, file.content).expect(200);
+  });
+
   // Express parses 100 KB of JSON by default: a longer draft got a 413 before its schema read it.
   it("saves a draft as long as its schema allows, and refuses a longer one with its message", async () => {
     const { id, head } = await started();

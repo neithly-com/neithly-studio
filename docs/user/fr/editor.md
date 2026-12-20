@@ -3,6 +3,16 @@
 L'éditeur travaille sur une branche du projet. Ce que vous changez est gardé en brouillons, sur le
 serveur, et entre dans le dépôt quand vous commitez.
 
+## Plusieurs personnes sur un fichier
+
+Les brouillons d'une branche sont partagés par toutes les personnes qui modifient le projet. Quand
+quelqu'un d'autre a enregistré le fichier depuis que vous l'avez ouvert, l'éditeur le dit avant que
+vous tapiez. Votre prochain enregistrement n'écrase pas le sien : l'outil fusionne les deux textes
+comme git et garde les changements des deux. Un message le dit. Seules les lignes que vous avez
+changées toutes les deux sont des conflits, marqués dans le fichier : réglez-les avant le commit,
+comme pour une fusion avec la branche. Le fichier n'est pas gelé pendant que l'autre enregistre :
+un enregistrement dure un instant, et rien n'est perdu.
+
 ## S'y retrouver
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses

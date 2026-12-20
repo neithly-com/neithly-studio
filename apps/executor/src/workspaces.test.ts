@@ -1097,6 +1097,33 @@ describe("the drafts of a branch", () => {
     );
   });
 
+  it("merges two texts typed over the same one, marking the lines both changed (ADR 0034)", async () => {
+    const { id } = await started();
+    const ancestor = "one\ntwo\nthree\nfour\nfive\n";
+    const clean = await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({
+        ours: "ONE\ntwo\nthree\nfour\nfive\n",
+        ancestor,
+        theirs: "one\ntwo\nthree\nfour\nFIVE\n",
+      })
+      .expect(200);
+    expect(clean.body).toEqual({ content: "ONE\ntwo\nthree\nfour\nFIVE\n", conflicts: 0 });
+    const both = await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({
+        ours: "one\nDeux\nthree\nfour\nfive\n",
+        ancestor,
+        theirs: "one\nTWO\nthree\nfour\nfive\n",
+      })
+      .expect(200);
+    expect(both.body.conflicts).toBe(1);
+    expect(both.body.content).toContain(
+      "<<<<<<< Your draft\nDeux\n=======\nTWO\n>>>>>>> Saved by someone else",
+    );
+    await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({ ours: "a", ancestor: "b" })
+      .expect(400);
+  });
+
   it("merges a new file the branch added too, and says a file the branch deleted", async () => {
     const { id, base } = await started();
     const second = await commit(id, base, [

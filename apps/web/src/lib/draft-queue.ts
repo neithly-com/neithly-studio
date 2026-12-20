@@ -78,10 +78,25 @@ class DraftQueue {
   /** The draft the text of this page was typed over: see `based`. */
   readonly basedOn = () => this.based;
 
-  /** The text of this page is now typed over this draft: one it saved, or one it shows. */
-  moveOn(draft: string | null) {
+  /**
+   * The text of the draft it was typed over (ADR 0034): a save says it, for the server to merge it
+   * with the draft saved since, as git does, in place of refusing the save. Undefined: not known.
+   */
+  private ancestor: string | undefined = undefined;
+
+  readonly ancestorText = () => this.ancestor;
+
+  /**
+   * The text of this page is now typed over this draft: one it saved, or one it shows, with its
+   * text when it has one.
+   */
+  moveOn(draft: string | null, text?: string) {
     this.based = draft;
+    this.ancestor = text;
   }
+
+  /** Whether a save waits behind the one on its way. */
+  readonly hasWaiting = () => this.waiting !== undefined;
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);

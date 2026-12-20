@@ -186,6 +186,13 @@ const mergeSchema = z.object({
   content: z.string().max(2 * 1024 * 1024),
 });
 
+const MAX_TEXT = 2 * 1024 * 1024;
+const mergeTextsSchema = z.object({
+  ours: z.string().max(MAX_TEXT),
+  ancestor: z.string().max(MAX_TEXT),
+  theirs: z.string().max(MAX_TEXT),
+});
+
 const commitId = z.string().regex(/^[0-9a-f]{40}$/);
 
 /**
@@ -524,6 +531,16 @@ export class WorkspacesController {
     @Body({ schema: mergeSchema }) body: z.output<typeof mergeSchema>,
   ) {
     return this.workspaces.merge(projectId, body);
+  }
+
+  /** Two texts typed over the same one, merged as git does, conflicts marked (ADR 0034). */
+  @Post("merges/texts")
+  @HttpCode(200)
+  mergeTexts(
+    @Param("projectId") projectId: string,
+    @Body({ schema: mergeTextsSchema }) body: z.output<typeof mergeTextsSchema>,
+  ) {
+    return this.workspaces.mergeTexts(projectId, body);
   }
 
   /**
