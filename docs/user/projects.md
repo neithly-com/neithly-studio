@@ -9,7 +9,7 @@ FastAPI; a **website** is built with Vite. A project holds 12 at most.
 
 Add an API from the project page: it goes into your changes, as drafts, and exists once committed.
 Choose its model: **NestJS**, with workflows, events and tables, or one an extension brings, such
-as **FastAPI**, in Python (import it first, see [Extensions](#extensions)), with its health, its admin API and its logs, which reads the tables of
+as **FastAPI**, in Python (import it first, see [Extensions](projects.md#extensions)), with its health, its admin API and its logs, which reads the tables of
 the project through SQLAlchemy. Workflows and events stay in the NestJS APIs.
 The page of each application names its framework, as its code says it; a FastAPI one has no tab
 Workflows.

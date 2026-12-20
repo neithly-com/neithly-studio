@@ -10,7 +10,7 @@ workflows, ou FastAPI ; un **site web** est construit avec Vite. Un projet en co
 Ajoutez une API depuis la page du projet : elle va dans vos changements, en brouillons, et existe
 une fois commitée. Choisissez son modèle : **NestJS**, avec workflows, événements et tables, ou un
 modèle qu'apporte une extension, comme **FastAPI**, en Python (importez-la d'abord, voir
-[Extensions](#extensions)), avec sa santé, son API
+[Extensions](projects.md#extensions)), avec sa santé, son API
 d'administration et ses journaux, qui lit les tables du projet avec SQLAlchemy. Les workflows et les
 événements restent dans les API NestJS.
 La page de chaque application nomme son framework, tel que son code le dit ; une application FastAPI
