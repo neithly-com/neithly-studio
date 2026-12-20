@@ -22,6 +22,7 @@ its bars show them by the hour, with the failures, from an API of revision 22. N
 | **HTTP call**                    | Calls another service                                              |
 | Database steps                   | Read, insert, update or delete rows                                |
 | **Function**                     | Uses a function shared by several workflows                        |
+| **Extension** nodes              | Run a node of a module added to the project, grouped by category   |
 | **If**, **For each**, **Repeat** | Choose and loop                                                    |
 | **Sleep**                        | Pauses the run, for minutes or for months, without using a process |
 | **Wait**                         | Waits for an event, for a limited time                             |

@@ -61,7 +61,9 @@ type Element = ElementIndex["elements"][number];
 /** How an element is known: its slug or its name, else the name it is declared as, else its file. */
 function nameOf(element: Element) {
   const own =
-    element.kind === "workflow" || element.kind === "function" ? element.slug : element.name;
+    element.kind === "workflow" || element.kind === "function" || element.kind === "node"
+      ? element.slug
+      : element.name;
   const name = own ?? element.declaredAs ?? element.path.slice(element.path.lastIndexOf("/") + 1);
   return element.kind === "workflow" && element.version > 1 ? `${name} v${element.version}` : name;
 }

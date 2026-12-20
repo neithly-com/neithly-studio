@@ -4,6 +4,7 @@ import type {
   Access,
   AuthUser,
   ExtensionContext,
+  ExtensionNode,
   ExtensionProvider,
   ExtensionRequest,
   ExtensionRoute,
@@ -28,6 +29,8 @@ export type InstalledExtension = {
   env?: readonly string[];
   routes?: readonly ExtensionRoute[];
   providers?: readonly ExtensionProvider[];
+  /** Its nodes of the visual editor, by the name of their file (`hash-password`). */
+  nodes?: Record<string, ExtensionNode>;
   /** What the person changed on a route after install, by `METHOD /path` as the extension says it. */
   overrides?: Record<string, RouteOverride>;
 };
@@ -195,4 +198,51 @@ export async function runRoute(
     return middleware ? middleware(context, next) : route.handle(context);
   };
   return next();
+}
+
+/** Why a node of a workflow cannot run: not installed in this application, or a wrong input. */
+export class NodeError extends Error {}
+
+/**
+ * Runs the node `name` of `extension` in a step of a workflow: its input checked by its schema,
+ * its output too when it declares one, so that the journal keeps what the step says it gives.
+ */
+export async function runNode(
+  extensions: readonly InstalledExtension[],
+  extension: string,
+  name: string,
+  input: unknown,
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<unknown> {
+  const installed = extensions.find((each) => each.slug === extension);
+  const node = installed?.nodes?.[name];
+  if (!installed || !node) {
+    throw new NodeError(`No node ${name} of ${extension} in this application: install it again`);
+  }
+  const read = node.input.safeParse(input);
+  if (!read.success) {
+    const issues = read.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+    throw new NodeError(`The input of ${extension} ${name} is not valid: ${issues.join("; ")}`);
+  }
+  // The input its own schema read: what its `run` takes.
+  const run = node.run as (input: unknown, context: ExtensionContext) => unknown;
+  const output = await run(read.data, contextOf(installed, services, environment));
+  return node.output ? node.output.parse(output) : output;
+}
+
+/**
+ * The services lent to the nodes: a workflow calls a node outside a request, so the module of the
+ * extensions lends them here as it starts, as it does to the routes.
+ */
+let lent: Record<string, unknown> = {};
+
+export function lendToNodes(services: Record<string, unknown>) {
+  lent = services;
+}
+
+/** What `src/extensions.ts` of an app exports to its workflows: its nodes, by extension and name. */
+export function nodeRunner(extensions: readonly InstalledExtension[]) {
+  return (extension: string, name: string, input: unknown) =>
+    runNode(extensions, extension, name, input, lent);
 }
