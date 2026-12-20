@@ -51,7 +51,7 @@ concernées, et garde vos commentaires et votre mise en forme.
 Certains codes n'ont pas de forme visuelle. Ils s'affichent comme un nœud **Code**, gardé tel quel,
 que vous changez dans la vue Code. Rien n'est perdu en changeant de vue.
 
-La condition d'un Si a deux côtés, **En code** et **Formulaire** : le formulaire liste des comparaisons reliées par _et_ ou _ou_, et il est proposé quand la condition est faite de telles comparaisons.
+La condition d'un Si a deux côtés, **En code** et **Formulaire** : le formulaire liste des comparaisons reliées par _et_ ou _ou_, et il est proposé quand la condition est faite de telles comparaisons. Chaque groupe a son propre interrupteur _et_/_ou_ ; **Ajouter un groupe** en imbrique un dans un autre (trois niveaux au plus, chacun avec une bordure de sa couleur), et la poignée à côté d'une condition ou d'un groupe la glisse ailleurs, dans son groupe ou dans un autre.
 
 Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
 nœud, ou appuyez sur la touche menu dessus, pour l'**Ouvrir**, le **Renommer**, le **Voir dans le
