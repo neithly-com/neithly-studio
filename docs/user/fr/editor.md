@@ -103,6 +103,8 @@ Code : l'outil garde ses valeurs.
 Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
 Une nouvelle colonne peut être une liste de valeurs de son type : cochez **Une liste de valeurs**. Une liste n'a pas de valeur par défaut, et une relation ne peut pas être une liste.
 
+**Ajouter une colonne** en écrit une aussitôt : un texte facultatif nommé `colonne_1` (puis `colonne_2`…), que vous renommez, retypez et contraignez dans sa ligne. **Détailler une nouvelle colonne** ouvre le formulaire pour une colonne dont vous voulez d'abord choisir le type, la valeur par défaut et les contraintes. Le crayon à côté d'une valeur par défaut transforme son texte en champ dans la cellule : tapez ou choisissez la valeur, Entrée, et la cellule la redit.
+
 Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le code qui le lit, dans
 chaque application : chaque fichier changé devient un brouillon. Quand quelque chose doit s'écrire à
 la main, l'outil donne le fichier et la ligne. TypeScript doit être prêt, comme le dit la barre

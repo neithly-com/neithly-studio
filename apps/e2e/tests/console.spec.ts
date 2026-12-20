@@ -321,6 +321,8 @@ test("adds, changes and deletes rows through the platform, each write sent once 
   await changed.getByLabel("status", { exact: true }).fill("shipped");
   await changed.getByRole("button", { name: "Enregistrer" }).click();
   await expect(changed.getByRole("status")).toHaveText("Ligne enregistrée.");
+  // The panel is on the right, over the toolbar once the button of the views widens it.
+  await changed.getByRole("button", { name: "Fermer" }).click();
 
   await page.getByRole("checkbox", { name: `Choisir la ligne ${orderId(2)}` }).check();
   await page.getByRole("button", { name: "Supprimer 1 ligne" }).click();

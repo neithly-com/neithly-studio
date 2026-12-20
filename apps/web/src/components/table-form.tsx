@@ -18,7 +18,7 @@ import {
   columnChipsOf,
   columnConstrainable,
 } from "#src/components/column-constraints";
-import { ColumnDefaultButton, type SetDefault } from "#src/components/column-default";
+import { ColumnDefaultCell, type SetDefault } from "#src/components/column-default";
 import { type ColumnTypeChoice, ColumnTypeButton, TYPE_NAMES } from "#src/components/column-type";
 import { Chips } from "#src/components/field-table";
 import { FormError } from "#src/components/form";
@@ -169,6 +169,22 @@ export function TableForm({
       edits.edit({ kind: "column-add", table: place, column: columnOfRow(adding, tables) }),
     );
     if (refused === undefined) setAdding(undefined);
+  };
+
+  // « Ajouter une colonne » writes a column at once, an optional text under a name no column has:
+  // it is renamed, retyped and constrained in its row, as any other (#533).
+  const addAtOnce = () => {
+    const base = t("column.baseName");
+    const taken = new Set(table.columns.map((column) => column.name));
+    let number = 1;
+    while (taken.has(`${base}_${number}`)) number += 1;
+    void write(() =>
+      edits!.edit({
+        kind: "column-add",
+        table: place,
+        column: { name: `${base}_${number}`, type: "string", optional: true },
+      }),
+    );
   };
 
   const head = "px-3 py-2 font-medium whitespace-nowrap";
@@ -402,15 +418,19 @@ export function TableForm({
           </div>
         </form>
       ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          disabled={disabled}
-          onClick={() => setAdding(emptyColumnRow(1))}
-        >
-          <Plus aria-hidden /> {t("column.add")}
-        </Button>
+        <div className="flex flex-wrap gap-2 self-start">
+          <Button variant="outline" size="sm" disabled={disabled} onClick={addAtOnce}>
+            <Plus aria-hidden /> {t("column.add")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={() => setAdding(emptyColumnRow(1))}
+          >
+            {t("column.describe")}
+          </Button>
+        </div>
       )}
       <FormError message={error} />
     </section>
@@ -533,10 +553,13 @@ function ColumnLine({
           />
         </td>
         <td className="px-3 py-1 text-xs text-muted-foreground">
-          <div className="flex items-center justify-between gap-1">
-            <span className={fill?.code ? "font-mono" : undefined}>{fill?.said}</span>
-            <ColumnDefaultButton column={column} disabled={defaultDisabled} onDefault={onDefault} />
-          </div>
+          <ColumnDefaultCell
+            column={column}
+            said={fill?.said}
+            mono={fill?.code === true}
+            disabled={defaultDisabled}
+            onDefault={onDefault}
+          />
         </td>
         <td className="px-3 py-1">
           <div className="flex min-w-48 items-center gap-1">
