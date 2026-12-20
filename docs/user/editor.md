@@ -84,6 +84,7 @@ after the commit, the tool generates it with drizzle-kit and commits it in turn.
 have been renamed rather than deleted and created, it asks you. It does not ask about a column you
 renamed with the tool, in its form or in the Code view: the tool keeps its values.
 
+A table, and each column (with its book button), has a display name and documentation. They are kept in the code as comment lines above it (`// @name Invoices` for the name), so the Code view and the form agree.
 A new column can be a list of values of its type: tick **A list of values**. A list has no default value, and a relation cannot be a list.
 
 Renaming a column, or a field of an event, also renames it in the code that reads it, in every
