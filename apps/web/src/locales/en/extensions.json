@@ -5,11 +5,6 @@
     "installed": "Installed",
     "discover": "Discover"
   },
-  "discover": {
-    "soon": "Soon",
-    "title": "The marketplace is on its way",
-    "text": "Official, community and certified extensions will be listed here. Until then, import one from a public GitHub repository."
-  },
   "search": "Search extensions",
   "filters": {
     "label": "Filter extensions",
@@ -92,7 +87,7 @@
   },
   "importDialog": {
     "title": "Import an extension",
-    "hint": "From a folder of a public GitHub repository that holds an <code>extension.json</code>.",
+    "hint": "From a folder of a public GitHub repository that holds an <code>extension.json</code>. An extension imported this way is marked « Not listed ».",
     "repository": "Repository",
     "repositoryPlaceholder": "owner/name or its GitHub address",
     "read": "Read",
@@ -198,5 +193,53 @@
     "busy": "Saving…",
     "failed": "The routes were not changed: {{reason}}",
     "done": "The routes of {{name}} are changed on the branch {{branch}}. Review it and merge it from the editor."
+  },
+  "market": {
+    "loading": "Reading the marketplace…",
+    "failed": "The marketplace could not be read. An extension can still be imported from its GitHub repository.",
+    "stale": "The marketplace does not answer: this is the list it gave",
+    "search": "Search the marketplace",
+    "importUnlisted": "Import from GitHub",
+    "none": "The marketplace lists no extension yet.",
+    "noMatch": "No extension of the marketplace matches.",
+    "by": "By {{author}}",
+    "installed": "Installed",
+    "updatable": "Update to {{version}} available",
+    "shelves": {
+      "official": "Official",
+      "verified": "Verified",
+      "community": "Community"
+    },
+    "unlisted": "Not listed",
+    "unlistedHint": "Imported from its repository: the marketplace does not list it, and nobody checked it.",
+    "revokedChip": "Version revoked",
+    "revoked": "The marketplace revoked version {{version}}: update it or uninstall it.",
+    "revokedUsed_one": "The marketplace revoked version {{version}}, which {{count}} application uses: update it.",
+    "revokedUsed_other": "The marketplace revoked version {{version}}, which {{count}} applications use: update it.",
+    "page": {
+      "install": "Install {{version}}",
+      "update": "Update to {{version}}",
+      "upToDate": "Version {{version}} is installed.",
+      "noneOffered": "No version of this extension can be installed by this version of the tool.",
+      "newerNeedsTool": "Version {{latest}} needs a newer tool: {{offered}} is the one this tool installs.",
+      "asks": "What it asks for",
+      "asksNothing": "It declares no table, route, variable or address.",
+      "permissions": {
+        "tables": "Table",
+        "routes": "Route",
+        "env": "Variable",
+        "network": "Address"
+      },
+      "versions": "Versions",
+      "revoked": "Revoked",
+      "screenshots": "Screenshots",
+      "screenshot": "Screenshot {{number}}",
+      "readme": "Documentation",
+      "readmeLoading": "Reading its README…",
+      "readmeFailed": "Its README could not be read.",
+      "noReadme": "It has no README.",
+      "changelog": "Changelog",
+      "source": "From {{repository}}, folder {{path}}"
+    }
   }
 }

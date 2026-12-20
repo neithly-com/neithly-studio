@@ -127,6 +127,14 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   releases (versions, commit SHA, SHA-256 of the archive, targets, permissions, badges, revoked
   versions), served by GitHub Pages. Actions cost nothing on a public repository.
 - "Verified" is given by hand, for a range of versions. Import by URL stays, marked "not listed".
+- The API reads `index.json` (`MARKETPLACE_URL`) at most every quarter of an hour and keeps the
+  last good one while the registry is down (`GET /marketplace`, marked `stale`). Each extension
+  says the version this tool should install: the newest not revoked whose `engines.nocode` it
+  accepts. The console installs it as an import would, from the tag of that release. The README
+  and changelog of a version are read through the API (`GET /marketplace/{key}/docs`), only from
+  the files of its release on raw.githubusercontent.com. An installed extension the registry does
+  not list is marked "not listed"; one whose version it revoked is flagged on its card and panel.
+  `installs` stays empty: the tool counts nothing.
 - `nocode extension check`, for every kind: level 1 static (schemas, paths, prefixes, permissions
   against the code), level 2 a build in a witness project, level 3 the extension's own tests.
 - `nocode extension init | build | check` is in the CLI. `build` runs `extension.ts` in a sandbox
