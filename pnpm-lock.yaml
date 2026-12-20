@@ -958,6 +958,12 @@ importers:
       '@repo/environment-reader':
         specifier: workspace:*
         version: link:../environment-reader
+      '@repo/extension-sdk':
+        specifier: workspace:*
+        version: link:../extension-sdk
+      '@repo/extensions':
+        specifier: workspace:*
+        version: link:../extensions
       '@repo/schemas':
         specifier: workspace:*
         version: link:../schemas

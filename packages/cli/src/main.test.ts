@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -370,5 +370,103 @@ describe("nocode check", () => {
     );
     expect(code).toBe(2);
     expect(err).toContain("Cannot read the folder");
+  });
+});
+
+describe("nocode extension", () => {
+  const output = () => {
+    const io = {
+      text: "",
+      errors: "",
+      out: (t: string) => (io.text += t),
+      err: (t: string) => (io.errors += t),
+    };
+    return io;
+  };
+  const icon = () => {
+    const png = new Uint8Array(24);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    new DataView(png.buffer).setUint32(16, 256);
+    new DataView(png.buffer).setUint32(20, 256);
+    return png;
+  };
+
+  it("starts a module that builds and passes the check once it has its icon", async () => {
+    const folder = join(root, "hello");
+    const io = output();
+    expect(await run(["extension", "init", folder, "--id", "alice/hello"], {}, io)).toBe(0);
+    expect(io.text).toBe("Wrote plans/default.json\n");
+
+    const checked = output();
+    expect(await run(["extension", "check", folder], {}, checked)).toBe(1);
+    expect(checked.text).toBe("✗ assets/icon.png: the icon is not a PNG of the extension\n");
+
+    await mkdir(join(folder, "assets"));
+    await writeFile(join(folder, "assets", "icon.png"), icon());
+    const passed = output();
+    expect(await run(["extension", "check", folder], {}, passed)).toBe(0);
+    expect(passed.text).toBe("The extension passes the first level of the check.\n");
+  });
+
+  it("builds the plans from extension.ts, its conditions run, and the check sees them out of date", async () => {
+    const folder = join(root, "greet");
+    await run(["extension", "init", folder, "--id", "alice/greet"], {}, output());
+    await writeFile(
+      join(folder, "extension.ts"),
+      `import { defineExtension, setting } from "@repo/extension-sdk";
+
+type Settings = { loud: boolean };
+
+export default defineExtension({
+  id: "alice/greet",
+  name: "Greet",
+  version: "0.1.0",
+  targets: ["nestjs"],
+  settings: { loud: setting.boolean({ default: false }) },
+  include: { "src/shout.route.ts": ({ settings }: { settings: Settings }) => settings.loud },
+});
+`,
+    );
+    await writeFile(
+      join(folder, "src", "shout.route.ts"),
+      `export default defineRoute({ method: "POST", path: "/greet/shout" });\n`,
+    );
+    const stale = output();
+    expect(await run(["extension", "check", folder], {}, stale)).toBe(1);
+    expect(stale.text).toContain(
+      "✗ plans/loud=false.json is missing: run nocode extension build\n",
+    );
+
+    const io = output();
+    expect(await run(["extension", "build", folder], {}, io)).toBe(0);
+    expect(io.text).toBe("Wrote plans/loud=false.json\nWrote plans/loud=true.json\n");
+    const plan = (key: string) =>
+      readFile(join(folder, "plans", `${key}.json`), "utf8").then((text) => JSON.parse(text));
+    expect((await plan("loud=false")).operations[0].paths).toEqual(["src/hello.route.ts"]);
+    expect((await plan("loud=true")).operations[0].paths).toEqual([
+      "src/hello.route.ts",
+      "src/shout.route.ts",
+    ]);
+  });
+
+  it("refuses an extension.ts that imports anything but the SDK, and a folder taken or an id wrong", async () => {
+    const folder = join(root, "odd");
+    await run(["extension", "init", folder, "--id", "alice/odd"], {}, output());
+    await writeFile(
+      join(folder, "extension.ts"),
+      `import { z } from "zod";\nexport default defineExtension({ id: "alice/odd" });\n`,
+    );
+    const io = output();
+    expect(await run(["extension", "build", folder], {}, io)).toBe(2);
+    expect(io.errors).toBe("extension.ts imports only from @repo/extension-sdk\n");
+
+    const taken = output();
+    expect(await run(["extension", "init", folder, "--id", "alice/odd"], {}, taken)).toBe(2);
+    expect(taken.errors).toBe(`${folder} is not empty\n`);
+    const wrong = output();
+    expect(await run(["extension", "init", join(root, "x"), "--id", "Odd"], {}, wrong)).toBe(2);
+    expect(wrong.errors).toMatch(/^Odd is not owner\/name/);
+    const misused = output();
+    expect(await run(["extension", "publish"], {}, misused)).toBe(2);
   });
 });
