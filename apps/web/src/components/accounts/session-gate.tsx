@@ -10,6 +10,12 @@ import {
   signIn,
   useReadSession,
 } from "#src/api/generated/api";
+import {
+  GithubButton,
+  GithubNotice,
+  useGithubEnabled,
+  useGithubResult,
+} from "#src/components/accounts/github";
 import { useAppForm } from "#src/components/app-form";
 import { errorMessage } from "#src/components/form";
 import { PageLoadError } from "#src/components/load-state";
@@ -147,6 +153,8 @@ function FirstAccount() {
 function SignIn() {
   const { t } = useTranslation("shell");
   const signedIn = useSignedIn();
+  const github = useGithubEnabled();
+  const githubResult = useGithubResult();
   const form = useAppForm({
     defaultValues: { email: "", password: "" },
     validators: { onSubmit: signInSchema },
@@ -182,6 +190,8 @@ function SignIn() {
           <form.SubmitButton>{t("account.signIn.submit")}</form.SubmitButton>
         </form.Form>
       </form.AppForm>
+      {github && <GithubButton intent="signin">{t("account.signIn.github")}</GithubButton>}
+      <GithubNotice result={githubResult} keys="shell:account.githubResults" />
     </Screen>
   );
 }

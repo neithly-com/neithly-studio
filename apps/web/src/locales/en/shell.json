@@ -184,10 +184,15 @@
       "hint": "Sign in to the tool with your account.",
       "submit": "Sign in",
       "wrong": "Wrong email address or password.",
-      "tooMany": "Too many failed attempts for this address: try again in 15 minutes."
+      "tooMany": "Too many failed attempts for this address: try again in 15 minutes.",
+      "github": "Sign in with GitHub"
     },
     "signOut": "Sign out of {{name}}'s account",
     "signOutShort": "Sign out",
-    "signOutFailed": "Signing out failed: try again."
+    "signOutFailed": "Signing out failed: try again.",
+    "githubResults": {
+      "unknown": "No account is linked to this GitHub account. Sign in with your password, then link GitHub in the preferences.",
+      "refused": "GitHub sign-in did not complete. Try again, or sign in with your password."
+    }
   }
 }

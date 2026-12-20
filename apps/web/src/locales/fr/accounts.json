@@ -47,7 +47,16 @@
     "gone": "Ce lien n'est plus valable.",
     "goneHint": "Il a servi, il a été révoqué ou il est arrivé à sa fin. Demandez-en un autre à un admin.",
     "taken": "Un compte a déjà cette adresse e-mail.",
-    "unreadable": "L'invitation n'a pas pu être lue."
+    "unreadable": "L'invitation n'a pas pu être lue.",
+    "github": "Rejoindre avec GitHub",
+    "githubHint": "ou",
+    "githubResults": {
+      "no-email": "Ce compte GitHub n'a pas d'adresse e-mail vérifiée : vérifiez-en une sur GitHub, ou rejoignez avec un mot de passe.",
+      "email-taken": "Un compte a déjà l'adresse e-mail de ce compte GitHub : connectez-vous, puis reliez GitHub dans les préférences.",
+      "gone": "Ce lien n'est plus valable.",
+      "taken": "Ce compte GitHub est relié à un autre compte.",
+      "refused": "GitHub n'a pas abouti. Réessayez."
+    }
   },
   "onlyAdmins": "Seul un admin peut voir les personnes."
 }
