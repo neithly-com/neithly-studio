@@ -11,7 +11,8 @@
 
 Tant que Local n'est pas relié, son tableau de bord ne montre que **Relier votre projet local**,
 centré, et ses trois étapes numérotées : lancer le projet sur votre machine, autoriser ce site à le
-lire, coller la clé. Récupérez le code (clonez le remote, ou téléchargez-le), puis suivez
+lire, coller la clé. Ses autres pages disent qu'il n'est pas encore relié, avec le chemin vers son
+tableau de bord. Récupérez le code (clonez le remote, ou téléchargez-le), puis suivez
 [votre code](your-code.md#run-it). Sur la page de Local, collez l'`ADMIN_API_KEY` de
 `apps/api/.env`. Votre navigateur lit directement votre machine : ni la clé ni les données ne
 passent par le serveur de l'outil. Le navigateur demande une fois l'accès au réseau local.
@@ -57,6 +58,19 @@ ses runs vous demande de taper son nom.
 
 Une clé ne part que vers l'adresse pour laquelle elle a été donnée : changez l'adresse, et l'outil
 redemande la clé.
+
+### Une application que l'outil n'atteint pas
+
+Une application peut tourner là où l'outil ne l'atteint pas : une API interne, comme les
+notifications de l'équipe, sur un autre serveur, sans adresse publique. Dans les réglages de
+l'environnement, désactivez **Connectée à l'outil** pour elle, et donnez son adresse.
+
+L'outil ne lui envoie alors rien : ni test de connexion, ni clé, ni erreur. Elle n'a pas de console.
+Elle n'apparaît que dans la barre de navigation, et un clic donne son type, son adresse, la branche
+et l'environnement. Réactivez l'interrupteur pour lui rendre sa console : son adresse demande alors
+la clé de l'environnement.
+
+Dev est déployé par l'outil, sur son propre serveur : ses applications sont toujours connectées.
 
 ## Quand un environnement ne répond pas
 
