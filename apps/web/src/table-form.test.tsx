@@ -512,6 +512,18 @@ describe("the form of a table", () => {
       .toEqual(["montant", "décimal", false, ""]);
   });
 
+  it("(#532) adds a uniqueness over two columns, in the third argument of the table", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Ajouter une unicité ou un index" }).click(SOON);
+    await screen.getByRole("checkbox", { name: "nom" }).click();
+    await screen.getByRole("checkbox", { name: "adresse" }).click();
+    await screen.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("(table) => [\n  unique().on(table.nom, table.adresse),\n]");
+    expect(formats.at(-1)).toMatch(/import \{[^}]*\bunique\b[^}]*\} from "drizzle-orm\/pg-core";/);
+  });
+
   it("renames a column and the code that reads it through TypeScript, at its name", async () => {
     // TypeScript says it is ready in the Code view: the form asks it once it is.
     setPreferences({ tableView: "code" });

@@ -28,6 +28,7 @@ import {
   columnOfRow,
   emptyColumnRow,
 } from "#src/components/table-columns";
+import { TableIndexes } from "#src/components/table-indexes";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { RemoveButton } from "#src/components/ui/icon-button";
@@ -326,6 +327,15 @@ export function TableForm({
           <p className="text-xs text-muted-foreground">{t("table.rulesHint")}</p>
         </div>
       )}
+      <TableIndexes
+        indexes={table.indexes ?? []}
+        columns={table.columns}
+        disabled={disabled}
+        onAdd={(index) => write(() => edits!.edit({ kind: "index-add", table: place, index }))}
+        onRemove={(index) =>
+          write(() => edits!.edit({ kind: "index-remove", table: place, at: index.at.from }))
+        }
+      />
       {adding ? (
         <form
           ref={added}

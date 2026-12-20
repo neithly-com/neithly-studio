@@ -91,6 +91,8 @@ Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous
 demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
 Code : l'outil garde ses valeurs.
 
+**Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un en cochant ses colonnes ; retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
+
 Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le code qui le lit, dans
 chaque application : chaque fichier changé devient un brouillon. Quand quelque chose doit s'écrire à
 la main, l'outil donne le fichier et la ligne. TypeScript doit être prêt, comme le dit la barre

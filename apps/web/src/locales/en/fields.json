@@ -107,6 +107,15 @@
     "usedByVersions_one": "The column {{column}} is used by {{versions}}: its unfinished runs would fail. First remove this version, once no run uses it any more.",
     "usedByVersions_other": "The column {{column}} is used by {{versions}}: their unfinished runs would fail. First remove these versions, once no run uses them any more."
   },
+  "indexes": {
+    "title": "Uniqueness and indexes",
+    "unique": "Unique over",
+    "index": "Index on",
+    "kind": "Kind",
+    "add": "Add a uniqueness or an index",
+    "addThis": "Add",
+    "remove": "Remove the one over {{columns}}"
+  },
   "column": {
     "newOne": "New column",
     "addThis": "Add",

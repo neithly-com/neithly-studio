@@ -7,7 +7,7 @@ import { CONTROLLER_FILE, readRoutes } from "./routes";
 import { said } from "./say";
 import { shapeOf } from "./schema-fields";
 import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf } from "./syntax";
-import { constraintsOfColumn, readChecks } from "./table-checks";
+import { constraintsOfColumn, readChecks, readIndexes } from "./table-checks";
 import type {
   ElementKind,
   FunctionStep,
@@ -696,6 +696,9 @@ function readTables(path: string, source: Source, problems: Problem[]) {
       at: source.at(definition),
     }));
     const checks = readChecks(extras, source, columns);
+    const indexes = readIndexes(extras, source).filter((index) =>
+      index.columns.every((column) => columns.some((each) => each.name === column)),
+    );
     for (const column of columns) {
       const constraints = constraintsOfColumn(checks.read, column.name);
       if (Object.keys(constraints).length > 0) column.constraints = constraints;
@@ -708,6 +711,7 @@ function readTables(path: string, source: Source, problems: Problem[]) {
       ...(tableName === undefined ? {} : { name: tableName }),
       columns,
       ...(checks.others.length > 0 ? { checks: checks.others } : {}),
+      ...(indexes.length > 0 ? { indexes } : {}),
     });
   }
   if (tables.length === 0) {
