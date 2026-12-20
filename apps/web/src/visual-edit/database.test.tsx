@@ -93,6 +93,13 @@ export class ChargeOrderWorkflow {
     const where = drawer.getByRole("region", { name: "Où" });
     const id = where.getByRole("group", { name: "id =", exact: true });
     await expect.element(id.getByRole("combobox")).toHaveValue("orderId");
+    // (#517) The column and the comparison of a condition are named for a screen reader, with no
+    // label drawn above them.
+    const labels = [...document.querySelectorAll("[data-condition='0'] label")].filter((label) =>
+      ["Colonne", "Comparaison"].includes(label.textContent ?? ""),
+    );
+    expect(labels.length).toBeGreaterThanOrEqual(2);
+    expect(labels.every((label) => label.classList.contains("sr-only"))).toBe(true);
 
     // Given its column and its comparison first, among those of its table, then its value.
     await where.getByRole("button", { name: "Ajouter une condition" }).click();

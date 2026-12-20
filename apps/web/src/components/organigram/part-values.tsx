@@ -2240,6 +2240,7 @@ function WhereEditor({
         <div className="flex items-start gap-2">
           <ChoiceSelect
             label={t("column")}
+            hideLabel
             value={column}
             options={columns}
             disabled={disabled || busy}
@@ -2250,6 +2251,7 @@ function WhereEditor({
           />
           <ChoiceSelect
             label={t("comparison")}
+            hideLabel
             value={symbol}
             options={symbols()}
             disabled={disabled || busy}
@@ -2259,7 +2261,6 @@ function WhereEditor({
           {!readOnly && removable && (
             <RemoveButton
               label={t("filter.remove", { column })}
-              className="mt-5"
               disabled={disabled || busy}
               onClick={() => void takeOff(index, group)}
             />
