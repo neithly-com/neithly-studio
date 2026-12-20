@@ -46,6 +46,9 @@ describe("a field drawn inline", () => {
     it(`is underlined at rest, and has its border under the mouse, with the focus, or while it is wrong (${theme})`, async () => {
       applyPreferences({ ...DEFAULT_PREFERENCES, theme });
       const screen = await render(<Fields />);
+      // The mouse stays where the last test left it, which can be over the first field: drawn
+      // under the mouse, it would no longer have the border of a field at rest.
+      await userEvent.hover(screen.getByText("away"));
       // The colours of the theme just chosen are on their way until then.
       await settled();
       const field = (name: string) => screen.getByRole("textbox", { name, exact: true });
