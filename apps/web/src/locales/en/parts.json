@@ -704,7 +704,8 @@
     "kinds": {
       "concat": "Join text",
       "calc": "Calculate",
-      "advanced": "Advanced (an expression)"
+      "advanced": "Advanced (an expression)",
+      "date": "Date"
     },
     "column": "A column",
     "text": "A text",
@@ -713,6 +714,17 @@
     "pieceKind": "Piece {{place}}",
     "pieceValue": "Value of piece {{place}}",
     "addPiece": "Add a piece",
-    "removePiece": "Remove piece {{place}}"
+    "removePiece": "Remove piece {{place}}",
+    "dateKind": "What to compute",
+    "dateOf": "Date",
+    "dateTo": "Other date",
+    "days": "Number of days",
+    "dates": {
+      "year": "Year of a date",
+      "month": "Month of a date",
+      "day": "Day of a date",
+      "days_between": "Days between two dates",
+      "add_days": "A date some days later"
+    }
   }
 }

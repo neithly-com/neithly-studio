@@ -1079,6 +1079,36 @@ return orderRow;`);
       .toContain("label: sql<string>`${ordersTable.status} || '!'`");
   });
 
+  it("builds a date computed column from lists (#519)", async () => {
+    const types = { id: "uuid", created_at: "timestamp", total_cents: "integer" };
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: Object.entries(types).map(([name, type]) => ({ name, type, at: AT })),
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    await drawer.getByRole("button", { name: "Ajouter une colonne calculée" }).click();
+    await drawer.getByRole("textbox", { name: "Nom de la colonne" }).fill("label");
+    await drawer.getByRole("combobox", { name: "Type" }).selectOptions("Date");
+    await drawer
+      .getByRole("combobox", { name: "Quoi calculer" })
+      .selectOptions("Une date quelques jours plus tard");
+    await drawer.getByRole("combobox", { name: "Date", exact: true }).selectOptions("created_at");
+    await drawer.getByRole("textbox", { name: "Nombre de jours" }).fill("7");
+    await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("label: sql<string>`(${ordersTable.created_at} + 7 * interval '1 day')`");
+  });
+
   it("gives back the fields of a write checked in its drawer, in its returning (« Champs rendus »)", async () => {
     served.chargeOrder = STOCK.replace(
       'await this.db.update(ordersTable).set({ status: "paid" }).where(eq(ordersTable.id, orderId));',

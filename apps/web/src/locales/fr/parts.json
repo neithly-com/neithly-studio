@@ -711,7 +711,8 @@
     "kinds": {
       "concat": "Concaténer",
       "calc": "Calcul",
-      "advanced": "Avancé (une expression)"
+      "advanced": "Avancé (une expression)",
+      "date": "Date"
     },
     "column": "Une colonne",
     "text": "Un texte",
@@ -720,6 +721,17 @@
     "pieceKind": "Élément {{place}}",
     "pieceValue": "Valeur de l'élément {{place}}",
     "addPiece": "Ajouter un élément",
-    "removePiece": "Retirer l'élément {{place}}"
+    "removePiece": "Retirer l'élément {{place}}",
+    "dateKind": "Quoi calculer",
+    "dateOf": "Date",
+    "dateTo": "Autre date",
+    "days": "Nombre de jours",
+    "dates": {
+      "year": "Année d'une date",
+      "month": "Mois d'une date",
+      "day": "Jour d'une date",
+      "days_between": "Jours entre deux dates",
+      "add_days": "Une date quelques jours plus tard"
+    }
   }
 }

@@ -59,7 +59,10 @@ import {
 } from "#src/components/organigram/value-types";
 import {
   type BuilderMode,
+  builtDate,
   builtExpression,
+  DATE_KINDS,
+  type DateKind,
   ARITHMETIC,
   type Piece,
 } from "#src/components/organigram/virtual-builder";
@@ -2686,8 +2689,13 @@ function VirtualColumns({
   const [pieces, setPieces] = useState<Piece[]>(() => starting(columns));
   const [operators, setOperators] = useState<string[]>(["+"]);
   const [error, setError] = useState<string>();
+  const [dateKind, setDateKind] = useState<DateKind>("year");
   const built =
-    builder === "advanced" ? expression.trim() : builtExpression(builder, pieces, operators);
+    builder === "advanced"
+      ? expression.trim()
+      : builder === "date"
+        ? builtDate(dateKind, pieces)
+        : builtExpression(builder, pieces, operators);
   const add = async () => {
     if (built === undefined) return;
     const why = await onEdit({
@@ -2761,6 +2769,7 @@ function VirtualColumns({
           >
             <option value="concat">{t("virtual.kinds.concat")}</option>
             <option value="calc">{t("virtual.kinds.calc")}</option>
+            <option value="date">{t("virtual.kinds.date")}</option>
             <option value="advanced">{t("virtual.kinds.advanced")}</option>
           </Select>
           {builder === "advanced" ? (
@@ -2777,6 +2786,63 @@ function VirtualColumns({
               />
               <p className="text-xs text-muted-foreground">{t("virtual.hint")}</p>
             </>
+          ) : builder === "date" ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Select
+                aria-label={t("virtual.dateKind")}
+                value={dateKind}
+                onChange={(event) => {
+                  const next = event.target.value as DateKind;
+                  setDateKind(next);
+                  // What the second piece is depends on the kind: a date, or a number of days.
+                  setPieces((now) => [
+                    now[0] ?? { kind: "column", value: columns[0] ?? "" },
+                    DATE_KINDS[next] === "number"
+                      ? { kind: "fixed", value: "" }
+                      : { kind: "column", value: columns[1] ?? columns[0] ?? "" },
+                  ]);
+                }}
+              >
+                {(Object.keys(DATE_KINDS) as DateKind[]).map((each) => (
+                  <option key={each} value={each}>
+                    {t(`virtual.dates.${each}`)}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label={t("virtual.dateOf")}
+                value={pieces[0]?.value ?? ""}
+                onChange={(event) => setPiece(0, { kind: "column", value: event.target.value })}
+              >
+                {columns.map((column) => (
+                  <option key={column} value={column}>
+                    {column}
+                  </option>
+                ))}
+              </Select>
+              {DATE_KINDS[dateKind] === "column" && (
+                <Select
+                  aria-label={t("virtual.dateTo")}
+                  value={pieces[1]?.value ?? ""}
+                  onChange={(event) => setPiece(1, { kind: "column", value: event.target.value })}
+                >
+                  {columns.map((column) => (
+                    <option key={column} value={column}>
+                      {column}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              {DATE_KINDS[dateKind] === "number" && (
+                <Input
+                  aria-label={t("virtual.days")}
+                  value={pieces[1]?.value ?? ""}
+                  inputMode="numeric"
+                  className="w-24 font-mono"
+                  onChange={(event) => setPiece(1, { kind: "fixed", value: event.target.value })}
+                />
+              )}
+            </div>
           ) : (
             <div className="flex flex-col gap-1.5">
               {pieces.map((piece, place) => (
