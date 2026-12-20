@@ -53,6 +53,10 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   branch, `ext/<name>-removal`: its package and what links the project to it. Its tables stay,
   with their rows, so that adding it again finds them. To delete them too, tick the box and type
   its name: the next migration drops them.
+- **Routes**, beside it, changes the path, who may call (anyone, the key of the API, a user signed
+  in) and the rate limit of each route of the module, on a new branch `ext/<name>-routes`. A field
+  left blank keeps what the module says. These changes live in `nocode.extensions.json`, not in the
+  files of the module: an update keeps them, but for a route the new version no longer has.
 - **Import an extension** reads a public GitHub repository, such as
   `neithly-com/nocode-platform-extensions`, at its latest version or the one you choose, and lists
   the extensions it holds, each by its folder (FastAPI is `app-kinds/fastapi`). Pick one and
