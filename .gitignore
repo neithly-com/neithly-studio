@@ -13,3 +13,5 @@ apps/web/src/api/generated/
 apps/*/src/routeTree.gen.ts
 apps/e2e/test-results/
 apps/e2e/playwright-report/
+# The Postgres and Valkey of pnpm infra:local, with their data.
+.infra/

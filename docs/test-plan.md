@@ -1266,12 +1266,13 @@ The single image (ADR 0021).
 
 ## The guards of the repository
 
-| Cond. | Expected                                                                                                                | Status and test                                                               |
-| ----- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| N     | Each row of this plan says how it is checked, each test it cites exists, and each test is cited.                        | covered: `scripts/test-plan.test.ts`                                          |
-| I     | A commit message outside the rules is refused. A migration that can lose data fails until it is listed with its reason. | covered: `scripts/hooks.test.ts`, `db/migrations.test.ts`, `db/roles.test.ts` |
-| I     | A focused, disabled or empty test fails the lint.                                                                       | manual                                                                        |
-| P     | Without the Postgres and the Valkey of Dev, the tests fail and say what to do.                                          | manual                                                                        |
-| E     | The tests Windows skips run in a Linux container.                                                                       | manual: `pnpm test:linux`                                                     |
-| E     | An end-to-end run skips nothing: a test is planned only where it applies.                                               | manual                                                                        |
-| S     | A `.env` file in the index stops the commit; `.env.example` passes.                                                     | covered: `scripts/hooks.test.ts`                                              |
+| Cond. | Expected                                                                                                                              | Status and test                                                               |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| N     | Each row of this plan says how it is checked, each test it cites exists, and each test is cited.                                      | covered: `scripts/test-plan.test.ts`                                          |
+| I     | A commit message outside the rules is refused. A migration that can lose data fails until it is listed with its reason.               | covered: `scripts/hooks.test.ts`, `db/migrations.test.ts`, `db/roles.test.ts` |
+| I     | A focused, disabled or empty test fails the lint.                                                                                     | manual                                                                        |
+| P     | Without the Postgres and the Valkey of Dev, the tests fail and say what to do.                                                        | manual                                                                        |
+| E     | The tests Windows skips run in a Linux container.                                                                                     | manual: `pnpm test:linux`                                                     |
+| E     | Without Docker, `pnpm infra:local` starts the Postgres of the image's version and a Valkey, with the roles of `docker/postgres/init`. | covered: `scripts/infra-local.test.ts`; the servers themselves by hand        |
+| E     | An end-to-end run skips nothing: a test is planned only where it applies.                                                             | manual                                                                        |
+| S     | A `.env` file in the index stops the commit; `.env.example` passes.                                                                   | covered: `scripts/hooks.test.ts`                                              |

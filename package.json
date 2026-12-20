@@ -12,6 +12,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "infra:down": "docker compose -f docker/compose.yaml down --remove-orphans",
+    "infra:local": "node scripts/infra-local.ts",
     "infra:up": "docker compose -f docker/compose.yaml up -d --wait --build --remove-orphans",
     "lint": "oxlint oxlint.config.ts scripts",
     "prepare": "lefthook install",

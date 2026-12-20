@@ -71,8 +71,9 @@ declared in `definitions.ts`, `engine.runSync` runs one in a request.
 - `pnpm format` fixes what `pnpm format:check` reports.
 - Tests that use the database or another service need `pnpm infra:up` (`docker/compose.yaml`).
   They write in a database of their own, that of dev with `_test` (`@repo/vitest-config`
-  points the `DATABASE_URL*` at it), migrated by `@repo/db#db:migrate:test`. If a service
-  cannot start (no Docker, a port taken), say which tests did not run; a check with skipped
+  points the `DATABASE_URL*` at it), migrated by `@repo/db#db:migrate:test`. Without Docker,
+  `pnpm infra:local` starts the same services from binaries (`docs/dev/tests.md`). If a service
+  cannot start (a port taken, no binary), say which tests did not run; a check with skipped
   tests is not green.
 - Some tests of the executor and the supervisor run only on Linux (file modes, process groups,
   links). On Windows or macOS, `pnpm test:linux` runs both apps' tests in a container, against
