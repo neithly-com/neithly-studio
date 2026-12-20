@@ -1,0 +1,70 @@
+# Environnements
+
+| Environnement  | Où il tourne               | Branche   | Qui le déploie           |
+| -------------- | -------------------------- | --------- | ------------------------ |
+| **Local**      | Votre machine              | `dev`     | Vous, avec `pnpm dev`    |
+| **Dev**        | Le serveur de l'outil      | `dev`     | L'outil, à chaque commit |
+| **Staging**    | L'hébergeur de votre choix | `staging` | Vous                     |
+| **Production** | L'hébergeur de votre choix | `main`    | Vous                     |
+
+## Local
+
+Tant que Local n'est pas relié, son tableau de bord ne montre que **Relier votre projet local**,
+centré, et ses trois étapes numérotées : lancer le projet sur votre machine, autoriser ce site à le
+lire, coller la clé. Récupérez le code (clonez le remote, ou téléchargez-le), puis suivez
+[votre code](your-code.md#run-it). Sur la page de Local, collez l'`ADMIN_API_KEY` de
+`apps/api/.env`. Votre navigateur lit directement votre machine : ni la clé ni les données ne
+passent par le serveur de l'outil. Le navigateur demande une fois l'accès au réseau local.
+
+## Dev
+
+L'outil construit la branche `dev` et fait tourner chaque API avec une base de données à elle. Sa
+page donne le commit déployé, l'état de chaque application et ses journaux. Quand un build échoue, le
+code précédent continue de tourner.
+
+Une API de Dev peut prendre 1 Go de mémoire au plus. Au-delà, l'outil arrête l'API et la relance, et
+la page le dit. Une étape qui remplit la mémoire trois fois de suite échoue.
+
+Dev contient des données de test : le mode test peut les remettre à zéro.
+
+### Quand une migration bloque Dev
+
+| L'outil dit                                         | Que faire                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Migration refusée**                               | L'outil ne sait pas si une colonne a été renommée, ou supprimée puis créée. Répondez, puis **Écrire la migration**                                                                                                                                                                                                           |
+| **Migrations en conflit**                           | Deux branches fusionnées ont changé la même chose dans les tables. **Réparer les migrations** les met l'une après l'autre, dans un commit : leur SQL ne change pas                                                                                                                                                           |
+| Le déploiement a échoué à **Migrations de la base** | Les lignes de Dev refusent une migration. Réparez-les et redéployez, ou choisissez **Retirer cette migration…** : l'outil la supprime de la branche, avec celles d'après. Dev n'en a appliqué aucune, donc ses données ne changent pas. Remettez d'abord la table comme elle était, sinon la migration suivante échoue aussi |
+
+Une migration qu'un autre environnement a pu appliquer n'est jamais retirée.
+
+Tant qu'une migration manque, Dev garde le code précédent : le nouveau code chercherait des tables ou
+des colonnes que sa base n'a pas. Le tableau de bord de Dev le dit, et **Déployer quand même** fait
+tourner le nouveau code malgré tout.
+
+## Staging et Production
+
+L'outil ne les héberge pas : il les lit. Pour en ajouter un :
+
+1. Déployez la branche chez l'hébergeur de votre choix. Chaque API a besoin de son propre PostgreSQL
+   et de son Valkey, ou partage ceux du projet, et des variables de son `.env.example`.
+2. Donnez à toutes les API de l'environnement la même `ADMIN_API_KEY` : une valeur aléatoire de 32
+   caractères ou plus. `openssl rand -hex 32` en crée une.
+3. Dans l'outil, créez l'environnement, avec l'adresse de chaque application et cette clé. Les
+   connexions sont testées avant l'enregistrement.
+
+Marquez-le comme **protégé**. Sa branche passe en lecture seule dans l'éditeur, et chaque action sur
+ses runs vous demande de taper son nom.
+
+Une clé ne part que vers l'adresse pour laquelle elle a été donnée : changez l'adresse, et l'outil
+redemande la clé.
+
+## Quand un environnement ne répond pas
+
+| L'outil dit       | Regardez                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| Injoignable       | L'adresse, le pare-feu, si l'application tourne                                              |
+| Clé refusée       | `ADMIN_API_KEY` diffère entre l'application et l'outil                                       |
+| Admin fermée      | L'application n'a pas d'`ADMIN_API_KEY`                                                      |
+| Adresse bloquée   | `ENVIRONMENT_ADDRESSES` de l'outil l'interdit                                                |
+| Autre application | Deux adresses sont inversées                                                                 |
+| Version ancienne  | [Mettez à jour le code de l'outil](projects.md#updating-the-code-of-the-tool) dans le projet |

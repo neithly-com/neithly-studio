@@ -1,9 +1,19 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Keyboard, PanelLeftClose, PanelLeftOpen, Puzzle, Search, Settings, X } from "lucide-react";
+import {
+  BookOpen,
+  Keyboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Puzzle,
+  Search,
+  Settings,
+  X,
+} from "lucide-react";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { guideLink } from "#src/components/guide/guide";
 import {
   PlaceLink,
   RAIL_ITEM,
@@ -242,6 +252,12 @@ function SidebarContent({
           link={extensionsLink({ project: project?.slug })}
           icon={<Puzzle aria-hidden />}
           label={t("common:nav.extensions")}
+          rail={rail}
+        />
+        <PlaceLink
+          link={guideLink()}
+          icon={<BookOpen aria-hidden />}
+          label={t("common:nav.guide")}
           rail={rail}
         />
         <PlaceLink

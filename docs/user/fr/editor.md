@@ -1,0 +1,93 @@
+# L'éditeur
+
+L'éditeur travaille sur une branche du projet. Ce que vous changez est gardé en brouillons, sur le
+serveur, et entre dans le dépôt quand vous commitez.
+
+## S'y retrouver
+
+L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
+fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
+fichier de le renommer, de le déplacer ou de le supprimer. La recherche parcourt toute la branche.
+Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
+grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres.
+
+Un dossier se supprime avec tous ses fichiers, 200 au plus, dans vos changements : rien ne quitte la
+branche avant le commit. La fenêtre dit ce qu'il retire d'autres fichiers, ce qui se sert encore du
+dossier, et quelle application part avec lui. Un dossier qui contient des migrations ne peut pas être
+supprimé.
+
+L'outil reconnaît une application au `package.json` de son dossier. Supprimez ce fichier, et l'outil
+ne construit ni ne déploie plus l'application depuis cette branche ; le reste du dossier reste.
+
+Ce qui fait d'un fichier un élément, c'est la fin de son nom :
+
+| Fichier        | Élément                                   | Vues                     |
+| -------------- | ----------------------------------------- | ------------------------ |
+| `.workflow.ts` | Workflow                                  | Organigramme, Pile, Code |
+| `.function.ts` | Fonction partagée par plusieurs workflows | Code                     |
+| `.event.ts`    | Événement                                 | Formulaire, Code         |
+| `.table.ts`    | Table de la base de données               | Formulaire, Code         |
+
+## Vues visuelles
+
+Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une autre vue : la
+dernière choisie est gardée, dans ce navigateur.
+
+L'organigramme et la pile se lisent dans le code, et s'y écrivent. L'outil ne change que les lignes
+concernées, et garde vos commentaires et votre mise en forme.
+
+Certains codes n'ont pas de forme visuelle. Ils s'affichent comme un nœud **Code**, gardé tel quel,
+que vous changez dans la vue Code. Rien n'est perdu en changeant de vue.
+
+Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Faites un clic droit sur un
+nœud, ou appuyez sur la touche menu dessus, pour l'**Ouvrir**, le **Renommer**, le **Voir dans le
+code** là où il est écrit, ou le **Supprimer**. Renommer et supprimer ouvrent son tiroir sur son nom
+ou sur la question qui vous demande de confirmer la suppression.
+
+Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus courantes sont un nom
+déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
+
+## Vue Code
+
+La vue Code a la complétion, les erreurs, **Aller à la définition**, **Trouver les références**,
+**Renommer le symbole** et **Formater le fichier**. Il faut que les paquets de la branche soient
+installés, ce que l'outil fait de lui-même. Le panneau Problèmes rassemble ce qui ne va pas dans le
+projet.
+
+## Tables
+
+Ajoutez une colonne, choisissez son type, sa valeur par défaut et ses contraintes. Vous n'écrivez
+jamais la migration : après le commit, l'outil la génère avec drizzle-kit et la commite à son tour.
+Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous le demande. Il ne le
+demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
+Code : l'outil garde ses valeurs.
+
+Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le code qui le lit, dans
+chaque application : chaque fichier changé devient un brouillon. Quand quelque chose doit s'écrire à
+la main, l'outil donne le fichier et la ligne. TypeScript doit être prêt, comme le dit la barre
+d'état.
+
+Le crayon à côté du type d'une colonne le change : choisissez le nouveau type, avec les valeurs d'une
+liste ou la table vers laquelle pointe une relation. Le reste de la colonne reste tel quel ; sa
+valeur par défaut reste quand le nouveau type la comprend de la même façon (un nombre, l'heure de
+l'écriture), et part sinon. La clé d'une table se change dans la vue Code.
+
+Supprimer une table ou une colonne supprime ses données dès que la migration est appliquée. Changer
+le type d'une colonne peut changer ses valeurs pour de bon : un décimal devenu entier est arrondi, et
+un texte plus long que la nouvelle longueur est coupé. La fenêtre du commit le dit avant que vous
+commitiez.
+
+## Commiter
+
+**Changements** liste vos brouillons avec leurs différences. Cochez ce qui entre dans le commit. La
+fenêtre vous prévient :
+
+- d'un fichier dont d'autres ont besoin et que vous n'avez pas coché ;
+- des erreurs TypeScript dans les fichiers ouverts ;
+- d'une [nouvelle version d'un workflow](workflows.md#versions), et de pourquoi elle est nécessaire ;
+- de ce que le commit fait aux données de Dev : les lignes ou les valeurs qu'il efface, arrondit ou
+  coupe, et les changements d'une table que ses lignes peuvent refuser. Cochez la case pour confirmer
+  ce qui est perdu.
+
+Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur. Après le commit, les
+vérifications tournent en arrière-plan, et Dev est redéployé.

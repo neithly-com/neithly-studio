@@ -1,0 +1,109 @@
+# Projets et dépôts
+
+Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans remote.
+
+## Applications
+
+Chaque dossier de `apps/` est une application. Une **API** fait tourner NestJS et le moteur de
+workflows, ou FastAPI ; un **site web** est construit avec Vite. Un projet en contient 12 au plus.
+
+Ajoutez une API depuis la page du projet : elle va dans vos changements, en brouillons, et existe
+une fois commitée. Choisissez son modèle : **NestJS**, avec workflows, événements et tables, ou un
+modèle qu'apporte une extension, comme **FastAPI**, en Python, avec sa santé, son API
+d'administration et ses journaux, qui lit les tables du projet avec SQLAlchemy. Les workflows et les
+événements restent dans les API NestJS.
+La page de chaque application nomme son framework, tel que son code le dit ; une application FastAPI
+n'a pas d'onglet Workflows.
+Commitée sur la branche de Dev, elle y tourne aussitôt, avant toute fusion. Supprimée sur cette
+branche, elle s'y arrête, et reste dans le projet tant que la branche par défaut l'a.
+
+Pour retirer une application :
+
+1. Dans **Réglages du projet › Général**, choisissez **Retirer…** sur sa ligne. La suppression de son
+   dossier va dans les changements de la branche de Dev.
+2. Commitez-la dans l'éditeur, puis fusionnez-la dans la branche par défaut.
+3. De retour dans les réglages, **Supprimer…** fait alors oublier à l'outil ses adresses et ses clés.
+
+L'outil trouve aussi les applications que vous ajoutez vous-même au dépôt. Il les lit sur la branche
+par défaut et sur la branche de Dev. Quand il ne reconnaît pas un dossier, il dit pourquoi dans les
+réglages du projet.
+
+## Extensions
+
+Une extension apprend à l'outil un nouveau type d'application, comme FastAPI en Python. Elle
+s'installe une fois pour toute l'instance, et chaque projet peut s'en servir.
+
+- **Extensions**, en bas de la barre latérale, montre chaque extension de l'instance en carte : qui
+  est derrière (officielle ou communauté), ce qu'elle apporte, sa version, et combien d'applications
+  s'en servent. Avec un projet ouvert, celles qu'utilisent ses applications viennent en premier.
+- **Importer une extension** lit un dépôt GitHub public, comme
+  `neithly-com/nocode-platform-extensions`, à sa dernière version ou à celle que vous choisissez, et
+  liste les extensions qu'il contient. Choisissez-en une et installez-la.
+- Ouvrez une carte pour voir son détail : les outils qu'elle télécharge au premier besoin (Python,
+  uv…), d'où elle vient, les applications qui s'en servent. Quand son dépôt a une version plus
+  récente, **Mettre à jour** l'installe : les applications déjà faites gardent leur code.
+- **Désinstaller** est refusé tant qu'une application s'en sert : retirez d'abord l'application.
+
+## Avec ou sans remote
+
+Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](installation.md#back-up),
+ou téléchargez le code depuis **Réglages du projet › Dépôt**.
+
+Pour relier un remote, créez un dépôt vide chez votre hébergeur, et un jeton qui peut lire et pousser.
+Donnez les deux dans les réglages. L'adresse est en `https`, sans identifiants : le jeton est chiffré
+et n'est plus jamais montré. Pour utiliser les demandes de fusion, le jeton doit aussi pouvoir les
+lire, les ouvrir et les fusionner.
+
+Vous pouvez aussi partir d'un dépôt existant, fait par l'outil ou écrit à la main selon ses
+[conventions](your-code.md#conventions).
+
+En haut de chaque page d'un projet, un badge dit si le serveur d'exécution répond, et un autre si un
+remote est relié. Un clic sur le badge du serveur montre la branche par défaut, le nombre de
+branches, le remote et quand il a été lu pour la dernière fois, avec un lien vers les réglages du
+dépôt.
+
+## Branches
+
+| Branche   | Suivie par   | D'où viennent ses changements |
+| --------- | ------------ | ----------------------------- |
+| `dev`     | Local et Dev | Vos commits                   |
+| `staging` | Staging      | Une promotion de `dev`        |
+| `main`    | Production   | Une promotion de `staging`    |
+
+C'est le réglage par défaut. Changez la branche d'un environnement dans ses réglages (**Réglages de
+l'environnement**, dans la navigation). La branche d'un environnement **protégé** est en lecture
+seule dans l'éditeur.
+
+## Demandes de fusion
+
+Une demande de fusion amène une branche dans une autre. La page **Demandes de fusion** les liste dans
+un tableau. Filtrez-le par état, par branche cible, ou par des mots du titre, des branches ou de
+l'auteur ; l'adresse garde les filtres, vous pouvez donc les partager.
+
+Avant de fusionner, sa page montre les commits, les fichiers, les vérifications, et les migrations,
+qu'elle essaie sur une base vide. Les conflits peuvent s'y régler. La page se met à jour seule quand
+une branche change.
+
+La fusion attend pendant que l'outil écrit la migration du dernier commit, et la page le dit. Quand
+cette migration n'a pas pu s'écrire, parce que l'outil doit savoir si une colonne a été renommée par
+exemple, la page le dit et mène à la question, dans l'éditeur. La fusion est alors refusée vers la
+branche d'un environnement protégé. Vers une autre branche, elle reste possible, et la question suit
+le code là-bas. Une branche faite depuis celle-ci a aussi la question : répondez-y là, ou fusionnez
+la branche où vous y avez répondu. Une fois la migration sur une branche, quelle que soit la façon
+dont elle est venue, sa question disparaît.
+
+La fenêtre de la fusion dit ce qu'elle peut faire aux lignes déjà présentes, et nomme chaque
+application qu'elle retire de la cible : sans son `package.json`, l'outil ne la construit ni ne la
+déploie plus.
+
+Une **promotion** est une demande de fusion de la branche d'un environnement vers celle du suivant.
+Elle ne déploie rien d'elle-même : c'est votre hébergement qui le fait, en suivant la branche.
+
+Quand le projet a un remote chez GitHub, GitLab, Gitea ou Forgejo, les demandes sont celles de
+l'hébergeur. Les revues et les commentaires restent là-bas.
+
+## Mettre à jour le code de l'outil
+
+Un projet contient sa propre copie du moteur de workflows et de l'API d'administration. Quand
+l'outil en apporte une nouvelle version, **Réglages du projet › Dépôt** propose la mise à jour. Elle
+vient comme une demande de fusion, et garde ce que vous avez changé.
