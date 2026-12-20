@@ -15,6 +15,21 @@ describe("settings", () => {
     expect(readSettings(file)).toEqual({ address: "https://tool.example.com" });
   });
 
+  it("keeps the folders of the projects, and drops what is not a folder", () => {
+    const file = join(folder(), "settings.json");
+    writeFileSync(
+      file,
+      JSON.stringify({
+        folders: { a: "/home/me/a", b: 3, c: "" },
+        address: "http://localhost:8080",
+      }),
+    );
+    expect(readSettings(file)).toEqual({
+      address: "http://localhost:8080",
+      folders: { a: "/home/me/a" },
+    });
+  });
+
   it("starts empty when there is no file", () => {
     expect(readSettings(join(folder(), "settings.json"))).toEqual({});
   });

@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -43,10 +43,10 @@ async function closedAddress() {
   return address;
 }
 
-async function launch(saved?: string) {
+async function launch(saved?: string, folders?: Record<string, string>) {
   const userData = mkdtempSync(join(tmpdir(), "desktop-launch-"));
   const settings = join(userData, "settings.json");
-  if (saved) writeFileSync(settings, JSON.stringify({ address: saved }));
+  if (saved) writeFileSync(settings, JSON.stringify({ address: saved, folders }));
   const packaged = process.env.DESKTOP_PACKAGED ? packagedExecutable() : undefined;
   const app = await electron.launch({
     executablePath: packaged,
@@ -110,4 +110,72 @@ test("gives the console no Node, and no power over the address", async () => {
   expect(seen.node).toEqual(["undefined", "undefined", "undefined"]);
   expect(seen.answer).toEqual({ ok: false });
   expect(JSON.parse(readFileSync(settings, "utf8"))).toEqual({ address: toolAddress });
+});
+
+const KEY = "k".repeat(48);
+
+/** A clone that is set up, whose `pnpm dev` writes its process id and waits. */
+function localProject() {
+  const folder = mkdtempSync(join(tmpdir(), "desktop-project-"));
+  mkdirSync(join(folder, "node_modules"));
+  mkdirSync(join(folder, "apps", "api"), { recursive: true });
+  writeFileSync(join(folder, "apps", "api", ".env"), `ADMIN_API_KEY=${KEY}\n`);
+  writeFileSync(join(folder, "package.json"), JSON.stringify({ scripts: { dev: "node dev.js" } }));
+  writeFileSync(
+    join(folder, "dev.js"),
+    `require("fs").writeFileSync("dev.pid", String(process.pid)); setInterval(() => {}, 1000);`,
+  );
+  return { folder, pid: () => Number(readFileSync(join(folder, "dev.pid"), "utf8")) };
+}
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+type LocalApi = {
+  start(id: string): Promise<{ state: string; key: string | null } | undefined>;
+  stop(id: string): Promise<{ state: string } | undefined>;
+  status(id: string): Promise<{ state: string; key: string | null } | undefined>;
+};
+const local = (page: import("@playwright/test").Page, call: "start" | "stop" | "status") =>
+  page.evaluate(
+    (name) => (window as unknown as { desktop: { local: LocalApi } }).desktop.local[name]("p1"),
+    call,
+  );
+
+test("starts the Local of a project, gives its key, and stops it", async () => {
+  const project = localProject();
+  const { page } = await launch(toolAddress, { p1: project.folder });
+  const started = await local(page, "start");
+  expect(started?.state).toBe("running");
+  await expect.poll(() => existsSync(join(project.folder, "dev.pid"))).toBe(true);
+  expect(await local(page, "status")).toMatchObject({ state: "running", key: KEY });
+  const pid = project.pid();
+  expect(alive(pid)).toBe(true);
+
+  expect(await local(page, "stop")).toMatchObject({ state: "stopped" });
+  await expect.poll(() => alive(pid)).toBe(false);
+});
+
+test("ends the Local it started when the application quits", async () => {
+  const project = localProject();
+  const { app, page } = await launch(toolAddress, { p1: project.folder });
+  await local(page, "start");
+  await expect.poll(() => existsSync(join(project.folder, "dev.pid"))).toBe(true);
+  const pid = project.pid();
+  await app.close();
+  await expect.poll(() => alive(pid)).toBe(false);
+});
+
+test("lets only the console start a Local: the page of the address cannot", async () => {
+  const project = localProject();
+  const { page } = await launch(await closedAddress(), { p1: project.folder });
+  await expect(page.locator("#error")).toBeVisible();
+  expect(await local(page, "start")).toBeUndefined();
+  expect(existsSync(join(project.folder, "dev.pid"))).toBe(false);
 });
