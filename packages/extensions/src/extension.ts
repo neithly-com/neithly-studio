@@ -99,6 +99,8 @@ const QUALIFIED_ID = /^[A-Za-z0-9-]{1,39}\/[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 const label = z.object({ en: z.string().min(1).max(80), fr: z.string().min(1).max(80) });
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
+/** The oldest version of the tool an extension needs: the tool's versions are dates. */
+const ENGINE = /^>=\s*v?(\d{4})\.(\d{2})\.(\d{2})$/;
 
 /**
  * A setting asked at install (ADR 0051). Only a boolean or a choice changes the plan; a string, a
@@ -192,8 +194,8 @@ const common = {
     .optional(),
   engines: z
     .object({
-      /** The versions of the tool that can install it. */
-      nocode: z.string().min(1).max(100).optional(),
+      /** The oldest version of the tool that can install it: `>=2026.12.20` (versions are dates). */
+      nocode: z.string().regex(ENGINE, "A version of the tool, as >=YYYY.MM.DD").optional(),
       /** The version of the plan format its plans follow. */
       plan: z
         .string()
@@ -246,9 +248,48 @@ const manifest2 = z
     }
   });
 
-/** The last segment of an id: the folder of the extension, and the id of the kind it brings. */
+/**
+ * The last segment of an id: its name, which prefixes its tables and variables, and the id of the
+ * kind it brings (what the `package.json` of an application names).
+ */
 export function slugOf(id: string) {
   return id.slice(id.lastIndexOf("/") + 1);
+}
+
+/**
+ * What an extension is known by in an instance and in a project: its owner, then its name,
+ * `neithly-com--basic-auth`. Its folder, its package (`@repo/<key>`) and its id in the API: two
+ * extensions of one name from two owners never meet. A GitHub owner has no two dashes in a row,
+ * nor a name, so the key reads back as one owner and one name.
+ */
+export function keyOf(owner: string, id: string) {
+  return `${owner.toLowerCase()}--${slugOf(id)}`;
+}
+
+/**
+ * The extension, with its key from the owner of the repository it comes from: a manifest 1 does
+ * not say its owner, a manifest 2 says it (and the import refuses one that says another).
+ */
+export function ownedBy(extension: Extension, repository: string): Extension {
+  return { ...extension, key: keyOf(repository.split("/")[0]!, extension.id) };
+}
+
+/**
+ * Whether the tool of `version` (`v2026.12.20`, `2026.12.20`) is new enough for `engine`
+ * (`>=2026.12.20`). A tool built from its source knows no version: it is the newest, so it accepts.
+ */
+export function toolAccepts(engine: string | undefined, version: string | null | undefined) {
+  if (engine === undefined || !version) return true;
+  const needed = ENGINE.exec(engine);
+  const own = /^v?(\d{4})\.(\d{2})\.(\d{2})/.exec(version);
+  if (!needed || !own) return true;
+  return own.slice(1).join("") >= needed.slice(1).join("");
+}
+
+/** The version an engine needs, `2026.12.20`, to say it. */
+export function engineVersion(engine: string) {
+  const needed = ENGINE.exec(engine);
+  return needed ? needed.slice(1).join(".") : engine;
 }
 
 /** The newest manifest this tool reads. */
@@ -282,7 +323,10 @@ export const extensionSchema = z.unknown().transform((manifest, context) => {
     }
     return z.NEVER;
   }
-  return { ...read.data, slug: slugOf(read.data.id) };
+  const { id } = read.data;
+  const owner = id.includes("/") ? id.split("/")[0]! : undefined;
+  // A manifest 1 has no owner: `ownedBy` gives its key from its repository.
+  return { ...read.data, slug: slugOf(id), key: owner ? keyOf(owner, id) : slugOf(id) };
 });
 export type Extension = z.infer<typeof extensionSchema>;
 

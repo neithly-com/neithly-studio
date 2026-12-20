@@ -1,5 +1,14 @@
 import { sql } from "drizzle-orm";
-import { bigint, index, snakeCase, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  index,
+  snakeCase,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 /**
  * A person who signs in to the tool (ADR 0039). The first one is made while there is none;
@@ -89,3 +98,32 @@ export const githubIdentitiesTable = snakeCase.table("github_identities", {
   login: text().notNull(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * An API key of an account (ADR 0051): what an assistant or a script sends in place of a session.
+ * The key is shown once, when it is made; the table keeps its SHA-256, so that a copy of the
+ * database opens nothing, and the first characters, to tell the keys of an account apart. A key
+ * has the rights of its account, or only reads. Revoking one deletes its row.
+ */
+export const apiKeysTable = snakeCase.table(
+  "api_keys",
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    accountId: uuid()
+      .notNull()
+      .references(() => accountsTable.id, { onDelete: "cascade" }),
+    /** What the person called it, to tell it from their others. */
+    name: text().notNull(),
+    /** The SHA-256 of the key, in hexadecimal. */
+    keyHash: text().notNull().unique(),
+    /** The first characters of the key, shown beside its name. */
+    prefix: text().notNull(),
+    /** It reads, whatever the role of its account. */
+    readOnly: boolean().notNull().default(false),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [index().on(table.accountId)],
+);
