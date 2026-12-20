@@ -88,3 +88,10 @@ the files together as drafts, and answer with the editor's problems, if any.
 | `create_workflow` | A workflow started by a request (with its route) or by an event     |
 
 Then the assistant fills the steps of a workflow with `write_file` and commits.
+
+## The guide
+
+Ask your assistant to read the guide first: the MCP resource `nocode://guide/build-an-app`, or the
+tool `get_guide` for assistants that show tools only. It holds the layout of a project, the steps to
+follow, the conventions of workflows and tables with examples, and what the checks of the editor
+reject.
