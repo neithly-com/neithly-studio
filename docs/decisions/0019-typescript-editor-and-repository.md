@@ -107,8 +107,8 @@ for the wake-up, the `wf` tables.
 - **The trigger is at the top** of the stack, **the response at the bottom**.
 - **The explorer** shows all the files of the project, in a single tree, with an adjustable
   separator.
-  - The files of elements carry their icon and open in the views. An "Elements only" filter hides
-    the rest.
+  - The files of elements carry their icon and open in the views. (An "Elements only" filter hid
+    the rest; the Elements explorer under the tree replaced it, #496.)
   - Read only: the generated files, the migrations, the lockfile. Hidden: what `.gitignore` ignores.
   - A folder loads when it is opened, and the search is done in the container. The index of the
     elements covers the whole repository.
