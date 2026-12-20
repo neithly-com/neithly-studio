@@ -1,7 +1,8 @@
 import { adminKeySchema } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useId, useState, useSyncExternalStore } from "react";
+import { AppWindow, KeyRound, Laptop } from "lucide-react";
+import { Fragment, type ReactNode, useId, useState, useSyncExternalStore } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import { getReadRepositoryArchiveUrl, useGetRepository } from "#src/api/generated/api";
@@ -30,6 +31,68 @@ const portOf = (url: string) => {
     return "?";
   }
 };
+
+/**
+ * One step of linking Local: its number in a disc, a line down to the next, then what to do. The
+ * step whose title is a field's label gives none: the field says it.
+ */
+function Step({
+  number,
+  title,
+  last = false,
+  children,
+}: {
+  number: number;
+  title?: string;
+  last?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex gap-3">
+      <div aria-hidden className="flex flex-col items-center">
+        <span className="flex size-6 flex-none items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-xs font-semibold text-primary">
+          {number}
+        </span>
+        {!last && <span className="w-px flex-1 bg-border" />}
+      </div>
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", !last && "pb-5")}>
+        {title !== undefined && <span className="pt-0.5 font-medium">{title}</span>}
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** Commands to type in a terminal, one per line. */
+function Commands({ children }: { children: string }) {
+  return (
+    <code className="w-fit rounded-md border bg-muted/40 px-3 py-1.5 font-mono whitespace-pre">
+      {children}
+    </code>
+  );
+}
+
+/**
+ * The machine and this browser, linked by a key: what linking Local is, at a glance. Drawn with
+ * the icons of the console, in its colours, so that it follows the theme.
+ */
+function LinkIllustration({ label }: { label: string }) {
+  return (
+    <div role="img" aria-label={label} className="flex flex-none items-center gap-2 text-primary">
+      <span className="flex size-14 items-center justify-center rounded-2xl border bg-card shadow-sm">
+        <Laptop aria-hidden className="size-7" />
+      </span>
+      <span aria-hidden className="w-6 border-t-2 border-dashed border-primary/50" />
+      <span className="flex size-9 items-center justify-center rounded-full border border-primary/40 bg-primary/10">
+        <KeyRound aria-hidden className="size-4" />
+      </span>
+      <span aria-hidden className="w-6 border-t-2 border-dashed border-primary/50" />
+      <span className="flex size-14 items-center justify-center rounded-2xl border bg-card shadow-sm">
+        <AppWindow aria-hidden className="size-7" />
+      </span>
+    </div>
+  );
+}
 
 /** Whether this browser keeps the key of Local, as it changes, here or in another tab. */
 export function useLocalKey(projectId: string, environmentId: string) {
@@ -108,25 +171,30 @@ export function LocalLink({
     return (
       <section
         aria-labelledby={`${id}-title`}
-        className="flex flex-col gap-4 rounded-xl border bg-card p-4 text-sm"
+        className="flex max-w-3xl flex-col overflow-hidden rounded-xl border bg-card text-sm"
       >
-        <div className="flex flex-col gap-1">
-          <h2 id={`${id}-title`} className="text-base font-semibold">
-            {t("local.title")}
-          </h2>
-          <p className="text-muted-foreground">
-            <Trans
-              t={t}
-              i18nKey="local.hint"
-              components={{ code: <code className="font-mono" /> }}
-            />
-          </p>
+        <div className="flex flex-col items-center gap-4 border-b bg-muted/30 px-6 py-6 text-center sm:flex-row sm:text-left">
+          <LinkIllustration label={t("local.illustration")} />
+          <div className="flex flex-col gap-1.5">
+            <h2 id={`${id}-title`} className="text-lg font-semibold">
+              {t("local.title")}
+            </h2>
+            <p className="text-muted-foreground">
+              <Trans
+                t={t}
+                i18nKey="local.hint"
+                components={{ code: <code className="font-mono" /> }}
+              />
+            </p>
+          </div>
         </div>
-        <ol className="flex flex-col gap-3">
-          <li className="flex flex-col gap-1">
+        <ol className="flex flex-col px-6 py-5">
+          <Step
+            number={1}
+            title={t(withoutRemote ? "local.steps.getAndStart" : "local.steps.start")}
+          >
             {withoutRemote ? (
               <>
-                <span className="font-medium">{t("local.steps.getAndStart")}</span>
                 <span className="text-muted-foreground">{t("local.withoutRemote")}</span>
                 <span className="flex flex-wrap gap-x-4 gap-y-1">
                   {archived !== undefined && (
@@ -150,16 +218,11 @@ export function LocalLink({
                     {t("local.archiveHint", { branch: archived })}
                   </span>
                 )}
-                <code className="w-fit rounded-md border bg-muted/40 px-2 py-1 font-mono whitespace-pre">
-                  {"pnpm install\npnpm bootstrap\npnpm dev"}
-                </code>
+                <Commands>{"pnpm install\npnpm bootstrap\npnpm dev"}</Commands>
               </>
             ) : (
               <>
-                <span className="font-medium">{t("local.steps.start")}</span>
-                <code className="w-fit rounded-md border bg-muted/40 px-2 py-1 font-mono">
-                  pnpm dev
-                </code>
+                <Commands>pnpm dev</Commands>
                 <span className="text-muted-foreground">
                   <Trans
                     t={t}
@@ -177,12 +240,11 @@ export function LocalLink({
                 .join(", ")}
               .
             </span>
-          </li>
-          <li className="flex flex-col gap-1">
-            <span className="font-medium">{t("local.steps.allow")}</span>
+          </Step>
+          <Step number={2} title={t("local.steps.allow")}>
             <span className="text-muted-foreground">{t("local.allowHint")}</span>
-          </li>
-          <li className="flex flex-col gap-1">
+          </Step>
+          <Step number={3} last>
             <Field data-invalid={error !== undefined}>
               <FieldLabel htmlFor={`${id}-key`} className="font-medium">
                 {t("local.steps.key")}
@@ -193,7 +255,7 @@ export function LocalLink({
                   type="password"
                   autoComplete="off"
                   spellCheck={false}
-                  className="max-w-md font-mono"
+                  className="max-w-md flex-1 font-mono"
                   value={typed}
                   aria-invalid={error !== undefined}
                   aria-describedby={`${id}-key-description`}
@@ -209,7 +271,7 @@ export function LocalLink({
               </FieldDescription>
               {error !== undefined && <FieldError errors={[{ message: error }]} />}
             </Field>
-          </li>
+          </Step>
         </ol>
       </section>
     );
