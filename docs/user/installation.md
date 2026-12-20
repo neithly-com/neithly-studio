@@ -106,6 +106,12 @@ as the tool is up, and after updating a tool that had no accounts yet.
 
 ## Update
 
+The console tells you when a newer version is out: **Settings → Version of the tool** shows the
+version that runs, the newer one, what it brings and the commands below, and the sidebar shows a
+"New version" link until you update. The tool follows the branch its image was made from (`main`,
+the releases, for `latest`); set `UPDATE_CHANNEL` to follow another one. It asks GitHub once a day,
+and says nothing when it cannot reach it. Set `UPDATE_CHECK=off` to never ask.
+
 The new version migrates the database as it starts, and cannot go back. Copy the database first:
 
 ```bash

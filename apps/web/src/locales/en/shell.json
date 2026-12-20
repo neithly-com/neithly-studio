@@ -11,7 +11,9 @@
     "shortcutsWithKey": "Shortcuts ({{key}})",
     "shortcuts": "Shortcuts",
     "open": "Open navigation",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "newVersion": "New version",
+    "newVersionNamed": "New version {{version}} of the tool"
   },
   "place": {
     "switchProject": "Switch project",

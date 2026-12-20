@@ -95,6 +95,18 @@ how it is checked, that each cited test exists and that each test is cited.
 | E     | `UPDATE_CHECK=off`, or a tool built by hand that does not know its version: GitHub is never asked. The image gives the API its version, and only to it.          | covered: `api/tool/tool-version.service.test.ts`, `api/tool/tool.controller.test.ts`, `supervisor/config.test.ts` |
 | S     | Nothing about the instance is sent: no token, no identifier, a fixed User-Agent.                                                                                 | covered by reading: `api/tool/tool-version.service.ts`                                                            |
 
+## The version of the tool in the console
+
+Settings › Version of the tool, and the sidebar, ADR 0040.
+
+| Cond. | Expected                                                                                                                                       | Status and test                      |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| N     | A newer release is told in the settings, with its notes, a link to it and the commands to pull its image; the sidebar links to it.             | covered: `web/tool-version.test.tsx` |
+| B     | A newer version of a branch lists its latest changes, and how many more there are.                                                             | covered: `web/tool-version.test.tsx` |
+| N     | Up to date: no link in the sidebar.                                                                                                            | covered: `web/tool-version.test.tsx` |
+| P     | GitHub unreachable, check off, or a tool built from its source: the section says nothing is known, with no command and no link in the sidebar. | covered: `web/tool-version.test.tsx` |
+| P     | The version cannot be read: `LoadError` with "Try again", and the rest of the settings stays.                                                  | covered: `web/tool-version.test.tsx` |
+
 ## Health and life cycle
 
 | Cond. | Expected                                                                                                                                                                                              | Status and test                                                         |

@@ -6,6 +6,7 @@ import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { Section, Setting } from "#src/components/settings-rows";
+import { VersionSection } from "#src/components/tool-version/version-section";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
@@ -210,6 +211,8 @@ function SettingsPage() {
             />
           </Setting>
         </Section>
+
+        <VersionSection />
 
         <Section title={t("keyboard.title")}>
           <Setting label={t("keyboard.shortcuts")} hint={t("keyboard.shortcutsHint")}>

@@ -183,6 +183,18 @@ const fallbacks = [
       ],
     }),
   ),
+  // A tool built from its source: it knows no version, and no newer one is told (ADR 0040).
+  http.get("*/tool/version", () =>
+    HttpResponse.json({
+      version: null,
+      commit: null,
+      channel: "main",
+      image: null,
+      check: "source",
+      checkedAt: null,
+      latest: null,
+    }),
+  ),
   // No description of any API: what they serve is not told.
   http.get("*/projects/:projectId/environments/:environmentId/plan", () =>
     HttpResponse.json({ applications: [] }),

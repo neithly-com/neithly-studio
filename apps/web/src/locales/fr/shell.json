@@ -11,7 +11,9 @@
     "shortcutsWithKey": "Raccourcis ({{key}})",
     "shortcuts": "Raccourcis",
     "open": "Ouvrir la navigation",
-    "skip": "Aller au contenu"
+    "skip": "Aller au contenu",
+    "newVersion": "Nouvelle version",
+    "newVersionNamed": "Nouvelle version {{version}} de l'outil"
   },
   "place": {
     "switchProject": "Changer de projet",

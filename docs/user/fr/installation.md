@@ -106,6 +106,13 @@ que l'outil tourne, et après la mise à jour d'un outil qui n'avait pas encore 
 
 ## Mettre à jour
 
+La console signale une version plus récente : **Préférences → Version de l'outil** montre la version
+en cours, la plus récente, ce qu'elle apporte et les commandes ci-dessous, et la barre latérale
+affiche un lien « Nouvelle version » tant que vous ne l'avez pas installée. L'outil suit la branche
+dont son image est faite (`main`, les versions, pour `latest`) ; `UPDATE_CHANNEL` en fait suivre une
+autre. Il interroge GitHub une fois par jour, et ne dit rien s'il ne peut pas l'atteindre.
+`UPDATE_CHECK=off` l'en empêche.
+
 La nouvelle version migre la base à son démarrage, et ne peut pas revenir en arrière. Copiez d'abord
 la base :
 
