@@ -39,3 +39,46 @@ export const toolVersionSchema = z.object({
 });
 
 export type ToolVersion = z.output<typeof toolVersionSchema>;
+
+// The update button (ADR 0046): the updater container beside the tool does the update, the API
+// only relays it, for an admin.
+
+export const TOOL_UPDATE_STEPS = [
+  "pulling",
+  "stopping",
+  "backing_up",
+  "replacing",
+  "checking",
+] as const;
+
+/**
+ * How an update ended: `up_to_date` and `updated` are the good ones; `rolled_back`, the previous
+ * version runs again (the database was not restored); `failed`, nothing changed; `broken`, the
+ * tool is down.
+ */
+export const TOOL_UPDATE_OUTCOMES = [
+  "up_to_date",
+  "updated",
+  "rolled_back",
+  "failed",
+  "broken",
+] as const;
+
+export const toolUpdateSchema = z.object({
+  /** Whether an updater is given to the API (`UPDATER_URL` and `UPDATER_SECRET`). */
+  enabled: z.boolean(),
+  /** Whether it answered: false while it is down, or not on the network of the tool. */
+  reachable: z.boolean(),
+  state: z.enum(["idle", "running", "finished"]).nullable(),
+  step: z.enum(TOOL_UPDATE_STEPS).nullable(),
+  outcome: z.enum(TOOL_UPDATE_OUTCOMES).nullable(),
+  /** A code the console says in its words; `detail` is what Docker said. */
+  reason: z.string().nullable(),
+  detail: z.string().nullable(),
+  /** The backup the update made: a file of the backups folder of the updater. */
+  backup: z.string().nullable(),
+  startedAt: z.iso.datetime({ offset: true }).nullable(),
+  finishedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export type ToolUpdate = z.output<typeof toolUpdateSchema>;

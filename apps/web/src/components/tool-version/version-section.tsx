@@ -8,6 +8,7 @@ import { LoadError } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
 import { Section, Setting } from "#src/components/settings-rows";
 import { Time } from "#src/components/time";
+import { UpdateSection } from "#src/components/tool-version/update-section";
 import { useToolVersion } from "#src/components/tool-version/use-tool-version";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 
@@ -73,6 +74,7 @@ function VersionRows({ version }: { version: ToolVersion }) {
           <span className="text-sm text-muted-foreground">—</span>
         )}
       </Setting>
+      <UpdateSection version={version} />
       {version.check === "available" && latest && (
         <div className="flex flex-col gap-4 px-4 py-3">
           <Changes latest={latest} />

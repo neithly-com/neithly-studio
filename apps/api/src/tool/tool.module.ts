@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 
+import { ToolUpdateService } from "#src/tool/tool-update.service";
 import { TOOL_FETCH, TOOL_NOW, ToolVersionService } from "#src/tool/tool-version.service";
 import { ToolController } from "#src/tool/tool.controller";
 
@@ -8,6 +9,7 @@ import { ToolController } from "#src/tool/tool.controller";
   controllers: [ToolController],
   providers: [
     ToolVersionService,
+    ToolUpdateService,
     { provide: TOOL_FETCH, useValue: (url: string, init?: RequestInit) => fetch(url, init) },
     { provide: TOOL_NOW, useValue: () => Date.now() },
   ],

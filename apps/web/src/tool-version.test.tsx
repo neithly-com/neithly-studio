@@ -1,12 +1,12 @@
 // The version of the tool (ADR 0040): its section of the settings, and the way to it in the
 // sidebar while a newer one is out. Nothing is said offline, with the check off, or from the source.
 import "./styles.css";
-import type { ToolVersion } from "@repo/schemas";
+import type { ToolUpdate, ToolVersion } from "@repo/schemas";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
-import { project } from "#src/test-fixtures";
+import { project, signedIn } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const worker = mockApi(getListProjectsMockHandler({ projects: [project] }));
@@ -118,5 +118,115 @@ describe("the version of the tool", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
       .toBeVisible();
+  });
+});
+
+// The update button (ADR 0046): there with an updater beside the tool, for an admin, where a newer
+// version is out.
+describe("the update button", () => {
+  const idle: ToolUpdate = {
+    enabled: true,
+    reachable: true,
+    state: "idle",
+    step: null,
+    outcome: null,
+    reason: null,
+    detail: null,
+    backup: null,
+    startedAt: null,
+    finishedAt: null,
+  };
+  const serveUpdate = (update: ToolUpdate) =>
+    worker.use(http.get("*/tool/update", () => HttpResponse.json(update)));
+
+  it("offers nothing where no updater is set up", async () => {
+    serve(release);
+    const screen = await renderApp("/settings");
+    await expect.element(screen.getByText("v2026.12.21")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Mettre à jour l'outil" }).elements()).toHaveLength(
+      0,
+    );
+  });
+
+  it("asks to confirm, warns of the stop and the backup, then starts the update", async () => {
+    serve(release);
+    serveUpdate(idle);
+    let asked = 0;
+    worker.use(
+      http.post("*/tool/update", () => {
+        asked += 1;
+        return HttpResponse.json(
+          { ...idle, state: "running", step: "backing_up", startedAt: "2026-12-21T09:00:00.000Z" },
+          { status: 202 },
+        );
+      }),
+    );
+    const screen = await renderApp("/settings");
+
+    await screen.getByRole("button", { name: "Mettre à jour l'outil" }).click();
+    await expect.element(screen.getByText(/trois dernières sauvegardes/)).toBeVisible();
+    expect(asked).toBe(0);
+    await screen.getByRole("button", { name: "Mettre à jour maintenant" }).click();
+
+    await expect.element(screen.getByText("Sauvegarde des données…")).toBeVisible();
+    expect(asked).toBe(1);
+    expect(screen.getByRole("button", { name: "Mettre à jour l'outil" }).elements()).toHaveLength(
+      0,
+    );
+  });
+
+  it("does not start while the maker only cancels", async () => {
+    serve(release);
+    serveUpdate(idle);
+    const screen = await renderApp("/settings");
+
+    await screen.getByRole("button", { name: "Mettre à jour l'outil" }).click();
+    await screen.getByRole("button", { name: "Annuler" }).click();
+
+    await expect
+      .element(screen.getByRole("button", { name: "Mettre à jour l'outil" }))
+      .toBeVisible();
+  });
+
+  it("gives nothing to a developer, who is not an admin", async () => {
+    serve(release);
+    serveUpdate(idle);
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+    );
+    const screen = await renderApp("/settings");
+
+    await expect.element(screen.getByText("Mettre à jour d'ici")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Mettre à jour l'outil" }).elements()).toHaveLength(
+      0,
+    );
+  });
+
+  it("says the previous version runs again, and where the backup is, when the new one failed", async () => {
+    serve({ ...release, check: "current", latest: null });
+    serveUpdate({
+      ...idle,
+      state: "finished",
+      outcome: "rolled_back",
+      reason: "unhealthy",
+      detail: "The new version is not healthy",
+      backup: "2026-12-20T11-30-00Z.tar",
+      finishedAt: new Date().toISOString(),
+    });
+    const screen = await renderApp("/settings");
+
+    await expect.element(screen.getByText(/précédente tourne donc de nouveau/)).toBeVisible();
+    await expect.element(screen.getByText(/2026-12-20T11-30-00Z\.tar/)).toBeVisible();
+    await expect.element(screen.getByText("The new version is not healthy")).toBeVisible();
+  });
+
+  it("says the updater does not answer", async () => {
+    serve(release);
+    serveUpdate({ ...idle, reachable: false, state: null });
+    const screen = await renderApp("/settings");
+
+    await expect.element(screen.getByText("L'updater ne répond pas.")).toBeVisible();
   });
 });

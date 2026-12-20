@@ -1,7 +1,7 @@
 # 0046. The update button: an updater beside the tool
 
-Date: 20 December 2026. Status: accepted on 20 December 2026. The updater built (#664's follow-up,
-step 3 of #663); the route of the API and the button of the console follow.
+Date: 20 December 2026. Status: accepted on 20 December 2026. Built, step 3 of #663: the updater
+(`apps/updater`), `GET`/`POST /tool/update` of the API, and the button of the settings.
 Completes ADR 0040, which set the button aside.
 
 ## Context

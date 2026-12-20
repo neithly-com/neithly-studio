@@ -211,6 +211,13 @@ describe("services", () => {
     );
   });
 
+  it("give the API the updater and its secret, to it alone (ADR 0046)", () => {
+    const updater = { UPDATER_URL: "http://nocode-updater:3300", UPDATER_SECRET: "a".repeat(20) };
+    expect(service("api", updater).env).toMatchObject(updater);
+    expect(service("api").env).not.toHaveProperty("UPDATER_SECRET");
+    expect(service("executor", updater).env).not.toHaveProperty("UPDATER_SECRET");
+  });
+
   it("give the API what the image is, and the settings of its check, to it alone", () => {
     const image = {
       TOOL_VERSION: "v2026.12.20",

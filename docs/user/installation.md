@@ -63,16 +63,17 @@ version: update it from its source.
 
 None is required. At its first start, the tool makes its secrets and its database.
 
-| Variable                | Effect                                                                                                                                                                  |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SITE_ADDRESS`          | The domain of the tool, which points to the server. Caddy gets its HTTPS certificate. Without it, the tool responds over http on port 80                                |
-| `ALLOWED_HOSTS`         | Other names the tool responds to, separated by commas, such as the name of the server in your VPN. It refuses a page served under any other name, against DNS rebinding |
-| `ENVIRONMENT_ADDRESSES` | `public`: the tool only connects to environments on the internet, never to the server or its network. `any` by default                                                  |
-| `LOG_LEVEL`             | The level of the logs: `info` by default                                                                                                                                |
-| `UPDATE_CHECK`          | `off`: the tool never asks GitHub whether a newer version is out. Without internet, it shows nothing anyway                                                             |
-| `UPDATE_CHANNEL`        | The branch whose newer versions the tool tells, over that of its image: `staging`, `dev`…                                                                               |
-| `GITHUB_CLIENT_ID`      | With `GITHUB_CLIENT_SECRET`: the OAuth App that lets people sign in with GitHub (see "Sign in with GitHub" below). Without them the button is not shown                 |
-| `GITHUB_CLIENT_SECRET`  | The secret of that OAuth App. Keep it out of the repository                                                                                                             |
+| Variable                        | Effect                                                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_ADDRESS`                  | The domain of the tool, which points to the server. Caddy gets its HTTPS certificate. Without it, the tool responds over http on port 80                                |
+| `ALLOWED_HOSTS`                 | Other names the tool responds to, separated by commas, such as the name of the server in your VPN. It refuses a page served under any other name, against DNS rebinding |
+| `ENVIRONMENT_ADDRESSES`         | `public`: the tool only connects to environments on the internet, never to the server or its network. `any` by default                                                  |
+| `LOG_LEVEL`                     | The level of the logs: `info` by default                                                                                                                                |
+| `UPDATE_CHECK`                  | `off`: the tool never asks GitHub whether a newer version is out. Without internet, it shows nothing anyway                                                             |
+| `UPDATE_CHANNEL`                | The branch whose newer versions the tool tells, over that of its image: `staging`, `dev`…                                                                               |
+| `UPDATER_URL`, `UPDATER_SECRET` | The updater next to the tool and its secret, together: they turn on the update button of the console (see "From the console" below)                                     |
+| `GITHUB_CLIENT_ID`              | With `GITHUB_CLIENT_SECRET`: the OAuth App that lets people sign in with GitHub (see "Sign in with GitHub" below). Without them the button is not shown                 |
+| `GITHUB_CLIENT_SECRET`          | The secret of that OAuth App. Keep it out of the repository                                                                                                             |
 
 Behind a platform that already holds ports 80 and 443 (Coolify, Dokploy…), leave `SITE_ADDRESS` out,
 send the platform to port 80 of the container, and put the domain in `ALLOWED_HOSTS`. The platform
@@ -162,6 +163,34 @@ docker rm -f nocode
 Then run the same `docker run` as at the start. The volume `nocode-data` keeps everything. Pull the
 tag you started from: `staging`, `dev` or a release. An image you built yourself is updated with
 `git pull`, then `docker build -t nocode .`, in place of `docker pull`.
+
+### From the console
+
+Optional. An **updater** container next to the tool replaces it for you, when an admin chooses
+**Update the tool** in **Settings → Version of the tool**. The tool never holds the Docker socket:
+only the updater does, so keep it on a private network and never publish its port.
+
+```bash
+docker network create nocode-net
+docker network connect nocode-net nocode
+docker run -d --name nocode-updater --restart unless-stopped --network nocode-net \
+  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/nocode-backups:/backups \
+  -e UPDATER_SECRET=<a secret of 16 characters or more> \
+  --entrypoint node ghcr.io/neithly-com/nocode-platform:latest /app/updater/src/main.ts
+```
+
+Then give the tool the same secret and the address of the updater, and make its container again with
+them (`docker rm -f nocode`, then the same `docker run` as at the start, with
+`-e UPDATER_URL=http://nocode-updater:3300 -e UPDATER_SECRET=<the same secret>` and
+`--network nocode-net`).
+
+An update stops the tool for a few minutes: the updater fetches the image, stops the tool, copies
+its whole volume to `/srv/nocode-backups` (the three latest copies are kept, as large as the
+volume), makes the container again from the same settings, and waits until it is healthy. If the new
+version does not start well, the previous one is started again and the console says so, with the
+name of the backup. **The database is not restored by itself**: the new version may have changed it,
+and the backup is yours to use. The updater is not updated by this button: pull the image and make
+its container again from time to time.
 
 ## Back up
 
