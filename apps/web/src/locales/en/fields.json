@@ -96,7 +96,7 @@
   },
   "table": {
     "rules": "Rules written in the code",
-    "rulesHint": "The form does not write them: they are changed in the Code view.",
+    "rulesHint": "A rule written in the code can be taken off here; it is changed in the Code view.",
     "time": "time",
     "relation": "relation to {{table}}",
     "arrayOf": "array of {{type}}",
@@ -106,6 +106,15 @@
     "versionOf": "version {{version}} of {{slug}}",
     "usedByVersions_one": "The column {{column}} is used by {{versions}}: its unfinished runs would fail. First remove this version, once no run uses it any more.",
     "usedByVersions_other": "The column {{column}} is used by {{versions}}: their unfinished runs would fail. First remove these versions, once no run uses them any more."
+  },
+  "indexes": {
+    "title": "Uniqueness and indexes",
+    "unique": "Unique over",
+    "index": "Index on",
+    "kind": "Kind",
+    "add": "Add a uniqueness or an index",
+    "addThis": "Add",
+    "remove": "Remove the one over {{columns}}"
   },
   "tableDoc": {
     "label": "Display name",
@@ -214,5 +223,14 @@
     "label": "Type",
     "hint": "The rows already there are converted at the commit: its window says what they lose.",
     "change": "Change the type"
+  },
+  "rowCheck": {
+    "add": "Add a constraint over the row",
+    "title": "Constraint over the row",
+    "name": "Name of the constraint",
+    "expression": "Expression",
+    "hint": "Typed over value: value.maximum >= value.minimum * 2. Numbers, text, + - * / %, comparisons, && || and !.",
+    "addThis": "Add",
+    "remove": "Remove the constraint {{name}}"
   }
 }

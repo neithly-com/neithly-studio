@@ -12,6 +12,7 @@ son propre code.
 6. [Environnements](environments.md) : Local, Dev, Staging et Production.
 7. [Runs et monitoring](runs.md) : retrouver ce qui s'est passé, et agir.
 8. [Travailler soi-même sur le code](your-code.md) : le dépôt, ses commandes, quitter l'outil.
+9. [Travailler avec un assistant IA](ai-assistants.md) : laisser un assistant lire vos projets.
 
 ## Les mots employés
 
