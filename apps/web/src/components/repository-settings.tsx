@@ -216,7 +216,7 @@ function RemoteFields({
   const { t } = useTranslation(["repository", "projects"]);
   const id = useId();
   return (
-    <div className="grid gap-4 @lg/page:grid-cols-2">
+    <div className="flex flex-col gap-4">
       <Field data-invalid={errors.url !== undefined}>
         <FieldLabel htmlFor={`${id}-url`}>
           {optional ? (
