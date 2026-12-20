@@ -803,21 +803,25 @@ export const adminMetricsSchema = z.object({
   from: instant,
   /** The bounds the durations are counted in, in milliseconds (those of OpenTelemetry). */
   durationBounds: z.array(z.number()),
+  /**
+   * The heap and the event loop are those of Node: an app of another language (ADR 0032) leaves
+   * them out, and says the memory and the processor alone.
+   */
   process: z.object({
     /** In megabytes, the highest of each bucket. */
     rss: measured,
-    heapUsed: measured,
+    heapUsed: measured.optional(),
     /** The share of one core, the mean of each bucket. */
     cpu: measured,
     /** The delay of the event loop, in milliseconds: the mean of its median, the highest p99. */
-    eventLoopP50: measured,
-    eventLoopP99: measured,
+    eventLoopP50: measured.optional(),
+    eventLoopP99: measured.optional(),
     current: z.object({
       rss: z.number(),
-      heapUsed: z.number(),
+      heapUsed: z.number().optional(),
       cpu: z.number(),
-      eventLoopP50: z.number(),
-      eventLoopP99: z.number(),
+      eventLoopP50: z.number().optional(),
+      eventLoopP99: z.number().optional(),
     }),
   }),
   /** By route as declared (`GET /orders/:id`), the busiest first. */

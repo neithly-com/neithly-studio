@@ -758,6 +758,29 @@ describe("what an API of the environment says of itself", () => {
     await expect.poll(measures).toContain("24h");
   });
 
+  it("shows only the memory and the processor of an app that measures no heap nor event loop, as a Python one (ADR 0032)", async () => {
+    measuring();
+    const { rss, cpu, current } = metrics.process;
+    worker.use(
+      getReadApplicationMetricsMockHandler({
+        ...metrics,
+        process: { rss, cpu, current: { rss: current.rss, cpu: current.cpu } },
+      }),
+    );
+    const screen = await renderApp(pageOf("local"));
+    const performance = panelOf(screen, "Performances");
+
+    await expect
+      .element(
+        performance.getByRole("img", { name: "Mémoire, maintenant : Totale (RSS) 182,4 Mo." }),
+      )
+      .toBeVisible();
+    await expect
+      .element(performance.getByRole("img", { name: "Processeur, maintenant : D'un cœur 5,1 %." }))
+      .toBeVisible();
+    expect(performance.getByRole("img", { name: /^Boucle d'événements/ }).elements()).toEqual([]);
+  });
+
   it("measures and reads the API chosen when the environment deploys several", async () => {
     const BACK_OFFICE = "0198f0b2-0000-7000-8000-0000000000e4";
     listen();

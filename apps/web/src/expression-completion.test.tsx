@@ -21,6 +21,7 @@ import type { Repository } from "#src/api/generated/api.schemas";
 import { ANY_FIELD, SENTINEL } from "#src/components/organigram/expression-completion";
 import { STATUS_TEXT } from "#src/components/use-language-server";
 import { ROOT } from "#src/lib/language-server";
+import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, type RenderOptions, renderApp } from "#src/testing";
 
@@ -409,9 +410,11 @@ const worker = mockApi(
   ),
 );
 
-/** The editor at the workflow, in the organigramme, its first view. */
-const open = (options: RenderOptions = {}) =>
-  renderApp(`/projects/boutique/editor?path=${PATH}`, options);
+/** The editor at the workflow, in its stack, where its steps open their drawer. */
+const open = (options: RenderOptions = {}) => {
+  setPreferences({ editorView: "pile" });
+  return renderApp(`/projects/boutique/editor?path=${PATH}`, { keepPreferences: true, ...options });
+};
 
 /** As long as TypeScript, the writer and the reading again may take under load. */
 const SOON = { timeout: 5000 };
