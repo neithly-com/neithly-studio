@@ -259,6 +259,11 @@ describe("the monitoring of an environment", () => {
       ],
       ["Site", "Répond", "https://boutique.fr", "HTTP 200"],
     ]);
+    // Each state in its colour (feedback p. 29): green when it answers, amber for a key refused.
+    const stateOf = (row: number) =>
+      table.element().querySelectorAll("tbody tr")[row]!.querySelectorAll("td")[0]!;
+    expect(stateOf(0).className).toContain("text-status-waiting");
+    expect(stateOf(1).className).toContain("text-status-completed");
     await expect
       .element(table.getByRole("link", { name: "API principale" }))
       .toHaveAttribute("href", "/projects/boutique/environments/production/apps/api");
