@@ -63,6 +63,7 @@ import {
   environmentPlanSchema,
   environmentVariablesSchema,
   environmentSchema,
+  filtersUseGroups,
   filtersUseIn,
   insertRowSchema,
   insertRowsSchema,
@@ -645,6 +646,7 @@ export class ProjectsController {
     return this.health.read(params, async (target) => {
       await this.admin.require(target, "tables");
       if (filtersUseIn(query.filter)) await this.admin.require(target, "rows.in");
+      if (filtersUseGroups(query.filter)) await this.admin.require(target, "rows.groups");
       return this.admin.get(target, `tables/${params.table}/rows`, adminRowsSchema, {
         query: asQuery(query),
         on404: "resource",

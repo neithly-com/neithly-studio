@@ -97,7 +97,18 @@ const filter = z.object({
   value: z.unknown().optional(),
 });
 
-/** `filter` is a JSON array of conditions, all of which a row meets. */
+type FilterNode = z.infer<typeof filter> | { all: FilterNode[] } | { any: FilterNode[] };
+
+/** Revision 24: a filter, or a group of them that a row meets all of, or any of. */
+const filterNode: z.ZodType<FilterNode> = z.lazy(() =>
+  z.union([
+    filter,
+    z.object({ all: z.array(filterNode).min(1).max(20) }),
+    z.object({ any: z.array(filterNode).min(1).max(20) }),
+  ]),
+);
+
+/** `filter` is a JSON array of conditions or groups, all of which a row meets. */
 const rowsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(MAX_ROWS).default(DEFAULT_ROWS),
   offset: z.coerce.number().int().min(0).default(0),
@@ -113,7 +124,7 @@ const rowsQuery = z.object({
         return z.NEVER;
       }
     })
-    .pipe(z.array(filter).max(20))
+    .pipe(z.array(filterNode).max(20))
     .optional(),
 });
 

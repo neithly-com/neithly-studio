@@ -335,6 +335,53 @@ describe("the data of the admin API", () => {
     expect(wrong.body.message).toMatch(/invalid input syntax for type uuid/);
   });
 
+  it("keeps the rows that meet all or any of the filters of a group, groups in groups (revision 24)", async () => {
+    const labels = async (filter: unknown) =>
+      (
+        await rowsOf("admin_probe_items", { sort: "label", filter: JSON.stringify(filter) }).expect(
+          200,
+        )
+      ).body.rows.map((row: { label: string }) => row.label);
+
+    // Any one of: a label, or a count of exactly 1 made of two filters that must both hold.
+    expect(
+      await labels([
+        {
+          any: [
+            { column: "label", op: "eq", value: "c-plain" },
+            {
+              all: [
+                { column: "count", op: "gte", value: 1 },
+                { column: "count", op: "lte", value: 1 },
+              ],
+            },
+          ],
+        },
+      ]),
+    ).toEqual(["a-plain", "c-plain"]);
+    // The list of a request is all of its items, groups or not.
+    expect(
+      await labels([
+        { column: "count", op: "notNull" },
+        {
+          any: [
+            { column: "label", op: "contains", value: "b-" },
+            { column: "count", op: "eq", value: 1 },
+          ],
+        },
+      ]),
+    ).toEqual(["a-plain", "b-50%_off"]);
+
+    // At most 4 levels, and a group has a filter.
+    let deep: unknown = { column: "label", op: "notNull" };
+    for (let level = 0; level < 5; level++) deep = { all: [deep] };
+    const tooDeep = await rowsOf("admin_probe_items", { filter: JSON.stringify([deep]) }).expect(
+      400,
+    );
+    expect(tooDeep.body.message).toBe("Filters grouped over 4 levels deep");
+    await rowsOf("admin_probe_items", { filter: JSON.stringify([{ any: [] }]) }).expect(400);
+  });
+
   it("refuses a table or a column the code does not declare, and a value Postgres refuses", async () => {
     await rowsOf("wf.runs").expect(404);
     await rowsOf("runs").expect(404);
