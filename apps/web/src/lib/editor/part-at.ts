@@ -26,6 +26,9 @@ export function partAtLine(nodes: readonly OutlineNode[], line: number): Outline
       case "if":
         [...node.checks, ...node.whenTrue, ...node.whenFalse].forEach(visit);
         break;
+      case "switch":
+        node.cases.forEach((one) => one.body.forEach(visit));
+        break;
       default:
         break;
     }

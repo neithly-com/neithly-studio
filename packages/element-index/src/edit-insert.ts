@@ -21,7 +21,7 @@ import {
 } from "./edit-writer";
 import type { WorkflowIn } from "./read-file";
 import { say } from "./say";
-import { argumentsOf, children, ifBranches, importedBy } from "./syntax";
+import { argumentsOf, children, ifBranches, importedBy, switchCases } from "./syntax";
 import type { FieldType, OutlineNode } from "./types";
 import { functionParts } from "./workflow";
 
@@ -69,10 +69,12 @@ export function insertPart(writer: Writer, place: PartPlace, part: NewPart) {
     workflow = found.workflow;
     const run = runFor(writer, workflow, part);
     const target = blockFor(writer, place.first, place.branch, found.node);
-    const at = target.block ? target.block.from + 1 : target.after;
+    const at = target.block ? target.block.from + 1 : (target.after ?? target.label.to);
     checkPart(writer, workflow, part, { scope: target.scope, run, at });
     if (target.block) insertFirst(writer, target.block, target.outer, lines(workflow));
-    else addClause(writer, target.clause, target.after, target.outer, lines(workflow));
+    else if (target.clause) {
+      addClause(writer, target.clause, target.after, target.outer, lines(workflow));
+    } else insertInCase(writer, target.label, target.outer, lines(workflow));
   }
   const imports = importsFor(part);
   if (part.kind === "step" && workflow.body) {
@@ -253,6 +255,9 @@ function checkPart(
     case "while":
       checkExpression(part.condition, say("valueName.condition"));
       break;
+    case "switch":
+      checkExpression(part.subject, say("valueName.subject"));
+      break;
     case "fail":
       checkStatus(part.status);
       break;
@@ -302,6 +307,8 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
       return [`for (const ${part.item} of ${part.over}) {`, "}"];
     case "while":
       return [`while (${part.condition}) {`, "}"];
+    case "switch":
+      return [`switch (${part.subject}) {`, "  default:", "}"];
   }
 }
 
@@ -368,15 +375,26 @@ function blockFor(
   branch: string | undefined,
   node: OutlineNode,
 ):
-  | { block: SyntaxNode; outer: string; scope: SyntaxNode }
+  | { block: SyntaxNode; outer: string; scope: SyntaxNode; clause?: undefined; after?: undefined }
   | {
       block?: undefined;
       clause: "catch" | "finally" | "else";
       after: number;
       outer: string;
       scope: SyntaxNode;
+      label?: undefined;
+    }
+  // A case of a switch whose statements are not in braces: they follow its last label.
+  | {
+      block?: undefined;
+      clause?: undefined;
+      after?: undefined;
+      label: SyntaxNode;
+      outer: string;
+      scope: SyntaxNode;
     } {
-  const branches = BRANCHES[node.kind];
+  const branches =
+    node.kind === "switch" ? node.cases.map((_, index) => `case:${index}`) : BRANCHES[node.kind];
   if (!branches) refuse(say("part.holdsNone"));
   if (branch !== undefined && !branches.includes(branch)) {
     refuse(say("part.noBranch", { branch }));
@@ -389,6 +407,18 @@ function blockFor(
         refuse(say("part.groupExpression"));
       }
       return { block: body, outer: indentOf(writer.lineAt(call.from).text), scope: body };
+    }
+    case "switch": {
+      const statement = writer.syntaxAt(at, "SwitchStatement");
+      const found = switchCases(statement)[Number(branch?.slice("case:".length))];
+      if (!found) refuse(say("part.noBranch", { branch: branch ?? "none" }));
+      const braced = found.statements.length === 1 ? found.statements[0] : undefined;
+      // `case "a": { … }`: the new part goes first in the braces.
+      if (braced?.name === "Block") {
+        return { block: braced, outer: indentOf(writer.lineAt(braced.from).text), scope: braced };
+      }
+      const label = found.labels.at(-1) as SyntaxNode;
+      return { label, outer: indentOf(writer.lineAt(label.from).text), scope: statement };
     }
     case "for": {
       const statement = writer.syntaxAt(at, "ForStatement", "WhileStatement", "DoStatement");
@@ -450,6 +480,16 @@ function insertFirst(writer: Writer, block: SyntaxNode, outer: string, lines: st
   if (remark) writer.change(opening.to, opening.to, written);
   else if (empty) writer.change(block.from + 1, block.to - 1, `${written}\n${outer}`);
   else writer.change(block.from + 1, block.from + 1, written);
+}
+
+/** Lines first in a case of a switch, one level in from its label (`outer` is the indentation of the label). */
+function insertInCase(writer: Writer, label: SyntaxNode, outer: string, lines: string[]) {
+  const indent = outer + writer.unit;
+  const written = lines.map((line) => `\n${indent}${line}`).join("");
+  // Under the comment its label's line ends with, which stays where it is; right after the label
+  // when code follows it on its line (`case "a": go(); break;`), or the part would come last.
+  const at = restIsBlank(writer, label.to) ? writer.lineAt(label.to).to : label.to;
+  writer.change(at, at, written);
 }
 
 /** A `catch`, `finally` or `else` the statement lacks, with the lines in it. */

@@ -3628,6 +3628,7 @@ const placeOfValues = (node: OutlineNode) =>
 export const hasValues = (node: OutlineNode) =>
   (node.kind === "if" && node.test !== undefined && node.checks.length === 0 && !node.calls) ||
   (node.kind === "for" && node.test !== undefined && !node.calls) ||
+  (node.kind === "switch" && node.test !== undefined && !node.calls) ||
   node.kind === "emit" ||
   node.kind === "wait" ||
   (node.kind === "step" &&
@@ -3714,6 +3715,20 @@ export function PartValues({
           names={names}
           inputFields={inputFields}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
+        />
+      ) : null;
+    // What a switch looks at is a value, not a condition: the form that builds a condition does
+    // not fit it.
+    case "switch":
+      return node.test ? (
+        <ValueEditor
+          label={t("drawer.switchOn")}
+          value={node.test}
+          names={names}
+          inputFields={inputFields}
+          disabled={disabled}
+          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+          onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
         />
       ) : null;
     case "emit":

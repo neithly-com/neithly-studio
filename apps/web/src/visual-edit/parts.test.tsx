@@ -124,6 +124,33 @@ describe("adding, removing and renaming parts", () => {
     await expect.poll(code, SOON).toContain("while (input.order_id === null) {");
   });
 
+  it("adds a switch with its default case, puts a part in that case, and changes what it looks at", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    await menu.getByRole("option", { name: "Selon", exact: true }).click();
+
+    await expect.element(menu, SOON).not.toBeInTheDocument();
+    await expect.poll(code, SOON).toContain("switch (true) {\n          default:\n        }");
+    const drawer = screen.getByRole("complementary", { name: /· Selon$/ });
+    await expect.element(drawer, SOON).toBeVisible();
+    const subject = drawer.getByRole("group", { name: "Selon", exact: true });
+    await subject.getByRole("button", { name: "Expression" }).click();
+    await subject.getByRole("textbox").fill("input.kind");
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(code, SOON).toContain("switch (input.kind) {");
+
+    await drawer.getByRole("button", { name: "Dans par défaut" }).click();
+    await screen
+      .getByRole("dialog", { name: /^Ajouter dans par défaut de Selon/ })
+      .getByRole("option", { name: "Dormir", exact: true })
+      .click();
+    await expect
+      .poll(code, SOON)
+      .toContain('default:\n            await sleep("1h", { key: "pause" });');
+  });
+
   it("offers the kinds in groups under its button, and previews the one highlighted", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
@@ -147,6 +174,7 @@ describe("adding, removing and renaming parts", () => {
     ]);
     expect(offered("Contrôle")).toEqual([
       "Si",
+      "Selon",
       "Pour chaque",
       "Tant que",
       "Essayer",
@@ -229,9 +257,9 @@ describe("adding, removing and renaming parts", () => {
     await expect
       .element(menu.getByRole("option", { name: "Échouer", exact: true }))
       .toHaveAttribute("aria-selected", "true");
-    // Round to the first, then down the seven rows of Données to Si and Pour chaque.
+    // Round to the first, then down the seven rows of Données to Si, Selon and Pour chaque.
     await userEvent.keyboard(
-      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}",
+      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}",
     );
     await expect.element(menu.getByRole("region", { name: "Aperçu : Pour chaque" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
@@ -241,8 +269,8 @@ describe("adding, removing and renaming parts", () => {
 
     await end.click();
     await userEvent.keyboard(
-      // Past « Tant que », to Essayer.
-      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}",
+      // Past « Selon » and « Tant que », to Essayer.
+      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}",
     );
     await expect
       .poll(code, SOON)

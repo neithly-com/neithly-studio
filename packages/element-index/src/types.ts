@@ -298,10 +298,36 @@ export type OutlineNode =
       calls?: true;
       body: OutlineNode[];
     }
+  /**
+   * A `switch`: one branch per group of labels. Labels with nothing between them (`case "a":
+   * case "b":`) are one case. The `break` that ends a case is not a part.
+   */
+  | {
+      kind: "switch";
+      at: Location;
+      /** What is switched on, as written: `input.kind`. */
+      subject: string;
+      /** The subject as a value, for the editor. */
+      test?: Value;
+      /** Whether the subject calls a step or the engine: the editor shows it read only. */
+      calls?: true;
+      cases: SwitchCase[];
+    }
   | { kind: "fail"; at: Location; status?: number; message?: string; asCode?: AsCode }
   /** `leaves`: the key of the group a return in its function leaves; the run goes on after it. */
   | { kind: "return"; at: Location; value: string; leaves?: string }
   | { kind: "code"; at: Location };
+
+/** A case of a `switch`: its labels as written (`"a"`), `default` among them or not. */
+export interface SwitchCase {
+  /** The expressions of its `case` labels, as written. */
+  labels: string[];
+  /** Whether a `default:` label is one of its labels. */
+  isDefault: boolean;
+  /** From its first label to its last statement. */
+  at: Location;
+  body: OutlineNode[];
+}
 
 export type KeyedNode = {
   /** Its key in the call, as written: `label`. */
