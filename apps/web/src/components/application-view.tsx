@@ -207,6 +207,14 @@ export function ApplicationView({
     </div>
   );
 
+  // Where an application has no tabs (not deployed here, not read, not up, or a site), its
+  // settings stay below what the page says: its name, group and removal are never out of reach.
+  const ownSettings = (
+    <div className="mt-6">
+      <ApplicationSettings project={project} application={application} />
+    </div>
+  );
+
   if (!deployment) {
     const awaited = awaitsTheTool(environment, application);
     return (
@@ -222,6 +230,7 @@ export function ApplicationView({
             <p className="text-sm text-muted-foreground">{awaited}</p>
           )}
         </div>
+        {ownSettings}
       </>
     );
   }
@@ -234,6 +243,7 @@ export function ApplicationView({
         ) : (
           <Loading>{t("checking")}</Loading>
         )}
+        {ownSettings}
       </>
     );
   }
@@ -263,6 +273,7 @@ export function ApplicationView({
         >
           {problemSaid(mine.state, environment)}
         </LoadError>
+        {ownSettings}
       </>
     );
   }
@@ -283,6 +294,7 @@ export function ApplicationView({
             hint={<Time value={health.data.checkedAt} />}
           />
         </dl>
+        {ownSettings}
       </>
     );
   }

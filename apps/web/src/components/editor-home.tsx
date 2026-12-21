@@ -10,7 +10,7 @@ import {
   Workflow,
   Zap,
 } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import {
@@ -28,7 +28,9 @@ import { ElementIndexPanel } from "#src/components/element-index";
 import { fileIconOf } from "#src/components/file-explorer";
 import { GoneBranchDrafts } from "#src/components/gone-branch-drafts";
 import { Loading } from "#src/components/load-state";
+import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { PageHeading } from "#src/components/page-heading";
+import { useWriteProject } from "#src/components/project-writes";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
@@ -38,7 +40,7 @@ import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { fileName, folderOf } from "#src/lib/editor/files";
 import { listOf } from "#src/lib/format";
-import { overviewLink, projectEditorLink, projectSettingsLink } from "#src/lib/links";
+import { overviewLink, projectEditorLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
 import { keyLabel, KEYMAP, type Shortcut } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
@@ -436,6 +438,8 @@ export function EditorHome({
   onRetire?: (path: string) => void;
 }) {
   const { t } = useTranslation(["editor", "common"]);
+  const writeProject = useWriteProject();
+  const [creatingApplication, setCreatingApplication] = useState(false);
   const opened = usePreference((preferences) => preferences.recentFiles[project.id]) ?? NO_FILES;
   const recent = useStillThere(project.id, branch, opened, drafts);
   const following = project.environments
@@ -463,12 +467,21 @@ export function EditorHome({
         {project.applications.length === 0 && (
           <Card title={t("home.noApplication.title")}>
             <p className="text-sm text-muted-foreground">{t("home.noApplication.body")}</p>
-            <Link
-              {...projectSettingsLink(project.slug, "applications")}
-              className={cn(textLink, "w-fit text-sm")}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-fit"
+              onClick={() => setCreatingApplication(true)}
             >
               {t("home.noApplication.action")}
-            </Link>
+            </Button>
+            <NewApplicationDialog
+              project={project}
+              open={creatingApplication}
+              onOpenChange={setCreatingApplication}
+              write={writeProject}
+            />
           </Card>
         )}
 

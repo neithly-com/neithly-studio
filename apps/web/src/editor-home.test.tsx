@@ -252,7 +252,11 @@ describe("the home of the editor", () => {
     const screen = await renderApp(editor);
     const card = screen.getByRole("region", { name: "Pas encore d'application" });
     await expect.element(card).toBeVisible();
-    await expect.element(card.getByRole("link", { name: "Nouvelle application" })).toBeVisible();
+    // The settings of the project no longer list the applications: the card opens the dialog.
+    await card.getByRole("button", { name: "Nouvelle application" }).click();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Nouvelle application" }))
+      .toBeVisible();
   });
 
   it("lists the files opened in the project, the latest first", async () => {

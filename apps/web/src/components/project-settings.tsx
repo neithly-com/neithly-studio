@@ -11,7 +11,6 @@ import {
 } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
-import { ApplicationsSection } from "#src/components/applications-section";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
 import { EditorDefaults } from "#src/components/editor-defaults";
 import { FormError } from "#src/components/form";
@@ -28,6 +27,7 @@ import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
 import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
+import { UnrecognisedFolders } from "#src/components/unrecognised-folders";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { homeLink } from "#src/lib/links";
@@ -37,7 +37,7 @@ export const PROJECT_SETTINGS_TABS = ["general", "editor", "repository"] as cons
 export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_TABS)[number];
 
 /**
- * The settings of a project, in tabs: « Général » (the project, its applications, its deletion),
+ * The settings of a project, in tabs: « Général » (the project, its deletion),
  * « Éditeur » and « Dépôt ». The tabs of the mockup with nothing behind them yet (Variables, IA,
  * Journal) are left out.
  */
@@ -67,12 +67,7 @@ export function ProjectSettings({
     <>
       <NameSection project={project} write={write} />
 
-      <ApplicationsSection
-        project={project}
-        read={read.data}
-        isError={read.isError}
-        write={write}
-      />
+      <UnrecognisedFolders project={project} read={read.data} />
 
       <section
         aria-labelledby={`${id}-danger`}

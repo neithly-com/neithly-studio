@@ -6,10 +6,12 @@ import { userEvent } from "vitest/browser";
 import { getReadApplicationRoutesQueryKey } from "#src/api/generated/api";
 import {
   getListEnvironmentWorkflowsMockHandler,
+  getDeleteApplicationMockHandler,
   getListProjectsMockHandler,
   getReadApplicationLogsMockHandler,
   getReadApplicationMetricsMockHandler,
   getReadApplicationRoutesMockHandler,
+  getReadApplicationsMockHandler,
   getReadEnvironmentHealthMockHandler,
   getReadEnvironmentPlanMockHandler,
   getReadEnvironmentRunStatsMockHandler,
@@ -129,6 +131,7 @@ const worker = mockApi(
 );
 
 const api = "/projects/boutique/environments/local/apps/api";
+const site = "/projects/boutique/environments/local/apps/site";
 
 describe("the page of an application", () => {
   it("says how an API answers, its address, its revision, what it serves", async () => {
@@ -248,6 +251,303 @@ describe("the page of an application", () => {
     await userEvent.fill(name, "API de la boutique");
     await userEvent.keyboard("{Enter}");
     expect(sent).toHaveLength(1);
+  });
+
+  it("makes a group from the list of its tab of settings, and files the application in it", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      getRenameApplicationMockHandler(async ({ request }) => {
+        const body = (await request.json()) as { name: string; group: string | null };
+        sent.push(body);
+        return { ...project.applications[0]!, ...body };
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    await screen.getByRole("combobox", { name: "Groupe" }).selectOptions("Nouveau groupe…");
+    const named = screen.getByRole("textbox", { name: "Nom du nouveau groupe" });
+    await expect.element(named).toHaveFocus();
+    // Nothing is sent for a name left empty: the field closes.
+    await userEvent.keyboard("{Enter}");
+    await expect.element(named).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+
+    await screen.getByRole("combobox", { name: "Groupe" }).selectOptions("Nouveau groupe…");
+    await userEvent.fill(screen.getByRole("textbox", { name: "Nom du nouveau groupe" }), "Interne");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => sent)
+      .toEqual([{ name: project.applications[0]!.name, group: "Interne" }]);
+  });
+
+  it("deletes an application whose folder is gone in two steps from its tab of settings, then goes back to the project", async () => {
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
+    let deleted = 0;
+    worker.use(
+      getListProjectsMockHandler(() => ({
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
+      })),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: null,
+        changed: false,
+        applications: [gone],
+        kinds: {},
+        unrecognised: [],
+      }),
+      getDeleteApplicationMockHandler(() => {
+        deleted += 1;
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    await expect
+      .element(screen.getByText(/^Pas de dossier dans le dépôt : apps\/api/))
+      .toBeVisible();
+    await screen.getByRole("button", { name: `Supprimer l'application ${gone.name}…` }).click();
+    const dialog = screen.getByRole("alertdialog", {
+      name: `Supprimer l'application ${gone.name} ?`,
+    });
+    await dialog.getByRole("button", { name: `Je veux supprimer ${gone.name}` }).click();
+    await dialog.getByRole("textbox", { name: "Nom de l'application" }).fill(gone.name);
+    await dialog.getByRole("button", { name: `Supprimer ${gone.name}` }).click();
+
+    await expect.poll(() => deleted).toBe(1);
+    await expect
+      .poll(() => screen.router.state.location.pathname)
+      .toBe(`/projects/${project.slug}`);
+  });
+
+  it("says both branches when its folder is gone from that of Dev too (N3)", async () => {
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
+      }),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: "dev",
+        problem: null,
+        changed: false,
+        applications: [gone],
+        kinds: {},
+        unrecognised: [],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+
+    await expect
+      .element(
+        screen.getByText(
+          "Pas de dossier dans le dépôt : apps/api n'est plus sur main ni sur dev. Ses adresses restent jusqu'à ce que vous la supprimiez.",
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it("says why a folder is no longer an application, and offers to delete it", async () => {
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
+      }),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: null,
+        changed: false,
+        applications: [gone],
+        kinds: {},
+        unrecognised: [{ folder: "api", reason: "not_json" }],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+
+    await expect
+      .element(screen.getByText("Pas reconnue : Son package.json n'est pas un objet JSON."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: `Supprimer l'application ${gone.name}…` }))
+      .toBeVisible();
+  });
+
+  it("shows an application to come as such, and deletes it with its files kept in the changes", async () => {
+    const upcoming = {
+      ...project.applications[0]!,
+      missingSince: "2026-12-08T10:00:00.000Z",
+      upcoming: true,
+    };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...project, applications: [upcoming, ...project.applications.slice(1)] }],
+      }),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: null,
+        changed: false,
+        applications: [upcoming],
+        kinds: {},
+        unrecognised: [],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+
+    await expect
+      .element(
+        screen.getByText(
+          "Pas encore lue : ses fichiers attendent d'être commités, ou leur branche d'être fusionnée.",
+        ),
+      )
+      .toBeVisible();
+    await screen.getByRole("button", { name: `Supprimer l'application ${upcoming.name}…` }).click();
+    await expect
+      .element(
+        screen
+          .getByRole("alertdialog")
+          .getByText(
+            "Ses fichiers restent dans les changements de leur branche, où les abandonner.",
+          ),
+      )
+      .toBeVisible();
+  });
+
+  it("removes an application by its folder, as drafts of the branch of Dev, then says they wait (L15)", async () => {
+    const HEAD = "4e1f0c2a9b8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f";
+    const files = ["apps/site/package.json", "apps/site/src/main.tsx"];
+    let deleted: string[] = [];
+    const sent: unknown[] = [];
+    const draftOf = (path: string) => ({
+      path,
+      kind: "deleted",
+      base: HEAD,
+      baseSha: "a".repeat(40),
+      updatedAt: "2026-12-16T09:00:00.000Z",
+      stale: false,
+      conflicted: false,
+      savedBy: null,
+    });
+    worker.use(
+      getListProjectsMockHandler({ projects: [boutique] }),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: "dev",
+        problem: null,
+        changed: false,
+        applications: boutique.applications,
+        kinds: {},
+        unrecognised: [],
+      }),
+      http.get("*/projects/:projectId/repository/drafts", ({ request }) =>
+        HttpResponse.json({
+          branch: new URL(request.url).searchParams.get("branch"),
+          head: HEAD,
+          drafts: deleted.map(draftOf),
+        }),
+      ),
+      http.get("*/projects/:projectId/repository/files", ({ request }) =>
+        HttpResponse.json({
+          branch: new URL(request.url).searchParams.get("branch"),
+          paths: ["README.md", ...files],
+          truncated: false,
+        }),
+      ),
+      http.get("*/projects/:projectId/repository/drafts/file", () =>
+        HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 }),
+      ),
+      http.get("*/projects/:projectId/repository/file", ({ request }) =>
+        HttpResponse.json({
+          branch: "dev",
+          path: new URL(request.url).searchParams.get("path"),
+          sha: "a".repeat(40),
+          commit: HEAD,
+          size: 12,
+          encoding: "utf-8",
+          content: "export {};\n",
+        }),
+      ),
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: HEAD,
+          truncated: false,
+          elements: [],
+          problems: [],
+        }),
+      ),
+      http.post("*/projects/:projectId/repository/search", () =>
+        HttpResponse.json({ files: [], truncated: false, partial: false, timedOut: false }),
+      ),
+      http.post("*/projects/:projectId/repository/drafts/delete", async ({ request }) => {
+        const body = (await request.json()) as { path: string; deletes: string[] };
+        sent.push(body);
+        deleted = [body.path, ...body.deletes];
+        return HttpResponse.json({
+          file: null,
+          rewritten: [],
+          deleted: body.deletes.map((path) => ({ path, draft: null })),
+        });
+      }),
+    );
+    const screen = await renderApp(`${site}?tab=settings`);
+    await screen.getByRole("button", { name: "Retirer l'application Site du code…" }).click();
+    const dialog = screen.getByRole("alertdialog", { name: "Supprimer le dossier site ?" });
+    await expect
+      .element(dialog.getByText(/^Ses 2 fichiers seront supprimés de dev au prochain commit/))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText(/^L'application Site part avec lui/))
+      .toMatchTextContent(/Ses adresses et ses clés restent dans les réglages/);
+    expect(sent).toEqual([]);
+    await dialog.getByRole("button", { name: "Supprimer" }).click();
+
+    await expect
+      .element(
+        screen.getByText(/^La suppression de son dossier attend dans les changements de dev/),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Ouvrir l'éditeur pour la commiter" }))
+      .toHaveAttribute("href", "/projects/boutique/editor?branch=dev");
+    expect(screen.getByRole("button", { name: /^Retirer/ }).query()).toBeNull();
+    expect(sent).toEqual([{ branch: "dev", path: files[0], deletes: [files[1]], rewrites: [] }]);
+  });
+
+  it("refuses a name another application has, and says it under the field", async () => {
+    worker.use(
+      http.patch("*/projects/:projectId/applications/:applicationId", () =>
+        HttpResponse.json(
+          { statusCode: 409, message: "The project already has an application named Site." },
+          { status: 409 },
+        ),
+      ),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    const name = screen.getByRole("textbox", { name: "Nom" });
+    await expect.element(name).toHaveValue(project.applications[0]!.name);
+    await userEvent.fill(name, "Site");
+    await expect.element(name).toHaveValue("Site");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(name, { timeout: 5000 }).toHaveAttribute("aria-invalid", "true");
+    await expect
+      .element(screen.getByText("Ce projet a déjà une application de ce nom."), { timeout: 5000 })
+      .toBeVisible();
+  });
+
+  it("offers no deletion while its folder is there and the executor cannot say how", async () => {
+    worker.use(
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: "executor_unavailable",
+        changed: false,
+        applications: [],
+        kinds: {},
+        unrecognised: [],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    await expect.element(screen.getByRole("textbox", { name: "Nom" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Zone de danger" }).elements()).toEqual([]);
   });
 
   it("refuses an empty name in the field, without sending it", async () => {
