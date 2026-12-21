@@ -161,7 +161,7 @@ describe("an environment of the project", () => {
 
     await expect
       .element(
-        screen.getByRole("heading", { name: "Modifier l'environnement Production", level: 1 }),
+        screen.getByRole("heading", { name: "Réglages de l'environnement Production", level: 1 }),
       )
       .toBeVisible();
     await expect.element(screen.getByText("Déployé par vous,")).toBeVisible();

@@ -14,7 +14,7 @@
   "you": "you",
   "loading": "Loading the people…",
   "failed": "The people could not be read.",
-  "list": "People",
+  "list": "Members",
   "since": "Since {{date}}",
   "remove": {
     "label": "Remove {{name}}",

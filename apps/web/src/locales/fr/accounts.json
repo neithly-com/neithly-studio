@@ -14,7 +14,7 @@
   "you": "vous",
   "loading": "Chargement des personnes…",
   "failed": "Les personnes n'ont pas pu être lues.",
-  "list": "Personnes",
+  "list": "Membres",
   "since": "Depuis le {{date}}",
   "remove": {
     "label": "Retirer {{name}}",
