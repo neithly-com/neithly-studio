@@ -297,6 +297,7 @@
     "valuesInCode": "These values are not written column by column: change them in the Code view.",
     "updateChangesOne": "An update changes at least one column.",
     "missingOf": "A failure for want of a row is that of a read, an update or a deletion.",
+    "conflictColumn": "The column {{name}} is not one this step writes: give it a value first.",
     "noConflict": "This step does not update a row that exists.",
     "insertReturnsRow": "An insertion always returns its row: it does not fail for want of one.",
     "countReturnsNumber": "A count or a total always returns a number: it does not fail for want of a row.",

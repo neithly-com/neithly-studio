@@ -1609,30 +1609,93 @@ describe("an insert that updates the row already there (#921)", () => {
     expect(databaseOf(columns, "save")?.conflict).toBeDefined();
   });
 
-  it("is added as a step with a clause that sets nothing yet, on the key given", () => {
-    const part = (key?: string): NewPart => ({
+  it("is added with a clause that changes nothing and runs, as a form the drawer reads", () => {
+    const part: NewPart = {
       kind: "step",
       name: "saveOrder",
       does: "insert",
       table: { local: "ordersTable", from: "@repo/db" },
-      upsert: key === undefined ? {} : { key },
-    });
-    const place = { first: "run" } as const;
-    const result = editWorkflow(PATH, STOCK, { kind: "insert", place, part: part() });
+      upsert: true,
+    };
+    const result = editWorkflow(PATH, STOCK, { kind: "insert", place: { first: "run" }, part });
     if ("refused" in result) throw new Error(result.refused);
     const text = applyChanges(STOCK, result.changes);
     expect(text).toContain(
-      "await this.db.insert(ordersTable).values({}).onConflictDoUpdate({ target: ordersTable.id, set: {} });",
+      "await this.db.insert(ordersTable).values({}).onConflictDoUpdate({ target: ordersTable.id, set: { id: ordersTable.id } });",
     );
-    expect(databaseOf(text, "saveOrder")).toMatchObject({
-      operation: "insert",
-      conflict: { code: "{ target: ordersTable.id, set: {} }" },
+    expect(databaseOf(text, "saveOrder")?.conflict).toEqual({
+      code: "{ target: ordersTable.id, set: { id: ordersTable.id } }",
+      key: "id",
+      columns: [],
     });
-    const keyed = editWorkflow(PATH, STOCK, { kind: "insert", place, part: part("email") });
-    if ("refused" in keyed) throw new Error(keyed.refused);
-    expect(applyChanges(STOCK, keyed.changes)).toContain("target: ordersTable.email");
-    expect(editWorkflow(PATH, STOCK, { kind: "insert", place, part: part("a b") })).toMatchObject({
-      refused: expect.stringContaining("a b"),
+  });
+
+  describe("its form", () => {
+    const form = (key: string, columns: string[], known?: string[]) => (at: number) =>
+      ({ kind: "conflict-form", at, key, columns, ...(known ? { known } : {}) }) as Edit;
+
+    it("reads the key and the columns of a clause in its shape, else only the code", () => {
+      // The columns `values` writes, each with its own value.
+      expect(databaseOf(UPSERT, "save")?.conflict).toMatchObject({
+        key: "customer_email",
+        columns: ["total_cents"],
+      });
+      const other = UPSERT.replace("set: { total_cents: total }", "set: { total_cents: 0 }");
+      expect(databaseOf(other, "save")?.conflict).not.toHaveProperty("key");
+      const more = UPSERT.replace(
+        "set: { total_cents: total }",
+        "set: { total_cents: total }, where: x",
+      );
+      expect(databaseOf(more, "save")?.conflict).not.toHaveProperty("key");
+    });
+
+    it("writes the key and the columns, each given what values gives it", () => {
+      const both = applied("save", form("id", ["customer_email", "total_cents"]), UPSERT);
+      expect(both).toContain(
+        "onConflictDoUpdate({ target: ordersTable.id, set: { customer_email: email, total_cents: total } })",
+      );
+      expect(databaseOf(both, "save")?.conflict).toMatchObject({
+        key: "id",
+        columns: ["customer_email", "total_cents"],
+      });
+      const none = applied("save", form("customer_email", []), UPSERT);
+      expect(none).toContain(
+        "{ target: ordersTable.customer_email, set: { customer_email: ordersTable.customer_email } }",
+      );
+      expect(databaseOf(none, "save")?.conflict).toMatchObject({ columns: [] });
+    });
+
+    it("follows the value of an updated column when it changes or goes, as the form reads it", () => {
+      const ticked = applied("save", form("id", ["total_cents"]), UPSERT);
+      const changed = applied("save", column("total_cents", { fixed: "0" }), ticked);
+      expect(changed).toContain('.values({ customer_email: email, total_cents: "0" })');
+      expect(changed).toContain('set: { total_cents: "0" } }');
+      expect(databaseOf(changed, "save")?.conflict).toMatchObject({
+        key: "id",
+        columns: ["total_cents"],
+      });
+      // Taken off, the column is no longer updated: the key alone stays, which changes nothing.
+      const taken = applied("save", column("total_cents"), ticked);
+      expect(taken).toContain("set: { id: ordersTable.id } }");
+      expect(databaseOf(taken, "save")?.conflict).toMatchObject({ key: "id", columns: [] });
+      // A column the clause does not update leaves it alone.
+      const other = applied("save", column("customer_email", { fixed: "a" }), ticked);
+      expect(other).toContain("set: { total_cents: total } }");
+    });
+
+    it("refuses a column the step does not write, a key that is none, and a step with no clause", () => {
+      expect(apply("save", form("id", ["status"]), UPSERT)).toMatchObject({
+        refused: expect.stringContaining("status"),
+      });
+      expect(apply("save", form("nope", [], ["id"]), UPSERT)).toMatchObject({
+        refused: expect.stringContaining("nope"),
+      });
+      expect(apply("save", form("a b", []), UPSERT)).toMatchObject({
+        refused: expect.stringContaining("a b"),
+      });
+      expect(apply("save", form("id", []), STOCK)).toEqual({
+        refused: "This step does not update a row that exists.",
+      });
     });
   });
 });

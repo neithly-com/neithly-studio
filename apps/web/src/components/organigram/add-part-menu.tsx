@@ -322,7 +322,7 @@ function partOf(
     case "upsert":
       return typeof row === "string"
         ? row
-        : { kind: "step", name: "saveRow", does: "insert", table: row, upsert: {} };
+        : { kind: "step", name: "saveRow", does: "insert", table: row, upsert: true };
     case "update":
       return typeof row === "string"
         ? row

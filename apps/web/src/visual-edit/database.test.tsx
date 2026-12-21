@@ -1507,7 +1507,7 @@ return orderRow;`);
       .toBeVisible();
   });
 
-  it("adds an insert that updates the row there, and changes its clause as code (#921)", async () => {
+  it("adds an insert that updates the row there, a step that runs, and gives its key and columns (#921)", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
     await screen.getByRole("button", { name: "Ajouter après" }).click();
@@ -1515,18 +1515,34 @@ return orderRow;`);
     await menu
       .getByRole("option", { name: "Insérer ou mettre à jour une ligne", exact: true })
       .click();
+    // A clause that changes nothing, valid: the step runs as soon as it is added.
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(
-        "await this.db.insert(ordersTable).values({}).onConflictDoUpdate({ target: ordersTable.id, set: {} });",
+        "await this.db.insert(ordersTable).values({}).onConflictDoUpdate({ target: ordersTable.id, set: { id: ordersTable.id } });",
       );
     const drawer = screen.getByRole("complementary", { name: /^saveRow · / });
     await expect.element(drawer, SOON).toBeVisible();
-    const clause = drawer.getByRole("textbox", { name: "Quand la ligne existe" });
-    await expect.element(clause).toHaveValue("{ target: ordersTable.id, set: {} }");
-    await clause.fill('{ target: ordersTable.id, set: { status: "paid" } }');
+    await expect.element(drawer.getByText("Colonne qui retrouve la ligne")).toBeVisible();
+    await expect.element(drawer.getByText("Colonnes à mettre à jour")).toBeVisible();
+    await expect.element(drawer.getByText(/Les colonnes que cette étape écrit/)).toBeVisible();
+    // Written otherwise than the form does, the clause shows as code.
+    expect(drawer.getByRole("textbox", { name: "Quand la ligne existe" }).query()).toBeNull();
+
+    // A column the step writes can then be updated: it is given the value the insert gives it.
+    const values = drawer.getByRole("region", { name: "Valeurs" });
+    await values.getByRole("button", { name: "Ajouter une valeur" }).click();
+    await values.getByRole("combobox", { name: "Colonne" }).click();
+    const option = screen.getByRole("listbox").getByRole("option").first();
+    const column = option.element().textContent?.replace(/obligatoire$/, "") ?? "";
+    await option.click();
+    const field = values.getByRole("group", { name: column, exact: true });
+    await field.getByRole("button", { name: "Valeur fixe" }).click();
+    await field.getByRole("textbox").fill("x");
     await userEvent.keyboard("{Enter}");
-    await expect.poll(() => formats.at(-1), SOON).toContain('set: { status: "paid" } })');
+    await expect.poll(() => formats.at(-1), SOON).toContain(`.values({ ${column}: "x" })`);
+    await drawer.getByRole("checkbox", { name: column, exact: true }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain(`set: { ${column}: "x" } })`);
   });
 
   // « heures » found nothing, though « Émettre » offered heures.saisies: one had to know to look

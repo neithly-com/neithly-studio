@@ -219,11 +219,6 @@ function checkPart(
         }
         // What a read gives is kept under its name, for the steps after it.
         if (keepsWhatItGives(part)) checkVariable(writer, part.name, scope, run, imported);
-        if (part.does === "insert" && part.upsert?.key !== undefined) {
-          if (!IDENTIFIER.test(part.upsert.key)) {
-            refuse(say("database.notColumn", { name: part.upsert.key }));
-          }
-        }
         if (part.does === "delete") {
           if (part.key === undefined) {
             refuse(say("database.deleteNeedsCondition"));
@@ -583,10 +578,10 @@ function addStepMethod(
     case "insert":
       lines = body(
         part.upsert
-          ? // Drizzle refuses an empty `set` as soon as it builds the query ("No values to set"), as
-            // it does an update with no column: the step fails at run time, inserting nothing,
-            // until its drawer gives the columns of `set`.
-            `await ${db}.insert(${part.table.local}).values({}).onConflictDoUpdate({ target: ${part.table.local}.${part.upsert.key ?? "id"}, set: {} });`
+          ? // The row with the same `id` is "updated" to what it is: valid, so the step runs when
+            // added. Drizzle throws "No values to set" on an empty `set` as soon as it builds the
+            // query, as an update's `.set({})` does. The drawer gives the key and the columns.
+            `await ${db}.insert(${part.table.local}).values({}).onConflictDoUpdate({ target: ${part.table.local}.id, set: { id: ${part.table.local}.id } });`
           : `await ${db}.insert(${part.table.local}).values({});`,
       );
       break;

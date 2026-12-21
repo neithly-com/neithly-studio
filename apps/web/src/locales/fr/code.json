@@ -293,6 +293,7 @@
     "valuesInCode": "Ces valeurs ne sont pas écrites colonne par colonne : modifiez-les dans la vue Code.",
     "updateChangesOne": "Une mise à jour change au moins une colonne.",
     "missingOf": "Un échec faute de ligne est celui d'une lecture, d'une mise à jour ou d'une suppression.",
+    "conflictColumn": "La colonne {{name}} n'est pas écrite par cette étape : donnez-lui d'abord une valeur.",
     "noConflict": "Cette étape ne met pas à jour une ligne qui existe.",
     "insertReturnsRow": "Une insertion rend toujours sa ligne : elle n'échoue pas faute de ligne.",
     "countReturnsNumber": "Un compte ou un total rend toujours un nombre : il n'échoue pas faute de ligne.",

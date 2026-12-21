@@ -195,10 +195,12 @@ export interface DbOperation {
   values?: Fields;
   /**
    * An insert that updates the row already there (an upsert, #921): what its
-   * `onConflictDoUpdate(…)` says, as code (`{ target: t.id, set: { … } }`): the code view and the
-   * drawer's field change it.
+   * `onConflictDoUpdate(…)` says, as code (`{ target: t.id, set: { … } }`). Written in the shape of
+   * the drawer's form (`target` a column of the table, `set` the columns `values` writes, each
+   * with the same value, or the key alone, which changes nothing), it also gives `key` and the
+   * `columns` it updates; the drawer then shows the form, else the code.
    */
-  conflict?: { code: string };
+  conflict?: { code: string; key?: string; columns?: string[] };
   /**
    * A read, of a row or of rows: the columns of each row it gives, each under its own name
    * (`select({ id: t.id })`); none for all of them (`select()`). Its code when written otherwise

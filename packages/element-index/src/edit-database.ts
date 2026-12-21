@@ -39,6 +39,7 @@ import { argumentsOf, findAll, readsName } from "./syntax";
 import {
   type DbCondition,
   type DbConditionGroup,
+  type DbOperation,
   type DbWhere,
   flatConditions,
   MAX_GROUP_DEPTH,
@@ -68,6 +69,7 @@ export function editDatabase(writer: Writer, edit: DatabaseEdit) {
       setNoRow(writer, edit);
       break;
     case "conflict":
+    case "conflict-form":
       setConflict(writer, edit);
       break;
     case "table":
@@ -617,7 +619,12 @@ function allGroups(
 }
 
 export function setColumn(writer: Writer, edit: Extract<ValueEdit, { kind: "field" }>) {
-  const { syntax, values } = databaseStep(writer, edit.at, edit.undo, say("database.writtenOf"));
+  const { syntax, values, database } = databaseStep(
+    writer,
+    edit.at,
+    edit.undo,
+    say("database.writtenOf"),
+  );
   if (syntax.operation === "read" || syntax.operation === "list") {
     refuse(say("database.readWritesNone"));
   }
@@ -646,6 +653,43 @@ export function setColumn(writer: Writer, edit: Extract<ValueEdit, { kind: "fiel
     },
     { fields: true },
   );
+  keepConflictInStep(writer, syntax, database, name, code);
+}
+
+/**
+ * An insert whose `onConflictDoUpdate` is in the form's shape updates a column to what `values`
+ * gives it: when that value changes or goes, the clause follows, or it would say another thing
+ * than the insert and the drawer would show it as code.
+ */
+function keepConflictInStep(
+  writer: Writer,
+  syntax: DbSyntax,
+  database: DbOperation,
+  name: string,
+  code: string | undefined,
+) {
+  const { conflict } = database;
+  const call = syntax.calls.get("onConflictDoUpdate");
+  const argument = call && argumentsOf(call)[0];
+  if (syntax.operation !== "insert" || !argument || conflict?.key === undefined) return;
+  if (!conflict.columns?.includes(name)) return;
+  const given = database.values && "fields" in database.values ? database.values.fields : [];
+  const entries = conflict.columns.flatMap((column) => {
+    if (column === name) return code === undefined ? [] : [`${column}: ${code}`];
+    const field = given.find((one) => one.name === column);
+    return field ? [`${column}: ${field.value.code}`] : [];
+  });
+  writer.change(
+    argument.from,
+    argument.to,
+    conflictCode(database.table.local, conflict.key, entries),
+  );
+}
+
+/** `{ target: t.key, set: { … } }`; the key mapped to itself when no column is updated. */
+function conflictCode(table: string, key: string, entries: readonly string[]) {
+  const set = entries.length > 0 ? entries.join(", ") : `${key}: ${table}.${key}`;
+  return `{ target: ${table}.${key}, set: { ${set} } }`;
 }
 
 /** Whether the body reads a name other than in `but` (where it is bound, or the check that goes). */
@@ -675,15 +719,37 @@ function freeName(writer: Writer, syntax: DbSyntax, body: SyntaxNode) {
   return `rows${count}`;
 }
 
-/** The argument of the `onConflictDoUpdate` of an insert, one expression, written as typed. */
-function setConflict(writer: Writer, edit: Extract<DatabaseEdit, { kind: "conflict" }>) {
-  const { syntax } = databaseStep(writer, edit.at, edit.undo, say("database.noConflict"));
+/**
+ * The argument of the `onConflictDoUpdate` of an insert: as typed, or made from the key and the
+ * columns of the form, each column given what the insert's `values` gives it.
+ */
+function setConflict(
+  writer: Writer,
+  edit: Extract<DatabaseEdit, { kind: "conflict" | "conflict-form" }>,
+) {
+  const { database, syntax } = databaseStep(writer, edit.at, edit.undo, say("database.noConflict"));
   const call = syntax.calls.get("onConflictDoUpdate");
   const argument = call && argumentsOf(call)[0];
   if (syntax.operation !== "insert" || !argument) refuse(say("database.noConflict"));
-  const code = edit.code.trim();
-  checkExpression(code, say("valueName.conflict"));
-  writer.change(argument.from, argument.to, code);
+  if (edit.kind === "conflict") {
+    const code = edit.code.trim();
+    checkExpression(code, say("valueName.conflict"));
+    writer.change(argument.from, argument.to, code);
+    return;
+  }
+  const table = database.table.local;
+  if (!IDENTIFIER.test(edit.key)) refuse(say("database.notColumn", { name: edit.key }));
+  if (edit.known && !edit.known.includes(edit.key)) {
+    refuse(say("database.notColumn", { name: edit.key }));
+  }
+  const given = database.values && "fields" in database.values ? database.values.fields : [];
+  const set = edit.columns.map((column) => {
+    const field = given.find((one) => one.name === column);
+    if (!field) refuse(say("database.conflictColumn", { name: column }));
+    return `${column}: ${field.value.code}`;
+  });
+  // Nothing to update: the key mapped to itself, which Drizzle takes where it refuses an empty set.
+  writer.change(argument.from, argument.to, conflictCode(table, edit.key, set));
 }
 
 /**
