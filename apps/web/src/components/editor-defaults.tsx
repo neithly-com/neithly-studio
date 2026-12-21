@@ -131,8 +131,10 @@ export function EditorOptions() {
   const formatOnSave = usePreference((preferences) => preferences.formatOnSave);
   const colors = usePreference((preferences) => preferences.codeColors);
   const row = (key: string, control: ReactNode) => (
-    <div className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-      <div className="flex min-w-0 flex-col gap-0.5">
+    // On a narrow screen a wide control (the sizes, the colours) goes under its text rather than
+    // squeezing it into a word per line.
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex min-w-48 flex-1 flex-col gap-0.5">
         <span id={`${id}-${key}`} className="text-sm font-medium">
           {t(`editorOptions.${key as "wrap"}`)}
         </span>
