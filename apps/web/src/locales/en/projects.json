@@ -164,7 +164,8 @@
       "general": "General",
       "editor": "Editor",
       "repository": "Repository",
-      "label": "Sections of the project settings"
+      "label": "Sections of the project settings",
+      "update": "Update"
     },
     "slug": "Identifier",
     "slugHint": "The identifier no longer changes: it is part of the addresses.",
