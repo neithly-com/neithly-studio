@@ -76,11 +76,13 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   code aux applications d'un type (NestJS), comme des routes, des tables ou une façon de se
   connecter. Sa carte nomme les types auxquels il s'ajoute.
 - Avec un projet ouvert, le panneau d'un module propose **Ajouter aux applications de** ce projet :
-  choisissez les applications (celles d'un autre type sont grisées) et ses réglages, et la fenêtre
-  montre ce qu'il écrirait : fichiers, tables, routes, variables. Il s'ajoute sur une nouvelle
-  branche, `ext/<propriétaire>--<nom>`, que vous relisez et fusionnez depuis l'éditeur comme toute
-  branche.
-- Un module déjà sur la branche par défaut s'ouvre avec ses applications et ses réglages : la même
+  choisissez la branche (celle où s'ouvre l'éditeur, par défaut), les applications (celles d'un
+  autre type sont grisées) et ses réglages, et la fenêtre montre ce qu'il écrirait : fichiers,
+  tables, routes, variables. Le code du module va dans `packages/` ; les applications sont celles
+  auxquelles il est relié. Il s'ajoute sur une nouvelle branche faite depuis celle choisie,
+  `ext/<propriétaire>--<nom>`, que vous relisez et fusionnez depuis l'éditeur comme toute branche :
+  ses routes et ses variables ne sont sur la vôtre qu'une fois fusionnée.
+- Un module déjà sur la branche choisie s'ouvre avec ses applications et ses réglages : la même
   fenêtre le met à jour vers la version de l'instance, ou applique de nouveaux réglages. Un fichier
   que vous avez modifié garde votre changement là où la nouvelle version n'y touche pas ; là où les
   deux ont changé les mêmes lignes, il est écrit avec les deux, entre marqueurs de conflit, et la

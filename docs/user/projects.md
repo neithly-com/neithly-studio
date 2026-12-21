@@ -72,10 +72,13 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   the applications of a kind (NestJS), such as routes, tables or a way to sign in. Its card names
   the kinds it adds to.
 - With a project open, the panel of a module offers **Add to the applications of** the project:
-  pick the applications (those of another kind are greyed out) and its settings, and the dialog
-  shows what it would write: files, tables, routes, variables. It is added on a new branch,
-  `ext/<owner>--<name>`, which you review and merge from the editor like any branch.
-- A module already on the default branch opens with its applications and settings: the same
+  pick the branch (the one the editor opens on, by default), the applications (those of another
+  kind are greyed out) and its settings, and the dialog shows what it would write: files, tables,
+  routes, variables. The code of the module goes to `packages/`; the applications are the ones it is
+  wired to. It is added on a new branch made from the branch you picked, `ext/<owner>--<name>`,
+  which you review and merge from the editor like any branch: its routes and variables are on your
+  branch only once merged.
+- A module already on the picked branch opens with its applications and settings: the same
   dialog updates it to the version of the instance, or applies new settings. A file you changed
   keeps your change where the new version leaves it alone; where both changed the same lines, it is
   written with both, between conflict markers, and the dialog lists it: settle it in the editor

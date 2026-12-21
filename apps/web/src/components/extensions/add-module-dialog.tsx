@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import {
   addProjectExtension,
   previewProjectExtension,
+  useGetRepository,
   useListProjectExtensions,
 } from "#src/api/generated/api";
 import type {
@@ -17,17 +18,20 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
+import { BranchSelect } from "#src/components/branch-select";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import { errorMessage } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { DialogShell } from "#src/components/ui/dialog";
+import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { useApplicationsRead } from "#src/lib/applications-read";
+import { startBranchOf } from "#src/lib/editor/editor-branch";
 import { projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -161,38 +165,74 @@ type Pane =
  * a module already there starts from its applications and settings, and is updated.
  */
 function AddForm(props: FormProps) {
-  const { t } = useTranslation("extensions");
+  const { t } = useTranslation(["extensions", "common"]);
+  const id = useId();
   const read = useApplicationsRead(props.project.id);
-  const branch = read.data?.branch ?? undefined;
+  const repository = useGetRepository(props.project.id);
+  const workspace = repository.data?.workspace ?? null;
+  const [chosen, setChosen] = useState<string>();
+  const names = workspace?.branches.map((known) => known.name) ?? [];
+  // The branch the editor opens on (Local's), where the work of the person is: the module goes
+  // there, not on the default branch, which holds none of it (test of 2026-12-21, R17).
+  const start = workspace === null ? undefined : startBranchOf(props.project, workspace);
+  const branch = chosen !== undefined && names.includes(chosen) ? chosen : start;
   const there = useListProjectExtensions(
     props.project.id,
     { branch: branch ?? "" },
     { query: { enabled: branch !== undefined, retry: false } },
   );
-  if (read.data === undefined) {
+  if (read.data === undefined || (repository.data === undefined && !repository.isError)) {
     return (
       <p className="text-sm text-muted-foreground">
-        {read.isError ? t("add.unread") : t("add.reading")}
+        {read.isError || repository.isError ? t("add.unread") : t("add.reading")}
       </p>
     );
   }
-  if (read.data.branch === null) {
+  if (workspace === null || branch === undefined) {
     return <p className="text-sm text-muted-foreground">{t("add.noRepository")}</p>;
   }
+  const field = (
+    <Field>
+      <FieldLabel htmlFor={`${id}-branch`}>{t("add.branch")}</FieldLabel>
+      <BranchSelect
+        id={`${id}-branch`}
+        value={branch}
+        names={names}
+        project={props.project}
+        defaultBranch={workspace.defaultBranch}
+        disabled={props.busy}
+        aria-describedby={`${id}-branch-hint`}
+        onValueChange={setChosen}
+      />
+      <FieldDescription id={`${id}-branch-hint`}>
+        {t("add.branchHint", { branch })}
+      </FieldDescription>
+    </Field>
+  );
   if (there.data === undefined && !there.isError) {
-    return <p className="text-sm text-muted-foreground">{t("add.reading")}</p>;
+    return (
+      <>
+        {field}
+        <p className="text-sm text-muted-foreground">{t("add.reading")}</p>
+      </>
+    );
   }
   // A lock file that cannot be read is no reason to refuse: the preview says what it finds.
   const installed = there.data?.extensions.find((each) => each.slug === props.extension.id);
   return (
-    <Choices
-      {...props}
-      branch={read.data.branch}
-      read={read.data}
-      installed={installed}
-      initialApps={installed?.apps ?? []}
-      initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
-    />
+    <>
+      {field}
+      <Choices
+        // What is installed, and so the starting choices, are those of the branch.
+        key={branch}
+        {...props}
+        branch={branch}
+        read={read.data}
+        installed={installed}
+        initialApps={installed?.apps ?? []}
+        initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
+      />
+    </>
   );
 }
 
@@ -243,6 +283,7 @@ function Choices({
     >
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
         <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
+          <p className="text-xs text-muted-foreground">{t("add.appsHint")}</p>
           {read.applications.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
           ) : (
