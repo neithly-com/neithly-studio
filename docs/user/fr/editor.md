@@ -157,7 +157,14 @@ brouillons.
 
 ## Fusionner des branches
 
-Le menu des branches propose **Fusionner dans une autre branche…**. Choisissez la branche où fusionner :
+Les branches se gèrent ici seulement, dans le menu des branches au-dessus des fichiers : **Créer une
+branche depuis…** en fait une, et pour la branche de travail, **Télécharger le code de…** la donne en
+zip tant que le projet n'a pas de dépôt distant, et **Supprimer la branche…** la retire, sauf la
+branche par défaut ou celle d'un environnement. La suppression dit d'abord ce qui part avec elle :
+rien quand une autre branche a tous ses commits, sinon les commits perdus et les brouillons gardés,
+et demande alors son nom. Une fois supprimée, l'éditeur ouvre la branche par défaut.
+
+Le menu des branches propose aussi **Fusionner dans une autre branche…**. Choisissez la branche où fusionner :
 la fenêtre dit ce que fait la fusion (une avance rapide, un commit de fusion, rien à fusionner),
 combien de commits elle apporte, et liste les fichiers que les deux branches ont changés, qu'elle ne
 fusionne pas : **Régler les conflits** garde un côté de chacun ou vous laisse écrire le texte, et l'enregistre en un commit sur la branche que vous fusionnez. La fusion se fait avec git, sur les commits que la fenêtre a montrés : si l'une des

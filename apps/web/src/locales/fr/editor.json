@@ -106,7 +106,9 @@
     "count_one": "{{count, number}} branche",
     "count_many": "{{count, number}} branches",
     "count_other": "{{count, number}} branches",
-    "noMatch": "Aucune branche ne répond à « {{query}} »."
+    "noMatch": "Aucune branche ne répond à « {{query}} ».",
+    "download": "Télécharger le code de {{branch}}",
+    "delete": "Supprimer la branche {{branch}}"
   },
   "drafts": {
     "reading": "Lecture des brouillons…",

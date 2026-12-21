@@ -138,7 +138,9 @@ dépôt.
 | `staging` | Staging      | Une fusion de `dev`           |
 | `main`    | Production   | Une fusion de `staging`       |
 
-C'est le réglage par défaut. Changez la branche d'un environnement dans ses réglages (**Réglages de
+C'est le réglage par défaut. Les branches se créent, se téléchargent et se suppriment dans l'éditeur,
+depuis son menu des branches ([Fusionner des branches](editor.md#merge-branches)), pas dans les
+réglages. Changez la branche d'un environnement dans ses réglages (**Réglages de
 l'environnement**, dans la navigation). La branche d'un environnement **protégé** est en lecture
 seule dans l'éditeur.
 

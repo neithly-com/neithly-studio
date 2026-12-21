@@ -504,6 +504,7 @@ export function EditorWorkspace({
             </span>
             <BranchMenu
               project={project}
+              repository={repository}
               workspace={workspace}
               branch={branch}
               onBranch={onBranch}
