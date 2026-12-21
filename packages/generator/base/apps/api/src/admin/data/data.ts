@@ -1,4 +1,4 @@
-import type { Db } from "@repo/db";
+import { type Db, isPrivateColumn } from "@repo/db";
 import { is, type SQL, sql } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
@@ -78,6 +78,8 @@ export interface TableColumn {
    * for the first: for the second, the code alone knows it, and does not check it on a write.
    */
   values?: string[];
+  /** Revision 23: marked `privateColumn(…)` in its table. */
+  private?: true;
 }
 
 export interface TableDescription {
@@ -132,6 +134,8 @@ export function describeTable(table: PgTable): TableDescription {
       primaryKey: primaryKey.includes(column.name),
       ...(column.enumValues !== undefined &&
         column.enumValues.length > 0 && { values: [...column.enumValues] }),
+      // Revision 23: `privateColumn(…)` marks the builder, and its column keeps the mark.
+      ...(isPrivateColumn(column) && { private: true }),
     })),
     primaryKey,
     foreignKeys: config.foreignKeys.map((key) => {

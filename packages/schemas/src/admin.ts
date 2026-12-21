@@ -93,6 +93,9 @@ export const ADMIN_FEATURES = [
   "variables",
   // Revision 22: the statistics count the workflows run in the request too.
   "stats.requests",
+  // Revision 23: the columns the code marks private (`privateColumn(…)`), which the console hides by
+  // default (`tables[].columns[].private`).
+  "tables.private",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
@@ -493,6 +496,8 @@ export const adminTableColumnSchema = z.object({
    * list is the code's: Postgres keeps it only for a `pgEnum`.
    */
   values: z.array(z.string()).optional(),
+  /** Revision 23: its code marks it private (`privateColumn`): shown only when asked for. */
+  private: z.boolean().optional(),
 });
 
 /** What Postgres does to the rows that point at a row deleted: the `ON DELETE` of their key. */
