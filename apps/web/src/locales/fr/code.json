@@ -356,7 +356,7 @@
   },
   "value": {
     "callsStep": "Cette valeur appelle une étape : modifiez-la dans la vue Code.",
-    "conditionOf": "Une condition est celle d'un Si.",
+    "conditionOf": "Une condition est celle d'un Si ou d'un Tant que.",
     "noCondition": "Ce Si n'a pas de condition à modifier.",
     "conditionCallsStep": "Cette condition appelle une étape : modifiez-la dans la vue Code.",
     "requestOne": "Donnez à cette requête une méthode, une adresse ou un corps.",

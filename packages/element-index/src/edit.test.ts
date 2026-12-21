@@ -919,7 +919,32 @@ describe("adding a part", () => {
         place: { first: "run" },
         part: { kind: "while", condition: "a) || (b" },
       }),
-    ).toMatch(/condition/i);
+    ).toMatch(/^The condition: /);
+  });
+
+  it("reads the condition of a while only when it is a plain while, and as read only when it calls a step", () => {
+    const loops = (head: string) =>
+      SHIP_ORDER.replace(
+        '    await step("report", () => ({ done: true }));\n',
+        `    ${head}\n    await step("report", () => ({ done: true }));\n`,
+      );
+    const first = (text: string) => workflowOf(text).outline.find((node) => node.kind === "for");
+    expect(first(loops("while (input.go) { await sleep('1s', { key: 'a' }); }"))).toMatchObject({
+      test: { code: "input.go" },
+    });
+    expect(
+      first(loops("while (input.go) { await sleep('1s', { key: 'a' }); }")),
+    ).not.toHaveProperty("calls");
+    expect(
+      first(loops("while (await step('check', () => true)) { await sleep('1s', { key: 'a' }); }")),
+    ).toMatchObject({ calls: true });
+    for (const head of [
+      "for (let i = 0; i < 3; i++) { await sleep('1s', { key: 'a' }); }",
+      "do { await sleep('1s', { key: 'a' }); } while (input.go);",
+    ]) {
+      expect(first(loops(head))).toMatchObject({ kind: "for" });
+      expect(first(loops(head))).not.toHaveProperty("test");
+    }
   });
 
   it("adds a part at the end of run, before the return or the failure that ends it", () => {

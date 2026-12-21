@@ -85,7 +85,7 @@
       "while": {
         "label": "Tant que",
         "does": "Répète ses étapes tant qu'une condition est vraie, vérifiée avant chaque tour. Elle commence par une condition fausse : changez-la, sinon la boucle ne tourne jamais.",
-        "when": "pour attendre un résultat qui n'est pas encore là, ou continuer jusqu'à un compte."
+        "when": "pour continuer jusqu'à un compte, ou jusqu'à ce qu'une valeur lue dans la boucle change."
       },
       "try": {
         "label": "Essayer",
