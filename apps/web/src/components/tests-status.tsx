@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleX, FlaskConical, LoaderCircle, Play, RefreshCw } from "lucide-react";
+import { CircleX, FlaskConical, LoaderCircle, Play, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -8,6 +8,7 @@ import type { Job } from "#src/api/generated/api.schemas";
 import { JobBadge, JobDialog, running } from "#src/components/checks-status";
 import { Loading } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 
@@ -139,22 +140,19 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                 <span className="text-muted-foreground">{t("tests.none")}</span>
               ) : running(latest) ? (
                 <>
-                  <LoaderCircle
-                    aria-hidden
-                    className="size-3.5 animate-spin text-muted-foreground"
-                  />
+                  <JobStatusIcon state="running" className="size-3.5" />
                   <span>{badge.message}</span>
                 </>
               ) : latest.status === "passed" ? (
                 <>
-                  <CircleCheck aria-hidden className="size-3.5 text-status-completed" />
+                  <JobStatusIcon state="passed" className="size-3.5" />
                   <span>
                     {t("tests.passed")} <Time value={latest.endedAt} />
                   </span>
                 </>
               ) : (
                 <>
-                  <CircleX aria-hidden className="size-3.5 text-destructive" />
+                  <JobStatusIcon state="failed" className="size-3.5" />
                   <span>{badge.message}</span>
                 </>
               )}

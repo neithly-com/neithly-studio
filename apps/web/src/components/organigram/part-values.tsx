@@ -39,6 +39,7 @@ import {
   useFieldsOf,
 } from "#src/components/organigram/expression-completion";
 import { ExpressionField } from "#src/components/organigram/expression-field";
+import { GroupBody, GroupHeading, useGroupOpen } from "#src/components/organigram/group-heading";
 import { DB_CONNECTIVES, DB_SYMBOLS, tableOfStep } from "#src/components/organigram/outline-words";
 import {
   ChoiceSelect,
@@ -57,6 +58,15 @@ import {
   parameterValueType,
   type ValueType,
 } from "#src/components/organigram/value-types";
+import {
+  type BuilderMode,
+  builtDate,
+  builtExpression,
+  DATE_KINDS,
+  type DateKind,
+  ARITHMETIC,
+  type Piece,
+} from "#src/components/organigram/virtual-builder";
 import { methodTone } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
@@ -1353,135 +1363,135 @@ export function FieldsEditor({
     focusTo.current = { to: "add" };
   };
   const waiting = addBusy || added !== undefined || removing !== undefined;
+  const [open, toggle] = useGroupOpen("fields");
   return (
     <section ref={section} aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <h3 id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
-          {label}
-        </h3>
-        {action}
-      </div>
-      {hint !== undefined && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}
-      {fields && "code" in fields ? (
-        <InCode code={fields.code} then={t("inCode.it")} />
-      ) : (
-        <>
-          {list.map((field, index) => (
-            <div
-              key={field.name}
-              data-field={field.name}
-              className="flex items-start gap-1 rounded-md border p-2"
-            >
-              <div className="min-w-0 flex-1">
+      <GroupHeading id={id} open={open} onToggle={toggle} action={action}>
+        {label}
+      </GroupHeading>
+      <GroupBody id={id} open={open}>
+        {hint !== undefined && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}
+        {fields && "code" in fields ? (
+          <InCode code={fields.code} then={t("inCode.it")} />
+        ) : (
+          <>
+            {list.map((field, index) => (
+              <div
+                key={field.name}
+                data-field={field.name}
+                className="flex items-start gap-1 rounded-md border p-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <ValueEditor
+                    label={field.name}
+                    value={field.value}
+                    expected={fieldOf?.(field.name)}
+                    names={names}
+                    inputFields={inputFields}
+                    disabled={disabled || removing === field.name}
+                    complete={completeFor?.(field.name)}
+                    onShowCode={showFor?.(field.name)}
+                    onCommit={(value) => onSet(field.name, value)}
+                  />
+                </div>
+                {!readOnly && (
+                  <IconButton
+                    label={words.takeOff(field.name)}
+                    data-take-off=""
+                    disabled={waiting || disabled}
+                    onClick={() =>
+                      void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
+                    }
+                  >
+                    <Trash2 aria-hidden className="text-destructive" />
+                  </IconButton>
+                )}
+              </div>
+            ))}
+            {adding !== undefined ? (
+              <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
+                <NamesField
+                  inputRef={nameInput}
+                  groups={suggest(free)}
+                  openOnClick
+                  value={adding}
+                  aria-label={words.name}
+                  placeholder={words.name}
+                  className="font-mono"
+                  readOnly={addBusy || added !== undefined}
+                  onChange={(name) => setAdding(name)}
+                  onKeyDown={(event, state) => {
+                    if (event.key === "Enter" && !state.highlighted) event.preventDefault();
+                    if (event.key === "Escape" && !waiting) {
+                      // Échap gives up the field, and leaves the drawer open.
+                      event.preventDefault();
+                      event.stopPropagation();
+                      cancel();
+                    }
+                  }}
+                />
                 <ValueEditor
-                  label={field.name}
-                  value={field.value}
-                  expected={fieldOf?.(field.name)}
+                  // Its control follows the field named: it opens again on that of a boolean, a list
+                  // of values or a date once the name is one, whatever was typed for another.
+                  key={startOf(fieldOf?.(adding.trim())) ?? ""}
+                  label={adding.trim() || t("value.label")}
+                  value={undefined}
+                  expected={fieldOf?.(adding.trim())}
                   names={names}
                   inputFields={inputFields}
-                  disabled={disabled || removing === field.name}
-                  complete={completeFor?.(field.name)}
-                  onShowCode={showFor?.(field.name)}
-                  onCommit={(value) => onSet(field.name, value)}
-                />
-              </div>
-              {!readOnly && (
-                <IconButton
-                  label={words.takeOff(field.name)}
-                  data-take-off=""
-                  disabled={waiting || disabled}
-                  onClick={() =>
-                    void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
-                  }
-                >
-                  <Trash2 aria-hidden className="text-destructive" />
-                </IconButton>
-              )}
-            </div>
-          ))}
-          {adding !== undefined ? (
-            <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
-              <NamesField
-                inputRef={nameInput}
-                groups={suggest(free)}
-                openOnClick
-                value={adding}
-                aria-label={words.name}
-                placeholder={words.name}
-                className="font-mono"
-                readOnly={addBusy || added !== undefined}
-                onChange={(name) => setAdding(name)}
-                onKeyDown={(event, state) => {
-                  if (event.key === "Enter" && !state.highlighted) event.preventDefault();
-                  if (event.key === "Escape" && !waiting) {
-                    // Échap gives up the field, and leaves the drawer open.
-                    event.preventDefault();
-                    event.stopPropagation();
-                    cancel();
-                  }
-                }}
-              />
-              <ValueEditor
-                // Its control follows the field named: it opens again on that of a boolean, a list
-                // of values or a date once the name is one, whatever was typed for another.
-                key={startOf(fieldOf?.(adding.trim())) ?? ""}
-                label={adding.trim() || t("value.label")}
-                value={undefined}
-                expected={fieldOf?.(adding.trim())}
-                names={names}
-                inputFields={inputFields}
-                disabled={disabled || added !== undefined}
-                complete={completeFor?.(adding.trim())}
-                onCommit={async (value) => {
-                  const name = adding.trim();
-                  if (name === "") return words.unnamed;
-                  if (list.some((field) => same(field.name, name))) return words.exists;
-                  const refused = refuse?.(name);
-                  if (refused !== undefined) return refused;
-                  setAddBusy(true);
-                  try {
-                    const why = await onSet(name, value);
-                    if (why === undefined) {
-                      setAdded(name);
-                      focusTo.current = { to: "field", name };
+                  disabled={disabled || added !== undefined}
+                  complete={completeFor?.(adding.trim())}
+                  onCommit={async (value) => {
+                    const name = adding.trim();
+                    if (name === "") return words.unnamed;
+                    if (list.some((field) => same(field.name, name))) return words.exists;
+                    const refused = refuse?.(name);
+                    if (refused !== undefined) return refused;
+                    setAddBusy(true);
+                    try {
+                      const why = await onSet(name, value);
+                      if (why === undefined) {
+                        setAdded(name);
+                        focusTo.current = { to: "field", name };
+                      }
+                      return why;
+                    } finally {
+                      setAddBusy(false);
                     }
-                    return why;
-                  } finally {
-                    setAddBusy(false);
-                  }
-                }}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="self-start"
-                disabled={addBusy || added !== undefined}
-                onClick={cancel}
-              >
-                {t("common:actions.cancel")}
-              </Button>
-            </div>
-          ) : (
-            !readOnly && (
-              <Button
-                ref={addButton}
-                variant="ghost"
-                size="sm"
-                className="self-start"
-                disabled={removing !== undefined || disabled}
-                onClick={() => {
-                  setAdding(startEmpty ? "" : (free[0] ?? ""));
-                  setError(undefined);
-                  focusTo.current = { to: "name" };
-                }}
-              >
-                <Plus aria-hidden /> {words.add}
-              </Button>
-            )
-          )}
-        </>
-      )}
-      <FieldError className="text-xs">{error}</FieldError>
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="self-start"
+                  disabled={addBusy || added !== undefined}
+                  onClick={cancel}
+                >
+                  {t("common:actions.cancel")}
+                </Button>
+              </div>
+            ) : (
+              !readOnly && (
+                <Button
+                  ref={addButton}
+                  variant="ghost"
+                  size="sm"
+                  className="self-start"
+                  disabled={removing !== undefined || disabled}
+                  onClick={() => {
+                    setAdding(startEmpty ? "" : (free[0] ?? ""));
+                    setError(undefined);
+                    focusTo.current = { to: "name" };
+                  }}
+                >
+                  <Plus aria-hidden /> {words.add}
+                </Button>
+              )
+            )}
+          </>
+        )}
+        <FieldError className="text-xs">{error}</FieldError>
+      </GroupBody>
     </section>
   );
 }
@@ -1922,40 +1932,43 @@ function CallInputs({
 }) {
   const { t } = useTranslation("parts");
   const id = useId();
+  const [open, toggle] = useGroupOpen("inputs");
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <h3 id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
+      <GroupHeading id={id} open={open} onToggle={toggle}>
         {t("inputs.title")}
-      </h3>
-      {"code" in inputs ? (
-        <InCode code={inputs.code} then={t("inCode.them")} />
-      ) : (
-        <>
-          {ofFunction && inputs.values.every((input) => input.name === undefined) && (
-            <p className="-mt-1 text-xs text-muted-foreground">{t("inputs.byPlace")}</p>
-          )}
-          {inputs.values.map((input, index) => (
-            <div key={index} data-input={index} className="rounded-md border p-2">
-              {/*
-               * Its control follows the type of its parameter (P15), which can come after its
-               * value: a function's, once the index of the project is read.
-               */}
-              <ValueEditor
-                key={input.type ?? ""}
-                label={inputLabel(input, index)}
-                value={input.value}
-                expected={parameterValueType(input.type)}
-                names={names}
-                inputFields={inputFields}
-                hint={inputHint(input)}
-                disabled={disabled}
-                {...placed(places, (value) => ({ kind: "argument", ...part, index, value }))}
-                onCommit={(value) => onEdit({ kind: "argument", ...part, index, value })}
-              />
-            </div>
-          ))}
-        </>
-      )}
+      </GroupHeading>
+      <GroupBody id={id} open={open}>
+        {"code" in inputs ? (
+          <InCode code={inputs.code} then={t("inCode.them")} />
+        ) : (
+          <>
+            {ofFunction && inputs.values.every((input) => input.name === undefined) && (
+              <p className="-mt-1 text-xs text-muted-foreground">{t("inputs.byPlace")}</p>
+            )}
+            {inputs.values.map((input, index) => (
+              <div key={index} data-input={index} className="rounded-md border p-2">
+                {/*
+                 * Its control follows the type of its parameter (P15), which can come after its
+                 * value: a function's, once the index of the project is read.
+                 */}
+                <ValueEditor
+                  key={input.type ?? ""}
+                  label={inputLabel(input, index)}
+                  value={input.value}
+                  expected={parameterValueType(input.type)}
+                  names={names}
+                  inputFields={inputFields}
+                  hint={inputHint(input)}
+                  disabled={disabled}
+                  {...placed(places, (value) => ({ kind: "argument", ...part, index, value }))}
+                  onCommit={(value) => onEdit({ kind: "argument", ...part, index, value })}
+                />
+              </div>
+            ))}
+          </>
+        )}
+      </GroupBody>
     </section>
   );
 }
@@ -2450,119 +2463,122 @@ function WhereEditor({
   };
   // One condition on its way at a time: the buttons to add come back once it is written.
   const canAdd = !readOnly && adding === undefined;
+  const [open, toggle] = useGroupOpen("filter");
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <h3 id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
+      <GroupHeading id={id} open={open} onToggle={toggle}>
         {t("filter.title")}
-      </h3>
-      <p className="-mt-1 text-xs text-muted-foreground">
-        {writes
-          ? t(operation === "delete" ? "filter.deletes" : "filter.updates")
-          : operation === "list"
-            ? t("filter.list")
-            : operation === "count"
-              ? t("filter.count")
-              : operation === "sum"
-                ? t("filter.sum")
-                : t("filter.read")}
-        {items.length > 1 && ` ${t("filter.levels")}`}
-      </p>
-      {/* An update added from the menu starts so: it changes no row before a column is given. */}
-      {writes && items.length === 0 && "conditions" in where && (
-        <p className="flex items-start gap-1.5 text-xs text-status-waiting">
-          <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-          {operation === "delete" ? t("filter.deletesAll") : t("filter.updatesAll")}
+      </GroupHeading>
+      <GroupBody id={id} open={open}>
+        <p className="-mt-1 text-xs text-muted-foreground">
+          {writes
+            ? t(operation === "delete" ? "filter.deletes" : "filter.updates")
+            : operation === "list"
+              ? t("filter.list")
+              : operation === "count"
+                ? t("filter.count")
+                : operation === "sum"
+                  ? t("filter.sum")
+                  : t("filter.read")}
+          {items.length > 1 && ` ${t("filter.levels")}`}
         </p>
-      )}
-      {holdsNoRow && first && !("connective" in first) && (
-        <p className="text-xs text-muted-foreground">
-          {t("filter.holdsNoRow", { column: first.column })}
-        </p>
-      )}
-      {"code" in where ? (
-        <InCode code={where.code} then={t("inCode.them")} />
-      ) : (
-        <>
-          {items.map((item, at) => (
-            <Fragment key={at}>
-              {at > 0 && joiner(t("filter.link", { first: at, second: at + 1 }), connective)}
-              {"connective" in item ? (
-                <div
-                  role="group"
-                  aria-label={t("filter.group", { number: groupNumbers[at] })}
-                  className="flex flex-col gap-2 rounded-md border border-l-4 border-l-primary/40 p-2"
-                >
-                  <span aria-hidden className="text-xs font-medium text-muted-foreground">
-                    {t("filter.group", { number: groupNumbers[at] })}
-                  </span>
-                  {item.conditions.map((condition, index) => (
-                    <Fragment key={index}>
-                      {index > 0 &&
-                        joiner(
-                          t("filter.linkInGroup", {
-                            first: index,
-                            second: index + 1,
-                            group: groupNumbers[at],
-                          }),
-                          item.connective,
-                          at,
-                        )}
-                      {conditionRow(
-                        condition,
-                        index,
-                        at,
-                        !(lastOne && item.conditions.length === 1),
-                      )}
-                    </Fragment>
-                  ))}
-                  {adding?.into === at
-                    ? addForm(adding)
-                    : canAdd && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="self-start"
-                          disabled={disabled || busy}
-                          onClick={() => start(at)}
-                        >
-                          <Plus aria-hidden /> {t("filter.addToGroup")}
-                        </Button>
-                      )}
-                </div>
-              ) : (
-                conditionRow(item, at, undefined, !lastOne)
-              )}
-            </Fragment>
-          ))}
-          {adding && (adding.into === undefined || adding.into === "new")
-            ? addForm(adding)
-            : canAdd && (
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    ref={addButton}
-                    variant="ghost"
-                    size="sm"
-                    disabled={disabled || busy}
-                    onClick={() => start()}
+        {/* An update added from the menu starts so: it changes no row before a column is given. */}
+        {writes && items.length === 0 && "conditions" in where && (
+          <p className="flex items-start gap-1.5 text-xs text-status-waiting">
+            <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+            {operation === "delete" ? t("filter.deletesAll") : t("filter.updatesAll")}
+          </p>
+        )}
+        {holdsNoRow && first && !("connective" in first) && (
+          <p className="text-xs text-muted-foreground">
+            {t("filter.holdsNoRow", { column: first.column })}
+          </p>
+        )}
+        {"code" in where ? (
+          <InCode code={where.code} then={t("inCode.them")} />
+        ) : (
+          <>
+            {items.map((item, at) => (
+              <Fragment key={at}>
+                {at > 0 && joiner(t("filter.link", { first: at, second: at + 1 }), connective)}
+                {"connective" in item ? (
+                  <div
+                    role="group"
+                    aria-label={t("filter.group", { number: groupNumbers[at] })}
+                    className="flex flex-col gap-2 rounded-md border border-l-4 border-l-primary/40 p-2"
                   >
-                    <Plus aria-hidden /> {t("filter.add")}
-                  </Button>
-                  {items.length > 0 && (
+                    <span aria-hidden className="text-xs font-medium text-muted-foreground">
+                      {t("filter.group", { number: groupNumbers[at] })}
+                    </span>
+                    {item.conditions.map((condition, index) => (
+                      <Fragment key={index}>
+                        {index > 0 &&
+                          joiner(
+                            t("filter.linkInGroup", {
+                              first: index,
+                              second: index + 1,
+                              group: groupNumbers[at],
+                            }),
+                            item.connective,
+                            at,
+                          )}
+                        {conditionRow(
+                          condition,
+                          index,
+                          at,
+                          !(lastOne && item.conditions.length === 1),
+                        )}
+                      </Fragment>
+                    ))}
+                    {adding?.into === at
+                      ? addForm(adding)
+                      : canAdd && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="self-start"
+                            disabled={disabled || busy}
+                            onClick={() => start(at)}
+                          >
+                            <Plus aria-hidden /> {t("filter.addToGroup")}
+                          </Button>
+                        )}
+                  </div>
+                ) : (
+                  conditionRow(item, at, undefined, !lastOne)
+                )}
+              </Fragment>
+            ))}
+            {adding && (adding.into === undefined || adding.into === "new")
+              ? addForm(adding)
+              : canAdd && (
+                  <div className="flex flex-wrap gap-1">
                     <Button
+                      ref={addButton}
                       variant="ghost"
                       size="sm"
-                      title={t("filter.groupHint", { word: DB_CONNECTIVES[OTHER[connective]] })}
                       disabled={disabled || busy}
-                      onClick={() => start("new")}
+                      onClick={() => start()}
                     >
-                      <Plus aria-hidden /> {t("filter.addGroup")}
+                      <Plus aria-hidden /> {t("filter.add")}
                     </Button>
-                  )}
-                </div>
-              )}
-        </>
-      )}
-      <FieldError className="text-xs">{error}</FieldError>
+                    {items.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title={t("filter.groupHint", { word: DB_CONNECTIVES[OTHER[connective]] })}
+                        disabled={disabled || busy}
+                        onClick={() => start("new")}
+                      >
+                        <Plus aria-hidden /> {t("filter.addGroup")}
+                      </Button>
+                    )}
+                  </div>
+                )}
+          </>
+        )}
+        <FieldError className="text-xs">{error}</FieldError>
+      </GroupBody>
     </section>
   );
 }
@@ -2653,6 +2669,311 @@ function NoRowSettings({
   );
 }
 
+/** The columns a read computes (#519): listed with their expression, added from a name and an expression. */
+/** Two columns to begin with, or fewer if the table has no more. */
+const starting = (columns: readonly string[]): Piece[] => [
+  { kind: "column", value: columns[0] ?? "" },
+  { kind: "column", value: columns[1] ?? columns[0] ?? "" },
+];
+
+function VirtualColumns({
+  virtual,
+  columns,
+  part,
+  locked,
+  onEdit,
+}: {
+  virtual: NonNullable<DbOperation["virtual"]>;
+  columns: readonly string[];
+  part: PartAt;
+  locked: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation(["parts", "common"]);
+  const id = useId();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [expression, setExpression] = useState("");
+  // The builder (#519): a kind, then the pieces and the operators between them; « Advanced » types
+  // the expression.
+  const [builder, setBuilder] = useState<BuilderMode>("concat");
+  const [pieces, setPieces] = useState<Piece[]>(() => starting(columns));
+  const [operators, setOperators] = useState<string[]>(["+"]);
+  const [error, setError] = useState<string>();
+  const [dateKind, setDateKind] = useState<DateKind>("year");
+  const built =
+    builder === "advanced"
+      ? expression.trim()
+      : builder === "date"
+        ? builtDate(dateKind, pieces)
+        : builtExpression(builder, pieces, operators);
+  const add = async () => {
+    if (built === undefined) return;
+    const why = await onEdit({
+      kind: "virtual-add",
+      ...part,
+      name: name.trim(),
+      expression: built,
+      columns,
+    });
+    setError(why);
+    if (why === undefined) {
+      setAdding(false);
+      setName("");
+      setExpression("");
+      setPieces(starting(columns));
+    }
+  };
+  const changeBuilder = (next: BuilderMode) => {
+    setBuilder(next);
+    // The pieces of one kind are not those of the other: a text is no number.
+    setPieces((now) =>
+      now.map((piece) => (piece.kind === "fixed" ? { kind: "fixed", value: "" } : piece)),
+    );
+  };
+  const setPiece = (place: number, piece: Piece) =>
+    setPieces((now) => now.map((each, at) => (at === place ? piece : each)));
+  // Without the columns of the table the writer cannot check an expression: none to add.
+  if (columns.length === 0 && virtual.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {virtual.length > 0 && (
+        <ul aria-label={t("virtual.title")} className="flex flex-col gap-1">
+          {virtual.map((each) => (
+            <li
+              key={each.name}
+              className="flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-2 py-1 font-mono text-xs"
+            >
+              <span>
+                {each.name} <span className="text-muted-foreground">= {each.expression}</span>
+              </span>
+              <RemoveButton
+                type="button"
+                label={t("virtual.remove", { name: each.name })}
+                disabled={locked}
+                onClick={() =>
+                  void onEdit({ kind: "virtual-remove", ...part, name: each.name }).then(setError)
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <fieldset className="flex flex-col gap-2 rounded-lg border p-2">
+          <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
+            {t("virtual.name")}
+          </label>
+          <Input
+            id={`${id}-name`}
+            value={name}
+            className="font-mono"
+            onChange={(event) => setName(event.target.value)}
+          />
+          <label htmlFor={`${id}-kind`} className="text-xs text-muted-foreground">
+            {t("virtual.kind")}
+          </label>
+          <Select
+            id={`${id}-kind`}
+            value={builder}
+            onChange={(event) => changeBuilder(event.target.value as BuilderMode)}
+          >
+            <option value="concat">{t("virtual.kinds.concat")}</option>
+            <option value="calc">{t("virtual.kinds.calc")}</option>
+            <option value="date">{t("virtual.kinds.date")}</option>
+            <option value="advanced">{t("virtual.kinds.advanced")}</option>
+          </Select>
+          {builder === "advanced" ? (
+            <>
+              <label htmlFor={`${id}-expression`} className="text-xs text-muted-foreground">
+                {t("virtual.expression")}
+              </label>
+              <Input
+                id={`${id}-expression`}
+                value={expression}
+                className="font-mono"
+                placeholder="first_name || ' ' || last_name"
+                onChange={(event) => setExpression(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">{t("virtual.hint")}</p>
+            </>
+          ) : builder === "date" ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Select
+                aria-label={t("virtual.dateKind")}
+                value={dateKind}
+                onChange={(event) => {
+                  const next = event.target.value as DateKind;
+                  setDateKind(next);
+                  // What the second piece is depends on the kind: a date, or a number of days.
+                  setPieces((now) => [
+                    now[0] ?? { kind: "column", value: columns[0] ?? "" },
+                    DATE_KINDS[next] === "number"
+                      ? { kind: "fixed", value: "" }
+                      : { kind: "column", value: columns[1] ?? columns[0] ?? "" },
+                  ]);
+                }}
+              >
+                {(Object.keys(DATE_KINDS) as DateKind[]).map((each) => (
+                  <option key={each} value={each}>
+                    {t(`virtual.dates.${each}`)}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label={t("virtual.dateOf")}
+                value={pieces[0]?.value ?? ""}
+                onChange={(event) => setPiece(0, { kind: "column", value: event.target.value })}
+              >
+                {columns.map((column) => (
+                  <option key={column} value={column}>
+                    {column}
+                  </option>
+                ))}
+              </Select>
+              {DATE_KINDS[dateKind] === "column" && (
+                <Select
+                  aria-label={t("virtual.dateTo")}
+                  value={pieces[1]?.value ?? ""}
+                  onChange={(event) => setPiece(1, { kind: "column", value: event.target.value })}
+                >
+                  {columns.map((column) => (
+                    <option key={column} value={column}>
+                      {column}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              {DATE_KINDS[dateKind] === "number" && (
+                <Input
+                  aria-label={t("virtual.days")}
+                  value={pieces[1]?.value ?? ""}
+                  inputMode="numeric"
+                  className="w-24 font-mono"
+                  onChange={(event) => setPiece(1, { kind: "fixed", value: event.target.value })}
+                />
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {pieces.map((piece, place) => (
+                <div key={place} className="flex flex-wrap items-center gap-1.5">
+                  {place > 0 &&
+                    (builder === "calc" ? (
+                      <Select
+                        aria-label={t("virtual.operator", { place })}
+                        value={operators[place - 1] ?? "+"}
+                        onChange={(event) =>
+                          setOperators((now) =>
+                            Object.assign([...now], { [place - 1]: event.target.value }),
+                          )
+                        }
+                      >
+                        {ARITHMETIC.map((operator) => (
+                          <option key={operator} value={operator}>
+                            {operator}
+                          </option>
+                        ))}
+                      </Select>
+                    ) : (
+                      <span aria-hidden className="font-mono text-xs text-muted-foreground">
+                        ||
+                      </span>
+                    ))}
+                  <Select
+                    aria-label={t("virtual.pieceKind", { place: place + 1 })}
+                    value={piece.kind}
+                    onChange={(event) =>
+                      setPiece(
+                        place,
+                        event.target.value === "column"
+                          ? { kind: "column", value: columns[0] ?? "" }
+                          : { kind: "fixed", value: "" },
+                      )
+                    }
+                  >
+                    <option value="column">{t("virtual.column")}</option>
+                    <option value="fixed">
+                      {builder === "calc" ? t("virtual.number") : t("virtual.text")}
+                    </option>
+                  </Select>
+                  {piece.kind === "column" ? (
+                    <Select
+                      aria-label={t("virtual.pieceValue", { place: place + 1 })}
+                      value={piece.value}
+                      onChange={(event) =>
+                        setPiece(place, { kind: "column", value: event.target.value })
+                      }
+                    >
+                      {columns.map((column) => (
+                        <option key={column} value={column}>
+                          {column}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <Input
+                      aria-label={t("virtual.pieceValue", { place: place + 1 })}
+                      value={piece.value}
+                      className="w-32 font-mono"
+                      onChange={(event) =>
+                        setPiece(place, { kind: "fixed", value: event.target.value })
+                      }
+                    />
+                  )}
+                  {pieces.length > 2 && (
+                    <RemoveButton
+                      type="button"
+                      label={t("virtual.removePiece", { place: place + 1 })}
+                      onClick={() => setPieces((now) => now.filter((_, at) => at !== place))}
+                    />
+                  )}
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="self-start"
+                onClick={() => {
+                  setPieces((now) => [...now, { kind: "column", value: columns[0] ?? "" }]);
+                  setOperators((now) => [...now, "+"]);
+                }}
+              >
+                <Plus aria-hidden /> {t("virtual.addPiece")}
+              </Button>
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
+              {t("common:actions.cancel")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={locked || name.trim() === "" || !built}
+              onClick={() => void add()}
+            >
+              {t("virtual.addThis")}
+            </Button>
+          </div>
+        </fieldset>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={locked}
+          onClick={() => setAdding(true)}
+        >
+          <Plus aria-hidden /> {t("virtual.add")}
+        </Button>
+      )}
+      {error && <FieldError>{error}</FieldError>}
+    </div>
+  );
+}
+
 /**
  * The columns a read keeps of its row (F-tiroirs-donnees, « Champs gardés »): a box each, in the
  * order of its table, all of them by default (`select()`), each box written as it is checked.
@@ -2662,6 +2983,7 @@ function KeptFields({
   many,
   write: writes = false,
   kept,
+  virtual = [],
   columns,
   types,
   part,
@@ -2677,6 +2999,8 @@ function KeptFields({
    */
   write?: boolean;
   kept: DbOperation["kept"];
+  /** The columns the read computes (#519): none for a write, which gives back its own. */
+  virtual?: DbOperation["virtual"];
   /** The columns of its table, as the index knows them: none when it does not. */
   columns: readonly string[];
   /** The type of each, by name: `uuid`. */
@@ -2688,6 +3012,7 @@ function KeptFields({
 }) {
   const { t } = useTranslation("parts");
   const id = useId();
+  const [groupOpen, toggleGroup] = useGroupOpen("kept");
   const [error, setError] = useState<string>();
   // « Aucun »: nothing checked, nothing written yet.
   const [none, setNone] = useState(false);
@@ -2730,7 +3055,12 @@ function KeptFields({
     }
     setError(undefined);
     setPending(next);
-    const why = await onEdit({ kind: "kept", ...part, columns: all ? undefined : next });
+    // All of them with computed columns beside: listed, as `select()` would drop the others.
+    const why = await onEdit({
+      kind: "kept",
+      ...part,
+      columns: all && virtual.length === 0 ? undefined : next,
+    });
     if (why !== undefined) {
       setPending(undefined);
       setError(why);
@@ -2750,82 +3080,97 @@ function KeptFields({
   return (
     <div
       role="group"
-      aria-labelledby={`${id}-label`}
+      aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-shape`}
       className="flex flex-col gap-1.5"
     >
-      <div className="flex items-center gap-2">
-        <span id={`${id}-label`} className="text-xs font-medium text-muted-foreground">
-          {writes ? t("kept.returned") : t("kept.kept")}
-        </span>
-        {!readOnly && shown.length > 0 && (
-          <span className="ml-auto flex items-center gap-1">
-            <Button
-              variant="link"
-              size="xs"
-              disabled={locked || (kept === undefined && !none)}
-              onClick={() => void write(columns)}
-            >
-              {t("kept.all")}
-            </Button>
-            <Button
-              variant="link"
-              size="xs"
-              disabled={locked || none}
-              onClick={() => setNone(true)}
-            >
-              {t("kept.none")}
-            </Button>
-          </span>
-        )}
-      </div>
-      {shown.length > 0 ? (
-        // Drawn as the object the step gives back: its braces around the columns kept (#519).
-        <div className="flex flex-col rounded-md border bg-muted/30 px-2 py-1 font-mono text-sm">
-          <span aria-hidden className="text-muted-foreground">
-            {"{"}
-          </span>
-          <ul className="flex flex-col border-l pl-3">
-            {shown.map((column) => (
-              <li key={column}>
-                <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
-                  <Checkbox
-                    checked={checked.has(column)}
-                    disabled={locked}
-                    onChange={(event) => toggle(column, event.target.checked)}
-                  />
-                  {column}
-                  {types[column] && (
-                    <span className="text-xs text-muted-foreground">{types[column]}</span>
-                  )}
-                </label>
-              </li>
-            ))}
-          </ul>
-          <span aria-hidden className="text-muted-foreground">
-            {"}"}
-          </span>
-        </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t("kept.unknown")}</p>
-      )}
-      <p id={`${id}-shape`} className="text-xs text-muted-foreground">
-        {shape.length > 0 ? (
-          <>
-            <Trans
-              t={t}
-              i18nKey={many ? "kept.eachRow" : "kept.oneRow"}
-              values={{ shape: `{ ${shape.join(", ")} }` }}
-              components={{ code: <code className="font-mono text-foreground" /> }}
-            />
-          </>
-        ) : writes ? (
-          t("kept.noneReturned")
+      <GroupHeading
+        id={id}
+        open={groupOpen}
+        onToggle={toggleGroup}
+        action={
+          !readOnly && shown.length > 0 ? (
+            <span className="ml-auto flex items-center gap-1">
+              <Button
+                variant="link"
+                size="xs"
+                disabled={locked || (kept === undefined && !none)}
+                onClick={() => void write(columns)}
+              >
+                {t("kept.all")}
+              </Button>
+              <Button
+                variant="link"
+                size="xs"
+                disabled={locked || none}
+                onClick={() => setNone(true)}
+              >
+                {t("kept.none")}
+              </Button>
+            </span>
+          ) : undefined
+        }
+      >
+        {writes ? t("kept.returned") : t("kept.kept")}
+      </GroupHeading>
+      <GroupBody id={id} open={groupOpen}>
+        {shown.length > 0 ? (
+          // Drawn as the object the step gives back: its braces around the columns kept (#519).
+          <div className="flex flex-col rounded-md border bg-muted/30 px-2 py-1 font-mono text-sm">
+            <span aria-hidden className="text-muted-foreground">
+              {"{"}
+            </span>
+            <ul className="flex flex-col border-l pl-3">
+              {shown.map((column) => (
+                <li key={column}>
+                  <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
+                    <Checkbox
+                      checked={checked.has(column)}
+                      disabled={locked}
+                      onChange={(event) => toggle(column, event.target.checked)}
+                    />
+                    {column}
+                    {types[column] && (
+                      <span className="text-xs text-muted-foreground">{types[column]}</span>
+                    )}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <span aria-hidden className="text-muted-foreground">
+              {"}"}
+            </span>
+          </div>
         ) : (
-          t("kept.noneKept")
+          <p className="text-xs text-muted-foreground">{t("kept.unknown")}</p>
         )}
-      </p>
-      {error && <FieldError>{error}</FieldError>}
+        {!writes && (
+          <VirtualColumns
+            virtual={virtual}
+            columns={columns}
+            part={part}
+            locked={locked || readOnly}
+            onEdit={onEdit}
+          />
+        )}
+        <p id={`${id}-shape`} className="text-xs text-muted-foreground">
+          {shape.length > 0 ? (
+            <>
+              <Trans
+                t={t}
+                i18nKey={many ? "kept.eachRow" : "kept.oneRow"}
+                values={{ shape: `{ ${shape.join(", ")} }` }}
+                components={{ code: <code className="font-mono text-foreground" /> }}
+              />
+            </>
+          ) : writes ? (
+            t("kept.noneReturned")
+          ) : (
+            t("kept.noneKept")
+          )}
+        </p>
+        {error && <FieldError>{error}</FieldError>}
+      </GroupBody>
     </div>
   );
 }
@@ -3043,6 +3388,7 @@ function DatabaseValues({
           key={part.at}
           many={database.operation === "list"}
           kept={database.kept}
+          virtual={database.virtual}
           columns={columns}
           types={types}
           part={part}

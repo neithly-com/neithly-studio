@@ -11,11 +11,11 @@ import { ChainDrawer } from "#src/components/flux/chain-drawer";
 import { fluxChains } from "#src/components/flux/chains";
 import { FluxChainsView } from "#src/components/flux/chains-view";
 import { choiceOf, eventKey, fluxGraph } from "#src/components/flux/graph";
+import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
-import { PageHeading } from "#src/components/page-heading";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { unverified, upOf } from "#src/lib/environment";
 import type { EnvironmentPlace } from "#src/lib/links";
@@ -136,19 +136,19 @@ function FluxBody({
     }
   }, [chosen]);
 
+  const summary = `${t("chains", { count: model.chains.length })} · ${t("common:counts.workflow", { count: graph.rows.size })} · ${t("common:counts.event", { count: graph.events.length })}`;
+  const ready =
+    health.data !== undefined &&
+    !plan.isPending &&
+    graph.boxes.length > 0 &&
+    model.groups.length > 0;
+
   return (
     <>
       <PageTitle parts={[t("common:nav.flow"), environment.name, project.name]} />
       <PageHeader crumbs={crumbs} environment={environment} />
       <PageBody className="gap-4">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <PageHeading>{t("common:nav.flow")}</PageHeading>
-          <p className="text-sm text-muted-foreground">
-            {t("chains", { count: model.chains.length })} ·{" "}
-            {t("common:counts.workflow", { count: graph.rows.size })} ·{" "}
-            {t("common:counts.event", { count: graph.events.length })}
-          </p>
-        </div>
+        {!ready && <ListHead title={t("common:nav.flow")} note={summary} />}
         <StaleNotice query={health} why={unverified()}>
           {t("stale")}
         </StaleNotice>
@@ -168,6 +168,8 @@ function FluxBody({
           <p className="text-sm text-muted-foreground">{t("noApi", { name: environment.name })}</p>
         ) : (
           <FluxChainsView
+            title={t("common:nav.flow")}
+            summary={summary}
             model={model}
             projectId={project.id}
             words={query.q ?? ""}

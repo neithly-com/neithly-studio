@@ -416,6 +416,59 @@ describe("adding, removing and renaming parts", () => {
     expect(menu.getByText(/^Pas ici/).query()).toBeNull();
   });
 
+  it("runs a node of a module as a step, in a group of its category (#777)", async () => {
+    const node = (slug: string, en: string, fr: string, icon?: string) => ({
+      kind: "node",
+      path: `packages/neithly-com--basic-auth/src/${slug}.node.ts`,
+      at: AT,
+      extension: "neithly-com--basic-auth",
+      slug,
+      label: { en, fr },
+      description: { en: `${en}.`, fr: `${fr}.` },
+      category: "auth",
+      ...(icon ? { icon } : {}),
+      schema: {
+        fields: [
+          { name: "password", type: "text", code: "z.string()", at: AT },
+          { name: "hash", type: "text", code: "z.string()", at: AT },
+        ],
+      },
+    });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          node("verify-password", "Verify a password", "Vérifier un mot de passe", "shield-check"),
+          node("hash-password", "Hash a password", "Chiffrer un mot de passe", "key-round"),
+        ]),
+      ),
+    );
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
+    const group = menu.getByRole("group", { name: "Extensions · auth" });
+    await expect.element(group).toBeVisible();
+    expect(group.getByRole("option").elements().map(label)).toEqual([
+      "Chiffrer un mot de passe",
+      "Vérifier un mot de passe",
+    ]);
+
+    const hash = group.getByRole("option", { name: "Chiffrer un mot de passe", exact: true });
+    await hash.hover();
+    const preview = menu.getByRole("region", { name: "Aperçu : Chiffrer un mot de passe" });
+    await expect.element(preview).toMatchTextContent(/Chiffrer un mot de passe\./);
+    await hash.click();
+    await expect
+      .poll(code, SOON)
+      .toContain(
+        'return runExtensionNode("neithly-com--basic-auth", "hash-password", { password: "", hash: "" });',
+      );
+    expect(code()).toContain("const hashPassword = await this.hashPassword();");
+    expect(code()).toContain('import { runExtensionNode } from "#src/extensions";');
+  });
+
   /** A function of the index, its steps by method and parameters, provided by `modules`. */
   const provided = (
     slug: string,

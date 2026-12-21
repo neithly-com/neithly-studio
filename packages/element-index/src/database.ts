@@ -9,8 +9,10 @@ import type {
   DbOperator,
   Reference,
   Value,
+  VirtualColumn,
 } from "./types";
 import { fieldsOrCode, valueOf } from "./values";
+import { isVirtualExpression, virtualExpression } from "./virtual-column";
 import { asCodeOf, type ClassInfo, calleeOf, primitiveCall, thisMember } from "./workflow";
 
 // The steps that read or write the database (ADR 0023: plain Drizzle). The editor reads a known
@@ -565,6 +567,46 @@ function keptOf(node: SyntaxNode, table: string, source: Source) {
   return kept.length > 0 ? kept : undefined;
 }
 
+/**
+ * What `select({ id: t.id, full: sql<string>\`${t.first} || ' ' || ${t.last}\` })` gives: the
+ * columns kept under their own name, and the columns it computes (#519), in each their expression
+ * over the columns. Undefined for any other object, where the code view keeps the say.
+ */
+function selectedOf(node: SyntaxNode, table: string, source: Source) {
+  if (node.name !== "ObjectExpression") return undefined;
+  const kept: string[] = [];
+  const virtual: VirtualColumn[] = [];
+  for (const property of node.getChildren("Property")) {
+    const entry = source.entry(property);
+    if (!entry?.colon || !entry.value) return undefined;
+    if (kept.includes(entry.key) || virtual.some((each) => each.name === entry.key)) {
+      return undefined;
+    }
+    if (entry.value.name === "TaggedTemplateExpression") {
+      const tag = entry.value.firstChild;
+      const template = entry.value.lastChild;
+      if (!tag || template?.name !== "TemplateString" || !/^sql\b/.test(source.of(tag))) {
+        return undefined;
+      }
+      const expression = virtualExpression(source.of(template), table);
+      if (expression === undefined || !isVirtualExpression(expression)) return undefined;
+      virtual.push({ name: entry.key, expression, code: source.of(entry.value) });
+      continue;
+    }
+    const path = source.path(entry.value);
+    if (path?.length !== 2 || path[0] !== table || path[1] !== entry.key) return undefined;
+    kept.push(entry.key);
+  }
+  return kept.length + virtual.length > 0 ? { kept, virtual } : undefined;
+}
+
+/** The `kept` of a select, and the columns it computes when it has some. */
+function keptOfSelect(selected: SyntaxNode, table: string, source: Source) {
+  const read = selectedOf(selected, table, source);
+  if (!read) return { kept: { code: source.of(selected).trim() } };
+  return { kept: read.kept, ...(read.virtual.length > 0 ? { virtual: read.virtual } : {}) };
+}
+
 /** What a database step does, read from its syntax. */
 export function dbOperationOf(
   syntax: DbSyntax,
@@ -602,9 +644,7 @@ export function dbOperationOf(
       ? {}
       : { where: whereOf(where ? argumentsOf(where)[0] : undefined, local, source, imports) }),
     ...(values ? { values: fieldsOrCode(values, source) } : {}),
-    ...(selected && !isAggregate(operation)
-      ? { kept: keptOf(selected, local, source) ?? { code: source.of(selected).trim() } }
-      : {}),
+    ...(selected && !isAggregate(operation) ? keptOfSelect(selected, local, source) : {}),
     ...(returning
       ? {
           returned: back

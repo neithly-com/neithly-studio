@@ -31,9 +31,16 @@ The tool also finds the applications that you add to the repository yourself. It
 default branch and on the branch of Dev. When it does not recognise a folder, it says why in the
 project settings.
 
+## Tags and groups
+
+In the settings of a project, **General** holds what its card on the home page says: a description,
+tags and a group. Under the tags field, the tags that other projects already use are offered as
+buttons: press one to add it, press it again to remove it. A group is chosen in a list of the
+groups that exist, or **New group…** opens a field to name another.
+
 ## The project menu
 
-The project menu of the sidebar lists the five projects opened last, the latest first, and opens each on the environment you last used in it. **All projects** leads to the others.
+The project menu of the sidebar lists the five projects opened last, those of a group under its name, and opens each on the environment you last used in it. **All projects** leads to the others.
 
 ## Extensions
 

@@ -672,7 +672,8 @@
       "event": "événement",
       "table": "table",
       "function": "fonction",
-      "workflow": "workflow"
+      "workflow": "workflow",
+      "node": "nœud"
     }
   },
   "bar": {

@@ -61,6 +61,9 @@ To try an installer by hand (Windows), download `installers-windows-latest` from
   fine). It is the check the merge queue of `dev` requires: requiring `ci` alone let a pull request
   through while the other jobs were still running or red.
 
+In the merge queue of `dev`, only `ci` and `web-tests` run: `e2e`, `bootstrap` and `images` already ran
+on the pull request, and repeating them for every entry saturated the runners.
+
 Each job keeps the cache of turbo (`.turbo/cache`) between the runs of a pull request, and starts a
 new pull request from that of `dev`: a task whose inputs did not change replays its logs instead of
 running. Before it is saved, the cache keeps only what the job used (`scripts/turbo-cache.ts`).
