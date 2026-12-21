@@ -115,7 +115,7 @@ export class Idempotency {
             this.logger.warn({ err: error, ...name }, "An idempotency key could not be renewed"),
           );
       },
-      Math.floor(this.options.leaseMs / 3),
+      Math.max(1, Math.floor(this.options.leaseMs / 3)),
     );
     try {
       let output: T;
