@@ -74,6 +74,7 @@ step, which the engine records: on replay, a finished step returns its result wi
 | `sleep(duration, { key })`                | Pauses the run without holding a worker, under the key `sleep`                      |
 | `waitFor(event, { match, timeout, key })` | Waits for an event, under the key `wait:<event>`; typed by its definition           |
 | `emit(event, content)`                    | Emits an event: with the step it is in, or on its own, once                         |
+| `launch(slug, input)`                     | Starts a run of another workflow, whatever starts it, and goes on; once per replay  |
 | `group(name, fn)`                         | Puts the keys of what it contains under its name, and limits what `rollback` undoes |
 | `rollback({ scope })`                     | In a `catch`: undoes the steps of the nearest `group`, or of the run                |
 | `stepInfo()`                              | In a step: its idempotency key and the number of the attempt                        |

@@ -75,6 +75,15 @@ export function emit<Event extends EventRef>(
 }
 
 /**
+ * Launches another workflow of the application, by its slug, with its input: its run starts on
+ * its own and this one goes on without waiting. It starts whatever starts that workflow otherwise
+ * (an event, a route, a schedule), once even if this run is replayed.
+ */
+export function launch(workflow: string, input: unknown): Promise<void> {
+  return here("launch").ctx.launch(workflow, input);
+}
+
+/**
  * A named block: the keys of what it holds are under its name, and `rollback()` in it undoes
  * only its own steps. A name that comes back is numbered, as a key is.
  */

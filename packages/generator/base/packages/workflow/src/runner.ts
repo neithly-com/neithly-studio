@@ -917,6 +917,34 @@ class DurableContext implements EngineContext {
     });
     this.execution.steps.set(key, row);
   }
+
+  launch(workflow: string, input: unknown): Promise<void> {
+    return this.boundary(() => this.runLaunch(workflow, input));
+  }
+
+  private async runLaunch(workflow: string, input: unknown): Promise<void> {
+    this.assertRunning();
+    // Refused here, in the run that launches: a bad input is its failure, not a run that never
+    // starts.
+    this.execution.deps.registry.latest(workflow).input.parse(input);
+    const step = runningStep.getStore();
+    const ranks = step?.emissions ?? this.emissions;
+    const name = `launch:${workflow}`;
+    const rank = ranks.get(name) ?? 0;
+    ranks.set(name, rank + 1);
+    const key = step ? `${step.key}.${name}#${rank}` : this.key(`${name}#${rank}`);
+    if (this.execution.steps.get(key)?.status === "completed") {
+      return;
+    }
+    // The idempotency key makes a replay after a crash between the two writes find the run it
+    // already started instead of starting a second one.
+    const wakeUp = await this.store.createRun(workflow, encode(input), `${this.runId}:${key}`);
+    await this.execution.deps.wake([wakeUp]);
+    const row = await this.guarded((tx) =>
+      this.store.writeStep(tx, this.runId, key, { status: "completed", attempts: 1 }),
+    );
+    this.execution.steps.set(key, row);
+  }
 }
 
 function outcomeOf(execution: Execution, halt: Error): ExecutionOutcome {

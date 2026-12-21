@@ -226,6 +226,10 @@ class SynchronousContext implements EngineContext {
     }
   }
 
+  launch(_workflow: string, _input: unknown): Promise<void> {
+    return this.refuse("launch");
+  }
+
   async try<T>(id: string, block: TryBlock<T>): Promise<T> {
     this.enter("try", id);
     const { blocks, undos } = this.call;
