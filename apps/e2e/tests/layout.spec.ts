@@ -368,38 +368,43 @@ const POPUPS: Popup[] = [
 /** The box of each dialog, menu and popup of the page within the screen, its close control too. */
 async function expectWithin(page: Page, what: string) {
   const { width, height } = page.viewportSize()!;
-  const boxes = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        '[role="dialog"], [role="alertdialog"], [role="menu"], [data-side]',
-      ),
-    ]
-      // The popup itself, not what it holds.
-      .filter(
-        (element, _, all) =>
-          element.checkVisibility() &&
-          !all.some((other) => other !== element && other.contains(element)),
-      )
-      .map((element) => {
-        const { top, right, bottom, left } = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        return {
-          role: element.getAttribute("role") ?? element.tagName.toLowerCase(),
-          top,
-          right,
-          bottom,
-          left,
-          // Taller than its box: it scrolls inside, or something of it is out of reach.
-          scrolls:
-            /auto|scroll/.test(style.overflowY) || element.scrollHeight <= element.clientHeight + 1
-              ? true
-              : [...element.querySelectorAll("*")].some(
-                  (inner) =>
-                    /auto|scroll/.test(getComputedStyle(inner).overflowY) &&
-                    inner.scrollHeight > inner.clientHeight,
-                ),
-        };
-      }),
+  // The notch of a popover sticks out of its positioner by 4 px, which is not content out of reach.
+  const NOTCH = 5;
+  const boxes = await page.evaluate(
+    (notch) =>
+      [
+        ...document.querySelectorAll(
+          '[role="dialog"], [role="alertdialog"], [role="menu"], [data-side]',
+        ),
+      ]
+        // The popup itself, not what it holds.
+        .filter(
+          (element, _, all) =>
+            element.checkVisibility() &&
+            !all.some((other) => other !== element && other.contains(element)),
+        )
+        .map((element) => {
+          const { top, right, bottom, left } = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return {
+            role: element.getAttribute("role") ?? element.tagName.toLowerCase(),
+            top,
+            right,
+            bottom,
+            left,
+            // Taller than its box: it scrolls inside, or something of it is out of reach.
+            scrolls:
+              /auto|scroll/.test(style.overflowY) ||
+              element.scrollHeight <= element.clientHeight + notch
+                ? true
+                : [...element.querySelectorAll("*")].some(
+                    (inner) =>
+                      /auto|scroll/.test(getComputedStyle(inner).overflowY) &&
+                      inner.scrollHeight > inner.clientHeight,
+                  ),
+          };
+        }),
+    NOTCH,
   );
   expect(boxes.length, `${what} shows`).toBeGreaterThan(0);
   for (const box of boxes) {
