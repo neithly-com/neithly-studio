@@ -121,7 +121,7 @@ describe("adding, removing and renaming parts", () => {
       "Lire une ligne",
       "Lire des lignes",
       "Compter des lignes",
-      "Additionner une colonne",
+      "Calculer sur une colonne",
       "Insérer une ligne",
       "Mettre à jour",
       "Supprimer des lignes",

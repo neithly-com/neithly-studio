@@ -344,6 +344,7 @@ export function ChoiceSelect({
   hideLabel = false,
   title,
   tone,
+  labelOf,
   onChoose,
 }: {
   label: string;
@@ -359,6 +360,8 @@ export function ChoiceSelect({
   title?: string;
   /** The classes of the text of a choice: a method in its colour (P15). */
   tone?: (choice: string) => string | undefined;
+  /** What a choice reads as, when its words are not those of the code (`avg`: Moyenne). */
+  labelOf?: (choice: string) => string;
   onChoose: (next: string) => Promise<string | undefined>;
 }) {
   const id = useId();
@@ -397,7 +400,9 @@ export function ChoiceSelect({
         {value === undefined && <option value="">—</option>}
         {value !== undefined && !options.includes(value) && <option>{value}</option>}
         {options.map((option) => (
-          <option key={option}>{option}</option>
+          <option key={option} value={option}>
+            {labelOf?.(option) ?? option}
+          </option>
         ))}
       </Select>
       <FieldError id={`${id}-error`} className="text-xs">

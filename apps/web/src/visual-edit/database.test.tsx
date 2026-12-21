@@ -1269,7 +1269,7 @@ return orderRow;`);
       "Lire une ligne",
       "Lire des lignes",
       "Compter des lignes",
-      "Additionner une colonne",
+      "Calculer sur une colonne",
       "Insérer une ligne",
       "Mettre à jour",
       "Supprimer des lignes",
@@ -1573,8 +1573,8 @@ return orderRow;`);
     const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
     await menu.getByRole("option", { name: "Lire une ligne", exact: true }).hover();
     await expect.element(menu.getByRole("combobox", { name: "Table" })).toHaveValue("clients");
-    await menu.getByRole("option", { name: "Additionner une colonne", exact: true }).hover();
-    const preview = menu.getByRole("region", { name: "Aperçu : Additionner une colonne" });
+    await menu.getByRole("option", { name: "Calculer sur une colonne", exact: true }).hover();
+    const preview = menu.getByRole("region", { name: "Aperçu : Calculer sur une colonne" });
     const table = preview.getByRole("combobox", { name: "Table" });
     await expect.element(table).toHaveValue("orders");
     expect(
@@ -1583,7 +1583,7 @@ return orderRow;`);
         .elements()
         .map((option) => option.textContent),
     ).toEqual(["orders"]);
-    await menu.getByRole("option", { name: "Additionner une colonne", exact: true }).click();
+    await menu.getByRole("option", { name: "Calculer sur une colonne", exact: true }).click();
     // Its first column of numbers, as a number, 0 with no row: as the formatter writes it.
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -1592,11 +1592,11 @@ return orderRow;`);
       "  @Step()\n  async total() {\n    const [row] = await this.db\n      .select({ total: sum(ordersTable.total_cents).mapWith(Number) })\n      .from(ordersTable);\n    return row?.total ?? 0;\n  }\n}",
     );
     expect(formats.at(-1)).toMatch(/import \{[^}]*\bsum\b[^}]*\} from "drizzle-orm";/);
-    const drawer = screen.getByRole("complementary", { name: "total · Additionner une colonne" });
+    const drawer = screen.getByRole("complementary", { name: "total · Calculer sur une colonne" });
     await expect
       .element(
         drawer.getByText(
-          "Elle rend le total de la colonne : 0 quand aucune ligne ne remplit ses conditions.",
+          "Elle rend le résultat du calcul sur la colonne : 0 quand aucune ligne ne remplit ses conditions.",
         ),
         SOON,
       )
@@ -1604,7 +1604,7 @@ return orderRow;`);
     expect(drawer.getByRole("group", { name: /^Si aucune ligne/ }).query()).toBeNull();
 
     // The columns of numbers of its table, an integer or a decimal.
-    const summed = drawer.getByRole("combobox", { name: "Colonne additionnée" });
+    const summed = drawer.getByRole("combobox", { name: "Sur la colonne" });
     await expect.element(summed).toHaveValue("total_cents");
     expect(
       summed
@@ -1620,6 +1620,13 @@ return orderRow;`);
     // (#527) The calculation: its sum, average, smallest or largest value.
     const calculation = drawer.getByRole("combobox", { name: "Calcul" });
     await expect.element(calculation).toHaveValue("sum");
+    // In words, not the names of the functions of the code (feedback p. 20).
+    expect(
+      calculation
+        .getByRole("option")
+        .elements()
+        .map((option) => option.textContent),
+    ).toEqual(["Somme", "Moyenne", "Minimum", "Maximum"]);
     await calculation.selectOptions("avg");
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -1640,7 +1647,7 @@ return orderRow;`);
       "Lire une ligne",
       "Lire des lignes",
       "Compter des lignes",
-      "Additionner une colonne",
+      "Calculer sur une colonne",
       "Insérer une ligne",
       "Mettre à jour",
       "Supprimer des lignes",
