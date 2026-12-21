@@ -154,6 +154,11 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - Behavior that neither the task nor the plan settles (a business rule, an edge case, a message
   shown to the user) is not yours to decide: ask, or pick the least surprising option and list
   it in the pull request.
+- Before you push, and before an issue is closed, read again the request exactly as it was
+  made (the issue, the feedback document, the message, its screenshots) and compare it point by
+  point with the result seen in the running app, with a screenshot of each screen. The pull
+  request lists each point of the request as done or not done, and why. An issue done in part
+  is never closed: what is left stays written in it.
 - Report every particularity in the issue: when you meet a choice you made alone, a trap, a
   deviation from the plan or a limit, comment on the issue concerned (the task, else its
   feature) as you go, in one short comment each. The pull request keeps the summary; the issue
