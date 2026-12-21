@@ -893,8 +893,8 @@ describe("a workspace with a remote", () => {
     await server.asked();
     await look();
     await server.answer("refused");
-    // Read on and on until the three actions settle: a flag the loop cannot see change, held in
-    // an object that the promise sets.
+    // Read until the three actions settle. The flag lives in an object because
+    // no-unmodified-loop-condition cannot see the .then callback set a local.
     const state = { over: false };
     void settled.then(() => (state.over = true));
     while (!state.over) await look();
