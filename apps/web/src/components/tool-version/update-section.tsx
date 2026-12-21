@@ -73,15 +73,18 @@ export function UpdateSection({ version }: { version: ToolVersion }) {
   const running = update.state === "running";
   const available = version.check === "available" && version.image !== null;
   // Why there is no button, said on screen: a missing button reads as a bug (R8).
-  const missing = update.enabled
-    ? !admin
-      ? "admin"
-      : !available
-        ? "nothing"
-        : undefined
-    : version.version === null
-      ? "source"
-      : "updater";
+  // An update that runs says where it is, whoever looks: it comes before any missing button.
+  const missing = running
+    ? undefined
+    : update.enabled
+      ? !admin
+        ? "admin"
+        : !available
+          ? "nothing"
+          : undefined
+      : version.version === null
+        ? "source"
+        : "updater";
   // What the last update said, for a day: then it is old news.
   const ended =
     update.state === "finished" &&

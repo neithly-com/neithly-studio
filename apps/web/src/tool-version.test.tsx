@@ -250,6 +250,18 @@ describe("the update button", () => {
     await expect.element(screen.getByText("The new version is not healthy")).toBeVisible();
   });
 
+  it("keeps saying where a running update is for a developer, and when no newer version shows", async () => {
+    serve({ ...release, check: "current", latest: null });
+    serveUpdate({ ...idle, state: "running", step: "backing_up" });
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+    );
+    const screen = await renderApp("/settings");
+    await expect.element(screen.getByText("Sauvegarde des données…")).toBeVisible();
+  });
+
   it("says the updater does not answer", async () => {
     serve(release);
     serveUpdate({ ...idle, reachable: false, state: null });
