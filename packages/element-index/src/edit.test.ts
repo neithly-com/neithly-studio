@@ -867,6 +867,86 @@ describe("adding a part", () => {
     }
   });
 
+  it("adds a while loop that the plan shows as a loop with its condition, empty", () => {
+    const part = { kind: "while", condition: "false" } as const;
+    const first = edited(SHIP_ORDER, { kind: "insert", place: { first: "run" }, part });
+    expect(first).toContain("    while (false) {\n    }\n");
+    expect(workflowOf(first).outline[0]).toMatchObject({
+      kind: "for",
+      over: "",
+      while: "false",
+      test: { kind: "fixed", code: "false" },
+    });
+    const after = edited(SHIP_ORDER, {
+      kind: "insert",
+      place: { after: at(SHIP_ORDER, "report") },
+      part,
+    });
+    expect(workflowOf(after).outline.at(-1)).toMatchObject({ kind: "for", while: "false" });
+  });
+
+  it("changes the condition of a while loop, and puts a step in it", () => {
+    const text = edited(SHIP_ORDER, {
+      kind: "insert",
+      place: { first: "run" },
+      part: { kind: "while", condition: "false" },
+    });
+    const loop = workflowOf(text).outline[0];
+    const written = edited(text, {
+      kind: "condition",
+      at: loop?.at.from ?? -1,
+      value: { expression: "input.attempts < 3" },
+    });
+    expect(written).toContain("while (input.attempts < 3) {");
+    expect(workflowOf(written).outline[0]).toMatchObject({
+      kind: "for",
+      while: "input.attempts < 3",
+    });
+    const filled = edited(written, {
+      kind: "insert",
+      place: { first: workflowOf(written).outline[0]?.at.from ?? -1 },
+      part: { kind: "sleep", key: "again", duration: "1m" },
+    });
+    expect(filled).toContain(
+      'while (input.attempts < 3) {\n      await sleep("1m", { key: "again" });',
+    );
+  });
+
+  it("refuses a while loop whose condition is not one expression", () => {
+    expect(
+      refused(SHIP_ORDER, {
+        kind: "insert",
+        place: { first: "run" },
+        part: { kind: "while", condition: "a) || (b" },
+      }),
+    ).toMatch(/^The condition: /);
+  });
+
+  it("reads the condition of a while only when it is a plain while, and as read only when it calls a step", () => {
+    const loops = (head: string) =>
+      SHIP_ORDER.replace(
+        '    await step("report", () => ({ done: true }));\n',
+        `    ${head}\n    await step("report", () => ({ done: true }));\n`,
+      );
+    const first = (text: string) => workflowOf(text).outline.find((node) => node.kind === "for");
+    expect(first(loops("while (input.go) { await sleep('1s', { key: 'a' }); }"))).toMatchObject({
+      test: { code: "input.go" },
+    });
+    expect(
+      first(loops("while (input.go) { await sleep('1s', { key: 'a' }); }")),
+    ).not.toHaveProperty("calls");
+    expect(
+      first(loops("while (await step('check', () => true)) { await sleep('1s', { key: 'a' }); }")),
+    ).toMatchObject({ calls: true });
+    for (const head of [
+      "for (let i = 0; i < 3; i++) { await sleep('1s', { key: 'a' }); }",
+      "do { await sleep('1s', { key: 'a' }); } while (input.go);",
+    ]) {
+      expect(first(loops(head))).toMatchObject({ kind: "for" });
+      expect(first(loops(head))).not.toHaveProperty("test");
+    }
+  });
+
   it("adds a part at the end of run, before the return or the failure that ends it", () => {
     const sleep = { kind: "sleep", key: "settle", duration: "5s" } as const;
     expect(edited(SHIP_ORDER, { kind: "insert", place: { last: "run" }, part: sleep })).toContain(

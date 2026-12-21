@@ -23,20 +23,20 @@ modifie.
 
 ## Les nœuds
 
-| Nœud                                 | Ce qu'il fait                                                           |
-| ------------------------------------ | ----------------------------------------------------------------------- |
-| **Étape de code**                    | Fait tourner votre code, et enregistre son résultat                     |
-| **Appel HTTP**                       | Appelle un autre service                                                |
-| Étapes de base de données            | Lisent, insèrent, modifient ou suppriment des lignes                    |
-| **Fonction**                         | Utilise une fonction partagée par plusieurs workflows                   |
-| Nœuds **Extensions**                 | Lancent un nœud d'un module ajouté au projet, rangés par catégorie      |
-| **Si**, **Pour chaque**, **Répéter** | Choisir et boucler                                                      |
-| **Dormir**                           | Met le run en pause, des minutes ou des mois, sans occuper de processus |
-| **Attendre**                         | Attend un événement, pendant un temps limité                            |
-| **Émettre**                          | Émet un événement, que son tiroir peut changer pour un autre            |
-| **Essayer**, **Échouer**, **Rendre** | Gérer un échec, refuser, ou finir avec une valeur                       |
-| **Transaction**                      | Plusieurs écritures dans la base : toutes, ou aucune                    |
-| **Groupe**, **Défaire**              | Défaire les étapes faites d'un groupe, ou de tout le run                |
+| Nœud                                               | Ce qu'il fait                                                                                                |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Étape de code**                                  | Fait tourner votre code, et enregistre son résultat                                                          |
+| **Appel HTTP**                                     | Appelle un autre service                                                                                     |
+| Étapes de base de données                          | Lisent, insèrent, modifient ou suppriment des lignes                                                         |
+| **Fonction**                                       | Utilise une fonction partagée par plusieurs workflows                                                        |
+| Nœuds **Extensions**                               | Lancent un nœud d'un module ajouté au projet, rangés par catégorie                                           |
+| **Si**, **Pour chaque**, **Tant que**, **Répéter** | Choisir et boucler ; **Tant que** répète tant qu'une condition est vraie (elle commence fausse : changez-la) |
+| **Dormir**                                         | Met le run en pause, des minutes ou des mois, sans occuper de processus                                      |
+| **Attendre**                                       | Attend un événement, pendant un temps limité                                                                 |
+| **Émettre**                                        | Émet un événement, que son tiroir peut changer pour un autre                                                 |
+| **Essayer**, **Échouer**, **Rendre**               | Gérer un échec, refuser, ou finir avec une valeur                                                            |
+| **Transaction**                                    | Plusieurs écritures dans la base : toutes, ou aucune                                                         |
+| **Groupe**, **Défaire**                            | Défaire les étapes faites d'un groupe, ou de tout le run                                                     |
 
 ## Les règles qui comptent
 

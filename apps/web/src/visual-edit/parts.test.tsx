@@ -105,6 +105,25 @@ describe("adding, removing and renaming parts", () => {
       .toBeVisible();
   });
 
+  it("adds a loop that repeats while a condition holds, then changes its condition in the drawer", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    await menu.getByRole("option", { name: "Tant que", exact: true }).click();
+
+    await expect.element(menu, SOON).not.toBeInTheDocument();
+    // Never true to start with: a loop that holds from the first turn would never end.
+    await expect.poll(code, SOON).toContain("while (false) {");
+    const drawer = screen.getByRole("complementary", { name: /· Répéter$/ });
+    await expect.element(drawer, SOON).toBeVisible();
+    const condition = drawer.getByRole("group", { name: "Répéter tant que", exact: true });
+    await condition.getByRole("button", { name: "Expression" }).click();
+    await condition.getByRole("textbox").fill("input.order_id === null");
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(code, SOON).toContain("while (input.order_id === null) {");
+  });
+
   it("offers the kinds in groups under its button, and previews the one highlighted", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
@@ -126,7 +145,14 @@ describe("adding, removing and renaming parts", () => {
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
-    expect(offered("Contrôle")).toEqual(["Si", "Pour chaque", "Essayer", "Groupe", "Dormir"]);
+    expect(offered("Contrôle")).toEqual([
+      "Si",
+      "Pour chaque",
+      "Tant que",
+      "Essayer",
+      "Groupe",
+      "Dormir",
+    ]);
     expect(offered("Appels")).toEqual(["Appel HTTP", "Étape de code", "Appeler une fonction"]);
     expect(offered("Événements")).toEqual(["Émettre", "Attendre un événement"]);
     expect(offered("Fin")).toEqual(["Échouer"]);
@@ -215,7 +241,8 @@ describe("adding, removing and renaming parts", () => {
 
     await end.click();
     await userEvent.keyboard(
-      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}",
+      // Past « Tant que », to Essayer.
+      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}",
     );
     await expect
       .poll(code, SOON)

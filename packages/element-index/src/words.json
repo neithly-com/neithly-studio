@@ -356,7 +356,7 @@
   },
   "value": {
     "callsStep": "This value calls a step: change it in the Code view.",
-    "conditionOf": "A condition is that of an If.",
+    "conditionOf": "A condition is that of an If or a While.",
     "noCondition": "This If has no condition to change.",
     "conditionCallsStep": "This condition calls a step: change it in the Code view.",
     "requestOne": "Give this request a method, an address or a body.",

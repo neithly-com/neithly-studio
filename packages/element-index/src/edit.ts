@@ -94,7 +94,9 @@ export type NewPart =
   | { kind: "if"; condition: string }
   | { kind: "try" }
   /** `over` is code: one expression, refused otherwise. */
-  | { kind: "for"; item: string; over: string };
+  | { kind: "for"; item: string; over: string }
+  /** `condition` is code: one expression, refused otherwise. The loop repeats while it holds. */
+  | { kind: "while"; condition: string };
 
 /**
  * Where a new part goes: after a part, first in a block (`run`, or a part that holds others), or
