@@ -628,7 +628,8 @@
       "event": "event",
       "table": "table",
       "function": "function",
-      "workflow": "workflow"
+      "workflow": "workflow",
+      "node": "node"
     }
   },
   "bar": {

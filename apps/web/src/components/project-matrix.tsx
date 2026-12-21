@@ -1,18 +1,13 @@
-import { servesAdmin } from "@repo/schemas";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AppWindow, Layers, Server, Settings } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import {
-  getReadEnvironmentHealthQueryOptions,
-  getReadEnvironmentPlanQueryOptions,
-} from "#src/api/generated/api";
+import { getReadEnvironmentHealthQueryOptions } from "#src/api/generated/api";
 import type {
   Application,
   Environment,
   EnvironmentHealth,
-  EnvironmentPlan,
   Project,
 } from "#src/api/generated/api.schemas";
 import { FailureCount, overallOf } from "#src/components/environment-switch";
@@ -20,18 +15,10 @@ import { ProductionMark } from "#src/components/page-header";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
-import { i18n } from "#src/i18n/i18n";
 import { byGroup } from "#src/lib/application-groups";
-import { awaitsTheTool, useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
+import { awaitsTheTool } from "#src/lib/applications-read";
 import { problemSaid } from "#src/lib/environment";
-import { listOf } from "#src/lib/format";
-import {
-  applicationLink,
-  environmentSettingsLink,
-  overviewLink,
-  placeOf,
-  projectSettingsLink,
-} from "#src/lib/links";
+import { applicationLink, environmentSettingsLink, overviewLink, placeOf } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { PLACE_ICON } from "#src/lib/ui/appearance";
@@ -51,37 +38,6 @@ export function useHealths(project: Project): Health[] {
   });
 }
 
-/** What each environment described of its APIs, live or kept. */
-function usePlans(project: Project) {
-  return useQueries({
-    queries: project.environments.map((environment) =>
-      getReadEnvironmentPlanQueryOptions(project.id, environment.id, {
-        query: { retry: false, staleTime: 60_000 },
-      }),
-    ),
-    combine: (results) => results.map((result) => result.data),
-  });
-}
-
-/** « la racine et orders », what an API serves, from the latest description among environments. */
-function servesOf(plans: (EnvironmentPlan | undefined)[], applicationId: string) {
-  const described = plans
-    .flatMap((plan) => plan?.applications ?? [])
-    .filter((item) => item.applicationId === applicationId && item.plan !== null)
-    .toSorted((a, b) => (b.readAt ?? "").localeCompare(a.readAt ?? ""))[0]?.plan;
-  if (!described) {
-    return undefined;
-  }
-  const parts = [
-    ...(described.serves.root ? [i18n.t("projects:matrix.root")] : []),
-    ...described.serves.modules,
-  ];
-  return {
-    serves: parts.length === 0 ? i18n.t("projects:matrix.servesNothing") : listOf(parts),
-    port: described.port,
-  };
-}
-
 const deploymentOf = (environment: Environment, applicationId: string) =>
   environment.deployments.find((deployment) => deployment.applicationId === applicationId);
 
@@ -93,9 +49,6 @@ const deploymentOf = (environment: Environment, applicationId: string) =>
 export function ProjectMatrix({ project }: { project: Project }) {
   const { t } = useTranslation(["projects", "common"]);
   const healths = useHealths(project);
-  const plans = usePlans(project);
-  const read = useApplicationsRead(project.id).data;
-  const frameworkOf = useFrameworkOf(project.id);
   // Those on their own, then each group under its name: in the table and in the cards.
   const groups = byGroup(project.applications);
   return (
@@ -222,106 +175,6 @@ export function ProjectMatrix({ project }: { project: Project }) {
             </ul>
           </>
         )}
-      </section>
-
-      <section aria-labelledby="declared" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 id="declared" className="text-base font-semibold">
-            {t("matrix.repositoryApplications")}
-          </h2>
-          <Link
-            {...projectSettingsLink(project.slug, "applications")}
-            className={cn("hit-area text-sm", sentenceLink)}
-          >
-            {t("matrix.edit")}
-          </Link>
-        </div>
-        {/* It scrolls sideways on a phone, with nothing in it to focus: the keyboard scrolls it. */}
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label={t("matrix.tableLabel")}
-          className="min-w-0 overflow-x-auto rounded-xl border outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          data-scroll=""
-        >
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("common:fields.name")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("common:fields.folder")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("common:fields.type")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("common:fields.group")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("matrix.serves")}
-                </th>
-                <th scope="col" className="border-b px-3 py-2 font-medium">
-                  {t("matrix.port")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {project.applications.map((application) => {
-                const described = servesAdmin(application)
-                  ? servesOf(plans, application.id)
-                  : undefined;
-                // Its folder may be there and no longer be one: the settings say why, so does this.
-                const reason = read?.unrecognised.find(
-                  (folder) => folder.folder === application.slug,
-                )?.reason;
-                return (
-                  <tr key={application.id} className="[&+tr>*]:border-t">
-                    <th scope="row" className="px-3 py-2 text-left font-medium">
-                      {application.name}
-                    </th>
-                    <td className="px-3 py-2">
-                      <span className="font-mono text-xs">apps/{application.slug}</span>
-                      {application.upcoming ? (
-                        <span className="block text-xs text-muted-foreground">
-                          {t("common:application.upcoming")}
-                        </span>
-                      ) : (
-                        application.missingSince !== null && (
-                          <span className="block text-xs text-status-waiting">
-                            {reason === undefined
-                              ? t("common:application.noFolder")
-                              : t("matrix.notRecognised", {
-                                  reason: t(`applications.reasonInList.${reason}`),
-                                })}
-                          </span>
-                        )
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      {application.type === "web" ? "Web" : "API"}
-                      <span className="block text-xs text-muted-foreground">
-                        {frameworkOf(application.id)}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">{application.group ?? "—"}</td>
-                    <td className="px-3 py-2">{described?.serves ?? "—"}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{described?.port ?? "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {read?.problem === "no_repository"
-            ? t("common:application.noRepository")
-            : t(read?.devBranch ? "matrix.readFromBoth" : "matrix.readFrom", {
-                branch: read?.branch ?? t("common:defaultBranch"),
-                dev: read?.devBranch,
-              })}
-        </p>
       </section>
     </div>
   );

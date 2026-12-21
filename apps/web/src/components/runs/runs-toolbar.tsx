@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AdminRunFacets } from "#src/api/generated/api.schemas";
 import { FacetMenu, type FacetOption } from "#src/components/facet-menu";
-import { PageHeading } from "#src/components/page-heading";
+import { ListHead } from "#src/components/list-head";
 import { QueryBar } from "#src/components/query-bar";
 import { runBar } from "#src/components/runs/run-bar";
 import { ViewsMenu } from "#src/components/runs/views-menu";
@@ -87,123 +87,123 @@ export function RunsToolbar({
   const versions = Object.keys(facets?.version ?? {}).toSorted((a, b) => Number(b) - Number(a));
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-start gap-2">
-        {/* At the top of the line, as the heading of every page. */}
-        <div className="flex items-center gap-2 self-start max-md:basis-full">
-          <PageHeading className="mr-2">{t("common:nav.runs")}</PageHeading>
-          {aside && <div className="ml-auto">{aside}</div>}
-        </div>
-        <QueryBar
-          label={t("toolbar.query")}
-          placeholder={t("toolbar.queryHint")}
-          language={runBar(workflows.slugs)}
-          query={query}
-          onApply={onQuery}
-        />
-        <ViewsMenu projectId={projectId} query={query} onApply={onQuery} />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {full ? (
+      <ListHead
+        title={t("common:nav.runs")}
+        search={
+          <QueryBar
+            label={t("toolbar.query")}
+            placeholder={t("toolbar.queryHint")}
+            language={runBar(workflows.slugs)}
+            query={query}
+            onApply={onQuery}
+          />
+        }
+        beside={aside}
+        aside={<ViewsMenu projectId={projectId} query={query} onApply={onQuery} />}
+        filters={
           <>
-            <FacetMenu
-              label={t("facets.status")}
-              values={valuesOf(query.status)}
-              options={counted(statusOptions(), facets?.status)}
-              onChange={(values) => set({ status: values.join(",") || undefined })}
-            />
-            <FacetMenu
-              label={t("common:words.workflow")}
-              values={valuesOf(query.workflow)}
-              state={workflows.state}
-              options={counted(
-                workflows.slugs.map((slug) => ({ value: slug, label: slug })),
-                facets?.workflow,
-              )}
-              onChange={(values) => set({ workflow: values.join(",") || undefined })}
-            />
-            <FacetMenu
-              single
-              label={t("facets.period")}
-              empty={t("facets.anyPeriod")}
-              values={query.since ? [spanKept(query.since)] : []}
-              options={periods()}
-              onChange={([since]) => set({ since })}
-            />
-            <FacetMenu
-              single
-              label={t("facets.duration")}
-              empty={t("facets.anyDuration")}
-              values={query.duration ? [query.duration] : []}
-              options={durations()}
-              onChange={([duration]) => set({ duration })}
-            />
-            {versions.length > 1 && (
-              <FacetMenu
-                single
-                label={t("facets.version")}
-                empty={t("facets.allVersions")}
-                values={query.version === undefined ? [] : [String(query.version)]}
-                options={versions.map((version) => ({
-                  value: version,
-                  label: `v${version}`,
-                  count: facets?.version[version],
-                }))}
-                onChange={([version]) => set({ version: version ? Number(version) : undefined })}
-              />
+            {full ? (
+              <>
+                <FacetMenu
+                  label={t("facets.status")}
+                  values={valuesOf(query.status)}
+                  options={counted(statusOptions(), facets?.status)}
+                  onChange={(values) => set({ status: values.join(",") || undefined })}
+                />
+                <FacetMenu
+                  label={t("common:words.workflow")}
+                  values={valuesOf(query.workflow)}
+                  state={workflows.state}
+                  options={counted(
+                    workflows.slugs.map((slug) => ({ value: slug, label: slug })),
+                    facets?.workflow,
+                  )}
+                  onChange={(values) => set({ workflow: values.join(",") || undefined })}
+                />
+                <FacetMenu
+                  single
+                  label={t("facets.period")}
+                  empty={t("facets.anyPeriod")}
+                  values={query.since ? [spanKept(query.since)] : []}
+                  options={periods()}
+                  onChange={([since]) => set({ since })}
+                />
+                <FacetMenu
+                  single
+                  label={t("facets.duration")}
+                  empty={t("facets.anyDuration")}
+                  values={query.duration ? [query.duration] : []}
+                  options={durations()}
+                  onChange={([duration]) => set({ duration })}
+                />
+                {versions.length > 1 && (
+                  <FacetMenu
+                    single
+                    label={t("facets.version")}
+                    empty={t("facets.allVersions")}
+                    values={query.version === undefined ? [] : [String(query.version)]}
+                    options={versions.map((version) => ({
+                      value: version,
+                      label: `v${version}`,
+                      count: facets?.version[version],
+                    }))}
+                    onChange={([version]) =>
+                      set({ version: version ? Number(version) : undefined })
+                    }
+                  />
+                )}
+                <FacetMenu
+                  single
+                  label={t("facets.sort")}
+                  empty={barWords("runOrders").recent}
+                  values={query.sort ? [query.sort] : []}
+                  options={orders()}
+                  onChange={([sort]) => set({ sort: sort as RunOrder | undefined })}
+                />
+              </>
+            ) : (
+              full === false && (
+                <>
+                  <FacetMenu
+                    single
+                    label={t("common:words.workflow")}
+                    values={valuesOf(query.workflow).slice(0, 1)}
+                    state={workflows.state}
+                    options={workflows.slugs.map((slug) => ({ value: slug, label: slug }))}
+                    onChange={([workflow]) => set({ workflow })}
+                  />
+                  <FacetMenu
+                    single
+                    label={t("facets.status")}
+                    values={valuesOf(query.status).slice(0, 1)}
+                    options={statusOptions()}
+                    onChange={([status]) => set({ status: runStatusSchema.safeParse(status).data })}
+                  />
+                </>
+              )
             )}
-            <FacetMenu
-              single
-              label={t("facets.sort")}
-              empty={barWords("runOrders").recent}
-              values={query.sort ? [query.sort] : []}
-              options={orders()}
-              onChange={([sort]) => set({ sort: sort as RunOrder | undefined })}
-            />
+            {isFiltered(query) && (
+              <Button variant="ghost" size="sm" onClick={() => onQuery({})}>
+                {t("toolbar.clear")}
+              </Button>
+            )}
           </>
-        ) : (
-          full === false && (
-            <>
-              <FacetMenu
-                single
-                label={t("common:words.workflow")}
-                values={valuesOf(query.workflow).slice(0, 1)}
-                state={workflows.state}
-                options={workflows.slugs.map((slug) => ({ value: slug, label: slug }))}
-                onChange={([workflow]) => set({ workflow })}
-              />
-              <FacetMenu
-                single
-                label={t("facets.status")}
-                values={valuesOf(query.status).slice(0, 1)}
-                options={statusOptions()}
-                onChange={([status]) => set({ status: runStatusSchema.safeParse(status).data })}
-              />
-            </>
-          )
-        )}
-        {isFiltered(query) && (
-          <Button variant="ghost" size="sm" onClick={() => onQuery({})}>
-            {t("toolbar.clear")}
-          </Button>
-        )}
-        {/* The order is said once, by the header of « Démarré »: the sentence keeps it for a screen
-            reader, and shows it where there is room. */}
-        <span
-          role="status"
-          className="text-xs whitespace-nowrap text-muted-foreground max-md:basis-full md:ml-auto"
-        >
-          {count === "loading" ? (
-            t("common:loading.default")
-          ) : count === undefined ? null : (
-            <>
-              {t("toolbar.onPage", { count })}
-              <span className="sr-only 2xl:not-sr-only">
-                , {ORDER_SAID[query.sort ?? "recent"]}
-              </span>
-            </>
-          )}
-        </span>
-      </div>
+        }
+        note={
+          <span role="status">
+            {count === "loading" ? (
+              t("common:loading.default")
+            ) : count === undefined ? null : (
+              <>
+                {t("toolbar.onPage", { count })}
+                <span className="sr-only 2xl:not-sr-only">
+                  , {ORDER_SAID[query.sort ?? "recent"]}
+                </span>
+              </>
+            )}
+          </span>
+        }
+      />
       {full === false && needsRevision3(query) && (
         <p className="rounded-md bg-status-waiting/12 px-3 py-2 text-sm">
           {t("toolbar.outdated", { revision: revision ?? "?" })}

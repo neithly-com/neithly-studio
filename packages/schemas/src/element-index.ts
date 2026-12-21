@@ -106,6 +106,9 @@ const common = {
   declaredAs: z.string().optional(),
 };
 
+/** A text of an extension in the languages of the console. */
+const textsSchema = z.object({ en: z.string(), fr: z.string() });
+
 /** The modules whose providers list a class, by the path of their file: what it can inject. */
 const modulesSchema = z.array(z.string()).optional();
 
@@ -158,6 +161,24 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     kind: z.literal("table"),
     name: z.string().optional(),
     columns: z.array(tableColumnSchema),
+  }),
+  /** A node of a module (ADR 0051), in `packages/<owner>--<name>/…/<slug>.node.ts`. */
+  z.object({
+    ...common,
+    kind: z.literal("node"),
+    extension: z.string().optional(),
+    slug: z.string(),
+    label: textsSchema.optional(),
+    description: textsSchema.optional(),
+    category: z.string().optional(),
+    /** The name of a Lucide icon, as the extension gives it. */
+    icon: z.string().optional(),
+    schema: z
+      .object({
+        fields: z.array(schemaFieldSchema),
+        rules: z.array(codeRuleSchema).optional(),
+      })
+      .optional(),
   }),
 ]);
 

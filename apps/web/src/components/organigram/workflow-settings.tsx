@@ -161,6 +161,40 @@ function ReadOnlyField({ label, value, hint }: { label: string; value: string; h
   );
 }
 
+/** The kinds of start that carry nothing else than their kind, which the console rewrites. */
+const KINDS = ["http", "cron", "table", "discord"] as const;
+
+/**
+ * The kind of start of a workflow that is not started by an event: another kind in the list,
+ * rewritten in its trigger. Read only when the code does not write it as a literal: the writer
+ * would refuse any change.
+ */
+function KindChoice({
+  workflow,
+  disabled,
+  onEdit,
+}: {
+  workflow: IndexedWorkflow;
+  disabled: boolean;
+  onEdit: MakeWorkflowEdit;
+}) {
+  const { t } = useTranslation("parts");
+  const { trigger } = workflow;
+  if (trigger.type !== "http" && trigger.type !== "unknown") return null;
+  return (
+    <ChoiceSelect
+      label={t("choice.kind")}
+      value={trigger.type === "http" ? "http" : trigger.kind}
+      options={KINDS}
+      disabled={disabled}
+      className="w-80 max-w-full font-mono"
+      onChoose={(kind) =>
+        onEdit({ kind: "workflow-trigger", trigger: kind as (typeof KINDS)[number] })
+      }
+    />
+  );
+}
+
 /**
  * The event that starts it, picked among those of its application. Changed, it says which fields
  * of the event the code was written for the new one has not, after one change or several: the
@@ -335,6 +369,7 @@ export function WorkflowSettings({
           disabled={locked}
           onEdit={onEdit}
         />
+        <KindChoice workflow={workflow} disabled={locked} onEdit={onEdit} />
         {trigger.type === "http" && <RouteOf trigger={trigger} />}
         {trigger.type === "http" && routeAccess}
       </Card>

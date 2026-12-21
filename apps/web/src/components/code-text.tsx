@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { BARE_NAME, ConstantsContext } from "#src/components/organigram/constants";
 import { styleOf } from "#src/lib/editor/code-tokens";
+import type { FileLanguage } from "#src/lib/editor/files";
 import type { Token } from "#src/lib/editor/highlight-code";
 import { useHighlighter } from "#src/lib/editor/use-highlighter";
 import { cn } from "#src/lib/utils";
@@ -13,11 +14,25 @@ import { cn } from "#src/lib/utils";
  * (`{ id: order.id }`) is not taken for a block with a label. Its characters are those of the code,
  * one for one.
  */
-export function CodeTokens({ code, expression = false }: { code: string; expression?: boolean }) {
+export function CodeTokens({
+  code,
+  expression = false,
+  language,
+  fence,
+}: {
+  code: string;
+  expression?: boolean;
+  /** Its language; TypeScript when neither this nor `fence` says. */
+  language?: FileLanguage;
+  /** The name a Markdown fence gives it (```json): a text that names none stays plain. */
+  fence?: string;
+}) {
   const highlighter = useHighlighter();
   let lines: Token[][] | undefined;
   if (highlighter) {
-    const read = highlighter.highlightLines(expression ? `(\n${code}\n)` : code, "typescript");
+    const kind =
+      language ?? (fence === undefined ? "typescript" : highlighter.languageOfFence(fence));
+    const read = highlighter.highlightLines(expression ? `(\n${code}\n)` : code, kind);
     lines = expression ? read.slice(1, -1) : read;
     // Tokens of another text would show what is not there.
     if (lines.map((line) => line.map((token) => token.text).join("")).join("\n") !== code) {

@@ -88,7 +88,8 @@
     "workflow": "Workflow",
     "function": "Fonction",
     "event": "Événement",
-    "table": "Table"
+    "table": "Table",
+    "node": "Nœud"
   },
   "trigger": {
     "event": "Lancé par l'événement {{event}}",

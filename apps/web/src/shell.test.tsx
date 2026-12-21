@@ -161,14 +161,14 @@ describe("the navigation on a phone", () => {
   });
 
   it("keeps the page behind it where it was, and where it was once it is gone", async () => {
-    await screenOf(390, 500);
+    await screenOf(390, 360);
     const screen = await renderApp(`/projects/boutique`);
     const heading = screen.getByRole("heading", { name: "Boutique", level: 1 });
     await expect.element(heading).toBeVisible();
-    // Down the page: the drawer must not take it back to its top. The view of a project scrolls
-    // 142 px here, since its last failures went.
-    window.scrollTo(0, 100);
-    await expect.poll(() => window.scrollY).toBe(100);
+    // Down the page: the drawer must not take it back to its top. The view of a project, now without
+    // its table of applications, scrolls 60 px or more only on a screen this short (92 px on a touch one).
+    window.scrollTo(0, 60);
+    await expect.poll(() => window.scrollY).toBe(60);
     // Read from the page: behind the modal drawer, it is out of reach of the roles.
     const at = () => document.querySelector("main h1")!.getBoundingClientRect().top;
     const top = at();
@@ -183,7 +183,7 @@ describe("the navigation on a phone", () => {
     expect(at()).toBeCloseTo(top, 0);
     await userEvent.keyboard("{Escape}");
     await expect.element(drawer).not.toBeInTheDocument();
-    expect(window.scrollY).toBe(100);
+    expect(window.scrollY).toBe(60);
   });
 
   it("shows everything, whatever fold of the sidebar the viewer keeps", async () => {

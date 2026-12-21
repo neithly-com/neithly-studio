@@ -24,6 +24,7 @@ n'ouvre un appel.
 | **Appel HTTP**                       | Appelle un autre service                                                |
 | Étapes de base de données            | Lisent, insèrent, modifient ou suppriment des lignes                    |
 | **Fonction**                         | Utilise une fonction partagée par plusieurs workflows                   |
+| Nœuds **Extensions**                 | Lancent un nœud d'un module ajouté au projet, rangés par catégorie      |
 | **Si**, **Pour chaque**, **Répéter** | Choisir et boucler                                                      |
 | **Dormir**                           | Met le run en pause, des minutes ou des mois, sans occuper de processus |
 | **Attendre**                         | Attend un événement, pendant un temps limité                            |

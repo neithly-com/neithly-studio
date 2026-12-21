@@ -4,8 +4,14 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { z } from "zod";
 
-import { defineProvider, defineRoute } from "./index";
-import { EXTENSION_USERS, ExtensionsModule, type InstalledExtension } from "./nestjs";
+import { defineNode, defineProvider, defineRoute } from "./index";
+import {
+  EXTENSION_USERS,
+  ExtensionsModule,
+  type InstalledExtension,
+  NodeError,
+  nodeRunner,
+} from "./nestjs";
 
 const STORE = Symbol("STORE");
 
@@ -196,5 +202,41 @@ describe("the routes of an extension in a NestJS app", () => {
     const users = nest.get<{ userOf: (request: unknown) => Promise<unknown> }>(EXTENSION_USERS);
     const user = await users.userOf({ headers: { authorization: "Bearer ada:user" }, socket: {} });
     expect(user).toEqual({ id: "ada", roles: ["user"] });
+  });
+});
+
+describe("the nodes of an extension in the workflows of a NestJS app", () => {
+  const shout = defineNode({
+    name: { en: "Shout", fr: "Crier" },
+    category: "text",
+    input: z.object({ text: z.string().min(1) }),
+    output: z.object({ text: z.string() }),
+    run: (input, { env, services }) => ({
+      text: `${input.text.toUpperCase()}${env.DEMO_SUFFIX ?? ""} (${(services.store as { name: string }).name})`,
+    }),
+  });
+  const broken = defineNode({
+    name: { en: "Broken", fr: "Cassé" },
+    category: "text",
+    input: z.object({}),
+    output: z.object({ text: z.string() }),
+    run: () => ({ text: 1 }) as unknown as { text: string },
+  });
+
+  it("runs a node with the services the module lends, its input and output checked", async () => {
+    const extensions = [demo({ routes: [], nodes: { shout, broken } })];
+    const run = nodeRunner(extensions);
+    await app(extensions);
+
+    expect(await run("demo", "shout", { text: "hi" })).toEqual({ text: "HI (the store)" });
+    await expect(run("demo", "shout", { text: "" })).rejects.toThrow(
+      /The input of demo shout is not valid: text:/,
+    );
+    // What it gives against what it says it gives: the step fails rather than keep a wrong value.
+    await expect(run("demo", "broken", {})).rejects.toThrow(/expected string/);
+    await expect(run("demo", "whisper", {})).rejects.toBeInstanceOf(NodeError);
+    await expect(run("other", "shout", {})).rejects.toThrow(
+      "No node shout of other in this application: install it again",
+    );
   });
 });

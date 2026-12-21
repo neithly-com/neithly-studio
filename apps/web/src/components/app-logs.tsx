@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useReadApplicationLogs } from "#src/api/generated/api";
 import type { AdminLogs, ReadApplicationLogsLevel } from "#src/api/generated/api.schemas";
 import { measures, NotMeasured } from "#src/components/app-performance";
+import { CodeTokens } from "#src/components/code-text";
 import { StaleNotice } from "#src/components/load-state";
 import { PanelQuery } from "#src/components/panel";
 import { LiveToggle } from "#src/components/runs/live-toggle";
@@ -325,7 +326,7 @@ function Lines({
                           </span>
                         </Summary>
                         <pre className="mt-2 max-h-80 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-xs whitespace-pre-wrap">
-                          {laidOut(line.text)}
+                          <CodeTokens code={laidOut(line.text)} language="json" />
                         </pre>
                       </details>
                       {(line.traceId !== null || line.runId !== null) && (

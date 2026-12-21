@@ -25,6 +25,11 @@ export interface ChartTheme {
   failed: string;
   running: string;
   cancelled: string;
+  /**
+   * The colours of the lines of a chart that tell series apart, which no status names: neutral
+   * hues of the theme (blue, teal, violet, amber), never the green or the red of an outcome.
+   */
+  series: string[];
   sans: string;
   mono: string;
   /** Whether the viewer asks for less motion: the charts then draw at once. */
@@ -67,6 +72,9 @@ function readTheme(): ChartTheme {
     failed: read("--status-failed"),
     running: read("--status-running"),
     cancelled: read("--status-cancelled"),
+    series: ["--status-running", "--status-sleeping", "--status-paused", "--status-waiting"].map(
+      read,
+    ),
     sans: style.getPropertyValue("--font-sans").trim() || "sans-serif",
     mono: style.getPropertyValue("--font-mono").trim() || "monospace",
     still: matchMedia("(prefers-reduced-motion: reduce)").matches,

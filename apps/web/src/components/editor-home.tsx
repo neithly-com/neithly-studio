@@ -3,13 +3,8 @@ import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
-  CircleCheck,
-  CircleDashed,
-  CirclePause,
-  CircleX,
   GitBranch,
   GitCommitHorizontal,
-  LoaderCircle,
   SquareFunction,
   Table,
   Workflow,
@@ -35,6 +30,7 @@ import { GoneBranchDrafts } from "#src/components/gone-branch-drafts";
 import { Loading } from "#src/components/load-state";
 import { PageHeading } from "#src/components/page-heading";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { Kbd } from "#src/components/ui/kbd";
@@ -217,10 +213,7 @@ function JobLine({
   if (running(job)) {
     return (
       <p className="flex items-start gap-1.5">
-        <LoaderCircle
-          aria-hidden
-          className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground"
-        />
+        <JobStatusIcon state="running" className="mt-0.5" />
         <span role="status">
           {t("home.job.atStep", {
             state: words.running,
@@ -233,7 +226,7 @@ function JobLine({
   if (job.status === "passed") {
     return (
       <p className="flex items-start gap-1.5">
-        <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-status-completed" />
+        <JobStatusIcon state="passed" className="mt-0.5" />
         <span>
           {words.passed} <Time value={job.endedAt} />
         </span>
@@ -243,7 +236,7 @@ function JobLine({
   if (job.held !== undefined) {
     return (
       <p className="flex items-start gap-1.5">
-        <CirclePause aria-hidden className="mt-0.5 size-4 shrink-0 text-status-waiting" />
+        <JobStatusIcon state="held" className="mt-0.5" />
         <span>
           <Trans
             t={t}
@@ -257,7 +250,7 @@ function JobLine({
   const step = stepOf(job, "failed");
   return (
     <p className="flex items-start gap-1.5">
-      <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
+      <JobStatusIcon state="failed" className="mt-0.5" />
       <span>
         {step ? t("home.job.atStep", { state: words.failed, step }) : words.failed},{" "}
         <Time value={job.endedAt} />
@@ -270,7 +263,7 @@ function JobLine({
 function Quiet({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-start gap-1.5 text-muted-foreground">
-      <CircleDashed aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <JobStatusIcon state="none" className="mt-0.5 text-muted-foreground" />
       <span>{children}</span>
     </p>
   );
@@ -317,10 +310,7 @@ function DevState({
                 <Quiet>{t("home.dev.never")}</Quiet>
               ) : (
                 <p className="flex items-start gap-1.5">
-                  <CircleCheck
-                    aria-hidden
-                    className="mt-0.5 size-4 shrink-0 text-status-completed"
-                  />
+                  <JobStatusIcon state="passed" className="mt-0.5" />
                   <span>
                     <Trans
                       t={t}
