@@ -116,6 +116,9 @@ function setArgument(writer: Writer, edit: Extract<ValueEdit, { kind: "argument"
 /** The method and the address are only ever set: their object is never left empty. */
 const keep = () => undefined;
 
+/** The parts that send a payload: an emission, and the launch of a workflow, which sends its input. */
+const SENDS = ["emit", "launch"] as const;
+
 /** A field of what an emission sends, of what a wait matches, or of an HTTP step's request. */
 function setField(writer: Writer, edit: Extract<ValueEdit, { kind: "field" }>) {
   // Found as written: the key the reader gives back, spaces and all.
@@ -128,7 +131,7 @@ function setField(writer: Writer, edit: Extract<ValueEdit, { kind: "field" }>) {
       : values.code(edit.value, say("valueName.field", { name }));
   switch (edit.in) {
     case "payload": {
-      const { workflow } = writer.partOfKind(edit.at, edit.undo, "emit", say("value.payloadOf"));
+      const { workflow } = writer.partOfKind(edit.at, edit.undo, SENDS, say("value.payloadOf"));
       const call = writer.syntaxAt(edit.at, "CallExpression");
       const [event, payload] = argumentsOf(call);
       const code = value(valuesAt(writer, edit.at));
@@ -175,7 +178,7 @@ function setWhole(writer: Writer, edit: Extract<ValueEdit, { kind: "whole" }>) {
     edit.value === null ? undefined : values.code(edit.value, what);
   switch (edit.in) {
     case "payload": {
-      const { workflow } = writer.partOfKind(edit.at, edit.undo, "emit", say("value.payloadOf"));
+      const { workflow } = writer.partOfKind(edit.at, edit.undo, SENDS, say("value.payloadOf"));
       const call = writer.syntaxAt(edit.at, "CallExpression");
       const [event, payload] = argumentsOf(call);
       if (payload && callsAPart(writer, workflow, payload)) refuse(CALLS_A_STEP());

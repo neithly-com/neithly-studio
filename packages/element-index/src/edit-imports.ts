@@ -57,6 +57,8 @@ export function importsFor(part: NewPart): [string, string][] {
         ["emit", ENGINE_MODULE],
         [part.event.local, part.event.from],
       ];
+    case "launch":
+      return [["launch", ENGINE_MODULE]];
     case "fail":
       return [["WorkflowError", ENGINE_MODULE]];
     case "group":

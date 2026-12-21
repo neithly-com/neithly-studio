@@ -21,7 +21,7 @@ interface Entry {
   id: string;
   block: string;
   /** How the reasons name it: « step label », « an If ». */
-  kind: "step" | "sleep" | "wait" | "group" | "emit" | "if" | "for";
+  kind: "step" | "sleep" | "wait" | "group" | "emit" | "launch" | "if" | "for";
   name?: string;
   /** What it does that a run already journaled: another value breaks the replay. */
   does: string;
@@ -97,6 +97,18 @@ function entriesOf(nodes: OutlineNode[], block: string, out: Entry[]) {
           name: event,
           does: `emit|${event}`,
           changed: said("change.emit.changed", { name: event }),
+        });
+        break;
+      }
+      case "launch": {
+        const workflow = node.workflow ?? "";
+        out.push({
+          id: placeOf("launch"),
+          block,
+          kind: "launch",
+          name: workflow,
+          does: `launch|${workflow}`,
+          changed: said("change.launch.changed", { name: workflow }),
         });
         break;
       }

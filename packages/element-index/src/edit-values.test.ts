@@ -80,6 +80,42 @@ describe("the values the writer writes", () => {
     ).toEqual({ refused: "A condition is that of an If." });
   });
 
+  it("sets and takes off the fields of the input a launch gives", () => {
+    const text = FULFILL.replace("import { emit, group,", "import { emit, group, launch,").replace(
+      "await emit(itemBackorderedEvent, {",
+      'await launch("restock", {\n            sku: item.product_id,\n          });\n          await emit(itemBackorderedEvent, {',
+    );
+    const launched = (node: OutlineNode) => node.kind === "launch";
+    expect(partOf(text, launched)).toMatchObject({ workflow: "restock" });
+    const at = atOf(text, launched);
+    const added = apply(
+      { kind: "field", at, in: "payload", name: "quantity", value: { fixed: 2 } },
+      text,
+    );
+    expect(added).toContain("            sku: item.product_id,\n            quantity: 2,\n");
+    expect(
+      apply({ kind: "field", at, in: "payload", name: "sku", value: undefined }, text),
+    ).toContain('await launch("restock", {});');
+  });
+
+  it("changes the workflow a launch targets, and keeps what it gives", () => {
+    const text = FULFILL.replace("import { emit, group,", "import { emit, group, launch,").replace(
+      "await emit(itemBackorderedEvent, {",
+      'await launch("restock", { sku: item.product_id });\n          await emit(itemBackorderedEvent, {',
+    );
+    const at = atOf(text, (node) => node.kind === "launch");
+    expect(apply({ kind: "launch-workflow", at, workflow: "reorder" }, text)).toContain(
+      'await launch("reorder", { sku: item.product_id });',
+    );
+    expect(apply({ kind: "launch-workflow", at, workflow: " " }, text)).toEqual({
+      refused: "“ ” is not the slug of a workflow.",
+    });
+    // Not on an emission.
+    expect(
+      apply({ kind: "launch-workflow", at: atOf(text, emitted), workflow: "reorder" }, text),
+    ).toEqual({ refused: "A workflow to launch is that of a Launch." });
+  });
+
   it("sets, adds and takes off the fields of what an emission sends", () => {
     const at = atOf(FULFILL, emitted);
     const fixed = apply({

@@ -32,7 +32,7 @@ import { fieldsOrCode, valueOf } from "./values";
  * other way of writing it, and a call to the engine's own context is code to it.
  */
 export const ENGINE_MODULE = "@repo/workflow";
-const PRIMITIVES = new Set(["step", "sleep", "waitFor", "emit", "rollback", "group"]);
+const PRIMITIVES = new Set(["step", "sleep", "waitFor", "emit", "launch", "rollback", "group"]);
 
 /**
  * Where the code is, as keys go: under a group, with what numbers a key that comes back. Static
@@ -498,6 +498,17 @@ class OutlineReader {
             ...(second ? { payload: fieldsOrCode(second, this.source) } : {}),
           },
         ];
+      case "launch": {
+        const workflow = this.source.string(first);
+        return [
+          {
+            kind: "launch",
+            at,
+            ...(workflow === undefined ? {} : { workflow }),
+            ...(second ? { payload: fieldsOrCode(second, this.source) } : {}),
+          },
+        ];
+      }
       case "rollback": {
         const scope = this.source.string(this.source.properties(first).get("scope"));
         return [{ kind: "rollback", at, scope: scope === "run" ? "run" : "block" }];

@@ -82,6 +82,9 @@ export function editSetting(writer: Writer, edit: SettingEdit) {
     case "emit-event":
       setEmitted(writer, edit);
       break;
+    case "launch-workflow":
+      setLaunched(writer, edit);
+      break;
     case "failure":
       writer.partOfKind(edit.at, edit.undo, "fail", say("fail.valuesOf"));
       if (edit.status === undefined && edit.message === undefined) {
@@ -301,4 +304,19 @@ function setEmitted(writer: Writer, edit: Extract<SettingEdit, { kind: "emit-eve
   if (old === local) return;
   writer.change(given.from, given.to, local);
   swapImport(writer, old, local, from, [given]);
+}
+
+/**
+ * The workflow of a « Lancer un workflow », its first argument: its slug, quoted. Refused when the
+ * code gives it otherwise (a constant, a call), which the console shows as it is.
+ */
+function setLaunched(writer: Writer, edit: Extract<SettingEdit, { kind: "launch-workflow" }>) {
+  writer.partOfKind(edit.at, edit.undo, "launch", say("launch.workflowOf"));
+  const given = argumentsOf(writer.syntaxAt(edit.at, "CallExpression"))[0];
+  if (given?.name !== "String") refuse(say("launch.workflowInCode"));
+  if (edit.workflow.trim() === "" || /[\n\r]/.test(edit.workflow)) {
+    refuse(say("part.notWorkflow", { name: edit.workflow }));
+  }
+  const slug = quoted(edit.workflow);
+  if (writer.source.of(given) !== slug) writer.change(given.from, given.to, slug);
 }

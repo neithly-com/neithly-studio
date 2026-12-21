@@ -88,6 +88,8 @@ export type NewPart =
   | { kind: "sleep"; key: string; duration: string }
   | { kind: "wait"; key: string; event: Imported; timeout?: string }
   | { kind: "emit"; event: Imported }
+  /** A direct launch of another workflow of the application, by its slug: `launch("ship", {})`. */
+  | { kind: "launch"; workflow: string }
   | { kind: "fail"; status: number; message: string }
   | { kind: "group"; key: string }
   /** `condition` is code: one expression, refused otherwise. */
@@ -137,6 +139,11 @@ export type Edit =
    * quoted). Its payload stays as written.
    */
   | ({ kind: "emit-event"; event: Imported; name: string } & PartAt)
+  /**
+   * The workflow a « Lancer un workflow » launches, by its slug, quoted. Its input stays as
+   * written: the fields the new workflow does not take are the code view's to take off.
+   */
+  | ({ kind: "launch-workflow"; workflow: string } & PartAt)
   /**
    * The status and the message of a failure: only what is given is written, the other stays as
    * the code has it (a template, a variable, or nothing). Refused when neither is given.
@@ -451,7 +458,14 @@ function make(writer: Writer, edit: Edit) {
 }
 
 /** The edits that may change what a workflow's steps emit or wait for. */
-const CHANGES_STEPS = new Set<Edit["kind"]>(["insert", "remove", "code", "method", "emit-event"]);
+const CHANGES_STEPS = new Set<Edit["kind"]>([
+  "insert",
+  "remove",
+  "code",
+  "method",
+  "emit-event",
+  "launch-workflow",
+]);
 
 /**
  * Edits a part of a workflow in the text of its file (ADR 0019, revised): the changes to make, or
