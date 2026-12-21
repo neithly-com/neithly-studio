@@ -81,7 +81,9 @@ describe("the desktop application, in the header of a browser (R10)", () => {
     // The download itself is the browser's: only the click is kept.
     button.element().addEventListener("click", (event) => event.preventDefault());
     await button.click();
-    await expect.poll(() => header(screen).query()).toBeNull();
+    // Still there as the click ends, so that the browser can follow the link; gone a moment later.
+    expect(header(screen).query()).not.toBeNull();
+    await expect.poll(() => header(screen).query(), { timeout: 4000 }).toBeNull();
     expect(localStorage.getItem("nocode.desktop-downloaded")).toBe("1");
   });
 

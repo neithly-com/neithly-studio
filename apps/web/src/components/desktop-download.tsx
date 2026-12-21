@@ -58,6 +58,8 @@ export function DesktopDownload() {
 }
 
 const DOWNLOADED_KEY = "nocode.desktop-downloaded";
+/** Long enough for the browser to start the download the click asked for. */
+const DOWNLOAD_START_MS = 1000;
 const downloadListeners = new Set<() => void>();
 
 /**
@@ -79,7 +81,11 @@ function keepDownloaded() {
   } catch {
     // Nothing to keep it in: the button comes back on the next page, which is harmless.
   }
-  for (const listener of downloadListeners) listener();
+  // Told a moment later: the button is unmounted at once otherwise, and the browser, which follows
+  // the link after the click handlers, would find it gone and start no download.
+  setTimeout(() => {
+    for (const listener of downloadListeners) listener();
+  }, DOWNLOAD_START_MS);
 }
 
 /**
