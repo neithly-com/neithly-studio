@@ -3,11 +3,13 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
   CircleAlert,
+  CircleCheck,
   CircleDashed,
   CircleHelp,
   CodeXml,
   KeyRound,
   List,
+  LoaderCircle,
   Lock,
   type LucideIcon,
   Settings2,
@@ -115,14 +117,7 @@ export function ProjectCard({
         {project.environments.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("card.noEnvironment")}</p>
         ) : (
-          <ul
-            aria-label={t("card.environments", { name: project.name })}
-            className="flex min-w-0 flex-wrap gap-1.5"
-          >
-            {project.environments.map((environment) => (
-              <EnvironmentPill key={environment.id} project={project} environment={environment} />
-            ))}
-          </ul>
+          <EnvironmentPills project={project} />
         )}
         <div className="mt-auto flex min-w-0 items-center gap-2 border-t pt-2">
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
@@ -204,16 +199,7 @@ export function ProjectRow({ project }: { project: Project }) {
           {project.description}
         </p>
       )}
-      {project.environments.length > 0 && (
-        <ul
-          aria-label={t("card.environments", { name: project.name })}
-          className="flex min-w-0 flex-wrap gap-1.5"
-        >
-          {project.environments.map((environment) => (
-            <EnvironmentPill key={environment.id} project={project} environment={environment} />
-          ))}
-        </ul>
-      )}
+      {project.environments.length > 0 && <EnvironmentPills project={project} />}
       <p className="shrink-0 text-xs text-muted-foreground">
         {opened ? <OpenedAt at={opened} /> : t("card.neverOpened")}
       </p>
@@ -279,6 +265,42 @@ const PROBLEM_ICON: Partial<Record<EnvironmentProblem, LucideIcon>> = {
   mismatch: ArrowLeftRight,
 };
 
+/** The environments a card shows, at most: Dev, Staging and Production as the project comes. */
+const SHOWN_ENVIRONMENTS = 3;
+
+/**
+ * The environments of a project on one line (feedback p. 3): those it deploys, Local left out
+ * (each person's own), three at most, then « +N » to the page of the project, which shows them
+ * all.
+ */
+function EnvironmentPills({ project }: { project: Project }) {
+  const { t } = useTranslation("projects");
+  const deployed = project.environments.filter((environment) => environment.slug !== "local");
+  const shown = deployed.slice(0, SHOWN_ENVIRONMENTS);
+  const others = deployed.length - shown.length;
+  return (
+    <ul
+      aria-label={t("card.environments", { name: project.name })}
+      className="flex min-w-0 flex-nowrap gap-1.5"
+    >
+      {shown.map((environment) => (
+        <EnvironmentPill key={environment.id} project={project} environment={environment} />
+      ))}
+      {others > 0 && (
+        <li className="shrink-0">
+          <Link
+            {...projectLink(project.slug)}
+            aria-label={t("card.allEnvironments", { count: others, name: project.name })}
+            className="inline-flex min-h-[max(1.5rem,24px)] items-center rounded-full border px-2 text-xs font-medium text-muted-foreground tabular-nums transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
+          >
+            +{formatCount(others)}
+          </Link>
+        </li>
+      )}
+    </ul>
+  );
+}
+
 /**
  * An environment on the card of its project: a dot of its colour, its name, and what needs a look
  * (its failures, or what does not answer); all of it in its tooltip and, after its name, for a
@@ -292,7 +314,9 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
   const summary = summaryOf(health.data, health.isError);
   const label = t("common:labelled", { label: environment.name, text: summary.text });
   return (
-    <li className="max-w-full min-w-0">
+    // Grown from nothing, each to its own width at most: the room is shared out evenly, so a long
+    // name gives way before a short one, and never past its dot and its mark.
+    <li className="max-w-fit min-w-16 grow basis-0">
       <Link
         {...overviewLink(ids)}
         title={label}
@@ -324,11 +348,19 @@ function SummaryMark({ summary }: { summary: EnvironmentSummary }) {
         >
           {formatCount(summary.failed)}
         </span>
-      ) : null;
+      ) : (
+        <CircleCheck aria-hidden className="size-3.5 shrink-0 text-status-completed" />
+      );
     case "none":
       return <CircleDashed aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />;
     case "checking":
-      return null;
+      // Still asked: it turns, then gives way to the state found (feedback p. 3).
+      return (
+        <LoaderCircle
+          aria-hidden
+          className="size-3.5 shrink-0 animate-spin text-muted-foreground"
+        />
+      );
     case "unverified":
     case "problem": {
       const Icon =

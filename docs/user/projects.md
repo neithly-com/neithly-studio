@@ -9,7 +9,7 @@ A project page can carry a banner: a band of colour at the top. On the page, cho
 
 ## The projects page
 
-The home page lists the projects as **Cards** or as a **List**, one row each with its tags, what it is for, its environments and when it was opened here. The choice is kept in this browser. Search, tags and group narrow both views.
+The home page lists the projects as **Cards** or as a **List**, one row each with its tags, what it is for, its environments and when it was opened here. The environments hold on one line: those the project deploys, three at most (Local, each person's own, is left out), then **+N** to the page of the project, which shows them all; each mark turns while its state is asked, then shows it. The choice is kept in this browser. Search, tags and group narrow both views.
 
 ## Applications
 
