@@ -1,4 +1,4 @@
-import { Braces, ListTree, Trash2, X } from "lucide-react";
+import { Braces, ListTree, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -7,6 +7,7 @@ import type {
   AdminTablesTablesItem,
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
+import { ChoiceChips, MAX_CHIPS } from "#src/components/database/choice-chips";
 import {
   booleanOf,
   browserZone,
@@ -24,7 +25,7 @@ import { JsonPreview } from "#src/components/json-preview";
 import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
@@ -207,6 +208,20 @@ function ColumnField({
         required={required}
         onChange={onChange}
         onLabel={setPointed}
+      />
+    );
+  } else if (asChoice && choices.length <= MAX_CHIPS) {
+    control = (
+      <ChoiceChips
+        label={column.name}
+        value={given ? (value as string) : undefined}
+        choices={choices}
+        said={choiceSaid}
+        // A new row may go back to leaving it out.
+        allowNone={creating || !given}
+        disabled={field.disabled}
+        describedBy={field["aria-describedby"]}
+        onChange={typed}
       />
     );
   } else if (asChoice) {
@@ -549,23 +564,22 @@ export function RowPanel({
         >
           {title}
         </h2>
+        {!creating && writable && (
+          <RemoveButton size="icon-sm" label={t("delete.action")} onClick={onDelete} />
+        )}
         <IconButton size="icon-sm" label={t("common:actions.close")} onClick={onClose}>
           <X aria-hidden />
         </IconButton>
       </div>
-      <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+      <div className="border-b px-3 py-2">
         <Segmented
+          fill
           size="sm"
           label={t("row.view")}
           value={opened.side}
           options={sides()}
           onChange={onSide}
         />
-        {!creating && writable && (
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={onDelete}>
-            <Trash2 aria-hidden /> {t("delete.action")}
-          </Button>
-        )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-scroll="">
         {opened.side === "form" ? (

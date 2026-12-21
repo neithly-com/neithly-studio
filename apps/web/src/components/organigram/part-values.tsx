@@ -929,24 +929,25 @@ export function ValueEditor({
         >
           {label}
         </label>
-        <Segmented
-          label={t("value.kindOf", { name: label })}
-          size="sm"
-          value={mode}
-          options={MODES.filter((one) => list !== "none" || one !== "fixed").map((value) => ({
-            value,
-            label: t(`value.modes.${value}`),
-          }))}
-          disabled={disabled}
-          onChange={(next) => {
-            setMode(next);
-            setTouched(false);
-            setError(undefined);
-          }}
-          className={action === undefined ? undefined : "ml-auto"}
-        />
         {action}
       </div>
+      {/* The whole width of the drawer, as the other choices of a setting. */}
+      <Segmented
+        fill
+        label={t("value.kindOf", { name: label })}
+        size="sm"
+        value={mode}
+        options={MODES.filter((one) => list !== "none" || one !== "fixed").map((value) => ({
+          value,
+          label: t(`value.modes.${value}`),
+        }))}
+        disabled={disabled}
+        onChange={(next) => {
+          setMode(next);
+          setTouched(false);
+          setError(undefined);
+        }}
+      />
       {mode === "reference" && (
         <NamesField
           {...field}
@@ -1096,6 +1097,7 @@ export function ValueEditor({
           )}
           {drafts.type === "boolean" && (
             <Segmented
+              fill
               label={t("value.yesOrNo", { name: label })}
               size="sm"
               value={drafts.boolean}
@@ -1408,13 +1410,13 @@ export function FieldsEditor({
   disabled,
   completeFor,
   showFor,
-  action,
+  switcher,
   onSet,
 }: {
   label: string;
   fields: Fields | undefined;
-  /** Beside its title: the switch « Champs | JSON » of its group. */
-  action?: ReactNode;
+  /** Under its title, the width of the drawer: the switch « Champs | JSON » of its group. */
+  switcher?: ReactNode;
   /** How it names what it holds: fields, unless they are columns. */
   words?: FieldWords;
   /** The names the fields can take, offered first: those of the event. */
@@ -1566,10 +1568,11 @@ export function FieldsEditor({
   const [open, toggle] = useGroupOpen("fields");
   return (
     <section ref={section} aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <GroupHeading id={id} open={open} onToggle={toggle} action={action}>
+      <GroupHeading id={id} open={open} onToggle={toggle}>
         {label}
       </GroupHeading>
       <GroupBody id={id} open={open}>
+        {switcher}
         {hint !== undefined && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}
         {fields && "code" in fields ? (
           <InCode code={fields.code} then={t("inCode.it")} />
@@ -1956,7 +1959,7 @@ function FieldsOrJson({
   written: Written;
   words: WholeWords;
   /** The fields side, as the editor of fields takes it. */
-  editor: Omit<ComponentProps<typeof FieldsEditor>, "label" | "fields" | "action">;
+  editor: Omit<ComponentProps<typeof FieldsEditor>, "label" | "fields" | "switcher">;
   complete: Complete | undefined;
   /** Writes the whole group, or takes it off (`null`). */
   onWrite: (value: ValueInput | null) => Promise<string | undefined>;
@@ -1966,11 +1969,11 @@ function FieldsOrJson({
   const [side, setSide] = useState<Side>(() =>
     written === undefined || "fields" in written ? "fields" : "json",
   );
-  const action = (
-    <Segmented size="sm" label={words.sides} value={side} options={SIDES} onChange={setSide} />
+  const switcher = (
+    <Segmented fill size="sm" label={words.sides} value={side} options={SIDES} onChange={setSide} />
   );
   if (side === "fields" && (written === undefined || "fields" in written)) {
-    return <FieldsEditor {...editor} label={label} fields={written} action={action} />;
+    return <FieldsEditor {...editor} label={label} fields={written} switcher={switcher} />;
   }
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
@@ -1978,8 +1981,8 @@ function FieldsOrJson({
         <h3 id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
           {label}
         </h3>
-        {action}
       </div>
+      {switcher}
       {side === "fields" ? (
         <p className="text-xs text-muted-foreground">{words.notFields}</p>
       ) : (

@@ -112,10 +112,9 @@ export const applicationLink = ({ project, environment }: EnvironmentSlugs, app:
   });
 
 /**
- * The database of an environment, on one of its tabs: its rows (Données, by default), its MCD, or
- * its engine with its clock and the APIs that read it.
+ * The database of an environment, on one of its tabs: its rows (Données, by default) or its MCD.
  */
-export const databaseLink = ({ project, environment }: EnvironmentSlugs, tab?: "mcd" | "engine") =>
+export const databaseLink = ({ project, environment }: EnvironmentSlugs, tab?: "mcd") =>
   linkOptions({
     to: "/projects/$project/environments/$environment/database",
     params: { project, environment },

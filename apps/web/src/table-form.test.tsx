@@ -395,7 +395,7 @@ describe("the form of a table", () => {
       ["nom", "texte", false, ""],
       ["adresse", "texte", true, ""],
       ["urgent", "booléen", false, "Non"],
-      ["statut", "liste de choixprévu, fait", false, "prévu"],
+      ["statut", "liste de choixprévufait", false, "prévu"],
       ["client_id", "relation vers clients", true, ""],
       ["created_at", "date et heure", false, "l'heure de l'écriture"],
     ]);

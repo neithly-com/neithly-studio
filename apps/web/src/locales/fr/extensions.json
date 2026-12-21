@@ -249,5 +249,8 @@
       "changelog": "Journal des changements",
       "source": "Depuis {{repository}}, dossier {{path}}"
     }
+  },
+  "tag": {
+    "of": "Apportée par l'extension {{name}}"
   }
 }

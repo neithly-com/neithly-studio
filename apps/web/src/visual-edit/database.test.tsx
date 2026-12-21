@@ -2,7 +2,7 @@
 // The fake API and the texts it serves: fixtures.tsx.
 import "../styles.css";
 import { http } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { type Locator, page, userEvent } from "vitest/browser";
 
 import { getPreferences } from "#src/lib/preferences";
@@ -703,6 +703,10 @@ type Input = z.output<typeof chargeInput>;
 
   it("drags a condition into a group, and a group out of the where's order, writing the whole (#517)", async () => {
     served.chargeOrder = GROUPED;
+    // Tall enough for the three conditions at once: the choice of each value takes the whole width
+    // of the drawer (R58), so a drag from the first to the last no longer fits the default height.
+    await page.viewport(1280, 1400);
+    onTestFinished(() => page.viewport(1280, 800));
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });

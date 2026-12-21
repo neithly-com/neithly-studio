@@ -119,7 +119,6 @@
     "closed": "Read only: the API of this project does not write its data here. In production, ADMIN_DATA_WRITES=on allows it.",
     "noKey": "Read only: the table {{name}} has no primary key, which would name its rows."
   },
-  "table": "Table",
   "rows": {
     "add": "Add a row",
     "import": "Import",
@@ -146,17 +145,10 @@
   },
   "loading": "Reading the tables…",
   "stale": "The tables could not be refreshed: the page shows them as they were.",
-  "engine": {
-    "readBy": "Read by",
-    "noApi": "No API is deployed here.",
-    "clockAhead": "The clock of the database is {{by}} ahead of this browser's: the dates of the runs and of the wake-ups may look off by as much.",
-    "clockBehind": "The clock of the database is {{by}} behind this browser's: the dates of the runs and of the wake-ups may look off by as much."
-  },
   "failed": "The database could not be loaded.",
   "tabs": {
     "label": "Parts of the database",
     "data": "Data",
-    "engine": "Engine",
     "schema": "Schema"
   },
   "bulk": {
@@ -282,5 +274,13 @@
     "relations_one": "{{count, number}} relation",
     "relations_other": "{{count, number}} relations",
     "back": "All tables"
+  },
+  "related": {
+    "title": "{{table}} · {{key}}",
+    "loading": "Reading the row…",
+    "gone": "No row of {{table}} has {{column}} {{value}}.",
+    "back": "Back to the previous row",
+    "openTable": "Open {{table}}",
+    "width": "Width of the row panel"
   }
 }

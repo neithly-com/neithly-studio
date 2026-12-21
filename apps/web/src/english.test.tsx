@@ -686,7 +686,7 @@ const PAGES: {
     given: rows,
     called: "its tables",
   },
-  ...["mcd", "engine"].map((tab) => ({
+  ...["mcd"].map((tab) => ({
     path: `/projects/${project.slug}/environments/${local.slug}/database?tab=${tab}`,
     heading: "Database",
     given: rows,

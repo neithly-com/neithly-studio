@@ -44,7 +44,6 @@ function ExtensionsPage() {
           linkTo={(extension) => ({
             ...extensionsLink({ ...filters, extension }),
             search: { ...filters, extension },
-            replace: true,
           })}
         />
       </PageBody>

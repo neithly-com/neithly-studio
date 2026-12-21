@@ -54,13 +54,6 @@ async function retryIn(region: ReturnType<Awaited<ReturnType<typeof renderApp>>[
 describe("a block that loads on a retry", () => {
   for (const [name, path, data, loaded, where] of [
     [
-      "Moteur",
-      "*/projects/:projectId/environments/:environmentId/engine",
-      engine,
-      "worker-1",
-      "/database?tab=engine",
-    ],
-    [
       "Derniers échecs",
       "*/projects/:projectId/environments/:environmentId/runs",
       runs,

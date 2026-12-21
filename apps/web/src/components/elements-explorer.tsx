@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ElementIndex } from "#src/api/generated/api.schemas";
+import { ExtensionTag, extensionOfPath } from "#src/components/extensions/extension-tag";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { cn } from "#src/lib/utils";
@@ -150,7 +151,10 @@ export function ElementsExplorer({
                           className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent"
                         >
                           <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                          <span className="truncate">{nameOf(element)}</span>
+                          <span className="min-w-0 flex-1 truncate">{nameOf(element)}</span>
+                          {extensionOfPath(element.path) !== undefined && (
+                            <ExtensionTag id={extensionOfPath(element.path)!} />
+                          )}
                         </button>
                       </li>
                     ))}

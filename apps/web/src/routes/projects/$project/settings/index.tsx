@@ -52,7 +52,6 @@ function ProjectSettingsPage() {
                   ...previous,
                   tab: next === "general" ? undefined : next,
                 }),
-                replace: true,
               })
             }
           />
