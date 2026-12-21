@@ -789,6 +789,72 @@ describe("the projects of the platform and their environments", () => {
     }
   });
 
+  describe("the banner image and the icon image of a project", () => {
+    /** The smallest PNG there is, signature included: 1 px. */
+    const PNG = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const png = { contentType: "image/png", data: PNG.toString("base64") };
+
+    it("keeps an image, says when it was set, and gives its bytes back with an ETag", async () => {
+      const projectId = await project();
+      const { body } = await api()
+        .put(`/projects/${projectId}/images/banner`)
+        .send(png)
+        .expect(200);
+      expect(body).toMatchObject({ iconImageAt: null, bannerImageAt: expect.any(String) });
+
+      const read = await api().get(`/projects/${projectId}/images/banner`).expect(200);
+      expect(read.headers["content-type"]).toContain("image/png");
+      expect(read.headers["content-security-policy"]).toContain("sandbox");
+      expect(Buffer.from(read.body)).toEqual(PNG);
+      const etag = read.headers.etag as string;
+      await api()
+        .get(`/projects/${projectId}/images/banner`)
+        .set("If-None-Match", etag)
+        .expect(304);
+
+      const { body: listed } = await api().get("/projects").expect(200);
+      expect(listed.projects[0].bannerImageAt).toBe(body.bannerImageAt);
+    });
+
+    it("replaces an image, and takes it away", async () => {
+      const projectId = await project();
+      await api().put(`/projects/${projectId}/images/icon`).send(png).expect(200);
+      await api().put(`/projects/${projectId}/images/icon`).send(png).expect(200);
+      const { body } = await api().delete(`/projects/${projectId}/images/icon`).expect(200);
+      expect(body.iconImageAt).toBeNull();
+      await api().get(`/projects/${projectId}/images/icon`).expect(404);
+    });
+
+    it("refuses what is not the image it says, a type it does not take, and too many bytes", async () => {
+      const projectId = await project();
+      const put = (kind: string, body: object) =>
+        api().put(`/projects/${projectId}/images/${kind}`).send(body);
+      // A script under a PNG label.
+      await put("banner", {
+        contentType: "image/png",
+        data: Buffer.from("<svg onload=alert(1)/>").toString("base64"),
+      }).expect(400);
+      await put("banner", { contentType: "image/svg+xml", data: png.data }).expect(400);
+      await put("logo", png).expect(400);
+      // An icon takes 256 KB, a PNG signature followed by too much.
+      const big = Buffer.concat([PNG.subarray(0, 8), Buffer.alloc(256 * 1024)]);
+      await put("icon", { contentType: "image/png", data: big.toString("base64") }).expect(400);
+      await api().get(`/projects/${projectId}/images/icon`).expect(404);
+    });
+
+    it("answers 404 for a project that is not there, and drops the images with the project", async () => {
+      const missing = "0198f0b2-0000-7000-8000-00000000dead";
+      await api().put(`/projects/${missing}/images/banner`).send(png).expect(404);
+      const projectId = await project();
+      await api().put(`/projects/${projectId}/images/banner`).send(png).expect(200);
+      await api().delete(`/projects/${projectId}`).expect(204);
+      await api().get(`/projects/${projectId}/images/banner`).expect(404);
+    });
+  });
+
   it("creates a project with its four environments, and never gives back a key", async () => {
     const projectId = await project();
     const environmentId = await environment(projectId, { url: `${adminUrl}/admin/v1/` });
@@ -807,6 +873,8 @@ describe("the projects of the platform and their environments", () => {
         icon: null,
         color: null,
         banner: null,
+        bannerImageAt: null,
+        iconImageAt: null,
         description: "",
         tags: [],
         group: null,
