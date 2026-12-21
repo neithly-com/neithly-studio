@@ -696,7 +696,7 @@ export class Store {
     );
   }
 
-  // The idempotency keys of the workflows run in a request (ADR 0060).
+  // The idempotency keys of the workflows run in a request.
 
   /**
    * Takes the key for the call `holder`: free, expired, or held by a call whose lease is over. Else

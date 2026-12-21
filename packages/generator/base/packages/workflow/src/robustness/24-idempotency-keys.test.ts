@@ -35,7 +35,7 @@ const keysOf = async () =>
     )
   ).rows;
 
-describe("an idempotency key on a workflow run in a request (ADR 0060)", () => {
+describe("an idempotency key on a workflow run in a request", () => {
   it("runs once, then gives the first answer back to a request that repeats it (N)", async () => {
     const engine = await t.engine({ workflows: [], roles: false });
     let replays = 0;

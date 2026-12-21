@@ -153,7 +153,7 @@ export interface Engine {
   execute(runId: string): Promise<ExecutionOutcome>;
   /**
    * Runs a workflow in the request: not recorded, and not resumed if the process dies. With an
-   * idempotency key (ADR 0060), a request that comes back with it is not run again: it gets the
+   * idempotency key, a request that comes back with it is not run again: it gets the
    * answer of the first, and `onReplay` is called before.
    */
   runSync<Output>(
@@ -174,7 +174,7 @@ export interface Engine {
  */
 const CATCH_UP_BATCH = 500;
 
-/** How long an idempotency key is kept (ADR 0060): as long as a client may retry. */
+/** How long an idempotency key is kept: as long as a client may retry. */
 const IDEMPOTENCY_KEY_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** How long a request waits for the call that holds its key, before it is told to come back. */
