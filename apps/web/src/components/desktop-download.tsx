@@ -91,7 +91,7 @@ function keepDownloaded() {
 /**
  * In the header of every page, at its far right (R10): a discreet button for the installer of the
  * desktop application, the one for the system of this browser. Never in the application itself,
- * nor below 1 024 px (a tablet has no room: its crumbs would be squeezed), nor on a phone or a system with no installer, and gone once it was pressed.
+ * nor below 1 280 px (a tablet has no room: its crumbs would be squeezed), nor on a phone or a system with no installer, and gone once it was pressed.
  */
 export function DesktopDownloadButton() {
   const { t } = useTranslation("shell");
@@ -109,11 +109,11 @@ export function DesktopDownloadButton() {
         onClick={keepDownloaded}
         className={cn(
           buttonVariants({ variant: "ghost", size: "sm" }),
-          "hit-area shrink-0 text-muted-foreground hover:text-foreground max-xl:size-8 max-xl:px-0 max-lg:hidden pointer-coarse:h-8",
+          "hit-area shrink-0 text-muted-foreground hover:text-foreground max-xl:hidden pointer-coarse:h-8",
         )}
       >
         <Download aria-hidden />
-        <span className="max-xl:sr-only">{t("desktop.short")}</span>
+        <span>{t("desktop.short")}</span>
       </a>
     </Tooltip>
   );
