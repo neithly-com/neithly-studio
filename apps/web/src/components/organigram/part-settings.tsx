@@ -3,6 +3,7 @@ import { Minus, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { ParameterGroup } from "#src/components/organigram/group-heading";
 import { renamable } from "#src/components/organigram/outline-words";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -746,6 +747,7 @@ export function PartSettings({
   part,
   disabled,
   naming = false,
+  documentation,
   onEdit,
 }: {
   node: OutlineNode;
@@ -754,6 +756,8 @@ export function PartSettings({
   disabled: boolean;
   /** Its name takes the focus: the drawer was opened to rename it. */
   naming?: boolean;
+  /** The field of its documentation, a step's: in the group of its name. */
+  documentation?: ReactNode;
   onEdit: MakeEdit;
 }) {
   const { t } = useTranslation("parts");
@@ -761,16 +765,22 @@ export function PartSettings({
   return (
     <>
       <Settings node={node} part={part} disabled={disabled} onEdit={onEdit} />
-      {named && (
-        <SettingField
-          label={t("settings.identifier")}
-          value={node.key}
-          mono
-          hint={t("settings.identifierHint")}
-          disabled={disabled}
-          focused={naming}
-          onCommit={(name) => onEdit({ kind: "rename", ...part, name })}
-        />
+      {(named || documentation) && (
+        // Held open when the drawer was opened to rename it: its field takes the focus.
+        <ParameterGroup group="naming" title={t("groups.naming")} open={naming}>
+          {named && (
+            <SettingField
+              label={t("settings.identifier")}
+              value={node.key}
+              mono
+              hint={t("settings.identifierHint")}
+              disabled={disabled}
+              focused={naming}
+              onCommit={(name) => onEdit({ kind: "rename", ...part, name })}
+            />
+          )}
+          {documentation}
+        </ParameterGroup>
       )}
     </>
   );
@@ -796,7 +806,7 @@ function Settings({
       }
       const skips = node.skipWith !== undefined;
       return (
-        <div className="flex flex-col gap-4">
+        <ParameterGroup group="retries" title={t("groups.retries")}>
           <SettingField
             label={t("settings.attempts")}
             value={node.attempts === undefined ? undefined : String(node.attempts)}
@@ -851,7 +861,7 @@ function Settings({
               onCommit={(next) => onEdit({ kind: "on-failure", ...part, skipWith: next })}
             />
           )}
-        </div>
+        </ParameterGroup>
       );
     }
     case "sleep":
