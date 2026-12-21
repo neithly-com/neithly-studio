@@ -1523,7 +1523,7 @@ return orderRow;`);
       );
     const drawer = screen.getByRole("complementary", { name: /^saveRow · / });
     await expect.element(drawer, SOON).toBeVisible();
-    // Said as what it does, not as a plain insert (live test).
+    // Said as what it does, not as a plain insert.
     expect(drawer.element().getAttribute("aria-label")).toBe(
       "saveRow · Insérer ou mettre à jour une ligne",
     );

@@ -135,6 +135,9 @@ describe("adding, removing and renaming parts", () => {
     await expect.poll(code, SOON).toContain("switch (true) {\n          default:\n        }");
     const drawer = screen.getByRole("complementary", { name: /· Selon$/ });
     await expect.element(drawer, SOON).toBeVisible();
+    // A part with no name of its own says its kind once in the heading, both in its label.
+    expect(drawer.element().querySelector("h2")?.textContent?.trim()).toBe("Selon");
+    expect(drawer.element().getAttribute("aria-label")).toBe("Selon · Selon");
     const subject = drawer.getByRole("group", { name: "Selon", exact: true });
     await subject.getByRole("button", { name: "Expression" }).click();
     await subject.getByRole("textbox").fill("input.kind");
