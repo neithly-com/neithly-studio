@@ -100,7 +100,7 @@ export function turnProblems(workflow: IndexedWorkflow, elements: readonly Known
         code: "read-then-write",
         ...(unique === undefined
           ? said(`problem.readThenWrite.${write.operation}`, values)
-          : said(`problem.readThenWriteUnique.${write.operation}`, { ...values, column: unique })),
+          : said("problem.readThenWriteUnique.insert", { ...values, column: unique })),
         path: workflow.path,
         at: write.at,
       },

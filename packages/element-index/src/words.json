@@ -459,9 +459,7 @@
       "delete": "If {{name}} is started twice at the same time, both can delete a row of {{table}}. Add to the write the condition it was decided on, such as the status it was read in, so that the second one changes nothing."
     },
     "readThenWriteUnique": {
-      "insert": "If {{name}} is started twice at the same time, both can add a row to {{table}}. Make {{column}} unique in the table, so that the database refuses the second.",
-      "update": "If {{name}} is started twice at the same time, both can change {{table}}. Add to the write the condition it was decided on, such as the status it was read in, so that the second one changes nothing.",
-      "delete": "If {{name}} is started twice at the same time, both can delete a row of {{table}}. Add to the write the condition it was decided on, such as the status it was read in, so that the second one changes nothing."
+      "insert": "If {{name}} is started twice at the same time, both can add a row to {{table}}. Make {{column}} unique in the table, so that the database refuses the second."
     },
     "columnGone": "The column {{column}} of {{table}} no longer exists, and version {{version}} of {{name}} still uses it: its unfinished runs would fail at that step. Put the column back, or retire version {{version}} once no run uses it.",
     "breaking": "Breaking change without a new version: {{reasons}} since commit {{commit}}, where version {{kept}} started. The runs started before would no longer find their steps: keep the old code in {{file}} and move to version {{version}}."
