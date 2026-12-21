@@ -153,13 +153,14 @@ export interface Engine {
   execute(runId: string): Promise<ExecutionOutcome>;
   /**
    * Runs a workflow in the request: not recorded, and not resumed if the process dies. With an
-   * idempotency key, a request that comes back with it is not run again: it gets the
-   * answer of the first, and `onReplay` is called before.
+   * idempotency key, a request that comes back with it is not run again: it gets the answer of the
+   * first, and `onReplay` is called before. `scope` says who sends the key: the same key of another
+   * sender is another key.
    */
   runSync<Output>(
     workflow: WorkflowDefinition<Output>,
     input: unknown,
-    options?: { idempotencyKey?: string; onReplay?: () => void },
+    options?: { idempotencyKey?: string; scope?: string; onReplay?: () => void },
   ): Promise<Output>;
   /** Distributes the emissions not yet dispatched, and returns how many. */
   dispatchOnce(): Promise<number>;
@@ -276,7 +277,12 @@ export function createEngine(options: EngineOptions): Engine {
     // Those whose turn came and whom nobody woke: the run before was cancelled, or its worker died
     // as it ended. Due from now on, they are in what follows.
     await store.wakeNextInLine(CATCH_UP_BATCH);
-    await store.deleteExpiredKeys(CATCH_UP_BATCH);
+    // Housekeeping: its failure must not stop the runs from being woken.
+    await store
+      .deleteExpiredKeys(CATCH_UP_BATCH)
+      .catch((error: unknown) =>
+        logger.warn({ err: error }, "The expired idempotency keys could not be deleted"),
+      );
     if ((await wakeQueue.backlog()) >= CATCH_UP_BATCH) {
       return 0;
     }
@@ -514,12 +520,13 @@ export function createEngine(options: EngineOptions): Engine {
     },
 
     execute: (runId) => executeRun(runnerDeps, runId),
-    runSync: (workflow, input, { idempotencyKey, onReplay } = {}) => {
+    runSync: (workflow, input, { idempotencyKey, scope, onReplay } = {}) => {
       const run = () => runSync({ store, registry, logger, requestTurns }, workflow, input);
       return idempotencyKey === undefined
         ? run()
         : idempotency.run(workflow.slug, idempotencyKey, input, run, {
             ...(onReplay ? { onReplay } : {}),
+            ...(scope === undefined ? {} : { scope }),
           });
     },
     dispatchOnce: () => dispatcher.dispatchOnce(),
