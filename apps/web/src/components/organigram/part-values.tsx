@@ -3293,14 +3293,15 @@ function DatabaseValues({
         )}
       </div>
       {database.operation === "sum" && (
-        // The function of Drizzle the total calls, under its name in the code.
+        // The function of Drizzle the step calls, in words: sum, average, minimum, maximum
+        // (feedback p. 20).
         <ChoiceSelect
           label={t("calculation")}
           value={database.aggregate ?? "sum"}
           options={AGGREGATES}
+          labelOf={(choice) => t(`aggregates.${choice as (typeof AGGREGATES)[number]}`)}
           disabled={disabled || readOnly}
           className="w-48"
-          tone={() => "font-mono"}
           onChoose={(next) =>
             onEdit({ kind: "aggregate", ...part, function: next as (typeof AGGREGATES)[number] })
           }

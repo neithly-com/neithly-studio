@@ -69,7 +69,7 @@ ou sur la question qui vous demande de confirmer la suppression.
 Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus courantes sont un nom
 déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
 
-L'étape qui additionne une colonne en donne aussi la moyenne, la plus petite ou la plus grande valeur : choisissez le **Calcul** dans son tiroir.
+L'étape **Calculer sur une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres : choisissez le **Calcul** dans son tiroir, puis la colonne **Sur la colonne**.
 
 L'onglet **Réglages** d'un workflow montre ce qui le lance. Un départ par événement se change en choisissant un autre événement ; tout autre départ écrit `trigger: { type: "…" }` (http, cron, table, discord) se change dans la liste **Type de départ**, qui réécrit ce `type` et rien d'autre.
 

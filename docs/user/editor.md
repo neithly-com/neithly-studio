@@ -66,7 +66,7 @@ confirm the deletion.
 When an edit is refused, the tool says why. The most common reasons are a name already taken, a
 value used further down, and code that only exists in the Code view.
 
-The step that adds up a column also averages it, or gives its smallest or largest value: pick the **Calculation** in its drawer.
+The step **Aggregate a column** gives the **Sum**, the **Average**, the **Minimum** or the **Maximum** of a column of numbers: pick the **Calculation** in its drawer, then the column **Over the column**.
 
 The **Settings** tab of a workflow shows what starts it. A start by an event is changed by choosing another event; any other kind of start written as `trigger: { type: "…" }` (http, cron, table, discord) is changed in its **Kind of start** list, which rewrites that `type` and nothing else.
 
