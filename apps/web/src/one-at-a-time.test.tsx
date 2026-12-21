@@ -103,9 +103,12 @@ const repository: Repository = linkedRepository;
 let engineFiles: string[];
 /** The code as the formatter last gave it back. */
 let text: string;
+/** What each file holds when the editor opens it. */
+let contentOf: (path: string) => string;
 
 beforeEach(() => {
   text = BOOK;
+  contentOf = (path) => (path === PATH ? BOOK : BOOKED);
   engineFiles = ["store.ts", "turns.ts"];
   setPreferences({ editorView: "pile" });
 });
@@ -163,7 +166,7 @@ mockApi(
   }),
   http.get("*/projects/:projectId/repository/file", ({ request }) => {
     const path = new URL(request.url).searchParams.get("path")!;
-    const content = path === PATH ? BOOK : BOOKED;
+    const content = contentOf(path);
     return HttpResponse.json({
       branch: "main",
       path,
@@ -183,13 +186,18 @@ const open = (path = PATH) =>
 const SOON = { timeout: 5000 };
 
 describe("a workflow whose runs go one at a time", () => {
-  it("is asked for by a warning, which opens its settings and goes once it is set (K19)", async () => {
+  it("is warned about, and the warning goes once its runs are set to go one at a time (K19)", async () => {
     const screen = await open();
-    const warning = screen.getByText(/^book lit bookings, décide, puis y ajoute une ligne/);
+    const warning = screen.getByText(
+      /^Si book est lancé deux fois en même temps, les deux peuvent ajouter une ligne dans bookings/,
+    );
     await expect.element(warning).toBeVisible();
     expect(screen.getByText("De la branche").query()).toBeNull();
 
-    await screen.getByRole("button", { name: "Ouvrir ses réglages" }).click();
+    // The warning mends it in the code: no button to a setting that is no longer advised.
+    expect(screen.getByRole("button", { name: "Ouvrir ses réglages" }).query()).toBeNull();
+
+    await screen.getByRole("tab", { name: "Réglages" }).click();
     const choice = screen.getByRole("combobox", { name: "Un seul à la fois" });
     await expect.element(choice).toHaveDisplayValue("Non, ils vont ensemble");
     // The fields that hold one value: not a list.
@@ -212,6 +220,20 @@ describe("a workflow whose runs go one at a time", () => {
     await choice.selectOptions("Non, ils vont ensemble");
     await expect.poll(() => text, SOON).not.toContain("oneAtATime");
     await expect.element(warning).toBeVisible();
+  });
+
+  it("offers its settings for a setting that names no field", async () => {
+    contentOf = (path) =>
+      path === PATH
+        ? BOOK.replace("  input: bookInput,", '  oneAtATime: "ghost",\n  input: bookInput,')
+        : BOOKED;
+    const screen = await open();
+
+    await expect
+      .element(screen.getByText(/^book fait passer ses runs un par un par ghost/))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Ouvrir ses réglages" }).click();
+    await expect.element(screen.getByRole("combobox", { name: "Un seul à la fois" })).toBeVisible();
   });
 
   it("goes by a field of the event that starts it", async () => {

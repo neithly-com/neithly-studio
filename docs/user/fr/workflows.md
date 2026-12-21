@@ -57,9 +57,13 @@ reviendrait à celui-ci n'est pas proposé.
    votre base.
 3. **Choisissez quoi faire en cas d'échec.** Une étape a un nombre d'essais et un délai qui double à
    chaque fois. Après le dernier, l'échec remonte au workflow, sauf si l'étape dit de continuer.
-4. **Un à la fois.** Quand un workflow lit une ligne, décide, puis l'écrit, deux runs en même temps
-   peuvent décider de la même valeur. Réglez-le pour tourner un à la fois, pour tous ou par un champ
-   de son entrée. Le panneau Problèmes vous prévient quand il reconnaît ce cas.
+4. **Deux demandes en même temps.** Un double clic, un client qui réessaie ou deux personnes peuvent
+   lancer le même workflow ensemble. Un client qui envoie le même en-tête `Idempotency-Key` (le front généré par l'outil le fait tout seul) avec une
+   demande reçoit la réponse de la première et ne relance rien. Pour deux personnes qui changent la
+   même ligne, rendez l'écriture conditionnelle (modifier la ligne seulement si elle est encore comme
+   le workflow l'a lue). Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
+   prend une colonne unique. Le panneau Problèmes vous prévient quand
+   il reconnaît ce cas.
 
 ## Défaire
 
