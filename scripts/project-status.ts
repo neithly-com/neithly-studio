@@ -732,18 +732,17 @@ async function reconcile(context: Context) {
   for (const type of ["Feature", "Epic"]) {
     for (const [number, item] of items) {
       if (item.type !== type) continue;
-      const children = await rest<{ number: number; state: string }[]>(
-        context.token,
-        `repos/${context.repository}/issues/${number}/sub_issues?per_page=100`,
-      );
+      const children = await rest<
+        { number: number; state: string; state_reason?: string | null }[]
+      >(context.token, `repos/${context.repository}/issues/${number}/sub_issues?per_page=100`);
       if (children.length === 0) continue;
       const status = parentStatusPlaced(
         children.map((child) => ({
           status: statusOf.get(child.number) ?? items.get(child.number)?.status,
           byHand: byHand.has(child.number),
-          givenUp:
-            items.get(child.number)?.state === "CLOSED" &&
-            items.get(child.number)?.reason === "NOT_PLANNED",
+          // Read from the issue itself: a sub-issue given up may have left the project, so that
+          // `items` no longer knows it.
+          givenUp: child.state === "closed" && child.state_reason === "not_planned",
         })),
       );
       if (status) {
