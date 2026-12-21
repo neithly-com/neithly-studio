@@ -241,5 +241,8 @@
       "changelog": "Changelog",
       "source": "From {{repository}}, folder {{path}}"
     }
+  },
+  "tag": {
+    "of": "Brought by the extension {{name}}"
   }
 }

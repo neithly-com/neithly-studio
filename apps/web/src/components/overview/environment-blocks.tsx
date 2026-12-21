@@ -24,7 +24,6 @@ import { connectedDeployments, problemSaid, uncountedOf } from "#src/lib/environ
 import { formatCount, listOf } from "#src/lib/format";
 import {
   applicationLink,
-  databaseLink,
   type EnvironmentPlace,
   environmentSettingsLink,
   runsLink,
@@ -242,14 +241,6 @@ function WatchCell({ ids, up }: { ids: EnvironmentPlace; up: UpState | undefined
         label={t("health.watch")}
         value={t("health.pendingEvents", { count: outbox.pending })}
         tone="text-status-waiting"
-        link={
-          <Link
-            {...databaseLink(ids, "engine")}
-            className={cn("hit-area self-start text-xs", sentenceLink)}
-          >
-            {t("health.database")}
-          </Link>
-        }
       >
         <Trans
           t={t}

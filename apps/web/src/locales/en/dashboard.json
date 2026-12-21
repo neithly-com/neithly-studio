@@ -108,22 +108,6 @@
     "unread": "Its runs per hour could not be read.",
     "lastFailure": "Last failure"
   },
-  "engine": {
-    "outdated": "The project does not give the state of its engine: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}.",
-    "oldest": "the oldest {{ago}}",
-    "lateWakeUps": "Late wake-ups (more than {{seconds}} s)",
-    "due": "due {{ago}}",
-    "expired_one": "{{count, number}} expired",
-    "expired_other": "{{count, number}} expired",
-    "title": "Engine",
-    "stale": "The engine could not be refreshed: it is shown as it was.",
-    "loading": "Reading the engine…",
-    "outbox": "Emissions to deliver",
-    "late": "late",
-    "leases": "Reserved runs",
-    "openWaits": "Open waits",
-    "workers": "Workers holding a run"
-  },
   "tiles": {
     "dormantHint": "{{waiting}} waiting, {{sleeping}} sleeping",
     "blockedHint_one": "{{count, number}} blocked: version missing, {{paused}} paused",
@@ -171,7 +155,6 @@
     "oldestShouldResume": "the oldest should have resumed <when/>",
     "pendingEvents_one": "{{count, number}} pending event",
     "pendingEvents_other": "{{count, number}} pending events",
-    "database": "The database",
     "oldestSince": "the oldest, emitted <when/>",
     "nothingLate": "nothing late"
   },

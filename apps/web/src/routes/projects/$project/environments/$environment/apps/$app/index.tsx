@@ -99,7 +99,6 @@ function ApplicationPage() {
           onTab={(next) =>
             void navigate({
               search: (previous) => ({ ...previous, tab: next === "overview" ? undefined : next }),
-              replace: true,
             })
           }
         />

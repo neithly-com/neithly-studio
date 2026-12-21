@@ -11,7 +11,6 @@ import {
   Plus,
   Upload,
   Trash2,
-  X,
 } from "lucide-react";
 import { type FormEvent, Fragment, useCallback, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,9 +29,11 @@ import type {
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
 import { BulkRowsDialog } from "#src/components/database/bulk-rows-dialog";
+import { ChoiceChips, MAX_CHIPS } from "#src/components/database/choice-chips";
 import {
   booleanOf,
   browserZone,
+  cellText,
   type ClockKind,
   fieldOf,
   kindOf,
@@ -41,6 +42,7 @@ import {
 import { ColumnMenu } from "#src/components/database/column-menu";
 import { DeleteRowsDialog } from "#src/components/database/delete-rows-dialog";
 import { type Pointing, usePointingRows } from "#src/components/database/pointing-rows";
+import { type RelatedRow, RelatedRowPanel } from "#src/components/database/related-row-panel";
 import { usePointedLabels } from "#src/components/database/relation-field";
 import { type Relation, relationOf } from "#src/components/database/relations";
 import {
@@ -53,18 +55,20 @@ import {
 } from "#src/components/database/row-panel";
 import { SavedViews } from "#src/components/database/saved-views";
 import { TablesHome } from "#src/components/database/tables-home";
+import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { LoadError, StaleNotice } from "#src/components/load-state";
 import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
+import { ValueChip } from "#src/components/ui/value-chip";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { answerLost, writeFailure } from "#src/lib/data/data-writes";
@@ -170,6 +174,11 @@ function FilterValue({
   const { t } = useTranslation("database");
   const zone = useId();
   const { kind, choices } = filterKind(column, op);
+  if (choices.length > 0 && choices.length <= MAX_CHIPS) {
+    return (
+      <ChoiceChips label={t("filters.value")} value={value} choices={choices} onChange={onChange} />
+    );
+  }
   if (choices.length > 0) {
     return (
       <Select
@@ -281,14 +290,6 @@ function breakable(name: string) {
   ));
 }
 
-/** A value of a row as a cell writes it; null for a value the table does not have. */
-export function cellText(value: unknown) {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "string") return value;
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value as number | boolean);
-}
-
 /** The way a column is sorted, said under its name: a date, recent first; else up or down. */
 function orderSaid(type: string, order: "asc" | "desc") {
   return i18n.t(`database:order.${TIME.test(type) ? "time" : "value"}.${order}`);
@@ -397,7 +398,8 @@ function FiltersPanel({
         finalFocus={asked ? () => (asked.from.isConnected ? asked.from : true) : undefined}
         className="flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3"
       >
-        <Popover.Title className="text-sm font-semibold">
+        {/* Where it is is known: the title is for a screen reader only. */}
+        <Popover.Title className="sr-only">
           {t("filters.title", { name: table.name })}
         </Popover.Title>
         {filters.length === 0 ? (
@@ -412,13 +414,11 @@ function FiltersPanel({
                   <span className="min-w-0 flex-1 truncate font-mono text-xs" title={said}>
                     {said}
                   </span>
-                  <IconButton
+                  <RemoveButton
                     size="icon-sm"
                     label={t("filters.remove", { filter: said })}
                     onClick={() => onChange(filters.filter((_, other) => other !== index))}
-                  >
-                    <X aria-hidden />
-                  </IconButton>
+                  />
                 </li>
               );
             })}
@@ -514,6 +514,7 @@ export function DataView({
   branch,
   environment,
   tables,
+  extensionTables,
   writes,
   isProtected,
   search,
@@ -529,6 +530,8 @@ export function DataView({
   /** The name of the environment, whose base a deletion says. */
   environment: string;
   tables: readonly AdminTablesTablesItem[];
+  /** The extension that brought each table it did, by table name. */
+  extensionTables: ReadonlyMap<string, string>;
   /** Whether the API of the project writes its data here (ADMIN_DATA_WRITES, or development). */
   writes: boolean;
   isProtected: boolean;
@@ -542,7 +545,13 @@ export function DataView({
   const table = tables.find((item) => item.name === search.table);
   // No table asked, or one gone: the home, a card per table.
   if (!table) {
-    return <TablesHome tables={tables} onOpen={(name) => onSearch({ table: name })} />;
+    return (
+      <TablesHome
+        tables={tables}
+        extensionTables={extensionTables}
+        onOpen={(name) => onSearch({ table: name })}
+      />
+    );
   }
   return (
     // Another table, another grid: its layout, its filters typed, nothing chosen.
@@ -556,6 +565,7 @@ export function DataView({
       environment={environment}
       tables={tables}
       table={table}
+      extension={extensionTables.get(table.name)}
       readOnly={readOnlyWhy({ table, writes, isProtected })}
       search={search}
       onSearch={onSearch}
@@ -570,6 +580,7 @@ function TableRows({
   environment,
   tables,
   table,
+  extension,
   readOnly,
   search,
   onSearch,
@@ -581,6 +592,8 @@ function TableRows({
   environment: string;
   tables: readonly AdminTablesTablesItem[];
   table: AdminTablesTablesItem;
+  /** The extension that brought the table, when one did. */
+  extension: string | undefined;
   /** Why its rows are read only here; none where they are written. */
   readOnly: string | undefined;
   search: DataSearch;
@@ -619,14 +632,14 @@ function TableRows({
     [tables, table],
   );
   const pointed = usePointedLabels(ids, revision, relations, rows.data?.rows);
+  // The rows opened one from another, from a value that points at a row: the last is shown.
+  const [related, setRelated] = useState<RelatedRow[]>([]);
   const showRelated = useCallback(
     (relation: Relation, value: string) =>
-      onSearch({
-        table: relation.table.name,
-        filters: [{ column: relation.column, op: "eq", value }],
-      }),
-    [onSearch],
+      setRelated([{ table: relation.table, column: relation.column, value }]),
+    [],
   );
+  const closeRelated = useCallback(() => setRelated([]), []);
 
   const columns = useMemo(
     () =>
@@ -639,6 +652,9 @@ function TableRows({
             const text = cellText(info.getValue());
             if (text === null) return <span className="text-muted-foreground italic">null</span>;
             const relation = relations.get(column.name);
+            if (relation === undefined && (column.values ?? []).length > 0) {
+              return <ValueChip>{text}</ValueChip>;
+            }
             if (relation !== undefined) {
               // What names the row it points at, which leads to it in its table.
               const name = pointed.get(column.name)?.get(text);
@@ -809,22 +825,11 @@ function TableRows({
         <Button size="sm" variant="outline" onClick={() => onSearch({})}>
           <ArrowLeft aria-hidden /> {t("home.back")}
         </Button>
-        <span className="flex items-center gap-2 text-sm">
-          <label htmlFor="data-table">{t("table")}</label>
-          <Select
-            id="data-table"
-            value={table.name}
-            // Another table: its first page, with no sort and no filter.
-            onChange={(event) => onSearch({ table: event.target.value })}
-            className="font-mono"
-          >
-            {tables.map((item) => (
-              <option key={item.name} value={item.name}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-        </span>
+        {/* Its name: the list of the tables, where another is chosen, is one step back. */}
+        <h2 className="flex min-w-0 items-center gap-2 font-mono text-sm font-semibold">
+          <span className="truncate">{table.name}</span>
+          {extension !== undefined && <ExtensionTag id={extension} />}
+        </h2>
         <SavedViews
           project={ids.projectId}
           table={table.name}
@@ -912,7 +917,8 @@ function TableRows({
                   <tr key={group.id}>
                     <th
                       scope="col"
-                      className="sticky left-0 z-1 border-b bg-background px-2 py-1.5 text-left align-top pointer-coarse:py-3 pointer-coarse:pl-6"
+                      // Middle, between the name of a column and its type, which fill the other headers.
+                      className="sticky left-0 z-1 border-b bg-background px-2 py-1.5 text-left align-middle pointer-coarse:py-3 pointer-coarse:pl-6"
                     >
                       {writable ? (
                         // The label is its target, 24 px (44 under a finger): a pseudo-element
@@ -1101,6 +1107,24 @@ function TableRows({
             </IconButton>
           </nav>
         </>
+      )}
+      {related.length > 0 && (
+        <RelatedRowPanel
+          ids={ids}
+          revision={revision}
+          tables={tables}
+          stack={related}
+          onOpen={(next) => setRelated([...related, next])}
+          onBack={() => setRelated(related.slice(0, -1))}
+          onOpenTable={(row) => {
+            closeRelated();
+            onSearch({
+              table: row.table.name,
+              filters: [{ column: row.column, op: "eq", value: row.value }],
+            });
+          }}
+          onClose={closeRelated}
+        />
       )}
       {opened && (
         <RowPanel

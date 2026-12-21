@@ -35,6 +35,7 @@ import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
+import { ValueChip } from "#src/components/ui/value-chip";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/lib/data/type-words";
 import { listOf } from "#src/lib/format";
@@ -527,8 +528,10 @@ function ColumnLine({
             <span>
               {type}
               {column.values && (
-                <span className="block text-xs text-muted-foreground">
-                  {column.values.join(", ")}
+                <span className="mt-1 flex flex-wrap gap-1">
+                  {column.values.map((value) => (
+                    <ValueChip key={value}>{value}</ValueChip>
+                  ))}
                 </span>
               )}
             </span>
