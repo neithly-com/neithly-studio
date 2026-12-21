@@ -11,12 +11,14 @@ import { ChainDrawer } from "#src/components/flux/chain-drawer";
 import { fluxChains } from "#src/components/flux/chains";
 import { FluxChainsView } from "#src/components/flux/chains-view";
 import { choiceOf, eventKey, fluxGraph } from "#src/components/flux/graph";
+import { FluxGraphView } from "#src/components/flux/graph-view";
 import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
+import { Segmented } from "#src/components/ui/segmented";
 import { unverified, upOf } from "#src/lib/environment";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
@@ -28,6 +30,8 @@ const search = z.object({
   q: z.string().optional().catch(undefined),
   /** The application whose chains alone are shown, by its slug. */
   app: z.string().optional().catch(undefined),
+  /** The view: the graph (by default), or the chains. */
+  view: z.enum(["chains"]).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/flux/")({
@@ -136,6 +140,21 @@ function FluxBody({
     }
   }, [chosen]);
 
+  const views = (
+    <Segmented
+      label={t("views.label")}
+      value={query.view ?? "graph"}
+      options={[
+        { value: "graph", label: t("views.graph") },
+        { value: "chains", label: t("views.chains") },
+      ]}
+      onChange={(value) =>
+        void navigate({
+          search: (previous) => ({ ...previous, view: value === "chains" ? "chains" : undefined }),
+        })
+      }
+    />
+  );
   const summary = `${t("chains", { count: model.chains.length })} · ${t("common:counts.workflow", { count: graph.rows.size })} · ${t("common:counts.event", { count: graph.events.length })}`;
   const ready =
     health.data !== undefined &&
@@ -166,12 +185,10 @@ function FluxBody({
           </p>
         ) : model.groups.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("noApi", { name: environment.name })}</p>
-        ) : (
+        ) : query.view === "chains" ? (
           <FluxChainsView
-            title={t("common:nav.flow")}
-            summary={summary}
-            model={model}
             projectId={project.id}
+            model={model}
             words={query.q ?? ""}
             application={query.app}
             selected={chosen}
@@ -185,6 +202,30 @@ function FluxBody({
               void navigate({ search: (previous) => ({ ...previous, app: slug }) })
             }
             onSelect={select}
+            title={t("common:nav.flow")}
+            summary={summary}
+            views={views}
+          />
+        ) : (
+          <FluxGraphView
+            graph={graph}
+            model={model}
+            words={query.q ?? ""}
+            application={query.app}
+            selected={chosen}
+            onWords={(words) =>
+              void navigate({
+                search: (previous) => ({ ...previous, q: words === "" ? undefined : words }),
+                replace: true,
+              })
+            }
+            onApplication={(slug) =>
+              void navigate({ search: (previous) => ({ ...previous, app: slug }) })
+            }
+            onSelect={select}
+            title={t("common:nav.flow")}
+            summary={summary}
+            views={views}
           />
         )}
       </PageBody>

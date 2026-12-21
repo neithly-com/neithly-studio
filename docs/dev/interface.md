@@ -33,8 +33,9 @@ forms; this guide says how they look and respond.
   (`confirm-deletion.tsx` for what has a name to type).
 - A read-only item shows a lock badge "readonly", not a sentence: the items of a list keep one
   height.
-- A segmented switch between two views (form / code) takes the full width of its panel; any other
-  switch keeps its own size.
+- A segmented switch between two views (form / code) takes the full width of its panel, and so
+  does the choice of a setting in the drawer of a step ("If the step fails again", "No row");
+  any other switch keeps its own size.
 - A right click on a row of a table, a node or an item of a list opens the same menu as its "⋯"
   button.
 - Dragging starts after a short press, 200 ms, so that a click is never taken for a drag

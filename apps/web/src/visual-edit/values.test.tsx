@@ -401,20 +401,37 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toContain('await emit("shipping.failed", { order_id: "x" });');
     await expect.element(orderId.getByRole("textbox"), SOON).toHaveValue("x");
     expect(formats).toHaveLength(1);
+    // The value runs the whole width, under the trash can of its row (feedback PDF p. 18, #521).
+    const trash = sent.getByRole("button", { name: "Retirer le champ order_id" }).element();
+    expect(
+      orderId.getByRole("textbox").element().getBoundingClientRect().right,
+    ).toBeGreaterThanOrEqual(trash.getBoundingClientRect().right - 1);
 
-    // Added, then cancelled: the focus goes to the name, then back to the button.
+    // Added, then given up by its red trash can, with no « Cancel » (feedback PDF p. 18, #521):
+    // the focus goes to the name, then back to the button.
     const add = sent.getByRole("button", { name: "Ajouter un champ" });
     await add.click();
     const name = sent.getByRole("textbox", { name: "Nom du champ" });
     expect(document.activeElement).toBe(name.element());
-    await sent.getByRole("button", { name: "Annuler" }).click();
+    expect(sent.getByRole("button", { name: "Annuler" }).query()).toBeNull();
+    const giveUp = sent.getByRole("button", { name: "Ne pas ajouter ce champ" });
+    expect(giveUp.element().querySelector("svg.lucide-trash-2.text-destructive")).not.toBeNull();
+    await giveUp.click();
     expect(document.activeElement).toBe(add.element());
 
-    // A new field: named, then given its value; the event offers no name, so no list hides the
-    // rest of the drawer.
+    // A new field: named first, then given its value in a row of its own, the name field gone;
+    // the event offers no name, so no list hides the rest of the drawer.
     await add.click();
     await name.fill("reason");
+    await userEvent.keyboard("{Enter}");
     const reason = sent.getByRole("group", { name: "reason", exact: true });
+    await expect.element(reason).toBeVisible();
+    // The focus in its value, to give it at once.
+    await expect.element(reason.getByRole("combobox")).toHaveFocus();
+    expect(sent.getByRole("textbox", { name: "Nom du champ" }).query()).toBeNull();
+    await expect
+      .element(reason.getByRole("button", { name: "Ne pas ajouter ce champ" }))
+      .toBeVisible();
     await reason.getByRole("button", { name: "Valeur fixe" }).click();
     await reason.getByRole("textbox").fill("late");
     await userEvent.keyboard("{Enter}");
@@ -484,6 +501,7 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const named = async (field: string) => {
       await add.click();
       await sent.getByRole("combobox", { name: "Nom du champ" }).fill(field);
+      await userEvent.keyboard("{Enter}");
       return sent.getByRole("group", { name: field, exact: true });
     };
 
@@ -538,15 +556,18 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     expect(formats).toHaveLength(3);
   });
 
-  it("refuses to add a field the object already has", async () => {
-    const { sent } = await emission();
+  // « Choose the field to add or to change » (feedback PDF p. 18, #521): one the object has is
+  // changed where it is.
+  it("goes to the value of a field the object already has, when it is chosen to add", async () => {
+    const { sent, orderId } = await emission();
     await sent.getByRole("button", { name: "Ajouter un champ" }).click();
     await sent.getByRole("textbox", { name: "Nom du champ" }).fill("order_id");
-    const added = sent.getByRole("group", { name: "order_id", exact: true }).last();
-    await added.getByRole("button", { name: "Valeur fixe" }).click();
-    await added.getByRole("textbox").fill("x");
     await userEvent.keyboard("{Enter}");
-    await expect.element(sent.getByText("Ce champ existe déjà."), SOON).toBeVisible();
+    await expect
+      .element(sent.getByRole("textbox", { name: "Nom du champ" }))
+      .not.toBeInTheDocument();
+    expect(sent.getByRole("group", { name: "order_id", exact: true }).elements()).toHaveLength(1);
+    expect(orderId.element().contains(document.activeElement)).toBe(true);
     expect(served.formatRequests).toBe(0);
     expect(code()).toContain("{ order_id: input.order_id }");
   });
@@ -660,10 +681,9 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const drawer = screen.getByRole("complementary", { name: "shipped · Attendre" });
     const match = drawer.getByRole("region", { name: "Correspondance" });
     await match.getByRole("button", { name: "Ajouter un champ" }).click();
-    // The event's first field is offered.
-    await expect
-      .element(match.getByRole("combobox", { name: "Nom du champ" }))
-      .toHaveValue("order_id");
+    // The fields of the event, in a menu open at once: one is chosen, then given its value.
+    await expect.element(match.getByRole("combobox", { name: "Nom du champ" })).toHaveValue("");
+    await screen.getByRole("option", { name: "order_id" }).click();
     const value = match.getByRole("group", { name: "order_id", exact: true });
     await value.getByRole("combobox").fill("input.order_id");
     await userEvent.keyboard("{Enter}");
@@ -711,12 +731,19 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .getByRole("region", { name: "Correspondance" });
     await match.getByRole("button", { name: "Ajouter un champ" }).click();
     await expect
-      .element(match.getByRole("combobox", { name: "Nom du champ" }))
-      .toHaveValue("order_id");
+      .poll(() =>
+        screen
+          .getByRole("listbox")
+          .getByRole("option")
+          .elements()
+          .map((option) => option.textContent),
+      )
+      .toEqual(["order_id"]);
   });
 
-  // A name typed went after the one offered: `order_idtracking` (test of 2026-12-13).
-  it("puts a field name typed in place of the one it offers", async () => {
+  // A name typed went after the one offered: `order_idtracking` (test of 2026-12-13). None is
+  // offered any more: the menu starts empty (feedback PDF p. 18, #521).
+  it("starts the name of a field empty and focused, a name typed its own", async () => {
     const screen = await open(REFUND_ORDER);
     await screen.getByRole("button", { name: /^shipped Attendre/ }).click();
     const match = screen
@@ -724,7 +751,7 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .getByRole("region", { name: "Correspondance" });
     await match.getByRole("button", { name: "Ajouter un champ" }).click();
     const name = match.getByRole("combobox", { name: "Nom du champ" });
-    await expect.element(name).toHaveValue("order_id");
+    await expect.element(name).toHaveValue("");
     await expect.element(name).toHaveFocus();
     await userEvent.keyboard("tracking");
     await expect.element(name).toHaveValue("tracking");
@@ -765,6 +792,7 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const body = drawer.getByRole("region", { name: "Corps" });
     await body.getByRole("button", { name: "Ajouter un champ" }).click();
     await body.getByRole("textbox", { name: "Nom du champ" }).fill("weight");
+    await userEvent.keyboard("{Enter}");
     const weight = body.getByRole("group", { name: "weight", exact: true });
     await weight.getByRole("button", { name: "Valeur fixe" }).click();
     await weight.getByRole("combobox", { name: "weight : son type" }).selectOptions("number");
@@ -1232,14 +1260,14 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .getByRole("region", { name: "En-têtes" });
     await headers.getByRole("button", { name: "Ajouter un champ" }).click();
     const name = headers.getByRole("combobox", { name: "Nom du champ" });
-    await expect.element(name).toHaveValue("Accept");
+    await expect.element(name).toHaveValue("");
     await name.fill("t");
     await expect.element(screen.getByRole("option", { name: "Accept" })).toBeVisible();
     expect(screen.getByRole("option", { name: "Content-Type" }).query()).toBeNull();
     expect(screen.getByRole("option", { name: "Idempotency-Key" }).query()).toBeNull();
   });
 
-  it("refuses a header the step sends already, written in other letters", async () => {
+  it("goes to a header the step sends already, chosen in other letters", async () => {
     served.shipOrder = TEXT.replace(
       'url: "https://carrier.example/labels" }',
       'url: "https://carrier.example/labels", headers: { Accept: "application/json" } }',
@@ -1253,13 +1281,19 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await headers.getByRole("button", { name: "Ajouter un champ" }).click();
     const name = headers.getByRole("combobox", { name: "Nom du champ" });
     // The one it sends is not offered, in any letters.
-    await expect.element(name).toHaveValue("Authorization");
+    await expect.element(screen.getByRole("option", { name: "Authorization" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "Accept" }).query()).toBeNull();
     await name.fill("accept");
-    const added = headers.getByRole("group", { name: "accept", exact: true });
-    await added.getByRole("button", { name: "Valeur fixe" }).click();
-    await added.getByRole("textbox").fill("text/plain");
     await userEvent.keyboard("{Enter}");
-    await expect.element(headers.getByText("Ce champ existe déjà."), SOON).toBeVisible();
+    // Chosen anyway, it is the one there: changed where it is, not added twice.
+    await expect.element(name).not.toBeInTheDocument();
+    expect(headers.getByRole("group", { name: "accept", exact: true }).query()).toBeNull();
+    expect(
+      headers
+        .getByRole("group", { name: "Accept", exact: true })
+        .element()
+        .contains(document.activeElement),
+    ).toBe(true);
     expect(served.formatRequests).toBe(0);
   });
 

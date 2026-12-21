@@ -172,7 +172,6 @@
   "toolCode": {
     "title": "Code de l'outil",
     "hint": "L'outil a écrit le moteur des workflows, l'API d'administration et la configuration du projet. Quand il les fait évoluer, une branche apporte le nouveau code en gardant vos changements.",
-    "open": "Mettre à jour le code de l'outil",
     "description": "L'outil compare ce qu'il avait écrit, ce qu'il écrit aujourd'hui et ce que vous en avez fait. Le résultat va sur une branche à part, que vous relisez et fusionnez : rien ne change avant.",
     "branch": "Branche à mettre à jour",
     "reading": "Comparaison avec le code d'aujourd'hui…",
@@ -246,7 +245,10 @@
       "riskBoth_other": "Risque plus élevé : {{count, number}} fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
       "riskConflicts_many": "Risque plus élevé : {{count, number}} de fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
       "riskBoth_many": "Risque plus élevé : {{count, number}} de fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner."
-    }
+    },
+    "noRepository": "Le projet n'a pas encore de dépôt : le code de l'outil s'écrit avec lui.",
+    "noBranch": "Le dépôt n'a pas encore de branche.",
+    "again": "Comparer à nouveau"
   },
   "convention": {
     "kinds": {

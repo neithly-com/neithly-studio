@@ -124,49 +124,58 @@ export function ConflictFiles({
           ? t("conflicts.kind.added")
           : t("conflicts.kind.modified");
 
+  // Laid out by the room it has, not the screen: wide in the dialog of a merge, a column in the tab
+  // of the update.
   return (
     <>
-      <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[minmax(14rem,20rem)_minmax(0,1fr)]">
-        <ul aria-label={t("conflicts.files")} className="flex min-h-0 flex-col gap-1 overflow-auto">
-          {files.map((file) => (
-            <li key={file.path}>
-              <button
-                type="button"
-                aria-pressed={file.path === shown?.path}
-                onClick={() => setSelected(file.path)}
-                className={cn(
-                  "flex w-full min-w-0 flex-col items-start rounded-lg border p-2 text-left",
-                  file.path === shown?.path && "border-primary",
-                )}
-              >
-                <span className="w-full truncate text-sm font-medium">{fileName(file.path)}</span>
-                <span className="w-full truncate font-mono text-xs text-muted-foreground">
-                  {folderOf(file.path) || t("conflicts.root")}
-                </span>
-                <span className="text-xs">{kindOf(file)}</span>
-                <span
+      <div className="@container/conflicts flex min-h-0 flex-1 flex-col">
+        <div className="grid min-h-0 flex-1 gap-4 @3xl/conflicts:grid-cols-[minmax(14rem,20rem)_minmax(0,1fr)]">
+          <ul
+            aria-label={t("conflicts.files")}
+            className="flex min-h-0 flex-col gap-1 overflow-auto"
+          >
+            {files.map((file) => (
+              <li key={file.path}>
+                <button
+                  type="button"
+                  aria-pressed={file.path === shown?.path}
+                  onClick={() => setSelected(file.path)}
                   className={cn(
-                    "text-xs font-medium",
-                    isSettled(file, choices, sides) ? "text-status-completed" : "text-destructive",
+                    "flex w-full min-w-0 flex-col items-start rounded-lg border p-2 text-left",
+                    file.path === shown?.path && "border-primary",
                   )}
                 >
-                  {statusOf(file)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {shown && (
-          <ConflictPane
-            key={keyOf(shown)}
-            file={shown}
-            sides={sides}
-            texts={texts}
-            choice={choices.get(keyOf(shown))}
-            locked={locked}
-            onChoose={(choice) => onChoose(shown, choice)}
-          />
-        )}
+                  <span className="w-full truncate text-sm font-medium">{fileName(file.path)}</span>
+                  <span className="w-full truncate font-mono text-xs text-muted-foreground">
+                    {folderOf(file.path) || t("conflicts.root")}
+                  </span>
+                  <span className="text-xs">{kindOf(file)}</span>
+                  <span
+                    className={cn(
+                      "text-xs font-medium",
+                      isSettled(file, choices, sides)
+                        ? "text-status-completed"
+                        : "text-destructive",
+                    )}
+                  >
+                    {statusOf(file)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {shown && (
+            <ConflictPane
+              key={keyOf(shown)}
+              file={shown}
+              sides={sides}
+              texts={texts}
+              choice={choices.get(keyOf(shown))}
+              locked={locked}
+              onChoose={(choice) => onChoose(shown, choice)}
+            />
+          )}
+        </div>
       </div>
       {elsewhere.length > 0 && (
         <p className="text-sm">
@@ -216,7 +225,10 @@ function ConflictPane({
         : t("conflicts.keep", { branch: sides[side].name }),
   });
   return (
-    <section aria-labelledby={title} className="flex min-h-0 min-w-0 flex-col rounded-lg border">
+    <section
+      aria-labelledby={title}
+      className="@container/versions flex min-h-0 min-w-0 flex-col rounded-lg border"
+    >
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <h3 id={title} className="min-w-0 flex-1 font-mono text-xs break-all">
           {file.path}
@@ -291,7 +303,7 @@ function ConflictPane({
           </div>
         </>
       ) : (
-        <div className="grid min-h-0 flex-1 overflow-auto lg:grid-cols-2 lg:divide-x">
+        <div className="grid min-h-0 flex-1 overflow-auto @2xl/versions:grid-cols-2 @2xl/versions:divide-x">
           {(["source", "target"] as const).map((side) => (
             <Version
               key={side}

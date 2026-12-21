@@ -89,7 +89,19 @@ Dev is deployed by the tool, on its own server: its applications are always conn
 **Events** lists the events of an environment: what emits each, what it starts and what waits for it.
 Search by name, keep only the events that start nothing, that nothing emits or that something
 awaits, and click a name to read it in a panel beside the list, each workflow a link to its page.
-The **Flow** page opens the same panel when you click an event in a chain.
+The **Flow** page opens the same panel when you click an event.
+
+## The Flow
+
+**Flow** draws how the workflows of an environment join, as each API describes itself. **Graph**,
+the view it opens on, lays them on a canvas from left to right: what starts each workflow (a route,
+a schedule, an event from outside), the workflow, the events it emits, and the workflows they start.
+A dashed line goes from an event to a workflow that waits for it, and says « unblocks the wait » when
+you point at one of them. Drag the background to move around, zoom with − and + (or the keys `-`,
+`+` and `0` once the canvas has the focus), and **Fit** shows the whole width. Click a workflow or
+an event to read it in a panel beside; a start opens its workflow. The filter outlines what it finds
+and greys the rest; an application chosen greys the others. **Chains** shows the same as one line
+per chain, grouped by the API it begins in, each chain folded on its own.
 
 ## Variables the environment lacks
 
