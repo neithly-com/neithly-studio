@@ -103,11 +103,7 @@ describe("the page of a run", () => {
       .element(screen.getByRole("textbox", { name: "Ce sur quoi elle a travaillé" }))
       .toBeVisible();
     await expect.element(screen.getByRole("textbox", { name: "Entrée" })).toBeVisible();
-    // Its error is the third tab, after the output (and the run's, in the values below).
-    await screen
-      .getByRole("tablist", { name: "Valeurs de l'étape" })
-      .getByRole("tab", { name: "Erreur" })
-      .click();
+    // Its error is drawn at once under the values, no tab to open.
     await expect.element(screen.getByText("Son erreur")).toBeVisible();
   });
 
@@ -142,7 +138,7 @@ describe("the page of a run", () => {
     expect(screen.getByText("Ce qu'elle a rendu").query()).toBeNull();
   });
 
-  it("opens a failed step on what it worked on, says it gave nothing, and gives its error a third tab", async () => {
+  it("opens a failed step on what it worked on, says it gave nothing, and draws its error under the tabs", async () => {
     const screen = await renderApp(page);
     const values = screen.getByRole("tablist", { name: "Valeurs de l'étape" });
 
@@ -156,8 +152,7 @@ describe("the page of a run", () => {
         .getByRole("tab")
         .elements()
         .map((tab) => tab.textContent),
-    ).toEqual(["Entrée", "Sortie", "Erreur"]);
-    await values.getByRole("tab", { name: "Erreur" }).click();
+    ).toEqual(["Entrée", "Sortie"]);
     await expect.element(screen.getByText("Son erreur")).toBeVisible();
   });
 
@@ -922,7 +917,7 @@ describe("the page of a run", () => {
     expect(input()?.closest("[aria-busy]")).toBeNull();
   });
 
-  it("says the error of the run once, when it is that of the step shown", async () => {
+  it("draws the error of the run at once, under its input, even when it is that of the step shown", async () => {
     worker.use(
       getReadEnvironmentRunMockHandler({
         ...run,
@@ -935,12 +930,13 @@ describe("the page of a run", () => {
     );
     const screen = await renderApp(page);
 
-    await expect
-      .element(screen.getByText(/Erreur du run : la même que celle de l'étape/))
-      .toBeVisible();
-    expect(screen.getByRole("heading", { name: "Erreur du run" }).query()).toBeNull();
-    await screen.getByRole("button", { name: "L'afficher ici aussi" }).click();
-    await expect.element(screen.getByRole("heading", { name: "Erreur du run" })).toBeVisible();
+    const heading = screen.getByRole("heading", { name: "Erreur du run" });
+    await expect.element(heading).toBeVisible();
+    expect(screen.getByRole("button", { name: "L'afficher ici aussi" }).query()).toBeNull();
+    // Under the input, not beside it.
+    const input = screen.getByRole("textbox", { name: "Entrée" }).element().getBoundingClientRect();
+    const error = heading.element().getBoundingClientRect();
+    expect(error.top).toBeGreaterThanOrEqual(input.bottom);
   });
 
   it("says a run received no input, rather than show an editor of « null »", async () => {

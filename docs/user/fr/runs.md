@@ -61,7 +61,7 @@ continuent.
 
 **Monitoring** montre les runs dans le temps, leurs durées, les étapes les plus lentes et les erreurs
 les plus fréquentes. Pour chaque API, il ajoute les requêtes, les temps de réponse, la mémoire et les
-derniers journaux. Ces mesures sont gardées en mémoire par l'application et repartent de zéro avec
+derniers journaux ; la page d'une API a les mêmes deux blocs dans son onglet **Monitoring**. Ces mesures sont gardées en mémoire par l'application et repartent de zéro avec
 elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry](your-code.md#logs-and-traces).
 
 ## La base de données

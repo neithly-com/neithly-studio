@@ -427,7 +427,9 @@ function NodeBox({
     lit && "ring-2 ring-primary/60",
     // A ring, not a tint: the grey of the slug would fall under 4.5:1 on a tinted box.
     chosen && "border-primary ring-1 ring-primary",
-    dim && "opacity-40",
+    // The content fades, not the box: a box that lets the dots and the wires of the canvas
+    // through reads as unfinished.
+    dim && "*:opacity-40",
   );
 
   if (node.kind === "start") {
@@ -441,7 +443,10 @@ function NodeBox({
         })}
         onClick={() => onSelect(row.key)}
         {...hover}
-        className={cn(shared, "gap-1.5 bg-muted/40 px-2 text-xs whitespace-nowrap")}
+        className={cn(
+          shared,
+          "gap-1.5 bg-[color-mix(in_oklab,var(--color-muted)_40%,var(--color-card))] px-2 text-xs whitespace-nowrap",
+        )}
         style={style}
       >
         <StartLabel start={{ kind: "trigger", row }} />

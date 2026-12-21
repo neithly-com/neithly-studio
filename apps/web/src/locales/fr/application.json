@@ -22,8 +22,7 @@
   "tabs": {
     "overview": "Aperçu",
     "routes": "Routes",
-    "performance": "Performances",
-    "logs": "Journaux",
+    "monitoring": "Monitoring",
     "settings": "Réglages"
   },
   "settings": {

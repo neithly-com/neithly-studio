@@ -40,6 +40,7 @@ import type { LanguageId } from "#src/lib/editor/open-files";
 import { usePreference } from "#src/lib/preferences";
 import {
   dockerfileLanguage,
+  shellLanguage,
   envLanguage,
   pythonLanguage,
   sqlLanguage,
@@ -86,6 +87,8 @@ function languageOf(language: FileLanguage): Extension {
       return sqlLanguage;
     case "python":
       return pythonLanguage;
+    case "shell":
+      return shellLanguage;
     // A CSV is read as a table beside its source (V3-fichier-ordinaire); its source is text.
     case "csv":
     case "text":

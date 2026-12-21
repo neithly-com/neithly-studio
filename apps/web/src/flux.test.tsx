@@ -629,6 +629,23 @@ describe("the Flux as a graph (#539)", () => {
     await expect.element(canvas.getByText("débloque l'attente")).toBeVisible();
   });
 
+  it("paints the starts and the events opaque: the dots of the canvas do not show through (R44)", async () => {
+    const screen = await renderApp(page);
+    const canvas = screen.getByRole("group", { name: /^Graphe du flux/ });
+    const start = canvas.getByRole("button", {
+      name: "POST /orders/{id}/pay, lance Payer une commande",
+    });
+    const paid = canvas.getByRole("button", { name: "order.paid" });
+    await expect.element(paid).toBeVisible();
+
+    for (const node of [start, paid]) {
+      const background = getComputedStyle(node.element()).backgroundColor;
+      // A tint such as `bg-muted/40` computes to a colour with an alpha under 1.
+      expect(background).not.toMatch(/\/\s*0?\.\d+\)$/);
+      expect(background).not.toBe("rgba(0, 0, 0, 0)");
+    }
+  });
+
   it("opens the detail of an event, of a workflow, and of the workflow of a start, on a click", async () => {
     const screen = await renderApp(page);
     const canvas = screen.getByRole("group", { name: /^Graphe du flux/ });
@@ -676,23 +693,23 @@ describe("the Flux as a graph (#539)", () => {
     await expect.element(screen.getByText("1 workflow ou événement correspond.")).toBeVisible();
     await expect
       .element(canvas.getByRole("button", { name: /^Rembourser/ }))
-      .not.toHaveClass("opacity-40");
+      .not.toHaveClass("*:opacity-40");
     await expect
       .element(canvas.getByRole("button", { name: /^Payer une commande/ }))
-      .toHaveClass("opacity-40");
+      .toHaveClass("*:opacity-40");
     await screen.getByRole("button", { name: "Tout afficher" }).click();
 
     await pick(screen.getByRole("combobox", { name: "Application" }), "Expéditions");
     await expect
       .element(canvas.getByRole("button", { name: /^Expédier la commande/ }))
-      .not.toHaveClass("opacity-40");
+      .not.toHaveClass("*:opacity-40");
     // The event that starts it stays, as the chain it is in; a workflow of the API does not.
     await expect
       .element(canvas.getByRole("button", { name: "order.paid" }))
-      .not.toHaveClass("opacity-40");
+      .not.toHaveClass("*:opacity-40");
     await expect
       .element(canvas.getByRole("button", { name: /^Rembourser/ }))
-      .toHaveClass("opacity-40");
+      .toHaveClass("*:opacity-40");
   });
 
   it("zooms in and out, back to 100 %, by its buttons and its keys", async () => {

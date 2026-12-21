@@ -21,8 +21,7 @@
   "tabs": {
     "overview": "Overview",
     "routes": "Routes",
-    "performance": "Performance",
-    "logs": "Logs",
+    "monitoring": "Monitoring",
     "settings": "Settings"
   },
   "settings": {
