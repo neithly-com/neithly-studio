@@ -60,7 +60,7 @@ function useView() {
 }
 
 /** The colour of an event, as the legend draws it. */
-const EVENT_ICON = "size-3.5 shrink-0 text-amber-600 dark:text-amber-400";
+export const EVENT_ICON = "size-3.5 shrink-0 text-amber-600 dark:text-amber-400";
 
 /** The key a group is folded by: its application's id, which a new slug does not change. */
 const groupKey = (group: ChainGroup) => `group:${group.application.id}`;
@@ -82,6 +82,7 @@ export function FluxChainsView({
   onSelect,
   title,
   summary,
+  views,
 }: {
   model: FluxChains;
   /** The project whose folded chains this browser keeps. */
@@ -96,6 +97,8 @@ export function FluxChainsView({
   /** The heading of the page, and what it holds in a few words: its head is drawn here. */
   title: string;
   summary: string;
+  /** The switch between the views of the Flux. */
+  views?: ReactNode;
 }) {
   const { t } = useTranslation(["flow", "common"]);
   const [hovered, setHovered] = useState<string | undefined>();
@@ -166,32 +169,35 @@ export function FluxChainsView({
             />
           }
           aside={
-            model.chains.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                // Every chain folded, a group folded staying so; or everything open again.
-                onClick={() =>
-                  setFluxFolded(
-                    projectId,
-                    allFolded
-                      ? []
-                      : [...new Set([...folded, ...model.chains.map((chain) => chain.key)])],
-                  )
-                }
-              >
-                {allFolded ? (
-                  <>
-                    <ChevronsUpDown aria-hidden /> {t("unfoldAll")}
-                  </>
-                ) : (
-                  <>
-                    <ChevronsDownUp aria-hidden /> {t("foldAll")}
-                  </>
-                )}
-              </Button>
-            )
+            <>
+              {views}
+              {model.chains.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  // Every chain folded, a group folded staying so; or everything open again.
+                  onClick={() =>
+                    setFluxFolded(
+                      projectId,
+                      allFolded
+                        ? []
+                        : [...new Set([...folded, ...model.chains.map((chain) => chain.key)])],
+                    )
+                  }
+                >
+                  {allFolded ? (
+                    <>
+                      <ChevronsUpDown aria-hidden /> {t("unfoldAll")}
+                    </>
+                  ) : (
+                    <>
+                      <ChevronsDownUp aria-hidden /> {t("foldAll")}
+                    </>
+                  )}
+                </Button>
+              )}
+            </>
           }
           filters={
             <label className="flex items-center gap-2 text-sm">
@@ -605,7 +611,7 @@ function StartPill({ start }: { start: ChainStart }) {
 }
 
 /** What starts a chain, in a sentence or in its pill. */
-function StartLabel({ start }: { start: ChainStart }) {
+export function StartLabel({ start }: { start: ChainStart }) {
   const { t } = useTranslation("flow");
   if (start.kind === "event") {
     return (

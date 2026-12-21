@@ -26,6 +26,7 @@ export const HELP_OF: Readonly<Record<string, { page: GuidePage; section?: strin
   [`${ENVIRONMENT}/workflows/`]: { page: "workflows" },
   [`${ENVIRONMENT}/workflows/$workflow/`]: { page: "workflows" },
   [`${ENVIRONMENT}/events/`]: { page: "workflows" },
+  [`${ENVIRONMENT}/flux/`]: { page: "environments", section: "the-flow" },
   [`${ENVIRONMENT}/runs/`]: { page: "runs", section: "find-a-run" },
   [`${ENVIRONMENT}/runs/$runId/`]: { page: "runs", section: "read-a-run" },
   [`${ENVIRONMENT}/monitoring/`]: { page: "runs", section: "monitoring" },

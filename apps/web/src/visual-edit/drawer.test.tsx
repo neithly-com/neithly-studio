@@ -89,6 +89,18 @@ describe("the drawer writes the settings of a part in the code", () => {
     expect(code()).toContain("@Step({ attempts: 3 })");
   });
 
+  it("lays the choice of what a failure does across the drawer, as Form / Code is (PDF p. 18)", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
+    const choice = drawer.getByRole("group", { name: "Si l'étape échoue encore" });
+    await expect.element(choice).toBeVisible();
+
+    // As wide as the column of the settings it is in, not the width of its two options.
+    const column = choice.element().parentElement!;
+    expect(choice.element().getBoundingClientRect().width).toBeCloseTo(column.clientWidth, 0);
+  });
+
   it("goes on with a value when the step fails, which a field then sets", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();

@@ -603,9 +603,12 @@ function NamesField({
   onBlur,
   inputRef,
   openOnClick = false,
+  startOpen = false,
   ...input
 }: {
   groups: readonly SuggestionGroup[];
+  /** Its list open from the start: a menu to choose in, as soon as it is shown. */
+  startOpen?: boolean;
   /** A click in the field opens the whole list: names to pick among, rather than to type. */
   openOnClick?: boolean;
   value: string;
@@ -617,7 +620,7 @@ function NamesField({
   inputRef?: React.Ref<HTMLInputElement>;
 } & Omit<React.ComponentProps<"input">, "value" | "onChange" | "onKeyDown" | "onBlur" | "ref">) {
   const filter = Autocomplete.useFilter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const highlighted = useRef<Suggestion | undefined>(undefined);
   // Opened over a name already there, the list shows them all: they are looked for, not that one.
   const [typing, setTyping] = useState(false);
@@ -747,8 +750,11 @@ export function ValueEditor({
   complete,
   onShowCode,
   onCommit,
+  action,
 }: {
   label: string;
+  /** At the end of its head, after the kind of value: the trash can that takes it off. */
+  action?: ReactNode;
   /** What the code says; none for a value still to give. */
   value: Value | undefined;
   /**
@@ -930,7 +936,9 @@ export function ValueEditor({
             setTouched(false);
             setError(undefined);
           }}
+          className={action === undefined ? undefined : "ml-auto"}
         />
+        {action}
       </div>
       {mode === "reference" && (
         <NamesField
@@ -1187,13 +1195,31 @@ function ViewSwitch({
   );
 }
 
+/** The red trash can that takes a field off, or gives up the one being added. */
+function TrashButton({
+  label,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  disabled?: boolean | undefined;
+  onClick: () => void;
+}) {
+  return (
+    <IconButton label={label} data-take-off="" disabled={disabled} onClick={onClick}>
+      <Trash2 aria-hidden className="text-destructive" />
+    </IconButton>
+  );
+}
+
 /** How a list of fields names what it holds: fields, or the columns a database step writes. */
 interface FieldWords {
   add: string;
   name: string;
+  /** The trash can of a field being added, which gives it up. */
+  giveUp: string;
   takeOff: (name: string) => string;
   unnamed: string;
-  exists: string;
 }
 
 const FIELD_WORDS: FieldWords = {
@@ -1203,12 +1229,12 @@ const FIELD_WORDS: FieldWords = {
   get name() {
     return i18n.t("parts:fields.name");
   },
+  get giveUp() {
+    return i18n.t("parts:fields.giveUp");
+  },
   takeOff: (name) => i18n.t("parts:fields.remove", { name }),
   get unnamed() {
     return i18n.t("parts:fields.unnamed");
-  },
-  get exists() {
-    return i18n.t("parts:fields.exists");
   },
 };
 
@@ -1219,12 +1245,12 @@ const COLUMN_WORDS: FieldWords = {
   get name() {
     return i18n.t("parts:column");
   },
+  get giveUp() {
+    return i18n.t("parts:columns.giveUp");
+  },
   takeOff: (name) => i18n.t("parts:columns.remove", { name }),
   get unnamed() {
     return i18n.t("parts:chooseColumn");
-  },
-  get exists() {
-    return i18n.t("parts:columns.exists");
   },
 };
 
@@ -1232,6 +1258,8 @@ const COLUMN_WORDS: FieldWords = {
 type FocusTo =
   | { to: "name" }
   | { to: "add" }
+  /** The value of the field just chosen in the menu, still to write. */
+  | { to: "value" }
   /** The field just added, once its row is there. */
   | { to: "field"; name: string }
   /** The field taken off, once its row is gone: the next one, or the button that adds one. */
@@ -1251,7 +1279,6 @@ export function FieldsEditor({
   known,
   suggest = plainSuggestions,
   refuse,
-  startEmpty = false,
   fieldOf,
   names,
   inputFields,
@@ -1277,11 +1304,6 @@ export function FieldsEditor({
   suggest?: (free: readonly string[]) => SuggestionGroup[];
   /** Why a name typed cannot be given a value, when it cannot: a column its table does not have. */
   refuse?: ((name: string) => string | undefined) | undefined;
-  /**
-   * A new field starts with no name rather than the first it can take: columns, whose first is
-   * often the id the database fills.
-   */
-  startEmpty?: boolean;
   /** The field of the schema a name is, when it is known: what its value's control is (P15). */
   fieldOf?: ((name: string) => ValueType | undefined) | undefined;
   /** Whether two names in other letters are the same: those of headers, which HTTP reads so. */
@@ -1306,7 +1328,9 @@ export function FieldsEditor({
   const addButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const focusTo = useRef<FocusTo | undefined>(undefined);
+  // The name typed in the menu of the field to add, then the field chosen there.
   const [adding, setAdding] = useState<string>();
+  const [chosen, setChosen] = useState<string>();
   // The field added, until the code is read again with it: its row stays until then.
   const [added, setAdded] = useState<string>();
   const [addBusy, setAddBusy] = useState(false);
@@ -1320,6 +1344,7 @@ export function FieldsEditor({
   if (added !== undefined && list.some((field) => field.name === added)) {
     setAdded(undefined);
     setAdding(undefined);
+    setChosen(undefined);
   }
   if (removing !== undefined && !list.some((field) => field.name === removing)) {
     setRemoving(undefined);
@@ -1341,9 +1366,19 @@ export function FieldsEditor({
         if (!target) return;
         focusTo.current = undefined;
         target.focus();
-        // The name offered, selected: one typed takes its place, never goes after it (`idtotal`,
-        // test of 2026-12-13).
+        // Selected, should it hold a name: one typed takes its place, never goes after it
+        // (`idtotal`, test of 2026-12-13).
         if (target instanceof HTMLInputElement) target.select();
+        return;
+      }
+      case "value": {
+        const adding = root.querySelector<HTMLElement>("[data-adding]");
+        if (!adding) return;
+        focusTo.current = undefined;
+        (
+          adding.querySelector<HTMLElement>("[data-value]") ??
+          adding.querySelector<HTMLElement>("input, select")
+        )?.focus();
         return;
       }
       case "field": {
@@ -1383,7 +1418,30 @@ export function FieldsEditor({
   };
   const cancel = () => {
     setAdding(undefined);
+    setChosen(undefined);
+    setError(undefined);
     focusTo.current = { to: "add" };
+  };
+  // A field chosen in the menu: one the object has is changed where it is, a new one gets its row.
+  const choose = (typed: string) => {
+    const name = typed.trim();
+    if (name === "") {
+      setError(words.unnamed);
+      return;
+    }
+    const there = list.find((field) => same(field.name, name));
+    if (there) {
+      setAdding(undefined);
+      setError(undefined);
+      focusTo.current = { to: "field", name: there.name };
+      return;
+    }
+    const refused = refuse?.(name);
+    setError(refused);
+    if (refused === undefined) {
+      setChosen(name);
+      focusTo.current = { to: "value" };
+    }
   };
   const waiting = addBusy || added !== undefined || removing !== undefined;
   const [open, toggle] = useGroupOpen("fields");
@@ -1399,53 +1457,52 @@ export function FieldsEditor({
         ) : (
           <>
             {list.map((field, index) => (
-              <div
-                key={field.name}
-                data-field={field.name}
-                className="flex items-start gap-1 rounded-md border p-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <ValueEditor
-                    label={field.name}
-                    value={field.value}
-                    expected={fieldOf?.(field.name)}
-                    names={names}
-                    inputFields={inputFields}
-                    disabled={disabled || removing === field.name}
-                    complete={completeFor?.(field.name)}
-                    onShowCode={showFor?.(field.name)}
-                    onCommit={(value) => onSet(field.name, value)}
-                  />
-                </div>
-                {!readOnly && (
-                  <IconButton
-                    label={words.takeOff(field.name)}
-                    data-take-off=""
-                    disabled={waiting || disabled}
-                    onClick={() =>
-                      void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
-                    }
-                  >
-                    <Trash2 aria-hidden className="text-destructive" />
-                  </IconButton>
-                )}
+              <div key={field.name} data-field={field.name} className="rounded-md border p-2">
+                {/* The trash can in the head of the value: the field runs under it. */}
+                <ValueEditor
+                  label={field.name}
+                  value={field.value}
+                  expected={fieldOf?.(field.name)}
+                  names={names}
+                  inputFields={inputFields}
+                  disabled={disabled || removing === field.name}
+                  complete={completeFor?.(field.name)}
+                  onShowCode={showFor?.(field.name)}
+                  onCommit={(value) => onSet(field.name, value)}
+                  action={
+                    !readOnly && (
+                      <TrashButton
+                        label={words.takeOff(field.name)}
+                        disabled={waiting || disabled}
+                        onClick={() =>
+                          void takeOff(field.name, (list[index + 1] ?? list[index - 1])?.name)
+                        }
+                      />
+                    )
+                  }
+                />
               </div>
             ))}
-            {adding !== undefined ? (
-              <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
+            {adding !== undefined && chosen === undefined ? (
+              // First the field, chosen in a menu: an object has a value to give for each.
+              <div className="flex items-center gap-1">
                 <NamesField
                   inputRef={nameInput}
                   groups={suggest(free)}
                   openOnClick
+                  startOpen
                   value={adding}
                   aria-label={words.name}
                   placeholder={words.name}
                   className="font-mono"
-                  readOnly={addBusy || added !== undefined}
                   onChange={(name) => setAdding(name)}
+                  onPick={choose}
                   onKeyDown={(event, state) => {
-                    if (event.key === "Enter" && !state.highlighted) event.preventDefault();
-                    if (event.key === "Escape" && !waiting) {
+                    if (event.key === "Enter" && !state.highlighted) {
+                      event.preventDefault();
+                      choose(adding);
+                    }
+                    if (event.key === "Escape") {
                       // Échap gives up the field, and leaves the drawer open.
                       event.preventDefault();
                       event.stopPropagation();
@@ -1453,45 +1510,43 @@ export function FieldsEditor({
                     }
                   }}
                 />
+                <TrashButton label={words.giveUp} onClick={cancel} />
+              </div>
+            ) : chosen !== undefined ? (
+              // Then its value, in a row as those already there: its trash can gives it up.
+              // Not a `data-field` yet: the row of the field once written is the one focused then.
+              <div data-adding="" className="rounded-md border border-dashed p-2">
                 <ValueEditor
-                  // Its control follows the field named: it opens again on that of a boolean, a list
-                  // of values or a date once the name is one, whatever was typed for another.
-                  key={startOf(fieldOf?.(adding.trim())) ?? ""}
-                  label={adding.trim() || t("value.label")}
+                  // Its control follows the field chosen: that of a boolean, a list of values, a date.
+                  key={chosen}
+                  label={chosen}
                   value={undefined}
-                  expected={fieldOf?.(adding.trim())}
+                  expected={fieldOf?.(chosen)}
                   names={names}
                   inputFields={inputFields}
                   disabled={disabled || added !== undefined}
-                  complete={completeFor?.(adding.trim())}
+                  complete={completeFor?.(chosen)}
                   onCommit={async (value) => {
-                    const name = adding.trim();
-                    if (name === "") return words.unnamed;
-                    if (list.some((field) => same(field.name, name))) return words.exists;
-                    const refused = refuse?.(name);
-                    if (refused !== undefined) return refused;
                     setAddBusy(true);
                     try {
-                      const why = await onSet(name, value);
+                      const why = await onSet(chosen, value);
                       if (why === undefined) {
-                        setAdded(name);
-                        focusTo.current = { to: "field", name };
+                        setAdded(chosen);
+                        focusTo.current = { to: "field", name: chosen };
                       }
                       return why;
                     } finally {
                       setAddBusy(false);
                     }
                   }}
+                  action={
+                    <TrashButton
+                      label={words.giveUp}
+                      disabled={addBusy || added !== undefined}
+                      onClick={cancel}
+                    />
+                  }
                 />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="self-start"
-                  disabled={addBusy || added !== undefined}
-                  onClick={cancel}
-                >
-                  {t("common:actions.cancel")}
-                </Button>
               </div>
             ) : (
               !readOnly && (
@@ -1502,7 +1557,7 @@ export function FieldsEditor({
                   className="self-start"
                   disabled={removing !== undefined || disabled}
                   onClick={() => {
-                    setAdding(startEmpty ? "" : (free[0] ?? ""));
+                    setAdding("");
                     setError(undefined);
                     focusTo.current = { to: "name" };
                   }}
@@ -1572,16 +1627,16 @@ function InsertHint({ missing }: { missing: readonly string[] }) {
 
 /**
  * What TypeScript proposes in the expression of a field, by its name: where the writer would
- * write the field under that name, or under a placeholder when it has none yet or one the writer
- * refuses (a header name HTTP would not take), so that its value is still completed. And the way
- * to the value of a field in the Code view, by its name.
+ * write the field under that name, or under a placeholder when the writer refuses it (a header
+ * name HTTP would not take), so that its value is still completed. And the way to the value of a
+ * field in the Code view, by its name.
  */
 const fieldsPlaced = ({ completeAt, showAt }: ValuePlaces, part: PartAt, where: FieldsIn) => ({
   completeFor:
     completeAt &&
     ((name: string) =>
       completeAt(
-        (value) => ({ kind: "field", ...part, in: where, name: name || ANY_FIELD, value }),
+        (value) => ({ kind: "field", ...part, in: where, name, value }),
         (value) => ({ kind: "field", ...part, in: where, name: ANY_FIELD, value }),
       )),
   showFor:
@@ -3023,6 +3078,43 @@ function VirtualColumns({
  * order of its table, all of them by default (`select()`), each box written as it is checked.
  * A read keeps one at least: « Aucun » unchecks them here only, until one is checked again.
  */
+/**
+ * The small list at the entry of a block of kept fields: the columns it does not keep, one picked
+ * joins it at once. It goes back to its prompt after each pick.
+ */
+function AddKeptField({
+  columns,
+  types,
+  disabled,
+  onAdd,
+}: {
+  columns: readonly string[];
+  types: Readonly<Record<string, string>>;
+  disabled: boolean;
+  onAdd: (column: string) => void;
+}) {
+  const { t } = useTranslation("parts");
+  return (
+    <Select
+      aria-label={t("kept.add")}
+      value=""
+      disabled={disabled}
+      wrapperClassName="w-auto"
+      className="field-sizing-content h-7 w-auto font-sans text-xs md:text-xs"
+      onChange={(event) => {
+        if (event.target.value !== "") onAdd(event.target.value);
+      }}
+    >
+      <option value="">{t("kept.addPrompt", { count: columns.length })}</option>
+      {columns.map((column) => (
+        <option key={column} value={column}>
+          {types[column] ? `${column} · ${types[column]}` : column}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
 function KeptFields({
   many,
   write: writes = false,
@@ -3118,9 +3210,9 @@ function KeptFields({
     }
     void write(next);
   };
-  const shape = shown
-    .filter((column) => checked.has(column))
-    .map((column) => (types[column] ? `${column}: ${types[column]}` : column));
+  const kept_ = shown.filter((column) => checked.has(column));
+  const unchecked = shown.filter((column) => !checked.has(column));
+  const shape = kept_.map((column) => (types[column] ? `${column}: ${types[column]}` : column));
   return (
     <div
       role="group"
@@ -3159,28 +3251,42 @@ function KeptFields({
       </GroupHeading>
       <GroupBody id={id} open={groupOpen}>
         {shown.length > 0 ? (
-          // Drawn as the object the step gives back: its braces around the columns kept (#519).
+          // Drawn as the object the step gives back, its braces around the columns kept and only
+          // them (#519, feedback p. 16): one unchecked leaves it, one more comes from the small
+          // list at its entry, so the block stays as short as what is kept.
           <div className="flex flex-col rounded-md border bg-muted/30 px-2 py-1 font-mono text-sm">
-            <span aria-hidden className="text-muted-foreground">
-              {"{"}
-            </span>
-            <ul className="flex flex-col border-l pl-3">
-              {shown.map((column) => (
-                <li key={column}>
-                  <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
-                    <Checkbox
-                      checked={checked.has(column)}
-                      disabled={locked}
-                      onChange={(event) => toggle(column, event.target.checked)}
-                    />
-                    {column}
-                    {types[column] && (
-                      <span className="text-xs text-muted-foreground">{types[column]}</span>
-                    )}
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <div className="flex min-h-7 items-center gap-2">
+              <span aria-hidden className="text-muted-foreground">
+                {"{"}
+              </span>
+              {!readOnly && unchecked.length > 0 && (
+                <AddKeptField
+                  columns={unchecked}
+                  types={types}
+                  disabled={locked}
+                  onAdd={(column) => toggle(column, true)}
+                />
+              )}
+            </div>
+            {kept_.length > 0 && (
+              <ul className="flex flex-col border-l pl-3">
+                {kept_.map((column) => (
+                  <li key={column}>
+                    <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
+                      <Checkbox
+                        checked
+                        disabled={locked}
+                        onChange={(event) => toggle(column, event.target.checked)}
+                      />
+                      {column}
+                      {types[column] && (
+                        <span className="text-xs text-muted-foreground">{types[column]}</span>
+                      )}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
             <span aria-hidden className="text-muted-foreground">
               {"}"}
             </span>
@@ -3224,8 +3330,62 @@ function KeptFields({
 }
 
 /**
- * What a step that reads or writes the database does (F-tiroirs-donnees): its table, the
- * conditions a row must meet, the columns it writes, what it does when no row comes back, and
+ * The table of a database step, first in its drawer and as wide as it (feedback p. 16): picked
+ * among those of the project and written at once, its query naming it, the old one no longer
+ * imported when nothing reads it. One the index does not know stays as the code names it.
+ */
+function TableChoice({
+  database,
+  tables,
+  part,
+  disabled,
+  onEdit,
+}: {
+  database: DbOperation;
+  tables: readonly KnownTable[] | undefined;
+  part: PartAt;
+  disabled: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation("parts");
+  const table = tableOfStep(database);
+  const choices = tables?.some((known) => known.local === database.table.local)
+    ? tables
+    : undefined;
+  if (!choices) {
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-muted-foreground">{t("table")}</span>
+        <span className="font-mono text-sm">{table}</span>
+      </div>
+    );
+  }
+  return (
+    <ChoiceSelect
+      label={t("table")}
+      value={table}
+      options={choices.map((choice) => choice.name)}
+      disabled={disabled}
+      className="w-full"
+      tone={() => "font-mono"}
+      onChoose={(name) => {
+        const next = choices.find((choice) => choice.name === name);
+        if (!next) return Promise.resolve(undefined);
+        return onEdit({
+          kind: "table",
+          ...part,
+          table: { local: next.local, from: next.from },
+          name: next.name,
+          columns: next.columns,
+        });
+      }}
+    />
+  );
+}
+
+/**
+ * What a step that reads or writes the database does (F-tiroirs-donnees), under its table
+ * (`TableChoice`): the conditions a row must meet, the columns it writes, what it does when no row comes back, and
  * the columns a read keeps.
  */
 function DatabaseValues({
@@ -3277,46 +3437,11 @@ function DatabaseValues({
   const missing = insert
     ? columns.filter((column) => facts[column]?.required && !written.includes(column))
     : [];
-  // Its own table among them, or none: one the index does not know stays as the code names it.
-  const choices =
-    tables && tables.length > 1 && tables.some((known) => known.local === database.table.local)
-      ? tables
-      : undefined;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        {choices ? (
-          // Picked in the list, written at once: its query names it, the old one is no longer
-          // imported when nothing reads it.
-          <ChoiceSelect
-            label={t("table")}
-            value={table}
-            options={choices.map((choice) => choice.name)}
-            disabled={disabled}
-            className="w-full"
-            tone={() => "font-mono"}
-            onChoose={(name) => {
-              const next = choices.find((choice) => choice.name === name);
-              if (!next) return Promise.resolve(undefined);
-              return onEdit({
-                kind: "table",
-                ...part,
-                table: { local: next.local, from: next.from },
-                name: next.name,
-                columns: next.columns,
-              });
-            }}
-          />
-        ) : (
-          <>
-            <span className="text-xs font-medium text-muted-foreground">{t("table")}</span>
-            <span className="font-mono text-sm">{table}</span>
-          </>
-        )}
-        {transaction && writes && (
-          <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
-        )}
-      </div>
+      {transaction && writes && (
+        <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
+      )}
       {database.operation === "sum" && (
         // The function of Drizzle the step calls, in words: sum, average, minimum, maximum
         // (feedback p. 20).
@@ -3364,7 +3489,6 @@ function DatabaseValues({
           label={t("columnValues")}
           fields={database.values}
           known={columns}
-          startEmpty
           suggest={insert ? insertSuggestions(facts) : undefined}
           // Written, a column its table does not have failed only in the Code view.
           refuse={
@@ -3606,6 +3730,15 @@ export function PartValues({
     case "step":
       return (
         <>
+          {node.database && (
+            <TableChoice
+              database={node.database}
+              tables={context.tables}
+              part={part}
+              disabled={disabled || readOnly}
+              onEdit={onEdit}
+            />
+          )}
           {node.inputs && (
             <CallInputs
               inputs={node.inputs}

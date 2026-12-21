@@ -13,8 +13,13 @@ Pour un long travail lancé par une requête, laissez la requête émettre un é
 aussitôt.
 
 Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workflows compte donc ses
-appels. Ses barres les montrent par heure, avec les échecs, à partir d'une API de révision 22. Rien
-n'ouvre un appel.
+appels. Ses barres les montrent par heure, avec les échecs, à partir d'une API de révision 22. La page
+d'un tel workflow les dessine aussi, en plus grand, avec ses appels et ses échecs des dernières
+24 heures. Rien n'ouvre un appel.
+
+La page d'un workflow montre ses étapes telles que la branche de l'environnement les a, en lecture
+seule : en organigramme, en pile, ou en **Code**, coloré et numéroté. **Ouvrir dans l'éditeur** le
+modifie.
 
 ## Les nœuds
 

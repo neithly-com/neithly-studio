@@ -20,7 +20,14 @@
     "stale": "Ses chiffres n'ont pas pu être relus : ils sont montrés tels qu'ils étaient.",
     "unfinished": "Pas finis",
     "lastRun": "Dernier run",
-    "lastFailure": "Dernier échec"
+    "lastFailure": "Dernier échec",
+    "callsNotCounted": "Ses appels ne sont pas comptés : l'application sert la révision {{revision}} de l'API d'admin. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
+    "callsLoading": "Lecture de ses appels…",
+    "calledIn": "Appels en {{hours}} h",
+    "callsByHour": "Appels de {{workflow}} par heure sur 24 h : {{completed}}, {{failed}}.",
+    "endedCalls_one": "{{count, number}} réussi",
+    "endedCalls_many": "{{count, number}} réussis",
+    "endedCalls_other": "{{count, number}} réussis"
   },
   "versions": {
     "codeGone_one": "Le code de la v{{version}} n'est plus dans {{environment}} : un run pas fini ne peut plus avancer.",
@@ -61,7 +68,9 @@
     "view": "Vue des étapes",
     "flowchart": "Organigramme",
     "stack": "Pile",
-    "readOnly": "Lecture seule : code déployé."
+    "readOnly": "Lecture seule : code déployé.",
+    "code": "Code",
+    "codeOf": "Code de {{workflow}}"
   },
   "does": {
     "title": "Ce qu'il fait",

@@ -39,7 +39,7 @@ import {
   engine,
   health,
   healthFrom,
-  LOCAL,
+  PRODUCTION,
   project,
   run,
   runs,
@@ -53,9 +53,10 @@ import { mockApi, renderApp } from "#src/testing";
 
 const worker = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
-  // The cards of the home page read the health: Local answers, Production does not.
+  // The cards of the home page read the health: Production answers, the others do not. Local is
+  // on no card (PDF p. 3): its health is read on its own pages.
   getReadEnvironmentHealthMockHandler(({ params }) =>
-    params.environmentId === LOCAL
+    params.environmentId === PRODUCTION
       ? healthFrom(up)
       : healthFrom({
           state: "unreachable",
@@ -290,7 +291,7 @@ describe("the shell", () => {
     // The cards with the states of their environments.
     const list = await renderApp("/");
     await expect
-      .element(list.getByRole("link", { name: /^Local : 3 échoués en 24 h/ }))
+      .element(list.getByRole("link", { name: /^Production : 3 échoués en 24 h/ }))
       .toBeVisible();
     await readsInBothThemes();
     await list.unmount();
@@ -952,31 +953,30 @@ describe("the home page", () => {
     const main = screen.getByRole("main");
 
     await expect.element(main.getByRole("link", { name: "Boutique", exact: true })).toBeVisible();
-    const sentence = "Local : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement";
-    const local = main.getByRole("link", { name: sentence });
-    await expect.element(local).toBeVisible();
+    const sentence = "Production : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement";
+    const production = main.getByRole("link", { name: sentence });
+    await expect.element(production).toBeVisible();
     // Its failures as a count on it, the whole in its tooltip; to its dashboard.
-    await expect.poll(() => shown(local.element())).toBe("Local3");
-    await expect.element(local).toHaveAttribute("title", sentence);
-    await expect.element(local).toHaveAttribute("href", "/projects/boutique/environments/local");
+    await expect.poll(() => shown(production.element())).toBe("Production3");
+    await expect.element(production).toHaveAttribute("title", sentence);
     await expect
-      .element(main.getByRole("link", { name: "Production : Injoignable : pas de réponse" }))
-      .toBeVisible();
+      .element(production)
+      .toHaveAttribute("href", "/projects/boutique/environments/production");
+    // Local is each developer's own: no pill on the card (PDF p. 3).
+    expect(main.getByRole("link", { name: /^Local : / }).elements()).toEqual([]);
   });
 
   it("sets the dot, the name and the mark of each pill on one line, in the middle of it", async () => {
     const screen = await renderApp("/");
     const main = screen.getByRole("main");
-    const local = main.getByRole("link", { name: /^Local : / });
     const production = main.getByRole("link", { name: /^Production : / });
-    await expect.poll(() => shown(local.element())).toBe("Local3");
-    await expect.poll(() => production.element().getAttribute("title")).toContain("Injoignable");
+    await expect.poll(() => shown(production.element())).toBe("Production3");
 
     const middle = (element: Element) => {
       const box = element.getBoundingClientRect();
       return box.top + box.height / 2;
     };
-    for (const pill of [local.element(), production.element()]) {
+    for (const pill of [production.element()]) {
       // The dot, the name, the count or the icon; the rest is for a screen reader.
       const parts = [...pill.children].filter((part) => !part.classList.contains("sr-only"));
       expect(parts).toHaveLength(3);
@@ -997,10 +997,12 @@ describe("the home page", () => {
     );
     const screen = await renderApp("/");
 
-    const local = screen.getByRole("link", { name: "Local : Rien en cours, rien en échec" });
-    await expect.element(local).toBeVisible();
+    const production = screen.getByRole("link", {
+      name: "Production : Rien en cours, rien en échec",
+    });
+    await expect.element(production).toBeVisible();
     // No count on it.
-    expect(shown(local.element())).toBe("Local");
+    expect(shown(production.element())).toBe("Production");
   });
 
   it("says when an environment deploys no API: no runs to tell", async () => {
@@ -1016,7 +1018,7 @@ describe("the home page", () => {
 
     await expect
       .poll(() => main.getByRole("link", { name: / : Aucune API déployée$/ }).elements().length)
-      .toBe(2);
+      .toBe(1);
     expect(main.getByRole("link", { name: /Rien en cours, rien en échec/ }).elements()).toEqual([]);
   });
 
@@ -1034,9 +1036,11 @@ describe("the home page", () => {
     );
     const screen = await renderApp("/");
 
-    const local = screen.getByRole("main").getByRole("link", { name: "Local : 7 échoués" });
-    await expect.element(local).toBeVisible();
-    await expect.poll(() => shown(local.element())).toBe("Local7");
+    const production = screen
+      .getByRole("main")
+      .getByRole("link", { name: "Production : 7 échoués" });
+    await expect.element(production).toBeVisible();
+    await expect.poll(() => shown(production.element())).toBe("Production7");
   });
 
   it("says when an environment can no longer be checked, not how it was", async () => {
@@ -1053,7 +1057,7 @@ describe("the home page", () => {
     const screen = await renderApp("/");
     const main = screen.getByRole("main");
     await expect
-      .element(main.getByRole("link", { name: "Local : Rien en cours, rien en échec" }))
+      .element(main.getByRole("link", { name: "Production : Rien en cours, rien en échec" }))
       .toBeVisible();
 
     down = true;
@@ -1063,7 +1067,7 @@ describe("the home page", () => {
     const failed = main.getByRole("link", {
       name: / : L'outil n'a pas pu vérifier cet environnement$/,
     });
-    await expect.poll(() => failed.elements().length).toBe(2);
+    await expect.poll(() => failed.elements().length).toBe(1);
     expect(main.getByRole("link", { name: /Rien en cours, rien en échec/ }).elements()).toEqual([]);
   });
 

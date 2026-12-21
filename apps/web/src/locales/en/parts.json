@@ -521,7 +521,10 @@
     "noneReturned": "No field ticked: tick the ones to return. The write does not change before that.",
     "noneKept": "No field ticked: tick the ones to keep. The read does not change before that.",
     "eachRow": "Each row: <code>{{shape}}</code>",
-    "oneRow": "One row: <code>{{shape}}</code>"
+    "oneRow": "One row: <code>{{shape}}</code>",
+    "add": "Add a field to keep",
+    "addPrompt_one": "+ {{count, number}} more field",
+    "addPrompt_other": "+ {{count, number}} more fields"
   },
   "table": "Table",
   "transactionHint": "In a transaction: its writes and its emissions leave together.",
@@ -564,12 +567,12 @@
     "name": "Name of the field",
     "remove": "Remove the field {{name}}",
     "unnamed": "Give the field a name first.",
-    "exists": "This field already exists."
+    "giveUp": "Do not add this field"
   },
   "columns": {
     "add": "Add a value",
     "remove": "Remove the value of {{name}}",
-    "exists": "This column already has a value."
+    "giveUp": "Do not add this value"
   },
   "comparisonHints": {
     "ilike": "Upper and lower case are the same."

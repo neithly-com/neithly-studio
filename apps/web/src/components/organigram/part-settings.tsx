@@ -719,14 +719,15 @@ export function SettingChoice<Value extends string>({
   const id = useId();
   const { choice, error, choose } = usePendingChoice(value, onChange);
   return (
-    // Not a Field: it stretches what it holds, and the choice keeps the width of its options.
     <div data-invalid={error ? true : undefined} className="flex flex-col gap-1">
       <span aria-hidden className="text-xs font-medium text-muted-foreground">
         {label}
       </span>
+      {/* The width of the drawer, its options sharing it, as Form / Code above (PDF p. 18). */}
       <Segmented
         label={label}
         size="sm"
+        fill
         value={choice}
         options={options}
         disabled={disabled}
