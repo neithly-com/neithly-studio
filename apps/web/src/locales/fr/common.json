@@ -214,5 +214,8 @@
     "of": "Différences de {{path}}",
     "added": "ajoutée",
     "removed": "retirée"
+  },
+  "combobox": {
+    "noMatch": "Rien ne correspond à « {{query}} »."
   }
 }

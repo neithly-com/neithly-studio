@@ -201,5 +201,8 @@
     "of": "Differences of {{path}}",
     "added": "added",
     "removed": "removed"
+  },
+  "combobox": {
+    "noMatch": "Nothing matches “{{query}}”."
   }
 }
