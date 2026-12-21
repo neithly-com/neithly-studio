@@ -420,6 +420,9 @@ describe("the extensions of the instance", () => {
 
     await expect(used.remove("alice--django")).rejects.toMatchObject({ problem: "in_use" });
     await expect(used.remove("nestjs")).rejects.toThrow(/No extension nestjs/);
+    await expect(used.remove("nestjs")).rejects.toMatchObject({
+      response: { problem: "no_such_extension", values: { slug: "nestjs" } },
+    });
 
     const { extensions, store, executor } = service(gitHub, installed);
     await extensions.remove("alice--django");
