@@ -454,7 +454,7 @@ describe("the commands of the Code view", () => {
   it("lists the references of a name by file under the code, each opening its place", async () => {
     const screen = await open();
 
-    caretOn("priceOf", 0);
+    caretOn("priceOf", 1);
     await userEvent.keyboard("{Shift>}{F12}{/Shift}");
     const panel = screen.getByRole("region", { name: /Références de priceOf/ });
     await expect.element(panel).toBeVisible();
@@ -515,7 +515,7 @@ describe("the commands of the Code view", () => {
   it("renames in the other files too, as their drafts", async () => {
     const screen = await open();
 
-    caretOn("priceOf", 0);
+    caretOn("priceOf", 1);
     await userEvent.keyboard("{F2}");
     const field = screen.getByRole("textbox", { name: "Nouveau nom de priceOf" });
     await expect
@@ -537,7 +537,7 @@ describe("the commands of the Code view", () => {
     drafts.set(PRICE, `// The price of an order.\n${files[PRICE]}`);
     const screen = await open();
 
-    caretOn("priceOf", 0);
+    caretOn("priceOf", 1);
     await userEvent.keyboard("{F2}");
     await screen.getByRole("textbox", { name: "Nouveau nom de priceOf" }).fill("costOf");
     await userEvent.keyboard("{Enter}");
@@ -557,7 +557,7 @@ describe("the commands of the Code view", () => {
     refused.add(PRICE);
     const screen = await open();
 
-    caretOn("priceOf", 0);
+    caretOn("priceOf", 1);
     await userEvent.keyboard("{F2}");
     await screen.getByRole("textbox", { name: "Nouveau nom de priceOf" }).fill("costOf");
     await userEvent.keyboard("{Enter}");
