@@ -28,7 +28,7 @@ forms; this guide says how they look and respond.
 - Every control is the console's own (`src/components/ui`): no tooltip, menu or select left to the
   browser. A tooltip, a popover and a menu are styled, and a popover points to what opened it.
 - A choice in a list that grows with the project (events, tables, columns, workflows,
-  applications, folders) is a `Combobox` (`components/ui/combobox.tsx`): the field is a search bar,
+  applications, folders, the types of application with their description) is a `Combobox` (`components/ui/combobox.tsx`): the field is a search bar,
   the whole list when it is empty. A short fixed list (a role, a unit, an HTTP method) stays a
   `Select`. A branch is always a `BranchSelect` (`components/branch-select.tsx`), the list of the
   editor's branch menu; never a `Select` of branch names.

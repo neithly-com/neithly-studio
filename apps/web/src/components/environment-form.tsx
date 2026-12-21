@@ -423,6 +423,7 @@ export function EnvironmentForm({
                         : knownBranches
                     }
                     project={project}
+                    defaultBranch={repository.data?.workspace?.defaultBranch}
                     noneLabel={t("form.branchNone")}
                     valueLabel={
                       branch !== "" && !knownBranches.includes(branch)

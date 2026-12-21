@@ -59,7 +59,7 @@ describe("a list with a search", () => {
     await field.click();
     await userEvent.keyboard("zzz");
     await expect.element(screen.getByText("Rien ne correspond à « zzz ».")).toBeVisible();
-    await userEvent.keyboard("{Escape}");
+    // Left with the Tab key, nothing picked: the choice comes back.
     await userEvent.tab();
     await expect.element(field).toHaveValue("chantier.termine");
   });

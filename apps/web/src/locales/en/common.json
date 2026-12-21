@@ -112,7 +112,6 @@
   "saved": "Saved.",
   "saving": "Saving…",
   "defaultBranch": "default",
-  "branchProtected": "{{branch}} (protected)",
   "creating": "Creating…",
   "labelled": "{{label}}: {{text}}",
   "afterLabel": ": {{text}}",

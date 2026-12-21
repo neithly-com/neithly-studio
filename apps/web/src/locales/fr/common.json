@@ -112,7 +112,6 @@
   "saved": "Enregistré.",
   "saving": "Enregistrement…",
   "defaultBranch": "par défaut",
-  "branchProtected": "{{branch}} (protégée)",
   "creating": "Création…",
   "labelled": "{{label}} : {{text}}",
   "afterLabel": " : {{text}}",

@@ -127,13 +127,15 @@ export function Combobox({
           id={id}
           render={<Input variant={variant} />}
           placeholder={placeholder}
-          aria-label={aria["aria-label"] ?? (aria["aria-describedby"] ? undefined : searchLabel)}
+          aria-label={aria["aria-label"] ?? searchLabel}
           aria-describedby={aria["aria-describedby"]}
           aria-invalid={aria["aria-invalid"]}
           autoComplete="off"
           spellCheck={false}
           // The choice is selected, so that the first letter typed replaces it and searches.
           onFocus={(event) => event.currentTarget.select()}
+          // Left with nothing picked: what was typed is dropped and the choice comes back.
+          onBlur={() => setTyped(undefined)}
           onClick={(event) => {
             if (typed === undefined) event.currentTarget.select();
           }}
