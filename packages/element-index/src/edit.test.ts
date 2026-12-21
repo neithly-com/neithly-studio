@@ -1178,6 +1178,22 @@ describe("adding a part", () => {
       expect(noDefault).not.toContain("default:");
     });
 
+    it("takes out a case in braces that holds nothing but its break, or nothing", () => {
+      const at = switched(SWITCHED)?.at.from ?? -1;
+      for (const body of ["{ break; }", "{}"]) {
+        const braced = SWITCHED.replace(
+          '      case "c":\n        await sleep("2s", { key: "long" });\n        break;\n',
+          `      case "c": ${body}\n`,
+        );
+        const result = edited(braced, {
+          kind: "case-remove",
+          at: switched(braced)?.at.from ?? at,
+          case: 1,
+        });
+        expect(switched(result)?.cases.map((one) => one.labels)).toEqual([['"a"', '"b"'], []]);
+      }
+    });
+
     it("keeps a switch on one line on one line, and refuses a part that is not a switch", () => {
       const inline = SHIP_ORDER.replace(
         '    await step("report", () => ({ done: true }));\n',

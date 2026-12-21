@@ -806,6 +806,6 @@
     "default": "Le cas {{case}} est celui par défaut : il s'exécute quand aucun autre cas ne correspond.",
     "remove": "Retirer le cas {{case}}",
     "add": "Ajouter un cas",
-    "addHint": "La valeur qu'il reconnaît, en code : \"paid\", 2. Il vient avant le cas par défaut."
+    "addHint": "La valeur qu'il reconnaît, en code : \"paid\", 2. Il passe avant le cas par défaut, s'il y en a un."
   }
 }

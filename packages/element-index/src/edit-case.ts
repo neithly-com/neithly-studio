@@ -117,9 +117,20 @@ function addCase(writer: Writer, statement: SyntaxNode, groups: Group[], label: 
   writer.change(at, at, `\n${written.join("\n")}`);
 }
 
+function holdsOnlyBreaks(statement: SyntaxNode): boolean {
+  if (statement.name === "BreakStatement") return true;
+  return (
+    statement.name === "Block" &&
+    children(statement)
+      .filter((node) => !isPunctuation(node))
+      .every(holdsOnlyBreaks)
+  );
+}
+
 function removeCase(writer: Writer, group: Group) {
   // Only the `break` that ends it may be left: a part in it would go with it.
-  if (group.statements.some((node) => node.name !== "BreakStatement")) {
+  // A case in braces (`case "a": { break; }`) is read as its inner statements, so it is here.
+  if (!group.statements.every(holdsOnlyBreaks)) {
     refuse(say("case.notEmpty"));
   }
   const first = group.labels[0] as SyntaxNode;

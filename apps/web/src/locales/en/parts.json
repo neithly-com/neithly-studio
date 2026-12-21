@@ -798,6 +798,6 @@
     "default": "Case {{case}} is the default one: it runs when no other case matches.",
     "remove": "Remove case {{case}}",
     "add": "Add a case",
-    "addHint": "The value it matches, as code: \"paid\", 2. It comes before the default case."
+    "addHint": "The value it matches, as code: \"paid\", 2. It goes before the default case, when there is one."
   }
 }
