@@ -564,6 +564,7 @@ describe("adding a module to a project", () => {
       { path: "apps/api/src/app.module.ts", change: "changed" },
     ],
     tables: ["basic_auth_users"],
+    renamable: [],
     routes: [{ method: "POST", path: "/auth/login" }],
     env: [{ name: "BASIC_AUTH_SECRET", secret: true }],
     providers: [{ kind: "auth", name: "basic" }],
@@ -684,6 +685,65 @@ describe("adding a module to a project", () => {
     await screen.getByRole("option", { name: /^main/ }).click();
     await expect.element(field).toHaveTextContent("main");
     await expect.poll(() => asked.map((each) => each.branch)).toContain("main");
+  });
+
+  it("lets the table and its columns be renamed before the module is added, and sends the names", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const added: Record<string, unknown>[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        asked.push(body);
+        const named = (body.tables as Record<string, { name?: string }> | undefined)?.[
+          "basic_auth_users"
+        ]?.name;
+        return HttpResponse.json({
+          ...preview,
+          tables: [named ?? "basic_auth_users"],
+          renamable: [
+            {
+              original: "basic_auth_users",
+              name: named ?? "basic_auth_users",
+              columns: [
+                { key: "id", name: "id" },
+                { key: "email", name: "email" },
+              ],
+            },
+          ],
+        });
+      }),
+      http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
+        added.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(
+          { branch: "ext/basic-auth", commit: "d".repeat(40) },
+          { status: 201 },
+        );
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("checkbox", { name: /API principale/ }).click();
+
+    const name = dialog.getByRole("textbox", { name: "Nom dans la base" });
+    await expect.element(name).toHaveValue("basic_auth_users");
+    await name.fill("members");
+    await dialog.getByText("2 colonnes").click();
+    await dialog.getByRole("textbox", { name: "email" }).fill("mail");
+    await expect
+      .poll(() => asked.at(-1)?.tables)
+      .toEqual({ basic_auth_users: { name: "members", columns: { email: "mail" } } });
+
+    await dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }).click();
+    await expect.poll(() => added.length).toBe(1);
+    expect(added[0]?.tables).toEqual({
+      basic_auth_users: { name: "members", columns: { email: "mail" } },
+    });
   });
 
   it("does not add it while its plan has a problem, and says the problem", async () => {

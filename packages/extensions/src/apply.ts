@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Extension } from "./extension";
 import { type Plan, planKey } from "./plan";
+import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -102,6 +103,11 @@ export type InstallInput = {
    * merge when the person changed a file the new version changes too. Absent for a first install.
    */
   baseFile?: (path: string) => string | undefined;
+  /**
+   * What the person renamed of the tables, by the name the module gives them (R17): written into
+   * their files on a first install. On an update the file already holds them, and the merge keeps them.
+   */
+  renames?: Record<string, TableRename>;
 };
 
 /** A file both the person and the new version changed: merged as git does by the caller. */
@@ -119,6 +125,8 @@ export type InstallResult = {
    * cannot merge texts; the API asks the executor (ADR 0034).
    */
   merges: FileMerge[];
+  /** The tables it brings with the names they will have, for the console to let a person rename them. */
+  tables: { original: string; name: string; columns: TableColumn[] }[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -376,7 +384,9 @@ export function planInstall(input: InstallInput): InstallResult {
   }
 
   // Nothing more to say of a module that cannot go where it is asked.
-  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [] };
+  if (problems.length > 0) {
+    return { changes: [], lock, problems, warnings, merges: [], tables: [] };
+  }
 
   // Tables kept by an earlier removal: the package declares them again.
   for (const table of lock.kept?.[slug]?.tables ?? []) {
@@ -392,11 +402,12 @@ export function planInstall(input: InstallInput): InstallResult {
   // both changed it.
   const files: string[] = [];
   const merges: FileMerge[] = [];
+  const shown: { original: string; file: string; content: string }[] = [];
   const base = (path: string) => (previous ? input.baseFile?.(path) : undefined);
   for (const operation of plan.operations) {
     if (operation.op !== "files" || !forApps(operation.target, apps)) continue;
     for (const path of operation.paths) {
-      const theirs = input.extensionFile(path);
+      let theirs = input.extensionFile(path);
       if (theirs === undefined) {
         problems.push(`The extension lacks ${path}, which its plan copies`);
         continue;
@@ -405,6 +416,17 @@ export function planInstall(input: InstallInput): InstallResult {
       const target = `${folder}/${path}`;
       const ours = input.projectFile(target);
       const ancestor = base(path);
+      const table = plan.operations.find((each) => each.op === "table" && each.file === path);
+      if (table?.op === "table") {
+        const renamed = renameTable(theirs, previous ? {} : (input.renames?.[table.name] ?? {}));
+        if ("problems" in renamed) {
+          problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
+        } else {
+          // On an update, the names are those the project's file has: the person may have renamed.
+          shown.push({ original: table.name, file: path, content: ours ?? renamed.content });
+          theirs = renamed.content;
+        }
+      }
       if (ours !== undefined && ancestor !== undefined && ours !== ancestor && ours !== theirs) {
         if (theirs === ancestor) continue;
         merges.push({ path: target, ancestor, ours, theirs });
@@ -523,6 +545,19 @@ export function planInstall(input: InstallInput): InstallResult {
     }
   }
 
+  const nameOf = (original: string, file: string) =>
+    tableNameOf(shown.find((each) => each.file === file)?.content ?? "") ?? original;
+  // Two tables of one name in a database: the second would fail at the migration.
+  const takenBy = new Map(
+    Object.entries(lock.extensions).flatMap(([key, locked]) =>
+      key === slug ? [] : locked.tables.map((table) => [table.name, key] as const),
+    ),
+  );
+  for (const { name, file } of tables) {
+    const now = nameOf(name, file);
+    const other = takenBy.get(now);
+    if (other !== undefined) problems.push(`The table ${now} is the table of ${other} already`);
+  }
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
   const routes = plan.operations.flatMap((each) =>
     each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
@@ -535,7 +570,7 @@ export function planInstall(input: InstallInput): InstallResult {
     apps: appFolders,
     source: input.source,
     files,
-    tables: tables.map(({ name, file }) => ({ name, file })),
+    tables: tables.map(({ name, file }) => ({ name: nameOf(name, file), file })),
     env: variables.map((variable) => ({ name: variable.name, secret: variable.secret ?? false })),
     routes,
     providers: plan.operations.flatMap((each) =>
@@ -549,7 +584,18 @@ export function planInstall(input: InstallInput): InstallResult {
   changes.set(LOCK_FILE, json(lock));
   writeRegistries(changes, lock, appFolders, problems);
 
-  return { changes: changes.list(), lock, problems, warnings, merges };
+  return {
+    changes: changes.list(),
+    lock,
+    problems,
+    warnings,
+    merges,
+    tables: shown.map(({ original, content }) => ({
+      original,
+      name: tableNameOf(content) ?? original,
+      columns: columnsOf(content),
+    })),
+  };
 }
 
 /** The overrides of the routes the new plan still has; a dropped one is said. */
@@ -636,7 +682,7 @@ export type RemoveInput = {
   projectFile: (path: string) => string | undefined;
 };
 
-export type RemoveResult = Omit<InstallResult, "merges"> & {
+export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
   /** The tables kept, their rows with them, or dropped by the next migration. */
   tables: { name: string; kept: boolean }[];
 };

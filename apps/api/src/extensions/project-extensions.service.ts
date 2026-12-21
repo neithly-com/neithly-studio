@@ -188,7 +188,12 @@ export class ProjectExtensionsService {
         change:
           change.content === null ? "removed" : existing.has(change.path) ? "changed" : "added",
       })),
-      tables: plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
+      // As they will be named: the person may have renamed them.
+      tables:
+        result.tables.length > 0
+          ? result.tables.map((table) => table.name)
+          : plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
+      renamable: result.tables,
       routes: plan.operations.flatMap((each) =>
         each.op === "route" ? [{ method: each.method, path: each.path }] : [],
       ),
@@ -393,6 +398,7 @@ export class ProjectExtensionsService {
       projectFile: (path) => project.get(path),
       sdkFiles: sdkFiles(),
       baseFile: base && ((path) => base(path)),
+      renames: body.tables,
     });
     // Both the person and the new version changed these: merged as git does, in conflict markers
     // where they touch the same lines, to solve in the editor before the branch is merged.
