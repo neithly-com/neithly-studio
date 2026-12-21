@@ -189,6 +189,11 @@ export interface DbOperation {
    */
   kept?: string[] | { code: string };
   /**
+   * A read whose `select` computes columns (#519): `full: sql<string>\`${t.first} || ' ' || ${t.last}\``,
+   * each by its name and its expression over the columns (`first || ' ' || last`), and the code as written.
+   */
+  virtual?: VirtualColumn[];
+  /**
    * A write with `returning`: the columns of each row it gives back, each under its own name
    * (`returning({ id: t.id })`); `all` for all of them (`returning()`); its code when written
    * otherwise. Absent when the write gives nothing back.
@@ -575,6 +580,13 @@ export interface IndexedEvent {
   schema?: SchemaShape;
 }
 
+/** A column a read computes: its name, what it says over the columns, and its code. */
+export interface VirtualColumn {
+  name: string;
+  expression: string;
+  code: string;
+}
+
 export interface IndexedTable {
   kind: "table";
   path: string;
@@ -644,7 +656,36 @@ export interface TableColumn {
   constraints?: ColumnConstraints;
 }
 
-export type IndexedElement = IndexedWorkflow | IndexedFunction | IndexedEvent | IndexedTable;
+/**
+ * A node of an extension (ADR 0051): `export default defineNode({ … })` in a `*.node.ts` of the
+ * package of a module, `packages/<owner>--<name>/`, which a step of a workflow runs by its name.
+ */
+export interface IndexedNode {
+  kind: "node";
+  path: string;
+  at: Location;
+  /** None: it is the default export of its file. */
+  declaredAs?: undefined;
+  /** The package of the module it comes from: `neithly-com--basic-auth`. */
+  extension?: string;
+  /** Its name in the workflows: its file without its suffix (`hash-password`). */
+  slug: string;
+  /** Its name in English and French; the same in both when it gives one text. */
+  label?: { en: string; fr: string };
+  description?: { en: string; fr: string };
+  category?: string;
+  /** A name of a Lucide icon, as the extension gives it. */
+  icon?: string;
+  /** The fields of its input, read as an event's schema. */
+  schema?: SchemaShape;
+}
+
+export type IndexedElement =
+  | IndexedWorkflow
+  | IndexedFunction
+  | IndexedEvent
+  | IndexedTable
+  | IndexedNode;
 export type ElementKind = IndexedElement["kind"];
 
 /** A NestJS module: the classes it registers, for the workflows that are in none. */
