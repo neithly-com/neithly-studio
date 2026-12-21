@@ -1219,9 +1219,8 @@ export function FilePane({
     }, SAVE_DELAY_MS);
   };
 
-  // Ctrl S saves what waits at once, wherever the focus is in the page: never the browser's « save
-  // the page ». With nothing waiting, it tries again at once a save the tool did not answer.
-  useShortcut(KEYMAP.save, () => {
+  /** What waits is saved at once; with nothing waiting, a save that failed is tried again. */
+  function saveNow() {
     const waiting = pending.current;
     if (waiting === undefined) {
       queue.retryNow();
@@ -1231,6 +1230,15 @@ export function FilePane({
     pending.current = undefined;
     setQueued(false);
     queue.save(persist(waiting), waiting);
+  }
+
+  // Ctrl S saves what waits at once, wherever the focus is in the page: never the browser's « save
+  // the page ». With nothing waiting, it tries again at once a save the tool did not answer.
+  const formatOnSave = usePreference((preferences) => preferences.formatOnSave);
+  useShortcut(KEYMAP.save, () => {
+    // Formatted first when the option asks it: the text it gives waits, then goes with the save.
+    if (formatOnSave) void commands.formatBeforeSave().then(saveNow);
+    else saveNow();
   });
 
   /** What waits to be saved is dropped: it goes with the draft, or was typed before a merge. */

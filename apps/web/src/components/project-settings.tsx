@@ -12,7 +12,7 @@ import {
 import type { Project } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
-import { EditorDefaults } from "#src/components/editor-defaults";
+import { EditorDefaults, EditorOptions } from "#src/components/editor-defaults";
 import { FormError } from "#src/components/form";
 import {
   refusalOf,
@@ -143,7 +143,16 @@ export function ProjectSettings({
   );
   const tabs: PageTab<ProjectSettingsTab>[] = [
     { value: "general", label: t("settings.tabs.general"), content: general },
-    { value: "editor", label: t("settings.tabs.editor"), content: <EditorDefaults /> },
+    {
+      value: "editor",
+      label: t("settings.tabs.editor"),
+      content: (
+        <div className="flex flex-col gap-4">
+          <EditorDefaults />
+          <EditorOptions />
+        </div>
+      ),
+    },
     {
       value: "repository",
       label: t("settings.tabs.repository"),

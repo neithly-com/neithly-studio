@@ -80,6 +80,11 @@ The project's own linter (oxlint) marks its findings in the code beside the type
 second after you stop typing. Hover a mark to read it; when the linter has a fix, it is offered under
 the message.
 
+The **Editor** tab of the project settings sets the code editor, in this browser and for every
+project: **Format on save** (Ctrl S formats a TypeScript file with the project's formatter, then
+saves it), **Show the linter's errors** (off, only the type errors are drawn), **Wrap long lines**,
+the **size** of the code, and its **colours**: as the console's theme, or always dark.
+
 Python files of a FastAPI application are coloured too, and their errors come from Pyright, which the
 FastAPI extension brings. Pyright reads the libraries the application installed, so it waits until
 the branch is installed, as the status bar says. It reads the other Python files as committed.
