@@ -1,0 +1,11 @@
+.claude/agents/architect.md
+.claude/agents/doc-writer.md
+.claude/agents/e2e.md
+.claude/agents/fixer.md
+.claude/agents/qa-generation.md
+.claude/agents/release.md
+.claude/agents/reviewer.md
+.claude/agents/test-plan.md
+.claude/commands/feature.md
+.claude/commands/fix.md
+.claude/sync-manifest.txt
