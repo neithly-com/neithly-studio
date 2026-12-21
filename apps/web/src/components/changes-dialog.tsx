@@ -121,7 +121,7 @@ function commitRefusal(error: unknown) {
 
 /**
  * The drafts of a branch, to commit (ADR 0019): each with what it changes, checked or not, given
- * up one by one; a message, the author the tool's settings keep, and the commit. A draft the branch
+ * up one by one; a message, and the commit, signed by the account. A draft the branch
  * went past, or that holds conflicts, waits for its merge in the editor.
  */
 export function ChangesDialog({

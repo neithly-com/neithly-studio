@@ -7975,7 +7975,6 @@ describe("the Dev of a project", () => {
   let db: Db;
   const api = () => request(app.getHttpServer());
   const SITE = { slug: "site", name: "Site", type: "web" } as const;
-  /** Who the commit is signed by: the account of the request, never a name that is sent. */
   /** A project with an API and a web app, and its repository unless asked otherwise. */
   async function project({ repository = true } = {}) {
     const { body } = await api()
