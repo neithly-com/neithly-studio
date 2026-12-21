@@ -244,7 +244,8 @@ export function StepDrawer({
         </span>
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
           <span className={cn((node.kind !== "if" || detail) && "font-mono")}>{title}</span>{" "}
-          <span className="font-medium text-muted-foreground">· {type}</span>
+          {/* « Repeat · Repeat »: a part with no name of its own is its kind, said once. */}
+          {type !== title && <span className="font-medium text-muted-foreground">· {type}</span>}
         </h2>
         <IconButton label={t("common:actions.close")} title={t("drawer.close")} onClick={onClose}>
           <X aria-hidden />

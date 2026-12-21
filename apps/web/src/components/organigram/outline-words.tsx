@@ -277,7 +277,10 @@ export function describe(node: OutlineNode): {
         const detail = databaseDetail(node.database);
         return {
           icon: Database,
-          type: DB_OPERATIONS[node.database.operation],
+          // An insert that updates the row there says so: « Insert a row » hid it (live test).
+          type: node.database.conflict
+            ? i18n.t("parts:database.upsert")
+            : DB_OPERATIONS[node.database.operation],
           title: node.key,
           detail,
         };

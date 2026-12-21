@@ -244,7 +244,8 @@
       "sum": "Calculer",
       "insert": "Insérer",
       "update": "Mettre à jour",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "upsert": "Insérer ou mettre à jour"
     },
     "failWith": "Échouer {{failure}}"
   },
@@ -343,7 +344,8 @@
     "sum": "Calculer sur une colonne",
     "insert": "Insérer une ligne",
     "update": "Mettre à jour",
-    "delete": "Supprimer des lignes"
+    "delete": "Supprimer des lignes",
+    "upsert": "Insérer ou mettre à jour une ligne"
   },
   "operators": {
     "ilike": "contient",

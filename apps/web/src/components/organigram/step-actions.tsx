@@ -72,7 +72,9 @@ export function actionRows(actions: readonly StepAction[]): ActionRow[] {
                 : database.operation === "delete"
                   ? Trash2
                   : Database,
-          label: DATABASE_LABELS[database.operation],
+          label: database.conflict
+            ? i18n.t("parts:actions.database.upsert")
+            : DATABASE_LABELS[database.operation],
           detail: databaseDetail(database),
           mono: true,
           at: { ...action.at, to: database.at.to, endLine: database.at.endLine },
