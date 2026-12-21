@@ -389,7 +389,7 @@ function keyPattern(fn: SyntaxNode | undefined, source: Source) {
 }
 
 /** What ends a case of a switch: nothing after it runs, or the switch is left. */
-const ENDS_A_CASE = new Set([
+export const ENDS_A_CASE = new Set([
   "BreakStatement",
   "ReturnStatement",
   "ThrowStatement",

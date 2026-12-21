@@ -1095,6 +1095,108 @@ describe("adding a part", () => {
       expect(switched(calling)).toMatchObject({ calls: true });
     });
 
+    it("adds a case before the default, or last when there is none", () => {
+      const node = switched(SWITCHED);
+      const at = node?.at.from ?? -1;
+      const before = edited(SWITCHED, { kind: "case-add", at, label: '"d"' });
+      expect(before).toContain('      case "d":\n        break;\n      default:');
+      expect(switched(before)?.cases.map((one) => one.labels)).toEqual([
+        ['"a"', '"b"'],
+        ['"c"'],
+        ['"d"'],
+        [],
+      ]);
+      const noDefault = SWITCHED.replace("      default:\n        break;\n", "");
+      const last = edited(noDefault, {
+        kind: "case-add",
+        at: switched(noDefault)?.at.from ?? -1,
+        label: "1 + 1",
+      });
+      expect(last).toContain(
+        'await sleep("2s", { key: "long" });\n        break;\n      case 1 + 1:\n        break;\n    }',
+      );
+      // A last case that falls out gets the break that keeps it from falling into the new one.
+      const open = noDefault.replace(
+        '        await sleep("2s", { key: "long" });\n        break;\n',
+        '        await sleep("2s", { key: "long" });\n',
+      );
+      expect(
+        edited(open, { kind: "case-add", at: switched(open)?.at.from ?? -1, label: '"d"' }),
+      ).toContain('key: "long" });\n        break;\n      case "d":');
+    });
+
+    it("adds a case to an empty switch, and refuses a value it already has or no expression", () => {
+      const empty = SHIP_ORDER.replace(
+        '    await step("report", () => ({ done: true }));\n',
+        '    switch (input.kind) {\n    }\n    await step("report", () => ({ done: true }));\n',
+      );
+      const added = edited(empty, {
+        kind: "case-add",
+        at: switched(empty)?.at.from ?? -1,
+        label: '"a"',
+      });
+      expect(switched(added)).toMatchObject({ cases: [{ labels: ['"a"'] }] });
+      const at = switched(SWITCHED)?.at.from ?? -1;
+      expect(refused(SWITCHED, { kind: "case-add", at, label: '"b"' })).toMatch(
+        /already has a case/,
+      );
+      expect(refused(SWITCHED, { kind: "case-add", at, label: "a, b" })).toMatch(/case/);
+      expect(refused(SWITCHED, { kind: "case-add", at, label: "" })).toMatch(/case/);
+    });
+
+    it("changes the value of a case, one label of a group, and refuses a default or a twin", () => {
+      const at = switched(SWITCHED)?.at.from ?? -1;
+      const changed = edited(SWITCHED, { kind: "case-label", at, case: 0, label: 1, text: '"z"' });
+      expect(switched(changed)?.cases[0]?.labels).toEqual(['"a"', '"z"']);
+      expect(refused(SWITCHED, { kind: "case-label", at, case: 2, label: 0, text: '"z"' })).toMatch(
+        /no such value/,
+      );
+      expect(refused(SWITCHED, { kind: "case-label", at, case: 0, label: 1, text: '"c"' })).toMatch(
+        /already has a case/,
+      );
+      expect(refused(SWITCHED, { kind: "case-label", at, case: 9, label: 0, text: '"z"' })).toMatch(
+        /gone/,
+      );
+      // Its own value, unchanged, is not a twin.
+      expect(edited(SWITCHED, { kind: "case-label", at, case: 0, label: 0, text: '"a"' })).toBe(
+        SWITCHED,
+      );
+    });
+
+    it("takes out a case with nothing but its break, and refuses one with parts", () => {
+      const at = switched(SWITCHED)?.at.from ?? -1;
+      expect(refused(SWITCHED, { kind: "case-remove", at, case: 1 })).toMatch(/parts in it/);
+      const withDefault = edited(SWITCHED, { kind: "case-add", at, label: '"d"' });
+      const back = edited(withDefault, {
+        kind: "case-remove",
+        at: switched(withDefault)?.at.from ?? -1,
+        case: 2,
+      });
+      expect(back).toBe(SWITCHED);
+      const noDefault = edited(SWITCHED, { kind: "case-remove", at, case: 2 });
+      expect(switched(noDefault)?.cases).toHaveLength(2);
+      expect(noDefault).not.toContain("default:");
+    });
+
+    it("keeps a switch on one line on one line, and refuses a part that is not a switch", () => {
+      const inline = SHIP_ORDER.replace(
+        '    await step("report", () => ({ done: true }));\n',
+        '    switch (input.kind) {\n      case "a": break; default: break; }\n    await step("report", () => ({ done: true }));\n',
+      );
+      const start = switched(inline)?.at.from ?? -1;
+      const added = edited(inline, { kind: "case-add", at: start, label: '"b"' });
+      expect(added).toContain('case "a": break; case "b": break; default: break; }');
+      const removed = edited(added, {
+        kind: "case-remove",
+        at: switched(added)?.at.from ?? -1,
+        case: 1,
+      });
+      expect(removed).toBe(inline);
+      expect(
+        refused(SHIP_ORDER, { kind: "case-add", at: at(SHIP_ORDER, "sleep"), label: '"x"' }),
+      ).toMatch(/Only a Switch/);
+    });
+
     it("refuses a case the switch does not have", () => {
       const node = switched(SWITCHED);
       expect(

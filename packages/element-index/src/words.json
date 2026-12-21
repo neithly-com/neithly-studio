@@ -225,6 +225,7 @@
     "list": "The list",
     "condition": "The condition",
     "subject": "What the switch looks at",
+    "caseLabel": "The value of the case",
     "ofColumn": "The value of {{column}}",
     "column": "The column {{name}}",
     "rule": "This rule",
@@ -359,6 +360,13 @@
     "inCode": "This table is not written as the form writes it: add the column in the Code view.",
     "columnNoName": "The name of the column is empty.",
     "enumExists": "The file already declares {{name}}."
+  },
+  "case": {
+    "notSwitch": "Only a Switch has cases.",
+    "duplicate": "This switch already has a case for this value.",
+    "notEmpty": "This case has parts in it: take them out first.",
+    "noLabel": "This case has no such value to change.",
+    "gone": "This case is gone."
   },
   "value": {
     "callsStep": "This value calls a step: change it in the Code view.",
