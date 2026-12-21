@@ -570,12 +570,14 @@
     "name": "Nom du champ",
     "remove": "Retirer le champ {{name}}",
     "unnamed": "Donnez d'abord un nom au champ.",
-    "exists": "Ce champ existe déjà."
+    "exists": "Ce champ existe déjà.",
+    "giveUp": "Ne pas ajouter ce champ"
   },
   "columns": {
     "add": "Ajouter une valeur",
     "remove": "Retirer la valeur de {{name}}",
-    "exists": "Cette colonne a déjà une valeur."
+    "exists": "Cette colonne a déjà une valeur.",
+    "giveUp": "Ne pas ajouter cette valeur"
   },
   "comparisonHints": {
     "ilike": "Sans tenir compte des majuscules."

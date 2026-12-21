@@ -362,7 +362,8 @@ type Input = z.output<typeof chargeInput>;
   // The column of a new value started on `id`, a name typed went after it (`idtotal`), its list
   // opened only with the down arrow, and the code took a column its table does not have (test of
   // 2026-12-13).
-  it("starts a new value with no column, offers them on a click, and refuses one its table does not have", async () => {
+  // The column first, chosen in a menu open as soon as a value is added (feedback PDF p. 18, #521).
+  it("opens the columns to choose as soon as a value is added, and refuses one its table does not have", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
     const drawer = screen.getByRole("complementary", { name: "mark · Mettre à jour" });
@@ -371,8 +372,6 @@ type Input = z.output<typeof chargeInput>;
     const column = values.getByRole("combobox", { name: "Colonne" });
     await expect.element(column).toHaveFocus();
     await expect.element(column).toHaveValue("");
-    expect(screen.getByRole("listbox").getByRole("option").elements()).toHaveLength(0);
-    await column.click();
     await expect
       .poll(() =>
         screen
@@ -384,13 +383,12 @@ type Input = z.output<typeof chargeInput>;
       .toEqual(["id", "total_cents"]);
 
     await column.fill("totl");
-    const value = values.getByRole("group", { name: "totl", exact: true });
-    await value.getByRole("button", { name: "Valeur fixe" }).click();
-    await value.getByRole("textbox").fill("12");
     await userEvent.keyboard("{Enter}");
     await expect
       .element(values.getByText("La table orders n'a pas la colonne totl."))
       .toBeVisible();
+    // Refused when it is chosen: no row to give it a value.
+    expect(values.getByRole("group", { name: "totl", exact: true }).query()).toBeNull();
     expect(formats).toHaveLength(0);
   });
 
