@@ -173,6 +173,35 @@ describe("the database of an environment", () => {
     expect(asked).toEqual([{ table: "orders", query: { limit: "50", offset: "0" } }]);
   });
 
+  it("hides the columns its code marks private until the panel of the columns shows them (revision 23)", async () => {
+    worker.use(
+      getReadEnvironmentTablesMockHandler({
+        ...tables,
+        tables: tables.tables.map((table) =>
+          table.name === "orders"
+            ? {
+                ...table,
+                columns: table.columns.map((column) =>
+                  column.name === "status" ? { ...column, private: true } : column,
+                ),
+              }
+            : table,
+        ),
+      }),
+    );
+    const screen = await renderApp(page);
+    const grid = screen.getByRole("table", { name: "Lignes de orders" });
+    await expect.element(grid.getByText(ORDER)).toBeVisible();
+
+    // Hidden from the first read, the others stay.
+    expect(grid.getByRole("columnheader", { name: /status/ }).elements()).toEqual([]);
+    await expect.element(grid.getByRole("columnheader", { name: /quantity/ })).toBeVisible();
+
+    await screen.getByRole("button", { name: /^Colonnes/ }).click();
+    await screen.getByRole("checkbox", { name: /status/ }).click();
+    await expect.element(grid.getByRole("columnheader", { name: /status/ })).toBeVisible();
+  });
+
   it("reads a page, a sort, filters and another table as the address keeps them", async () => {
     const screen = await renderApp(page);
     await expect.element(screen.getByText(/^1\s204 lignes · page 1 sur 25$/)).toBeVisible();
@@ -1431,6 +1460,33 @@ describe("the relations of a row", () => {
     const rows = screen.getByRole("table", { name: "Lignes de products" });
     await expect.element(rows.getByText("Bureau en chêne")).toBeVisible();
     await expect.element(rows.getByText("Banc de jardin")).not.toBeInTheDocument();
+  });
+
+  it("leaves the private columns of a related row out of its drawer (revision 23)", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler(healthAt(23)),
+      getReadEnvironmentTablesMockHandler({
+        ...tables,
+        tables: tables.tables.map((table) =>
+          table.name === "products"
+            ? {
+                ...table,
+                columns: table.columns.map((column) =>
+                  column.name === "spec" ? { ...column, private: true } : column,
+                ),
+              }
+            : table,
+        ),
+      }),
+    );
+    const screen = await renderApp(page);
+    const grid = screen.getByRole("table", { name: "Lignes de orders" });
+    await grid.getByRole("button", { name: "Bureau en chêne" }).first().click();
+    const drawer = screen.getByRole("region", { name: new RegExp(`^products · ${PRODUCT}`) });
+
+    await expect.element(drawer.getByText("Bureau en chêne")).toBeVisible();
+    expect(drawer.getByText(/^spec\b/).elements()).toEqual([]);
+    await expect.element(drawer.getByText(/^name\b/)).toBeVisible();
   });
 
   it("opens the row a value points at from the drawer of another, and goes back through them", async () => {
