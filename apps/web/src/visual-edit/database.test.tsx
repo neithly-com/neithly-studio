@@ -3,9 +3,10 @@
 import "../styles.css";
 import { http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type Locator, userEvent } from "vitest/browser";
+import { type Locator, page, userEvent } from "vitest/browser";
 
 import { getPreferences } from "#src/lib/preferences";
+import { pressToDrag } from "#src/lib/ui/press-to-drag";
 import {
   AT,
   CHARGE_ORDER,
@@ -26,6 +27,11 @@ import {
 vi.mock("@repo/element-index", { spy: true });
 
 describe("the drawer of a database step (F-tiroirs-donnees)", () => {
+  // Playwright presses and moves at once: a drag starts with no delay, as the explorer tests do.
+  beforeEach(() => {
+    pressToDrag.delay = 0;
+  });
+
   /** A workflow that reads an order, then marks it, in plain Drizzle as the generator writes it. */
   const STOCK = `import { Inject } from "@nestjs/common";
 import { type Db, ordersTable } from "@repo/db";
@@ -598,8 +604,8 @@ type Input = z.output<typeof chargeInput>;
     expect(formats.at(-1)).toContain('import { and, eq, or } from "drizzle-orm";');
 
     // Its next condition is added in it, and held to the first by « ou ».
-    const group = where.getByRole("group", { name: "Groupe 1" });
-    await group.getByRole("button", { name: "Ajouter une condition au groupe" }).click();
+    const group = where.getByRole("group", { name: "Groupe", exact: true });
+    await group.getByRole("button", { name: "Ajouter une condition" }).click();
     await group.getByRole("combobox", { name: "Colonne" }).last().selectOptions("total_cents");
     await group.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("<");
     const total = group.getByRole("group", { name: "total_cents <", exact: true });
@@ -609,9 +615,7 @@ type Input = z.output<typeof chargeInput>;
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))');
-    const inGroup = group.getByRole("combobox", {
-      name: "Lien entre les conditions 1 et 2 du groupe 1",
-    });
+    const inGroup = group.getByRole("combobox", { name: "Reliées par" });
     await expect.element(inGroup, SOON).toHaveValue("ou");
 
     // A link changes the whole of its level: the group's, then the conditions around it.
@@ -620,10 +624,7 @@ type Input = z.output<typeof chargeInput>;
       .poll(() => formats.at(-1), SOON)
       .toContain('and(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))');
     expect(formats.at(-1)).toContain('import { and, eq, lt } from "drizzle-orm";');
-    const around = where.getByRole("combobox", {
-      name: "Lien entre les conditions 1 et 2",
-      exact: true,
-    });
+    const around = where.getByRole("combobox", { name: "Reliées par" }).first();
     await around.selectOptions("ou");
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -647,9 +648,87 @@ type Input = z.output<typeof chargeInput>;
     expect(formats.at(-1)).not.toContain("total_cents");
     expect(formats.at(-1)).toContain('import { eq } from "drizzle-orm";');
     await expect
-      .element(where.getByRole("group", { name: "Groupe 1" }), SOON)
+      .element(where.getByRole("group", { name: "Groupe", exact: true }), SOON)
       .not.toBeInTheDocument();
     expect(formats).toHaveLength(6);
+  });
+
+  const GROUPED = STOCK.replace(
+    'import { eq } from "drizzle-orm";',
+    'import { and, eq, lt, or } from "drizzle-orm";',
+  ).replace(
+    ".where(eq(ordersTable.id, orderId))\n      .limit(1);",
+    '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))\n      .limit(1);',
+  );
+
+  it("draws one « et » or « ou » at the top of each level, no name for a group, and groups in groups (#917)", async () => {
+    served.chargeOrder = GROUPED;
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const group = where.getByRole("group", { name: "Groupe", exact: true });
+    // One switch per level, over its conditions: none between them, no « Groupe 1 ».
+    await expect
+      .element(where.getByRole("combobox", { name: "Reliées par" }).first())
+      .toHaveValue("et");
+    expect(where.getByRole("combobox", { name: "Reliées par" }).elements()).toHaveLength(2);
+    await expect.element(group.getByRole("combobox", { name: "Reliées par" })).toHaveValue("ou");
+    expect(where.element().textContent).not.toMatch(/Groupe \d|Lien entre/);
+
+    // A group in the group: the other way again, with its first condition.
+    await group.getByRole("button", { name: "Ajouter un groupe" }).click();
+    await group.getByRole("combobox", { name: "Colonne" }).last().selectOptions("id");
+    const id = group.getByRole("group", { name: "id =", exact: true });
+    await id.getByRole("button", { name: "Valeur fixe" }).click();
+    await id.getByRole("textbox").fill("7");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('lt(ordersTable.total_cents, 3), and(eq(ordersTable.id, "7"))))');
+    // No group deeper than the third: the innermost offers none.
+    const second = group.getByRole("group", { name: "Groupe", exact: true });
+    await second.getByRole("button", { name: "Ajouter un groupe" }).click();
+    await second.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    const inThird = second.getByRole("group", { name: "status =", exact: true });
+    await inThird.getByRole("button", { name: "Valeur fixe" }).click();
+    await inThird.getByRole("textbox").fill("paid");
+    await userEvent.keyboard("{Enter}");
+    const third = second.getByRole("group", { name: "Groupe", exact: true });
+    await expect
+      .element(third.getByRole("button", { name: "Ajouter une condition" }), SOON)
+      .toBeVisible();
+    expect(third.getByRole("button", { name: "Ajouter un groupe" }).elements()).toHaveLength(0);
+  });
+
+  it("drags a condition into a group, and a group out of the where's order, writing the whole (#917)", async () => {
+    served.chargeOrder = GROUPED;
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const rows = where.element().querySelectorAll<HTMLElement>("[data-condition]");
+    const [idRow, , totalRow] = [...rows];
+    const grip = idRow?.querySelector<HTMLElement>("[draggable]");
+    // `id` dropped on the lower half of `total_cents`: into the group, after it. A real drag, by
+    // its grip, with the grip scrolled clear of the drawer's header.
+    const scroller = where.element().closest<HTMLElement>(".overflow-auto")!;
+    scroller.scrollTop =
+      where.element().getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top +
+      scroller.scrollTop -
+      60;
+    expect(grip?.getAttribute("draggable")).toBe("true");
+    const box = totalRow!.getBoundingClientRect();
+    await userEvent.dragAndDrop(page.elementLocator(grip!), page.elementLocator(totalRow!), {
+      targetPosition: { x: 40, y: box.height - 6 },
+    });
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        '.where(or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3), eq(ordersTable.id, orderId)))',
+      );
+    expect(formats.at(-1)).toContain('import { eq, lt, or } from "drizzle-orm";');
   });
 
   it("compares with « est vide », « contient » and « est dans », the value kept across", async () => {

@@ -475,7 +475,7 @@
     "type": "Type <code>{{type}}</code>"
   },
   "filter": {
-    "linkHint": "And: both conditions; or: one or the other. The links of one level change together.",
+    "linkHint": "And: all the conditions hold; or: one of them is enough.",
     "remove": "Remove the condition on {{column}}",
     "giveUp": "Do not add this condition",
     "title": "Where",
@@ -486,17 +486,16 @@
     "deletesAll": "Without a condition, it deletes all the rows of its table: add one.",
     "updatesAll": "Without a condition, it changes all the rows of its table: add one.",
     "holdsNoRow": "It deletes no row yet: none has {{column}} in an empty list. Change this condition.",
-    "link": "Link between conditions {{first}} and {{second}}",
-    "group": "Group {{number}}",
-    "linkInGroup": "Link between conditions {{first}} and {{second}} of group {{group}}",
-    "addToGroup": "Add a condition to the group",
+    "group": "Group",
+    "connective": "Joined by",
+    "drag": "Drag to move",
+    "removeGroup": "Remove the group",
     "add": "Add a condition",
     "groupHint": "A group of conditions, like parentheses: (… {{word}} …)",
     "addGroup": "Add a group",
     "newGroup": "A group, like parentheses: its first condition, then those linked to it by “{{word}}”.",
     "updates": "The rows that meet these conditions. Postgres checks them in the query: it decides between two writes at the same time.",
-    "deletes": "The rows that meet these conditions, deleted. Postgres checks them in the query: it decides between two writes at the same time.",
-    "levels": "Those of one level are all linked by “and” or all by “or”; a group, like parentheses, links its own in its own way."
+    "deletes": "The rows that meet these conditions, deleted. Postgres checks them in the query: it decides between two writes at the same time."
   },
   "column": "Column",
   "comparison": "Comparison",
@@ -594,6 +593,7 @@
     "remove": "Remove the condition",
     "addGroup": "Add a group",
     "group": "Group",
+    "drag": "Drag to move",
     "removeGroup": "Remove the group",
     "tests": {
       "truthy": "is true",
