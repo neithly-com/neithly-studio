@@ -224,7 +224,7 @@ type Unsorted = Exclude<
   NamedKeys<OxfmtConfig> | NamedKeys<FormatOptions>,
   (typeof FORMAT_OPTIONS)[number] | LeftOut
 >;
-const _everySettingSorted: [Unsorted] extends [never] ? true : Unsorted = true;
+true satisfies [Unsorted] extends [never] ? true : Unsorted;
 
 /**
  * The options of `format()` from the text of a project's `.oxfmtrc.json`, or none without one:

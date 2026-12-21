@@ -112,7 +112,8 @@ function fieldsOf(error: unknown): Record<string, unknown> {
   if (typeof error === "object" && error !== null && !Array.isArray(error)) {
     return error as Record<string, unknown>;
   }
-  return { message: typeof error === "string" ? error : String(JSON.stringify(error)) };
+  // JSON.stringify gives undefined for undefined, a function or a symbol, whatever its type says.
+  return { message: typeof error === "string" ? error : (JSON.stringify(error) ?? "undefined") };
 }
 
 /**

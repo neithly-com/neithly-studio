@@ -3192,8 +3192,10 @@ describe("the projects of the platform and their environments", () => {
           { slug: "api", url: `${adminUrl}/r2/api` },
         ]);
 
-        await api()
-          [method](`/projects/${projectId}/environments/${environmentId}/tables/${table}/rows`)
+        const request = api();
+        await request[method](
+          `/projects/${projectId}/environments/${environmentId}/tables/${table}/rows`,
+        )
           .send(body)
           .expect(400);
         expect(received).toEqual([]);
@@ -8821,8 +8823,8 @@ describe("Local, read by the browser", () => {
       ["patch", { key: { id: RUN }, values: { status: "paid" } }],
       ["delete", { keys: [{ id: RUN }] }],
     ] as const) {
-      const { body: answer } = await api()
-        [method](`${base}/tables/orders/rows`)
+      const request = api();
+      const { body: answer } = await request[method](`${base}/tables/orders/rows`)
         .send(body)
         .expect(409);
       expect(answer.message).toMatch(/read by the browser/);

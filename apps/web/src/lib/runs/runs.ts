@@ -281,9 +281,7 @@ export function diagnosis(
       text: i18n.t("runs:diagnosis.absent", { version: run.version, name: absentIn }),
     };
   }
-  const open = [...run.steps]
-    .reverse()
-    .find((step) => !["completed", "skipped"].includes(step.status));
+  const open = run.steps.findLast((step) => !["completed", "skipped"].includes(step.status));
   const at = (iso: string) => absolute(iso, timeZone);
   // « (étape pay) », or nothing: where the run stands, in the sentences that say it aside.
   const where = open ? i18n.t("runs:diagnosis.inStep", { step: open.key }) : "";

@@ -138,8 +138,8 @@ export function parseDefinition(documents: Documents): {
   };
   const typesById = index(types, "types");
   // What a document uses of the shared types joins its own fields, before anything reads them.
-  const resolve = <Doc extends { id: string; uses?: string[] | undefined }>(
-    list: Doc[],
+  const resolve = (
+    list: { id: string; uses?: string[] | undefined }[],
     folder: string,
     key: "input" | "payload",
   ) => {

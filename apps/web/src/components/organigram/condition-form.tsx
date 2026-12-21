@@ -67,6 +67,8 @@ export function ConditionForm({
   const tree = conditionTree(code);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // What is being dragged, by its path: dropped on a row, it moves to sit before it.
+  const [dragged, setDragged] = useState<number[]>();
   if (!tree) return null;
   const write = async (next: ConditionGroup) => {
     // A group with nothing in it is no condition: the last one stays.
@@ -82,8 +84,6 @@ export function ConditionForm({
   };
   // A border per level of group, so that a group in a group reads as one.
   const BORDERS = ["border-sky-500/60", "border-amber-500/60", "border-emerald-500/60"];
-  // What is being dragged, by its path: dropped on a row, it moves to sit before it.
-  const [dragged, setDragged] = useState<number[]>();
   const drop = (to: number[]) => {
     const from = dragged;
     setDragged(undefined);

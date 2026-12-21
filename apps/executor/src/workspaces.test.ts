@@ -893,9 +893,11 @@ describe("a workspace with a remote", () => {
     await server.asked();
     await look();
     await server.answer("refused");
-    let over = false;
-    void settled.then(() => (over = true));
-    while (!over) await look();
+    // Read on and on until the three actions settle: a flag the loop cannot see change, held in
+    // an object that the promise sets.
+    const state = { over: false };
+    void settled.then(() => (state.over = true));
+    while (!state.over) await look();
     expect((await settled).map((result) => result.status)).toEqual(Array(3).fill("rejected"));
     await look();
     expect([...seen]).toEqual([`main ${start}`]);

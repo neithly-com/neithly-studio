@@ -54,10 +54,10 @@ export function diffLines(before: string, after: string): DiffLine[] | null {
   }
 
   const result: DiffLine[] = [];
-  let before_ = 1;
-  let after_ = 1;
+  let beforeLine = 1;
+  let afterLine = 1;
   const same = (text: string) =>
-    result.push({ kind: "same", text, before: before_++, after: after_++ });
+    result.push({ kind: "same", text, before: beforeLine++, after: afterLine++ });
   for (const text of a.slice(0, start)) same(text);
   let i = 0;
   let j = 0;
@@ -71,10 +71,10 @@ export function diffLines(before: string, after: string): DiffLine[] | null {
       j < midB.length &&
       (i === midA.length || lengths[i * width + j + 1]! > lengths[(i + 1) * width + j]!)
     ) {
-      result.push({ kind: "added", text: midB[j]!, before: null, after: after_++ });
+      result.push({ kind: "added", text: midB[j]!, before: null, after: afterLine++ });
       j += 1;
     } else {
-      result.push({ kind: "removed", text: midA[i]!, before: before_++, after: null });
+      result.push({ kind: "removed", text: midA[i]!, before: beforeLine++, after: null });
       i += 1;
     }
   }
