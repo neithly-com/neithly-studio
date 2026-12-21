@@ -527,7 +527,11 @@
     "noneReturned": "Aucun champ coché : cochez ceux à rendre. L'écriture ne change pas avant.",
     "noneKept": "Aucun champ coché : cochez ceux à garder. La lecture ne change pas avant.",
     "eachRow": "Chaque ligne : <code>{{shape}}</code>",
-    "oneRow": "Une ligne : <code>{{shape}}</code>"
+    "oneRow": "Une ligne : <code>{{shape}}</code>",
+    "add": "Ajouter un champ à garder",
+    "addPrompt_one": "+ {{count, number}} autre champ",
+    "addPrompt_other": "+ {{count, number}} autres champs",
+    "addPrompt_many": "+ {{count, number}} autres champs"
   },
   "table": "Table",
   "transactionHint": "En transaction : ses écritures et ses émissions partent ensemble.",
