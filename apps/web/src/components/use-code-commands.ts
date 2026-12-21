@@ -339,23 +339,25 @@ export function useCodeCommands({
     return renameTo(handle, position, name, next);
   };
 
-  const format = async () => {
+  /** Formats the file; `onSave`: before Ctrl S saves it, where a file that is not formatted, or already is, says nothing. */
+  const format = async (onSave = false) => {
     const handle = editor.current;
     if (!handle) return;
     if (readOnly !== undefined) {
-      setNotice(t("code.formatReadOnly", { reason: readOnly }));
+      if (!onSave) setNotice(t("code.formatReadOnly", { reason: readOnly }));
       return;
     }
     if (!formats) {
-      setNotice(t("code.onlyTypeScript"));
+      if (!onSave) setNotice(t("code.onlyTypeScript"));
       return;
     }
     setBusy(true);
     try {
       const content = handle.text();
       const formatted = await formatRepositoryFile(projectId, { branch, path, content });
-      if (formatted.content === content) setNotice(t("code.alreadyFormatted"));
-      else {
+      if (formatted.content === content) {
+        if (!onSave) setNotice(t("code.alreadyFormatted"));
+      } else {
         handle.replace(formatted.content);
         setNotice(undefined);
       }
@@ -382,6 +384,8 @@ export function useCodeCommands({
 
   return {
     run,
+    /** Formats the file before Ctrl S saves it (option « Format when saving »). */
+    formatBeforeSave: () => format(true),
     busy,
     notice,
     clearNotice: () => setNotice(undefined),

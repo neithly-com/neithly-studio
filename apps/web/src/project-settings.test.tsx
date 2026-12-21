@@ -120,6 +120,43 @@ describe("the settings of a project", () => {
       );
   });
 
+  it("sets the options of the code editor, kept in this browser (formatting, lint, theme)", async () => {
+    const screen = await renderApp(`${settings}?tab=editor`);
+    const options = screen.getByRole("region", { name: "Éditeur de code" });
+    await expect.element(options).toBeVisible();
+    // The defaults: no formatting on save, the linter's errors shown, lines not wrapped.
+    const format = options.getByRole("switch", { name: "Formater en enregistrant" });
+    const lint = options.getByRole("switch", { name: "Afficher les erreurs du linter" });
+    const wrap = options.getByRole("switch", { name: "Couper les lignes longues" });
+    await expect.element(format).not.toBeChecked();
+    await expect.element(lint).toBeChecked();
+    await expect.element(wrap).not.toBeChecked();
+    await expect
+      .element(options.getByRole("button", { name: "Moyenne" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(options.getByRole("button", { name: "Comme la console" }))
+      .toHaveAttribute("aria-pressed", "true");
+
+    await format.click();
+    await lint.click();
+    await wrap.click();
+    await options.getByRole("button", { name: "Grande" }).click();
+    await options.getByRole("button", { name: "Toujours sombre" }).click();
+    expect(getPreferences()).toMatchObject({
+      formatOnSave: true,
+      codeLint: false,
+      codeWrap: true,
+      codeSize: "large",
+      codeColors: "dark",
+    });
+    await expect
+      .element(format)
+      .toHaveAccessibleDescription(
+        "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
+      );
+  });
+
   it("renames the project, its identifier fixed", async () => {
     const sent: unknown[] = [];
     worker.use(

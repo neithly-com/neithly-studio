@@ -4,6 +4,8 @@ import { Code, List, Workflow } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Segmented } from "#src/components/ui/segmented";
+import { Switch } from "#src/components/ui/switch";
 import { i18n } from "#src/i18n/i18n";
 import { type Preferences, setPreferences, usePreference } from "#src/lib/preferences";
 
@@ -109,6 +111,97 @@ export function EditorDefaults() {
       <p id={`${id}-where`} className="text-sm text-muted-foreground">
         {t("editorViews.hint")}
       </p>
+    </section>
+  );
+}
+
+type CodeSize = Preferences["codeSize"];
+type CodeColors = Preferences["codeColors"];
+
+/**
+ * The options of the code editor, kept in this browser as the view is (feedback of 2026-12-19,
+ * page 27: formatting, lint, theme): each a line, its words on the left, its control on the right.
+ */
+export function EditorOptions() {
+  const { t } = useTranslation("projects");
+  const id = useId();
+  const wrap = usePreference((preferences) => preferences.codeWrap);
+  const size = usePreference((preferences) => preferences.codeSize);
+  const lint = usePreference((preferences) => preferences.codeLint);
+  const formatOnSave = usePreference((preferences) => preferences.formatOnSave);
+  const colors = usePreference((preferences) => preferences.codeColors);
+  const row = (key: string, control: ReactNode) => (
+    // On a narrow screen a wide control (the sizes, the colours) goes under its text rather than
+    // squeezing it into a word per line.
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+        <span id={`${id}-${key}`} className="text-sm font-medium">
+          {t(`editorOptions.${key as "wrap"}`)}
+        </span>
+        <span id={`${id}-${key}-hint`} className="text-xs text-muted-foreground">
+          {t(`editorOptions.${`${key}Hint` as "wrapHint"}`)}
+        </span>
+      </div>
+      {control}
+    </div>
+  );
+  const toggle = (key: string, checked: boolean, set: (next: boolean) => void) => (
+    <Switch
+      checked={checked}
+      aria-labelledby={`${id}-${key}`}
+      aria-describedby={`${id}-${key}-hint`}
+      onCheckedChange={set}
+    />
+  );
+  return (
+    <section
+      aria-labelledby={`${id}-title`}
+      className="flex flex-col gap-3 rounded-xl border bg-card p-4"
+    >
+      <h2 id={`${id}-title`} className="text-base font-semibold">
+        {t("editorOptions.title")}
+      </h2>
+      <div className="flex flex-col divide-y">
+        {row(
+          "formatOnSave",
+          toggle("formatOnSave", formatOnSave, (next) => setPreferences({ formatOnSave: next })),
+        )}
+        {row(
+          "lint",
+          toggle("lint", lint, (next) => setPreferences({ codeLint: next })),
+        )}
+        {row(
+          "wrap",
+          toggle("wrap", wrap, (next) => setPreferences({ codeWrap: next })),
+        )}
+        {row(
+          "size",
+          <Segmented<CodeSize>
+            label={t("editorOptions.size")}
+            value={size}
+            size="sm"
+            options={(["small", "medium", "large"] as const).map((value) => ({
+              value,
+              label: t(`editorOptions.sizes.${value}`),
+            }))}
+            onChange={(next) => setPreferences({ codeSize: next })}
+          />,
+        )}
+        {row(
+          "colors",
+          <Segmented<CodeColors>
+            label={t("editorOptions.colors")}
+            value={colors}
+            size="sm"
+            options={(["console", "dark"] as const).map((value) => ({
+              value,
+              label: t(`editorOptions.colorChoices.${value}`),
+            }))}
+            onChange={(next) => setPreferences({ codeColors: next })}
+          />,
+        )}
+      </div>
+      <p className="text-sm text-muted-foreground">{t("editorOptions.where")}</p>
     </section>
   );
 }

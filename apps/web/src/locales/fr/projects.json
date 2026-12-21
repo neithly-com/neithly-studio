@@ -305,6 +305,29 @@
     "title": "Vue par défaut d'un workflow",
     "hint": "Gardée dans ce navigateur, pour tous les projets : la vue choisie dans l'éditeur la remplace."
   },
+  "editorOptions": {
+    "title": "Éditeur de code",
+    "where": "Gardé dans ce navigateur, pour tous les projets.",
+    "formatOnSave": "Formater en enregistrant",
+    "formatOnSaveHint": "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
+    "lint": "Afficher les erreurs du linter",
+    "lintHint": "Les erreurs du linter du projet sont dessinées dans le code, avec les erreurs de type.",
+    "wrap": "Couper les lignes longues",
+    "wrapHint": "Une ligne plus longue que l'éditeur continue en dessous au lieu de défiler.",
+    "size": "Taille du code",
+    "sizeHint": "La taille du texte dans l'éditeur de code.",
+    "sizes": {
+      "small": "Petite",
+      "medium": "Moyenne",
+      "large": "Grande"
+    },
+    "colors": "Couleurs du code",
+    "colorsHint": "Comme le thème de la console, ou toujours sombre, même en thème clair.",
+    "colorChoices": {
+      "console": "Comme la console",
+      "dark": "Toujours sombre"
+    }
+  },
   "new": {
     "fetchFrom": "Récupérer le dépôt {{host}}",
     "fetch": "Récupérer le dépôt",
