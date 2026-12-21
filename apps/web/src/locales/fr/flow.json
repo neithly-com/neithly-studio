@@ -95,5 +95,26 @@
   "unfoldAll": "Tout déplier",
   "foldAll": "Tout replier",
   "loadFailed": "Le flux n'a pas pu se charger.",
-  "stale": "L'état de l'environnement n'a pas pu être relu : le flux est montré tel qu'il était."
+  "stale": "L'état de l'environnement n'a pas pu être relu : le flux est montré tel qu'il était.",
+  "views": {
+    "label": "Vue",
+    "graph": "Graphe",
+    "chains": "Chaînes"
+  },
+  "graph": {
+    "label": "Graphe du flux : les flèches disent ce qui lance quoi",
+    "zoomIn": "Zoomer",
+    "zoomOut": "Dézoomer",
+    "zoomReset": "Revenir à 100 %",
+    "fit": "Ajuster",
+    "fitLabel": "Ajuster le graphe à la largeur",
+    "unblocks": "débloque l'attente",
+    "start": "{{start}}, lance {{name}}",
+    "found_one": "{{count, number}} workflow ou événement correspond.",
+    "found_many": "{{count, number}} workflows ou événements correspondent.",
+    "found_other": "{{count, number}} workflows ou événements correspondent.",
+    "legendStarts": "lance ou émet",
+    "legendUnblocks": "débloque une attente",
+    "hint": "Glissez le fond pour vous déplacer, + et − pour zoomer. Un clic sur un workflow ou un événement ouvre son détail."
+  }
 }

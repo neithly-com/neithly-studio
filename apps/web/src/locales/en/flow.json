@@ -84,5 +84,25 @@
   "unfoldAll": "Expand all",
   "foldAll": "Collapse all",
   "loadFailed": "The flow could not be loaded.",
-  "stale": "The state of the environment could not be refreshed: the flow is shown as it was."
+  "stale": "The state of the environment could not be refreshed: the flow is shown as it was.",
+  "views": {
+    "label": "View",
+    "graph": "Graph",
+    "chains": "Chains"
+  },
+  "graph": {
+    "label": "Graph of the flow: the arrows say what starts what",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Back to 100 %",
+    "fit": "Fit",
+    "fitLabel": "Fit the graph to the width",
+    "unblocks": "unblocks the wait",
+    "start": "{{start}}, starts {{name}}",
+    "found_one": "{{count, number}} workflow or event matches.",
+    "found_other": "{{count, number}} workflows or events match.",
+    "legendStarts": "starts or emits",
+    "legendUnblocks": "unblocks a wait",
+    "hint": "Drag the background to move around, + and − to zoom. A click on a workflow or an event opens its detail."
+  }
 }
