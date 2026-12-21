@@ -526,7 +526,11 @@ describe("the commands of the Code view", () => {
     const screen = await open();
 
     const button = screen.getByRole("button", { name: "Formater le fichier" });
-    await expect.element(button).toHaveAttribute("title", "Formater le fichier (Maj Alt F)");
+    await expect.element(button).not.toHaveAttribute("title");
+    await button.hover();
+    await expect
+      .element(screen.getByText("Formater le fichier (Maj Alt F)"), { timeout: 3000 })
+      .toBeVisible();
     await expect.element(button).toHaveAttribute("aria-keyshortcuts", "Shift+Alt+F");
     caretOn("label");
     await userEvent.keyboard("{Shift>}{Alt>}f{/Alt}{/Shift}");

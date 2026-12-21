@@ -209,13 +209,18 @@ describe("the charts of an environment", () => {
     await expect.element(charts.getByRole("img", { name: /^Lancements/ })).toBeVisible();
 
     await charts.getByRole("button", { name: "7 j" }).click();
-    await expect.poll(() => of("runs").at(-1)?.searchParams.get("bucket")).toBe("1d");
     // From midnight, six days back: the day now falls in is the last of seven.
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     midnight.setDate(midnight.getDate() - 6);
-    expect(of("runs").at(-1)!.searchParams.get("from")).toBe(midnight.toISOString());
-    expect(of("steps").at(-1)!.searchParams.get("from")).toBe(midnight.toISOString());
+    // The bucket and the start change in one render but are read in two requests: wait for each
+    // route to ask the new period, not for the first one that carries the new bucket.
+    await expect.poll(() => of("runs").at(-1)?.searchParams.get("bucket")).toBe("1d");
+    for (const route of ["runs", "steps"]) {
+      await expect
+        .poll(() => of(route).at(-1)?.searchParams.get("from"), { message: route })
+        .toBe(midnight.toISOString());
+    }
 
     await charts.getByRole("combobox", { name: "Workflow" }).selectOptions("ship-order");
     await expect.poll(() => of("errors").at(-1)?.searchParams.get("workflow")).toBe("ship-order");

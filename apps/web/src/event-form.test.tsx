@@ -19,6 +19,8 @@ const repository: Repository = {
 };
 const at = (line: number) => ({ from: line * 10, to: line * 10 + 5, line, endLine: line + 3 });
 const SOON = { timeout: 5000 };
+/** A tooltip shows after a short delay of hovering its button. */
+const TIP = { timeout: 5000 };
 
 const ORDER_PAID = "apps/api/src/orders/events/order-paid.event.ts";
 /** An event whose schema and name the reader does not read. */
@@ -483,11 +485,6 @@ describe("the form of an event", () => {
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('amount: z.int().positive().describe("Le montant, en centimes"),');
-    // Its first line in the tooltip of its button.
-    await expect
-      .element(button, SOON)
-      .toHaveAttribute("title", "Documentation de amount : Le montant, en centimes");
-
     // Maj+Entrée goes to the line: a text on two lines is written as a template, in place.
     await userEvent.keyboard("{Shift>}{Enter}{/Shift}TTC{Enter}");
     await expect
@@ -501,14 +498,28 @@ describe("the form of an event", () => {
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => popover.query(), SOON).toBeNull();
     expect(formats).toHaveLength(written);
+    // Its first line in the tooltip of its button.
+    await button.hover();
+    await expect
+      .element(screen.getByText("Documentation de amount : Le montant, en centimes"), TIP)
+      .toBeVisible();
 
     // Emptied, it is taken off.
     await button.click();
     await text.fill("");
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => formats.at(-1), SOON).toContain("amount: z.int().positive(),");
-    await expect.element(button, SOON).toHaveAttribute("title", "Documentation de amount");
-    await userEvent.keyboard("{Escape}");
+    await expect
+      .poll(async () => {
+        if (popover.query() === null) return null;
+        await userEvent.keyboard("{Escape}");
+        return popover.query();
+      }, SOON)
+      .toBeNull();
+    await button.hover();
+    await expect
+      .element(screen.getByText("Documentation de amount", { exact: true }), TIP)
+      .toBeVisible();
 
     // The field of an object in its list, by its path.
     await payload.getByRole("button", { name: "Documentation de lines[].sku" }).click();
@@ -529,9 +540,10 @@ describe("the form of an event", () => {
     const screen = await renderApp(`${editor}?path=${DOCUMENTED}`);
     const payload = screen.getByRole("table", { name: "Charge utile" });
     const orderId = payload.getByRole("button", { name: "Documentation de order_id" });
+    await orderId.hover();
     await expect
-      .element(orderId, SOON)
-      .toHaveAttribute("title", "Documentation de order_id : La commande expédiée");
+      .element(screen.getByText("Documentation de order_id : La commande expédiée"), TIP)
+      .toBeVisible();
     await orderId.click();
     await expect
       .element(
