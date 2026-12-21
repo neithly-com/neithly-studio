@@ -16,6 +16,10 @@ import { recordRequests } from "#src/admin/process/metrics";
 import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 // end piece:engine
 import { type ApiEnv, ENV } from "#src/env";
+// piece:engine
+import { addIdempotencyHeader } from "#src/workflows/idempotency-header";
+import { WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
+// end piece:engine
 
 /**
  * How the server and the tests create the app. Literal segments before parameters, whatever the
@@ -76,7 +80,7 @@ export function createOpenApiDocument(app: INestApplication) {
     // The routes marked `access: key`, which `@ForKey()` names here.
     .addApiKey({ type: "apiKey", name: "x-api-key", in: "header" }, "api-key")
     .build();
-  return SwaggerModule.createDocument(app, config, {
+  const document = SwaggerModule.createDocument(app, config, {
     // Method names are unique across controllers and name the generated client functions.
     operationIdFactory: (_controllerKey, methodKey) => methodKey,
     // Nest writes OpenAPI 3.0 documents; zod-openapi defaults to 3.1, whose
@@ -84,4 +88,9 @@ export function createOpenApiDocument(app: INestApplication) {
     standardSchemaConverter: (schema, { schemaType }) =>
       createSchema(schema as z.ZodType, { io: schemaType, openapiVersion: "3.0.0" }),
   });
+  // piece:engine
+  // The routes that run a workflow take an idempotency key.
+  addIdempotencyHeader(document, app.get<WorkflowCatalog>(WORKFLOW_CATALOG, { strict: false }));
+  // end piece:engine
+  return document;
 }

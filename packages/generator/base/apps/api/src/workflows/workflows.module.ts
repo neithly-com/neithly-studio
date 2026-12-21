@@ -12,7 +12,13 @@ import {
   StandardSchemaValidationPipe,
   type Type,
 } from "@nestjs/common";
-import { APP_FILTER, BaseExceptionFilter, DiscoveryModule, DiscoveryService } from "@nestjs/core";
+import {
+  APP_FILTER,
+  APP_INTERCEPTOR,
+  BaseExceptionFilter,
+  DiscoveryModule,
+  DiscoveryService,
+} from "@nestjs/core";
 import type { Db } from "@repo/db";
 import {
   createEngine,
@@ -30,6 +36,7 @@ import { DB } from "#src/database";
 import { type ApiEnv, ENV, testModeOpen } from "#src/env";
 import { IDENTITY } from "#src/identity";
 import { VALKEY } from "#src/valkey";
+import { IdempotencyInterceptor, requestKey } from "#src/workflows/idempotency-header";
 import {
   type DescribedWorkflow,
   EventsMetadata,
@@ -107,7 +114,8 @@ export class Workflows {
     // whole (« Contrainte sur l'ensemble ») in none: broken, it is a 400 here, not a 500 of the
     // engine, which parses the input itself.
     await WHOLE_INPUT.transform(input, { type: "body", schema: definition.input });
-    return this.engine.runSync(definition as WorkflowDefinition<Output>, input);
+    // The key of the request, when it brings one: a repeat gets the first answer.
+    return this.engine.runSync(definition as WorkflowDefinition<Output>, input, requestKey());
   }
 }
 
@@ -160,6 +168,8 @@ class WorkflowEventsModule {}
     Workflows,
     { provide: WORKFLOW_DB, inject: [DB], useFactory: (db: Db) => stepAwareDb(db) },
     { provide: APP_FILTER, useClass: WorkflowErrorFilter },
+    // The key of a request that may be repeated, for the workflows it runs.
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
   exports: [ENGINE, WORKFLOW_CATALOG, WORKFLOW_DB, Workflows],
 })
