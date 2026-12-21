@@ -7,6 +7,7 @@ import { readDefinition } from "@repo/generator";
 // For the tests only: the index of the package does not export it.
 
 // The documents are loose JSON here, as in the generator's tests.
+// oxlint-disable-next-line typescript/no-explicit-any -- the tests reach deep into documents they break
 type Json = any;
 
 const DEMO = join(import.meta.dirname, "../fixtures/demo");

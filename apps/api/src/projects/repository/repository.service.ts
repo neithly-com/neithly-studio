@@ -746,6 +746,11 @@ export class RepositoryService {
     return this.executor.index(projectId, branch);
   }
 
+  async commitDates(projectId: string, shas: string[]) {
+    await this.existing(projectId);
+    return this.executor.commitDates(projectId, shas);
+  }
+
   async versionHistory(projectId: string, branch: string, slug: string) {
     await this.existing(projectId);
     return this.executor.versionHistory(projectId, branch, slug);

@@ -28,6 +28,9 @@ export default defineConfig({
     "vitest/require-mock-type-parameters": "off",
     // A bare toThrow() passes on any error, a TypeError of a bug included: each names its own.
     "vitest/require-to-throw-message": "error",
+    // any turns type checking off where it spreads: unknown, then a check. A file that keeps one
+    // says why on the line it disables the rule.
+    "typescript/no-explicit-any": "error",
   },
   options: {
     typeAware: true,

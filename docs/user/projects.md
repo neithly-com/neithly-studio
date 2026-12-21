@@ -14,7 +14,7 @@ The home page lists the projects as **Cards** or as a **List**, one row each wit
 ## Applications
 
 Each folder of `apps/` is an application. An **API** runs NestJS and the workflow engine, or
-FastAPI; a **website** is built with Vite. A project holds 12 at most. The project page shows each application in each environment: the head of an environment gives its name (a link to its dashboard), the branch it follows and a lock when it is protected; an API shows the commit it runs, linked to its page at the host of the remote when the tool knows it.
+FastAPI; a **website** is built with Vite. A project holds 12 at most. The project page shows each application in each environment: the head of an environment gives its name (a link to its dashboard), its state in a badge beside the name (its sentence in the tooltip), the branch it follows and a lock when it is protected; an API shows the commit it runs, linked to its page at the host of the remote when the tool knows it, and when that commit was made, on the same line, when the repository has it. Each environment starts with a colour and an icon of its own, so that they never look alike: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings.
 
 Add an API from the project page, or with **New application**, under the applications in the sidebar once the project has a repository: it goes into your changes, as drafts, and exists once committed.
 Choose its model: **NestJS**, with workflows, events and tables, or one an extension brings, such
@@ -40,8 +40,10 @@ project settings.
 ## Tags and groups
 
 In the settings of a project, **General** holds what its card on the home page says: a description,
-tags and a group. Under the tags field, the tags that other projects already use are offered as
-buttons: press one to add it, press it again to remove it. A group is chosen in a list of the
+tags and a group. Each tag is a chip in the tags field: type it and press Enter or a comma to
+add it, and its red trash button (or Backspace in the empty field) takes it off. While you type, the
+tags that other projects already use are proposed under the field, so that one word is written one
+way; a click or Enter takes one. A group is chosen in a list of the
 groups that exist, or **New group…** opens a field to name another.
 
 ## The project menu

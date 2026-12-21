@@ -2108,6 +2108,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * When each version of the workflow `slug` started on the branch, and why (ADR 0022,
    * « v4 · abc1234 »): read in the history of its file, as far as the index reads it.
    */
+  /** When the commits were made: `{ dates: { <full sha>: <ISO date> } }`. */
+  async commitDates(projectId: string, shas: string[]) {
+    return this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      return { dates: await repository.commitDates(shas) };
+    });
+  }
+
   async versionHistory(projectId: string, branch: string, slug: string) {
     const index = await this.index(projectId, branch);
     const workflow = index.elements.find(

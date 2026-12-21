@@ -55,10 +55,12 @@ Code view. Nothing is lost by switching views.
 
 The condition of an If has two sides, **As code** and **Form**: the form lists comparisons joined by _and_ or _or_, and is offered when the condition is made of such comparisons. Each group has its own _and_/_or_ switch; **Add a group** nests one in another (three levels at most, each with a border of its own colour), and the grip beside a condition or a group drags it to another place, in its group or in another.
 
+A value of a step is a **Reference** (a name the code has there), a **Fixed value** or an **Expression**. When the field or the column says the type of a fixed value (a text, a number), no type is asked: you type the value alone.
+
 A step that reads rows can compute a column: under the columns it keeps, **Add a computed column** takes a name and a kind: **Join text** (columns and texts, one after the other) **Calculate** (columns and numbers, with `+ - * / %` between them) or **Date** (the year, month or day of a date, the days between two dates, a date some days later), built from lists with no code to type. **Advanced** takes an expression over the columns of the table (`first_name || ' ' || last_name`, `total_cents * 2`), with text, numbers, `+ - * / %`, `||` and the functions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` and `round`, and `year`, `month`, `day`, `days_between` and `add_days` for dates. It is written in the `select` of the step, and its trash can takes it off.
 
 A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A block of code, and a step written as code, show their code in colour there, with an **Open in the editor** button that goes to it in the Code view. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
-A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A block of code, and a step written as code, show their code in colour there, with an **Open in the editor** button that goes to it in the Code view. The groups of parameters there (the fields kept, the inputs, the filter) fold when you click their title, and stay folded for the next node, in this browser. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
+A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A block of code, and a step written as code, show their code in colour there, with an **Open in the editor** button that goes to it in the Code view. The groups of parameters there (the inputs, the filter, what happens when no row is found, the fields kept, the failures and retries, the name and documentation), each under a line, fold when you click their title, and stay folded for the next node, in this browser. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
 menu key on it, to **Open** it, **Rename** it, **See in the code** where it is written, or
 **Delete** it. Renaming and deleting open its drawer on its name or on the question that asks you to
 confirm the deletion.
@@ -79,6 +81,11 @@ tool does by itself. The Problems panel gathers what is wrong in the project.
 The project's own linter (oxlint) marks its findings in the code beside the type errors, about a
 second after you stop typing. Hover a mark to read it; when the linter has a fix, it is offered under
 the message.
+
+The **Editor** tab of the project settings sets the code editor, in this browser and for every
+project: **Format on save** (Ctrl S formats a TypeScript file with the project's formatter, then
+saves it), **Show the linter's errors** (off, only the type errors are drawn), **Wrap long lines**,
+the **size** of the code, and its **colours**: as the console's theme, or always dark.
 
 Python files of a FastAPI application are coloured too, and their errors come from Pyright, which the
 FastAPI extension brings. Pyright reads the libraries the application installed, so it waits until

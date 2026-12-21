@@ -1656,6 +1656,16 @@ describe("the tables of the database, on its home", () => {
     await expect.element(cards.getByRole("button", { name: /^orders/ })).toBeVisible();
     await expect.element(cards.getByRole("button", { name: /^products/ })).toBeVisible();
     await expect.element(cards.getByText("1 relation").first()).toBeVisible();
+    // Each card shows its row as an object (CO-7, as Xano does): column, type, key, the table a
+    // column points to, and a `?` for a column that may be null.
+    const orders = cards.getByRole("button", { name: /^orders/ });
+    await expect.element(orders.getByText("5 colonnes")).toBeVisible();
+    await expect.element(orders.getByText("quantity:")).toBeVisible();
+    await expect.element(orders.getByText("integer")).toBeVisible();
+    await expect.element(orders.getByText("timestamptz")).toBeVisible();
+    await expect.element(orders.getByText("PK")).toBeVisible();
+    await expect.element(orders.getByText("status?:")).toBeVisible();
+    await expect.element(orders.getByText("products", { exact: true })).toBeVisible();
 
     // The name of a table, or a column of it, finds it.
     await screen.getByRole("searchbox", { name: "Chercher parmi les tables" }).fill("zzz");

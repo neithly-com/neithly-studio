@@ -236,6 +236,8 @@ const fallbacks = [
   http.get("*/projects/:projectId/repository/connection", () =>
     HttpResponse.json({ state: "connected", checkedAt: new Date().toISOString() }),
   ),
+  // No date known of the commits an environment runs, unless a test says one.
+  http.get("*/projects/:projectId/repository/commit-dates", () => HttpResponse.json({ dates: {} })),
   http.put("*/projects/:projectId/repository", () =>
     HttpResponse.json(localRepository, { status: 201 }),
   ),

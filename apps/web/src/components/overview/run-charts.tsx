@@ -226,9 +226,19 @@ export function Key({
 }
 
 /** « Aucun run lancé sur les dernières 24 h. », as tall as the chart it stands for. */
-function Empty({ children }: { children: ReactNode }) {
+/**
+ * What a panel of the dashboard says when it has nothing over its period, centred in it, so that
+ * two panels side by side say it at the same place. `short`: a panel alone on its row, which has
+ * no chart beside it to keep the height of.
+ */
+function Empty({ children, short = false }: { children: ReactNode; short?: boolean }) {
   return (
-    <p className="flex h-48 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+    <p
+      className={cn(
+        "flex items-center justify-center px-4 text-center text-sm text-muted-foreground",
+        short ? "h-24" : "h-48",
+      )}
+    >
       {children}
     </p>
   );
@@ -377,19 +387,23 @@ function Durations({ scope }: { scope: StatWindow }) {
       <StaleNotice query={stats} className="px-4 pt-3">
         {t("durations.stale")}
       </StaleNotice>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3">
-        <Segmented
-          label={t("durations.counted")}
-          size="sm"
-          value={kind}
-          options={[
-            { value: "active", label: t("durations.active") },
-            { value: "total", label: t("durations.total") },
-          ]}
-          onChange={setKind}
-        />
-        <p className="text-xs text-muted-foreground">{t(`durations.hints.${kind}`)}</p>
-      </div>
+      {/* With no run ended there is nothing to count either way: without the switch, the panel
+          says so at the same height as the one beside it. */}
+      {stats.data?.overall.runs !== 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3">
+          <Segmented
+            label={t("durations.counted")}
+            size="sm"
+            value={kind}
+            options={[
+              { value: "active", label: t("durations.active") },
+              { value: "total", label: t("durations.total") },
+            ]}
+            onChange={setKind}
+          />
+          <p className="text-xs text-muted-foreground">{t(`durations.hints.${kind}`)}</p>
+        </div>
+      )}
       <PanelQuery query={stats} loading={t("durations.loading")} ghost={NO_DURATION_STATS}>
         {(data) => <DurationsChart data={data} kind={kind} period={scope.period} />}
       </PanelQuery>
@@ -508,9 +522,7 @@ function SlowSteps({ scope }: { scope: StatWindow }) {
       <PanelQuery query={stats} loading={t("steps.loading")} ghost={NO_STEP_STATS}>
         {(data) =>
           data.steps.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              {t("steps.none", { period: t(`over.${scope.period}`) })}
-            </p>
+            <Empty>{t("steps.none", { period: t(`over.${scope.period}`) })}</Empty>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -620,9 +632,7 @@ function Errors({ scope, className }: { scope: StatWindow; className?: string })
       <PanelQuery query={stats} loading={t("errors.loading")} ghost={NO_ERROR_STATS}>
         {(data) =>
           data.errors.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              {t("errors.none", { period: t(`over.${scope.period}`) })}
-            </p>
+            <Empty short>{t("errors.none", { period: t(`over.${scope.period}`) })}</Empty>
           ) : (
             <>
               <p className="px-4 pt-3 text-xs text-muted-foreground">

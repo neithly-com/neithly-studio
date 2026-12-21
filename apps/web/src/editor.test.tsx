@@ -656,6 +656,35 @@ describe("the editor of a project", () => {
       .toBeVisible();
   });
 
+  it("sizes the height of the list of elements by its top edge, and keeps it (#495)", async () => {
+    resetDrafts();
+    onTestFinished(resetDrafts);
+    const workflow = "apps/orders/ship.workflow.ts";
+    const { elements } = readFile(
+      workflow,
+      '@Workflow({ slug: "ship", trigger: { type: "manual" } })\nexport class ShipWorkflow {}\n',
+    );
+    worker.use(
+      http.get("*/projects/:projectId/repository/tree", ({ request }) => {
+        const path = new URL(request.url).searchParams.get("path") ?? "";
+        return HttpResponse.json({ branch: "main", path, entries: [] });
+      }),
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({ branch: "main", head: HEAD, truncated: false, problems: [], elements }),
+      ),
+    );
+    const screen = await renderApp(editor);
+    const list = screen.getByRole("region", { name: "Workflows" });
+    await expect.element(list.getByRole("button", { name: "ship" })).toBeVisible();
+    const edge = screen.getByRole("separator", { name: "Hauteur de la liste des éléments" });
+    const before = Number(edge.element().getAttribute("aria-valuenow"));
+
+    edge.element().focus();
+    await userEvent.keyboard("{ArrowUp}");
+
+    await expect.element(edge).toHaveAttribute("aria-valuenow", String(before + 16));
+  });
+
   it("finds the elements of the project in Ctrl K, and opens one's file (ADR 0020)", async () => {
     const path = "apps/orders/ship.workflow.ts";
     const [element] = readFile(

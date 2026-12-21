@@ -67,7 +67,7 @@ import {
 import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
-import { rememberFile } from "#src/lib/preferences";
+import { rememberFile, usePreference } from "#src/lib/preferences";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 
 /** What the lower part of the explorer shows: the tree of the files, or the search in them. */
@@ -267,11 +267,13 @@ export function EditorWorkspace({
   if (guestFile !== undefined && guestFile !== guestApp) setGuestApp(guestFile);
   const guestServer = useLanguageServer(project.id, branch, guestApp !== undefined, guestApp);
   // The project's linter, from the first file of code opened: its errors are drawn with the type
-  // errors. A branch that has not installed it (no checks yet) simply shows none.
+  // errors. A branch that has not installed it (no checks yet) simply shows none; nor does an
+  // editor whose option « Show the linter's errors » is off (Project settings › Editor).
+  const lint = usePreference((preferences) => preferences.codeLint);
   const lintServer = useLanguageServer(
     project.id,
     branch,
-    path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined,
+    lint && path !== undefined && LANGUAGE_IDS[languageOf(path)] !== undefined,
     undefined,
     "lint",
   );
@@ -689,23 +691,27 @@ export function EditorWorkspace({
             </QueryState>
           </div>
         ) : (
-          <EditorHome
-            project={project}
-            workspace={workspace}
-            branch={branch}
-            drafts={drafts.data?.drafts}
-            draftsFailed={draftsFailed}
-            protectedBy={protectedBy?.name}
-            creationRefused={creationRefused}
-            onBranch={onBranch}
-            onChanges={() => setChanges(true)}
-            onNewWorkflow={() => createFromHome("workflow")}
-            onNewFunction={() => createFromHome("function")}
-            onNewEvent={() => createFromHome("event")}
-            onNewTable={() => createFromHome("table")}
-            onNewPage={() => setNewPage(true)}
-            onRetire={(file) => setRetiring({ path: file, open: true })}
-          />
+          // Only its content scrolls: the grid is as tall as the screen, so what it holds must
+          // not push the page (test of 2026-12-21).
+          <div data-scroll="" className="min-h-0 flex-1 overflow-auto">
+            <EditorHome
+              project={project}
+              workspace={workspace}
+              branch={branch}
+              drafts={drafts.data?.drafts}
+              draftsFailed={draftsFailed}
+              protectedBy={protectedBy?.name}
+              creationRefused={creationRefused}
+              onBranch={onBranch}
+              onChanges={() => setChanges(true)}
+              onNewWorkflow={() => createFromHome("workflow")}
+              onNewFunction={() => createFromHome("function")}
+              onNewEvent={() => createFromHome("event")}
+              onNewTable={() => createFromHome("table")}
+              onNewPage={() => setNewPage(true)}
+              onRetire={(file) => setRetiring({ path: file, open: true })}
+            />
+          </div>
         )}
       </section>
       {drafts.data && (

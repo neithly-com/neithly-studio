@@ -206,6 +206,7 @@
     "stateOf": "État de la branche {{branch}}",
     "explorer": "Explorateur",
     "explorerWidth": "Largeur de l'explorateur",
+    "elementsHeight": "Hauteur de la liste des éléments",
     "panes": "Volets de l'explorateur",
     "collapseAll": "Tout replier",
     "protectedBranch": "branche protégée",

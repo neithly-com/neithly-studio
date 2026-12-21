@@ -615,11 +615,11 @@ const PAGES: {
   // Local, read by the browser, and one deployed by hand: their forms differ.
   {
     path: `/projects/${project.slug}/environments/${local.slug}/settings`,
-    heading: `Edit environment ${local.name}`,
+    heading: `${local.name} environment settings`,
   },
   {
     path: `/projects/${project.slug}/environments/${production.slug}/settings`,
-    heading: `Edit environment ${production.name}`,
+    heading: `${production.name} environment settings`,
   },
   {
     path: `/projects/${project.slug}/environments/${local.slug}/monitoring`,

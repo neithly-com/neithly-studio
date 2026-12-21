@@ -39,7 +39,12 @@ import {
   useFieldsOf,
 } from "#src/components/organigram/expression-completion";
 import { ExpressionField } from "#src/components/organigram/expression-field";
-import { GroupBody, GroupHeading, useGroupOpen } from "#src/components/organigram/group-heading";
+import {
+  GroupBody,
+  GroupHeading,
+  ParameterGroup,
+  useGroupOpen,
+} from "#src/components/organigram/group-heading";
 import { DB_CONNECTIVES, DB_SYMBOLS, tableOfStep } from "#src/components/organigram/outline-words";
 import {
   ChoiceSelect,
@@ -250,6 +255,28 @@ const startOf = (expected: ValueType | undefined): FixedType | undefined =>
   typedOf(expected) ?? (expected?.type === "number" && !expected.array ? "number" : undefined);
 
 /**
+ * The type of a fixed value when it is certain, the schema or the column saying it (#523): only it
+ * is offered, and null, since the schema does not say whether a field may be null.
+ */
+const lockedType = (typed: Typed | undefined, expected: ValueType | undefined) =>
+  typed ??
+  (expected && !expected.array && (expected.type === "text" || expected.type === "number")
+    ? expected.type
+    : undefined);
+
+/**
+ * Whether a fixed value is a text or a number and nothing else (feedback p. 21): its type is not
+ * asked, the value alone stands. A value of a control of its own (a list, a yes or no, a day)
+ * keeps its list beside, which tells it from a text; one written null keeps it, to give the
+ * value its type back.
+ */
+const lockedPlain = (
+  typed: Typed | undefined,
+  expected: ValueType | undefined,
+  current: FixedType,
+) => typed === undefined && lockedType(typed, expected) !== undefined && current !== "null";
+
+/**
  * The types offered for a fixed value; that of its field first, when it has a control of its own,
  * in a few words: the list is as wide as the longest.
  */
@@ -274,13 +301,7 @@ function fixedTypes(
     { value: "boolean" as const, label: i18n.t("parts:value.types.boolean") },
     { value: "null" as const, label: i18n.t("parts:value.types.null") },
   ];
-  // The type is certain when the schema says it (#523): only it is offered, and nothing, since
-  // the schema does not say whether a field may be null.
-  const locked: FixedType | undefined =
-    typed ??
-    (expected && !expected.array && (expected.type === "text" || expected.type === "number")
-      ? expected.type
-      : undefined);
+  const locked = lockedType(typed, expected);
   return locked === undefined
     ? all
     : all.filter(
@@ -977,20 +998,24 @@ export function ValueEditor({
       )}
       {mode === "fixed" && list === undefined && (
         <div className="flex gap-2">
-          <Select
-            aria-label={t("value.typeOf", { name: label })}
-            value={drafts.type}
-            disabled={disabled}
-            // As wide as the browser makes a list: its longest type, whole, in either font size.
-            wrapperClassName="shrink-0"
-            {...typeSelect}
-          >
-            {fixedTypes(typed, expected, drafts.type).map((type) => (
-              <option key={type.value} value={type.value}>
-                {type.label}
-              </option>
-            ))}
-          </Select>
+          {/* A type that is certain is not asked (feedback p. 21): no list, the value alone. A
+              value written null keeps it, to give the value its type back. */}
+          {!lockedPlain(typed, expected, drafts.type) && (
+            <Select
+              aria-label={t("value.typeOf", { name: label })}
+              value={drafts.type}
+              disabled={disabled}
+              // As wide as the browser makes a list: its longest type, whole, in either font size.
+              wrapperClassName="shrink-0"
+              {...typeSelect}
+            >
+              {fixedTypes(typed, expected, drafts.type).map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </Select>
+          )}
           {drafts.type === "enum" && (
             <Select
               {...named}
@@ -1147,20 +1172,18 @@ function ViewSwitch({
   onChange: (next: "form" | "code") => void;
 }) {
   const { t } = useTranslation("parts");
+  // Full width, as the switch between the form and the code of the other drawers.
   return (
-    <div role="group" aria-label={t("conditionForm.view")} className="flex gap-1">
-      {(["form", "code"] as const).map((choice) => (
-        <Button
-          key={choice}
-          variant={view === choice ? "outline" : "ghost"}
-          size="xs"
-          aria-pressed={view === choice}
-          onClick={() => onChange(choice)}
-        >
-          {t(`conditionForm.${choice}`)}
-        </Button>
-      ))}
-    </div>
+    <Segmented
+      fill
+      label={t("conditionForm.view")}
+      value={view}
+      options={(["form", "code"] as const).map((choice) => ({
+        value: choice,
+        label: t(`conditionForm.${choice}`),
+      }))}
+      onChange={onChange}
+    />
   );
 }
 
@@ -2261,6 +2284,8 @@ function WhereEditor({
             value={column}
             options={columns}
             disabled={disabled || busy}
+            // The column takes the room the comparison and the trash can leave.
+            rootClassName="min-w-0 flex-1"
             className="w-full"
             onChoose={(next) =>
               change(condition, index, group, (now) => ({ ...now, column: next }))
@@ -2272,7 +2297,8 @@ function WhereEditor({
             value={symbol}
             options={symbols()}
             disabled={disabled || busy}
-            className="w-36"
+            rootClassName="shrink-0"
+            className="w-28"
             onChoose={(next) => compare(operatorOf(next) ?? condition.operator)}
           />
           {!readOnly && removable && (
@@ -2626,7 +2652,7 @@ function NoRowSettings({
             message: t("noRow.readMessage", { table }),
           };
   return (
-    <div className="flex flex-col gap-4">
+    <ParameterGroup group="noRow" title={t("groups.noRow")}>
       <SettingChoice
         label={label}
         value={noRow ? "fail" : "go"}
@@ -2665,7 +2691,7 @@ function NoRowSettings({
           />
         </>
       )}
-    </div>
+    </ParameterGroup>
   );
 }
 
@@ -2760,29 +2786,34 @@ function VirtualColumns({
         </ul>
       )}
       {adding ? (
-        <fieldset className="flex flex-col gap-2 rounded-lg border p-2">
-          <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
-            {t("virtual.name")}
-          </label>
-          <Input
-            id={`${id}-name`}
-            value={name}
-            className="font-mono"
-            onChange={(event) => setName(event.target.value)}
-          />
-          <label htmlFor={`${id}-kind`} className="text-xs text-muted-foreground">
-            {t("virtual.kind")}
-          </label>
-          <Select
-            id={`${id}-kind`}
-            value={builder}
-            onChange={(event) => changeBuilder(event.target.value as BuilderMode)}
-          >
-            <option value="concat">{t("virtual.kinds.concat")}</option>
-            <option value="calc">{t("virtual.kinds.calc")}</option>
-            <option value="date">{t("virtual.kinds.date")}</option>
-            <option value="advanced">{t("virtual.kinds.advanced")}</option>
-          </Select>
+        <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-name`} className="text-xs font-medium text-muted-foreground">
+              {t("virtual.name")}
+            </label>
+            <Input
+              id={`${id}-name`}
+              value={name}
+              className="font-mono"
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-kind`} className="text-xs font-medium text-muted-foreground">
+              {t("virtual.kind")}
+            </label>
+            <Select
+              id={`${id}-kind`}
+              value={builder}
+              wrapperClassName="w-full"
+              onChange={(event) => changeBuilder(event.target.value as BuilderMode)}
+            >
+              <option value="concat">{t("virtual.kinds.concat")}</option>
+              <option value="calc">{t("virtual.kinds.calc")}</option>
+              <option value="date">{t("virtual.kinds.date")}</option>
+              <option value="advanced">{t("virtual.kinds.advanced")}</option>
+            </Select>
+          </div>
           {builder === "advanced" ? (
             <>
               <label htmlFor={`${id}-expression`} className="text-xs text-muted-foreground">
@@ -2857,30 +2888,40 @@ function VirtualColumns({
           ) : (
             <div className="flex flex-col gap-1.5">
               {pieces.map((piece, place) => (
-                <div key={place} className="flex flex-wrap items-center gap-1.5">
-                  {place > 0 &&
-                    (builder === "calc" ? (
-                      <Select
-                        aria-label={t("virtual.operator", { place })}
-                        value={operators[place - 1] ?? "+"}
-                        onChange={(event) =>
-                          setOperators((now) =>
-                            Object.assign([...now], { [place - 1]: event.target.value }),
-                          )
-                        }
-                      >
-                        {ARITHMETIC.map((operator) => (
-                          <option key={operator} value={operator}>
-                            {operator}
-                          </option>
-                        ))}
-                      </Select>
-                    ) : (
-                      <span aria-hidden className="font-mono text-xs text-muted-foreground">
-                        ||
-                      </span>
-                    ))}
+                // A grid: the operators, the kinds and the values line up from one row to the next.
+                <div
+                  key={place}
+                  className="grid grid-cols-[3.5rem_8.5rem_minmax(0,1fr)_auto] items-center gap-1.5"
+                >
+                  {place === 0 ? (
+                    <span aria-hidden />
+                  ) : builder === "calc" ? (
+                    <Select
+                      wrapperClassName="w-full"
+                      aria-label={t("virtual.operator", { place })}
+                      value={operators[place - 1] ?? "+"}
+                      onChange={(event) =>
+                        setOperators((now) =>
+                          Object.assign([...now], { [place - 1]: event.target.value }),
+                        )
+                      }
+                    >
+                      {ARITHMETIC.map((operator) => (
+                        <option key={operator} value={operator}>
+                          {operator}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="text-center font-mono text-xs text-muted-foreground"
+                    >
+                      ||
+                    </span>
+                  )}
                   <Select
+                    wrapperClassName="w-full"
                     aria-label={t("virtual.pieceKind", { place: place + 1 })}
                     value={piece.kind}
                     onChange={(event) =>
@@ -2899,6 +2940,7 @@ function VirtualColumns({
                   </Select>
                   {piece.kind === "column" ? (
                     <Select
+                      wrapperClassName="w-full"
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
                       value={piece.value}
                       onChange={(event) =>
@@ -2915,18 +2957,20 @@ function VirtualColumns({
                     <Input
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
                       value={piece.value}
-                      className="w-32 font-mono"
+                      className="min-w-0 font-mono"
                       onChange={(event) =>
                         setPiece(place, { kind: "fixed", value: event.target.value })
                       }
                     />
                   )}
-                  {pieces.length > 2 && (
+                  {pieces.length > 2 ? (
                     <RemoveButton
                       type="button"
                       label={t("virtual.removePiece", { place: place + 1 })}
                       onClick={() => setPieces((now) => now.filter((_, at) => at !== place))}
                     />
+                  ) : (
+                    <span aria-hidden />
                   )}
                 </div>
               ))}
@@ -2944,7 +2988,7 @@ function VirtualColumns({
               </Button>
             </div>
           )}
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t pt-3">
             <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
               {t("common:actions.cancel")}
             </Button>
@@ -3153,7 +3197,11 @@ function KeptFields({
             onEdit={onEdit}
           />
         )}
-        <p id={`${id}-shape`} className="text-xs text-muted-foreground">
+        {/* Drawn above as the object itself: said again in words only to a screen reader. */}
+        <p
+          id={`${id}-shape`}
+          className={cn("text-xs text-muted-foreground", shape.length > 0 && "sr-only")}
+        >
           {shape.length > 0 ? (
             <>
               <Trans

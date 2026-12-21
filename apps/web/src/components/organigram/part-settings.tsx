@@ -3,6 +3,7 @@ import { Minus, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { ParameterGroup } from "#src/components/organigram/group-heading";
 import { renamable } from "#src/components/organigram/outline-words";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -339,6 +340,7 @@ export function ChoiceSelect({
   options,
   disabled,
   className,
+  rootClassName,
   hideLabel = false,
   title,
   tone,
@@ -350,6 +352,8 @@ export function ChoiceSelect({
   options: readonly string[];
   disabled: boolean;
   className?: string;
+  /** The classes of its whole box, label and error included: what a row gives it to take the room left. */
+  rootClassName?: string;
   /** Its label for a screen reader only: the select says enough where it stands. */
   hideLabel?: boolean;
   title?: string;
@@ -370,7 +374,10 @@ export function ChoiceSelect({
     if (next !== "") choose(next);
   });
   return (
-    <div className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
+    <div
+      className={cn("flex flex-col gap-1", rootClassName)}
+      data-invalid={error ? true : undefined}
+    >
       <label
         htmlFor={id}
         className={cn("text-xs font-medium text-muted-foreground", hideLabel && "sr-only")}
@@ -740,6 +747,7 @@ export function PartSettings({
   part,
   disabled,
   naming = false,
+  documentation,
   onEdit,
 }: {
   node: OutlineNode;
@@ -748,6 +756,8 @@ export function PartSettings({
   disabled: boolean;
   /** Its name takes the focus: the drawer was opened to rename it. */
   naming?: boolean;
+  /** The field of its documentation, a step's: in the group of its name. */
+  documentation?: ReactNode;
   onEdit: MakeEdit;
 }) {
   const { t } = useTranslation("parts");
@@ -755,16 +765,22 @@ export function PartSettings({
   return (
     <>
       <Settings node={node} part={part} disabled={disabled} onEdit={onEdit} />
-      {named && (
-        <SettingField
-          label={t("settings.identifier")}
-          value={node.key}
-          mono
-          hint={t("settings.identifierHint")}
-          disabled={disabled}
-          focused={naming}
-          onCommit={(name) => onEdit({ kind: "rename", ...part, name })}
-        />
+      {(named || documentation) && (
+        // Held open when the drawer was opened to rename it: its field takes the focus.
+        <ParameterGroup group="naming" title={t("groups.naming")} open={naming}>
+          {named && (
+            <SettingField
+              label={t("settings.identifier")}
+              value={node.key}
+              mono
+              hint={t("settings.identifierHint")}
+              disabled={disabled}
+              focused={naming}
+              onCommit={(name) => onEdit({ kind: "rename", ...part, name })}
+            />
+          )}
+          {documentation}
+        </ParameterGroup>
       )}
     </>
   );
@@ -790,7 +806,7 @@ function Settings({
       }
       const skips = node.skipWith !== undefined;
       return (
-        <div className="flex flex-col gap-4">
+        <ParameterGroup group="retries" title={t("groups.retries")}>
           <SettingField
             label={t("settings.attempts")}
             value={node.attempts === undefined ? undefined : String(node.attempts)}
@@ -845,7 +861,7 @@ function Settings({
               onCommit={(next) => onEdit({ kind: "on-failure", ...part, skipWith: next })}
             />
           )}
-        </div>
+        </ParameterGroup>
       );
     }
     case "sleep":

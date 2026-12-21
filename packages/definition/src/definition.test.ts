@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { servingApp, validateDefinition } from "./index";
 
 // The documents are edited as loose JSON, to break them.
+// oxlint-disable-next-line typescript/no-explicit-any -- the tests reach deep into documents they break
 type Json = any;
 type Docs = {
   project: Json;
