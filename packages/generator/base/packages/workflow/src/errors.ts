@@ -12,6 +12,12 @@ export class WorkflowError extends Error {
 }
 
 /**
+ * A refusal that comes from the moment, not from the request: asking again later may be answered,
+ * so an idempotency key does not keep it.
+ */
+export class WorkflowBusy extends WorkflowError {}
+
+/**
  * Once a statement failed, Postgres refuses the rest of the transaction: what the function of a
  * step caught is no longer a failure the engine can tell from its own. Gives the failure to report
  * for the step, if `error` is that refusal.

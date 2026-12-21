@@ -165,12 +165,12 @@ const BOOKING = `
     await this.book(input.id, input.quantity);`;
 
 describe("a workflow that reads a table, decides, then writes it", () => {
-  it("is warned about, with the setting that mends it (K19)", () => {
+  it("is warned about, with how to mend it in the code (K19)", () => {
     expect(saidOf(BOOKING)).toEqual([
       {
         code: "read-then-write",
         message:
-          "book reads bookings, decides, then adds a row to it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”.",
+          "If book is started twice at the same time, both can add a row to bookings. In the step that adds it, read again with a lock on the row the decision depends on (`select … for update`), so that the second one waits and decides on what the first wrote.",
       },
     ]);
     // The place is the query that writes.
@@ -252,7 +252,7 @@ describe("a workflow that reads a table, decides, then writes it", () => {
 
     expect(saidOf(register("client(input.email)"))).toEqual([]);
     expect(saidOf(register('named("Ada")'))[0]?.message).toMatch(
-      /choose “One at a time”, or make name unique in the table\.$/,
+      /Make name unique in the table, so that the database refuses the second\.$/,
     );
   });
 

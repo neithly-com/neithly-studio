@@ -463,14 +463,12 @@
     "routeMaybeCaptured": "La route {{route}} peut ne jamais recevoir de requête : {{other}}, dans {{file}}, les prend toutes si son module est déclaré avant. Donnez-leur des chemins qui ne se recouvrent pas.",
     "turnField": "{{name}} fait passer ses runs un par un par {{field}}, qui n'est pas un champ de son entrée : tous attendent les uns derrière les autres. Choisissez un champ dans ses réglages.",
     "readThenWrite": {
-      "insert": "{{name}} lit {{table}}, décide, puis y ajoute une ligne : deux demandes en même temps lisent la même chose, et le font toutes les deux. Dans ses réglages, choisissez « Un seul à la fois ».",
-      "update": "{{name}} lit {{table}}, décide, puis y modifie une ligne : deux demandes en même temps lisent la même chose, et le font toutes les deux. Dans ses réglages, choisissez « Un seul à la fois ».",
-      "delete": "{{name}} lit {{table}}, décide, puis y supprime une ligne : deux demandes en même temps lisent la même chose, et le font toutes les deux. Dans ses réglages, choisissez « Un seul à la fois »."
+      "insert": "Si {{name}} est lancé deux fois en même temps, les deux peuvent ajouter une ligne dans {{table}}. Dans l'étape qui l'ajoute, relisez avec un verrou sur la ligne dont dépend la décision (`select … for update`), pour que la seconde attende et décide sur ce que la première a écrit.",
+      "update": "Si {{name}} est lancé deux fois en même temps, les deux peuvent modifier {{table}}. Ajoutez à l'écriture la condition sur laquelle il a décidé, comme l'état dans lequel la ligne a été lue, pour que la seconde ne change rien.",
+      "delete": "Si {{name}} est lancé deux fois en même temps, les deux peuvent supprimer une ligne de {{table}}. Ajoutez à l'écriture la condition sur laquelle il a décidé, comme l'état dans lequel la ligne a été lue, pour que la seconde ne change rien."
     },
     "readThenWriteUnique": {
-      "insert": "{{name}} lit {{table}}, décide, puis y ajoute une ligne : deux demandes en même temps lisent la même chose, et le font toutes les deux. Dans ses réglages, choisissez « Un seul à la fois », ou rendez {{column}} unique dans la table.",
-      "update": "{{name}} lit {{table}}, décide, puis y modifie une ligne : deux demandes en même temps lisent la même chose, et le font toutes les deux. Dans ses réglages, choisissez « Un seul à la fois », ou rendez {{column}} unique dans la table.",
-      "delete": "{{name}} lit {{table}}, décide, puis y supprime une ligne : deux demandes en même temps lisent la même chose, et le font toutes les deux. Dans ses réglages, choisissez « Un seul à la fois », ou rendez {{column}} unique dans la table."
+      "insert": "Si {{name}} est lancé deux fois en même temps, les deux peuvent ajouter une ligne dans {{table}}. Rendez {{column}} unique dans la table, pour que la base refuse la seconde."
     },
     "columnGone": "La colonne {{column}} de {{table}} n'existe plus, et la version {{version}} de {{name}} l'utilise encore : ses runs pas finis échoueraient à cette étape. Remettez la colonne, ou retirez la version {{version}} quand plus aucun run ne l'utilise.",
     "breaking": "Changement cassant sans nouvelle version : {{reasons}} depuis le commit {{commit}}, où la version {{kept}} a commencé. Les runs démarrés avant ne retrouveraient plus leurs étapes : gardez l'ancien code dans {{file}} et passez à la version {{version}}."

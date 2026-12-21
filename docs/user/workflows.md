@@ -53,9 +53,13 @@ its failure does not fail this one. A workflow that would lead back to this one 
    make the step transactional when it only writes to your database.
 3. **Choose what to do on failure.** A step has a number of attempts and a delay that doubles each
    time. After the last one, the failure goes up to the workflow, unless the step says to continue.
-4. **One at a time.** When a workflow reads a row, decides, then writes it, two runs at once can
-   decide on the same value. Set it to run one at a time, for all or by a field of its input. The
-   Problems panel warns you when it recognises this case.
+4. **Two requests at once.** A double click, a client that retries, or two people can start the
+   same workflow together. A client that sends the same `Idempotency-Key` header with a request gets
+   the answer of the first one and starts nothing again. For two people who change the same row, make
+   the write conditional (update the row only if it is still as the workflow read it). To add a row that depends on a
+   total, such as a booking against a capacity, read the row it depends on again with a lock
+   (`select … for update`) in the step that adds it. A row that must exist only once, such as one
+   account per email, takes a unique column. The Problems panel warns you when it recognises the case.
 
 ## Undo
 

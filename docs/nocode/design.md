@@ -536,9 +536,10 @@ succeeded: how do we undo it if something fails later?
 **Setting of the workflow:** if the run fails, undo automatically (by default) or undo nothing:
 `rollbackOnFailure` in its decorator. This only concerns the steps that have an `undo`.
 
-**One at a time:** a workflow that reads, decides then writes gets it wrong when two runs do it
-together. `oneAtATime` in its decorator has them go one after the other, all of them or by the value
-of a field of the input (ADR 0031).
+**One at a time:** `oneAtATime` in its decorator has the runs go one after the other, all of them
+or by the value of a field of the input (ADR 0031). It stays for the projects that use it, but the
+console no longer offers it: a double start is answered by an `Idempotency-Key`, and two people on
+the same row by a conditional write or a row lock (ADR 0060).
 
 **Two more blocks**, at the same level as `if` and the loop:
 

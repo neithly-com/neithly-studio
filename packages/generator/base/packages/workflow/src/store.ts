@@ -10,16 +10,33 @@ import type { EventDefinition, WorkflowDefinition } from "./registry";
 import {
   wfEventOccurrences,
   wfEvents,
+  wfIdempotencyKeys,
   wfRuns,
   wfSteps,
   wfWorkflows,
   wfWorkflowVersions,
 } from "./tables";
+import type { StoredResponse } from "./tables/idempotency-keys";
 import type { Turn } from "./turns";
 import type { WakeUp } from "./wake";
 
 export type RunRow = typeof wfRuns.$inferSelect;
 export type StepRow = typeof wfSteps.$inferSelect;
+/** A key of a workflow run in a request. */
+export interface KeyName {
+  slug: string;
+  /** Who sends it; empty when nothing says who. */
+  scope: string;
+  key: string;
+}
+
+/** What taking a key found. */
+export type KeyClaim =
+  | { kind: "claimed" }
+  | { kind: "gone" }
+  | { kind: "running"; requestHash: string }
+  | { kind: "done"; requestHash: string; response: StoredResponse };
+
 export type ClaimedRun = RunRow & { leaseOwner: string };
 
 /** The channel the dispatcher listens on. */
@@ -679,6 +696,104 @@ export class Store {
     await this.db.execute(
       sql`delete from wf.turns where slug = ${slug} and value = ${value} and holder = ${holder}::uuid`,
     );
+  }
+
+  // The idempotency keys of the workflows run in a request.
+
+  /**
+   * Takes the key for the call `holder`: free, expired, or held by a call whose lease is over (the
+   * input, and so its hash, then become those of the new call). Else says what holds it: a call that
+   * runs, or the answer it gave.
+   */
+  async claimKey(
+    key: KeyName,
+    requestHash: string,
+    holder: string,
+    leaseMs: number,
+    ttlMs: number,
+  ): Promise<KeyClaim> {
+    const { rows } = await this.db.execute<{ slug: string }>(sql`
+      insert into wf.idempotency_keys
+        (slug, scope, key, request_hash, state, holder, until, expires_at)
+      values (${key.slug}, ${key.scope}, ${key.key}, ${requestHash}, 'running', ${holder}::uuid,
+        ${clockPlus(leaseMs)}, ${clockPlus(ttlMs)})
+      on conflict (slug, scope, key) do update
+        set request_hash = excluded.request_hash, state = 'running', holder = excluded.holder,
+          until = excluded.until, response = null, created_at = ${CLOCK},
+          expires_at = excluded.expires_at
+        where wf.idempotency_keys.expires_at <= ${CLOCK}
+          or (wf.idempotency_keys.state = 'running' and wf.idempotency_keys.until <= ${CLOCK})
+      returning slug
+    `);
+    if (rows.length > 0) {
+      return { kind: "claimed" };
+    }
+    const [row] = await this.db
+      .select({
+        requestHash: wfIdempotencyKeys.requestHash,
+        state: wfIdempotencyKeys.state,
+        response: wfIdempotencyKeys.response,
+      })
+      .from(wfIdempotencyKeys)
+      .where(
+        and(
+          eq(wfIdempotencyKeys.slug, key.slug),
+          eq(wfIdempotencyKeys.scope, key.scope),
+          eq(wfIdempotencyKeys.key, key.key),
+        ),
+      );
+    // Deleted between the two statements: ask again.
+    if (!row) {
+      return { kind: "gone" };
+    }
+    return row.state === "done" && row.response
+      ? { kind: "done", requestHash: row.requestHash, response: row.response }
+      : { kind: "running", requestHash: row.requestHash };
+  }
+
+  /** Whether the call still held the key, now renewed. */
+  async renewKey({ slug, scope, key }: KeyName, holder: string, leaseMs: number) {
+    const { rows } = await this.db.execute<{ slug: string }>(sql`
+      update wf.idempotency_keys set until = ${clockPlus(leaseMs)}
+      where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
+        and state = 'running'
+      returning slug
+    `);
+    return rows.length > 0;
+  }
+
+  /** Keeps the answer under the key, for those that come back with it. */
+  async finishKey({ slug, scope, key }: KeyName, holder: string, response: StoredResponse) {
+    await this.db
+      .update(wfIdempotencyKeys)
+      .set({ state: "done", response, until: null })
+      .where(
+        and(
+          eq(wfIdempotencyKeys.slug, slug),
+          eq(wfIdempotencyKeys.scope, scope),
+          eq(wfIdempotencyKeys.key, key),
+          sql`${wfIdempotencyKeys.holder} = ${holder}::uuid`,
+        ),
+      );
+  }
+
+  /** Frees the key, when the call failed in a way that asking again could mend. */
+  async releaseKey({ slug, scope, key }: KeyName, holder: string) {
+    await this.db.execute(
+      sql`delete from wf.idempotency_keys
+        where slug = ${slug} and scope = ${scope} and key = ${key} and holder = ${holder}::uuid
+          and state = 'running'`,
+    );
+  }
+
+  /** Deletes the keys whose time is over, at most `limit`. */
+  async deleteExpiredKeys(limit: number) {
+    const { rowCount } = await this.db.execute(sql`
+      delete from wf.idempotency_keys where (slug, scope, key) in (
+        select slug, scope, key from wf.idempotency_keys where expires_at <= ${CLOCK} limit ${limit}
+      )
+    `);
+    return rowCount ?? 0;
   }
 
   /** Gives the run back until its step `stepKey` is due. */
