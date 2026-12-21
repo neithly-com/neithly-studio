@@ -114,6 +114,20 @@ const fileSchema = readSchema.extend({
 
 const indexSchema = z.object({ branch: z.string().min(1).max(200) });
 
+/** At most 20 shas, full or abbreviated, separated by commas. */
+const commitDatesSchema = z.object({
+  shas: z
+    .string()
+    .max(20 * 41)
+    .transform((value) => value.split(",").filter(Boolean))
+    .pipe(
+      z
+        .array(z.string().regex(/^[0-9a-f]{7,40}$/))
+        .min(1)
+        .max(20),
+    ),
+});
+
 const versionHistorySchema = indexSchema.extend({ slug: z.string().min(1).max(200) });
 
 const versionSourceSchema = indexSchema.extend({
@@ -466,6 +480,15 @@ export class WorkspacesController {
     @Query({ schema: versionSourceSchema }) query: z.output<typeof versionSourceSchema>,
   ) {
     return this.workspaces.versionSource(projectId, query.branch, query.slug, query.version);
+  }
+
+  /** When the commits given were made, by full sha; those the repository lacks left out. */
+  @Get("commit-dates")
+  readCommitDates(
+    @Param("projectId") projectId: string,
+    @Query({ schema: commitDatesSchema }) query: z.output<typeof commitDatesSchema>,
+  ) {
+    return this.workspaces.commitDates(projectId, query.shas);
   }
 
   @Get("file")

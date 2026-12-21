@@ -35,6 +35,7 @@
     "protected": "Environnement protégé",
     "branchOf": "Branche suivie",
     "commit": "Commit",
+    "commitAt": "Commit <sha/> · mis à jour <date/>",
     "title": "Applications et environnements",
     "application": "Application",
     "settingsOf": "Réglages de {{name}}",

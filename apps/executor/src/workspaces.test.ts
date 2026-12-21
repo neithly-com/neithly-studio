@@ -1258,6 +1258,19 @@ describe("linking a remote", () => {
     expect(workspace.body.remote).toBeNull();
   });
 
+  it("says when the commits it has were made, and leaves out the others", async () => {
+    const id = await newWorkspace();
+    const made = await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    const sha = made.body.commit as string;
+    const { body } = await api(
+      "get",
+      `/v1/projects/${id}/commit-dates?shas=${sha.slice(0, 7)},${"f".repeat(40)}`,
+    ).expect(200);
+    expect(Object.keys(body.dates)).toEqual([sha]);
+    expect(Date.parse(body.dates[sha])).toBeGreaterThan(Date.now() - 60_000);
+    await api("get", `/v1/projects/${id}/commit-dates?shas=not-a-sha`).expect(400);
+  });
+
   it("has nothing to fetch without a remote", async () => {
     const id = await newWorkspace();
     await api("post", `/v1/projects/${id}/fetch`).send({}).expect(409);

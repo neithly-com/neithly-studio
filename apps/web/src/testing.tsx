@@ -232,6 +232,8 @@ const fallbacks = [
   ),
   // No repository yet; one made from scratch when asked.
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(noRepository)),
+  // No date known of the commits an environment runs, unless a test says one.
+  http.get("*/projects/:projectId/repository/commit-dates", () => HttpResponse.json({ dates: {} })),
   http.put("*/projects/:projectId/repository", () =>
     HttpResponse.json(localRepository, { status: 201 }),
   ),

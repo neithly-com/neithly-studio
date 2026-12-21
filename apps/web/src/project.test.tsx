@@ -182,9 +182,16 @@ describe("the view of a project", () => {
       ),
     };
     const commit = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+    const asked: string[] = [];
     worker.use(
       getListProjectsMockHandler({ projects: [withBranches] }),
       getGetRepositoryMockHandler(linkedRepository),
+      http.get("*/projects/:projectId/repository/commit-dates", ({ request }) => {
+        asked.push(...(new URL(request.url).searchParams.get("shas") ?? "").split(","));
+        return HttpResponse.json({
+          dates: { [commit]: new Date(Date.now() - 3_600_000).toISOString() },
+        });
+      }),
       getReadEnvironmentHealthMockHandler(({ params }) => {
         const base = healthOf(params.environmentId as string);
         return {
@@ -222,6 +229,11 @@ describe("the view of a project", () => {
     await expect
       .element(link)
       .toHaveAttribute("href", `https://github.com/equipe/boutique/commit/${commit}`);
+    // When it was made, on the same line: the last update of what Local runs (VP-1).
+    await expect
+      .element(cellOf(screen, 1, 0).getByText(/^Commit 1a2b3c4 · mis à jour /))
+      .toBeVisible();
+    expect(asked).toEqual([commit]);
   });
 
   it("heads each environment with how it does, its failures, its dashboard and its settings", async () => {
@@ -229,7 +241,10 @@ describe("the view of a project", () => {
     const main = screen.getByRole("main");
     const head = main.getByRole("columnheader").nth(2);
 
-    await expect.element(head.getByText("Aucune application ne répond")).toBeVisible();
+    // The state is a badge beside the name; its whole sentence is read with it.
+    await expect
+      .element(head.getByText("Injoignable : Aucune application ne répond"))
+      .toBeVisible();
     await expect.element(main.getByRole("columnheader").nth(1).getByText("Répond")).toBeVisible();
     await expect
       .element(head.getByRole("link", { name: "Production", exact: true }))
