@@ -2249,11 +2249,16 @@ function FileStatusBar({
         <span>{t("bar.lines", { count: rows })}</span>
       )}
       {readAt !== undefined && (
-        <span className="ml-auto" title={readAt}>
+        <span className="ml-auto whitespace-nowrap" title={readAt}>
           {t("bar.readAt", { commit: readAt.slice(0, 7) })}
         </span>
       )}
-      <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs" onClick={onReread}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-6 shrink-0 px-1.5 text-xs whitespace-nowrap"
+        onClick={onReread}
+      >
         <RefreshCw aria-hidden /> {t("bar.readAgain")}
       </Button>
     </div>

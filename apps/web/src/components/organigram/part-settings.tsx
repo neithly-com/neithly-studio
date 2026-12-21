@@ -339,6 +339,7 @@ export function ChoiceSelect({
   options,
   disabled,
   className,
+  rootClassName,
   hideLabel = false,
   title,
   tone,
@@ -350,6 +351,8 @@ export function ChoiceSelect({
   options: readonly string[];
   disabled: boolean;
   className?: string;
+  /** The classes of its whole box, label and error included: what a row gives it to take the room left. */
+  rootClassName?: string;
   /** Its label for a screen reader only: the select says enough where it stands. */
   hideLabel?: boolean;
   title?: string;
@@ -370,7 +373,10 @@ export function ChoiceSelect({
     if (next !== "") choose(next);
   });
   return (
-    <div className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
+    <div
+      className={cn("flex flex-col gap-1", rootClassName)}
+      data-invalid={error ? true : undefined}
+    >
       <label
         htmlFor={id}
         className={cn("text-xs font-medium text-muted-foreground", hideLabel && "sr-only")}

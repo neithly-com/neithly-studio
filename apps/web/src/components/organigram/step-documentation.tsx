@@ -59,7 +59,9 @@ function DocumentationField({
   };
   return (
     <Field className="gap-1">
-      <FieldLabel htmlFor={id}>{t("settings.documentation")}</FieldLabel>
+      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
+        {t("settings.documentation")}
+      </FieldLabel>
       <Textarea
         id={id}
         rows={3}
@@ -69,7 +71,9 @@ function DocumentationField({
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => void leave()}
       />
-      <FieldDescription id={`${id}-hint`}>{t("settings.documentationHint")}</FieldDescription>
+      <FieldDescription id={`${id}-hint`} className="text-xs">
+        {t("settings.documentationHint")}
+      </FieldDescription>
       {failure && <FormError message={failure} />}
     </Field>
   );
