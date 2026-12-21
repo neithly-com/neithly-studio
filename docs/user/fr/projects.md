@@ -119,8 +119,15 @@ Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](installa
 ou téléchargez le code depuis **Réglages du projet › Dépôt**.
 
 Pour relier un remote, créez un dépôt vide chez votre hébergeur, et un jeton qui peut lire et pousser.
-Donnez les deux dans les réglages. L'adresse est en `https`, sans identifiants : le jeton est chiffré
-et n'est plus jamais montré.
+Donnez les deux dans les réglages : l'adresse dans son champ, le jeton une seule fois, dans la fenêtre
+de **Indiquer le jeton**. L'adresse est en `https`, sans identifiants : le jeton est chiffré et n'est
+plus jamais montré ; le formulaire dit seulement qu'il est indiqué. **Remplacer le jeton** ouvre la
+même fenêtre.
+
+Une fois relié, **Connexion** dit si le dépôt répond avec le jeton : connecté, jeton refusé (à
+remplacer), ou dépôt qui ne répond pas. C'est demandé à chaque ouverture de l'onglet, et à nouveau
+avec le bouton à côté. Cela vérifie que le jeton lit le dépôt ; un jeton qui peut lire sans pouvoir
+pousser passe, et le premier push le dit.
 
 Vous pouvez aussi partir d'un dépôt existant, fait par l'outil ou écrit à la main selon ses
 [conventions](your-code.md#conventions).

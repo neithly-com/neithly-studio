@@ -232,6 +232,10 @@ const fallbacks = [
   ),
   // No repository yet; one made from scratch when asked.
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(noRepository)),
+  // The remote answers with its token, whenever the page asks it.
+  http.get("*/projects/:projectId/repository/connection", () =>
+    HttpResponse.json({ state: "connected", checkedAt: new Date().toISOString() }),
+  ),
   http.put("*/projects/:projectId/repository", () =>
     HttpResponse.json(localRepository, { status: 201 }),
   ),
