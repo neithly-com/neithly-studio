@@ -91,7 +91,7 @@ function SettingsPage() {
     <>
       <PageTitle parts={[title]} />
       <PageHeader crumbs={[{ label: title }]} />
-      <PageBody width="narrow" className="gap-6">
+      <PageBody width="form" className="gap-6">
         {/* The button at the end of the line of the title; at the start of its own when it goes
             under it: the note grows to push it, which no margin does once it has wrapped. */}
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">

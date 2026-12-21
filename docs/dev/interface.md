@@ -15,6 +15,12 @@ forms; this guide says how they look and respond.
   cards or anything else). The runs page is the model, and `ListHead` and `SearchField`
   (`components/list-head.tsx`) draw it for every list: Projects, Workflows, Events, Flow, Runs. The
   title stays through loading, error and empty states, which each say their own sentence under it.
+- Every page that is not a list or a dashboard has one width, `PageBody width="form"` (720 px), and
+  is centred beside the sidebar. A form in a tab of a wide page (an application's settings, an
+  extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left.
+- A settings page is cut into cards, one per subject (identity, appearance, branch…), each with its
+  title; a toggle with its explanation is a bordered row, the switch on the right. A text that only
+  says what everyone knows (what an identifier is) is left out.
 - The main action of a list ("New project") sits right of the search, never in the top bar.
 - A detail opened from a list is a side panel. A list whose items have no detail says so; it does
   not open nothing. The exception is an extension, whose detail is long (documentation, images,
