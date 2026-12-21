@@ -162,6 +162,11 @@
       "field": "Nom de l'application"
     }
   },
+  "confirmation": {
+    "lost": "Ce qui est perdu",
+    "warning": "À vérifier",
+    "kept": "Ce qui reste"
+  },
   "breadcrumb": "Fil d'Ariane",
   "help": {
     "title": "Aide",

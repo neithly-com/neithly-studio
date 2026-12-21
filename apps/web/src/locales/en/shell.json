@@ -160,6 +160,11 @@
       "field": "Application name"
     }
   },
+  "confirmation": {
+    "lost": "What is lost",
+    "warning": "To check",
+    "kept": "What stays"
+  },
   "breadcrumb": "Breadcrumb",
   "help": {
     "title": "Help",

@@ -10,6 +10,12 @@ import type { Environment, Project, Projects } from "#src/api/generated/api.sche
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { BranchSelect } from "#src/components/branch-select";
 import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
+import {
   type DeploymentApplication,
   type DeploymentDraft,
   DeploymentFields,
@@ -653,28 +659,27 @@ export function EnvironmentForm({
         className="max-w-[27.5rem] p-5"
       >
         <div className="flex flex-col gap-4">
-          <Dialog.Title className="text-base font-semibold">
-            {t("form.saveAnywayTitle")}
-          </Dialog.Title>
-          <Dialog.Description render={<div />} className="flex flex-col gap-3 text-sm">
-            <p>{t("form.unexpected", { count: failures?.length ?? 0 })}</p>
-            <ul className="flex list-disc flex-col gap-1 pl-5">
-              {failures?.map(({ application, text }) => (
-                <li key={application.slug}>
-                  <Trans
-                    t={t}
-                    i18nKey="form.failureOf"
-                    values={{ name: application.name, text }}
-                    components={{ name: <span className="font-medium" /> }}
-                  />
-                </li>
+          <ConfirmHeading title={t("form.saveAnywayTitle")} risk="warning" />
+          <Consequences>
+            <Consequence
+              tone="warning"
+              title={t("form.unexpected", { count: failures?.length ?? 0 })}
+            >
+              {(failures ?? []).map(({ application, text }) => (
+                <Trans
+                  key={application.slug}
+                  t={t}
+                  i18nKey="form.failureOf"
+                  values={{ name: application.name, text }}
+                  components={{ name: <span className="font-medium" /> }}
+                />
               ))}
-            </ul>
-            <p className="text-muted-foreground">
+            </Consequence>
+            <Consequence tone="note">
               {t("form.savedAllTheSame", { count: failures?.length ?? 0 })}
-            </p>
-          </Dialog.Description>
-          <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+            </Consequence>
+          </Consequences>
+          <ConfirmActions>
             <Dialog.Close render={<Button variant="ghost" />}>{t("form.backToForm")}</Dialog.Close>
             <Button
               onClick={() => {
@@ -684,7 +689,7 @@ export function EnvironmentForm({
             >
               {t("form.saveAnyway")}
             </Button>
-          </div>
+          </ConfirmActions>
         </div>
       </DialogShell>
     </>

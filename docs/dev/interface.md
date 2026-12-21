@@ -43,7 +43,11 @@ forms; this guide says how they look and respond.
 - Deleting or removing is a red trash icon button (`IconButton`), never a cross, and never with a
   "Cancel" beside it.
 - What cannot be undone (deleting, discarding a change) asks for confirmation first
-  (`confirm-deletion.tsx` for what has a name to type).
+  (`confirm-deletion.tsx` for what has a name to type). Every such dialog is built on
+  `components/confirmation.tsx`: a heading with the icon of its risk and what it concerns in a chip
+  (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
+  amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a
+  wall of sentences.
 - A read-only item shows a lock badge "readonly", not a sentence: the items of a list keep one
   height.
 - Back and Forward move one screen at a time. Showing another object (a table, a tab, an opened
