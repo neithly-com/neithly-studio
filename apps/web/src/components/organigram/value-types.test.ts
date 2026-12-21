@@ -27,9 +27,9 @@ describe("what a value of a column is, as Drizzle gives it (P15)", () => {
       type: "enum",
       values: ["new"],
     });
-    // No value listed: a text with no control of its own.
-    expect(columnValueType(column("text", { values: [] }))).toBeUndefined();
-    expect(columnValueType(column("text"))).toBeUndefined();
+    // No value listed: a text, and only a text (#523).
+    expect(columnValueType(column("text", { values: [] }))).toEqual({ type: "text" });
+    expect(columnValueType(column("text"))).toEqual({ type: "text" });
   });
 
   it("gives a Date to a timestamp, a text to one in its mode string, and a day to a date", () => {
@@ -48,15 +48,16 @@ describe("what a value of a column is, as Drizzle gives it (P15)", () => {
     expect(columnValueType(column("date", { mode: "date" }))).toBeUndefined();
   });
 
-  it("gives a number to the columns Drizzle reads as one, and none to a bigint or a numeric", () => {
+  it("gives a number to the columns Drizzle reads as one, a text to a numeric or a uuid", () => {
     for (const type of ["integer", "smallint", "serial", "smallserial", "doublePrecision", "real"])
       expect(columnValueType(column(type)), type).toEqual({ type: "number" });
     expect(columnValueType(column("bigint", { mode: "number" }))).toEqual({ type: "number" });
     expect(columnValueType(column("bigserial", { mode: "number" }))).toEqual({ type: "number" });
-    // A bigint is a BigInt in its mode bigint, and a numeric a text: no number for them.
+    // A bigint is a BigInt in its mode bigint: no number for it. A numeric is a text in
+    // JavaScript, as a uuid or a varchar (#523).
     expect(columnValueType(column("bigint", { mode: "bigint" }))).toBeUndefined();
-    expect(columnValueType(column("numeric"))).toBeUndefined();
-    expect(columnValueType(column("uuid"))).toBeUndefined();
+    for (const type of ["numeric", "uuid", "varchar"])
+      expect(columnValueType(column(type)), type).toEqual({ type: "text" });
     expect(columnValueType(column("jsonb"))).toBeUndefined();
   });
 

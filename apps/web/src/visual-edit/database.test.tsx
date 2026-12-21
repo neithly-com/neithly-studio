@@ -75,7 +75,9 @@ export class ChargeOrderWorkflow {
     at: AT,
     declaredAs: "ordersTable",
     name: "orders",
-    columns: ["id", "status", "total_cents"].map((name) => ({ name, type: "text", at: AT })),
+    columns: Object.entries({ id: "uuid", status: "text", total_cents: "integer" }).map(
+      ([name, type]) => ({ name, type, at: AT }),
+    ),
   };
 
   beforeEach(() => {
@@ -113,7 +115,6 @@ export class ChargeOrderWorkflow {
     expect(served.formatRequests).toBe(0);
     const total = where.getByRole("group", { name: "total_cents ≥", exact: true });
     await total.getByRole("button", { name: "Valeur fixe" }).click();
-    await total.getByRole("combobox", { name: "total_cents ≥ : son type" }).selectOptions("number");
     await total.getByRole("textbox").fill("100");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -326,7 +327,6 @@ type Input = z.output<typeof chargeInput>;
     await screen.getByRole("option", { name: "total_cents" }).click();
     const total = values.getByRole("group", { name: "total_cents", exact: true });
     await total.getByRole("button", { name: "Valeur fixe" }).click();
-    await total.getByRole("combobox", { name: "total_cents : son type" }).selectOptions("number");
     await total.getByRole("textbox").fill("0");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -533,12 +533,13 @@ type Input = z.output<typeof chargeInput>;
       )
       .toHaveValue("2026-12-09T18:05");
 
-    // A number has no control of its own: given fixed, it starts as one.
+    // A number has no control of its own: given fixed, it is one, and its type is not asked.
     const total = await add("total_cents");
     await total.getByRole("button", { name: "Valeur fixe" }).click();
     await expect
-      .element(total.getByRole("combobox", { name: "total_cents : son type" }))
-      .toHaveValue("number");
+      .element(total.getByRole("textbox", { name: "total_cents", exact: true }))
+      .toBeVisible();
+    expect(total.getByRole("combobox", { name: "total_cents : son type" }).query()).toBeNull();
     expect(formats).toHaveLength(3);
 
     // A condition compares with a value of its column: the form follows the column chosen.
@@ -600,7 +601,6 @@ type Input = z.output<typeof chargeInput>;
     await group.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("<");
     const total = group.getByRole("group", { name: "total_cents <", exact: true });
     await total.getByRole("button", { name: "Valeur fixe" }).click();
-    await total.getByRole("combobox", { name: "total_cents < : son type" }).selectOptions("number");
     await total.getByRole("textbox").fill("3");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -1275,6 +1275,12 @@ return orderRow;`);
             path: "packages/db/src/tables/invoices.table.ts",
             declaredAs: "invoicesTable",
             name: "invoices",
+            // No column of numbers: no total offered on it.
+            columns: ["id", "status", "total_cents"].map((name) => ({
+              name,
+              type: "text",
+              at: AT,
+            })),
           },
           ORDERS,
         ]),
@@ -1361,7 +1367,9 @@ return orderRow;`);
     await expect.element(drawer, SOON).toBeVisible();
     await expect
       .element(drawer.getByRole("group", { name: "Champs gardés" }))
-      .toHaveAccessibleDescription("Chaque ligne : { id: text, status: text, total_cents: text }");
+      .toHaveAccessibleDescription(
+        "Chaque ligne : { id: uuid, status: text, total_cents: integer }",
+      );
     await expect
       .element(
         drawer
