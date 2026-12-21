@@ -43,8 +43,10 @@ réglages du projet.
 ## Tags et groupes
 
 Dans les réglages d'un projet, **Général** tient ce que dit sa carte sur l'accueil : une
-description, des tags et un groupe. Sous le champ des tags, ceux que d'autres projets utilisent déjà
-sont proposés comme des boutons : un appui l'ajoute, un second le retire. Le groupe se choisit dans
+description, des tags et un groupe. Chaque tag est une pastille du champ des tags : tapez-le puis
+Entrée ou une virgule pour l'ajouter, et sa poubelle rouge (ou Retour arrière dans le champ vide) le
+retire. Pendant la saisie, les tags que d'autres projets utilisent déjà sont proposés sous le champ,
+pour qu'un mot s'écrive d'une seule façon ; un clic ou Entrée en prend un. Le groupe se choisit dans
 une liste des groupes qui existent, ou **Nouveau groupe…** ouvre un champ pour en nommer un autre.
 
 ## Le menu des projets
