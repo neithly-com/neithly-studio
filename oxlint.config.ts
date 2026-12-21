@@ -31,8 +31,9 @@ export default defineConfig({
     // any turns type checking off where it spreads: unknown, then a check. A file that keeps one
     // says why on the line it disables the rule.
     "typescript/no-explicit-any": "error",
-    // The React 17+ JSX transform imports what JSX needs by itself, so React need not be in
-    // scope: this rule of the suspicious category would only report noise.
+    // The React 17+ JSX transform (`"jsx": "react-jsx"` in tooling/tsconfig/react-vite.json)
+    // imports what JSX needs by itself, so React need not be in scope: this rule of the
+    // suspicious category would only report noise.
     "react/react-in-jsx-scope": "off",
   },
   options: {
