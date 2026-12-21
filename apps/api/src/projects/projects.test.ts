@@ -3934,6 +3934,18 @@ describe("the repository of a project", () => {
     expect(JSON.stringify(invalid.body)).toContain("The identifier of a commit");
   });
 
+  it("says when the commits it has were made, by full sha, the others left out", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    executor.commitTimes.set("1a2b3c4".padEnd(40, "0"), "2026-12-20T09:30:00.000Z");
+    const { body } = await api()
+      .get(`/projects/${id}/repository/commit-dates`)
+      .query({ shas: `1a2b3c4,${"f".repeat(40)}` })
+      .expect(200);
+    expect(body).toEqual({ dates: { ["1a2b3c4".padEnd(40, "0")]: "2026-12-20T09:30:00.000Z" } });
+    await api().get(`/projects/${id}/repository/commit-dates`).query({ shas: "HEAD" }).expect(400);
+  });
+
   it("says when each version of a workflow started, as the executor reads it (ADR 0022)", async () => {
     const id = await newProject();
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
