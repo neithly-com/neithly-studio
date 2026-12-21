@@ -38,6 +38,19 @@ L'outil reconnaît un élément à la fin du nom de son fichier : `.workflow.ts`
 `*.module.ts`, et une table exportée par `packages/db/src/schema.ts`. L'éditeur le fait pour ce
 qu'il crée, et le panneau Problèmes signale ce qui manque.
 
+### Une colonne privée
+
+Une colonne qui garde un secret (un hash de mot de passe, un jeton) s'enveloppe dans
+`privateColumn`, importé de `@repo/db` (`../private-column` dans `packages/db`) :
+
+```ts
+password_hash: privateColumn(text().notNull()),
+```
+
+La page Base de données la masque par défaut ; le panneau Colonnes la montre, et le choix est gardé
+dans le navigateur. C'est un réglage d'affichage, pas une protection : la colonne reste lue, écrite
+et exportée comme les autres (une route de l'API décide qui la voit).
+
 ## Un workflow en code
 
 ```ts

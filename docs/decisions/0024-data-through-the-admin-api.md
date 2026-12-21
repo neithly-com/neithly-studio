@@ -89,5 +89,12 @@ and come with stage 10 of the roadmap.
 - The table is changed from "All tables", not from a list over the rows; the heading of the rows
   names it. A table an extension brought wears that extension's tag (`ExtensionTag`), read from the
   extensions of the branch the environment follows.
+- **Private columns (revision 23, `tables.private`).** The code marks a column with
+  `privateColumn(text().notNull())`, a function around the builder (a builder takes no method, and
+  `private` is a reserved word). The admin API says `private: true` on it; the console starts it
+  hidden (the column layout's default), and its panel of the columns shows it. Display only: no
+  value is withheld by the API, which stays a read of the data under its admin key. The drawer of a
+  related row leaves private columns out. The element index reads `privateColumn(…)` as the column
+  it wraps, and the edits of the form work inside the call.
 - A value that points at a row opens it in a drawer (read only, stackable, with "back"), where it
   used to jump to the rows of the other table; "Open the table" keeps that way.

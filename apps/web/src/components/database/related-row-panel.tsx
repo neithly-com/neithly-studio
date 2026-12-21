@@ -148,16 +148,19 @@ export function RelatedRowPanel({
           </p>
         ) : (
           <dl className="flex flex-col gap-3">
-            {shown.table.columns.map((column) => (
-              <ValueLine
-                key={column.name}
-                column={column}
-                value={row[column.name]}
-                relation={relations.get(column.name)}
-                name={pointed.get(column.name)?.get(cellText(row[column.name]) ?? "")}
-                onOpen={onOpen}
-              />
-            ))}
+            {/* A private column stays out of a drawer opened by a click: its table shows it on request. */}
+            {shown.table.columns
+              .filter((column) => !column.private)
+              .map((column) => (
+                <ValueLine
+                  key={column.name}
+                  column={column}
+                  value={row[column.name]}
+                  relation={relations.get(column.name)}
+                  name={pointed.get(column.name)?.get(cellText(row[column.name]) ?? "")}
+                  onOpen={onOpen}
+                />
+              ))}
           </dl>
         )}
       </div>

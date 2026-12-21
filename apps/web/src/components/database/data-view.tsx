@@ -688,7 +688,13 @@ function TableRows({
       ),
     [table, relations, pointed, showRelated],
   );
-  const layout = useColumnLayout(`data:${ids.projectId}:${table.name}`, names, []);
+  // The columns its code marks private (revision 23) start hidden; the panel of the columns shows
+  // them, and a layout once saved keeps the choice.
+  const privateColumns = useMemo(
+    () => table.columns.filter((column) => column.private).map((column) => column.name),
+    [table],
+  );
+  const layout = useColumnLayout(`data:${ids.projectId}:${table.name}`, names, privateColumns);
   const grid = useTable({
     features: layoutFeatures,
     columns,
