@@ -95,11 +95,9 @@
     "choose": "Choose a value",
     "open": "Filter",
     "none": "All the rows, without a filter.",
-    "remove": "Remove the filter {{filter}}",
     "column": "Column",
     "comparison": "Comparison",
     "removeAll": "Remove all",
-    "add": "Add the filter",
     "ops": {
       "eq": "is equal to",
       "ne": "is not equal to",
@@ -112,7 +110,8 @@
       "notNull": "is not empty"
     },
     "zone": "In the time zone {{zone}}",
-    "title": "Filters of {{name}}"
+    "title": "Filters of {{name}}",
+    "filter": "Filter {{number}}"
   },
   "readOnly": {
     "protected": "Read only: protected environment. The data is changed in Local and in the environments that are not protected.",

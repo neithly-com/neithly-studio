@@ -215,10 +215,10 @@ describe("the database of an environment", () => {
     await screen.getByRole("button", { name: "Trier par quantity" }).click();
     await screen.getByRole("button", { name: /^Filtrer/ }).click();
     const filters = screen.getByRole("dialog", { name: "Filtres de orders" });
+    await filters.getByRole("button", { name: "Ajouter une condition" }).click();
     await filters.getByRole("combobox", { name: "Colonne" }).selectOptions("status");
     await filters.getByRole("textbox", { name: "Valeur" }).fill("paid");
-    await filters.getByRole("button", { name: "Ajouter le filtre" }).click();
-    await expect.element(filters.getByText("status est égal à paid")).toBeVisible();
+    await expect.element(filters.getByRole("group", { name: "Filtre 1" })).toBeVisible();
 
     const filter = JSON.stringify([{ column: "status", op: "eq", value: "paid" }]);
     await expect
@@ -883,7 +883,7 @@ describe("the menu of a column of the rows", () => {
     const filters = screen.getByRole("dialog", { name: "Filtres de orders" });
     await expect.element(filters.getByRole("combobox", { name: "Colonne" })).toHaveValue("status");
     await expect.element(filters.getByRole("textbox", { name: "Valeur" })).toHaveFocus();
-    await userEvent.keyboard("paid{Enter}");
+    await userEvent.keyboard("paid");
     await expect
       .poll(() => asked.at(-1)?.query)
       .toEqual({
@@ -1043,35 +1043,52 @@ describe("the fields of a row, each by the type of its column", () => {
     await expect.element(panel.getByRole("textbox", { name: "carrier" })).toHaveValue("bike");
   });
 
-  it("filters a column by the field of its type, and says its value in words", async () => {
+  it("filters a column by the field of its type, a filter asking nothing until it has its value", async () => {
+    worker.use(
+      getListEnvironmentRowsMockHandler(({ request, params }) => {
+        asked.push({
+          table: params.table as string,
+          query: Object.fromEntries(new URL(request.url).searchParams),
+        });
+        return { rows: [delivery], total: 1 };
+      }),
+    );
     const screen = await renderApp(`${base}?table=deliveries`);
     await screen.getByRole("button", { name: /^Filtrer/ }).click();
     const filters = screen.getByRole("dialog", { name: "Filtres de deliveries" });
-    const column = filters.getByRole("combobox", { name: "Colonne" });
-    const add = filters.getByRole("button", { name: "Ajouter le filtre" });
+    const add = filters.getByRole("button", { name: "Ajouter une condition" });
+    const line = (number: number) => filters.getByRole("group", { name: `Filtre ${number}` });
+    const kept = () =>
+      JSON.parse(
+        (screen.router.state.location.search.filters ?? []).length === 0
+          ? "[]"
+          : JSON.stringify(screen.router.state.location.search.filters),
+      );
 
     // A boolean: a switch, « Non » until it is turned on.
-    await column.selectOptions("paid");
-    const yes = filters.getByRole("switch", { name: "Valeur" });
+    await add.click();
+    await line(1).getByRole("combobox", { name: "Colonne" }).selectOptions("paid");
+    const yes = line(1).getByRole("switch", { name: "Valeur" });
     await expect.element(yes).toHaveAttribute("aria-checked", "false");
     await yes.click();
-    await add.click();
-    await expect.element(filters.getByText("paid est égal à Oui")).toBeVisible();
 
-    // An enum: its values, one to choose before the filter is added.
-    await column.selectOptions("state");
-    await expect.element(add).toBeDisabled();
-    await filters
+    // An enum: its values, one to choose before the filter asks anything of the rows.
+    await add.click();
+    await line(2).getByRole("combobox", { name: "Colonne" }).selectOptions("state");
+    await expect.poll(() => kept().at(-1)).toEqual({ column: "state", op: "eq" });
+    expect(asked.at(-1)?.query.filter).toBe(
+      JSON.stringify([{ column: "paid", op: "eq", value: "true" }]),
+    );
+    await line(2)
       .getByRole("group", { name: "Valeur" })
       .getByRole("button", { name: "out" })
       .click();
-    await add.click();
-    await expect.element(filters.getByText("state est égal à out")).toBeVisible();
 
-    // A moment, typed at this browser's hour, sent in UTC and said as typed.
-    await column.selectOptions("shipped_at");
-    await filters.getByRole("combobox", { name: "Comparaison" }).selectOptions("gt");
-    const moment = filters.getByLabelText("Valeur", { exact: true });
+    // A moment, typed at this browser's hour, sent in UTC.
+    await add.click();
+    await line(3).getByRole("combobox", { name: "Colonne" }).selectOptions("shipped_at");
+    await line(3).getByRole("combobox", { name: "Comparaison" }).selectOptions("gt");
+    const moment = line(3).getByLabelText("Valeur", { exact: true });
     await expect.element(moment).toHaveAttribute("type", "datetime-local");
     await expect
       .element(moment)
@@ -1079,33 +1096,84 @@ describe("the fields of a row, each by the type of its column", () => {
         `À l'heure de ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
       );
     await moment.fill("2026-12-10T07:15");
-    await add.click();
-    await expect
-      .element(filters.getByText("shipped_at est supérieur à 2026-12-10 07:15"))
-      .toBeVisible();
 
     // « contient » searches the text of any column: its value is text.
     // Which starts again from nothing: a value chosen in the list is not kept as text.
-    await column.selectOptions("state");
-    await filters.getByRole("combobox", { name: "Comparaison" }).selectOptions("eq");
-    await filters
+    await add.click();
+    await line(4).getByRole("combobox", { name: "Colonne" }).selectOptions("state");
+    await line(4)
       .getByRole("group", { name: "Valeur" })
       .getByRole("button", { name: "delivered" })
       .click();
-    await filters.getByRole("combobox", { name: "Comparaison" }).selectOptions("contains");
-    const text = filters.getByRole("textbox", { name: "Valeur" });
+    await line(4).getByRole("combobox", { name: "Comparaison" }).selectOptions("contains");
+    const text = line(4).getByRole("textbox", { name: "Valeur" });
     await expect.element(text).toHaveValue("");
     await text.fill("ou");
-    await add.click();
 
+    await expect.poll(kept).toEqual([
+      { column: "paid", op: "eq", value: "true" },
+      { column: "state", op: "eq", value: "out" },
+      { column: "shipped_at", op: "gt", value: new Date("2026-12-10T07:15").toISOString() },
+      { column: "state", op: "contains", value: "ou" },
+    ]);
+  });
+
+  it("groups the filters as the condition of an If is, all of them or any of them", async () => {
+    worker.use(
+      getListEnvironmentRowsMockHandler(({ request, params }) => {
+        asked.push({
+          table: params.table as string,
+          query: Object.fromEntries(new URL(request.url).searchParams),
+        });
+        return { rows: [delivery], total: 1 };
+      }),
+    );
+    const screen = await renderApp(`${base}?table=deliveries`);
+    await screen.getByRole("button", { name: /^Filtrer/ }).click();
+    const filters = screen.getByRole("dialog", { name: "Filtres de deliveries" });
+    await filters.getByRole("button", { name: "Ajouter une condition" }).click();
+    await filters.getByRole("combobox", { name: "Colonne" }).selectOptions("paid");
+    await filters.getByRole("switch", { name: "Valeur" }).click();
+
+    // A group of two filters joined by « ou », which asks nothing until their values are given.
+    await filters.getByRole("button", { name: "Ajouter un groupe" }).click();
+    const group = filters.getByRole("group", { name: "Groupe" });
+    await expect.element(group.getByRole("combobox", { name: "Reliées par" })).toHaveValue("or");
+    await expect.element(group.getByRole("group", { name: "Filtre 1" })).toBeVisible();
+    await group
+      .getByRole("group", { name: "Filtre 1" })
+      .getByRole("combobox", { name: "Colonne" })
+      .selectOptions("state");
+    await group
+      .getByRole("group", { name: "Filtre 1" })
+      .getByRole("group", { name: "Valeur" })
+      .getByRole("button", { name: "out" })
+      .click();
+    const second = group.getByRole("group", { name: "Filtre 2" });
+    await second.getByRole("combobox", { name: "Colonne" }).selectOptions("carrier");
+    await second
+      .getByRole("group", { name: "Valeur" })
+      .getByRole("button", { name: "courier" })
+      .click();
+
+    const sent = JSON.stringify([
+      { column: "paid", op: "eq", value: "true" },
+      {
+        any: [
+          { column: "state", op: "eq", value: "out" },
+          { column: "carrier", op: "eq", value: "courier" },
+        ],
+      },
+    ]);
+    await expect.poll(() => asked.at(-1)?.query.filter).toBe(sent);
+    // The address keeps the groups, so that a link, a reload or Back lands on the same rows.
+    expect(screen.router.state.location.search.filters).toEqual(JSON.parse(sent));
+
+    // Taking the group off leaves the first filter alone.
+    await group.getByRole("button", { name: "Retirer le groupe" }).click();
     await expect
-      .poll(() => screen.router.state.location.search.filters)
-      .toEqual([
-        { column: "paid", op: "eq", value: "true" },
-        { column: "state", op: "eq", value: "out" },
-        { column: "shipped_at", op: "gt", value: new Date("2026-12-10T07:15").toISOString() },
-        { column: "state", op: "contains", value: "ou" },
-      ]);
+      .poll(() => asked.at(-1)?.query.filter)
+      .toBe(JSON.stringify([{ column: "paid", op: "eq", value: "true" }]));
   });
 
   it("opens the filters of a boolean column on its switch", async () => {

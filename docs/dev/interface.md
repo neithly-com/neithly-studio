@@ -41,6 +41,9 @@ forms; this guide says how they look and respond.
 - Back and Forward move one screen at a time. Showing another object (a table, a tab, an opened
   run, event, extension or file) adds a history entry; typing in a filter, a search or a sort
   replaces the entry of the same screen (`replace: true`).
+- Conditions joined by and or or (the condition of an If, the filters of the rows of a table) are
+  drawn by `ConditionBlocks` (`components/ui/condition-blocks.tsx`): groups that nest, a grip to
+  drag, a trash to remove; the fields of one condition are the caller's.
 - A value among a closed list (an enum) is a chip (`ValueChip`), and one to choose among at most
   eight is a group of `ToggleChip` (`ChoiceChips`). What an extension brought into a project wears
   the tag of that extension (`ExtensionTag`).

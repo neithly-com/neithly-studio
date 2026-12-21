@@ -100,6 +100,8 @@ and come with stage 10 of the roadmap.
   group, `{ "any": [...] }` (a row meets one) or `{ "all": [...] }` (all), as the condition of an If
   is built; the list itself is an `all`. At most 4 levels, 20 items a group. Additive: a list of
   plain filters is read as ever, and the platform asks for `rows.groups` only when a request holds a
-  group (an older project is said to need regenerating, as for `in`).
+  group (an older project is said to need regenerating, as for `in`). The console draws them with
+  the blocks of the condition of an If; the address and the saved views keep the same list, and a
+  filter with no value yet asks of nothing.
 - A value that points at a row opens it in a drawer (read only, stackable, with "back"), where it
   used to jump to the rows of the other table; "Open the table" keeps that way.
