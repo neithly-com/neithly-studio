@@ -196,6 +196,20 @@ describe("a workflow whose runs go one at a time", () => {
     expect(screen.getByRole("combobox", { name: "Un seul à la fois" }).query()).toBeNull();
   });
 
+  it("offers its settings for a setting that names no field", async () => {
+    contentOf = (path) =>
+      path === PATH
+        ? BOOK.replace("  input: bookInput,", '  oneAtATime: "ghost",\n  input: bookInput,')
+        : BOOKED;
+    const screen = await open();
+
+    await expect
+      .element(screen.getByText(/^book fait passer ses runs un par un par ghost/))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Ouvrir ses réglages" }).click();
+    await expect.element(screen.getByRole("combobox", { name: "Un seul à la fois" })).toBeVisible();
+  });
+
   it("stays editable for one that already uses it", async () => {
     contentOf = (path) =>
       path === PATH ? BOOK : BOOKED.replace("  input:", "  oneAtATime: true,\n  input:");

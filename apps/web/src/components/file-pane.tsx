@@ -2089,7 +2089,8 @@ export function FilePane({
         <Notice key={problem.message}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{saidText(problem)}</span>
-            {tab !== "settings" && (
+            {/* Only for a setting that names no field: the others are mended in the code. */}
+            {tab !== "settings" && problem.code === "one-at-a-time-unknown-field" && (
               <Button variant="outline" size="xs" onClick={() => showTab("settings")}>
                 {t("workflows:oneAtATime.open")}
               </Button>

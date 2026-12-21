@@ -454,14 +454,12 @@
     "routeMaybeCaptured": "The route {{route}} may never receive a request: {{other}}, in {{file}}, takes them all if its module is declared before. Give them paths that do not overlap.",
     "turnField": "{{name}} runs one at a time by {{field}}, which is not a field of its input: they all wait behind one another. Choose a field in its settings.",
     "readThenWrite": {
-      "insert": "{{name}} reads {{table}}, decides, then adds a row to it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”.",
-      "update": "{{name}} reads {{table}}, decides, then changes a row in it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”.",
-      "delete": "{{name}} reads {{table}}, decides, then deletes a row from it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”."
+      "insert": "If {{name}} is started twice at the same time, both can add a row to {{table}}. In the step that adds it, read again with a lock on the row the decision depends on (`select … for update`), so that the second one waits and decides on what the first wrote.",
+      "update": "If {{name}} is started twice at the same time, both can change {{table}}. Add to the write the condition it was decided on, such as the status it was read in, so that the second one changes nothing.",
+      "delete": "If {{name}} is started twice at the same time, both can delete a row of {{table}}. Add to the write the condition it was decided on, such as the status it was read in, so that the second one changes nothing."
     },
     "readThenWriteUnique": {
-      "insert": "{{name}} reads {{table}}, decides, then adds a row to it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”, or make {{column}} unique in the table.",
-      "update": "{{name}} reads {{table}}, decides, then changes a row in it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”, or make {{column}} unique in the table.",
-      "delete": "{{name}} reads {{table}}, decides, then deletes a row from it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”, or make {{column}} unique in the table."
+      "insert": "If {{name}} is started twice at the same time, both can add a row to {{table}}. Make {{column}} unique in the table, so that the database refuses the second."
     },
     "columnGone": "The column {{column}} of {{table}} no longer exists, and version {{version}} of {{name}} still uses it: its unfinished runs would fail at that step. Put the column back, or retire version {{version}} once no run uses it.",
     "breaking": "Breaking change without a new version: {{reasons}} since commit {{commit}}, where version {{kept}} started. The runs started before would no longer find their steps: keep the old code in {{file}} and move to version {{version}}."
