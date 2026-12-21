@@ -196,26 +196,28 @@ export function PageHeader({
                       {crumb.switch && !last ? (
                         <EnvironmentSwitch place={crumb.switch} />
                       ) : crumb.link && !last ? (
-                        <Link
-                          {...crumb.link}
-                          title={title}
-                          // As wide as its name, the same gap on each side of a chevron; its target
-                          // (24 px with a mouse, 44 px on a touch screen) is drawn around it, in the
-                          // middle, and takes no room: a short name has no blank beside it. Its name is
-                          // cut with an ellipsis inside it, which would cut the target too. Pressed, it
-                          // shows it at once (a tap has no hover).
-                          className="hit-area block min-w-0 leading-[max(1.5rem,24px)] text-muted-foreground transition-colors hover:text-foreground active:text-foreground active:transition-none"
-                        >
-                          <span className="block truncate">{crumb.label}</span>
-                        </Link>
+                        <Tooltip content={title}>
+                          <Link
+                            {...crumb.link}
+                            // As wide as its name, the same gap on each side of a chevron; its target
+                            // (24 px with a mouse, 44 px on a touch screen) is drawn around it, in the
+                            // middle, and takes no room: a short name has no blank beside it. Its name is
+                            // cut with an ellipsis inside it, which would cut the target too. Pressed, it
+                            // shows it at once (a tap has no hover).
+                            className="hit-area block min-w-0 leading-[max(1.5rem,24px)] text-muted-foreground transition-colors hover:text-foreground active:text-foreground active:transition-none"
+                          >
+                            <span className="block truncate">{crumb.label}</span>
+                          </Link>
+                        </Tooltip>
                       ) : (
-                        <span
-                          aria-current={last ? "page" : undefined}
-                          title={title}
-                          className={cn("truncate", last && "font-medium")}
-                        >
-                          {crumb.label}
-                        </span>
+                        <Tooltip content={title}>
+                          <span
+                            aria-current={last ? "page" : undefined}
+                            className={cn("truncate", last && "font-medium")}
+                          >
+                            {crumb.label}
+                          </span>
+                        </Tooltip>
                       )}
                     </li>
                   );

@@ -126,9 +126,9 @@ export function EnvironmentSwitch({ place }: { place: EnvironmentSlugs }) {
         // Chromium scroll the page as it takes the focus.
         className="hit-area flex items-center gap-1 rounded-md border px-2 py-0.5 text-sm leading-6 font-medium [&_svg]:size-3.5"
       >
-        <span title={current.name} className="max-w-[8rem] truncate">
-          {current.name}
-        </span>
+        <Tooltip content={current.name}>
+          <span className="max-w-[8rem] truncate">{current.name}</span>
+        </Tooltip>
         <ChevronsUpDown aria-hidden className="text-muted-foreground" />
       </Menu.Trigger>
       <MenuPopup className="w-56">
@@ -209,9 +209,9 @@ function Segment({
       </span>
       {/* Its name is its visible text, then what a screen reader also says: the visible text
           comes first in it, whole, as a voice control reads it. */}
-      <span title={environment.name} className="truncate">
-        {environment.name}
-      </span>
+      <Tooltip content={environment.name}>
+        <span className="truncate">{environment.name}</span>
+      </Tooltip>
       {!current && failing && <FailureCount failed={failing.failed} hours={failing.hours} />}
       <span className="sr-only">: {look.words}</span>
     </>
@@ -287,9 +287,9 @@ function SwitchItem({
       disabled={desktopOnly}
       render={<Link {...overviewLink(placeOf(project, environment))} />}
     >
-      <span title={environment.name} className="min-w-0 flex-1 truncate">
-        {environment.name}
-      </span>
+      <Tooltip content={environment.name}>
+        <span className="min-w-0 flex-1 truncate">{environment.name}</span>
+      </Tooltip>
       {current && <Check aria-label={t("switch.current")} className="size-4" />}
     </Menu.Item>
   );
