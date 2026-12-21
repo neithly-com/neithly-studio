@@ -174,6 +174,14 @@ createOrder(@Body({ schema: createOrderInput }) body: CreateOrderInput) {
 To refuse a request, throw `new WorkflowError(404, "Unknown product")`: the API answers with that
 status and that message.
 
+A request that may be sent twice (a double click, a client that retries) carries an
+`Idempotency-Key` header: the same key with the same input, from the same sender, gives the answer
+of the first request and runs nothing again (`engine.runSync(workflow, input, { idempotencyKey })`).
+The key is kept 24 hours. A refusal the workflow decided is kept with it; a failure, or a refusal
+that says « not now » (408, 425, 429, a request that waited too long for its turn), frees the key.
+The same key with other data is a 422, and a request that finds its key still running waits up to
+10 seconds, then gets a 409.
+
 Settings of `@Workflow`, besides its trigger and its input:
 
 - `version`: raise it when a change would break the runs in progress.

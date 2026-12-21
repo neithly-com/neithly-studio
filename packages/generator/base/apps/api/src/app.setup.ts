@@ -17,7 +17,7 @@ import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 // end piece:engine
 import { type ApiEnv, ENV } from "#src/env";
 // piece:engine
-import { addIdempotencyHeader, idempotencyHeader } from "#src/workflows/idempotency-header";
+import { addIdempotencyHeader } from "#src/workflows/idempotency-header";
 import { WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
 // end piece:engine
 
@@ -52,10 +52,6 @@ export function configureApp(app: INestApplication) {
   // Each request counted by its route as it ends: what the admin API says of the performance of
   // the app (revision 9).
   app.use(recordRequests());
-  // piece:engine
-  // The key of a request that may be repeated, for the workflows it runs.
-  app.use(idempotencyHeader());
-  // end piece:engine
   app.useSecurityHeaders();
   // In development, the test mode, the data and the actions of the console write from its own
   // site, behind the key.

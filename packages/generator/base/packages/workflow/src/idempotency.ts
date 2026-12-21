@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { encode } from "./codec";
+import { decode, encode, type Json } from "./codec";
 import type { EngineLogger } from "./engine";
-import { WorkflowError } from "./errors";
+import { WorkflowBusy, WorkflowError } from "./errors";
 import type { KeyName, Store } from "./store";
 import type { StoredResponse } from "./tables/idempotency-keys";
 
@@ -24,6 +24,8 @@ export interface IdempotencyOptions {
 }
 
 export interface Replayed {
+  /** Who sends the key: the same key of another sender is another key. */
+  scope?: string;
   /** Called when the answer is the one of an earlier call, before it is given. */
   onReplay?: () => void;
 }
@@ -31,7 +33,7 @@ export interface Replayed {
 const sameKeyOtherRequest = () =>
   new WorkflowError(422, "This idempotency key was used for another request.");
 const stillRunning = () =>
-  new WorkflowError(409, "A request with this key is still running: try again in a moment.");
+  new WorkflowBusy(409, "A request with this key is still running: try again in a moment.");
 
 /** The hash of an input as the engine encodes it: the same data, the same hash. */
 export function hashOf(input: unknown) {
@@ -70,10 +72,10 @@ export class Idempotency {
     key: string,
     input: unknown,
     work: () => Promise<T>,
-    { onReplay }: Replayed = {},
+    { onReplay, scope = "" }: Replayed = {},
   ): Promise<T> {
     checkKey(key);
-    const name = { slug, key };
+    const name = { slug, scope, key };
     const requestHash = hashOf(input);
     const holder = randomUUID();
     const deadline = performance.now() + this.options.waitMs;
@@ -109,21 +111,29 @@ export class Idempotency {
   private async hold<T>(name: KeyName, holder: string, work: () => Promise<T>) {
     const heartbeat = setInterval(
       () => {
-        this.store
-          .renewKey(name, holder, this.options.leaseMs)
-          .catch((error: unknown) =>
+        this.store.renewKey(name, holder, this.options.leaseMs).then(
+          (held) => {
+            if (!held) {
+              this.logger.warn(name, "An idempotency key was lost: another call may run beside it");
+            }
+          },
+          (error: unknown) =>
             this.logger.warn({ err: error, ...name }, "An idempotency key could not be renewed"),
-          );
+        );
       },
       Math.floor(this.options.leaseMs / 3),
     );
     try {
       let output: T;
+      let stored: Json;
       try {
         output = await work();
+        // Before the answer is given: an output that cannot be kept must free the key, not fail
+        // after the effects with the key still held.
+        stored = encode(output);
       } catch (error) {
         // What the workflow decided: asking again would be refused the same way.
-        if (error instanceof WorkflowError && error.status >= 400 && error.status < 500) {
+        if (decidedRefusal(error)) {
           await this.finish(name, holder, {
             ok: false,
             status: error.status,
@@ -134,7 +144,7 @@ export class Idempotency {
         }
         throw error;
       }
-      await this.finish(name, holder, { ok: true, output: encode(output) });
+      await this.finish(name, holder, { ok: true, output: stored });
       return output;
     } finally {
       clearInterval(heartbeat);
@@ -161,7 +171,21 @@ export class Idempotency {
 
 function replay<T>(response: StoredResponse): T {
   if (response.ok) {
-    return response.output as T;
+    return decode(response.output) as T;
   }
   throw new WorkflowError(response.status, response.message);
+}
+
+/** The statuses that say « not now », not « no »: asking again may be answered. */
+const TRANSIENT = new Set([408, 425, 429]);
+
+/** A refusal the workflow decided, which asking again would get the same way. */
+function decidedRefusal(error: unknown): error is WorkflowError {
+  return (
+    error instanceof WorkflowError &&
+    !(error instanceof WorkflowBusy) &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    !TRANSIENT.has(error.status)
+  );
 }

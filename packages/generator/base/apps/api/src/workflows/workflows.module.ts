@@ -12,7 +12,13 @@ import {
   StandardSchemaValidationPipe,
   type Type,
 } from "@nestjs/common";
-import { APP_FILTER, BaseExceptionFilter, DiscoveryModule, DiscoveryService } from "@nestjs/core";
+import {
+  APP_FILTER,
+  APP_INTERCEPTOR,
+  BaseExceptionFilter,
+  DiscoveryModule,
+  DiscoveryService,
+} from "@nestjs/core";
 import type { Db } from "@repo/db";
 import {
   createEngine,
@@ -30,7 +36,7 @@ import { DB } from "#src/database";
 import { type ApiEnv, ENV, testModeOpen } from "#src/env";
 import { IDENTITY } from "#src/identity";
 import { VALKEY } from "#src/valkey";
-import { requestKey } from "#src/workflows/idempotency-header";
+import { IdempotencyInterceptor, requestKey } from "#src/workflows/idempotency-header";
 import {
   type DescribedWorkflow,
   EventsMetadata,
@@ -162,6 +168,8 @@ class WorkflowEventsModule {}
     Workflows,
     { provide: WORKFLOW_DB, inject: [DB], useFactory: (db: Db) => stepAwareDb(db) },
     { provide: APP_FILTER, useClass: WorkflowErrorFilter },
+    // The key of a request that may be repeated, for the workflows it runs.
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
   exports: [ENGINE, WORKFLOW_CATALOG, WORKFLOW_DB, Workflows],
 })

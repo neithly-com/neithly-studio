@@ -1,6 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 
+import {
+  type CallHandler,
+  type ExecutionContext,
+  Injectable,
+  type NestInterceptor,
+} from "@nestjs/common";
 import type { OpenAPIObject } from "@nestjs/swagger";
+import { Observable } from "rxjs";
 
 import type { WorkflowCatalog } from "#src/workflows/workflows.module";
 
@@ -10,9 +18,9 @@ export const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 /** Set on an answer that is the one of an earlier request with the same key. */
 export const REPLAYED_HEADER = "Idempotent-Replayed";
 
-/** What the middleware needs of Express: the package is the platform's, not a dependency here. */
+/** What the interceptor reads of the request and sets on the answer: Express, as the app sees it. */
 interface Req {
-  header(name: string): string | undefined;
+  headers: Record<string, string | string[] | undefined>;
 }
 interface Res {
   setHeader(name: string, value: string): unknown;
@@ -20,32 +28,59 @@ interface Res {
 
 interface RequestKey {
   key: string;
+  /** Who sends it: the same key of another sender is another key. */
+  scope: string;
   response: Res;
+  /** How many workflows the request ran: each one gets a key of its own. */
+  calls: number;
 }
 
 const current = new AsyncLocalStorage<RequestKey | undefined>();
 
+/** The credentials a request carries, hashed: a key means something for one sender only. */
+function scopeOf(headers: Req["headers"]) {
+  const credentials = ["authorization", "x-api-key", "cookie"].map((name) => headers[name] ?? "");
+  return createHash("sha256").update(JSON.stringify(credentials)).digest("hex");
+}
+
 /**
  * Keeps the key of the request for what the request runs, so that a route does not pass it by hand:
- * `Workflows.run` reads it. A middleware, not an interceptor: the rest of the request is `next()`,
- * and the store follows its asynchronous calls whatever the framework does with them.
+ * `Workflows.run` reads it. An interceptor runs once the body is read, and its store is entered
+ * when the handler is subscribed to: the store follows the handler's asynchronous calls. (A
+ * middleware, which runs before the body parser, loses it when the parser answers from the stream.)
  */
-export function idempotencyHeader() {
-  return (request: Req, response: Res, next: () => void) => {
-    const key = request.header(IDEMPOTENCY_KEY_HEADER);
-    current.run(key === undefined ? undefined : { key, response }, next);
-  };
+@Injectable()
+export class IdempotencyInterceptor implements NestInterceptor {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    if (context.getType() !== "http") return next.handle();
+    const http = context.switchToHttp();
+    const request = http.getRequest<Req>();
+    const header = request.headers[IDEMPOTENCY_KEY_HEADER.toLowerCase()];
+    const key = Array.isArray(header) ? header[0] : header;
+    if (key === undefined) return next.handle();
+    const store: RequestKey = {
+      key,
+      scope: scopeOf(request.headers),
+      response: http.getResponse<Res>(),
+      calls: 0,
+    };
+    return new Observable((subscriber) =>
+      current.run(store, () => next.handle().subscribe(subscriber)),
+    );
+  }
 }
 
 /** The key of the request being served, and where to say that its answer is a replay. */
 export function requestKey() {
   const found = current.getStore();
-  return (
-    found && {
-      idempotencyKey: found.key,
-      onReplay: () => void found.response.setHeader(REPLAYED_HEADER, "true"),
-    }
-  );
+  if (!found) return undefined;
+  // A request that runs two workflows has one key: the second gets a key of its own from it.
+  const call = found.calls++;
+  return {
+    idempotencyKey: call === 0 ? found.key : `${found.key}:${call}`,
+    scope: found.scope,
+    onReplay: () => void found.response.setHeader(REPLAYED_HEADER, "true"),
+  };
 }
 
 const METHODS = ["get", "put", "post", "delete", "patch"] as const;

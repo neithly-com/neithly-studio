@@ -101,8 +101,25 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
         .send({ order: "refused" });
 
     expect((await send().expect(409)).body).toMatchObject({ message: "Already invoiced" });
-    await send().expect(409);
+    const again = await send().expect(409);
+    expect(again.headers["idempotent-replayed"]).toBe("true");
     expect(invoiced.get("refused")).toBe(1);
+  });
+
+  it("does not give the answer of a sender to another sender with the same key", async () => {
+    const client = await apiClient(app);
+    const post = (token: string) =>
+      client
+        .post("/idempotency-probe/invoices")
+        .set("Idempotency-Key", "shared-1")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ order: "e" });
+
+    await post("ada").expect(201);
+    const other = await post("grace").expect(201);
+
+    expect(other.headers["idempotent-replayed"]).toBeUndefined();
+    expect(invoiced.get("e")).toBe(2);
   });
 
   it("declares the header, optional, on the route of the workflow only", () => {
