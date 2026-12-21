@@ -96,6 +96,9 @@ export const ADMIN_FEATURES = [
   // Revision 23: the columns the code marks private (`privateColumn(…)`), which the console hides by
   // default (`tables[].columns[].private`).
   "tables.private",
+  // Revision 24: the filters of the rows may be grouped, `{ "any": [...] }` or `{ "all": [...] }`,
+  // up to 4 levels (`rows.groups`).
+  "rows.groups",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
@@ -548,11 +551,28 @@ export const adminRowSchema = z.object({ row: adminRowValuesSchema });
 
 export const adminDeletedSchema = z.object({ deleted: z.int().min(0) });
 
-export const rowFilterSchema = z.object({
+const rowFilterLeafSchema = z.object({
   column: z.string().min(1),
   op: z.enum(ROW_FILTER_OPS),
   value: z.unknown().optional(),
 });
+
+/** A filter, or (revision 24) a group of them kept all together (`all`) or any one (`any`). */
+export type RowFilterNode =
+  | z.infer<typeof rowFilterLeafSchema>
+  | { all: RowFilterNode[] }
+  | { any: RowFilterNode[] };
+
+/** The most levels of groups a filter holds: those of the conditions of an If. */
+export const MAX_ROW_FILTER_DEPTH = 4;
+
+export const rowFilterSchema: z.ZodType<RowFilterNode> = z.lazy(() =>
+  z.union([
+    rowFilterLeafSchema,
+    z.object({ all: z.array(rowFilterSchema).min(1).max(MAX_ROW_FILTERS) }),
+    z.object({ any: z.array(rowFilterSchema).min(1).max(MAX_ROW_FILTERS) }),
+  ]),
+);
 
 export type AdminTables = z.infer<typeof adminTablesSchema>;
 export type AdminTable = z.infer<typeof adminTableSchema>;
@@ -581,15 +601,32 @@ function isFilterList(text: string) {
  * for it first, so that an older project is said to need regenerating rather than refusing.
  */
 export function filtersUseIn(text: string | undefined) {
-  if (text === undefined) return false;
+  const leaves = (nodes: readonly RowFilterNode[]): RowFilterNode[] =>
+    nodes.flatMap((node) =>
+      "all" in node ? leaves(node.all) : "any" in node ? leaves(node.any) : [node],
+    );
+  const parsed = parsedFilters(text);
+  return (
+    parsed !== undefined && leaves(parsed).some((filter) => "op" in filter && filter.op === "in")
+  );
+}
+
+/** The filters of a request as the admin API reads them, none when there are none or no good ones. */
+function parsedFilters(text: string | undefined) {
+  if (text === undefined) return undefined;
   try {
-    return z
-      .array(rowFilterSchema)
-      .parse(JSON.parse(text))
-      .some((filter) => filter.op === "in");
+    return z.array(rowFilterSchema).parse(JSON.parse(text));
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+/**
+ * Whether a list of filters in JSON holds a group, which only revision 24 reads (`rows.groups`): the
+ * platform asks for it first, as for `in`.
+ */
+export function filtersUseGroups(text: string | undefined) {
+  return parsedFilters(text)?.some((node) => "all" in node || "any" in node) ?? false;
 }
 
 /** Revision 6: what the platform asks of a page of rows, which it relays as it is. */
