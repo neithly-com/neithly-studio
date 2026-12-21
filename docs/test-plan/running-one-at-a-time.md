@@ -32,8 +32,9 @@ run in a generated project, with `check-project`.
 
 ### The header on the routes (task 2)
 
-| Cond. | Expected                                                                                                                                                   | Status and test                                                      |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| N     | A route that runs a workflow takes `Idempotency-Key`: a repeat gets the first answer, marked `Idempotent-Replayed: true`; without a key it runs each time. | covered: `generator/base/apps/api/src/workflows/idempotency.test.ts` |
-| I     | The same key with other data is a 422, a key that is not valid a 400; a refusal of the workflow is answered again, not run again.                          | covered: `generator/base/apps/api/src/workflows/idempotency.test.ts` |
-| E     | The OpenAPI document declares the header, optional, on the route of each workflow and on no other.                                                         | covered: `generator/base/apps/api/src/workflows/idempotency.test.ts` |
+| Cond. | Expected                                                                                                                                                   | Status and test                                                          |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| N     | A route that runs a workflow takes `Idempotency-Key`: a repeat gets the first answer, marked `Idempotent-Replayed: true`; without a key it runs each time. | covered: `generator/base/apps/api/src/workflows/idempotency.test.ts`     |
+| I     | The same key with other data is a 422, a key that is not valid a 400; a refusal of the workflow is answered again, not run again.                          | covered: `generator/base/apps/api/src/workflows/idempotency.test.ts`     |
+| B     | A request that runs several workflows numbers their keys; past 255 characters the derived key is a hash and stays valid, the same on a retry.              | covered: `generator/base/apps/api/src/workflows/idempotency-key.test.ts` |
+| E     | The OpenAPI document declares the header, optional, on the route of each workflow and on no other.                                                         | covered: `generator/base/apps/api/src/workflows/idempotency.test.ts`     |
