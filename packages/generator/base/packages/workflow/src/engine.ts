@@ -9,6 +9,7 @@ import { BackgroundLoop } from "./background-loop";
 import { decode, encode } from "./codec";
 import { Dispatcher } from "./dispatcher";
 import type { Faults } from "./faults";
+import { Idempotency } from "./idempotency";
 import { createRegistry, type EventDefinition, type WorkflowDefinition } from "./registry";
 import { executeRun, type RunnerDeps } from "./runner";
 import { type RunRow, Store } from "./store";
@@ -150,8 +151,16 @@ export interface Engine {
    * alone telling whether the run is due.
    */
   execute(runId: string): Promise<ExecutionOutcome>;
-  /** Runs a workflow in the request: not recorded, and not resumed if the process dies. */
-  runSync<Output>(workflow: WorkflowDefinition<Output>, input: unknown): Promise<Output>;
+  /**
+   * Runs a workflow in the request: not recorded, and not resumed if the process dies. With an
+   * idempotency key (ADR 0060), a request that comes back with it is not run again: it gets the
+   * answer of the first, and `onReplay` is called before.
+   */
+  runSync<Output>(
+    workflow: WorkflowDefinition<Output>,
+    input: unknown,
+    options?: { idempotencyKey?: string; onReplay?: () => void },
+  ): Promise<Output>;
   /** Distributes the emissions not yet dispatched, and returns how many. */
   dispatchOnce(): Promise<number>;
   /** Wakes the due runs and those whose lease has expired, and returns how many. */
@@ -164,6 +173,12 @@ export interface Engine {
  * down, the queue must not grow by a job per run per pass.
  */
 const CATCH_UP_BATCH = 500;
+
+/** How long an idempotency key is kept (ADR 0060): as long as a client may retry. */
+const IDEMPOTENCY_KEY_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** How long a request waits for the call that holds its key, before it is told to come back. */
+const IDEMPOTENCY_WAIT_MS = 10_000;
 
 const consoleLogger: EngineLogger = {
   warn: (context, message) => console.warn(message, context),
@@ -224,6 +239,12 @@ export function createEngine(options: EngineOptions): Engine {
     waitMs: leaseMs,
   });
 
+  const idempotency = new Idempotency(store, logger, {
+    ttlMs: IDEMPOTENCY_KEY_TTL_MS,
+    leaseMs: Math.floor(leaseMs / 2),
+    waitMs: IDEMPOTENCY_WAIT_MS,
+  });
+
   const runnerDeps: RunnerDeps = {
     store,
     registry,
@@ -255,6 +276,7 @@ export function createEngine(options: EngineOptions): Engine {
     // Those whose turn came and whom nobody woke: the run before was cancelled, or its worker died
     // as it ended. Due from now on, they are in what follows.
     await store.wakeNextInLine(CATCH_UP_BATCH);
+    await store.deleteExpiredKeys(CATCH_UP_BATCH);
     if ((await wakeQueue.backlog()) >= CATCH_UP_BATCH) {
       return 0;
     }
@@ -492,8 +514,14 @@ export function createEngine(options: EngineOptions): Engine {
     },
 
     execute: (runId) => executeRun(runnerDeps, runId),
-    runSync: (workflow, input) =>
-      runSync({ store, registry, logger, requestTurns }, workflow, input),
+    runSync: (workflow, input, { idempotencyKey, onReplay } = {}) => {
+      const run = () => runSync({ store, registry, logger, requestTurns }, workflow, input);
+      return idempotencyKey === undefined
+        ? run()
+        : idempotency.run(workflow.slug, idempotencyKey, input, run, {
+            ...(onReplay ? { onReplay } : {}),
+          });
+    },
     dispatchOnce: () => dispatcher.dispatchOnce(),
     catchUpOnce,
   };

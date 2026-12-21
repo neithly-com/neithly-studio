@@ -13,3 +13,17 @@ The setting `oneAtATime` (ADR 0031). Its engine tests run in a generated project
 | X     | A dead worker keeps its turn and resumes with it; a cancelled run gives it back once its step is finished; a request that lost its turn stops and undoes what it did.                            | covered: `generator/base/packages/workflow/src/robustness/23-one-at-a-time.test.ts`                                                            |
 | C     | Fifteen runs, or twenty requests, for the same value: a single one reserves.                                                                                                                     | covered: `generator/base/packages/workflow/src/robustness/23-one-at-a-time.test.ts`                                                            |
 | E     | A durable workflow that became a route waits for its durable runs. A project from before the setting is told to update the code of the tool.                                                     | covered: `generator/base/packages/workflow/src/robustness/23-one-at-a-time.test.ts`, `web/src/one-at-a-time.test.tsx`                          |
+
+## Idempotency keys on the routes of workflows
+
+An `Idempotency-Key` on a workflow run in a request (ADR 0060, task 1: the engine). Its engine tests
+run in a generated project, with `check-project`.
+
+| Cond. | Expected                                                                                                                       | Status and test                                                                        |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| N     | A request that repeats a key gets the first answer and starts nothing; without a key, nothing changes.                         | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
+| B     | A key is 1 to 255 printable characters, else 400.                                                                              | covered: `24-idempotency-keys.test.ts`                                                 |
+| I     | The same key with another input is refused with 422 and runs nothing.                                                          | covered: `24-idempotency-keys.test.ts`                                                 |
+| X     | A refusal of the workflow (4xx) is kept; a failure frees the key; a key held by a dead process is taken once its time is over. | covered: `24-idempotency-keys.test.ts`                                                 |
+| C     | Twenty requests with one key, from two processes: one run. A request waits for the call that runs and gives its answer.        | covered: `24-idempotency-keys.test.ts`                                                 |
+| E     | Expired keys are deleted by the catch-up task, and an expired key is taken again.                                              | covered: `24-idempotency-keys.test.ts`                                                 |
