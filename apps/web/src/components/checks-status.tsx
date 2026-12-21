@@ -54,6 +54,7 @@ import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { withoutAnsi } from "#src/lib/ansi";
@@ -243,15 +244,16 @@ export function JobBadge({
 }) {
   return (
     <PopoverRoot open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger
-        ref={trigger}
-        title={message}
-        aria-label={message}
-        className={badgeClassName(tone, word !== undefined)}
-      >
-        {icon}
-        {word !== undefined && <span>{word}</span>}
-      </Popover.Trigger>
+      <Tooltip content={message}>
+        <Popover.Trigger
+          ref={trigger}
+          aria-label={message}
+          className={badgeClassName(tone, word !== undefined)}
+        >
+          {icon}
+          {word !== undefined && <span>{word}</span>}
+        </Popover.Trigger>
+      </Tooltip>
       <PopoverPopup
         label={label}
         align="end"

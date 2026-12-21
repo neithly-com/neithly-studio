@@ -177,8 +177,9 @@ Si vous préférez une fenêtre à part à un onglet de votre navigateur, instal
 bureau. C'est la même console, dans une fenêtre : elle ne contient aucun serveur, l'outil doit donc
 tourner d'abord (étapes 1 à 4).
 
-1. Téléchargez l'installeur de votre système : dans l'outil, **Préférences**, **Application de
-   bureau**, ou la [dernière version](https://github.com/neithly-com/nocode-platform/releases/latest) : `.exe` pour
+1. Téléchargez l'installeur de votre système : le bouton discret **Application bureau** à droite de
+   la barre du haut (il disparaît une fois pressé : un navigateur ne sait pas que l'application est
+   installée), dans l'outil, **Préférences**, **Application de bureau**, ou la [dernière version](https://github.com/neithly-com/nocode-platform/releases/latest) : `.exe` pour
    Windows, `.dmg` pour macOS, `.AppImage` pour Linux (`chmod +x`, puis lancez-le).
 2. Ouvrez-le. Les installeurs ne sont pas encore signés, le système prévient donc la première fois :
    sous Windows, **Informations complémentaires** puis **Exécuter quand même** ; sous macOS, clic droit
