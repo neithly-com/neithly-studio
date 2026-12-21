@@ -6,10 +6,12 @@ import { userEvent } from "vitest/browser";
 import { getReadApplicationRoutesQueryKey } from "#src/api/generated/api";
 import {
   getListEnvironmentWorkflowsMockHandler,
+  getDeleteApplicationMockHandler,
   getListProjectsMockHandler,
   getReadApplicationLogsMockHandler,
   getReadApplicationMetricsMockHandler,
   getReadApplicationRoutesMockHandler,
+  getReadApplicationsMockHandler,
   getReadEnvironmentHealthMockHandler,
   getReadEnvironmentPlanMockHandler,
   getReadEnvironmentRunStatsMockHandler,
@@ -248,6 +250,200 @@ describe("the page of an application", () => {
     await userEvent.fill(name, "API de la boutique");
     await userEvent.keyboard("{Enter}");
     expect(sent).toHaveLength(1);
+  });
+
+  it("makes a group from the list of its tab of settings, and files the application in it", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      getRenameApplicationMockHandler(async ({ request }) => {
+        const body = (await request.json()) as { name: string; group: string | null };
+        sent.push(body);
+        return { ...project.applications[0]!, ...body };
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    await screen.getByRole("combobox", { name: "Groupe" }).selectOptions("Nouveau groupe…");
+    const named = screen.getByRole("textbox", { name: "Nom du nouveau groupe" });
+    await expect.element(named).toHaveFocus();
+    // Nothing is sent for a name left empty: the field closes.
+    await userEvent.keyboard("{Enter}");
+    await expect.element(named).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+
+    await screen.getByRole("combobox", { name: "Groupe" }).selectOptions("Nouveau groupe…");
+    await userEvent.fill(screen.getByRole("textbox", { name: "Nom du nouveau groupe" }), "Interne");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => sent)
+      .toEqual([{ name: project.applications[0]!.name, group: "Interne" }]);
+  });
+
+  it("deletes an application whose folder is gone in two steps from its tab of settings, then goes back to the project", async () => {
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
+    let deleted = 0;
+    worker.use(
+      getListProjectsMockHandler(() => ({
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
+      })),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: null,
+        changed: false,
+        applications: [gone],
+        kinds: {},
+        unrecognised: [],
+      }),
+      getDeleteApplicationMockHandler(() => {
+        deleted += 1;
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    await expect
+      .element(screen.getByText(/^Pas de dossier dans le dépôt : apps\/api/))
+      .toBeVisible();
+    await screen.getByRole("button", { name: `Supprimer l'application ${gone.name}…` }).click();
+    const dialog = screen.getByRole("alertdialog", {
+      name: `Supprimer l'application ${gone.name} ?`,
+    });
+    await dialog.getByRole("button", { name: `Je veux supprimer ${gone.name}` }).click();
+    await dialog.getByRole("textbox", { name: "Nom de l'application" }).fill(gone.name);
+    await dialog.getByRole("button", { name: `Supprimer ${gone.name}` }).click();
+
+    await expect.poll(() => deleted).toBe(1);
+    await expect
+      .poll(() => screen.router.state.location.pathname)
+      .toBe(`/projects/${project.slug}`);
+  });
+
+  it("says both branches when its folder is gone from that of Dev too (N3)", async () => {
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
+      }),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: "dev",
+        problem: null,
+        changed: false,
+        applications: [gone],
+        kinds: {},
+        unrecognised: [],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+
+    await expect
+      .element(
+        screen.getByText(
+          "Pas de dossier dans le dépôt : apps/api n'est plus sur main ni sur dev. Ses adresses restent jusqu'à ce que vous la supprimiez.",
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it("says why a folder is no longer an application, and offers to delete it", async () => {
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
+      }),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: null,
+        changed: false,
+        applications: [gone],
+        kinds: {},
+        unrecognised: [{ folder: "api", reason: "not_json" }],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+
+    await expect
+      .element(screen.getByText("Pas reconnue : Son package.json n'est pas un objet JSON."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: `Supprimer l'application ${gone.name}…` }))
+      .toBeVisible();
+  });
+
+  it("shows an application to come as such, and deletes it with its files kept in the changes", async () => {
+    const upcoming = {
+      ...project.applications[0]!,
+      missingSince: "2026-12-08T10:00:00.000Z",
+      upcoming: true,
+    };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...project, applications: [upcoming, ...project.applications.slice(1)] }],
+      }),
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: null,
+        changed: false,
+        applications: [upcoming],
+        kinds: {},
+        unrecognised: [],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+
+    await expect
+      .element(
+        screen.getByText(
+          "Pas encore lue : ses fichiers attendent d'être commités, ou leur branche d'être fusionnée.",
+        ),
+      )
+      .toBeVisible();
+    await screen.getByRole("button", { name: `Supprimer l'application ${upcoming.name}…` }).click();
+    await expect
+      .element(
+        screen
+          .getByRole("alertdialog")
+          .getByText(
+            "Ses fichiers restent dans les changements de leur branche, où les abandonner.",
+          ),
+      )
+      .toBeVisible();
+  });
+
+  it("refuses a name another application has, and says it under the field", async () => {
+    worker.use(
+      http.patch("*/projects/:projectId/applications/:applicationId", () =>
+        HttpResponse.json(
+          { statusCode: 409, message: "The project already has an application named Site." },
+          { status: 409 },
+        ),
+      ),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    const name = screen.getByRole("textbox", { name: "Nom" });
+    await userEvent.fill(name, "Site");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
+    await expect
+      .element(screen.getByText("Ce projet a déjà une application de ce nom."))
+      .toBeVisible();
+  });
+
+  it("offers no deletion while its folder is there and the executor cannot say how", async () => {
+    worker.use(
+      getReadApplicationsMockHandler({
+        branch: "main",
+        devBranch: null,
+        problem: "executor_unavailable",
+        changed: false,
+        applications: [],
+        kinds: {},
+        unrecognised: [],
+      }),
+    );
+    const screen = await renderApp(`${api}?tab=settings`);
+    await expect.element(screen.getByRole("textbox", { name: "Nom" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Zone de danger" }).elements()).toEqual([]);
   });
 
   it("refuses an empty name in the field, without sending it", async () => {

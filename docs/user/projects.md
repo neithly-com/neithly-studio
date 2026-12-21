@@ -21,16 +21,17 @@ Choose its model: **NestJS**, with workflows, events and tables, or one an exten
 as **FastAPI**, in Python (import it first, see [Extensions](projects.md#extensions)), with its health, its admin API and its logs, which reads the tables of
 the project through SQLAlchemy. Workflows and events stay in the NestJS APIs.
 The page of each application names its framework, as its code says it; a FastAPI one has no tab
-Workflows. Its **Settings** tab, opened by the gear of the application on the project page, changes its name and its group; its folder and its type are read from the code.
+Workflows. Its **Settings** tab, opened by the gear of the application on the project page, changes its name and its group (chosen in the list, or **New group…** names another; a group exists while an application is in it); its folder and its type are read from the code.
 Committed on the branch of Dev, it runs there at once, before any merge. Deleted on that branch, it
 stops there, and stays in the project as long as the default branch has it.
 
 To take an application away:
 
-1. In **Project settings › General**, choose **Remove…** on its line. The deletion of its folder goes
-   into the changes of the branch of Dev.
+1. In the **Settings** tab of the application, under **Danger zone**, choose **Remove…**. The deletion
+   of its folder goes into the changes of the branch of Dev.
 2. Commit it in the editor, then merge it into the default branch.
-3. Back in the settings, **Delete…** then makes the tool forget its addresses and its keys.
+3. Back in the same place, **Delete…** then makes the tool forget its addresses and its keys, and
+   leads back to the project.
 
 The tool also finds the applications that you add to the repository yourself. It reads them on the
 default branch and on the branch of Dev. When it does not recognise a folder, it says why in the

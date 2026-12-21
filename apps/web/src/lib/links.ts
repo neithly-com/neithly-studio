@@ -82,16 +82,12 @@ export const projectEditorLink = (
   } = {},
 ) => linkOptions({ to: "/projects/$project/editor", params: { project }, search });
 
-/**
- * The settings of a project, at its general tab: at its applications there, or at its repository
- * tab.
- */
-export const projectSettingsLink = (project: string, part?: "applications" | "repository") =>
+/** The settings of a project, at its general tab or at its repository tab. */
+export const projectSettingsLink = (project: string, part?: "repository") =>
   linkOptions({
     to: "/projects/$project/settings",
     params: { project },
     search: part === "repository" ? { tab: "repository" as const } : {},
-    hash: part === "applications" ? "applications" : undefined,
   });
 
 /** The settings of an environment: its name, its look, its branch, its deployments. */

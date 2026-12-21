@@ -24,16 +24,17 @@ modèle qu'apporte une extension, comme **FastAPI**, en Python (importez-la d'ab
 d'administration et ses journaux, qui lit les tables du projet avec SQLAlchemy. Les workflows et les
 événements restent dans les API NestJS.
 La page de chaque application nomme son framework, tel que son code le dit ; une application FastAPI
-n'a pas d'onglet Workflows. Son onglet **Réglages**, ouvert par l'engrenage de l'application sur la page du projet, change son nom et son groupe ; son dossier et son type sont lus dans le code.
+n'a pas d'onglet Workflows. Son onglet **Réglages**, ouvert par l'engrenage de l'application sur la page du projet, change son nom et son groupe (choisi dans la liste, ou **Nouveau groupe…** en nomme un autre ; un groupe existe tant qu'une application y est rangée) ; son dossier et son type sont lus dans le code.
 Commitée sur la branche de Dev, elle y tourne aussitôt, avant toute fusion. Supprimée sur cette
 branche, elle s'y arrête, et reste dans le projet tant que la branche par défaut l'a.
 
 Pour retirer une application :
 
-1. Dans **Réglages du projet › Général**, choisissez **Retirer…** sur sa ligne. La suppression de son
-   dossier va dans les changements de la branche de Dev.
+1. Dans l'onglet **Réglages** de l'application, sous **Zone de danger**, choisissez **Retirer…**. La
+   suppression de son dossier va dans les changements de la branche de Dev.
 2. Commitez-la dans l'éditeur, puis fusionnez-la dans la branche par défaut.
-3. De retour dans les réglages, **Supprimer…** fait alors oublier à l'outil ses adresses et ses clés.
+3. De retour au même endroit, **Supprimer…** fait alors oublier à l'outil ses adresses et ses clés, et
+   ramène au projet.
 
 L'outil trouve aussi les applications que vous ajoutez vous-même au dépôt. Il les lit sur la branche
 par défaut et sur la branche de Dev. Quand il ne reconnaît pas un dossier, il dit pourquoi dans les

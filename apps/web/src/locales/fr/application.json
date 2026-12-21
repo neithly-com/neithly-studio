@@ -28,7 +28,11 @@
   },
   "settings": {
     "title": "Réglages de l'application",
-    "groupHint": "Le groupe range l'application dans les tableaux et la barre latérale. Les groupes se créent et se renomment dans les réglages du projet."
+    "groupHint": "Le groupe range l'application dans les tableaux et la barre latérale. Un groupe existe tant qu'une application y est rangée.",
+    "newGroup": "Nouveau groupe…",
+    "newGroupName": "Nom du nouveau groupe",
+    "danger": "Zone de danger",
+    "dangerHint": "Retirer une application de l'outil : son dossier est d'abord retiré du code, puis l'application est supprimée une fois son dossier disparu."
   },
   "missing": "Application introuvable",
   "missingHint": "Ce projet n'a pas cette application, ou plus.",
