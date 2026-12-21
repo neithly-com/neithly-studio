@@ -799,7 +799,7 @@ export class Store {
       select count(*)::int as count from gone
     `);
     const [first] = Array.isArray(result) ? result : [result];
-    return Number(first?.rows[0]?.count ?? 0);
+    return Number(first?.rows?.[0]?.count ?? 0);
   }
 
   /** Gives the run back until its step `stepKey` is due. */
