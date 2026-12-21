@@ -55,6 +55,7 @@ export function DrawerEdge({
   size,
   side = "left",
   min = DRAWER_MIN,
+  className,
 }: {
   /** What it sizes: « Largeur du panneau du run ». */
   label: string;
@@ -63,6 +64,8 @@ export function DrawerEdge({
   side?: "left" | "right";
   /** The narrowest the drawer gets. */
   min?: number;
+  /** What it adds to its own: where it shows. */
+  className?: string;
 }) {
   const { t } = useTranslation(["shell", "common"]);
   const edge = useRef<HTMLSpanElement>(null);
@@ -145,6 +148,7 @@ export function DrawerEdge({
         "after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-primary/60 after:opacity-0 after:transition-opacity after:duration-fast",
         "hover:after:opacity-100 focus-visible:bg-primary/15 focus-visible:after:bg-primary focus-visible:after:opacity-100",
         active && "after:bg-primary after:opacity-100",
+        className,
       )}
     />
   );

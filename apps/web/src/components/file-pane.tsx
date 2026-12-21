@@ -125,6 +125,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { TabList } from "#src/components/ui/page-tabs";
 import { Segmented } from "#src/components/ui/segmented";
+import { SplitPane } from "#src/components/ui/split-pane";
 import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
@@ -1926,57 +1927,64 @@ export function FilePane({
       >
         {/* The preview of a Markdown file beside its source, under it in a narrow pane. The code
             keeps its place in the tree whatever the view: it is never mounted again. */}
-        <div className="flex h-full flex-col @2xl:flex-row">
-          <div className="min-h-0 min-w-0 flex-1">
-            <Suspense fallback={<Loading>{t("repository:conflicts.editorLoading")}</Loading>}>
-              <CodeContextMenu
-                editor={handle}
-                readOnly={locked}
-                named={languageId !== undefined}
-                formats={language === "typescript" && path.endsWith(".ts")}
-                partAtCaret={() => partAtCaret() !== undefined}
-                onCommand={commands.run}
-                onOpenPart={openPart}
-                onNotice={commands.say}
-              >
-                <FileEditor
-                  text={text}
-                  language={language}
+        <SplitPane
+          id="markdown"
+          label={t("views.previewWidth")}
+          className="h-full"
+          start={
+            <div className="min-h-0 min-w-0 flex-1">
+              <Suspense fallback={<Loading>{t("repository:conflicts.editorLoading")}</Loading>}>
+                <CodeContextMenu
+                  editor={handle}
                   readOnly={locked}
-                  labelledBy={titleId}
-                  languageServer={
-                    languageId && languageServer?.client
-                      ? {
-                          client: languageServer.client,
-                          path,
-                          languageId,
-                          lint: languageServer.lint ?? undefined,
-                        }
-                      : undefined
-                  }
-                  onChange={onChange}
-                  onCursor={setCursor}
-                  onErrors={(count) => {
-                    setErrors(count);
-                    onErrors?.(path, count);
-                  }}
-                  onReady={(ready) => {
-                    handle.current = ready;
-                    setEditorReady(true);
-                  }}
+                  named={languageId !== undefined}
+                  formats={language === "typescript" && path.endsWith(".ts")}
+                  partAtCaret={() => partAtCaret() !== undefined}
                   onCommand={commands.run}
-                />
-              </CodeContextMenu>
-            </Suspense>
-          </div>
-          {markdownBeside && (
-            <MarkdownPreview
-              text={text}
-              className="flex-1 border-t @2xl:border-t-0 @2xl:border-l"
-              links={pageLinks(project.slug, branch, path)}
-            />
-          )}
-        </div>
+                  onOpenPart={openPart}
+                  onNotice={commands.say}
+                >
+                  <FileEditor
+                    text={text}
+                    language={language}
+                    readOnly={locked}
+                    labelledBy={titleId}
+                    languageServer={
+                      languageId && languageServer?.client
+                        ? {
+                            client: languageServer.client,
+                            path,
+                            languageId,
+                            lint: languageServer.lint ?? undefined,
+                          }
+                        : undefined
+                    }
+                    onChange={onChange}
+                    onCursor={setCursor}
+                    onErrors={(count) => {
+                      setErrors(count);
+                      onErrors?.(path, count);
+                    }}
+                    onReady={(ready) => {
+                      handle.current = ready;
+                      setEditorReady(true);
+                    }}
+                    onCommand={commands.run}
+                  />
+                </CodeContextMenu>
+              </Suspense>
+            </div>
+          }
+          end={
+            markdownBeside && (
+              <MarkdownPreview
+                text={text}
+                className="flex-1"
+                links={pageLinks(project.slug, branch, path)}
+              />
+            )
+          }
+        />
       </div>
       {!codeHidden && commands.references && (
         <ReferencesPanel

@@ -751,6 +751,7 @@
     "markdown": "View of the Markdown",
     "split": "Side by side",
     "preview": "Preview",
+    "previewWidth": "Width of the preview",
     "parts": "Nodes of the workflow"
   },
   "rename": {
