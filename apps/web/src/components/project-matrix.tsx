@@ -3,7 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { AppWindow, Layers, Lock, Server, Settings } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { getReadEnvironmentHealthQueryOptions, useGetRepository } from "#src/api/generated/api";
+import {
+  getReadEnvironmentHealthQueryOptions,
+  useGetRepository,
+  useReadCommitDates,
+} from "#src/api/generated/api";
 import type {
   Application,
   Environment,
@@ -15,6 +19,7 @@ import { FailureCount, overallOf } from "#src/components/environment-switch";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { byGroup } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import { commitLink } from "#src/lib/commit-link";
@@ -60,8 +65,33 @@ export function ProjectMatrix({ project }: { project: Project }) {
   // Where the settings of an application open: its page in the environment the project lands on.
   const landing = defaultEnvironmentOf(project);
   const home = landing ? placeOf(project, landing) : undefined;
-  const remote = useGetRepository(project.id, { query: { retry: false, staleTime: 60_000 } }).data
-    ?.remote;
+  const repository = useGetRepository(project.id, {
+    query: { retry: false, staleTime: 60_000 },
+  }).data;
+  const remote = repository?.remote;
+  // When the commit each environment runs was made: the date of its last update (VP-1). A commit
+  // the repository lacks has none, and shows alone.
+  const commits = [
+    ...new Set(
+      healths.flatMap(
+        (health) =>
+          health.data?.applications.flatMap((application) => application.commit ?? []) ?? [],
+      ),
+    ),
+  ]
+    .toSorted()
+    .slice(0, 20);
+  const dates = useReadCommitDates(
+    project.id,
+    { shas: commits.join(",") },
+    {
+      query: {
+        enabled: commits.length > 0 && repository?.createdAt != null,
+        retry: false,
+        staleTime: Infinity,
+      },
+    },
+  ).data?.dates;
   // Those on their own, then each group under its name: in the table and in the cards.
   const groups = byGroup(project.applications);
   return (
@@ -140,6 +170,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
                               application={application}
                               health={healths[index]!}
                               remote={remote}
+                              dates={dates}
                             />
                           </td>
                         ))}
@@ -188,6 +219,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
                             application={application}
                             health={healths[index]!}
                             remote={remote}
+                            dates={dates}
                           />
                         </li>
                       ))}
@@ -244,31 +276,43 @@ function ApplicationHead({
 function CommitOf({
   commit,
   remote,
+  dates,
 }: {
   commit: string;
   remote: Repository["remote"] | undefined;
+  dates: Record<string, string> | undefined;
 }) {
   const { t } = useTranslation("projects");
   const link = remote ? commitLink(remote.url, remote.host?.kind, commit) : undefined;
   const short = commit.slice(0, 7);
+  const at = Object.entries(dates ?? {}).find(([full]) => full.startsWith(commit))?.[1];
+  const sha =
+    link === undefined ? (
+      <code title={commit} className="font-mono">
+        {short}
+      </code>
+    ) : (
+      <a
+        href={link}
+        target="_blank"
+        rel="noreferrer"
+        title={commit}
+        className={cn("font-mono", textLink)}
+      >
+        {short}
+      </a>
+    );
+  if (at !== undefined) {
+    // The date of the commit it runs: when what it runs was last changed, on the same line.
+    return (
+      <span className="text-xs text-muted-foreground">
+        <Trans t={t} i18nKey="matrix.commitAt" components={{ sha, date: <Time value={at} /> }} />
+      </span>
+    );
+  }
   return (
     <span className="text-xs text-muted-foreground">
-      {t("matrix.commit")}{" "}
-      {link === undefined ? (
-        <code title={commit} className="font-mono">
-          {short}
-        </code>
-      ) : (
-        <a
-          href={link}
-          target="_blank"
-          rel="noreferrer"
-          title={commit}
-          className={cn("font-mono", textLink)}
-        >
-          {short}
-        </a>
-      )}
+      {t("matrix.commit")} {sha}
     </span>
   );
 }
@@ -297,6 +341,11 @@ function EnvironmentHead({
   const firstName = first
     ? project.applications.find((application) => application.id === first.applicationId)?.name
     : undefined;
+  const detail = `${look.words}${
+    down.length > 0 && down.length < (health.data?.applications.length ?? 0) && firstName
+      ? ` · ${t("common:labelled", { label: firstName, text: PROBLEM_SHORT[first!.state as keyof typeof PROBLEM_SHORT].toLowerCase() })}`
+      : ""
+  }`;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
@@ -317,6 +366,19 @@ function EnvironmentHead({
             className="size-3 shrink-0 text-muted-foreground"
           />
         )}
+        {/* The state in a badge beside the name, as short as a status; the sentence, and the first
+            application that does not answer, in its tooltip (feedback VP-1). */}
+        <Tooltip content={detail}>
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center rounded-full border border-current/30 px-1.5 text-[0.7rem] leading-4 font-medium",
+              look.tone,
+            )}
+          >
+            {look.short}
+            {detail !== look.short && <span className="sr-only">{` : ${detail}`}</span>}
+          </span>
+        </Tooltip>
         {recent && recent.failed > 0 && (
           <FailureCount failed={recent.failed} hours={recent.hours} />
         )}
@@ -334,12 +396,6 @@ function EnvironmentHead({
           {environment.branch}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        {look.words}
-        {down.length > 0 && down.length < (health.data?.applications.length ?? 0) && firstName
-          ? ` · ${t("common:labelled", { label: firstName, text: PROBLEM_SHORT[first!.state as keyof typeof PROBLEM_SHORT].toLowerCase() })}`
-          : ""}
-      </p>
     </div>
   );
 }
@@ -350,6 +406,7 @@ function Cell({
   application,
   health,
   remote,
+  dates,
 }: {
   project: Project;
   environment: Environment;
@@ -357,6 +414,8 @@ function Cell({
   health: Health;
   /** Where the commit it runs is shown, at the host of the remote. */
   remote: Repository["remote"] | undefined;
+  /** When the commits were made, by full sha. */
+  dates: Record<string, string> | undefined;
 }) {
   const { t } = useTranslation(["projects", "common"]);
   const place = placeOf(project, environment);
@@ -423,7 +482,7 @@ function Cell({
       <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
         {deployment.url}
       </code>
-      {state?.commit != null && <CommitOf commit={state.commit} remote={remote} />}
+      {state?.commit != null && <CommitOf commit={state.commit} remote={remote} dates={dates} />}
       {/* A line kept for what it did, from the start: the cell keeps its height as it comes. */}
       <span className="min-h-4 text-xs text-muted-foreground">
         {state?.state === "refused" && !environment.deployedByTool ? (
