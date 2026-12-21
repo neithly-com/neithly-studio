@@ -144,3 +144,40 @@ describe("compareVersions", () => {
     ).toEqual({ breaking: false, reasons: [] });
   });
 });
+
+describe("compareVersions of a switch", () => {
+  const SWITCH = `    switch (input.express) {
+      case true:
+        await step("courier", async () => 2);
+        break;
+      default:
+        await step("post", async () => 3);
+    }`;
+  const compareSwitch = (before: string, after: string) =>
+    compareVersions(workflow(before), workflow(after));
+
+  it("lets the same switch through, and breaks on a step added in one of its cases", () => {
+    expect(compareSwitch(SWITCH, SWITCH)).toEqual({ breaking: false, reasons: [] });
+    const added = SWITCH.replace(
+      'await step("post", async () => 3);',
+      'await step("post", async () => 3);\n        await step("after", async () => 4);',
+    );
+    expect(compareSwitch(SWITCH, added)).toEqual({
+      breaking: true,
+      reasons: [said("change.step.addedInBlock", { name: "after" })],
+    });
+  });
+
+  it("breaks on what the switch looks at, and on a step of a case removed", () => {
+    expect(compareSwitch(SWITCH, SWITCH.replace("input.express", "input.order_id"))).toEqual({
+      breaking: true,
+      reasons: [said("change.switch.changed", { subject: "input.order_id" })],
+    });
+    expect(
+      compareSwitch(SWITCH, SWITCH.replace('        await step("courier", async () => 2);\n', "")),
+    ).toEqual({
+      breaking: true,
+      reasons: [said("change.step.removed", { name: "courier" })],
+    });
+  });
+});

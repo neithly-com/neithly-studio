@@ -388,6 +388,14 @@ function keyPattern(fn: SyntaxNode | undefined, source: Source) {
   return pattern?.replaceAll(/\$\{[^}]*\}/g, "*");
 }
 
+/** What ends a case of a switch: nothing after it runs, or the switch is left. */
+const ENDS_A_CASE = new Set([
+  "BreakStatement",
+  "ReturnStatement",
+  "ThrowStatement",
+  "ContinueStatement",
+]);
+
 /** Reads the body of `run` (or of a block of it) into its outline. */
 class OutlineReader {
   constructor(
@@ -831,6 +839,14 @@ class OutlineReader {
         )
       : false;
     const groups = switchCases(node);
+    // A case that does not end by itself goes on into the next: the cases are not branches, so
+    // the editor leaves such a switch to the code view.
+    const fallsThrough = groups.slice(0, -1).some(({ statements }) => {
+      const last = statements.at(-1);
+      const tail = last?.name === "Block" ? children(last).at(-1) : last;
+      return tail !== undefined && !ENDS_A_CASE.has(tail.name);
+    });
+    if (fallsThrough) return { kind: "code", at: this.source.at(node) };
     // Each case counts from where the switch is; after it, from the furthest any went.
     const before = place.counts;
     const paths: Map<string, number>[] = [];

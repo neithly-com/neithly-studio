@@ -411,7 +411,7 @@ function blockFor(
     case "switch": {
       const statement = writer.syntaxAt(at, "SwitchStatement");
       const found = switchCases(statement)[Number(branch?.slice("case:".length))];
-      if (!found) refuse(say("part.noBranch", { branch: branch ?? "" }));
+      if (!found) refuse(say("part.noBranch", { branch: branch ?? "none" }));
       const braced = found.statements.length === 1 ? found.statements[0] : undefined;
       // `case "a": { … }`: the new part goes first in the braces.
       if (braced?.name === "Block") {
@@ -486,8 +486,9 @@ function insertFirst(writer: Writer, block: SyntaxNode, outer: string, lines: st
 function insertInCase(writer: Writer, label: SyntaxNode, outer: string, lines: string[]) {
   const indent = outer + writer.unit;
   const written = lines.map((line) => `\n${indent}${line}`).join("");
-  // Under the comment its label's line ends with, which stays where it is.
-  const at = writer.lineAt(label.to).to;
+  // Under the comment its label's line ends with, which stays where it is; right after the label
+  // when code follows it on its line (`case "a": go(); break;`), or the part would come last.
+  const at = restIsBlank(writer, label.to) ? writer.lineAt(label.to).to : label.to;
   writer.change(at, at, written);
 }
 

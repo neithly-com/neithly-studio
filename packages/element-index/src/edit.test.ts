@@ -1036,6 +1036,51 @@ describe("adding a part", () => {
       ).toMatch(/no branch/);
     });
 
+    it("puts a part first in a case whose code follows its label, and in a switch on one line", () => {
+      const sleep = { kind: "sleep", key: "added", duration: "5s" } as const;
+      const inline = SHIP_ORDER.replace(
+        '    await step("report", () => ({ done: true }));\n',
+        '    switch (input.kind) {\n      case "a": await sleep("1s", { key: "short" }); break;\n      default: }\n    await step("report", () => ({ done: true }));\n',
+      );
+      const node = switched(inline);
+      const first = edited(inline, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:0" },
+        part: sleep,
+      });
+      // First in the case, before what followed its label: not after the break.
+      expect(switched(first)).toMatchObject({
+        cases: [{ body: [{ key: "added" }, { key: "short" }] }, {}],
+      });
+      const last = edited(inline, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:1" },
+        part: sleep,
+      });
+      expect(switched(last)).toMatchObject({ cases: [{}, { body: [{ key: "added" }] }] });
+    });
+
+    it("reads a switch whose case goes on into the next as code, and one that calls a step as read only", () => {
+      const falling = SWITCHED.replace("        break;\n      }\n", "      }\n");
+      expect(switched(falling)).toBe(undefined);
+      const calling = SWITCHED.replace(
+        "switch (input.kind) {",
+        'switch (await step("which", () => "a")) {',
+      );
+      expect(switched(calling)).toMatchObject({ calls: true });
+    });
+
+    it("refuses a case the switch does not have", () => {
+      const node = switched(SWITCHED);
+      expect(
+        refused(SWITCHED, {
+          kind: "insert",
+          place: { first: node?.at.from ?? -1 },
+          part: { kind: "sleep", key: "added", duration: "5s" },
+        }),
+      ).toBe("This node has no branch none.");
+    });
+
     it("changes what the switch looks at, and refuses what is no expression", () => {
       const node = switched(SWITCHED);
       const written = edited(SWITCHED, {
