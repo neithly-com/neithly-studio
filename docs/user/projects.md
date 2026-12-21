@@ -2,6 +2,11 @@
 
 A project is one git repository. The tool keeps its own copy of it, with or without a remote.
 
+## Banner
+
+A project page can carry a banner: a band of colour at the top. On the page, choose **Add a banner**
+(or **Change the banner**) and pick a colour of the palette; **Remove the banner** takes it away.
+
 ## The projects page
 
 The home page lists the projects as **Cards** or as a **List**, one row each with its tags, what it is for, its environments and when it was opened here. The choice is kept in this browser. Search, tags and group narrow both views.
