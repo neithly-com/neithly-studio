@@ -488,6 +488,16 @@ export function parentStatus(children: (string | undefined)[]): Status | undefin
   return Math.max(...ranks) >= rankOf(STATUS.inProgress) ? STATUS.inProgress : undefined;
 }
 
+/**
+ * The status of a parent without its sub-issues closed by hand, which no pull request places: an
+ * epic whose last sub-issue was closed that way stayed On dev for ever, though all its code was on
+ * staging. If every sub-issue was closed by hand, they speak for it.
+ */
+export function parentStatusPlaced(children: { status: string | undefined; byHand: boolean }[]) {
+  const placed = children.filter((child) => !child.byHand);
+  return parentStatus((placed.length > 0 ? placed : children).map((child) => child.status));
+}
+
 /** The issues a text only takes part in (`Part of #12`): their work is not finished by it. */
 export function issuesPartOf(text: string, repository: string) {
   const issues = new Set<number>();
@@ -704,9 +714,12 @@ async function reconcile(context: Context) {
   }
 
   // An issue closed as done with no pull request that names it (closed by hand, or by a pull
-  // request that did not name it) is at least On dev: its parent waits for it otherwise.
+  // request that did not name it) is at least On dev. It says nothing of where the code is, so
+  // its parent does not wait for it below: it takes the status of its siblings instead.
+  const byHand = new Set<number>();
   for (const [number, item] of items) {
     if (item.state === "CLOSED" && item.reason !== "NOT_PLANNED" && !wanted.has(number)) {
+      byHand.add(number);
       await set(number, STATUS.onDev);
     }
   }
@@ -720,10 +733,18 @@ async function reconcile(context: Context) {
         `repos/${context.repository}/issues/${number}/sub_issues?per_page=100`,
       );
       if (children.length === 0) continue;
-      const status = parentStatus(
-        children.map((child) => statusOf.get(child.number) ?? items.get(child.number)?.status),
+      const status = parentStatusPlaced(
+        children.map((child) => ({
+          status: statusOf.get(child.number) ?? items.get(child.number)?.status,
+          byHand: byHand.has(child.number),
+        })),
       );
-      if (status) await set(number, status);
+      if (status) {
+        await set(number, status);
+        for (const child of children) {
+          if (byHand.has(child.number)) await set(child.number, status);
+        }
+      }
       const open = children.some(
         (child) => (items.get(child.number)?.state ?? child.state.toUpperCase()) === "OPEN",
       );

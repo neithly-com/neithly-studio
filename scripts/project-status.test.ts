@@ -8,6 +8,7 @@ import {
   issuesPartOf,
   levelOf,
   parentStatus,
+  parentStatusPlaced,
   plan,
   STATUS,
 } from "#scripts/project-status";
@@ -197,5 +198,30 @@ describe("parentStatus", () => {
     expect(parentStatus(["Ready", "Planned"])).toBeUndefined();
     expect(parentStatus([undefined, "Idea"])).toBeUndefined();
     expect(parentStatus([])).toBeUndefined();
+  });
+});
+
+describe("parentStatusPlaced", () => {
+  it("does not wait for a sub-issue closed by hand, which no pull request places", () => {
+    expect(
+      parentStatusPlaced([
+        { status: "On staging", byHand: false },
+        { status: "On staging", byHand: false },
+        { status: "On dev", byHand: true },
+      ]),
+    ).toBe(STATUS.onStaging);
+  });
+
+  it("still waits for a sub-issue that a pull request places", () => {
+    expect(
+      parentStatusPlaced([
+        { status: "On staging", byHand: false },
+        { status: "On dev", byHand: false },
+      ]),
+    ).toBe(STATUS.onDev);
+  });
+
+  it("follows the sub-issues closed by hand when there is no other", () => {
+    expect(parentStatusPlaced([{ status: "On dev", byHand: true }])).toBe(STATUS.onDev);
   });
 });
