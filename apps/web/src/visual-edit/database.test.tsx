@@ -89,8 +89,13 @@ export class ChargeOrderWorkflow {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
-    // Named as the index knows it, not by the name the file imports.
-    await expect.element(drawer.getByText("orders", { exact: true })).toBeVisible();
+    // Named as the index knows it, not by the name the file imports; picked first, across the
+    // drawer (feedback p. 16).
+    const table = drawer.getByRole("combobox", { name: "Table" });
+    await expect.element(table).toHaveDisplayValue("orders");
+    expect(drawer.element().querySelector("input, select, textarea")).toBe(table.element());
+    const across = drawer.getByRole("region", { name: "Où" }).element().getBoundingClientRect();
+    expect(table.element().getBoundingClientRect().width).toBeGreaterThanOrEqual(across.width - 1);
     const where = drawer.getByRole("region", { name: "Où" });
     const id = where.getByRole("group", { name: "id =", exact: true });
     await expect.element(id.getByRole("combobox")).toHaveValue("orderId");
@@ -1057,12 +1062,24 @@ return orderRow;`);
     await expect
       .element(kept, SOON)
       .toHaveAccessibleDescription("Une ligne : { id: uuid, total_cents: integer }");
-    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).not.toBeChecked();
-
-    await kept.getByRole("button", { name: "Tout" }).click();
+    // (feedback p. 16) Only the fields kept are in the block: the others wait in the small list
+    // at its entry.
+    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).not.toBeInTheDocument();
+    const add = kept.getByRole("combobox", { name: "Ajouter un champ à garder" });
+    await expect.element(add).toHaveDisplayValue("+ 1 autre champ");
+    await add.selectOptions("status");
     await expect.poll(() => formats.at(-1), SOON).toContain("      .select()\n");
     await expect.element(kept.getByRole("checkbox", { name: /^status/ }), SOON).toBeChecked();
-    expect(formats).toHaveLength(2);
+    await expect.element(add).not.toBeInTheDocument();
+
+    await kept.getByRole("checkbox", { name: /^id/ }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(".select({ status: ordersTable.status, total_cents: ordersTable.total_cents })");
+    await kept.getByRole("button", { name: "Tout" }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain("      .select()\n");
+    await expect.element(kept.getByRole("checkbox", { name: /^id/ }), SOON).toBeChecked();
+    expect(formats).toHaveLength(4);
   });
 
   it("adds a column a read computes, from a name and an expression, and takes it off (#519)", async () => {
@@ -1182,7 +1199,9 @@ return orderRow;`);
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark / }).click();
     const drawer = screen.getByRole("complementary", { name: /^mark · / });
-    await expect.element(drawer.getByText("orders", { exact: true })).toBeVisible();
+    await expect
+      .element(drawer.getByRole("combobox", { name: "Table" }))
+      .toHaveDisplayValue("orders");
     expect(drawer.getByRole("group", { name: "Champs rendus" }).elements()).toHaveLength(0);
   });
 
@@ -1192,11 +1211,10 @@ return orderRow;`);
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
     const kept = drawer.getByRole("group", { name: "Champs gardés" });
     await kept.getByRole("button", { name: "Aucun" }).click();
-    for (const column of ["id", "status", "total_cents"]) {
-      await expect
-        .element(kept.getByRole("checkbox", { name: new RegExp(`^${column}`) }))
-        .not.toBeChecked();
-    }
+    // Nothing kept: an empty object, every field in the small list at its entry.
+    expect(kept.getByRole("checkbox").elements()).toHaveLength(0);
+    const add = kept.getByRole("combobox", { name: "Ajouter un champ à garder" });
+    await expect.element(add).toHaveDisplayValue("+ 3 autres champs");
     await expect
       .element(kept)
       .toHaveAccessibleDescription(
@@ -1204,17 +1222,17 @@ return orderRow;`);
       );
     expect(served.formatRequests).toBe(0);
 
-    await kept.getByRole("checkbox", { name: /^status/ }).click();
+    await add.selectOptions("status");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ status: ordersTable.status })");
     await expect.element(kept, SOON).toHaveAccessibleDescription("Une ligne : { status: text }");
-    await expect.element(kept.getByRole("checkbox", { name: /^id/ })).not.toBeChecked();
-    // Checked again as the code keeps it: nothing to write, the boxes free at once.
+    await expect.element(kept.getByRole("checkbox", { name: /^id/ })).not.toBeInTheDocument();
+    // Kept again as the code keeps it: nothing to write, the list free at once.
     await kept.getByRole("button", { name: "Aucun" }).click();
-    await kept.getByRole("checkbox", { name: /^status/ }).click();
+    await add.selectOptions("status");
     await expect.element(kept).toHaveAccessibleDescription("Une ligne : { status: text }");
-    await expect.element(kept.getByRole("checkbox", { name: /^id/ })).toBeEnabled();
+    await expect.element(add).toBeEnabled();
     expect(formats).toHaveLength(1);
   });
 

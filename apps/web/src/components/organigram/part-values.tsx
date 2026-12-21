@@ -2998,6 +2998,43 @@ function VirtualColumns({
  * order of its table, all of them by default (`select()`), each box written as it is checked.
  * A read keeps one at least: « Aucun » unchecks them here only, until one is checked again.
  */
+/**
+ * The small list at the entry of a block of kept fields: the columns it does not keep, one picked
+ * joins it at once. It goes back to its prompt after each pick.
+ */
+function AddKeptField({
+  columns,
+  types,
+  disabled,
+  onAdd,
+}: {
+  columns: readonly string[];
+  types: Readonly<Record<string, string>>;
+  disabled: boolean;
+  onAdd: (column: string) => void;
+}) {
+  const { t } = useTranslation("parts");
+  return (
+    <Select
+      aria-label={t("kept.add")}
+      value=""
+      disabled={disabled}
+      wrapperClassName="w-auto"
+      className="field-sizing-content h-7 w-auto font-sans text-xs md:text-xs"
+      onChange={(event) => {
+        if (event.target.value !== "") onAdd(event.target.value);
+      }}
+    >
+      <option value="">{t("kept.addPrompt", { count: columns.length })}</option>
+      {columns.map((column) => (
+        <option key={column} value={column}>
+          {types[column] ? `${column} · ${types[column]}` : column}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
 function KeptFields({
   many,
   write: writes = false,
@@ -3093,9 +3130,9 @@ function KeptFields({
     }
     void write(next);
   };
-  const shape = shown
-    .filter((column) => checked.has(column))
-    .map((column) => (types[column] ? `${column}: ${types[column]}` : column));
+  const kept_ = shown.filter((column) => checked.has(column));
+  const unchecked = shown.filter((column) => !checked.has(column));
+  const shape = kept_.map((column) => (types[column] ? `${column}: ${types[column]}` : column));
   return (
     <div
       role="group"
@@ -3134,28 +3171,42 @@ function KeptFields({
       </GroupHeading>
       <GroupBody id={id} open={groupOpen}>
         {shown.length > 0 ? (
-          // Drawn as the object the step gives back: its braces around the columns kept (#519).
+          // Drawn as the object the step gives back, its braces around the columns kept and only
+          // them (#519, feedback p. 16): one unchecked leaves it, one more comes from the small
+          // list at its entry, so the block stays as short as what is kept.
           <div className="flex flex-col rounded-md border bg-muted/30 px-2 py-1 font-mono text-sm">
-            <span aria-hidden className="text-muted-foreground">
-              {"{"}
-            </span>
-            <ul className="flex flex-col border-l pl-3">
-              {shown.map((column) => (
-                <li key={column}>
-                  <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
-                    <Checkbox
-                      checked={checked.has(column)}
-                      disabled={locked}
-                      onChange={(event) => toggle(column, event.target.checked)}
-                    />
-                    {column}
-                    {types[column] && (
-                      <span className="text-xs text-muted-foreground">{types[column]}</span>
-                    )}
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <div className="flex min-h-7 items-center gap-2">
+              <span aria-hidden className="text-muted-foreground">
+                {"{"}
+              </span>
+              {!readOnly && unchecked.length > 0 && (
+                <AddKeptField
+                  columns={unchecked}
+                  types={types}
+                  disabled={locked}
+                  onAdd={(column) => toggle(column, true)}
+                />
+              )}
+            </div>
+            {kept_.length > 0 && (
+              <ul className="flex flex-col border-l pl-3">
+                {kept_.map((column) => (
+                  <li key={column}>
+                    <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
+                      <Checkbox
+                        checked
+                        disabled={locked}
+                        onChange={(event) => toggle(column, event.target.checked)}
+                      />
+                      {column}
+                      {types[column] && (
+                        <span className="text-xs text-muted-foreground">{types[column]}</span>
+                      )}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
             <span aria-hidden className="text-muted-foreground">
               {"}"}
             </span>
@@ -3199,8 +3250,62 @@ function KeptFields({
 }
 
 /**
- * What a step that reads or writes the database does (F-tiroirs-donnees): its table, the
- * conditions a row must meet, the columns it writes, what it does when no row comes back, and
+ * The table of a database step, first in its drawer and as wide as it (feedback p. 16): picked
+ * among those of the project and written at once, its query naming it, the old one no longer
+ * imported when nothing reads it. One the index does not know stays as the code names it.
+ */
+function TableChoice({
+  database,
+  tables,
+  part,
+  disabled,
+  onEdit,
+}: {
+  database: DbOperation;
+  tables: readonly KnownTable[] | undefined;
+  part: PartAt;
+  disabled: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation("parts");
+  const table = tableOfStep(database);
+  const choices = tables?.some((known) => known.local === database.table.local)
+    ? tables
+    : undefined;
+  if (!choices) {
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-muted-foreground">{t("table")}</span>
+        <span className="font-mono text-sm">{table}</span>
+      </div>
+    );
+  }
+  return (
+    <ChoiceSelect
+      label={t("table")}
+      value={table}
+      options={choices.map((choice) => choice.name)}
+      disabled={disabled}
+      className="w-full"
+      tone={() => "font-mono"}
+      onChoose={(name) => {
+        const next = choices.find((choice) => choice.name === name);
+        if (!next) return Promise.resolve(undefined);
+        return onEdit({
+          kind: "table",
+          ...part,
+          table: { local: next.local, from: next.from },
+          name: next.name,
+          columns: next.columns,
+        });
+      }}
+    />
+  );
+}
+
+/**
+ * What a step that reads or writes the database does (F-tiroirs-donnees), under its table
+ * (`TableChoice`): the conditions a row must meet, the columns it writes, what it does when no row comes back, and
  * the columns a read keeps.
  */
 function DatabaseValues({
@@ -3252,46 +3357,11 @@ function DatabaseValues({
   const missing = insert
     ? columns.filter((column) => facts[column]?.required && !written.includes(column))
     : [];
-  // Its own table among them, or none: one the index does not know stays as the code names it.
-  const choices =
-    tables && tables.length > 1 && tables.some((known) => known.local === database.table.local)
-      ? tables
-      : undefined;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        {choices ? (
-          // Picked in the list, written at once: its query names it, the old one is no longer
-          // imported when nothing reads it.
-          <ChoiceSelect
-            label={t("table")}
-            value={table}
-            options={choices.map((choice) => choice.name)}
-            disabled={disabled}
-            className="w-full"
-            tone={() => "font-mono"}
-            onChoose={(name) => {
-              const next = choices.find((choice) => choice.name === name);
-              if (!next) return Promise.resolve(undefined);
-              return onEdit({
-                kind: "table",
-                ...part,
-                table: { local: next.local, from: next.from },
-                name: next.name,
-                columns: next.columns,
-              });
-            }}
-          />
-        ) : (
-          <>
-            <span className="text-xs font-medium text-muted-foreground">{t("table")}</span>
-            <span className="font-mono text-sm">{table}</span>
-          </>
-        )}
-        {transaction && writes && (
-          <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
-        )}
-      </div>
+      {transaction && writes && (
+        <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
+      )}
       {database.operation === "sum" && (
         // The function of Drizzle the total calls, under its name in the code.
         <ChoiceSelect
@@ -3580,6 +3650,15 @@ export function PartValues({
     case "step":
       return (
         <>
+          {node.database && (
+            <TableChoice
+              database={node.database}
+              tables={context.tables}
+              part={part}
+              disabled={disabled || readOnly}
+              onEdit={onEdit}
+            />
+          )}
           {node.inputs && (
             <CallInputs
               inputs={node.inputs}
