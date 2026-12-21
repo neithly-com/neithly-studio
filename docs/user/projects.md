@@ -14,7 +14,7 @@ The home page lists the projects as **Cards** or as a **List**, one row each wit
 ## Applications
 
 Each folder of `apps/` is an application. An **API** runs NestJS and the workflow engine, or
-FastAPI; a **website** is built with Vite. A project holds 12 at most. The project page shows each application in each environment: the head of an environment gives its name (a link to its dashboard), the branch it follows and a lock when it is protected; an API shows the commit it runs, linked to its page at the host of the remote when the tool knows it. Each environment starts with a colour and an icon of its own, so that they never look alike: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings.
+FastAPI; a **website** is built with Vite. A project holds 12 at most. The project page shows each application in each environment: the head of an environment gives its name (a link to its dashboard), its state in a badge beside the name (its sentence in the tooltip), the branch it follows and a lock when it is protected; an API shows the commit it runs, linked to its page at the host of the remote when the tool knows it, and when that commit was made, on the same line, when the repository has it. Each environment starts with a colour and an icon of its own, so that they never look alike: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings.
 
 Add an API from the project page, or with **New application**, under the applications in the sidebar once the project has a repository: it goes into your changes, as drafts, and exists once committed.
 Choose its model: **NestJS**, with workflows, events and tables, or one an extension brings, such
@@ -114,8 +114,14 @@ Without a remote, the code lives only in the tool: [back up its volume](installa
 or download the code from **Project settings › Repository**.
 
 To link a remote, create an empty repository at your host, and a token that can read and push. Give
-both in the settings. The address is `https`, without credentials: the token is encrypted and never
-shown again.
+both in the settings: the address in its field, the token once, in the dialog of **Give the token**.
+The address is `https`, without credentials: the token is encrypted and never shown again; the form
+says only that it is given. **Replace the token** opens the same dialog.
+
+Once linked, **Connection** says whether the repository answers with the token: connected, the token
+refused (replace it), or the repository not answering. It is asked each time the tab opens, and again
+with the button beside it. It checks that the token reads the repository; a token that may read but
+not push passes it, and the first push says so.
 
 You can also start a project from an existing repository, made by the tool or written by hand with
 its [conventions](your-code.md#conventions).

@@ -30,6 +30,7 @@ import type {
   deleteBranchSchema,
   newBranchSchema,
   Repository,
+  RepositoryConnection,
   RepositoryHost,
   repositoryHostChoiceSchema,
   remoteSchema,
@@ -621,6 +622,28 @@ export class RepositoryService {
     return this.view(updated, workspace);
   }
 
+  /**
+   * Whether the remote answers with the token kept, asked now: a refusal of the remote is a state
+   * to show, not a failure of the request. The executor down still fails it.
+   */
+  async connection(projectId: string): Promise<RepositoryConnection> {
+    const row = this.withRemote(await this.existing(projectId));
+    const checkedAt = new Date().toISOString();
+    try {
+      await this.executor.checkRemote(projectId, this.token(row));
+      return { state: "connected", checkedAt };
+    } catch (error) {
+      if (!(error instanceof ExecutorError)) throw error;
+      // A token that no longer opens is one to replace, as one the remote refuses.
+      if (error.problem === "remote_auth") return { state: "auth", checkedAt };
+      if (error.problem === "remote_unreachable") return { state: "unreachable", checkedAt };
+      if (error.problem === "remote_failed" || error.problem === "remote_refused") {
+        return { state: "failed", checkedAt };
+      }
+      throw error;
+    }
+  }
+
   /** Commits changes on a branch, and pushes them with the token kept. */
   async commit(projectId: string, input: ExecutorCommit) {
     const row = await this.existing(projectId);
@@ -721,6 +744,11 @@ export class RepositoryService {
   async index(projectId: string, branch: string) {
     await this.existing(projectId);
     return this.executor.index(projectId, branch);
+  }
+
+  async commitDates(projectId: string, shas: string[]) {
+    await this.existing(projectId);
+    return this.executor.commitDates(projectId, shas);
   }
 
   async versionHistory(projectId: string, branch: string, slug: string) {

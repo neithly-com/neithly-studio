@@ -3870,6 +3870,31 @@ describe("the repository of a project", () => {
     expect(executor.calls.at(-1)).toMatchObject({ action: "fetch", token: "ghp_new-token-9876" });
   });
 
+  it("says whether the remote answers with the token it keeps, and changes nothing", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    const connected = await api().get(`/projects/${id}/repository/connection`).expect(200);
+    expect(connected.body).toEqual({ state: "connected", checkedAt: expect.any(String) });
+    expect(executor.calls.at(-1)).toMatchObject({ action: "checkRemote", token: TOKEN });
+
+    // The owner of the remote replaced the token: a state to show, not a failed request.
+    executor.remotes.get(REMOTE)!.token = "ghp_new-token-9876";
+    const refused = await api().get(`/projects/${id}/repository/connection`).expect(200);
+    expect(refused.body.state).toBe("auth");
+    executor.remotes.delete(REMOTE);
+    const gone = await api().get(`/projects/${id}/repository/connection`).expect(200);
+    expect(gone.body.state).toBe("unreachable");
+
+    const none = await newProject();
+    await api().put(`/projects/${none}/repository`).send({ start: "empty" }).expect(201);
+    const { body } = await api().get(`/projects/${none}/repository/connection`).expect(409);
+    expect(body.problem).toBe("no_remote");
+  });
+
   it("has nothing to fetch without a remote", async () => {
     const id = await newProject();
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
@@ -3932,6 +3957,18 @@ describe("the repository of a project", () => {
       .query({ branch: "main", path: "pnpm-workspace.yaml", commit: "HEAD~1" })
       .expect(400);
     expect(JSON.stringify(invalid.body)).toContain("The identifier of a commit");
+  });
+
+  it("says when the commits it has were made, by full sha, the others left out", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    executor.commitTimes.set("1a2b3c4".padEnd(40, "0"), "2026-12-20T09:30:00.000Z");
+    const { body } = await api()
+      .get(`/projects/${id}/repository/commit-dates`)
+      .query({ shas: `1a2b3c4,${"f".repeat(40)}` })
+      .expect(200);
+    expect(body).toEqual({ dates: { ["1a2b3c4".padEnd(40, "0")]: "2026-12-20T09:30:00.000Z" } });
+    await api().get(`/projects/${id}/repository/commit-dates`).query({ shas: "HEAD" }).expect(400);
   });
 
   it("says when each version of a workflow started, as the executor reads it (ADR 0022)", async () => {
@@ -5742,6 +5779,75 @@ describe("the drafts of a project", () => {
         { path: "billing/.gitkeep", content: "" },
       ]),
     );
+  });
+
+  // Feedback p. 10, still seen on staging: a `.gitkeep` left by an older commit beside files
+  // stayed, as no commit touched its folder again.
+  it("takes away, at any commit, the empty .gitkeep of a folder that holds something else (#499)", async () => {
+    const { id, head } = await started();
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "feat: folders",
+      author,
+      changes: [
+        { path: "orders/.gitkeep", content: "" },
+        { path: "orders/order.ts", content: "export {};\n" },
+        { path: "deep/.gitkeep", content: "" },
+        { path: "deep/inner/a.ts", content: "export {};\n" },
+        { path: "alone/.gitkeep", content: "" },
+        { path: "written/.gitkeep", content: "# Kept by the project.\n" },
+        { path: "written/b.ts", content: "export {};\n" },
+      ],
+    });
+    await save(id, {
+      path: "notes.md",
+      content: "# Notes\n",
+      base: held.commit,
+      baseSha: null,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "docs: notes", author, paths: ["notes.md"] })
+      .expect(201);
+    const changes = executor.commits.at(-1)!.changes;
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        { path: "notes.md", content: "# Notes\n" },
+        { path: "orders/.gitkeep", content: null },
+        { path: "deep/.gitkeep", content: null },
+      ]),
+    );
+    // A folder that holds nothing else keeps it; one written by the project stays.
+    const paths = changes.map((change) => change.path);
+    expect(paths).not.toContain("alone/.gitkeep");
+    expect(paths).not.toContain("written/.gitkeep");
+  });
+
+  it("keeps the .gitkeep of a folder the commit empties of its last file (#499)", async () => {
+    const { id, head } = await started();
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "feat: a folder",
+      author,
+      changes: [
+        { path: "orders/.gitkeep", content: "" },
+        { path: "orders/order.ts", content: "export {};\n" },
+      ],
+    });
+    const order = await read(id, "orders/order.ts");
+    await save(id, {
+      path: "orders/order.ts",
+      content: null,
+      base: held.commit,
+      baseSha: order.sha,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "chore: no order", author, paths: ["orders/order.ts"] })
+      .expect(201);
+    expect(executor.commits.at(-1)!.changes).toEqual([{ path: "orders/order.ts", content: null }]);
   });
 
   it("lets a folder go with its files when the commit deletes it whole (#499)", async () => {

@@ -185,6 +185,12 @@ function RunsList({
   const workflows = useListEnvironmentWorkflows(projectId, environmentId, {
     query: { retry: retryUnlessEnvironment },
   });
+  // A run names its workflow by its slug; the list shows its name, as the list of the workflows
+  // does, and the slug of a workflow no longer described.
+  const names = useMemo(
+    () => new Map((workflows.data?.workflows ?? []).map((item) => [item.slug, item.name])),
+    [workflows.data],
+  );
   // How many runs each value of a facet gives: revision 3.
   const facets = useReadEnvironmentRunFacets(
     projectId,
@@ -386,6 +392,7 @@ function RunsList({
                         stale={runs.isPlaceholderData}
                         menu={menu}
                         ids={ids}
+                        names={names}
                       />
                     ) : (
                       <RunsTable
@@ -397,6 +404,7 @@ function RunsList({
                         onSelect={(id) => void select(id)}
                         onOpen={open}
                         order={filters.sort ?? "recent"}
+                        names={names}
                       />
                     )}
                     <RowMenu

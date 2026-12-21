@@ -16,7 +16,7 @@ nothing is lost.
 
 The explorer shows the project by its elements (workflows, functions, events, tables) or by its
 files. Right-click a folder to create something in it or to delete it, a file to rename, move or
-delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. A folder that holds nothing but an empty `.gitkeep` loses it at the commit that adds a file to it, and gets one back when the commit deletes its last file, so that git keeps the folder. **Collapse all**, at the head of the explorer, folds every folder, and the **+** next to it creates a workflow, a function, an event or a table. Search looks through the whole branch, and shows each line it finds in the colours of its file. The system files, the configuration of the tools
+delete it. Under the files, **Elements** lists the workflows, functions, events and tables of the branch, drafts included: a click opens the file that declares one. Drag its lower edge to change its height. A folder that holds nothing but an empty `.gitkeep` loses it at the commit that adds a file to it (an empty `.gitkeep` left beside other files goes at the next commit, whatever it changes), and gets one back when the commit deletes its last file, so that git keeps the folder. **Collapse all**, at the head of the explorer, folds every folder, and the **+** next to it creates a workflow, a function, an event or a table. Search looks through the whole branch, and shows each line it finds in the colours of its file. The system files, the configuration of the tools
 and the packages that run the engine, are greyed: the **Secondary files** setting hides them or shows them
 as the others. The settings page also says the view each kind of file opens in (workflows, events,
 tables, CSV and Markdown files), until you choose another one in the editor.
@@ -55,12 +55,14 @@ Code view. Nothing is lost by switching views.
 
 The condition of an If has two sides, **As code** and **Form**: the form lists comparisons joined by _and_ or _or_, and is offered when the condition is made of such comparisons. Each group has its own _and_/_or_ switch; **Add a group** nests one in another (three levels at most, each with a border of its own colour), and the grip beside a condition or a group drags it to another place, in its group or in another.
 
+A value of a step is a **Reference** (a name the code has there), a **Fixed value** or an **Expression**. When the field or the column says the type of a fixed value (a text, a number), no type is asked: you type the value alone.
+
 The drawer of a step that reads or writes the database starts with its **Table**, a list across the drawer: choose another table there. The columns a read keeps (**Fields kept**) are drawn as the object it gives back, with only the fields kept in it: untick one to leave it out, and add another from the small list at the entry of the object.
 
 A step that reads rows can compute a column: under the columns it keeps, **Add a computed column** takes a name and a kind: **Join text** (columns and texts, one after the other) **Calculate** (columns and numbers, with `+ - * / %` between them) or **Date** (the year, month or day of a date, the days between two dates, a date some days later), built from lists with no code to type. **Advanced** takes an expression over the columns of the table (`first_name || ' ' || last_name`, `total_cents * 2`), with text, numbers, `+ - * / %`, `||` and the functions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` and `round`, and `year`, `month`, `day`, `days_between` and `add_days` for dates. It is written in the `select` of the step, and its trash can takes it off.
 
 A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A block of code, and a step written as code, show their code in colour there, with an **Open in the editor** button that goes to it in the Code view. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
-A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A block of code, and a step written as code, show their code in colour there, with an **Open in the editor** button that goes to it in the Code view. The groups of parameters there (the fields kept, the inputs, the filter) fold when you click their title, and stay folded for the next node, in this browser. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
+A node whose code has a problem carries a small mark, red for an error and amber for a warning; hover it to read the problem. Click a node to open its drawer, where you change its settings. A block of code, and a step written as code, show their code in colour there, with an **Open in the editor** button that goes to it in the Code view. The groups of parameters there (the inputs, the filter, what happens when no row is found, the fields kept, the failures and retries, the name and documentation), each under a line, fold when you click their title, and stay folded for the next node, in this browser. A step has a **Documentation** field there: it is kept as `//` comment lines above the step in the code, and read from them. Right-click a node, or press the
 menu key on it, to **Open** it, **Rename** it, **See in the code** where it is written, or
 **Delete** it. Renaming and deleting open its drawer on its name or on the question that asks you to
 confirm the deletion.
@@ -68,7 +70,7 @@ confirm the deletion.
 When an edit is refused, the tool says why. The most common reasons are a name already taken, a
 value used further down, and code that only exists in the Code view.
 
-The step that adds up a column also averages it, or gives its smallest or largest value: pick the **Calculation** in its drawer.
+The step **Aggregate a column** gives the **Sum**, the **Average**, the **Minimum** or the **Maximum** of a column of numbers: pick the **Calculation** in its drawer, then the column **Over the column**.
 
 The **Settings** tab of a workflow shows what starts it. A start by an event is changed by choosing another event; any other kind of start written as `trigger: { type: "…" }` (http, cron, table, discord) is changed in its **Kind of start** list, which rewrites that `type` and nothing else.
 
@@ -81,6 +83,11 @@ tool does by itself. The Problems panel gathers what is wrong in the project.
 The project's own linter (oxlint) marks its findings in the code beside the type errors, about a
 second after you stop typing. Hover a mark to read it; when the linter has a fix, it is offered under
 the message.
+
+The **Editor** tab of the project settings sets the code editor, in this browser and for every
+project: **Format on save** (Ctrl S formats a TypeScript file with the project's formatter, then
+saves it), **Show the linter's errors** (off, only the type errors are drawn), **Wrap long lines**,
+the **size** of the code, and its **colours**: as the console's theme, or always dark.
 
 Python files of a FastAPI application are coloured too, and their errors come from Pyright, which the
 FastAPI extension brings. Pyright reads the libraries the application installed, so it waits until

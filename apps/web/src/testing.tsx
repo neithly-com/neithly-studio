@@ -232,6 +232,12 @@ const fallbacks = [
   ),
   // No repository yet; one made from scratch when asked.
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(noRepository)),
+  // The remote answers with its token, whenever the page asks it.
+  http.get("*/projects/:projectId/repository/connection", () =>
+    HttpResponse.json({ state: "connected", checkedAt: new Date().toISOString() }),
+  ),
+  // No date known of the commits an environment runs, unless a test says one.
+  http.get("*/projects/:projectId/repository/commit-dates", () => HttpResponse.json({ dates: {} })),
   http.put("*/projects/:projectId/repository", () =>
     HttpResponse.json(localRepository, { status: 201 }),
   ),

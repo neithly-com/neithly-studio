@@ -145,9 +145,9 @@ describe("the Flux of an environment", () => {
       .toBeVisible();
     // The route, its workflow, the event it emits, the workflow that event starts in Expéditions.
     await expect.element(pay.getByText("/orders/{id}/pay", { exact: true })).toBeVisible();
-    await expect.element(pay.getByRole("button", { name: /^pay-order/ })).toBeVisible();
+    await expect.element(pay.getByRole("button", { name: /^Payer une commande/ })).toBeVisible();
     await expect.element(pay.getByText("dans Expéditions")).toBeVisible();
-    await expect.element(pay.getByRole("button", { name: /^ship-order/ })).toBeVisible();
+    await expect.element(pay.getByRole("button", { name: /^Expédier la commande/ })).toBeVisible();
     await expect.element(pay.getByText("attend")).toBeVisible();
     // An event that nothing here emits begins a chain of its own.
     await expect
@@ -198,21 +198,21 @@ describe("the Flux of an environment", () => {
     const screen = await renderApp(flux);
     const main = screen.getByRole("region", { name: /^API principale/ });
     const validate = main.getByRole("listitem").filter({ hasText: "/invoices/{id}/validate" });
-    const unblocks = validate.getByText("débloque bill-site");
+    const unblocks = validate.getByText("débloque Facturer un chantier");
     await expect.element(unblocks).toBeVisible();
     // Someone waits for it: not an event nobody listens to.
     await expect.element(validate.getByText(", que personne n'écoute")).not.toBeInTheDocument();
     const finish = main.getByRole("listitem").filter({ hasText: "/sites/{id}/finish" });
-    await expect.element(finish.getByText("émis par validate-invoice")).toBeVisible();
+    await expect.element(finish.getByText("émis par Valider une facture")).toBeVisible();
     await expect
       .element(screen.getByText("une attente, ou un événement que personne n'écoute ni n'attend"))
       .toBeVisible();
 
-    await validate.getByRole("button", { name: /^validate-invoice/ }).click();
-    const drawer = screen.getByRole("region", { name: "validate-invoice · Valider une facture" });
+    await validate.getByRole("button", { name: /^Valider une facture/ }).click();
+    const drawer = screen.getByRole("region", { name: "Valider une facture validate-invoice" });
     await expect.element(drawer.getByText("débloque")).toBeVisible();
     await expect
-      .element(drawer.getByRole("button", { name: "bill-site", exact: true }))
+      .element(drawer.getByRole("button", { name: "Facturer un chantier", exact: true }))
       .toBeVisible();
     await expect.element(drawer.getByText("personne n'écoute")).not.toBeInTheDocument();
   });
@@ -227,16 +227,16 @@ describe("the Flux of an environment", () => {
     await expect
       .element(shipping.getByText(/^Son workflow/))
       .toHaveTextContent(
-        "Son workflow, ship-order, est dans la chaîne POST /orders/{id}/pay d'API principale.",
+        "Son workflow, Expédier la commande, est dans la chaîne POST /orders/{id}/pay d'API principale.",
       );
   });
 
   it("says a workflow two chains start in both, and outlines its other place when pointed at", async () => {
     const screen = await renderApp(flux);
-    const refunds = screen.getByRole("button", { name: /^refund-order/ });
+    const refunds = screen.getByRole("button", { name: /^Rembourser/ });
     await expect.poll(() => refunds.elements().length).toBe(2);
     await expect
-      .poll(() => screen.getByRole("button", { name: /^refund-order ×2/ }).elements().length)
+      .poll(() => screen.getByRole("button", { name: /^Rembourser ×2/ }).elements().length)
       .toBe(2);
 
     await userEvent.hover(refunds.first());
@@ -249,15 +249,15 @@ describe("the Flux of an environment", () => {
   it("chooses a workflow: its drawer, its address", async () => {
     const screen = await renderApp(flux);
 
-    await screen.getByRole("button", { name: /^ship-order/ }).click();
+    await screen.getByRole("button", { name: /^Expédier la commande/ }).click();
 
     await expect
       .poll(() => screen.router.state.location.search)
       .toEqual({ sel: "wf:shipping/ship-order" });
-    const drawer = screen.getByRole("region", { name: "ship-order · Expédier la commande" });
+    const drawer = screen.getByRole("region", { name: "Expédier la commande ship-order" });
     await expect.element(drawer.getByRole("heading")).toHaveFocus();
     await expect
-      .element(screen.getByRole("button", { name: /^ship-order/ }))
+      .element(screen.getByRole("button", { name: /^Expédier la commande/ }))
       .toHaveAttribute("aria-pressed", "true");
     await expect.element(drawer.getByRole("link", { name: "Expéditions" })).toBeVisible();
     await expect.element(drawer.getByText("dans la chaîne POST /orders/{id}/pay")).toBeVisible();
@@ -275,40 +275,40 @@ describe("the Flux of an environment", () => {
       .element(drawer.getByRole("link", { name: "Voir les runs" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/runs?workflow=ship-order");
     await expect
-      .element(drawer.getByRole("link", { name: "ship-order" }))
+      .element(drawer.getByRole("link", { name: "Expédier la commande" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/workflows/ship-order");
   });
 
   it("goes from the drawer to the workflow that launches the one chosen", async () => {
     const screen = await renderApp(chosen("wf:shipping/ship-order"));
-    const drawer = screen.getByRole("region", { name: "ship-order · Expédier la commande" });
+    const drawer = screen.getByRole("region", { name: "Expédier la commande ship-order" });
 
-    await drawer.getByRole("button", { name: "pay-order" }).click();
+    await drawer.getByRole("button", { name: "Payer une commande" }).click();
 
     await expect
       .poll(() => screen.router.state.location.search)
       .toEqual({ sel: "wf:api/pay-order" });
     await expect
-      .element(screen.getByRole("region", { name: "pay-order · Payer une commande" }))
+      .element(screen.getByRole("region", { name: "Payer une commande pay-order" }))
       .toBeVisible();
   });
 
   it("closes the drawer with Escape, the focus back on the card", async () => {
     const screen = await renderApp(flux);
-    await screen.getByRole("button", { name: /^pay-order/ }).click();
+    await screen.getByRole("button", { name: /^Payer une commande/ }).click();
     await expect
-      .element(screen.getByRole("region", { name: "pay-order · Payer une commande" }))
+      .element(screen.getByRole("region", { name: "Payer une commande pay-order" }))
       .toBeVisible();
 
     await userEvent.keyboard("{Escape}");
 
     await expect.poll(() => screen.router.state.location.search).toEqual({});
-    await expect.element(screen.getByRole("button", { name: /^pay-order/ })).toHaveFocus();
+    await expect.element(screen.getByRole("button", { name: /^Payer une commande/ })).toHaveFocus();
   });
 
   it("widens the drawer of a workflow by its edge, and keeps that width for the next one", async () => {
     const screen = await renderApp(chosen("wf:shipping/ship-order"));
-    const drawer = screen.getByRole("region", { name: /^ship-order/ });
+    const drawer = screen.getByRole("region", { name: /^Expédier la commande/ });
     await expect.element(drawer).toBeVisible();
     const width = () => drawer.element().getBoundingClientRect().width;
     const own = width();
@@ -320,7 +320,7 @@ describe("the Flux of an environment", () => {
     await screen.unmount();
 
     const next = await renderApp(chosen("wf:api/pay-order"), { keepPreferences: true });
-    const other = next.getByRole("region", { name: /^pay-order/ });
+    const other = next.getByRole("region", { name: /^Payer une commande/ });
     await expect.element(other).toBeVisible();
     expect(Math.abs(other.element().getBoundingClientRect().width - own - 16)).toBeLessThanOrEqual(
       1,
@@ -330,7 +330,9 @@ describe("the Flux of an environment", () => {
   it("opens no drawer for an old link to an application, or a workflow no longer there", async () => {
     for (const key of ["app:shipping", "wf:api/gone"]) {
       const screen = await renderApp(chosen(key));
-      await expect.element(screen.getByRole("button", { name: /^pay-order/ })).toBeVisible();
+      await expect
+        .element(screen.getByRole("button", { name: /^Payer une commande/ }))
+        .toBeVisible();
       expect(screen.getByRole("button", { name: "Fermer" }).elements()).toEqual([]);
       await screen.unmount();
     }
@@ -348,7 +350,7 @@ describe("the Flux of an environment", () => {
     const drawer = screen.getByRole("region", { name: /^order\.paid/ });
     await expect.element(drawer).toBeVisible();
     await expect
-      .element(drawer.getByRole("link", { name: "pay-order" }))
+      .element(drawer.getByRole("link", { name: "Payer une commande" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/workflows/pay-order");
     await drawer.getByRole("button", { name: "Fermer" }).click();
     await expect.element(drawer).not.toBeInTheDocument();
@@ -383,7 +385,7 @@ describe("the Flux of an environment", () => {
       .element(screen.getByRole("button", { name: "API principale 2 chaînes sur 3" }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("button", { name: /^refund-order/ }).first())
+      .element(screen.getByRole("button", { name: /^Rembourser/ }).first())
       .toHaveAttribute("data-lit", "true");
     // Expéditions begins no chain: nothing of it is left.
     expect(screen.getByRole("region", { name: /^Expéditions/ }).elements()).toEqual([]);
@@ -439,7 +441,7 @@ describe("the Flux of an environment", () => {
           .getByRole("listitem")
           .first(),
       )
-      .toHaveTextContent("POST /orders/{id}/pay pay-order puis 2 workflows, 3 événements");
+      .toHaveTextContent("POST /orders/{id}/pay Payer une commande puis 2 workflows, 3 événements");
     await screen.unmount();
 
     // Kept in this browser: folded again on the next visit.
@@ -463,7 +465,7 @@ describe("the Flux of an environment", () => {
     const group = next.getByRole("button", { name: "API principale 3 chaînes" });
     await group.click();
     await expect.element(group).toHaveAttribute("aria-expanded", "false");
-    expect(next.getByRole("button", { name: /^pay-order/ }).elements()).toEqual([]);
+    expect(next.getByRole("button", { name: /^Payer une commande/ }).elements()).toEqual([]);
     // Folding every chain leaves a folded group folded.
     await next.getByRole("button", { name: "Tout replier" }).click();
     await expect.element(next.getByRole("button", { name: "Tout déplier" })).toBeVisible();
@@ -542,7 +544,7 @@ describe("the Flux of an environment", () => {
     );
     const clock = pollingClock();
     const screen = await renderApp(flux);
-    await expect.element(screen.getByRole("button", { name: /^pay-order/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /^Payer une commande/ })).toBeVisible();
 
     down = true;
     const notice = screen
@@ -550,6 +552,6 @@ describe("the Flux of an environment", () => {
       .filter({ hasText: "L'état de l'environnement n'a pas pu être relu" });
     await clock.until(() => notice.query(), POLL_MS.environment);
 
-    await expect.element(screen.getByRole("button", { name: /^pay-order/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /^Payer une commande/ })).toBeVisible();
   });
 });

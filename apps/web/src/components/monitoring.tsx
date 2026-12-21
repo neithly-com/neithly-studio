@@ -204,11 +204,14 @@ function Applications({
                           </Link>
                         </span>
                         <span className="mt-1 flex flex-col gap-0.5 pl-6 @2xl:hidden">
-                          <span>{look.short}</span>
+                          <span className={look.tone}>{look.short}</span>
                           <span>{address}</span>
                         </span>
                       </th>
-                      <td className={cn(CELL, WIDE, "whitespace-nowrap")}>{look.short}</td>
+                      {/* In the colour of the state, as the icon beside the name (feedback p. 29). */}
+                      <td className={cn(CELL, WIDE, "font-medium whitespace-nowrap", look.tone)}>
+                        {look.short}
+                      </td>
                       <td className={cn(CELL, WIDE)}>{address}</td>
                       <td className={cn(CELL, "min-w-48 text-muted-foreground")}>
                         {deployment &&

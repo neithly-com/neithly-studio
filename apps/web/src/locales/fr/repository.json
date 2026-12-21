@@ -71,10 +71,24 @@
     },
     "short": "Jeton",
     "none": "Aucun : le dépôt se lit sans jeton, et l'outil ne peut pas y pousser.",
-    "give": "Donner un jeton",
+    "give": "Indiquer le jeton",
     "replace": "Remplacer le jeton",
-    "new": "Nouveau jeton",
-    "checkHint": "L'outil récupère le dépôt avec ce jeton avant de le garder : un jeton refusé n'est jamais enregistré."
+    "checkHint": "L'outil récupère le dépôt avec ce jeton avant de le garder : un jeton refusé n'est jamais enregistré.",
+    "given": "Jeton indiqué : il ne sera plus affiché.",
+    "notGiven": "Aucun jeton indiqué.",
+    "change": "Changer le jeton",
+    "giveTitle": "Indiquer le jeton d'accès",
+    "confirm": "Valider"
+  },
+  "connection": {
+    "label": "Connexion",
+    "checking": "Vérification de la connexion…",
+    "connected": "Connecté : le dépôt répond avec ce jeton.",
+    "auth": "Le dépôt refuse le jeton : remplacez-le.",
+    "unreachable": "Le dépôt ne répond pas : vérifiez son adresse, ou réessayez plus tard.",
+    "failed": "Le dépôt a refusé la vérification.",
+    "unknown": "La connexion n'a pas pu être vérifiée : le serveur d'exécution ne répond pas.",
+    "checkAgain": "Vérifier la connexion à nouveau"
   },
   "branches": {
     "edit": "Modifier<hidden> {{name}}</hidden>",

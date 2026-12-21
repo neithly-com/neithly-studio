@@ -56,6 +56,16 @@ export const preferencesSchema = z.object({
    * owner asked after the tests of December 2026; a view chosen once stays.
    */
   editorView: z.enum(["organigram", "pile", "code"]).catch("organigram"),
+  /**
+   * The options of the code editor (feedback of 2026-12-19, page 27): long lines wrapped, the size
+   * of the code, the errors of the project's linter drawn, the file formatted by its formatter
+   * when Ctrl S saves it, and the colours of the code, as the console or always dark.
+   */
+  codeWrap: z.boolean().catch(false),
+  codeSize: z.enum(["small", "medium", "large"]).catch("medium"),
+  codeLint: z.boolean().catch(true),
+  formatOnSave: z.boolean().catch(false),
+  codeColors: z.enum(["console", "dark"]).catch("console"),
   /** The view an event file opens in (V3-evenement-table): its form by default. */
   eventView: z.enum(["form", "code"]).catch("form"),
   /** The view a table file opens in (gardening test of 2026-12-14, J3): its form by default. */

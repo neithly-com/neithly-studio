@@ -22,6 +22,12 @@ const NUMBERS = new Set([
 const DECIMALS = new Set(["bigint", "bigserial", "numeric", "decimal"]);
 
 /**
+ * The functions of Drizzle whose column holds a text, whatever is written in it: its fixed value
+ * is a text and nothing else (#523), and a name of another type is greyed in its references.
+ */
+const TEXTS = new Set(["text", "varchar", "char", "uuid", "citext", "numeric", "decimal"]);
+
+/**
  * Whether a total adds up a column (J16): it holds a number, an integer of any size or a decimal,
  * which `mapWith(Number)` gives as a number. Not a column that holds a list.
  */
@@ -32,7 +38,8 @@ export const summable = (column: TableColumn) =>
  * What a value of a column is, as Drizzle gives it to its query: the values a text lists; a yes or
  * no; a `timestamp` a Date, a text in its mode "string"; a `date` a text, a Date in its mode
  * "date", which has no field of a day; a number. A `bigint` is a number in its mode "number" only,
- * and a `numeric` a text. None for the others, and for a column that holds a list.
+ * and a `numeric` a text; a `text`, a `varchar`, a `uuid` a text. None for the others, and for a
+ * column that holds a list.
  */
 export function columnValueType(column: TableColumn): ValueType | undefined {
   if (column.array) return undefined;
@@ -48,7 +55,11 @@ export function columnValueType(column: TableColumn): ValueType | undefined {
     case "bigserial":
       return column.mode === "number" ? { type: "number" } : undefined;
     default:
-      return NUMBERS.has(column.type) ? { type: "number" } : undefined;
+      return NUMBERS.has(column.type)
+        ? { type: "number" }
+        : TEXTS.has(column.type)
+          ? { type: "text" }
+          : undefined;
   }
 }
 

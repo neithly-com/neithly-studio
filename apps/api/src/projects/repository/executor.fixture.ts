@@ -351,6 +351,19 @@ export class FakeExecutor implements Public<ExecutorClient> {
    * after the branch has the workflow.
    */
   readonly versionHistories = new Map<string, VersionHistory>();
+  /** When the commits were made, by full sha, for `commitDates`. */
+  readonly commitTimes = new Map<string, string>();
+
+  /** When the commits a test names were made: those it set in `commitTimes`, by full sha. */
+  async commitDates(projectId: string, shas: string[]) {
+    this.record("commitDates", projectId);
+    this.workspace(projectId);
+    const dates: Record<string, string> = {};
+    for (const [full, date] of this.commitTimes) {
+      if (shas.some((sha) => full.startsWith(sha))) dates[full] = date;
+    }
+    return { dates };
+  }
 
   async versionHistory(projectId: string, branch: string, slug: string) {
     this.record("versionHistory", projectId);
@@ -1350,6 +1363,15 @@ export class FakeExecutor implements Public<ExecutorClient> {
     }
     workspace.branches = new Map(this.remote(workspace.remote, token).branches);
     return this.describe(workspace);
+  }
+
+  async checkRemote(projectId: string, token: string | undefined) {
+    this.record("checkRemote", projectId, token);
+    const workspace = this.workspace(projectId);
+    if (workspace.remote === null) {
+      throw new ExecutorError(409, "no_remote", "This project has no remote repository");
+    }
+    this.remote(workspace.remote, token);
   }
 
   async linkRemote(projectId: string, input: { url: string; token?: string | undefined }) {

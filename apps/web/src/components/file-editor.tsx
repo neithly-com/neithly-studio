@@ -37,12 +37,14 @@ import type { Position } from "#src/lib/editor/completion-items";
 import { type FileLanguage, lineEndings } from "#src/lib/editor/files";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import type { LanguageId } from "#src/lib/editor/open-files";
+import { usePreference } from "#src/lib/preferences";
 import {
   dockerfileLanguage,
   envLanguage,
   pythonLanguage,
   sqlLanguage,
 } from "#src/lib/stream-languages";
+import { cn } from "#src/lib/utils";
 
 /** The language server of a file: its client, the path it names it by, its language. */
 interface FileLanguageServer {
@@ -161,6 +163,13 @@ export interface FileEditorHandle {
 /** What the keys of the code ask of the pane (F-raccourcis): the pane knows the files and drafts. */
 export type CodeCommand = "definition" | "references" | "rename" | "format";
 
+/** The size of the code, an option of the editor: the variable the look of CodeMirror reads. */
+const CODE_SIZES = {
+  small: "[--code-size:0.72rem]",
+  medium: "",
+  large: "[--code-size:0.9rem]",
+} as const;
+
 /** The keys of the code commands, as CodeMirror names them. */
 const COMMAND_KEYS: Record<CodeCommand, string> = {
   definition: "F12",
@@ -220,6 +229,11 @@ export default function FileEditor({
   const lock = useRef(new Compartment());
   // The history too: a text set from outside starts it afresh.
   const past = useRef(new Compartment());
+  // Long lines wrapped or not, an option of the editor (Project settings › Editor).
+  const wrapping = useRef(new Compartment());
+  const wrap = usePreference((preferences) => preferences.codeWrap);
+  const size = usePreference((preferences) => preferences.codeSize);
+  const colors = usePreference((preferences) => preferences.codeColors);
   /** The client and path the compartment holds: the state is made with those of the mount. */
   const configured = useRef<{
     client: LanguageServerClient | undefined;
@@ -227,6 +241,7 @@ export default function FileEditor({
     lint: LanguageServerClient | undefined;
   }>({ client: undefined, path: undefined, lint: undefined });
   const latest = useRef({
+    wrap,
     text,
     language,
     readOnly,
@@ -240,6 +255,7 @@ export default function FileEditor({
   });
   useEffect(() => {
     latest.current = {
+      wrap,
       text,
       language,
       readOnly,
@@ -259,6 +275,7 @@ export default function FileEditor({
       doc,
       extensions: [
         lock.current.of(lockOf(options.readOnly)),
+        wrapping.current.of(options.wrap ? EditorView.lineWrapping : []),
         editorWords(),
         lineNumbers(),
         foldGutter({
@@ -487,5 +504,21 @@ export default function FileEditor({
     });
   }, [client, path, lint]);
 
-  return <div ref={host} className="h-full min-h-0" />;
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: wrapping.current.reconfigure(wrap ? EditorView.lineWrapping : []),
+    });
+  }, [wrap]);
+
+  return (
+    <div
+      ref={host}
+      // « Always dark »: the variables of the dark theme for the code alone, in a light console.
+      className={cn(
+        "h-full min-h-0",
+        colors === "dark" && "dark bg-background text-foreground",
+        CODE_SIZES[size],
+      )}
+    />
+  );
 }

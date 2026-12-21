@@ -34,6 +34,8 @@ import {
   branchProtectionQuerySchema,
   branchProtectionSchema,
   commitConventionSchema,
+  commitDatesQuerySchema,
+  commitDatesSchema,
   createdBranchSchema,
   createRepositorySchema,
   deleteBranchSchema,
@@ -46,6 +48,7 @@ import {
   newBranchSchema,
   remoteSchema,
   replaceTokenSchema,
+  repositoryConnectionSchema,
   repositoryArchiveQuerySchema,
   repositoryErrorSchema,
   repositoryFileQuerySchema,
@@ -234,6 +237,20 @@ export class RepositoryController {
     return this.repositories.setCommitConvention(projectId, body);
   }
 
+  /** Whether the remote answers with the token kept, asked now. */
+  @Get("connection")
+  @OnTheRepository()
+  @SerializeOptions({ schema: repositoryConnectionSchema })
+  @ApiOkResponse({
+    standardSchema: repositoryConnectionSchema.meta({ id: "RepositoryConnection" }),
+  })
+  @ApiConflictResponse({ description: "The project has no remote", standardSchema: error })
+  readRepositoryConnection(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+  ) {
+    return this.repositories.connection(projectId);
+  }
+
   @Post("fetch")
   @HttpCode(200)
   @OnTheRepository()
@@ -402,6 +419,21 @@ export class RepositoryController {
     @Query({ schema: elementIndexQuerySchema }) query: z.output<typeof elementIndexQuerySchema>,
   ) {
     return this.repositories.index(projectId, query.branch);
+  }
+
+  /**
+   * When the commits were made, by full sha: those the repository lacks (a commit an environment
+   * runs that never reached it) are left out. For the date of what each environment runs.
+   */
+  @Get("commit-dates")
+  @OnTheRepository()
+  @SerializeOptions({ schema: commitDatesSchema })
+  @ApiOkResponse({ standardSchema: commitDatesSchema.meta({ id: "CommitDates" }) })
+  readCommitDates(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Query({ schema: commitDatesQuerySchema }) query: z.output<typeof commitDatesQuerySchema>,
+  ) {
+    return this.repositories.commitDates(projectId, query.shas);
   }
 
   /**

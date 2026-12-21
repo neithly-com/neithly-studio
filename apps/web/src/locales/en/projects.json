@@ -34,6 +34,7 @@
     "protected": "Protected environment",
     "branchOf": "Branch it follows",
     "commit": "Commit",
+    "commitAt": "Commit <sha/> · updated <date/>",
     "title": "Applications and environments",
     "application": "Application",
     "settingsOf": "Settings of {{name}}",
@@ -292,6 +293,29 @@
     "code": "Code",
     "title": "Default view of a workflow",
     "hint": "Saved in this browser, for all projects: the view chosen in the editor replaces it."
+  },
+  "editorOptions": {
+    "title": "Code editor",
+    "where": "Kept in this browser, for every project.",
+    "formatOnSave": "Format when saving",
+    "formatOnSaveHint": "Ctrl S formats a TypeScript file with the project's formatter, then saves it.",
+    "lint": "Show the linter's errors",
+    "lintHint": "The errors of the project's linter are drawn in the code, with the type errors.",
+    "wrap": "Wrap long lines",
+    "wrapHint": "A line longer than the editor goes on under itself instead of scrolling.",
+    "size": "Size of the code",
+    "sizeHint": "The size of the text in the code editor.",
+    "sizes": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "colors": "Colours of the code",
+    "colorsHint": "As the theme of the console, or always dark, even in the light theme.",
+    "colorChoices": {
+      "console": "As the console",
+      "dark": "Always dark"
+    }
   },
   "new": {
     "fetchFrom": "Fetch the repository from {{host}}",
