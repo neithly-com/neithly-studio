@@ -536,7 +536,7 @@ describe("an environment that refuses its key", () => {
     await alert.getByRole("link", { name: "Ouvrir les réglages" }).click();
     await expect
       .element(
-        screen.getByRole("heading", { name: "Modifier l'environnement Production", level: 1 }),
+        screen.getByRole("heading", { name: "Réglages de l'environnement Production", level: 1 }),
       )
       .toBeVisible();
   });
