@@ -3,7 +3,7 @@ import { Code, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
-import { CodeText } from "#src/components/code-text";
+import { CodeBlock } from "#src/components/code-text";
 import { FormError } from "#src/components/form";
 import { CodeBlockField } from "#src/components/organigram/code-block-field";
 import type { OpenFor } from "#src/components/organigram/node-menu";
@@ -323,11 +323,12 @@ export function StepDrawer({
                   ? t("drawer.calledFunction")
                   : t("drawer.detail")
               }
-              mono
+              mono={!(node.kind === "return" && node.value)}
             >
-              {/* What it gives back is code: in the colours of the editor (lot 8 of the big test). */}
+              {/* What it gives back is code: a block of its own in the colours of the editor (lot 8
+                  of the big test; feedback PDF p. 18, #524). */}
               {node.kind === "return" && node.value ? (
-                <CodeText code={node.value} expression />
+                <CodeBlock code={node.value} expression />
               ) : (
                 detail
               )}

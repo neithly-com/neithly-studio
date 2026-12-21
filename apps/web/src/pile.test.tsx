@@ -484,10 +484,11 @@ describe("the pile of a workflow", () => {
     await screen.getByRole("button", { name: /^Rendre/ }).click();
     const drawer = screen.getByRole("complementary", { name: "Rendre · Rendre" });
     await expect.element(drawer).toBeVisible();
-    const value = () => drawer.element().querySelector("dd code");
+    // A block of its own, one entry a line, not a line cut anywhere (feedback PDF p. 18, #524).
+    const value = () => drawer.element().querySelector("dd pre code");
     await expect
       .poll(() => value()?.textContent)
-      .toBe("{ order_id: input.order_id, closed: true }");
+      .toBe("{\n  order_id: input.order_id,\n  closed: true,\n}");
     // Read as an expression, an object and not a block: its names in colour once the highlighter
     // is loaded.
     await expect
