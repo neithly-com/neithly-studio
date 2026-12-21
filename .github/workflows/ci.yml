@@ -37,6 +37,7 @@ jobs:
       code: ${{ steps.plan.outputs.code }}
       web: ${{ steps.plan.outputs.web }}
       e2e: ${{ steps.plan.outputs.e2e }}
+      generator: ${{ steps.plan.outputs.generator }}
     steps:
       # The merge of the pull request and its first parent, the base.
       - uses: actions/checkout@v7
@@ -280,12 +281,48 @@ jobs:
         if: failure()
         run: docker logs nocode
 
+  # A project that the generator writes, installed and typechecked as its user would. The merge
+  # queue ran only `ci`, which never reads a generated file, so a base that did not compile in a
+  # project (the `rowCount` of PR 954) reached staging. The full check of a generated project
+  # (lint, tests, build) stays in `pnpm --filter @repo/generator check-project`, minutes longer.
+  generated-project:
+    needs: changes
+    if: needs.changes.outputs.generator == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      # Absolute paths: the generator resolves them from its own folder.
+      - name: Generate a project from the boutique fixture
+        run: |
+          pnpm --filter @repo/generator generate \
+            "$GITHUB_WORKSPACE/packages/definition/src/fixtures/boutique" "$RUNNER_TEMP/boutique"
+
+      # The block that the boutique's workflow imports is written by hand, not generated.
+      - name: Add the block of the fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/boutique/apps/api/src/billing/blocks"
+          cp packages/generator/fixtures/send-invoice.ts \
+            "$RUNNER_TEMP/boutique/apps/api/src/billing/blocks/"
+
+      # A project has no lockfile yet, and its devEngines pick the Node of its own.
+      - name: Install the project
+        working-directory: ${{ runner.temp }}/boutique
+        run: pnpm install
+
+      - name: Typecheck the project
+        working-directory: ${{ runner.temp }}/boutique
+        run: pnpm turbo run typecheck
+
   # The one check the merge queue and the rules of dev require. The jobs above are independent
   # checks: requiring only `ci` let a pull request through while web-tests, e2e, bootstrap or
   # images were still running or had failed. A job skipped by `changes` is fine; a failed or
   # cancelled one is not.
   gate:
-    needs: [changes, ci, web-tests, e2e, bootstrap, images]
+    needs: [changes, ci, web-tests, e2e, bootstrap, images, generated-project]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

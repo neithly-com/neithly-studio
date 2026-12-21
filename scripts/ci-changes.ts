@@ -14,9 +14,11 @@ export type Plan = {
   web: boolean;
   /** The e2e (`@repo/e2e#e2e`) can see the change. */
   e2e: boolean;
+  /** The monorepo that the generator writes can change: it is generated and typechecked. */
+  generator: boolean;
 };
 
-const EVERYTHING: Plan = { code: true, web: true, e2e: true };
+const EVERYTHING: Plan = { code: true, web: true, e2e: true, generator: true };
 
 /**
  * Files that turbo does not read as an input of a task, yet which change how every task runs:
@@ -51,6 +53,13 @@ function isDocumentation(file: string) {
  */
 const isGuide = (file: string) => file.startsWith("docs/user/");
 
+/**
+ * What a generated project is made of: the generator with its `base/`, and the definition it reads.
+ * Documentation in them is copied too (see isDocumentation), but cannot break a typecheck.
+ */
+const isGenerated = (file: string) =>
+  /^packages\/(generator|definition)\//.test(file) && !file.endsWith(".md");
+
 /** The plan of a pull request, from its files and the tasks turbo finds affected by them. */
 export function plan(files: readonly string[], affected: ReadonlySet<string>): Plan {
   if (files.some(changesEverything)) return EVERYTHING;
@@ -59,6 +68,7 @@ export function plan(files: readonly string[], affected: ReadonlySet<string>): P
     code,
     web: code && (affected.has("@repo/web#test") || files.some(isGuide)),
     e2e: code && affected.has("@repo/e2e#e2e"),
+    generator: files.some(isGenerated),
   };
 }
 
