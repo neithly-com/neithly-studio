@@ -48,11 +48,14 @@ export const RUN_COLUMNS = helper.columns([
     id: "workflow",
     size: 144,
     meta: named("workflow"),
-    cell: (info) => (
-      <span title={info.getValue()} className={MONO}>
-        {info.getValue()}
-      </span>
-    ),
+    // Its name, as the list of the workflows shows it (the table's `names`); its slug in its
+    // tooltip, and in its place for a workflow no longer described.
+    cell: (info) => {
+      const slug = info.getValue();
+      const names = (info.table.options.meta as { names?: ReadonlyMap<string, string> } | undefined)
+        ?.names;
+      return <span title={slug}>{names?.get(slug) ?? slug}</span>;
+    },
   }),
   helper.accessor("createdAt", {
     id: "createdAt",

@@ -46,6 +46,7 @@ export function RunCards({
   stale,
   menu,
   ids,
+  names,
 }: {
   runs: AdminRunsRunsItem[];
   selected: string | undefined;
@@ -53,6 +54,8 @@ export function RunCards({
   stale: boolean;
   menu: RowMenuHandle;
   ids: EnvironmentPlace;
+  /** The name of each workflow, by its slug. */
+  names: ReadonlyMap<string, string>;
 }) {
   const { t } = useTranslation(["runs", "common"]);
   useRevealed(selected);
@@ -86,11 +89,8 @@ export function RunCards({
             >
               <span className="flex items-center gap-2">
                 <RunStatusIcon status={run.status} />
-                <span
-                  title={run.workflow}
-                  className="min-w-0 truncate font-mono text-[0.8rem] font-medium"
-                >
-                  {run.workflow}
+                <span title={run.workflow} className="min-w-0 truncate text-[0.8rem] font-medium">
+                  {names.get(run.workflow) ?? run.workflow}
                 </span>
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   v{run.version}
