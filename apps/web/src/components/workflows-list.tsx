@@ -750,14 +750,16 @@ function WorkflowsTable({
                   {items.map((row) => (
                     <tr key={row.slug} className="border-b last:border-0 hover:bg-row-hover">
                       <th scope="row" className="min-w-44 px-4 py-2 text-left font-normal">
+                        {/* Its name first, as the editor shows it; its slug, what the code and
+                            the runs call it, under it. */}
                         <Link
                           {...workflowLink(place, row.slug)}
-                          className={cn("hit-area font-mono text-[0.8rem]", textLink)}
+                          className={cn("hit-area", textLink)}
                         >
-                          {row.slug}
+                          {row.name}
                         </Link>
                         {row.name !== row.slug && (
-                          <div className="text-xs text-muted-foreground">{row.name}</div>
+                          <div className="font-mono text-xs text-muted-foreground">{row.slug}</div>
                         )}
                       </th>
                       <td className="px-3 py-2 text-muted-foreground">{row.trigger}</td>
@@ -850,12 +852,9 @@ function WorkflowCards({
                       <span className="flex flex-wrap items-baseline gap-x-2">
                         <Link
                           {...workflowLink(place, row.slug)}
-                          className={cn(
-                            "hit-area font-mono text-[0.8rem] font-medium wrap-anywhere",
-                            sentenceLink,
-                          )}
+                          className={cn("hit-area font-medium wrap-anywhere", sentenceLink)}
                         >
-                          {row.slug}
+                          {row.name}
                         </Link>
                         <span className="font-mono">
                           <Version row={row} />
@@ -865,7 +864,7 @@ function WorkflowCards({
                         </span>
                         {editor && <EditorLink row={row} editor={editor} />}
                       </span>
-                      {row.name !== row.slug && <span>{row.name}</span>}
+                      {row.name !== row.slug && <span className="font-mono">{row.slug}</span>}
                       <span>{row.trigger}</span>
                       {days ? (
                         <DayActivity row={row} place={place} days={days} />

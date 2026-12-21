@@ -163,9 +163,9 @@ describe("the workflows of an environment", () => {
       .elements()
       .map((cell) => cell.textContent);
     expect(rows).toEqual([
-      "create-orderCréer une commande",
-      "fulfill-orderPréparer la commande",
-      "old-syncAncienne synchro",
+      "Créer une commandecreate-order",
+      "Préparer la commandefulfill-order",
+      "Ancienne synchroold-sync",
     ]);
     await expect.element(table.getByText("Événement order.created")).toBeVisible();
     await expect.element(table.getByText("Hors des applications déclarées")).toBeVisible();
@@ -412,7 +412,7 @@ describe("the workflows of an environment", () => {
         .getByRole("rowheader")
         .elements()
         .map((cell) => cell.textContent),
-    ).toEqual(["fulfill-orderPréparer la commande"]);
+    ).toEqual(["Préparer la commandefulfill-order"]);
   });
 
   it("heads the page as the runs do: the heading and the bar on a line, nothing under the heading", async () => {
@@ -509,7 +509,7 @@ describe("the workflows of an environment", () => {
     const screen = await renderApp(page);
     const link = screen
       .getByRole("table", { name: "Workflows" })
-      .getByRole("link", { name: "fulfill-order" });
+      .getByRole("link", { name: "Préparer la commande" });
     await expect.element(link).toBeVisible();
     const probe = document.createElement("span");
     probe.style.color = "var(--selected-border)";
