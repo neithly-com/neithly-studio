@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useListProjectExtensions } from "#src/api/generated/api";
 import { colorOf } from "#src/components/extensions/extension-look";
+import { useApplicationsRead } from "#src/lib/applications-read";
 import { cn } from "#src/lib/utils";
 
 /** The name of an extension of its id: `neithly-com/basic-auth` is `basic-auth`. */
@@ -44,13 +45,17 @@ export function ExtensionTag({ id, className }: { id: string; className?: string
 
 /**
  * The tables the extensions of a branch of a project brought, by table name: the id of the
- * extension. Empty while it is read, or when it cannot be: a table then reads as the project's own.
+ * extension. Empty while it is read, or when it cannot be: a table then reads as the project's own,
+ * which a tag, decoration only, accepts.
  */
 export function useExtensionTables(projectId: string, branch: string | null | undefined) {
+  // An environment that follows no branch reads the default branch of the project, as the editor does.
+  const fallback = useApplicationsRead(branch ? undefined : projectId || undefined);
+  const named = branch ?? fallback.data?.branch ?? undefined;
   const read = useListProjectExtensions(
     projectId,
-    { branch: branch ?? "" },
-    { query: { enabled: branch !== null && branch !== undefined, retry: false } },
+    { branch: named ?? "" },
+    { query: { enabled: named !== undefined, retry: false } },
   );
   return new Map(
     (read.data?.extensions ?? []).flatMap((extension) =>
