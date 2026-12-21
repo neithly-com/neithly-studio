@@ -22,16 +22,16 @@ run in a generated project, with `check-project`.
 | Cond. | Expected                                                                                                                       | Status and test                                                                        |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
 | N     | A request that repeats a key gets the first answer and starts nothing; without a key, nothing changes.                         | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
-| B     | A key is 1 to 255 printable characters, else 400.                                                                              | covered: `24-idempotency-keys.test.ts`                                                 |
-| I     | The same key with another input is refused with 422 and runs nothing.                                                          | covered: `24-idempotency-keys.test.ts`                                                 |
-| X     | A refusal of the workflow (4xx) is kept; a failure frees the key; a key held by a dead process is taken once its time is over. | covered: `24-idempotency-keys.test.ts`                                                 |
-| C     | Twenty requests with one key, from two processes: one run. A request waits for the call that runs and gives its answer.        | covered: `24-idempotency-keys.test.ts`                                                 |
-| E     | Expired keys are deleted by the catch-up task, and an expired key is taken again.                                              | covered: `24-idempotency-keys.test.ts`                                                 |
+| B     | A key is 1 to 255 printable characters, else 400.                                                                              | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
+| I     | The same key with another input is refused with 422 and runs nothing.                                                          | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
+| X     | A refusal of the workflow (4xx) is kept; a failure frees the key; a key held by a dead process is taken once its time is over. | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
+| C     | Twenty requests with one key, from two processes: one run. A request waits for the call that runs and gives its answer.        | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
+| E     | Expired keys are deleted by the catch-up task, and an expired key is taken again.                                              | covered: `generator/base/packages/workflow/src/robustness/24-idempotency-keys.test.ts` |
 
 ### The header on the routes (task 2)
 
 | Cond. | Expected                                                                                                                                                   | Status and test                                                      |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | N     | A route that runs a workflow takes `Idempotency-Key`: a repeat gets the first answer, marked `Idempotent-Replayed: true`; without a key it runs each time. | covered: `generator/base/apps/api/src/workflows/idempotency.test.ts` |
-| I     | The same key with other data is a 422, a key that is not valid a 400; a refusal of the workflow is answered again, not run again.                          | covered: `idempotency.test.ts`                                       |
-| E     | The OpenAPI document declares the header, optional, on the route of each workflow and on no other.                                                         | covered: `idempotency.test.ts`                                       |
+| I     | The same key with other data is a 422, a key that is not valid a 400; a refusal of the workflow is answered again, not run again.                          | covered: `generator/base/apps/api/src/workflows/idempotency.test.ts` |
+| E     | The OpenAPI document declares the header, optional, on the route of each workflow and on no other.                                                         | covered: `generator/base/apps/api/src/workflows/idempotency.test.ts` |
