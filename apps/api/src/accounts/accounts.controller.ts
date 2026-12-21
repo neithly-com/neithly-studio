@@ -25,7 +25,12 @@ import type { z } from "zod";
 
 import { AccountsService } from "#src/accounts/accounts.service";
 import { ApiKeysService } from "#src/accounts/api-keys.service";
-import { clearedSessionCookie, sessionCookie, sessionTokenOf } from "#src/accounts/session-cookie";
+import {
+  agentOf,
+  clearedSessionCookie,
+  sessionCookie,
+  sessionTokenOf,
+} from "#src/accounts/session-cookie";
 import { keyOf, Open } from "#src/accounts/signed-in.guard";
 
 /** The session of the browser (ADR 0039): open to all, as one comes here to sign in. */
@@ -66,7 +71,7 @@ export class AccountsController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
-    const { account, token } = await this.accounts.createFirst(body);
+    const { account, token } = await this.accounts.createFirst(body, agentOf(request));
     response.setHeader("Set-Cookie", sessionCookie(request, token));
     return account;
   }
@@ -81,7 +86,7 @@ export class AccountsController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
-    const { account, token } = await this.accounts.signIn(body);
+    const { account, token } = await this.accounts.signIn(body, agentOf(request));
     response.setHeader("Set-Cookie", sessionCookie(request, token));
     return account;
   }

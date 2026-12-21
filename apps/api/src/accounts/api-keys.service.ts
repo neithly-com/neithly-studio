@@ -3,9 +3,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { accountsTable, apiKeysTable, type Db } from "@repo/db";
 import type { Account, ApiKey, newApiKeySchema, Role } from "@repo/schemas";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 
+import { accountOf } from "#src/accounts/account-row";
 import { DB } from "#src/database";
 
 /** What every key starts with: a secret scanner knows it, and a person can tell it from a password. */
@@ -83,7 +84,7 @@ export class ApiKeysService {
       .select({ key: apiKeysTable, account: accountsTable })
       .from(apiKeysTable)
       .innerJoin(accountsTable, eq(accountsTable.id, apiKeysTable.accountId))
-      .where(eq(apiKeysTable.keyHash, hashOf(key)));
+      .where(and(eq(apiKeysTable.keyHash, hashOf(key)), isNull(accountsTable.disabledAt)));
     if (!row) return undefined;
     // The date of the last use, at the minute: a busy assistant does not write at each call.
     await this.db
@@ -96,9 +97,7 @@ export class ApiKeysService {
         ),
       );
     return {
-      id: row.account.id,
-      email: row.account.email,
-      name: row.account.name,
+      ...accountOf(row.account),
       role: row.key.readOnly ? "reader" : (row.account.role as Role),
       viaKey: true,
     };

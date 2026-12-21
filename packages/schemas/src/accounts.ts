@@ -28,6 +28,10 @@ export const accountSchema = z.object({
   email: z.string(),
   name: z.string(),
   role: roleSchema,
+  /** The address of its image, or null for the initials (ADR 0061). */
+  avatarUrl: z.string().nullable(),
+  /** False for an account GitHub made: it asks no current password to set one. */
+  hasPassword: z.boolean(),
 });
 export type Account = z.infer<typeof accountSchema>;
 
@@ -58,7 +62,12 @@ export const signInSchema = z.object({
 });
 
 /** A person of the tool, as the admins see them. */
-export const personSchema = accountSchema.extend({ createdAt: z.iso.datetime() });
+/** No `hasPassword`: an admin has no use of it, and what they read holds nothing of the secret. */
+export const personSchema = accountSchema.omit({ hasPassword: true }).extend({
+  createdAt: z.iso.datetime(),
+  /** An admin turned it off (ADR 0061): it signs in nowhere. */
+  disabled: z.boolean(),
+});
 export const peopleSchema = z.object({ people: z.array(personSchema) });
 export type Person = z.infer<typeof personSchema>;
 
@@ -92,6 +101,103 @@ export const invitationToken = z.object({ token: z.string().min(20).max(200) });
 export const acceptInvitationSchema = firstAccountSchema.extend({
   token: invitationToken.shape.token,
 });
+
+// The basics of an account (ADR 0061).
+
+/** The current password is asked when the account has one: the session alone is not enough. */
+const currentPasswordSchema = z.string().min(1).max(PASSWORD_MAX).optional();
+
+export const profileSchema = z.object({
+  name: firstAccountSchema.shape.name,
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: currentPasswordSchema,
+  password: passwordSchema,
+});
+
+export const changeEmailSchema = z.object({
+  email: emailSchema,
+  currentPassword: currentPasswordSchema,
+});
+
+export const deleteAccountSchema = z.object({ password: currentPasswordSchema });
+
+/** How long a link to reset a password lasts, in minutes. */
+export const PASSWORD_RESET_MINUTES = 60;
+
+/** `force` signs the person out everywhere and stops their password at once, not only on use. */
+export const newPasswordResetSchema = z.object({ force: z.boolean().default(false) });
+
+export const createdPasswordResetSchema = z.object({
+  /** The secret of the link, `/password-resets/<token>` in the console; shown once. */
+  token: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+
+export const passwordResetStateSchema = z.object({ email: z.string() });
+
+export const resetPasswordSchema = z.object({
+  token: invitationToken.shape.token,
+  password: passwordSchema,
+});
+
+export const sessionInfoSchema = z.object({
+  id: z.string(),
+  current: z.boolean(),
+  userAgent: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+export const sessionsSchema = z.object({ sessions: z.array(sessionInfoSchema) });
+export type SessionInfo = z.infer<typeof sessionInfoSchema>;
+export const sessionInfoParams = z.object({ sessionId: z.string().min(1).max(100) });
+
+export const SECURITY_EVENTS = [
+  "sign_in",
+  "sign_in_refused",
+  "password_changed",
+  "password_reset_made",
+  "password_reset_forced",
+  "password_reset_used",
+  "email_changed",
+  "name_changed",
+  "sessions_closed",
+  "github_linked",
+  "github_unlinked",
+  "passkey_added",
+  "passkey_removed",
+  "role_changed",
+  "account_disabled",
+  "account_enabled",
+  "admin_handed_over",
+  "account_deleted",
+] as const;
+
+export const securityEventSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(SECURITY_EVENTS),
+  /** The address of the account it happened to, as it was then. */
+  email: z.string(),
+  /** Their name, when an admin did it to someone else. */
+  actorName: z.string().nullable(),
+  /** The new role, the new address: what the sentence holds. */
+  detail: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export const securityLogSchema = z.object({ events: z.array(securityEventSchema) });
+export type SecurityEvent = z.infer<typeof securityEventSchema>;
+
+/** The image is shrunk by the console first: this bounds what the API accepts, not what it asks. */
+export const AVATAR_MAX_BYTES = 256 * 1024;
+export const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export const avatarSchema = z.object({
+  contentType: z.enum(AVATAR_TYPES),
+  /** The bytes, in base64. */
+  data: z.base64().max(Math.ceil((AVATAR_MAX_BYTES * 4) / 3) + 4),
+});
+export const avatarParams = z.object({ accountId: z.uuid() });
 
 // The passkeys (ADR 0039): the browser asks the API for options, its authenticator answers them,
 // and the answer, which the API verifies, is sent back. The shape of that answer is the

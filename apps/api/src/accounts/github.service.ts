@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 
-import { Inject, Injectable } from "@nestjs/common";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
 import {
   accountsTable,
   type Db,
@@ -15,14 +15,13 @@ import { AccountsService } from "#src/accounts/accounts.service";
 import { GithubClient, type GithubIdentity } from "#src/accounts/github-client";
 import { GithubStates } from "#src/accounts/github-states";
 import { invitationHashOf } from "#src/accounts/invitations";
-import { sessionTokenOf } from "#src/accounts/session-cookie";
+import { NO_PASSWORD } from "#src/accounts/passwords";
+import { SecurityLog } from "#src/accounts/security-log";
+import { agentOf, sessionTokenOf } from "#src/accounts/session-cookie";
 import { addressOf } from "#src/accounts/where-is";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { refuse } from "#src/refusals";
-
-/** What an account made by GitHub has for a password: none, which no password matches. */
-export const NO_PASSWORD = "none";
 
 /** Where the console shows each end of the trip, and what it says (`?github=`). */
 export type GithubResult =
@@ -33,6 +32,7 @@ export type GithubResult =
   | "no-email"
   | "email-taken"
   | "gone"
+  | "disabled"
   | "refused";
 
 /** Where the browser goes back to, and the session it comes back with. */
@@ -55,6 +55,7 @@ export class GithubService {
     @Inject(DB) private readonly db: Db,
     @Inject(AccountsService) private readonly accounts: AccountsService,
     @Inject(GithubClient) private readonly github: GithubClient,
+    @Inject(SecurityLog) private readonly log: SecurityLog,
   ) {}
 
   enabled() {
@@ -107,9 +108,9 @@ export class GithubService {
     } catch {
       return back("refused");
     }
-    if (purpose.intent === "signin") return this.signIn(who, back);
+    if (purpose.intent === "signin") return this.signIn(who, back, agentOf(request));
     if (purpose.intent === "link") return this.link(purpose.accountId, who, back);
-    return this.accept(purpose.token, who, back);
+    return this.accept(purpose.token, who, back, agentOf(request));
   }
 
   private pathOf(purpose: Parameters<GithubStates["put"]>[0] | undefined, result: GithubResult) {
@@ -122,7 +123,11 @@ export class GithubService {
     return `${base}?github=${result}`;
   }
 
-  private async signIn(who: GithubIdentity, back: (r: GithubResult, s?: string) => GithubEnd) {
+  private async signIn(
+    who: GithubIdentity,
+    back: (r: GithubResult, s?: string) => GithubEnd,
+    userAgent: string | null,
+  ) {
     const [row] = await this.db
       .select()
       .from(githubIdentitiesTable)
@@ -132,7 +137,21 @@ export class GithubService {
       .update(githubIdentitiesTable)
       .set({ login: who.login })
       .where(eq(githubIdentitiesTable.id, row.id));
-    return back("signed-in", await this.accounts.openSession(row.accountId));
+    return this.open(row.accountId, back, userAgent);
+  }
+
+  /** A session for an account GitHub vouched for; a disabled account is told, not given one. */
+  private async open(
+    accountId: string,
+    back: (r: GithubResult, s?: string) => GithubEnd,
+    userAgent: string | null,
+  ) {
+    try {
+      return back("signed-in", await this.accounts.openSession(accountId, userAgent));
+    } catch (error) {
+      if (error instanceof HttpException && error.getStatus() === 403) return back("disabled");
+      throw error;
+    }
   }
 
   private async link(
@@ -149,6 +168,21 @@ export class GithubService {
         await tx
           .insert(githubIdentitiesTable)
           .values({ accountId, githubId: who.id, login: who.login });
+        // Its image shows, unless the person uploaded one (ADR 0061).
+        const [row] = await tx
+          .update(accountsTable)
+          .set({
+            avatarSource: sql`coalesce(${accountsTable.avatarSource}, 'github')`,
+            avatarVersion: sql`${accountsTable.avatarVersion} + 1`,
+          })
+          .where(eq(accountsTable.id, accountId))
+          .returning({ email: accountsTable.email });
+        if (row) {
+          await this.log.note(
+            { accountId, email: row.email, kind: "github_linked", detail: who.login },
+            tx as unknown as Db,
+          );
+        }
       });
     } catch (error) {
       // Linked to another account already, or this account is gone.
@@ -163,6 +197,7 @@ export class GithubService {
     token: string,
     who: GithubIdentity,
     back: (r: GithubResult, s?: string) => GithubEnd,
+    userAgent: string | null,
   ) {
     if (!who.email) return back("no-email");
     try {
@@ -184,6 +219,7 @@ export class GithubService {
             name: who.name,
             passwordHash: NO_PASSWORD,
             role: used.role as Role,
+            avatarSource: "github",
           })
           .returning();
         await tx
@@ -192,7 +228,7 @@ export class GithubService {
         return row!;
       });
       if (!account) return back("gone");
-      return back("signed-in", await this.accounts.openSession(account.id));
+      return this.open(account.id, back, userAgent);
     } catch (error) {
       // The transaction rolled back: the link is still good for another address.
       if (isUniqueViolation(error, "accounts_email_index")) return back("email-taken");
@@ -213,7 +249,7 @@ export class GithubService {
    * Unlinks. An account that GitHub made has no password: unlinking it leaves it a passkey, or
    * nothing, which locks its owner out, so it is refused.
    */
-  async unlink(accountId: string) {
+  async unlink(accountId: string, userAgent: string | null = null) {
     const [account] = await this.db
       .select({ passwordHash: accountsTable.passwordHash })
       .from(accountsTable)
@@ -231,8 +267,23 @@ export class GithubService {
         );
       }
     }
-    await this.db
-      .delete(githubIdentitiesTable)
-      .where(eq(githubIdentitiesTable.accountId, accountId));
+    await this.db.transaction(async (tx) => {
+      await tx.delete(githubIdentitiesTable).where(eq(githubIdentitiesTable.accountId, accountId));
+      // Its image was GitHub's: back to the initials, unless the person uploaded one.
+      const [row] = await tx
+        .update(accountsTable)
+        .set({
+          avatarSource: sql`case when ${accountsTable.avatarSource} = 'github' then null else ${accountsTable.avatarSource} end`,
+          avatarVersion: sql`${accountsTable.avatarVersion} + 1`,
+        })
+        .where(eq(accountsTable.id, accountId))
+        .returning({ email: accountsTable.email });
+      if (row) {
+        await this.log.note(
+          { accountId, email: row.email, kind: "github_unlinked", userAgent },
+          tx as unknown as Db,
+        );
+      }
+    });
   }
 }
