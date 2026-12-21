@@ -17,7 +17,7 @@ un enregistrement dure un instant, et rien n'est perdu.
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
-fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier, et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche.
+fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier, et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche, et montre chaque ligne trouvée dans les couleurs de son fichier.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
 grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres. La page des réglages dit aussi la vue où s'ouvre chaque type de fichier
 (workflows, événements, tables, fichiers CSV et Markdown), tant que vous n'en choisissez pas une autre
@@ -48,12 +48,20 @@ dernière choisie est gardée, dans ce navigateur.
 L'organigramme et la pile se lisent dans le code, et s'y écrivent. L'outil ne change que les lignes
 concernées, et garde vos commentaires et votre mise en forme.
 
+Une fonction et un contrôleur ont les mêmes vues, en lecture : chaque étape d'une fonction et
+chaque route d'un contrôleur se dessine comme un workflow, une à la fois, choisie par son nom
+au-dessus du schéma. Une partie ouvre sa ligne dans la vue Code. On ne les écrit pas encore depuis
+le schéma : changez-les dans le code.
+
 Certains codes n'ont pas de forme visuelle. Ils s'affichent comme un nœud **Code**, gardé tel quel,
 que vous changez dans la vue Code. Rien n'est perdu en changeant de vue.
 
 La condition d'un Si a deux côtés, **En code** et **Formulaire** : le formulaire liste des comparaisons reliées par _et_ ou _ou_, et il est proposé quand la condition est faite de telles comparaisons. Chaque groupe a son propre interrupteur _et_/_ou_ ; **Ajouter un groupe** en imbrique un dans un autre (trois niveaux au plus, chacun avec une bordure de sa couleur), et la poignée à côté d'une condition ou d'un groupe la glisse ailleurs, dans son groupe ou dans un autre.
 
-Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
+Un pas qui lit des lignes peut calculer une colonne : sous les colonnes gardées, **Ajouter une colonne calculée** prend un nom et un type : **Concaténer** (des colonnes et des textes, l'un après l'autre) **Calcul** (des colonnes et des nombres, avec `+ - * / %` entre eux) ou **Date** (l'année, le mois ou le jour d'une date, les jours entre deux dates, une date quelques jours plus tard), construits avec des listes, sans code à écrire. **Avancé** prend une expression sur les colonnes de la table (`prenom || ' ' || nom`, `total_cents * 2`), avec du texte, des nombres, `+ - * / %`, `||` et les fonctions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` et `round`, et `year`, `month`, `day`, `days_between` et `add_days` pour les dates. Elle est écrite dans le `select` du pas, et sa corbeille la retire.
+
+Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Un bloc de code, et une étape écrite en code, y montrent leur code en couleur, avec un bouton **Ouvrir dans l'éditeur** qui mène à lui dans la vue Code. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
+Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Un bloc de code, et une étape écrite en code, y montrent leur code en couleur, avec un bouton **Ouvrir dans l'éditeur** qui mène à lui dans la vue Code. Les groupes de paramètres qui s'y trouvent (les champs gardés, les entrées, le filtre) se replient d'un clic sur leur titre, et restent repliés pour le nœud suivant, dans ce navigateur. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
 nœud, ou appuyez sur la touche menu dessus, pour l'**Ouvrir**, le **Renommer**, le **Voir dans le
 code** là où il est écrit, ou le **Supprimer**. Renommer et supprimer ouvrent son tiroir sur son nom
 ou sur la question qui vous demande de confirmer la suppression.
@@ -62,6 +70,8 @@ Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus 
 déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
 
 L'étape qui additionne une colonne en donne aussi la moyenne, la plus petite ou la plus grande valeur : choisissez le **Calcul** dans son tiroir.
+
+L'onglet **Réglages** d'un workflow montre ce qui le lance. Un départ par événement se change en choisissant un autre événement ; tout autre départ écrit `trigger: { type: "…" }` (http, cron, table, discord) se change dans la liste **Type de départ**, qui réécrit ce `type` et rien d'autre.
 
 ## Vue Code
 
@@ -100,6 +110,8 @@ Code : l'outil garde ses valeurs.
 **Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un en cochant ses colonnes ; retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
 
 **Une contrainte sur la ligne** compare des colonnes de la même ligne, comme un maximum qui doit rester au-dessus d'un minimum. Tapez son nom et une expression sur `value` (`value.maximum >= value.minimum * 2`), avec des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!` ; le champ propose les colonnes après `value.`. Elle est écrite comme un `check` nommé de la table, et listée sous _Règles écrites dans le code_, où sa corbeille la retire.
+
+Dans les contraintes d'un champ texte, **Format** propose les formats usuels (email, URL, UUID, date, IP…) et **Personnalisé** : seul Personnalisé montre le champ **Motif**, une expression régulière. Un format et un motif ne vont pas ensemble : en choisir un retire l'autre.
 Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
 Une nouvelle colonne peut être une liste de valeurs de son type : cochez **Une liste de valeurs**. Une liste n'a pas de valeur par défaut, et une relation ne peut pas être une liste.
 
@@ -113,7 +125,9 @@ d'état.
 Le crayon à côté du type d'une colonne le change : choisissez le nouveau type, avec les valeurs d'une
 liste ou la table vers laquelle pointe une relation. Le reste de la colonne reste tel quel ; sa
 valeur par défaut reste quand le nouveau type la comprend de la même façon (un nombre, l'heure de
-l'écriture), et part sinon. La clé d'une table se change dans la vue Code.
+l'écriture), et part sinon. Sur une liste de choix, il modifie aussi les valeurs et garde le type :
+retirer une valeur que porte une ligne fait échouer la migration, ce que la fenêtre du commit dit.
+La clé d'une table se change dans la vue Code.
 
 Supprimer une table ou une colonne supprime ses données dès que la migration est appliquée. Changer
 le type d'une colonne peut changer ses valeurs pour de bon : un décimal devenu entier est arrondi, et

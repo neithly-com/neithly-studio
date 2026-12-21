@@ -314,6 +314,50 @@ describe("the projects of the home page", () => {
   });
 });
 
+describe("the list view (PRJ-1)", () => {
+  /** The names of the rows shown, in their order. */
+  const rows = () =>
+    [...document.querySelectorAll("main li > span a")].map((link) => link.textContent);
+
+  it("shows the projects as rows beside the cards, and keeps the choice", async () => {
+    const screen = await renderApp("/");
+    await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
+    await expect
+      .element(screen.getByRole("button", { name: "Cartes", exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
+
+    await screen.getByRole("button", { name: "Liste", exact: true }).click();
+    // Still filed by group, and a row has the same facts: tags, what it is for, its environments.
+    await expect.poll(rows).toEqual(["Boutique", "Atelier", "École"]);
+    expect(cards()).toEqual([]);
+    expect(getPreferences().projectsView).toBe("list");
+    await expect.element(screen.getByText(boutique.description)).toBeVisible();
+    await expect
+      .element(screen.getByRole("list", { name: "Environnements de Boutique" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("list", { name: "Tags de Boutique" })).toBeVisible();
+  });
+
+  it("opens in the list once chosen, and goes back to the cards", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/", { keepPreferences: true });
+    await expect.poll(rows).toEqual(["Boutique", "Atelier", "École"]);
+
+    await screen.getByRole("button", { name: "Cartes", exact: true }).click();
+    await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
+    expect(getPreferences().projectsView).toBe("cards");
+  });
+
+  it("narrows the rows as it narrows the cards", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/", { keepPreferences: true });
+    await expect.poll(rows).toHaveLength(3);
+
+    await userEvent.fill(screen.getByRole("searchbox", { name: "Chercher un projet" }), "ecole");
+    await expect.poll(rows).toEqual(["École"]);
+  });
+});
+
 describe("the new project", () => {
   it("is offered right of the search, and as the last card of the list", async () => {
     const screen = await renderApp("/");

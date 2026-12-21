@@ -80,6 +80,7 @@ import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
 import type { Constrain } from "#src/components/field-constraints";
 import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
+import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
@@ -88,6 +89,7 @@ import {
   AddPartMenu,
   type KnownEvent,
   type KnownFunctionStep,
+  type KnownNode,
   type KnownWorkflow,
 } from "#src/components/organigram/add-part-menu";
 import { ConstantsContext, useConstants } from "#src/components/organigram/constants";
@@ -281,7 +283,7 @@ export function FilePane({
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
   onErrors?: ((path: string, errors: number) => void) | undefined;
 }) {
-  const { t } = useTranslation(["editor", "workflows", "common", "repository"]);
+  const { t, i18n } = useTranslation(["editor", "workflows", "common", "repository"]);
   const queryClient = useQueryClient();
   const titleId = useId();
   const draftKey = useMemo(
@@ -488,6 +490,10 @@ export function FilePane({
   const view = usePreference((preferences) => preferences.editorView);
   const organigram = workflow !== undefined && view === "organigram";
   const pile = workflow !== undefined && view === "pile";
+  // The methods of a function or of a controller are drawn as a workflow is, read only (#510).
+  const flows = workflow || event ? [] : (elementFile?.flows ?? []);
+  const flowView =
+    flows.length > 0 && (view === "organigram" || view === "pile") ? view : undefined;
   const eventView = usePreference((preferences) => preferences.eventView);
   const eventForm = event !== undefined && eventView === "form";
   const tableView = usePreference((preferences) => preferences.tableView);
@@ -501,7 +507,14 @@ export function FilePane({
   const markdownOnly = markdown && markdownView === "preview";
   const markdownBeside = markdown && markdownView === "split";
   // The code stays mounted behind the views that read it, with its caret and its history.
-  const codeHidden = organigram || pile || eventForm || tableForm || csvTable || markdownOnly;
+  const codeHidden =
+    organigram ||
+    pile ||
+    flowView !== undefined ||
+    eventForm ||
+    tableForm ||
+    csvTable ||
+    markdownOnly;
   // The part whose drawer is open, the part being added, and the edits they write (ADR 0019).
   // An event file has no outline: the constraints of its fields are written in the text it was
   // read in, as the edits of a workflow are.
@@ -821,6 +834,31 @@ export function FilePane({
       })
       .toSorted((a, b) => `${a.slug}.${a.method}`.localeCompare(`${b.slug}.${b.method}`));
   }, [index.data, path, appSource]);
+
+  // The nodes of the modules of the project (ADR 0051), in the language shown: a step runs one
+  // through `src/extensions.ts` of the app, which the tool writes when a module is added.
+  const nodes = useMemo(() => {
+    const french = i18n.language.startsWith("fr");
+    return (index.data?.elements ?? [])
+      .flatMap((element): KnownNode[] => {
+        if (element.kind !== "node" || element.extension === undefined) return [];
+        const label = element.label?.[french ? "fr" : "en"] ?? element.slug;
+        return [
+          {
+            extension: element.extension,
+            slug: element.slug,
+            label,
+            does: element.description?.[french ? "fr" : "en"] ?? label,
+            category: element.category ?? element.extension,
+            ...(element.icon === undefined ? {} : { icon: element.icon }),
+            fields: (element.schema?.fields ?? [])
+              .filter((field) => field.parent === undefined)
+              .map((field) => ({ name: field.name, type: field.type })),
+          },
+        ];
+      })
+      .toSorted((a, b) => a.label.localeCompare(b.label));
+  }, [index.data, i18n.language]);
 
   // The tables a database step can name, as the file would import them: a package's from the
   // package (`@repo/db`, as the reader resolves it), its application's from their file.
@@ -1373,7 +1411,7 @@ export function FilePane({
         Kept in the row off the steps, hidden and with no width (`-ml-2` takes back the gap): the
         row keeps its height, so the tabs under it do not move, and the names get its room.
       */}
-      {workflow !== undefined && (
+      {(workflow !== undefined || flows.length > 0) && (
         <Segmented
           className={stepsHidden ? "invisible -ml-2 max-w-0 overflow-hidden" : undefined}
           label={t("views.workflow")}
@@ -1740,6 +1778,17 @@ export function FilePane({
           links={pageLinks(project.slug, branch, path)}
         />
       )}
+      {flowView && elementFile && (
+        <div className="relative min-h-0 flex-1">
+          <FlowCharts
+            path={path}
+            text={elementFile.text}
+            flows={flows}
+            view={flowView}
+            onShowCode={showCode}
+          />
+        </div>
+      )}
       {codeHidden && chart && (
         <div className="relative min-h-0 flex-1">
           {/* Behind another tab, the chart waits: each write of a setting or of the documentation
@@ -1796,6 +1845,7 @@ export function FilePane({
               tables={tables}
               workflows={workflows}
               functions={functions}
+              nodes={nodes}
               indexed={indexed}
               create={creatingHere}
               // While it merges, adding waits, as for an edit on its way: no part is refused for

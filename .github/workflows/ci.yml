@@ -6,6 +6,12 @@ on:
     # runs of dev fill the turbo cache that each new pull request starts from.
     branches: [main, dev]
   pull_request:
+  # The merge queue of dev (Settings > Rules) tests the merge of a pull request with the ones ahead
+  # of it, on a branch gh-readonly-queue/dev/…, and merges only if this workflow passes there.
+  # It runs `ci` and `web-tests` only (the jobs that read the merge itself): e2e, bootstrap and
+  # images already ran on the pull request, and repeating them for each entry kept the queue
+  # waiting on the runners for an hour.
+  merge_group:
 
 concurrency:
   # A new push to a pull request replaces its run; each commit of main has a group, and a run,
@@ -151,7 +157,7 @@ jobs:
   e2e:
     needs: changes
     # Not on dev: what reaches dev passed it in its pull request.
-    if: needs.changes.outputs.e2e == 'true' && github.ref != 'refs/heads/dev'
+    if: needs.changes.outputs.e2e == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -192,7 +198,7 @@ jobs:
   # secrets of its own, starts the infrastructure and migrates. Nothing comes from the job.
   bootstrap:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev'
+    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -224,7 +230,7 @@ jobs:
   # serves the app through Caddy.
   images:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev'
+    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -262,3 +268,22 @@ jobs:
       - name: Logs of the image
         if: failure()
         run: docker logs nocode
+
+  # The one check the merge queue and the rules of dev require. The jobs above are independent
+  # checks: requiring only `ci` let a pull request through while web-tests, e2e, bootstrap or
+  # images were still running or had failed. A job skipped by `changes` is fine; a failed or
+  # cancelled one is not.
+  gate:
+    needs: [changes, ci, web-tests, e2e, bootstrap, images]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac

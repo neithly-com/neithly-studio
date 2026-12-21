@@ -19,23 +19,23 @@ with the rights of the account you give it. By default it writes nothing.
 ## Set it up
 
 1. In the repository of the tool, build the server: `pnpm --filter @repo/mcp build`.
-2. Create an account for the assistant in **People** (a Reader is enough: it only reads).
+2. In **Preferences > API keys**, make a key: give it a name, check **Read only** if the assistant
+   should only read, and copy its text: it is shown once, and the tool keeps no copy.
 3. Tell your assistant to start it. For Claude Code:
 
 ```bash
 claude mcp add nocode \
   --env NOCODE_URL=http://localhost:3000 \
-  --env NOCODE_EMAIL=assistant@example.com \
-  --env NOCODE_PASSWORD=… \
+  --env NOCODE_API_KEY=nck_… \
   -- node /path/to/repository/packages/mcp/dist/nocode-mcp.js
 ```
 
-`NOCODE_URL` is the address of the API of the tool. An account that signs in by passkey or GitHub
-has no password: give `NOCODE_SESSION` instead, the value of the `nocode_session` cookie of a
-browser signed in as that account.
+`NOCODE_URL` is the address of the API of the tool. The key has the rights of your account, or
+those of a Reader when it is read only; it never manages people or other keys. Revoke it in the
+same menu when you stop using it: it stops working at once. The menu shows when each key was last
+used.
 
-Keep the password out of files you commit. The assistant sees what the account sees, so give it an
-account that sees only what you want it to read.
+Keep the key out of files you commit.
 
 ## Letting it act
 
@@ -51,6 +51,47 @@ it the tools that act on runs and workflows, the same actions as the buttons of 
 | `relaunch_run`         | Starts a new run with the same input                    |
 | `set_workflow_enabled` | Cuts a workflow (no new run) or lets it go on again     |
 
-The account must be a Developer or an Admin: a Reader is refused by the tool, whatever the
+The key must be of a Developer or an Admin account, and not read only: a Reader is refused by the tool, whatever the
 assistant asks. These actions change a running environment, so give them only to an assistant you
 trust with it.
+
+## Writing code
+
+With writes allowed, the assistant works on the code as you do in the editor: it changes files on a
+branch as drafts, then commits them. It may work on any branch except those of a protected
+environment, which the tool refuses.
+
+| Tool                                                         | What it does                                                         |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `list_branches`, `list_files`, `list_directory`, `read_file` | Read the repository (`read_file` gives the draft first)              |
+| `list_drafts`, `read_index`                                  | What is not committed yet; the elements and the problems of a branch |
+| `write_file`                                                 | Creates or replaces a file; TypeScript is formatted, then checked    |
+| `move_file`, `delete_file`                                   | Moves or deletes a file, as drafts                                   |
+| `commit_changes`                                             | Commits the drafts, with the account as the author                   |
+| `create_branch`, `compare_branches`, `merge_branches`        | Branches, as in the editor                                           |
+
+Each `write_file` is read again by the checks of the editor and answers with their problems, with
+the place and the sentence you would see: the assistant can correct them. Code that cannot even be
+parsed is refused with the formatter's message, and nothing is saved.
+
+## Creating elements
+
+The same generators as the **new workflow / event / function / table** windows of the editor, with
+writes allowed. They find the module, the schema and the controller as the windows do, write all
+the files together as drafts, and answer with the editor's problems, if any.
+
+| Tool              | What it creates                                                     |
+| ----------------- | ------------------------------------------------------------------- |
+| `create_table`    | A table, its columns and relations (by the name of the other table) |
+| `create_event`    | An event and its payload                                            |
+| `create_function` | A function, for steps that several workflows share                  |
+| `create_workflow` | A workflow started by a request (with its route) or by an event     |
+
+Then the assistant fills the steps of a workflow with `write_file` and commits.
+
+## The guide
+
+Ask your assistant to read the guide first: the MCP resource `nocode://guide/build-an-app`, or the
+tool `get_guide` for assistants that show tools only. It holds the layout of a project, the steps to
+follow, the conventions of workflows and tables with examples, and what the checks of the editor
+reject.

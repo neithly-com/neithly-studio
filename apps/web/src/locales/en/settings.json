@@ -191,6 +191,28 @@
     "cancelled": "The passkey was not made: the request was closed or ended.",
     "failed": "The passkey could not be made: {{reason}}"
   },
+  "apiKeys": {
+    "title": "API keys",
+    "hint": "A key lets a program, such as an AI assistant through the MCP server, use the tool with your rights. Its text is shown once, when it is made.",
+    "loading": "Reading the API keys…",
+    "loadError": "The API keys could not be read.",
+    "none": "No API key yet.",
+    "created": "Made on {{date}}",
+    "used": "last used on {{date}}",
+    "neverUsed": "never used",
+    "readOnlyBadge": "read only",
+    "name": "Name of the API key",
+    "namePlaceholder": "My assistant",
+    "readOnly": "Read only",
+    "make": "Make an API key",
+    "made": "The API key {{name}} is made.",
+    "shownOnce": "The key {{name}} is shown only now: copy it, the tool keeps no copy of it.",
+    "copy": "Copy the API key",
+    "revoke": "Revoke the API key {{name}}",
+    "revoked": "The API key {{name}} is revoked.",
+    "revokeFailed": "The API key could not be revoked: {{reason}}",
+    "failed": "The API key could not be made: {{reason}}"
+  },
   "github": {
     "title": "GitHub",
     "hint": "Sign in with your GitHub account. Only a GitHub account you link here, or join with from an invitation, can sign in.",
@@ -207,6 +229,17 @@
       "linked": "GitHub is linked.",
       "taken": "This GitHub account is linked to another account.",
       "refused": "GitHub did not complete. Try again."
+    }
+  },
+  "desktop": {
+    "title": "Desktop application",
+    "download": "Download the desktop app",
+    "hint": "The same console in a window of its own. It is also where Local, your project on your computer, runs. The installers are not signed yet: your system warns the first time.",
+    "releases": "All releases",
+    "systems": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
     }
   }
 }

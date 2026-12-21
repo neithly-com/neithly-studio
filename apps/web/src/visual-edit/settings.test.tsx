@@ -259,6 +259,10 @@ ${shape}
     await expect.poll(() => formats.at(-1), SOON).toContain("note: z.string().max(80).optional(),");
     await note.getByRole("combobox", { name: "Format" }).selectOptions("Email");
     await expect.poll(() => formats.at(-1), SOON).toContain("note: z.email().max(80).optional(),");
+    // The pattern belongs to the custom format (#534): a standard one shows none.
+    expect(note.getByRole("textbox", { name: "Motif" }).elements()).toHaveLength(0);
+    await note.getByRole("combobox", { name: "Format" }).selectOptions("Personnalisé");
+    await expect.poll(() => formats.at(-1), SOON).toContain("note: z.string().max(80).optional(),");
     // Typed without its slashes, the pattern gets them.
     const pattern = note.getByRole("textbox", { name: "Motif" });
     // The write of the format is still on its way: the field is read only until it lands.
@@ -268,7 +272,7 @@ ${shape}
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("note: z.email().max(80).regex(/^[a-z.@]+$/).optional(),");
+      .toContain("note: z.string().max(80).regex(/^[a-z.@]+$/).optional(),");
     await expect
       .element(fields.getByRole("row", { name: /^note/ }).getByText("motif"), SOON)
       .toBeVisible();
@@ -1904,6 +1908,18 @@ ${shape}
     await expect
       .poll(() => screen.getByRole("region", { name: "Déclencheur" }).query()?.textContent)
       .toContain("ou écrit en code : il se lit dans la vue Code");
+  });
+
+  it("changes the kind of start of a workflow that no event starts, rewritten in its trigger (ED-18)", async () => {
+    served.shipOrder = TEXT.replace('trigger: { type: "manual" }', 'trigger: { type: "cron" }');
+    const screen = await open();
+    await screen.getByRole("tab", { name: "Réglages" }).click();
+    const kind = screen.getByRole("combobox", { name: "Type de départ" });
+    await expect.element(kind).toHaveValue("cron");
+    await kind.selectOptions("table");
+    await expect.poll(() => formats.at(-1), SOON).toContain('trigger: { type: "table" }');
+    // The code read again says it.
+    await expect.element(kind).toHaveValue("table");
   });
 
   it("leaves a setting written in code to the Code view", async () => {

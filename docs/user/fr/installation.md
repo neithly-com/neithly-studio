@@ -21,7 +21,40 @@ peine :
 
 ## 2. Lancer l'outil
 
-L'image est publiée sous `ghcr.io/neithly-com/nocode-platform`. `latest` est la dernière version :
+L'image est publiée sous `ghcr.io/neithly-com/nocode-platform`. `latest` est la dernière version. La
+façon que nous recommandons est Docker Compose, avec l'outil et son updater (le conteneur qui fait
+marcher le bouton **Mettre à jour l'outil** de la console). Mettez ceci dans `compose.yaml`, et un
+secret de 16 caractères ou plus dans `.env` à côté (`UPDATER_SECRET=…`), puis lancez
+`docker compose up -d` :
+
+```yaml
+services:
+  nocode:
+    image: ghcr.io/neithly-com/nocode-platform:latest
+    container_name: nocode
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes: ["nocode-data:/data"]
+    environment:
+      SITE_ADDRESS: tool.example.com
+      UPDATER_URL: http://updater:3300
+      UPDATER_SECRET: ${UPDATER_SECRET}
+  # Remplace l'outil par son image plus récente quand un admin le demande (voir « Mettre à jour »).
+  # Il tient le socket Docker, pas l'outil : ne publiez jamais son port.
+  updater:
+    image: ghcr.io/neithly-com/nocode-platform:latest
+    container_name: nocode-updater
+    restart: unless-stopped
+    entrypoint: ["node", "/app/updater/src/main.ts"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock", "./backups:/backups"]
+    environment:
+      UPDATER_SECRET: ${UPDATER_SECRET}
+volumes:
+  nocode-data:
+    name: nocode-data
+```
+
+Sans Compose, ou sans l'updater, l'outil seul tient en une commande :
 
 ```bash
 docker run -d --name nocode --restart unless-stopped \
@@ -138,6 +171,25 @@ compte à partir de votre nom GitHub et de votre adresse e-mail vérifiée, sans
 GitHub que personne n'a relié ne connecte rien. Un compte fait avec GitHub n'a pas de mot de passe :
 faites une clé d'accès avant d'en détacher GitHub.
 
+## L'application de bureau
+
+Si vous préférez une fenêtre à part à un onglet de votre navigateur, installez l'application de
+bureau. C'est la même console, dans une fenêtre : elle ne contient aucun serveur, l'outil doit donc
+tourner d'abord (étapes 1 à 4).
+
+1. Téléchargez l'installeur de votre système : dans l'outil, **Préférences**, **Application de
+   bureau**, ou la [dernière version](https://github.com/neithly-com/nocode-platform/releases/latest) : `.exe` pour
+   Windows, `.dmg` pour macOS, `.AppImage` pour Linux (`chmod +x`, puis lancez-le).
+2. Ouvrez-le. Les installeurs ne sont pas encore signés, le système prévient donc la première fois :
+   sous Windows, **Informations complémentaires** puis **Exécuter quand même** ; sous macOS, clic droit
+   sur l'application, **Ouvrir**.
+3. L'application ouvre `http://localhost:8080`. Si votre outil est ailleurs, ou ne répond pas, elle
+   demande son adresse. **Fichier → Change the server…** (`Ctrl Maj S`, `Cmd Maj S` sous macOS) la
+   redemande.
+
+Local, le projet sur votre ordinateur, ne tourne que dans l'application (voir [Environnements](environments.md#local)). L'adresse est gardée sur votre machine. Un lien vers un autre site s'ouvre dans votre navigateur.
+L'application ne se met pas encore à jour seule : téléchargez le nouvel installeur après une version.
+
 ## Ce qui tourne dans le conteneur
 
 | Processus           | Utilisateur | Rôle                                                              |
@@ -166,16 +218,20 @@ docker pull ghcr.io/neithly-com/nocode-platform:latest
 docker rm -f nocode
 ```
 
-Puis lancez le même `docker run` qu'au début. Le volume `nocode-data` garde tout. Tirez le tag dont
+Avec Compose, lancez plutôt `docker compose pull && docker compose up -d`. Sinon lancez le même
+`docker run` qu'au début. Le volume `nocode-data` garde tout. Tirez le tag dont
 vous êtes parti : `staging`, `dev` ou une version. Une image construite vous-même se met à jour avec
 `git pull`, puis `docker build -t nocode .`, à la place de `docker pull`.
 
 ### Depuis la console
 
-Facultatif. Un conteneur **updater** à côté de l'outil le remplace pour vous, quand un admin choisit
-**Mettre à jour l'outil** dans **Préférences → Version de l'outil**. L'outil ne tient jamais le
-socket Docker : seul l'updater le tient, gardez-le donc sur un réseau privé et ne publiez jamais son
-port.
+Avec le fichier Compose de l'étape 2, l'updater est déjà là. Sans lui, le bouton n'apparaît pas et
+vous mettez à jour à la main, comme plus haut. Un conteneur **updater** à côté de l'outil le
+remplace pour vous, quand un admin choisit **Mettre à jour l'outil** dans **Préférences → Version
+de l'outil**. L'outil ne tient jamais le socket Docker : seul l'updater le tient, gardez-le donc sur
+un réseau privé et ne publiez jamais son port.
+
+Pour en ajouter un à un outil lancé avec `docker run` :
 
 ```bash
 docker network create nocode-net
@@ -192,12 +248,13 @@ Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites
 `--network nocode-net`).
 
 Une mise à jour arrête l'outil quelques minutes : l'updater télécharge l'image, arrête l'outil, copie
-tout son volume dans `/srv/nocode-backups` (les trois dernières copies sont gardées, aussi grosses
-que le volume), refait le conteneur avec les mêmes réglages, et attend qu'il soit en bonne santé. Si
+tout son volume dans le dossier `backups` (les trois dernières copies sont gardées, aussi grosses
+que le volume), refait le conteneur avec les mêmes réglages (un conteneur Compose le reste), et
+attend qu'il soit en bonne santé. Si
 la nouvelle version ne démarre pas bien, la précédente est relancée et la console le dit, avec le nom
 de la sauvegarde. **La base n'est pas restaurée toute seule** : la nouvelle version a pu la
 modifier, et la sauvegarde est à vous de l'utiliser. L'updater n'est pas mis à jour par ce bouton :
-tirez l'image et refaites son conteneur de temps en temps.
+lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
 
 ## Sauvegarder
 

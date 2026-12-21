@@ -17,7 +17,7 @@ interface Call {
   method: string;
   body: string | null;
   url: URL;
-  cookie: string | null;
+  authorization: string | null;
 }
 
 /** The server and a client wired together, over a fake API that records what it is asked. */
@@ -29,11 +29,11 @@ async function connect(answer: (url: URL) => Response, options: { writes?: boole
       method: init?.method ?? "GET",
       body: typeof init?.body === "string" ? init.body : null,
       url,
-      cookie: new Headers(init?.headers).get("cookie"),
+      authorization: new Headers(init?.headers).get("authorization"),
     });
     return answer(url);
   };
-  const api = createApi({ url: "http://tool.test/", session: "token" }, fetchImpl);
+  const api = createApi({ url: "http://tool.test/", key: "nck_token" }, fetchImpl);
   const server = createServer(api, options);
   const client = new Client({ name: "test", version: "0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -48,16 +48,24 @@ const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
   (result.content as { text: string }[])[0]!.text;
 
 describe("the tools", () => {
-  it("offers the seven reading tools, each marked read only", async () => {
+  it("offers the reading tools, each marked read only", async () => {
     const { client } = await connect(() => json({}));
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual([
+      "compare_branches",
+      "get_guide",
       "get_run",
       "list_applications",
+      "list_branches",
+      "list_directory",
+      "list_drafts",
+      "list_files",
       "list_projects",
       "list_routes",
       "list_runs",
       "list_workflows",
+      "read_file",
+      "read_index",
       "read_logs",
     ]);
     expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
@@ -68,7 +76,7 @@ describe("the tools", () => {
     const result = await client.callTool({ name: "list_projects", arguments: {} });
     expect(JSON.parse(textOf(result))).toEqual({ projects: [{ name: "Shop" }] });
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ method: "GET", cookie: "nocode_session=token" });
+    expect(calls[0]).toMatchObject({ method: "GET", authorization: "Bearer nck_token" });
     expect(calls[0]!.url.pathname).toBe("/projects");
   });
 

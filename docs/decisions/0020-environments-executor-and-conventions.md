@@ -4,7 +4,7 @@ Date: 15 November 2026. Status: accepted. Completes ADR 0019, and replaces the p
 below. Its section "The infrastructure" is replaced by ADR 0021: a single image. Revised on 22
 November 2026: each module arranges its workflows and its events in its folders (see "Revision of 22
 November 2026"). Revised on 9 December 2026: the test mode follows the environment chosen, Local or
-Dev (see "Revision of 9 December 2026"). ADR 0034 says who shares Dev and Local.
+Dev (see "Revision of 9 December 2026"). ADR 0034 says who shares Dev and Local. Revised on 20 December 2026: Local is read from the desktop application only, which starts it (ADR 0054 replaces "Reading Local from the browser" and the steps to link it by hand).
 
 ## Context
 
@@ -57,6 +57,10 @@ Postgres as the source of truth, BullMQ only for the wake-up, the `wf` tables.
 
 ### Reading Local from the browser
 
+> Replaced by ADR 0054 for what the user does: Local is available in the desktop application only,
+> which starts the clone and gives the console its key. The reading described below, by the
+> console, with the same reader as the server, is unchanged.
+
 - **The browser calls `localhost` directly.** In development mode only, the admin API of the
   generated projects accepts these calls:
   - the header that allows a page of any site, without a cookie: the key protects the API, and
@@ -82,8 +86,8 @@ Postgres as the source of truth, BullMQ only for the wake-up, the `wf` tables.
   `ADMIN_TEST_MODE=on` (revision of 9 December 2026).
 - **A local project that is off** erases nothing: the console shows "Your local project does not
   respond", with the last values greyed.
-- **The site first.** A desktop application will come later, wrapping the same web application with
-  Electron or Tauri. It will also be able to read the files, start `pnpm dev` and do without the
+- **The site first.** A desktop application comes later, wrapping the same web application with
+  Electron (ADR 0054, which chose it). It will also be able to read the files, start `pnpm dev` and do without the
   permissions of the browser.
 
 ### The infrastructure

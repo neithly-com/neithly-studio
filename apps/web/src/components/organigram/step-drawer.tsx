@@ -208,6 +208,7 @@ export function StepDrawer({
         editOf={(code) => ({ kind: "method", ...part, code })}
         disabled={disabled}
         onEdit={onEdit}
+        onOpen={() => onShowCode(place.line)}
       />
     ) : undefined;
   const remove = async () => {
@@ -281,6 +282,7 @@ export function StepDrawer({
                     editOf={(code) => ({ kind: "code", ...part, code })}
                     disabled={disabled}
                     onEdit={onEdit}
+                    onOpen={() => onShowCode(place.line)}
                   />
                 )
               ) : (

@@ -7,6 +7,7 @@ import {
   getDeleteApplicationMockHandler,
   getDeleteProjectMockHandler,
   getListProjectsMockHandler,
+  getReadBranchProtectionMockHandler,
   getReadApplicationsMockHandler,
   getRenameProjectMockHandler,
 } from "#src/api/generated/api.msw";
@@ -255,11 +256,12 @@ describe("the settings of a project", () => {
       .fill("  La boutique en ligne de la marque.  ");
     await general.getByRole("textbox", { name: "Tags" }).fill(" client , e-commerce,, ");
     const group = general.getByRole("combobox", { name: "Groupe" });
-    // The groups of the other projects, to pick one.
+    // The groups of the other projects, to pick one, and a way to name another.
     expect(
-      [...(group.element() as HTMLInputElement).list!.options].map((option) => option.value),
-    ).toEqual(["Interne"]);
-    await group.fill("Clients");
+      [...(group.element() as HTMLSelectElement).options].map((option) => option.text),
+    ).toEqual(["Aucun", "Interne", "Nouveau groupe…"]);
+    await group.selectOptions("Nouveau groupe…");
+    await general.getByRole("textbox", { name: "Nom du nouveau groupe" }).fill("Clients");
     await general.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect.element(general.getByText("Enregistré.")).toBeVisible();
@@ -282,7 +284,7 @@ describe("the settings of a project", () => {
       .toHaveValue("La boutique en ligne de la marque.");
   });
 
-  it("takes a project out of its group with an empty field", async () => {
+  it("takes a project out of its group by choosing none", async () => {
     const sent: unknown[] = [];
     worker.use(
       getListProjectsMockHandler({ projects: [{ ...boutique, group: "Clients" }] }),
@@ -296,11 +298,48 @@ describe("the settings of a project", () => {
     const group = general.getByRole("combobox", { name: "Groupe" });
     await expect.element(group).toHaveValue("Clients");
 
-    await group.fill("");
+    await group.selectOptions("Aucun");
     await general.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect.element(general.getByText("Enregistré.")).toBeVisible();
     expect(sent).toMatchObject([{ group: null }]);
+  });
+
+  it("suggests the tags of the other projects, each added or removed with a click", async () => {
+    const sent: unknown[] = [];
+    const atelier: Project = {
+      ...boutique,
+      id: "0198f0b2-0000-7000-8000-0000000000a2",
+      slug: "atelier",
+      name: "Atelier",
+      tags: ["client", "Interne"],
+    };
+    worker.use(
+      getListProjectsMockHandler({ projects: [{ ...boutique, tags: ["propre"] }, atelier] }),
+      getRenameProjectMockHandler(async ({ request }) => {
+        sent.push(await request.json());
+        return { ...boutique, tags: ["propre", "client"] };
+      }),
+    );
+    const screen = await renderApp(settings);
+    const general = screen.getByRole("form", { name: "Projet" });
+    const suggestions = general.getByRole("group", { name: "Tags des autres projets" });
+    // Those of the other projects only, not its own.
+    await expect.element(suggestions.getByRole("button", { name: "client" })).toBeVisible();
+    await expect.element(suggestions.getByRole("button", { name: "Interne" })).toBeVisible();
+    await expect
+      .element(suggestions.getByRole("button", { name: "propre" }))
+      .not.toBeInTheDocument();
+
+    await suggestions.getByRole("button", { name: "client" }).click();
+    await expect
+      .element(general.getByRole("textbox", { name: "Tags" }))
+      .toHaveValue("propre, client");
+    await suggestions.getByRole("button", { name: "Interne" }).click();
+    await suggestions.getByRole("button", { name: "Interne" }).click();
+    await general.getByRole("button", { name: "Enregistrer" }).click();
+    await expect.element(general.getByText("Enregistré.")).toBeVisible();
+    expect(sent).toMatchObject([{ tags: ["propre", "client"] }]);
   });
 
   it.each([
@@ -2102,6 +2141,73 @@ describe("the branches of the environments", () => {
     await expect
       .element(table.getByRole("link", { name: "Modifier Production" }))
       .toHaveAttribute("href", "/projects/boutique/environments/production/settings");
+  });
+
+  it("says whether the host protects the branch of each environment, and when it leaves open one the tool protects (#570)", async () => {
+    const withBranches = {
+      ...boutique,
+      environments: boutique.environments.map((environment) =>
+        environment.slug === "production"
+          ? { ...environment, branch: "main", protected: true }
+          : { ...environment, branch: "dev" },
+      ),
+    };
+    const asked: string[] = [];
+    worker.use(
+      getListProjectsMockHandler({ projects: [withBranches] }),
+      http.get("*/projects/:projectId/repository", () =>
+        HttpResponse.json({
+          ...linkedRepository,
+          workspace: {
+            defaultBranch: "main",
+            branches: ["main", "dev"].map((name) => ({
+              name,
+              head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+            })),
+          },
+        }),
+      ),
+      getReadBranchProtectionMockHandler(({ request }) => {
+        const branch = new URL(request.url).searchParams.get("branch")!;
+        asked.push(branch);
+        return branch === "main"
+          ? { branch, state: "unprotected" }
+          : {
+              branch,
+              state: "unknown",
+              reason: "the token cannot read the protection of branches",
+            };
+      }),
+    );
+    const screen = await renderApp(repositoryTab);
+    const table = screen.getByRole("table", { name: "Branches des environnements" });
+    const row = (name: string) => table.getByRole("row").filter({ hasText: name });
+
+    await expect
+      .element(row("Production"))
+      .toMatchTextContent(/L'hébergeur ne la protège pas : un push n'y est pas refusé\./);
+    await expect.element(row("Dev")).toMatchTextContent(/Hébergeur : non lue/);
+    await expect
+      .element(row("Dev"))
+      .toMatchTextContent(/the token cannot read the protection of branches/);
+    expect(new Set(asked)).toEqual(new Set(["main", "dev"]));
+  });
+
+  it("asks the host nothing without a remote", async () => {
+    const asked: string[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/repository", () => HttpResponse.json(localRepository)),
+      getReadBranchProtectionMockHandler(({ request }) => {
+        asked.push(request.url);
+        return { branch: "main", state: "no_remote" };
+      }),
+    );
+    const screen = await renderApp(repositoryTab);
+    await expect
+      .element(screen.getByRole("table", { name: "Branches des environnements" }))
+      .toBeVisible();
+
+    expect(asked).toEqual([]);
   });
 
   it("says which branch the repository does not have, made by the first merge into it (ADR 0048)", async () => {

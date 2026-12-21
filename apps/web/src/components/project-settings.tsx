@@ -25,7 +25,9 @@ import { Button } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
+import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
+import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/field-errors";
 import { homeLink } from "#src/lib/links";
@@ -163,6 +165,21 @@ const tagsOf = (value: string) =>
     .map((tag) => tag.trim())
     .filter((tag) => tag !== "");
 
+/** The tags of the projects other than `own`, each once whatever its case, by name. */
+function otherTagsOf(projects: Project[], own: string) {
+  const seen = new Map<string, string>();
+  for (const project of projects) {
+    if (project.id === own) continue;
+    for (const tag of project.tags) {
+      if (!seen.has(tag.toLowerCase())) seen.set(tag.toLowerCase(), tag);
+    }
+  }
+  return [...seen.values()].toSorted((a, b) => a.localeCompare(b));
+}
+
+/** The value of the list of groups that stands for a group to name. */
+const NEW_GROUP = "\u0000new";
+
 /** The groups the projects are filed in on the home page, by name. */
 function projectGroupsOf(projects: Project[]) {
   return [...new Set(projects.flatMap((project) => project.group ?? []))].toSorted((a, b) =>
@@ -183,11 +200,17 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   const [description, setDescription] = useState(project.description);
   const [tags, setTags] = useState(project.tags.join(", "));
   const [group, setGroup] = useState(project.group ?? "");
+  // The list holds the groups there are; « New group » opens a field to name another.
+  const [naming, setNaming] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const chosen = tagsOf(tags);
+  const suggestions = otherTagsOf(projects.data?.projects ?? [], project.id);
+  // The group of this project stays in the list when no other project holds it.
+  const groups = projectGroupsOf([...(projects.data?.projects ?? []), project]);
   const changed =
     name !== project.name ||
     look.icon !== project.icon ||
@@ -240,6 +263,7 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           setDescription(renamed.description);
           setTags(renamed.tags.join(", "));
           setGroup(renamed.group ?? "");
+          setNaming(false);
           setSaved(true);
         } catch (failed) {
           setFailure(refusalOf(failed as Error & { status?: number }));
@@ -313,25 +337,67 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           <FieldDescription id={`${id}-tags-help`}>
             {t("settings.tagsHint", { max: MAX_PROJECT_TAGS })}
           </FieldDescription>
+          {suggestions.length > 0 && (
+            <div
+              role="group"
+              aria-label={t("settings.tagSuggestions")}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {suggestions.map((tag) => (
+                <ToggleChip
+                  key={tag}
+                  pressed={chosen.some((own) => own.toLowerCase() === tag.toLowerCase())}
+                  onPressedChange={(pressed) =>
+                    typed(setTags)(
+                      (pressed
+                        ? [...chosen, tag]
+                        : chosen.filter((own) => own.toLowerCase() !== tag.toLowerCase())
+                      ).join(", "),
+                    )
+                  }
+                >
+                  {tag}
+                </ToggleChip>
+              ))}
+            </div>
+          )}
           {errors.tags !== undefined && <FieldError errors={[{ message: errors.tags }]} />}
         </Field>
         <Field data-invalid={errors.group !== undefined}>
           <FieldLabel htmlFor={`${id}-group`}>{t("common:fields.group")}</FieldLabel>
-          <Input
+          <Select
             id={`${id}-group`}
-            value={group}
-            list={`${id}-groups`}
-            autoComplete="off"
-            placeholder={t("settings.noGroup")}
+            value={naming ? NEW_GROUP : group}
             aria-invalid={errors.group !== undefined}
             aria-describedby={`${id}-group-help`}
-            onChange={(event) => typed(setGroup)(event.target.value)}
-          />
-          <datalist id={`${id}-groups`}>
-            {projectGroupsOf(projects.data?.projects ?? []).map((name) => (
-              <option key={name} value={name} />
+            onChange={(event) => {
+              const next = event.target.value;
+              setSaved(false);
+              setNaming(next === NEW_GROUP);
+              setGroup(next === NEW_GROUP ? "" : next);
+            }}
+          >
+            <option value="">{t("settings.noGroup")}</option>
+            {groups.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
             ))}
-          </datalist>
+            <option value={NEW_GROUP}>{t("settings.newGroup")}</option>
+          </Select>
+          {naming && (
+            <Input
+              aria-label={t("settings.newGroupName")}
+              value={group}
+              autoComplete="off"
+              // The field was opened to be typed in.
+              // oxlint-disable-next-line jsx-a11y/no-autofocus
+              autoFocus
+              aria-invalid={errors.group !== undefined}
+              aria-describedby={`${id}-group-help`}
+              onChange={(event) => typed(setGroup)(event.target.value)}
+            />
+          )}
           <FieldDescription id={`${id}-group-help`}>{t("settings.groupHint")}</FieldDescription>
           {errors.group !== undefined && <FieldError errors={[{ message: errors.group }]} />}
         </Field>

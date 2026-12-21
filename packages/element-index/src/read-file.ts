@@ -3,19 +3,21 @@ import type { SyntaxNode } from "@lezer/common";
 import { checkClass, checkDefinedRun } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
-import { CONTROLLER_FILE, readRoutes } from "./routes";
+import { CONTROLLER_FILE, readRouteFlows, readRoutes } from "./routes";
 import { said } from "./say";
 import { shapeOf } from "./schema-fields";
 import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf } from "./syntax";
 import { constraintsOfColumn, readChecks, readIndexes } from "./table-checks";
 import { docAbove, docOf } from "./table-doc";
 import type {
+  CodeFlow,
   ElementKind,
   FunctionStep,
   IndexedElement,
   IndexedEvent,
   IndexedFile,
   IndexedModule,
+  IndexedNode,
   IndexedTable,
   IndexedWorkflow,
   Problem,
@@ -36,7 +38,7 @@ import {
 
 /** What a file's suffix says it holds (ADR 0020). */
 export function kindOfPath(path: string): ElementKind | "module" | undefined {
-  const match = /\.(workflow|function|event|table|module)\.ts$/.exec(path);
+  const match = /\.(workflow|function|event|table|module|node)\.ts$/.exec(path);
   return match?.[1] as ElementKind | "module" | undefined;
 }
 
@@ -180,7 +182,7 @@ export function startingEvent(source: Source, object: SyntaxNode | null | undefi
  * The steps written as methods of a class, and the fields its constructor injects with their type
  * (ADR 0023): `private readonly invoices: Invoices`, imported from where it says.
  */
-function classInfoOf(
+export function classInfoOf(
   body: SyntaxNode | null,
   source: Source,
   imports: Record<string, string>,
@@ -569,6 +571,47 @@ function readEvents(path: string, source: Source, problems: Problem[]) {
   return events;
 }
 
+/** A text of an extension: one string, or `{ en, fr }`. */
+function labelOf(node: SyntaxNode | undefined, source: Source) {
+  const text = source.string(node);
+  if (text !== undefined) return { en: text, fr: text };
+  const both = source.properties(node);
+  const en = source.string(both.get("en"));
+  const fr = source.string(both.get("fr"));
+  return en === undefined || fr === undefined ? undefined : { en, fr };
+}
+
+/** The node of a `*.node.ts`, `export default defineNode({ … })`: none when written otherwise. */
+function readNodes(path: string, source: Source): IndexedNode[] {
+  const exported = source.top
+    .getChildren("ExportDeclaration")
+    .find((node) => children(node).some((child) => source.of(child) === "default"));
+  const call = exported && children(exported).find((child) => child.name === "CallExpression");
+  if (!call || source.path(calleeOf(call))?.join(".") !== "defineNode") return [];
+  const settings = source.properties(argumentsOf(call)[0]);
+  const label = labelOf(settings.get("name"), source);
+  const description = labelOf(settings.get("description"), source);
+  const category = source.string(settings.get("category"));
+  const icon = source.string(settings.get("icon"));
+  const schema = shapeOf(settings.get("input"), source);
+  return [
+    {
+      kind: "node",
+      path,
+      at: source.at(exported),
+      ...(/^packages\/([^/]+)\//.exec(path)?.[1] === undefined
+        ? {}
+        : { extension: /^packages\/([^/]+)\//.exec(path)![1] }),
+      slug: path.slice(path.lastIndexOf("/") + 1).replace(/\.node\.ts$/, ""),
+      ...(label ? { label } : {}),
+      ...(description ? { description } : {}),
+      ...(category === undefined ? {} : { category }),
+      ...(icon === undefined ? {} : { icon }),
+      ...(schema ? { schema } : {}),
+    },
+  ];
+}
+
 /** The values of a list written as strings, each of them; none for another list. */
 function stringsOf(node: SyntaxNode | null | undefined, source: Source) {
   const values = source.strings(node);
@@ -800,6 +843,20 @@ function readModules(
   });
 }
 
+/** The steps of the functions of a file, each as a flow: what its method does (#510). */
+function functionFlows(source: Source, imports: Record<string, string>): CodeFlow[] {
+  return classes(source).flatMap((declared) => {
+    if (!decoratorSettings(declared.decorators, "WorkflowFunction", source)) return [];
+    const klass = classInfoOf(declared.body, source, imports);
+    return [...klass.steps.values()].map((step): CodeFlow => ({
+      name: declared.name ? `${declared.name}.${step.name}` : step.name,
+      at: source.at(step.node),
+      trigger: { type: "manual" },
+      outline: outlineOf(step.node, source, klass, imports),
+    }));
+  });
+}
+
 /** Reads one file: the elements its suffix announces, its NestJS modules, its imports. */
 export function readFile(path: string, text: string): IndexedFile {
   const kind = kindOfPath(path);
@@ -814,6 +871,7 @@ export function readFile(path: string, text: string): IndexedFile {
       imports: importsOf(source),
       problems,
       routes: readRoutes(path, source),
+      flows: readRouteFlows(path, source, importsOf(source)),
     };
   }
   if (kind === undefined) return { path, elements: [], modules: [], imports: {}, problems };
@@ -833,8 +891,18 @@ export function readFile(path: string, text: string): IndexedFile {
     case "function":
       elements = readFunctions(path, source, imports, problems);
       break;
+    case "node":
+      elements = readNodes(path, source);
+      break;
     default:
       break;
   }
-  return { path, elements, modules: readModules(path, source, imports), imports, problems };
+  return {
+    path,
+    elements,
+    modules: readModules(path, source, imports),
+    imports,
+    problems,
+    ...(kind === "function" ? { flows: functionFlows(source, imports) } : {}),
+  };
 }

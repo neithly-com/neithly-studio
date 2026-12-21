@@ -1,6 +1,7 @@
 import {
   type IndexedElement,
   type IndexedWorkflow,
+  CONTROLLER_FILE,
   kindOfPath,
   readFile,
   resolveWorkflow,
@@ -28,7 +29,13 @@ export function useElementFile(path: string, text: string | null | undefined) {
   const deferred = useDeferredValue(text);
   return useMemo(() => {
     const kind = kindOfPath(path);
-    if (deferred === null || deferred === undefined || kind === undefined || kind === "module") {
+    // A controller reads for the flows of its routes (#510).
+    if (
+      deferred === null ||
+      deferred === undefined ||
+      (kind === undefined && !CONTROLLER_FILE.test(path)) ||
+      kind === "module"
+    ) {
       return undefined;
     }
     return { ...readFile(path, deferred), text: deferred };
@@ -80,7 +87,7 @@ type Trigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event?: string }
   | { type: "manual" }
-  | { type: "unknown" };
+  | { type: "unknown"; kind?: string };
 
 /**
  * How a workflow starts: `order.created`, `POST /orders`, by hand. Whole, unless it `shrinks`

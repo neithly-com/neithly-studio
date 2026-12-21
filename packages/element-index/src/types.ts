@@ -22,7 +22,8 @@ export type Trigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event?: string; reference?: Reference }
   | { type: "manual" }
-  | { type: "unknown" };
+  /** Another kind of start, with the `type` the code writes for it when it is a string. */
+  | { type: "unknown"; kind?: string };
 
 /** An option of a part the reader reads as a literal. */
 export type CodeOption = "attempts" | "backoff" | "duration" | "timeout" | "status" | "message";
@@ -187,6 +188,11 @@ export interface DbOperation {
    * (a column under another name, `sql`): the code view changes it.
    */
   kept?: string[] | { code: string };
+  /**
+   * A read whose `select` computes columns (#519): `full: sql<string>\`${t.first} || ' ' || ${t.last}\``,
+   * each by its name and its expression over the columns (`first || ' ' || last`), and the code as written.
+   */
+  virtual?: VirtualColumn[];
   /**
    * A write with `returning`: the columns of each row it gives back, each under its own name
    * (`returning({ id: t.id })`); `all` for all of them (`returning()`); its code when written
@@ -574,6 +580,13 @@ export interface IndexedEvent {
   schema?: SchemaShape;
 }
 
+/** A column a read computes: its name, what it says over the columns, and its code. */
+export interface VirtualColumn {
+  name: string;
+  expression: string;
+  code: string;
+}
+
 export interface IndexedTable {
   kind: "table";
   path: string;
@@ -643,7 +656,36 @@ export interface TableColumn {
   constraints?: ColumnConstraints;
 }
 
-export type IndexedElement = IndexedWorkflow | IndexedFunction | IndexedEvent | IndexedTable;
+/**
+ * A node of an extension (ADR 0051): `export default defineNode({ … })` in a `*.node.ts` of the
+ * package of a module, `packages/<owner>--<name>/`, which a step of a workflow runs by its name.
+ */
+export interface IndexedNode {
+  kind: "node";
+  path: string;
+  at: Location;
+  /** None: it is the default export of its file. */
+  declaredAs?: undefined;
+  /** The package of the module it comes from: `neithly-com--basic-auth`. */
+  extension?: string;
+  /** Its name in the workflows: its file without its suffix (`hash-password`). */
+  slug: string;
+  /** Its name in English and French; the same in both when it gives one text. */
+  label?: { en: string; fr: string };
+  description?: { en: string; fr: string };
+  category?: string;
+  /** A name of a Lucide icon, as the extension gives it. */
+  icon?: string;
+  /** The fields of its input, read as an event's schema. */
+  schema?: SchemaShape;
+}
+
+export type IndexedElement =
+  | IndexedWorkflow
+  | IndexedFunction
+  | IndexedEvent
+  | IndexedTable
+  | IndexedNode;
 export type ElementKind = IndexedElement["kind"];
 
 /** A NestJS module: the classes it registers, for the workflows that are in none. */
@@ -670,9 +712,22 @@ export interface Problem extends Said {
 }
 
 /** What one file holds. */
+/**
+ * What a method does, drawn as a workflow is (#510): a step of a function, or the method that
+ * handles a route of a controller. Its trigger is the route, or none (`manual`) for a function.
+ */
+export interface CodeFlow {
+  name: string;
+  at: Location;
+  trigger: Trigger;
+  outline: OutlineNode[];
+}
+
 export interface IndexedFile {
   path: string;
   elements: IndexedElement[];
+  /** The methods of a function or a controller as flows; none in another file. */
+  flows?: CodeFlow[];
   /** A controller's routes, in the order Nest registers them; none in another file. */
   routes?: IndexedRoute[];
   modules: IndexedModule[];

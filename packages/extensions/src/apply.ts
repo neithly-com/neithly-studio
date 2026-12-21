@@ -211,6 +211,11 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       imports.push(`import ${name} from "${moduleOf(slug, provider.file)}";`);
       return name;
     });
+    const nodes = locked.nodes.map((node) => {
+      const name = local();
+      imports.push(`import ${name} from "${moduleOf(slug, node.file)}";`);
+      return `${JSON.stringify(nodeName(node.file))}: ${name}`;
+    });
     entries.push(
       [
         "  {",
@@ -219,6 +224,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         `    env: ${JSON.stringify(locked.env.map((variable) => variable.name))},`,
         `    routes: [${routes.join(", ")}],`,
         `    providers: [${providers.join(", ")}],`,
+        ...(nodes.length > 0 ? [`    nodes: { ${nodes.join(", ")} },`] : []),
         `    overrides: ${JSON.stringify(locked.overrides)},`,
         "  },",
       ].join("\n"),
@@ -227,7 +233,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
   return [
     "// Written by the tool from nocode.extensions.json (ADR 0051), again on each install, update",
     "// or removal of an extension: change the extensions from the console, not here.",
-    `import type { InstalledExtension } from "@repo/extension-sdk/nestjs";`,
+    `import { type InstalledExtension, nodeRunner } from "@repo/extension-sdk/nestjs";`,
     ...(hasDatabase ? [`import { DB } from "#src/database";`] : []),
     ...imports,
     "",
@@ -238,8 +244,15 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
     "/** The providers of the app the extensions are lent, by name. */",
     `export const EXTENSION_SERVICES = { ${hasDatabase ? "db: DB" : ""} };`,
     "",
+    "/** Runs a node of an extension in a step of a workflow: `runExtensionNode(extension, node, input)`. */",
+    "export const runExtensionNode = nodeRunner(EXTENSIONS);",
+    "",
   ].join("\n");
 }
+
+/** The name a workflow calls a node by: its file without its folder and suffix (`hash-password`). */
+export const nodeName = (file: string) =>
+  file.slice(file.lastIndexOf("/") + 1).replace(/\.node\.ts$/, "");
 
 /** The tables of the extensions, exported by the schema of `packages/db`. */
 export function dbRegistry(lock: Lock) {
@@ -331,7 +344,8 @@ function writeRegistries(changes: Changes, lock: Lock, apps: Iterable<string>, p
 /** What installing `input.extension` writes, or why it cannot. */
 export function planInstall(input: InstallInput): InstallResult {
   const { extension, plan, apps, settings } = input;
-  const slug = extension.slug;
+  // Its package and its entry in the lock go by its owner and its name (`owner--name`).
+  const slug = extension.key;
   const problems: string[] = [];
   const warnings: string[] = [];
   const changes = new Changes(input.projectFile);
@@ -340,6 +354,15 @@ export function planInstall(input: InstallInput): InstallResult {
   const folder = `packages/${slug}`;
 
   if (extension.kind !== "module") problems.push(`${extension.id} is not a module`);
+  // Its tables, variables and routes start with its name: two of one name would take the same.
+  const namesake = Object.keys(lock.extensions).find(
+    (key) => key !== slug && (key === extension.slug || key.endsWith(`--${extension.slug}`)),
+  );
+  if (namesake !== undefined) {
+    problems.push(
+      `${namesake} is in the project already: ${extension.id} has its name, so its tables and variables would be the same`,
+    );
+  }
   if (previous === undefined && input.projectFile(`${folder}/package.json`) !== undefined) {
     problems.push(`${folder} is already in the project, and is not ${extension.id}`);
   }

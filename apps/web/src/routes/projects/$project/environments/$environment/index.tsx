@@ -147,9 +147,7 @@ function EnvironmentPage() {
         {local && (
           <LocalLink
             projectId={place.projectId}
-            projectSlug={project.slug}
             environmentId={place.environmentId}
-            branch={environment.branch}
             applications={connectedDeployments(environment).flatMap((deployment) => {
               const application = project.applications.find(
                 (candidate) => candidate.id === deployment.applicationId,

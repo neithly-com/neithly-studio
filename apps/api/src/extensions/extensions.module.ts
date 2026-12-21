@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 import { ExtensionsController } from "#src/extensions/extensions.controller";
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { GitHub } from "#src/extensions/github";
+import { MARKETPLACE_FETCH, MarketplaceService } from "#src/extensions/marketplace.service";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { ProjectsModule } from "#src/projects/projects.module";
 
@@ -17,6 +18,8 @@ import { ProjectsModule } from "#src/projects/projects.module";
     ExtensionsService,
     ProjectExtensionsService,
     { provide: GitHub, useFactory: () => new GitHub() },
+    MarketplaceService,
+    { provide: MARKETPLACE_FETCH, useValue: (url: string, init?: RequestInit) => fetch(url, init) },
   ],
 })
 export class ExtensionsModule {}

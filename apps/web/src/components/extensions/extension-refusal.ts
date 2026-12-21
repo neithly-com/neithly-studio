@@ -12,6 +12,8 @@ const SAID = [
   "invalid_extension",
   "built_in",
   "id_taken",
+  "kind_taken",
+  "tool_too_old",
 ] as const;
 
 /** Why GitHub, or the API, refused to read or install an extension, in a sentence. */
@@ -19,7 +21,13 @@ export function extensionRefusal(error: unknown) {
   const failed = error as Error & { status?: number; info?: { problem?: string } };
   const problem = failed.info?.problem;
   const known = SAID.find((each) => each === problem);
-  if (known === "invalid_extension" || known === "built_in" || known === "id_taken") {
+  if (
+    known === "invalid_extension" ||
+    known === "built_in" ||
+    known === "id_taken" ||
+    known === "kind_taken" ||
+    known === "tool_too_old"
+  ) {
     return i18n.t(`extensions:importDialog.problems.${known}`);
   }
   if (known !== undefined) {

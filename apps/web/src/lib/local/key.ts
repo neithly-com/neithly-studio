@@ -1,6 +1,8 @@
 // The admin key of Local (ADR 0020): kept in this browser only, never sent to the server of the
 // tool. One key for every application of the project, as `pnpm bootstrap` writes it.
 
+import { inDesktop } from "#src/lib/desktop";
+
 const PREFIX = "nocode.local-key";
 
 const listeners = new Set<() => void>();
@@ -11,6 +13,9 @@ function name(projectId: string, environmentId: string) {
 
 /** The key this browser keeps for Local; none when it was never given, or storage is closed. */
 export function localKey(projectId: string, environmentId: string): string | null {
+  // Local is read from the desktop application only (ADR 0054): in a browser, a key kept by an
+  // earlier version links nothing.
+  if (!inDesktop()) return null;
   try {
     return window.localStorage.getItem(name(projectId, environmentId));
   } catch {
@@ -33,17 +38,7 @@ export function keepLocalKey(projectId: string, environmentId: string, key: stri
   return true;
 }
 
-/** Forgets the key: Local has to be linked again. */
-export function forgetLocalKey(projectId: string, environmentId: string) {
-  try {
-    window.localStorage.removeItem(name(projectId, environmentId));
-  } catch {
-    // Nothing kept.
-  }
-  changed();
-}
-
-/** Listens to the keys given or forgotten, here or in another tab; the function returned stops. */
+/** Listens to the keys given, here or in another tab; the function returned stops. */
 export function onLocalKeys(listener: () => void) {
   listeners.add(listener);
   const storage = (event: StorageEvent) => {

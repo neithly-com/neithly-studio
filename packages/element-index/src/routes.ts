@@ -1,9 +1,10 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { classes, decoratorSettings, kindOfPath } from "./read-file";
+import { classes, classInfoOf, decoratorSettings, kindOfPath } from "./read-file";
 import { said } from "./say";
 import { argumentsOf, type Source } from "./syntax";
-import type { Location, Problem } from "./types";
+import type { CodeFlow, Location, Problem } from "./types";
+import { outlineOf } from "./workflow";
 
 /** A controller file: the routes Nest registers, in the order of its methods. */
 export const CONTROLLER_FILE = /\.controller\.ts$/;
@@ -45,12 +46,15 @@ function pathOf(call: SyntaxNode, source: Source): string | undefined {
   return undefined;
 }
 
-/**
- * The routes of the controllers of a file, in order: those whose paths are written as literals
- * (`@Get(":id")` under `@Controller("orders")`); one written as code is left out.
- */
-export function readRoutes(path: string, source: Source): IndexedRoute[] {
-  const routes: IndexedRoute[] = [];
+/** A route with the method of its controller that handles it. */
+interface Handled {
+  route: IndexedRoute;
+  member: SyntaxNode;
+  body: SyntaxNode;
+}
+
+function handledRoutes(path: string, source: Source): Handled[] {
+  const routes: Handled[] = [];
   for (const declared of classes(source)) {
     const controller = decoratorSettings(declared.decorators, "Controller", source);
     if (!controller || !declared.body) continue;
@@ -65,16 +69,42 @@ export function readRoutes(path: string, source: Source): IndexedRoute[] {
         const own = pathOf(call, source);
         if (own === undefined) continue;
         routes.push({
-          path,
-          at: source.at(member),
-          method: name!.toUpperCase() as IndexedRoute["method"],
-          route: normalRoute(prefix, own),
-          order: routes.length,
+          member,
+          body: declared.body,
+          route: {
+            path,
+            at: source.at(member),
+            method: name!.toUpperCase() as IndexedRoute["method"],
+            route: normalRoute(prefix, own),
+            order: routes.length,
+          },
         });
       }
     }
   }
   return routes;
+}
+
+/**
+ * The routes of the controllers of a file, in order: those whose paths are written as literals
+ * (`@Get(":id")` under `@Controller("orders")`); one written as code is left out.
+ */
+export function readRoutes(path: string, source: Source): IndexedRoute[] {
+  return handledRoutes(path, source).map((handled) => handled.route);
+}
+
+/** What each route does, as the outline of the method that handles it (#510). */
+export function readRouteFlows(
+  path: string,
+  source: Source,
+  imports: Record<string, string>,
+): CodeFlow[] {
+  return handledRoutes(path, source).map(({ route, member, body }) => ({
+    name: `${route.method} ${route.route}`,
+    at: route.at,
+    trigger: { type: "http", method: route.method, path: route.route },
+    outline: outlineOf(member, source, classInfoOf(body, source, imports), imports),
+  }));
 }
 
 /** A segment Express matches with anything: a parameter, `:id`. */

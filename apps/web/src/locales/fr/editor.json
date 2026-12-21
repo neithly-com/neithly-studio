@@ -136,7 +136,7 @@
   },
   "test": {
     "noEnvironment": "Ce projet n'a pas d'environnement à tester.",
-    "unlinked": "Reliez votre projet local pour tester : ce navigateur n'a pas encore sa clé.",
+    "unlinked": "Démarrez votre projet local pour tester : cette page ne l'a pas encore lu.",
     "off": "Lancez Local (pnpm dev) pour tester.",
     "titleIn": "Mode test · {{environment}}",
     "title": "Mode test",
@@ -672,7 +672,8 @@
       "event": "événement",
       "table": "table",
       "function": "fonction",
-      "workflow": "workflow"
+      "workflow": "workflow",
+      "node": "nœud"
     }
   },
   "bar": {
@@ -800,5 +801,13 @@
   },
   "rename": {
     "newName": "Nouveau nom de {{name}}"
+  },
+  "folder": {
+    "loading": "Recherche du dossier de ce projet…",
+    "hint": "Reliez ce projet à un dossier de votre ordinateur : le clone que vous éditez ici et que Local fait tourner. Vous le choisissez une seule fois.",
+    "choose": "Choisir le dossier"
+  },
+  "flows": {
+    "pick": "Méthode affichée"
   }
 }

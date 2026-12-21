@@ -9,15 +9,13 @@
 
 ## Local
 
-Until Local is linked, its dashboard shows only **Link your local project**, centred, and its three numbered
-steps: start the project on your machine, allow this site to read it, paste the key. Its other
-pages say that it is not linked yet, with the way to its dashboard. Get the code
-(clone the remote, or download it), then follow [your code](your-code.md#run-it). On the page of
-Local, paste the `ADMIN_API_KEY` of `apps/api/.env`. Your browser reads your machine
-directly: neither the key nor the data goes through the server of the tool. The browser asks once
-for access to the local network.
+Local is the project on your computer. It runs in the [desktop application](installation.md#the-desktop-application) only: in a browser its environment is greyed, and its pages say so.
 
-Local is your own machine. Each person of a project links their own Local, with their own key kept
+In the application, open the editor of the project: the first time, it asks for the folder of the clone of the project on your computer (clone the remote, or download the code, and choose that folder). Then, on the dashboard of Local, **Start Local**: the application runs `pnpm install` and `pnpm bootstrap` in a fresh clone, starts the database if the project has one (Docker must be running), then `pnpm dev`, and links the console with the key it finds in `apps/api/.env`. Nothing is pasted. The state is shown there (preparing, running, failed, with what the commands wrote), **Stop Local** ends it, and quitting the application ends it too. The database containers keep running.
+
+The console reads Local directly: neither the key nor the data goes through the server of the tool.
+
+Local is your own machine. Each person of a project runs their own Local, with their own key kept
 in their browser: what one person does there does not touch the others, and linking yours does not
 change theirs. Edit the code in the tool, or in VS Code or any other IDE on your clone: both work on
 the same files. Save and commit as you do with git, then push your branch; the tool shows what you
@@ -62,6 +60,10 @@ The tool does not host them: it reads them. To add one:
    more. `openssl rand -hex 32` makes one.
 3. In the tool, create the environment, with the address of each application and that key. The
    connections are tested before saving.
+
+Nothing deploys it for you: when its branch moves on, the monitoring page of the environment says that
+the commit it runs is not the head of the branch yet, and you deploy again with your host. Dev is the
+only one that follows its branch by itself.
 
 Mark it as **protected**. Its branch becomes read-only in the editor, and each action on its runs
 asks you to type its name.

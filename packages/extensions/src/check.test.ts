@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+
+import { type BuildDefinition, buildPlans } from "./build";
+import { checkExtension, pngSize } from "./check";
+
+const definition: BuildDefinition = {
+  id: "alice/hello",
+  targets: ["nestjs"],
+  settings: {
+    shout: { type: "boolean", default: false },
+    title: { type: "string", env: "HELLO_TITLE", default: "Hi" },
+  },
+  include: { "src/shout.route.ts": ({ settings }) => settings.shout === true },
+};
+
+const manifest = {
+  manifest: 2,
+  kind: "module",
+  id: "alice/hello",
+  name: "Hello",
+  version: "1.0.0",
+  description: "Says hello.",
+  license: "MIT",
+  icon: "assets/icon.png",
+  banner: "assets/banner.png",
+  targets: ["nestjs"],
+  settings: {
+    shout: { type: "boolean", default: false },
+    title: { type: "string", env: "HELLO_TITLE", default: "Hi" },
+  },
+  permissions: {
+    tables: ["hello_visits"],
+    routes: ["GET /hello", "POST /hello/shout"],
+    env: ["HELLO_TITLE"],
+  },
+};
+
+const sources: Record<string, string> = {
+  "README.md": "# Hello\n",
+  "src/hello.route.ts": `export default defineRoute({ method: "GET", path: "/hello" });\n`,
+  "src/shout.route.ts": `export default defineRoute({ method: "POST", path: "/hello/shout" });\n`,
+  "src/visits.table.ts": `export const visits = snakeCase.table("hello_visits", {});\n`,
+};
+
+/** The sources with the plans their extension.ts builds. */
+const withPlans = (files = sources) => ({
+  ...files,
+  ...Object.fromEntries(
+    buildPlans(definition, files).plans.map(({ key, plan }) => [
+      `plans/${key}.json`,
+      JSON.stringify(plan),
+    ]),
+  ),
+});
+
+const images = {
+  "assets/icon.png": { width: 256, height: 256 },
+  "assets/banner.png": { width: 1280, height: 320 },
+};
+
+describe("the first level of checking an extension", () => {
+  it("passes a module whose plans are those its extension.ts builds", () => {
+    expect(checkExtension({ manifest, definition, files: withPlans(), images })).toEqual([]);
+  });
+
+  it("refuses an extension that does not present itself, or with images of the wrong size", () => {
+    const { description: _d, license: _l, icon: _i, ...bare } = manifest;
+    expect(
+      checkExtension({
+        manifest: { ...bare, banner: "assets/banner.png" },
+        definition,
+        files: { ...withPlans(), "README.md": undefined as unknown as string },
+        images: { "assets/banner.png": { width: 1280, height: 400 } },
+      }),
+    ).toEqual([
+      "extension.json: no description",
+      "extension.json: no license",
+      "README.md: no README",
+      "extension.json: no icon",
+      "assets/banner.png: the banner is 1280 × 400, and should be 1280 × 320",
+    ]);
+    expect(checkExtension({ manifest, definition, files: withPlans(), images: {} })).toEqual([
+      "assets/icon.png: the icon is not a PNG of the extension",
+      "assets/banner.png: the banner is not a PNG of the extension",
+    ]);
+  });
+
+  it("refuses plans that are missing or out of date, and what the permissions do not name", () => {
+    const files = withPlans();
+    delete files["plans/shout=false.json"];
+    files["plans/shout=true.json"] = files["plans/shout=true.json"]!.replace("/hello/shout", "/x");
+    expect(
+      checkExtension({
+        manifest: { ...manifest, permissions: { routes: ["GET /hello"] } },
+        definition,
+        files,
+        images,
+      }),
+    ).toEqual([
+      "plans/shout=false.json is missing: run nocode extension build",
+      "plans/shout=true.json is not what extension.ts builds: run nocode extension build",
+      "extension.json: permissions.tables does not name hello_visits, which plans/shout=true.json has",
+      "extension.json: permissions.env does not name HELLO_TITLE, which plans/shout=true.json has",
+      "extension.json: permissions.routes does not name POST /hello/shout, which plans/shout=true.json has",
+    ]);
+  });
+
+  it("refuses a manifest that is not one, and a module without extension.ts", () => {
+    expect(checkExtension({ manifest: undefined, files: {}, images: {} })).toEqual([
+      "extension.json is missing, or is not JSON",
+    ]);
+    expect(checkExtension({ manifest: { manifest: 2 }, files: {}, images: {} })[0]).toMatch(
+      /^extension\.json: /,
+    );
+    expect(checkExtension({ manifest, files: withPlans(), images })).toEqual([
+      "extension.ts: a module builds its plans from it",
+    ]);
+  });
+
+  it("reads the size of a PNG from its header", () => {
+    const header = new Uint8Array(24);
+    header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    new DataView(header.buffer).setUint32(16, 256);
+    new DataView(header.buffer).setUint32(20, 128);
+    expect(pngSize(header)).toEqual({ width: 256, height: 128 });
+    expect(pngSize(new TextEncoder().encode("GIF89a and more bytes here"))).toBeUndefined();
+  });
+});

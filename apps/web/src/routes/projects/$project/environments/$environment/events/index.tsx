@@ -9,6 +9,7 @@ import { usePlace } from "#src/components/environment-state";
 import { EventDrawer } from "#src/components/event-drawer";
 import { EventsList } from "#src/components/events-list";
 import { eventsOf, type FluxEvent, fluxGraph } from "#src/components/flux/graph";
+import { ListHead, SearchField } from "#src/components/list-head";
 import {
   LoadError,
   Loading,
@@ -19,9 +20,7 @@ import {
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
-import { PageHeading } from "#src/components/page-heading";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
-import { Input } from "#src/components/ui/input";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
 import type { EnvironmentPlace } from "#src/lib/links";
 
@@ -135,14 +134,38 @@ function EventsBody({
       <PageTitle parts={[t("common:nav.events"), environment.name, project.name]} />
       <PageHeader crumbs={crumbs} environment={environment} />
       <PageBody className="gap-4">
-        <div className="flex flex-col gap-1">
-          <PageHeading>{t("common:nav.events")}</PageHeading>
-          {plan.data && apis.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("common:counts.event", { count: events.length })}
-            </p>
-          )}
-        </div>
+        <ListHead
+          title={t("common:nav.events")}
+          search={
+            plan.data && apis.length > 0 && events.length > 0 ? (
+              <SearchField label={t("search")} maxLength={200} value={typed} onChange={setTyped} />
+            ) : undefined
+          }
+          filters={
+            plan.data && apis.length > 0 && events.length > 0 ? (
+              <div role="group" aria-label={t("facets.label")} className="flex flex-wrap gap-2">
+                {(Object.keys(FACETS) as Facet[]).map((facet) => (
+                  <ToggleChip
+                    key={facet}
+                    pressed={facets.includes(facet)}
+                    onPressedChange={(on) =>
+                      setFacets((now) =>
+                        on ? [...now, facet] : now.filter((one) => one !== facet),
+                      )
+                    }
+                  >
+                    {t(`facets.${facet}`)}
+                  </ToggleChip>
+                ))}
+              </div>
+            ) : undefined
+          }
+          note={
+            plan.data && apis.length > 0
+              ? t("common:counts.event", { count: events.length })
+              : undefined
+          }
+        />
         <StaleNotice query={plan} why={toolFailed()}>
           {t("stale")}
         </StaleNotice>
@@ -172,30 +195,6 @@ function EventsBody({
               </p>
             ) : (
               <>
-                {/* The search takes the free width; the facets are chips under it. */}
-                <Input
-                  type="search"
-                  aria-label={t("search")}
-                  placeholder={t("search")}
-                  maxLength={200}
-                  value={typed}
-                  onChange={(change) => setTyped(change.target.value)}
-                />
-                <div role="group" aria-label={t("facets.label")} className="flex flex-wrap gap-2">
-                  {(Object.keys(FACETS) as Facet[]).map((facet) => (
-                    <ToggleChip
-                      key={facet}
-                      pressed={facets.includes(facet)}
-                      onPressedChange={(on) =>
-                        setFacets((now) =>
-                          on ? [...now, facet] : now.filter((one) => one !== facet),
-                        )
-                      }
-                    >
-                      {t(`facets.${facet}`)}
-                    </ToggleChip>
-                  ))}
-                </div>
                 {shown.length === 0 ? (
                   <p className="text-sm text-muted-foreground">{t("noMatch")}</p>
                 ) : (

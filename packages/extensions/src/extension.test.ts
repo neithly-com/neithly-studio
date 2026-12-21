@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { extensionSchema, issuesOf, kindOfExtension, MAX_PLANS } from "./extension";
+import {
+  extensionSchema,
+  issuesOf,
+  keyOf,
+  kindOfExtension,
+  MAX_PLANS,
+  ownedBy,
+  toolAccepts,
+} from "./extension";
 
 /** An extension of type app-kind, valid, that the tests change one field of. */
 const django = {
@@ -222,5 +230,48 @@ describe("a manifest 2", () => {
       name: { type: "string", env: "DJANGO_NAME" },
     };
     expect(extensionSchema.safeParse({ ...v2, settings: withVariables }).success).toBe(true);
+  });
+});
+
+describe("what an extension is known by", () => {
+  it("is its owner and its name, the owner in lowercase; a manifest 1 takes the owner of its repository", () => {
+    expect(keyOf("Neithly-com", "neithly-com/basic-auth")).toBe("neithly-com--basic-auth");
+    const old = extensionSchema.parse(django);
+    expect(old).toMatchObject({ slug: "django", key: "django" });
+    expect(ownedBy(old, "alice/extensions")).toMatchObject({
+      slug: "django",
+      key: "alice--django",
+    });
+  });
+});
+
+describe("the version of the tool an extension needs", () => {
+  const manifest = (nocode: string) => ({
+    manifest: 2,
+    kind: "module",
+    id: "alice/basic-auth",
+    name: "Basic Auth",
+    version: "1.0.0",
+    targets: ["nestjs"],
+    engines: { nocode },
+  });
+
+  it("is written as the oldest date of the tool", () => {
+    expect(extensionSchema.safeParse(manifest(">=2026.12.20")).success).toBe(true);
+    expect(extensionSchema.safeParse(manifest(">= v2026.12.20")).success).toBe(true);
+    const wrong = extensionSchema.safeParse(manifest("^1.0.0"));
+    expect(wrong.success).toBe(false);
+    expect(issuesOf(wrong.error!)).toContain(
+      "engines.nocode: A version of the tool, as >=YYYY.MM.DD",
+    );
+  });
+
+  it("is compared as a date, and a tool of no version (built from its source) takes all", () => {
+    expect(toolAccepts(">=2026.12.20", "v2026.12.20")).toBe(true);
+    expect(toolAccepts(">=2026.12.20", "2027.01.02")).toBe(true);
+    expect(toolAccepts(">=2026.12.20", "v2026.12.19")).toBe(false);
+    expect(toolAccepts(">=2026.12.20", "v2026.09.30")).toBe(false);
+    expect(toolAccepts(">=2026.12.20", null)).toBe(true);
+    expect(toolAccepts(undefined, "v2026.01.01")).toBe(true);
   });
 });

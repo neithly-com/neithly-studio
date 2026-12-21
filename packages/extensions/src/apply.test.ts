@@ -43,6 +43,7 @@ const EXTENSION_FILES: Record<string, string> = {
   "src/register.route.ts": "export default 2;\n",
   "src/basic.provider.ts": "export default 3;\n",
   "src/password.ts": "export const hash = 1;\n",
+  "src/hash-password.node.ts": "export default 4;\n",
 };
 
 const basicAuth = extensionSchema.parse({
@@ -67,6 +68,7 @@ const plan = (registration: boolean) =>
           "src/login.route.ts",
           "src/basic.provider.ts",
           "src/password.ts",
+          "src/hash-password.node.ts",
           ...(registration ? ["src/register.route.ts"] : []),
         ],
       },
@@ -75,6 +77,7 @@ const plan = (registration: boolean) =>
       { op: "env", name: "BASIC_AUTH_SECRET", secret: true },
       { op: "env", name: "BASIC_AUTH_TOKEN_TTL", default: "3600" },
       { op: "provider", kind: "auth", name: "basic", file: "src/basic.provider.ts" },
+      { op: "node", file: "src/hash-password.node.ts", category: "auth" },
       { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
       ...(registration
         ? [{ op: "route", method: "POST", path: "/auth/register", file: "src/register.route.ts" }]
@@ -122,9 +125,11 @@ describe("installing a module", () => {
     expect(result.problems).toEqual([]);
     const after = applied(PROJECT, result.changes);
 
-    expect(after["packages/basic-auth/src/login.route.ts"]).toBe("export default 1;\n");
-    expect(JSON.parse(after["packages/basic-auth/package.json"]!)).toMatchObject({
-      name: "@repo/basic-auth",
+    expect(after["packages/neithly-com--basic-auth/src/login.route.ts"]).toBe(
+      "export default 1;\n",
+    );
+    expect(JSON.parse(after["packages/neithly-com--basic-auth/package.json"]!)).toMatchObject({
+      name: "@repo/neithly-com--basic-auth",
       exports: { "./*": "./*.ts" },
       dependencies: {
         "@repo/extension-sdk": "workspace:*",
@@ -136,7 +141,7 @@ describe("installing a module", () => {
     expect(after["packages/extension-sdk/src/index.ts"]).toBe("export {};\n");
     expect(catalogOf(after["pnpm-workspace.yaml"]!).get("@node-rs/argon2")).toBe("^2.0.2");
     expect(JSON.parse(after["apps/api/package.json"]!).dependencies).toMatchObject({
-      "@repo/basic-auth": "workspace:*",
+      "@repo/neithly-com--basic-auth": "workspace:*",
       "@repo/extension-sdk": "workspace:*",
       "@node-rs/argon2": "catalog:",
     });
@@ -145,19 +150,29 @@ describe("installing a module", () => {
     );
     expect(after["packages/db/src/schema.ts"]).toContain(`export * from "./extensions";`);
     expect(after["packages/db/src/extensions.ts"]).toContain(
-      `export * from "@repo/basic-auth/src/users.table";`,
+      `export * from "@repo/neithly-com--basic-auth/src/users.table";`,
     );
     expect(after["apps/api/src/extensions.ts"]).toContain(
-      `import basicAuth0 from "@repo/basic-auth/src/login.route";`,
+      `import neithlyComBasicAuth0 from "@repo/neithly-com--basic-auth/src/login.route";`,
     );
     expect(after["apps/api/src/extensions.ts"]).toContain(
       `export const EXTENSION_SERVICES = { db: DB };`,
+    );
+    // Its nodes by the name of their file, and what the workflows of the app call them with.
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `import neithlyComBasicAuth3 from "@repo/neithly-com--basic-auth/src/hash-password.node";`,
+    );
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `    nodes: { "hash-password": neithlyComBasicAuth3 },\n`,
+    );
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      "export const runExtensionNode = nodeRunner(EXTENSIONS);",
     );
     expect(after["apps/api/src/app.module.ts"]).toContain(
       "imports: [ExtensionsModule.forRoot(EXTENSIONS, { services: EXTENSION_SERVICES }), EnvModule",
     );
     const lock = readLock(after[LOCK_FILE]);
-    expect(lock.extensions["basic-auth"]).toMatchObject({
+    expect(lock.extensions["neithly-com--basic-auth"]).toMatchObject({
       id: "neithly-com/basic-auth",
       version: "1.0.0",
       plan: "registration=true",
@@ -177,19 +192,21 @@ describe("installing a module", () => {
   it("removes the files a new combination of settings no longer copies, and keeps the overrides", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
     const lock = readLock(once[LOCK_FILE]);
-    lock.extensions["basic-auth"]!.overrides = { "POST /auth/login": { path: "/login" } };
+    lock.extensions["neithly-com--basic-auth"]!.overrides = {
+      "POST /auth/login": { path: "/login" },
+    };
     once[LOCK_FILE] = JSON.stringify(lock);
     const result = install(once, { plan: plan(false), settings: { registration: false } });
     const after = applied(once, result.changes);
-    expect(after["packages/basic-auth/src/register.route.ts"]).toBeUndefined();
+    expect(after["packages/neithly-com--basic-auth/src/register.route.ts"]).toBeUndefined();
     expect(after["apps/api/src/extensions.ts"]).not.toContain("register.route");
     expect(after["apps/api/src/extensions.ts"]).toContain(`"POST /auth/login":{"path":"/login"}`);
   });
 
   it("updates the files the person left alone, keeps their changes where the new version has none, and merges the rest", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
-    once["packages/basic-auth/src/login.route.ts"] = "export default 1; // mine\n";
-    once["packages/basic-auth/src/password.ts"] = "export const hash = 1; // mine\n";
+    once["packages/neithly-com--basic-auth/src/login.route.ts"] = "export default 1; // mine\n";
+    once["packages/neithly-com--basic-auth/src/password.ts"] = "export const hash = 1; // mine\n";
     const next: Record<string, string> = {
       ...EXTENSION_FILES,
       "src/users.table.ts": "export const users = 2;\n",
@@ -202,27 +219,31 @@ describe("installing a module", () => {
     });
     const after = applied(once, result.changes);
 
-    expect(after["packages/basic-auth/src/users.table.ts"]).toBe("export const users = 2;\n");
-    expect(after["packages/basic-auth/src/login.route.ts"]).toBe("export default 1; // mine\n");
+    expect(after["packages/neithly-com--basic-auth/src/users.table.ts"]).toBe(
+      "export const users = 2;\n",
+    );
+    expect(after["packages/neithly-com--basic-auth/src/login.route.ts"]).toBe(
+      "export default 1; // mine\n",
+    );
     expect(result.merges).toEqual([
       {
-        path: "packages/basic-auth/src/password.ts",
+        path: "packages/neithly-com--basic-auth/src/password.ts",
         ancestor: "export const hash = 1;\n",
         ours: "export const hash = 1; // mine\n",
         theirs: "export const hash = 2;\n",
       },
     ]);
-    expect(readLock(after[LOCK_FILE]).extensions["basic-auth"]?.version).toBe("1.1.0");
+    expect(readLock(after[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.version).toBe("1.1.0");
     expect(result.warnings).toEqual([]);
   });
 
   it("says a changed file it replaces or removes without being able to keep the change", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
-    once["packages/basic-auth/src/login.route.ts"] = "export default 1; // mine\n";
-    once["packages/basic-auth/src/register.route.ts"] = "export default 2; // mine\n";
+    once["packages/neithly-com--basic-auth/src/login.route.ts"] = "export default 1; // mine\n";
+    once["packages/neithly-com--basic-auth/src/register.route.ts"] = "export default 2; // mine\n";
     expect(install(once).warnings).toEqual([
-      "packages/basic-auth/src/login.route.ts is replaced: the version installed could not be read to keep your changes",
-      "packages/basic-auth/src/register.route.ts is replaced: the version installed could not be read to keep your changes",
+      "packages/neithly-com--basic-auth/src/login.route.ts is replaced: the version installed could not be read to keep your changes",
+      "packages/neithly-com--basic-auth/src/register.route.ts is replaced: the version installed could not be read to keep your changes",
     ]);
     const result = install(once, {
       plan: plan(false),
@@ -230,7 +251,7 @@ describe("installing a module", () => {
       baseFile: (path) => EXTENSION_FILES[path],
     });
     expect(result.warnings).toEqual([
-      "packages/basic-auth/src/register.route.ts is removed with your changes: the new version no longer has it",
+      "packages/neithly-com--basic-auth/src/register.route.ts is removed with your changes: the new version no longer has it",
     ]);
     expect(result.merges).toEqual([]);
   });
@@ -239,12 +260,22 @@ describe("installing a module", () => {
     expect(install(PROJECT, { apps: [{ folder: "site", kind: "vite" }] }).problems).toContain(
       "apps/site is a vite application: Basic Auth is for nestjs",
     );
-    expect(install({ ...PROJECT, "packages/basic-auth/package.json": "{}" }).problems).toContain(
-      "packages/basic-auth is already in the project, and is not neithly-com/basic-auth",
+    expect(
+      install({ ...PROJECT, "packages/neithly-com--basic-auth/package.json": "{}" }).problems,
+    ).toContain(
+      "packages/neithly-com--basic-auth is already in the project, and is not neithly-com/basic-auth",
     );
     expect(
       install({ ...PROJECT, "apps/api/src/app.module.ts": "export class AppModule {}" }).problems,
     ).toEqual([expect.stringMatching(/has no @Module/)]);
+  });
+
+  it("refuses a module of the name of one the project has, from another owner", () => {
+    const after = applied(PROJECT, install(PROJECT).changes);
+    const theirs = { ...basicAuth, id: "alice/basic-auth", key: "alice--basic-auth" };
+    expect(install(after, { extension: theirs }).problems).toEqual([
+      "neithly-com--basic-auth is in the project already: alice/basic-auth has its name, so its tables and variables would be the same",
+    ]);
   });
 
   it("needs a database for a module with tables, and keeps the project's version of a package", () => {
@@ -288,7 +319,7 @@ describe("removing a module", () => {
   it("takes away its package and what links the project to it, and keeps its tables", () => {
     const once = installed();
     const result = planRemove({
-      slug: "basic-auth",
+      slug: "neithly-com--basic-auth",
       deleteTables: false,
       projectFile: (path) => once[path],
     });
@@ -296,28 +327,30 @@ describe("removing a module", () => {
 
     expect(result.problems).toEqual([]);
     expect(result.tables).toEqual([{ name: "basic_auth_users", kept: true }]);
-    expect(Object.keys(after).filter((path) => path.startsWith("packages/basic-auth/"))).toEqual(
-      [],
-    );
-    expect(after["packages/db/src/kept/basic-auth/users.table.ts"]).toBe(
+    expect(
+      Object.keys(after).filter((path) => path.startsWith("packages/neithly-com--basic-auth/")),
+    ).toEqual([]);
+    expect(after["packages/db/src/kept/neithly-com--basic-auth/users.table.ts"]).toBe(
       EXTENSION_FILES["src/users.table.ts"],
     );
     expect(after["packages/db/src/extensions.ts"]).toContain(
-      `export * from "./kept/basic-auth/users.table";`,
+      `export * from "./kept/neithly-com--basic-auth/users.table";`,
     );
-    expect(after["packages/db/src/extensions.ts"]).not.toContain("@repo/basic-auth");
+    expect(after["packages/db/src/extensions.ts"]).not.toContain("@repo/neithly-com--basic-auth");
     expect(JSON.parse(after["packages/db/package.json"]!).dependencies).toEqual({
       "@repo/extension-sdk": "workspace:*",
     });
     expect(JSON.parse(after["apps/api/package.json"]!).dependencies).not.toHaveProperty(
-      "@repo/basic-auth",
+      "@repo/neithly-com--basic-auth",
     );
     expect(after["apps/api/.env.example"]).toBe("PORT=3000\n");
     expect(after["apps/api/src/extensions.ts"]).not.toContain("basic");
     const lock = readLock(after[LOCK_FILE]);
     expect(lock.extensions).toEqual({});
     expect(lock.kept).toEqual({
-      "basic-auth": { tables: [{ name: "basic_auth_users", file: "src/users.table.ts" }] },
+      "neithly-com--basic-auth": {
+        tables: [{ name: "basic_auth_users", file: "src/users.table.ts" }],
+      },
     });
   });
 
@@ -325,12 +358,15 @@ describe("removing a module", () => {
     const once = installed();
     const removed = applied(
       once,
-      planRemove({ slug: "basic-auth", deleteTables: false, projectFile: (path) => once[path] })
-        .changes,
+      planRemove({
+        slug: "neithly-com--basic-auth",
+        deleteTables: false,
+        projectFile: (path) => once[path],
+      }).changes,
     );
     const again = applied(removed, install(removed).changes);
 
-    expect(again["packages/db/src/kept/basic-auth/users.table.ts"]).toBeUndefined();
+    expect(again["packages/db/src/kept/neithly-com--basic-auth/users.table.ts"]).toBeUndefined();
     expect(again["packages/db/src/extensions.ts"]).toBe(once["packages/db/src/extensions.ts"]);
     expect(readLock(again[LOCK_FILE]).kept).toBeUndefined();
   });
@@ -338,7 +374,7 @@ describe("removing a module", () => {
   it("drops its tables with it when asked", () => {
     const once = installed();
     const result = planRemove({
-      slug: "basic-auth",
+      slug: "neithly-com--basic-auth",
       deleteTables: true,
       projectFile: (path) => once[path],
     });
@@ -352,9 +388,12 @@ describe("removing a module", () => {
 
   it("says a module the branch does not have", () => {
     expect(
-      planRemove({ slug: "basic-auth", deleteTables: false, projectFile: (path) => PROJECT[path] })
-        .problems,
-    ).toEqual(["The branch has no extension basic-auth"]);
+      planRemove({
+        slug: "neithly-com--basic-auth",
+        deleteTables: false,
+        projectFile: (path) => PROJECT[path],
+      }).problems,
+    ).toEqual(["The branch has no extension neithly-com--basic-auth"]);
   });
 });
 
@@ -362,7 +401,7 @@ describe("overriding the routes of a module", () => {
   it("keeps them in the lock file and the lists of the apps, and through an update", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
     const result = planOverrides({
-      slug: "basic-auth",
+      slug: "neithly-com--basic-auth",
       overrides: {
         "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } },
         "POST /auth/register": {},
@@ -376,14 +415,15 @@ describe("overriding the routes of a module", () => {
       "apps/api/src/extensions.ts",
       LOCK_FILE,
     ]);
-    expect(readLock(after[LOCK_FILE]).extensions["basic-auth"]?.overrides).toEqual({
+    expect(readLock(after[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.overrides).toEqual({
       "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } },
     });
     expect(after["apps/api/src/extensions.ts"]).toContain(`"path":"/login"`);
 
     const updated = install(after, { extension: { ...basicAuth, version: "1.1.0" } });
     expect(
-      readLock(applied(after, updated.changes)[LOCK_FILE]).extensions["basic-auth"]?.overrides,
+      readLock(applied(after, updated.changes)[LOCK_FILE]).extensions["neithly-com--basic-auth"]
+        ?.overrides,
     ).toEqual({ "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } } });
   });
 
@@ -392,7 +432,7 @@ describe("overriding the routes of a module", () => {
     const after = applied(
       once,
       planOverrides({
-        slug: "basic-auth",
+        slug: "neithly-com--basic-auth",
         overrides: { "POST /auth/register": { access: "key" } },
         projectFile: (path) => once[path],
       }).changes,
@@ -401,16 +441,19 @@ describe("overriding the routes of a module", () => {
     expect(result.warnings).toContain(
       "POST /auth/register is gone from this version: its override goes too",
     );
-    expect(result.lock.extensions["basic-auth"]?.overrides).toEqual({});
+    expect(result.lock.extensions["neithly-com--basic-auth"]?.overrides).toEqual({});
   });
 
   it("refuses a route the module does not have, and two routes on one path", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
     const overrides = (value: Record<string, { path?: `/${string}` }>) =>
-      planOverrides({ slug: "basic-auth", overrides: value, projectFile: (path) => once[path] })
-        .problems;
+      planOverrides({
+        slug: "neithly-com--basic-auth",
+        overrides: value,
+        projectFile: (path) => once[path],
+      }).problems;
     expect(overrides({ "GET /nowhere": { path: "/x" } })).toEqual([
-      "basic-auth has no route GET /nowhere",
+      "neithly-com--basic-auth has no route GET /nowhere",
     ]);
     expect(overrides({ "POST /auth/register": { path: "/auth/login" } })).toEqual([
       "POST /auth/register and POST /auth/login would both answer POST /auth/login",

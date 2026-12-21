@@ -132,7 +132,7 @@
   },
   "test": {
     "noEnvironment": "This project has no environment to test.",
-    "unlinked": "Link your local project to test: this browser does not have its key yet.",
+    "unlinked": "Start your local project to test: this page has not read it yet.",
     "off": "Start Local (pnpm dev) to test.",
     "titleIn": "Test mode · {{environment}}",
     "title": "Test mode",
@@ -628,7 +628,8 @@
       "event": "event",
       "table": "table",
       "function": "function",
-      "workflow": "workflow"
+      "workflow": "workflow",
+      "node": "node"
     }
   },
   "bar": {
@@ -750,5 +751,13 @@
   },
   "rename": {
     "newName": "New name of {{name}}"
+  },
+  "folder": {
+    "loading": "Looking for the folder of this project…",
+    "hint": "Link this project to a folder of your computer: the clone you edit here and that Local runs. You choose it once.",
+    "choose": "Choose the folder"
+  },
+  "flows": {
+    "pick": "Method shown"
   }
 }
