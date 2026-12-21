@@ -1,5 +1,6 @@
 import "./styles.css";
-import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import {
@@ -16,7 +17,10 @@ import { mockApi, renderApp } from "#src/testing";
 
 const DEV = "0198f0b2-0000-7000-8000-0000000000d1";
 
-/** Boutique as its settings describe it, with a Dev the tool deploys after Local and Production. */
+/**
+ * Boutique as its settings describe it: after Local and Production, a Dev the tool deploys, then a
+ * Staging and a Recette, one more than its card holds.
+ */
 const boutique: Project = {
   ...project,
   description: "La boutique en ligne : commandes, paiements et livraisons de la marque.",
@@ -33,6 +37,13 @@ const boutique: Project = {
       deployedByTool: true,
       deployments: [],
     },
+    ...(["staging", "recette"] as const).map((slug, index) => ({
+      ...project.environments[0]!,
+      id: `0198f0b2-0000-7000-8000-0000000000e${index}`,
+      slug,
+      name: slug === "staging" ? "Staging" : "Recette",
+      deployments: [],
+    })),
   ],
 };
 
@@ -77,6 +88,29 @@ const cardOf = (name: string) =>
     ?.closest("li");
 
 describe("the card of a project", () => {
+  it("turns the mark of an environment while it is asked, then shows the state found", async () => {
+    let answer: (() => void) | undefined;
+    const asked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // Its answer is held until the test has seen the mark turn, and given before it ends.
+    onTestFinished(() => answer?.());
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/health", async () => {
+        await asked;
+        return HttpResponse.json(healthFrom(up));
+      }),
+    );
+    const screen = await renderApp("/");
+    const pill = screen
+      .getByRole("list", { name: "Environnements de Boutique" })
+      .getByRole("link")
+      .first();
+    await expect.poll(() => pill.element().querySelector(".animate-spin")).not.toBeNull();
+    answer!();
+    await expect.poll(() => pill.element().querySelector(".animate-spin")).toBeNull();
+  });
+
   it("shows its name, its tags, what it is for, a pill per environment and the ways to its pages", async () => {
     const screen = await renderApp("/");
     const name = screen.getByRole("heading", { name: "Boutique", exact: true });
@@ -97,23 +131,30 @@ describe("the card of a project", () => {
     await expect.element(description).toHaveAttribute("title", boutique.description);
 
     const environments = screen.getByRole("list", { name: "Environnements de Boutique" });
+    // Local, each person's own, is left out: those the project deploys, in their order, each
+    // named and titled with its whole state, three at most; then « +1 », Recette, to the page
+    // that shows them all.
     const said = [
-      "Local : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
       "Production : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
       "Dev : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
+      "Staging : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
     ];
-    // In their order, each named and titled with its whole state.
     await expect
       .poll(() =>
         environments
           .getByRole("link")
           .elements()
-          .map((pill) => pill.getAttribute("title")),
+          .flatMap((pill) => pill.getAttribute("title") ?? []),
       )
       .toEqual(said);
     for (const name of said) {
       await expect.element(environments.getByRole("link", { name, exact: true })).toBeVisible();
     }
+    const all = environments.getByRole("link", {
+      name: "Tous les environnements de Boutique : 1 de plus",
+    });
+    await expect.element(all).toHaveTextContent("+1");
+    await expect.element(all).toHaveAttribute("href", "/projects/boutique");
 
     // Its editor, the runs of its Dev, its settings: an icon each, named with the project.
     const ways = [

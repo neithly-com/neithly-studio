@@ -22,6 +22,8 @@
     "tags": "Tags of {{name}}",
     "noEnvironment": "No environments: add one on the project page.",
     "environments": "Environments of {{name}}",
+    "allEnvironments_one": "All the environments of {{name}}: {{count, number}} more",
+    "allEnvironments_other": "All the environments of {{name}}: {{count, number}} more",
     "neverOpened": "Not opened here yet",
     "links": "Shortcuts of {{name}}",
     "runsOf": "Runs of {{name}}",
