@@ -1665,6 +1665,24 @@ describe("an insert that updates the row already there (#921)", () => {
       expect(databaseOf(none, "save")?.conflict).toMatchObject({ columns: [] });
     });
 
+    it("follows the value of an updated column when it changes or goes, as the form reads it", () => {
+      const ticked = applied("save", form("id", ["total_cents"]), UPSERT);
+      const changed = applied("save", column("total_cents", { fixed: "0" }), ticked);
+      expect(changed).toContain('.values({ customer_email: email, total_cents: "0" })');
+      expect(changed).toContain('set: { total_cents: "0" } }');
+      expect(databaseOf(changed, "save")?.conflict).toMatchObject({
+        key: "id",
+        columns: ["total_cents"],
+      });
+      // Taken off, the column is no longer updated: the key alone stays, which changes nothing.
+      const taken = applied("save", column("total_cents"), ticked);
+      expect(taken).toContain("set: { id: ordersTable.id } }");
+      expect(databaseOf(taken, "save")?.conflict).toMatchObject({ key: "id", columns: [] });
+      // A column the clause does not update leaves it alone.
+      const other = applied("save", column("customer_email", { fixed: "a" }), ticked);
+      expect(other).toContain("set: { total_cents: total } }");
+    });
+
     it("refuses a column the step does not write, a key that is none, and a step with no clause", () => {
       expect(apply("save", form("id", ["status"]), UPSERT)).toMatchObject({
         refused: expect.stringContaining("status"),
