@@ -79,7 +79,7 @@
     "together": "Non, ils vont ensemble",
     "whole": "Oui, pour tout le workflow",
     "byField": "Oui, par {{field}}",
-    "hint": "Par un champ, les runs qui y ont la même valeur passent l'un après l'autre, les autres vont ensemble. À choisir quand le workflow lit une table, décide, puis y écrit : sinon, deux demandes en même temps passent toutes les deux.",
+    "hint": "Par un champ, les runs qui y ont la même valeur passent l'un après l'autre, les autres vont ensemble. Il est gardé pour les workflows qui l'utilisent déjà ; pour un nouveau, une écriture conditionnelle ou un verrou de ligne répond à deux demandes en même temps.",
     "inCode": "Modifiez-le dans la vue Code.",
     "open": "Ouvrir ses réglages"
   },
