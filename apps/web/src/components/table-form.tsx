@@ -2,15 +2,7 @@ import type { IndexedTable, TableColumn, TableEdit, TableReference } from "@repo
 import { isSqlName } from "@repo/element-index";
 import type { OldVersionColumn } from "@repo/schemas";
 import { BookText, Plus } from "lucide-react";
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import {
@@ -22,12 +14,6 @@ import { ColumnDefaultCell, type SetDefault } from "#src/components/column-defau
 import { type ColumnTypeChoice, ColumnTypeButton, TYPE_NAMES } from "#src/components/column-type";
 import { Chips } from "#src/components/field-table";
 import { FormError } from "#src/components/form";
-import {
-  type ColumnRow,
-  ColumnRowFields,
-  columnOfRow,
-  emptyColumnRow,
-} from "#src/components/table-columns";
 import { TableDocumentation } from "#src/components/table-documentation";
 import { TableIndexes } from "#src/components/table-indexes";
 import { TableRowChecks } from "#src/components/table-row-checks";
@@ -141,13 +127,7 @@ export function TableForm({
   const titleId = useId();
   const rulesId = useId();
   const [error, setError] = useState<string>();
-  const [adding, setAdding] = useState<ColumnRow>();
   const [sending, setSending] = useState(false);
-  const added = useRef<HTMLFormElement>(null);
-  const opened = adding !== undefined;
-  useEffect(() => {
-    if (opened) added.current?.querySelector<HTMLInputElement>("[data-column-name]")?.focus();
-  }, [opened]);
   const disabled = !edits || locked || sending;
 
   /** Writes a change, its refusal said under the columns. */
@@ -161,15 +141,6 @@ export function TableForm({
     } finally {
       setSending(false);
     }
-  };
-
-  const add = async (formEvent: FormEvent) => {
-    formEvent.preventDefault();
-    if (!edits || !adding) return;
-    const refused = await write(() =>
-      edits.edit({ kind: "column-add", table: place, column: columnOfRow(adding, tables) }),
-    );
-    if (refused === undefined) setAdding(undefined);
   };
 
   // « Ajouter une colonne » writes a column at once, an optional text under a name no column has:
@@ -393,46 +364,15 @@ export function TableForm({
           write(() => edits!.edit({ kind: "index-remove", table: place, at: index.at.from }))
         }
       />
-      {adding ? (
-        <form
-          ref={added}
-          noValidate
-          aria-label={t("column.newOne")}
-          onSubmit={(formEvent) => void add(formEvent)}
-          className="flex flex-col gap-2 rounded-lg border p-3"
-        >
-          <ColumnRowFields
-            row={adding}
-            said={adding.name.trim() || t("column.new")}
-            place={table.columns.length + 1}
-            tables={tables}
-            onChange={(change) => setAdding({ ...adding, ...change })}
-            onRemove={() => setAdding(undefined)}
-          />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(undefined)}>
-              {t("common:actions.cancel")}
-            </Button>
-            <Button type="submit" size="sm" disabled={disabled}>
-              {t("column.addThis")}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className="flex flex-wrap gap-2 self-start">
-          <Button variant="outline" size="sm" disabled={disabled} onClick={addAtOnce}>
-            <Plus aria-hidden /> {t("column.add")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={disabled}
-            onClick={() => setAdding(emptyColumnRow(1))}
-          >
-            {t("column.describe")}
-          </Button>
-        </div>
-      )}
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
+        disabled={disabled}
+        onClick={addAtOnce}
+      >
+        <Plus aria-hidden /> {t("column.add")}
+      </Button>
       <FormError message={error} />
     </section>
   );

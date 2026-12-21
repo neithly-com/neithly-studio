@@ -14,7 +14,7 @@ import type { ElementIndex, Repository } from "#src/api/generated/api.schemas";
 import { ROOT } from "#src/lib/editor/language-server";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { mockApi, optionsOf, renderApp } from "#src/testing";
+import { mockApi, renderApp } from "#src/testing";
 
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const SHA = "a".repeat(40);
@@ -491,48 +491,29 @@ describe("the form of a table", () => {
     expect(rowsOf(columns.element()).map(([name]) => name)).toContain("urgent");
   });
 
-  it("adds a column with the row of « Nouvelle table », before the date, and says what it refuses", async () => {
+  it("adds a column at once, with no second form to describe it first (R23)", async () => {
     const screen = await renderApp(editor);
-    await screen.getByRole("button", { name: "Détailler une nouvelle colonne" }).click(SOON);
-    const added = screen.getByRole("form", { name: "Nouvelle colonne" });
-    const name = added.getByRole("textbox", { name: "Nom de la colonne 8" });
-    await expect.element(name).toHaveFocus();
-
-    // A name the table has: said, nothing written, the row kept.
-    await name.fill("nom");
-    await added.getByRole("button", { name: "Ajouter" }).click();
+    await screen.getByRole("button", { name: "Ajouter une colonne", exact: true }).click(SOON);
+    await expect.poll(() => formats.at(-1), SOON).toContain("  colonne_1: text(),\n  created_at:");
+    expect(
+      screen.getByRole("button", { name: "Détailler une nouvelle colonne" }).query(),
+    ).toBeNull();
+    // Retyped in its row, as any other column.
+    const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
     await expect
-      .element(screen.getByRole("alert"))
-      .toHaveTextContent("La table a déjà sa colonne nom.");
-    expect(formats).toEqual([]);
-
-    // A relation points at the tables of the other files only.
-    await name.fill("montant");
-    const type = added.getByRole("combobox", { name: "Type de la colonne montant" });
-    await type.selectOptions("relation");
-    const target = added.getByRole("combobox", { name: "Vers la table pour montant" });
-    expect(await optionsOf(target)).toEqual(["Choisir une table", "clients"]);
-
-    await type.selectOptions("décimal");
-    await added.getByRole("button", { name: "Ajouter" }).click();
-    await expect
-      .poll(() => formats.at(-1), SOON)
-      .toContain("  montant: numeric({ precision: 12, scale: 2 }).notNull(),\n  created_at:");
-    expect(formats.at(-1)).toContain("import { boolean, numeric, pgEnum,");
-    // The row goes once written; the column is in the table.
-    await expect.element(added).not.toBeInTheDocument();
-    await expect
-      .poll(() =>
-        rowsOf(screen.getByRole("table", { name: "Colonnes de chantiers" }).element()).at(-2),
-      )
-      .toEqual(["montant", "décimal", false, ""]);
+      .element(columns.getByRole("textbox", { name: "Nom de la colonne colonne_1" }), SOON)
+      .toBeVisible();
   });
 
   it("(#532) adds a uniqueness over two columns, in the third argument of the table", async () => {
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Ajouter une unicité ou un index" }).click(SOON);
-    await screen.getByRole("checkbox", { name: "nom" }).click();
-    await screen.getByRole("checkbox", { name: "adresse" }).click();
+    // The block is there at once; its columns are picked in a list with a search, as chips.
+    const picker = screen.getByRole("combobox", { name: "Colonnes" });
+    await picker.click();
+    await screen.getByRole("option", { name: "nom", exact: true }).click();
+    await screen.getByRole("option", { name: "adresse", exact: true }).click();
+    await userEvent.keyboard("{Escape}");
     await screen.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -558,18 +539,6 @@ describe("the form of a table", () => {
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain("check(\"nom_rempli\", sql`${table.nom} <> '' AND ${table.adresse} <> ''`),");
-  });
-
-  it("(#530) adds a column that is a list of values", async () => {
-    const screen = await renderApp(editor);
-    await screen.getByRole("button", { name: "Détailler une nouvelle colonne" }).click(SOON);
-    const added = screen.getByRole("form", { name: "Nouvelle colonne" });
-    await added.getByRole("textbox", { name: "Nom de la colonne 8" }).fill("etiquettes");
-    await added.getByRole("checkbox", { name: "Une liste de valeurs : etiquettes" }).click();
-    await added.getByRole("button", { name: "Ajouter" }).click();
-    await expect
-      .poll(() => formats.at(-1), SOON)
-      .toContain("  etiquettes: text().array().notNull(),\n  created_at:");
   });
 
   it("renames a column and the code that reads it through TypeScript, at its name", async () => {
@@ -736,30 +705,6 @@ describe("the default of a column", () => {
     await expect
       .element(columns.getByRole("combobox", { name: "Valeur" }))
       .toHaveDisplayValue("L'heure de l'écriture");
-  });
-
-  it("is typed with a column added, and goes when its type changes (K9)", async () => {
-    const screen = await renderApp(editor);
-    await screen.getByRole("button", { name: "Détailler une nouvelle colonne" }).click(SOON);
-    const added = screen.getByRole("form", { name: "Nouvelle colonne" });
-    await added.getByRole("textbox", { name: "Nom de la colonne 8" }).fill("quantite");
-    const fallback = added.getByRole("textbox", { name: "Par défaut pour quantite" });
-    await fallback.fill("une");
-    const type = added.getByRole("combobox", { name: "Type de la colonne quantite" });
-    await type.selectOptions("entier");
-    await expect.element(fallback).toHaveValue("");
-    await fallback.fill("1,5");
-    await added.getByRole("button", { name: "Ajouter" }).click();
-    await expect
-      .element(screen.getByRole("alert"))
-      .toHaveTextContent("La valeur par défaut de quantite, 1,5, n'est pas un nombre entier.");
-    expect(formats).toEqual([]);
-
-    await fallback.fill("1");
-    await added.getByRole("button", { name: "Ajouter" }).click();
-    await expect
-      .poll(() => formats.at(-1), SOON)
-      .toContain("  quantite: integer().notNull().default(1),\n  created_at:");
   });
 
   it("says under its field what the column would not hold, and leaves code to the code (K9)", async () => {
