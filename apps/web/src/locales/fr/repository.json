@@ -171,6 +171,8 @@
     "title": "Code de l'outil",
     "hint": "L'outil a écrit le moteur des workflows, l'API d'administration et la configuration du projet. Quand il les fait évoluer, une branche apporte le nouveau code en gardant vos changements.",
     "description": "L'outil compare ce qu'il avait écrit, ce qu'il écrit aujourd'hui et ce que vous en avez fait. Le résultat va sur une branche à part, que vous relisez et fusionnez : rien ne change avant.",
+    "howItWorks": "Comment ça marche",
+    "conflictsTitle": "À régler",
     "branch": "Branche à mettre à jour",
     "reading": "Comparaison avec le code d'aujourd'hui…",
     "unreadable": "Le code de l'outil n'a pas pu se comparer. {{reason}}",
@@ -199,6 +201,7 @@
     "stakes": {
       "title": "Ce que cette mise à jour touche",
       "since": "L'outil a écrit son code pour la dernière fois dans <code>{{branch}}</code> <when/>.",
+      "riskTitle": "Risque plus élevé",
       "take": "Si vous la prenez :",
       "leave": "Si vous ne la prenez pas :",
       "engine": {
@@ -236,13 +239,13 @@
         "leave": "ils restent comme ils sont.",
         "name_many": "Autres de fichiers : {{count, number}} de fichiers"
       },
-      "riskConflicts_one": "Risque plus élevé : {{count, number}} fichier a été changé par vous et par l'outil. Réglez-le ci-dessous ; la branche n'est faite qu'ensuite.",
-      "riskConflicts_other": "Risque plus élevé : {{count, number}} fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
-      "riskMigrations": "Risque plus élevé : une migration de la base l'accompagne. Relisez-la dans l'éditeur avant de fusionner.",
-      "riskBoth_one": "Risque plus élevé : {{count, number}} fichier a été changé par vous et par l'outil, et une migration de la base l'accompagne. Réglez le fichier ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
-      "riskBoth_other": "Risque plus élevé : {{count, number}} fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
-      "riskConflicts_many": "Risque plus élevé : {{count, number}} de fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
-      "riskBoth_many": "Risque plus élevé : {{count, number}} de fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner."
+      "riskConflicts_one": "{{count, number}} fichier a été changé par vous et par l'outil. Réglez-le ci-dessous ; la branche n'est faite qu'ensuite.",
+      "riskConflicts_other": "{{count, number}} fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
+      "riskMigrations": "Une migration de la base l'accompagne. Relisez-la dans l'éditeur avant de fusionner.",
+      "riskBoth_one": "{{count, number}} fichier a été changé par vous et par l'outil, et une migration de la base l'accompagne. Réglez le fichier ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
+      "riskBoth_other": "{{count, number}} fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner.",
+      "riskConflicts_many": "{{count, number}} de fichiers ont été changés par vous et par l'outil. Réglez chacun ci-dessous ; la branche n'est faite qu'ensuite.",
+      "riskBoth_many": "{{count, number}} de fichiers ont été changés par vous et par l'outil, et une migration de la base l'accompagne. Réglez chacun ci-dessous, et relisez la migration dans l'éditeur avant de fusionner."
     },
     "noRepository": "Le projet n'a pas encore de dépôt : le code de l'outil s'écrit avec lui.",
     "noBranch": "Le dépôt n'a pas encore de branche.",

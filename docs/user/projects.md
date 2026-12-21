@@ -188,4 +188,6 @@ The tab compares the branch Dev runs as it opens (choose another above). It says
 wrote its code there, and whether the branch is up to date. Before the branch is made, it says what the update touches, by kind of file (the workflow
 engine, the admin API, database migrations, configuration, other files), since when the project has
 not had the tool's code, and, for each kind, what taking it or not means. It flags a higher risk when
-files were changed by you and by the tool, or when a database migration comes with it.
+files were changed by you and by the tool, or when a database migration comes with it. The risk comes
+first, in an amber block; each kind of file is a card you open to read what taking the update or not
+means; the files to settle are cards of their own, each saying whether it is settled.

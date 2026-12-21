@@ -1,7 +1,7 @@
 import { TOOL_SIDE } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
+import { Check, RefreshCw, X } from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -20,6 +20,7 @@ import type {
   UpdatedToolCode,
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
+import { Consequence } from "#src/components/confirmation";
 import {
   type Choices,
   chosenFiles,
@@ -54,12 +55,17 @@ export function ToolCodeSection({ project }: { project: Project }) {
   const query = useGetRepository(project.id);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4 rounded-xl border bg-card p-4">
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2">
         <h2 id={id} className="text-base font-semibold">
           {t("toolCode.title")}
         </h2>
         <p className="text-sm text-muted-foreground">{t("toolCode.hint")}</p>
-        <p className="text-sm text-muted-foreground">{t("toolCode.description")}</p>
+        <details className="group text-sm">
+          <Summary className="w-fit rounded-sm font-medium pointer-coarse:min-h-11 pointer-coarse:items-center">
+            {t("toolCode.howItWorks")}
+          </Summary>
+          <p className="mt-1 pl-6 text-muted-foreground">{t("toolCode.description")}</p>
+        </details>
       </div>
       <QueryState query={query} loading={t("loading")} error={t("failed")}>
         {(repository) =>
@@ -140,7 +146,7 @@ function Update({
 
   return (
     <>
-      <Field className="max-w-[24rem]">
+      <Field>
         <FieldLabel htmlFor={`${id}-branch`}>{t("toolCode.branch")}</FieldLabel>
         <BranchSelect
           id={`${id}-branch`}
@@ -194,6 +200,7 @@ function Compared({
 }) {
   const { t } = useTranslation(["repository", "common"]);
   const queryClient = useQueryClient();
+  const id = useId();
   const [choices, setChoices] = useState<Choices>(new Map());
   const [failure, setFailure] = useState<string>();
   const { branch, conflicts, files, merge } = code;
@@ -273,11 +280,11 @@ function Compared({
           <Summary className="rounded-sm font-medium pointer-coarse:min-h-11 pointer-coarse:items-center">
             {t("toolCode.files", { count: files.total })}
           </Summary>
-          <ul className="mt-2 flex max-h-48 flex-col gap-1 overflow-auto">
+          <ul className="mt-2 flex max-h-56 flex-col divide-y overflow-auto rounded-md border">
             {files.items.map((file) => (
-              <li key={file.path} className="flex justify-between gap-3">
+              <li key={file.path} className="flex items-center justify-between gap-3 px-2.5 py-1.5">
                 <span className="min-w-0 font-mono text-xs break-all">{file.path}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
+                <span className="shrink-0 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
                   {t(`toolCode.status.${file.status}`)}
                 </span>
               </li>
@@ -286,8 +293,18 @@ function Compared({
         </details>
       )}
       {conflicts.length > 0 && (
-        <>
-          <p className="text-sm">{t("toolCode.conflicts", { count: conflicts.length })}</p>
+        <section aria-labelledby={`${id}-conflicts`} className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h3 id={`${id}-conflicts`} className="text-base font-semibold">
+              {t("toolCode.conflictsTitle")}
+            </h3>
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("conflicts.progress", { done, total: conflicts.length })}
+            </p>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {t("toolCode.conflicts", { count: conflicts.length })}
+          </p>
           <ConflictFiles
             files={conflicts}
             sides={sides}
@@ -303,7 +320,7 @@ function Compared({
             }
             locked={busy}
           />
-        </>
+        </section>
       )}
       {failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
@@ -311,11 +328,6 @@ function Compared({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
-        {conflicts.length > 0 && (
-          <p role="status" className="mr-auto text-sm text-muted-foreground">
-            {t("conflicts.progress", { done, total: conflicts.length })}
-          </p>
-        )}
         <Button type="submit" disabled={!ready || busy}>
           {busy ? t("toolCode.saving") : t("toolCode.save")}
         </Button>
@@ -332,14 +344,11 @@ function Stakes({ code }: { code: ToolCode }) {
   const { t } = useTranslation("repository");
   const impacts = impactsOf(code);
   const migrations = impacts.some(({ impact }) => impact === "migrations");
+  const risky = code.conflicts.length > 0 || migrations;
   return (
-    <section
-      aria-label={t("toolCode.stakes.title")}
-      className="flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm"
-    >
-      <h4 className="font-medium">{t("toolCode.stakes.title")}</h4>
+    <section aria-label={t("toolCode.stakes.title")} className="flex flex-col gap-3">
       {code.since !== null && (
-        <p className="text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           <Trans
             t={t}
             i18nKey="toolCode.stakes.since"
@@ -348,31 +357,54 @@ function Stakes({ code }: { code: ToolCode }) {
           />
         </p>
       )}
-      <div className="flex flex-col gap-2">
+      {risky && (
+        <div role="note">
+          <Consequence tone="warning" title={t("toolCode.stakes.riskTitle")}>
+            {t(
+              code.conflicts.length > 0 && migrations
+                ? "toolCode.stakes.riskBoth"
+                : code.conflicts.length > 0
+                  ? "toolCode.stakes.riskConflicts"
+                  : "toolCode.stakes.riskMigrations",
+              { count: code.conflicts.length },
+            )}
+          </Consequence>
+        </div>
+      )}
+      <h4 className="sr-only">{t("toolCode.stakes.title")}</h4>
+      <div className="grid gap-2 @xl/page:grid-cols-2">
         {impacts.map(({ impact, count }) => (
-          <p key={impact} className="flex flex-col gap-0.5">
-            <span className="font-medium">{t(`toolCode.stakes.${impact}.name`, { count })}</span>
-            <span className="text-muted-foreground">
-              {t("toolCode.stakes.take")} {t(`toolCode.stakes.${impact}.take`)}
-            </span>
-            <span className="text-muted-foreground">
-              {t("toolCode.stakes.leave")} {t(`toolCode.stakes.${impact}.leave`)}
-            </span>
-          </p>
+          <div key={impact} className="min-w-0 rounded-lg border bg-muted/20 text-sm">
+            <details className="group">
+              <Summary className="rounded-lg px-3 py-2.5 font-medium pointer-coarse:min-h-11 pointer-coarse:items-center">
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span>{t(`toolCode.stakes.${impact}.name`, { count })}</span>
+                </span>
+              </Summary>
+              <div className="flex flex-col gap-2 border-t px-3 py-2.5">
+                <p className="flex gap-2">
+                  <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-status-completed" />
+                  <span>
+                    <span className="font-medium">{t("toolCode.stakes.take")}</span>{" "}
+                    <span className="text-muted-foreground">
+                      {t(`toolCode.stakes.${impact}.take`)}
+                    </span>
+                  </span>
+                </p>
+                <p className="flex gap-2">
+                  <X aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <span>
+                    <span className="font-medium">{t("toolCode.stakes.leave")}</span>{" "}
+                    <span className="text-muted-foreground">
+                      {t(`toolCode.stakes.${impact}.leave`)}
+                    </span>
+                  </span>
+                </p>
+              </div>
+            </details>
+          </div>
         ))}
       </div>
-      {(code.conflicts.length > 0 || migrations) && (
-        <p role="note">
-          {t(
-            code.conflicts.length > 0 && migrations
-              ? "toolCode.stakes.riskBoth"
-              : code.conflicts.length > 0
-                ? "toolCode.stakes.riskConflicts"
-                : "toolCode.stakes.riskMigrations",
-            { count: code.conflicts.length },
-          )}
-        </p>
-      )}
     </section>
   );
 }
