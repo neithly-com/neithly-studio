@@ -1,5 +1,5 @@
 import type { Edit, OutlineNode } from "@repo/element-index";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -792,6 +792,82 @@ export function PartSettings({
   );
 }
 
+/**
+ * The cases of a switch (#920): the value each matches, written in its field, a trash can that
+ * takes one out (only one with no part in it), and a field that adds one before the default.
+ */
+function SwitchCases({
+  node,
+  part,
+  disabled,
+  onEdit,
+}: {
+  node: Extract<OutlineNode, { kind: "switch" }>;
+  part: PartAt;
+  disabled: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation("parts");
+  const [error, setError] = useState<string>();
+  return (
+    <ParameterGroup group="cases" title={t("groups.cases")}>
+      <ul className="flex flex-col gap-3">
+        {node.cases.map((one, index) => (
+          <li key={one.at.from} className="flex items-end gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              {one.labels.map((label, at) => (
+                <SettingField
+                  key={at}
+                  label={
+                    one.labels.length === 1
+                      ? t("cases.one", { case: index + 1 })
+                      : t("cases.several", { case: index + 1, value: at + 1 })
+                  }
+                  value={label}
+                  mono
+                  disabled={disabled}
+                  onCommit={(text) =>
+                    onEdit({ kind: "case-label", ...part, case: index, label: at, text })
+                  }
+                />
+              ))}
+              {one.isDefault && (
+                <p className="text-sm text-muted-foreground">
+                  {t("cases.default", { case: index + 1 })}
+                </p>
+              )}
+            </div>
+            <IconButton
+              label={t("cases.remove", { case: index + 1 })}
+              disabled={disabled || one.body.length > 0}
+              onClick={async () => {
+                setError(await onEdit({ kind: "case-remove", ...part, case: index }));
+              }}
+            >
+              <Trash2 aria-hidden className="text-destructive" />
+            </IconButton>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      {/* Mounted again after each case: its field starts empty, the code says nothing there. */}
+      <SettingField
+        key={node.cases.length}
+        label={t("cases.add")}
+        value=""
+        mono
+        hint={t("cases.addHint")}
+        disabled={disabled}
+        onCommit={(label) =>
+          label.trim() === ""
+            ? Promise.resolve(undefined)
+            : onEdit({ kind: "case-add", ...part, label })
+        }
+      />
+    </ParameterGroup>
+  );
+}
+
 /** The settings of a part, its name aside. */
 function Settings({
   node,
@@ -896,6 +972,8 @@ function Settings({
         />
       );
     }
+    case "switch":
+      return <SwitchCases node={node} part={part} disabled={disabled} onEdit={onEdit} />;
     case "fail":
       return (
         <div className="flex flex-col gap-4">
