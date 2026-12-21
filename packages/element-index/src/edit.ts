@@ -274,26 +274,43 @@ export interface DbConditionInput {
   value?: ValueInput;
 }
 
+/** A level of the conditions as `arrange` wants it: a condition is where it was, a group new. */
+export interface WhereLayout {
+  connective: DbConnective;
+  items: ({ from: number[] } | WhereLayout)[];
+}
+
 /**
  * An edit of a step that reads or writes the database (a read, an update), made in
  * edit-database.ts. Its columns are not checked here: the file does not say them.
  */
 export type DatabaseEdit =
   /**
-   * A condition of its `where`, by its place among them (in the group `group`, when given): set,
+   * A condition of its `where`, by its place (`index`) among those of the level at `path`: the
+   * places of the groups to go through, from the `where` down, none for its own level. Set,
    * added after the last (`index` is their count), or taken off (`condition` undefined). A group
-   * goes with its last condition; a new one (`group` is the count of the conditions) starts with
-   * its first, and holds them together the other way (`or` among `and`). An update and a delete
-   * keep a condition: without one, they would change or delete every row of their table.
+   * goes with its last condition. With `newGroup`, the condition starts a group of its own at the
+   * end of that level, which holds them together the other way (`or` among `and`), no deeper than
+   * `MAX_GROUP_DEPTH`. An update and a delete keep a condition: without one, they would change or
+   * delete every row of their table.
    */
   | ({
       kind: "where";
       index: number;
-      group?: number;
+      path?: number[];
+      newGroup?: boolean;
       condition: DbConditionInput | undefined;
     } & PartAt)
-  /** How the conditions of its `where`, or of one of its groups, hold together: `and`, `or`. */
-  | ({ kind: "connective"; group?: number; connective: DbConnective } & PartAt)
+  /** How the conditions of its `where`, or of the group at `path`, hold together: `and`, `or`. */
+  | ({ kind: "connective"; path?: number[]; connective: DbConnective } & PartAt)
+  /**
+   * Its conditions put in another order, in other groups (drag and drop): the whole `where` as
+   * it must be, each condition a place of the one that is there (`from`: the places of the groups
+   * to go through, then its own), moved as written, its value with it. A group left with none
+   * goes; a group alone is the `where`. Nothing is written twice or lost: the writer refuses a
+   * layout that does not hold each condition once.
+   */
+  | ({ kind: "arrange"; layout: WhereLayout } & PartAt)
   /**
    * Its table (F-tiroirs-donnees): every read of the old one in its query (`from`, `insert` or
    * `update`, its columns in the conditions, the values, what it returns) names the new one,
@@ -394,6 +411,7 @@ function make(writer: Writer, edit: Edit) {
       break;
     case "where":
     case "connective":
+    case "arrange":
     case "no-row":
     case "table":
     case "kept":

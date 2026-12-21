@@ -11,7 +11,7 @@ import {
   NO_VALUE,
   tableCall,
 } from "./database";
-import type { DatabaseEdit, DbConditionInput, ValueEdit } from "./edit";
+import type { DatabaseEdit, DbConditionInput, ValueEdit, WhereLayout } from "./edit";
 import {
   dropUnusedImports,
   ensureImport,
@@ -35,6 +35,13 @@ import { importsOf } from "./read-file";
 import { say } from "./say";
 import { scopeAt } from "./scope";
 import { argumentsOf, findAll, readsName } from "./syntax";
+import {
+  type DbCondition,
+  type DbConditionGroup,
+  type DbWhere,
+  flatConditions,
+  MAX_GROUP_DEPTH,
+} from "./types";
 import { fieldsOf } from "./values";
 import { virtualSql } from "./virtual-column";
 import { calleeOf, ENGINE_MODULE } from "./workflow";
@@ -52,6 +59,9 @@ export function editDatabase(writer: Writer, edit: DatabaseEdit) {
       break;
     case "connective":
       setConnective(writer, edit);
+      break;
+    case "arrange":
+      setArrangement(writer, edit);
       break;
     case "no-row":
       setNoRow(writer, edit);
@@ -371,7 +381,8 @@ function removeArgument(writer: Writer, nodes: readonly SyntaxNode[], index: num
 /**
  * The conditions of the `where` of a read or an update, as written: one alone is the argument of
  * `where`, several those of the `and(…)` or `or(…)` it is (`top`), and a group those of an
- * `and(…)` or `or(…)` among them. Refused when the reader gave them as code.
+ * `and(…)` or `or(…)` among them, in groups to `MAX_GROUP_DEPTH`. Refused when the reader gave
+ * them as code.
  */
 function whereOf(writer: Writer, edit: { at: number; undo?: boolean | undefined }) {
   const step = databaseStep(writer, edit.at, edit.undo, say("database.conditionOf"));
@@ -389,25 +400,56 @@ function whereOf(writer: Writer, edit: { at: number; undo?: boolean | undefined 
   return { ...step, where, call, given, top, items };
 }
 
+/** A level of the conditions, in the model the reader gives and in the code that writes it. */
+interface Level {
+  model: DbWhere | DbConditionGroup;
+  /** The `and(…)` or `or(…)` of the level; none for the one condition that is the `where`. */
+  node: SyntaxNode | undefined;
+  items: SyntaxNode[];
+}
+
+/** The level at `path` among the groups, from the `where` down; refused when it is not there. */
+function levelAt(
+  where: DbWhere,
+  top: SyntaxNode | undefined,
+  items: SyntaxNode[],
+  path: readonly number[],
+): Level {
+  let level: Level = { model: where, node: top, items };
+  for (const place of path) {
+    const held = level.model.conditions[place];
+    const node = level.items[place];
+    if (!held || !("connective" in held) || !node) return refuse(say("database.noGroup"));
+    level = { model: held, node, items: argumentsOf(node) };
+  }
+  return level;
+}
+
 /**
- * A condition of the `where` of a read or an update, or of one of its groups. A new one is added
- * after the last; a first one alone is the argument of `where`, a second makes `and(…)` of both.
- * A group goes with its last condition; the `and(…)` or `or(…)` of the `where` with its
- * next-to-last. The names of Drizzle the change writes are imported; those it takes out go when
- * nothing else reads them.
+ * A condition of the `where` of a read or an update, or of one of its groups, at any depth. A new
+ * one is added after the last; a first one alone is the argument of `where`, a second makes
+ * `and(…)` of both. A group goes with its last condition; the `and(…)` or `or(…)` of the `where`
+ * with its next-to-last. The names of Drizzle the change writes are imported; those it takes out
+ * go when nothing else reads them.
  */
 function setCondition(writer: Writer, edit: Extract<DatabaseEdit, { kind: "where" }>) {
   const { syntax, values, where, call, given, top, items } = whereOf(writer, edit);
   const { source } = writer;
   const table = source.of(syntax.table);
-  const count = where.conditions.length;
-  const { index, group, condition } = edit;
+  const { index, condition, newGroup } = edit;
+  const path = edit.path ?? [];
   const valid = (place: number, of: number, adding: boolean) =>
     Number.isInteger(place) && place >= 0 && (place < of || (place === of && adding));
+  const level = levelAt(where, top, items, path);
+  const count = level.model.conditions.length;
 
   /** A new condition or group after the others, the first of the `where` or the second. */
   const add = (code: string, needed: string[]) => {
-    if (!given) {
+    if (path.length > 0) {
+      const last = level.items.at(-1) as SyntaxNode;
+      writer.change(last.to, last.to, `, ${code}`);
+      syncImports(writer, [], needed, DRIZZLE_MODULE);
+    } else if (!given) {
       // The first: after the call before `where` in the chain (`from(…)`, `set(…)`, `delete(…)`).
       const before = syntax.calls.get(
         syntax.operation === "update" ? "set" : tableCall(syntax.operation),
@@ -424,18 +466,27 @@ function setCondition(writer: Writer, edit: Extract<DatabaseEdit, { kind: "where
     }
   };
 
-  /** The condition or group at `at` among those of the `where`, taken off. */
-  const remove = (at: number) => {
-    const node = items[at];
-    if (!node || !given || !call) return refuse(NOT_THERE());
-    if (count === 1) {
+  /** The condition or group at `at` of the level at `of`, taken off; an empty group goes too. */
+  const remove = (of: readonly number[], at: number): void => {
+    const here = levelAt(where, top, items, of);
+    const node = here.items[at];
+    if (!node) return refuse(NOT_THERE());
+    const size = here.model.conditions.length;
+    if (of.length > 0) {
+      if (size === 1) return remove(of.slice(0, -1), of.at(-1) as number);
+      removeArgument(writer, here.items, at);
+      syncImports(writer, [node], [], DRIZZLE_MODULE);
+      return;
+    }
+    if (!given || !call) return refuse(NOT_THERE());
+    if (size === 1) {
       if (syntax.operation === "update") refuse(LAST_OF_AN_UPDATE());
       if (syntax.operation === "delete") refuse(LAST_OF_A_DELETE());
       // `where` goes, from the end of the call before it: its line with it, in a chain.
       const before = calleeOf(call)?.firstChild as SyntaxNode;
       writer.change(before.to, call.to, "");
       syncImports(writer, [given], [], DRIZZLE_MODULE);
-    } else if (count === 2) {
+    } else if (size === 2) {
       // `and(a, b)` without `a` is `b`.
       const other = items[1 - at] as SyntaxNode;
       writer.change(given.from, given.to, source.of(other));
@@ -446,71 +497,122 @@ function setCondition(writer: Writer, edit: Extract<DatabaseEdit, { kind: "where
     }
   };
 
-  if (group === undefined) {
-    if (!valid(index, count, condition !== undefined)) refuse(NOT_THERE());
-    if (!condition) return remove(index);
-    const code = conditionCode(condition, table, values);
-    const node = items[index];
-    if (!node) return add(code, [condition.operator]);
-    if ("connective" in (where.conditions[index] as object)) {
-      refuse(say("database.groupOneByOne"));
-    }
-    writer.change(node.from, node.to, code);
-    syncImports(writer, [node], [condition.operator], DRIZZLE_MODULE);
-    return;
-  }
-
-  if (group === count) {
+  if (newGroup) {
     // A new group, with its first condition: the other way from those around it.
     if (!condition || index !== 0) refuse(NOT_THERE());
+    if (path.length + 1 > MAX_GROUP_DEPTH)
+      refuse(say("database.groupTooDeep", { depth: MAX_GROUP_DEPTH }));
     if (count === 0) refuse(say("database.groupAmongOthers"));
-    const connective = where.connective === "and" ? "or" : "and";
+    const connective = level.model.connective === "and" ? "or" : "and";
     const code = `${connective}(${conditionCode(condition, table, values)})`;
     return add(code, [condition.operator, connective]);
   }
-
-  const held = valid(group, count, false) ? where.conditions[group] : undefined;
-  const node = items[group];
-  if (!held || !("connective" in held) || !node) return refuse(say("database.noGroup"));
-  const nodes = argumentsOf(node);
-  const size = held.conditions.length;
-  if (!valid(index, size, condition !== undefined)) refuse(NOT_THERE());
-  if (!condition) {
-    if (size === 1) return remove(group);
-    removeArgument(writer, nodes, index);
-    syncImports(writer, [nodes[index] as SyntaxNode], [], DRIZZLE_MODULE);
-    return;
-  }
+  if (!valid(index, count, condition !== undefined)) refuse(NOT_THERE());
+  if (!condition) return remove(path, index);
   const code = conditionCode(condition, table, values);
-  const old = nodes[index];
-  if (old) writer.change(old.from, old.to, code);
-  else writer.change((nodes.at(-1) as SyntaxNode).to, (nodes.at(-1) as SyntaxNode).to, `, ${code}`);
-  syncImports(writer, old ? [old] : [], [condition.operator], DRIZZLE_MODULE);
+  const node = level.items[index];
+  if (!node) return add(code, [condition.operator]);
+  if ("connective" in (level.model.conditions[index] as object)) {
+    refuse(say("database.groupOneByOne"));
+  }
+  writer.change(node.from, node.to, code);
+  syncImports(writer, [node], [condition.operator], DRIZZLE_MODULE);
 }
 
 /** How the conditions of the `where`, or of one of its groups, hold together: `and`, `or`. */
 function setConnective(writer: Writer, edit: Extract<DatabaseEdit, { kind: "connective" }>) {
   const { where, top, items } = whereOf(writer, edit);
-  const { group, connective } = edit;
+  const { connective } = edit;
   if (connective !== "and" && connective !== "or") {
     refuse(say("database.connective", { connective: String(connective) }));
   }
-  let node: SyntaxNode | undefined;
-  if (group === undefined) {
-    node = top;
-    if (!node) refuse(say("database.aloneNotJoined"));
-  } else {
-    const held = where.conditions[group];
-    node = held && "connective" in held ? items[group] : undefined;
-    if (!node) refuse(say("database.noGroup"));
-  }
+  const path = edit.path ?? [];
+  const { node } = levelAt(where, top, items, path);
+  if (!node) refuse(say("database.aloneNotJoined"));
   const callee = calleeOf(node) as SyntaxNode;
   if (writer.source.of(callee) === connective) return;
   writer.change(callee.from, callee.to, connective);
   syncImports(writer, [callee], [connective], DRIZZLE_MODULE);
 }
 
-/** A column an insert or an update writes: `.values({ … })`, `.set({ … })`. */
+/**
+ * The conditions put in another order or other groups: the `where` is written again from the
+ * layout, each condition as it stands in the code (its value, its names, its comments if any)
+ * and each level `and(…)` or `or(…)` of its own. Every condition must be given once, and a group
+ * may not nest deeper than `MAX_GROUP_DEPTH`.
+ */
+function setArrangement(writer: Writer, edit: Extract<DatabaseEdit, { kind: "arrange" }>) {
+  const { where, call, given, top, items } = whereOf(writer, edit);
+  const { source } = writer;
+  if (!given || !call) refuse(NOT_THERE());
+  const taken = new Set<string>();
+  const total = flatConditions(where.conditions).length;
+  const connectives = new Set<string>();
+
+  /** The code of the condition at `from` among the conditions as they are. */
+  const conditionAt = (from: readonly number[]) => {
+    const last = from.at(-1);
+    if (last === undefined || from.length === 0) return refuse(say("database.arrangement"));
+    const level = levelAt(where, top, items, from.slice(0, -1));
+    const held = level.model.conditions[last];
+    const node = level.items[last];
+    if (!held || "connective" in held || !node) return refuse(say("database.arrangement"));
+    const key = from.join(".");
+    if (taken.has(key)) refuse(say("database.arrangement"));
+    taken.add(key);
+    return source.of(node);
+  };
+
+  /** One level in code; none when nothing is left in it. */
+  const levelCode = (layout: WhereLayout, depth: number): string | undefined => {
+    if (layout.connective !== "and" && layout.connective !== "or") {
+      refuse(say("database.connective", { connective: String(layout.connective) }));
+    }
+    if (depth > MAX_GROUP_DEPTH) refuse(say("database.groupTooDeep", { depth: MAX_GROUP_DEPTH }));
+    const codes = layout.items.flatMap((item) => {
+      const code = "from" in item ? conditionAt(item.from) : levelCode(item, depth + 1);
+      return code === undefined ? [] : [code];
+    });
+    if (codes.length === 0) return undefined;
+    connectives.add(layout.connective);
+    return `${layout.connective}(${codes.join(", ")})`;
+  };
+
+  // The `where` itself holds a group alone as its own level: `and(or(a, b))` is `or(a, b)`.
+  const root = edit.layout;
+  const live = root.items.filter((item) => "from" in item || hasConditions(item));
+  const alone = live.length === 1 ? live[0] : undefined;
+  const code =
+    alone && !("from" in alone) ? levelCode(alone, 1) : levelCode({ ...root, items: live }, 0);
+  if (taken.size !== total) refuse(say("database.arrangement"));
+  if (code === undefined) refuse(say("database.arrangement"));
+  // A single condition is the `where` itself, with no `and(…)` around it.
+  const written = code.startsWith("and(") && taken.size === 1 ? unwrapOne(code) : code;
+  const old = [top, ...allGroups(where.conditions, items)].flatMap((node) =>
+    node ? [calleeOf(node) as SyntaxNode] : [],
+  );
+  writer.change(given.from, given.to, written);
+  syncImports(writer, old, [...connectives], DRIZZLE_MODULE);
+}
+
+const hasConditions = (layout: WhereLayout): boolean =>
+  layout.items.some((item) => "from" in item || hasConditions(item));
+
+/** `and(x)` is `x`. */
+const unwrapOne = (code: string) => code.slice("and(".length, -1);
+
+/** The `and(…)` and `or(…)` nodes among the conditions, groups in groups included. */
+function allGroups(
+  conditions: readonly (DbCondition | DbConditionGroup)[],
+  items: readonly SyntaxNode[],
+): SyntaxNode[] {
+  return conditions.flatMap((held, at) => {
+    const node = items[at];
+    if (!node || !("connective" in held)) return [];
+    return [node, ...allGroups(held.conditions, argumentsOf(node))];
+  });
+}
+
 export function setColumn(writer: Writer, edit: Extract<ValueEdit, { kind: "field" }>) {
   const { syntax, values } = databaseStep(writer, edit.at, edit.undo, say("database.writtenOf"));
   if (syntax.operation === "read" || syntax.operation === "list") {

@@ -11,7 +11,13 @@ import {
   returnedValue,
   type Source,
 } from "./syntax";
-import type { DbOperation, DecidedWrite, OutlineNode, Reference } from "./types";
+import {
+  type DbOperation,
+  type DecidedWrite,
+  flatConditions,
+  type OutlineNode,
+  type Reference,
+} from "./types";
 import type { ClassInfo } from "./workflow";
 
 // What two runs get wrong together (ADR 0031, K19): a workflow reads a table, decides on what it
@@ -70,9 +76,7 @@ const isWrite = ({ operation }: DbOperation) =>
 function comparisons(database: DbOperation) {
   const { where } = database;
   if (!where || !("conditions" in where)) return [];
-  return where.conditions.flatMap((condition) =>
-    "column" in condition ? [condition] : condition.conditions,
-  );
+  return flatConditions(where.conditions);
 }
 
 const readOf = (database: DbOperation): Read => ({
