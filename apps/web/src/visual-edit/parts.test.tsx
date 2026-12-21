@@ -9,7 +9,7 @@ import { userEvent } from "vitest/browser";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import { setPreferences } from "#src/lib/preferences";
 import { project } from "#src/test-fixtures";
-import { renderApp } from "#src/testing";
+import { optionsOf, pick, renderApp } from "#src/testing";
 import {
   AT,
   CHARGE,
@@ -359,10 +359,8 @@ describe("adding, removing and renaming parts", () => {
     await menu.getByRole("option", { name: "Émettre", exact: true }).hover();
     const event = menu.getByRole("combobox", { name: "Événement" });
     // Only the events of its application: one of a shared package is not offered yet.
-    expect(
-      [...(event.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["order.paid", "order.shipped"]);
-    await event.selectOptions("order.shipped");
+    expect(await optionsOf(event)).toEqual(["order.paid", "order.shipped"]);
+    await pick(event, "order.shipped");
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Émettre" })))
       .toBe("await emit(orderShippedEvent, {});");
@@ -383,7 +381,7 @@ describe("adding, removing and renaming parts", () => {
       .click();
     const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
     await menu.getByRole("option", { name: "Émettre", exact: true }).hover();
-    await menu.getByRole("combobox", { name: "Événement" }).selectOptions("order.shipped");
+    await pick(menu.getByRole("combobox", { name: "Événement" }), "order.shipped");
     await menu.getByRole("option", { name: "Émettre", exact: true }).click();
 
     await expect.poll(code, SOON).toContain("await emit(orderShippedEvent, {});\n  }");
@@ -436,10 +434,14 @@ describe("adding, removing and renaming parts", () => {
 
     // « Lancer un workflow » chooses it in its preview.
     const chosen = menu.getByRole("combobox", { name: "Workflow" });
-    expect(
-      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["by-hand", "charge-order", "invoice-order", "notify-carrier", "remind"]);
-    await chosen.selectOptions("notify-carrier");
+    expect(await optionsOf(chosen)).toEqual([
+      "by-hand",
+      "charge-order",
+      "invoice-order",
+      "notify-carrier",
+      "remind",
+    ]);
+    await pick(chosen, "notify-carrier");
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Lancer un workflow" })))
       .toBe('await launch("notify-carrier", {});');
@@ -496,9 +498,12 @@ describe("adding, removing and renaming parts", () => {
     await menu.getByRole("option", { name: "Lancer un workflow", exact: true }).hover();
     const chosen = menu.getByRole("combobox", { name: "Workflow" });
     await expect.element(chosen).toBeVisible();
-    expect(
-      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["archive-order", "charge-order", "notify-carrier", "sweep"]);
+    expect(await optionsOf(chosen)).toEqual([
+      "archive-order",
+      "charge-order",
+      "notify-carrier",
+      "sweep",
+    ]);
   });
 
   it("leaves out launching a workflow when the application has no other, without a word", async () => {
@@ -633,15 +638,17 @@ describe("adding, removing and renaming parts", () => {
     expect(project.query()).toBeNull();
     const chosen = menu.getByRole("combobox", { name: "Fonction" });
     await expect.element(chosen).toHaveValue("carrier-labels.print");
-    expect(
-      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["carrier-labels.print", "invoices.remind", "invoices.send"]);
+    expect(await optionsOf(chosen)).toEqual([
+      "carrier-labels.print",
+      "invoices.remind",
+      "invoices.send",
+    ]);
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Appeler une fonction" })))
       .toBe(
         "constructor(private readonly carrierLabels: CarrierLabels) {}\n\nawait this.carrierLabels.print();",
       );
-    await chosen.selectOptions("invoices.remind");
+    await pick(chosen, "invoices.remind");
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Appeler une fonction" })))
       .toBe("constructor(private readonly invoices: Invoices) {}\n\nawait this.invoices.remind();");

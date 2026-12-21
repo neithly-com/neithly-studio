@@ -12,9 +12,9 @@ import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { DockEdge } from "#src/components/test-mode/dock-edge";
 import { RunsPanel } from "#src/components/test-mode/runs-panel";
 import { Time } from "#src/components/time";
+import { Combobox } from "#src/components/ui/combobox";
 import { useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { PageTabs } from "#src/components/ui/page-tabs";
-import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { unverified } from "#src/lib/environment";
 import { eitherOf } from "#src/lib/format";
@@ -149,18 +149,17 @@ function TestLogs({ tested, apis }: { tested: TestedEnvironment; apis: TestedApi
   return (
     <div className="flex flex-col gap-2">
       {apis.length > 1 && (
-        <Select
+        <Combobox
           aria-label="API"
           value={api.applicationId}
-          onChange={(event) => setChosen(event.target.value)}
-          className="h-7 w-fit text-sm"
-        >
-          {apis.map((candidate) => (
-            <option key={candidate.applicationId} value={candidate.applicationId}>
-              {candidate.name}
-            </option>
-          ))}
-        </Select>
+          wrapperClassName="w-fit"
+          className="h-7 text-sm"
+          options={apis.map((candidate) => ({
+            value: candidate.applicationId,
+            label: candidate.name,
+          }))}
+          onValueChange={setChosen}
+        />
       )}
       <LogsTab
         key={api.applicationId}

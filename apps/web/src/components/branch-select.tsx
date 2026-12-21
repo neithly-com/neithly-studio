@@ -1,5 +1,5 @@
 import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, GitBranch } from "lucide-react";
+import { ChevronDown, CircleOff, GitBranch } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -23,6 +23,8 @@ export function BranchSelect({
   disabled,
   isDisabled,
   invalid,
+  noneLabel,
+  valueLabel,
   onValueChange,
   className,
   "aria-describedby": describedBy,
@@ -30,7 +32,7 @@ export function BranchSelect({
   id?: string;
   /** The branch held; empty when none is. */
   value: string;
-  names: string[];
+  names: readonly string[];
   project?: Project | undefined;
   defaultBranch?: string | undefined;
   /** The field itself cannot be used. */
@@ -38,6 +40,10 @@ export function BranchSelect({
   /** Branches that stay in the list but cannot be chosen. */
   isDisabled?: (name: string) => boolean;
   invalid?: boolean;
+  /** A line that holds no branch at all (« No branch »), when the field may stay empty. */
+  noneLabel?: string;
+  /** What the field says of the branch held, when it is not its name (« not in the repository »). */
+  valueLabel?: string;
   onValueChange: (branch: string) => void;
   className?: string;
   "aria-describedby"?: string | undefined;
@@ -64,14 +70,15 @@ export function BranchSelect({
             value === "" && "text-muted-foreground",
           )}
         >
-          {value === "" ? t("branch.choose") : value}
+          {value === "" ? (noneLabel ?? t("branch.choose")) : (valueLabel ?? value)}
         </span>
         <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </Popover.Trigger>
       <PopoverPopup
         label={t("branch.list")}
         initialFocus={search}
-        className="flex w-[min(22rem,calc(100vw-1rem))] flex-col p-0"
+        // As wide as its field, and no narrower than the menu of the editor.
+        className="flex w-[max(var(--anchor-width),min(22rem,calc(100vw-1rem)))] flex-col p-0"
       >
         <BranchList
           names={names}
@@ -79,6 +86,21 @@ export function BranchSelect({
           defaultBranch={defaultBranch}
           selected={value === "" ? undefined : value}
           {...(isDisabled === undefined ? {} : { disabled: isDisabled })}
+          actions={
+            noneLabel === undefined
+              ? []
+              : [
+                  {
+                    id: "none",
+                    icon: <CircleOff />,
+                    label: noneLabel,
+                    onChoose: () => {
+                      setOpen(false);
+                      if (value !== "") onValueChange("");
+                    },
+                  },
+                ]
+          }
           searchRef={search}
           onPick={(name) => {
             setOpen(false);

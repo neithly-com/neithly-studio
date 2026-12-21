@@ -7,6 +7,7 @@ import { userEvent } from "vitest/browser";
 
 import { getPreferences } from "#src/lib/preferences";
 import { pressToDrag } from "#src/lib/ui/press-to-drag";
+import { optionsOf, pick } from "#src/testing";
 import {
   AT,
   CHARGE,
@@ -50,10 +51,10 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const { drawer } = await emission();
     const chosen = drawer.getByRole("combobox", { name: "Événement" });
     await expect.element(chosen).toHaveValue("shipping.failed");
-    expect(
-      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(expect.arrayContaining(["order.paid", "order.shipped"]));
-    await chosen.selectOptions("order.paid");
+    expect(await optionsOf(chosen)).toEqual(
+      expect.arrayContaining(["order.paid", "order.shipped"]),
+    );
+    await pick(chosen, "order.paid");
     // Written by its name, as the code wrote the old one; the data sent stay.
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -93,16 +94,14 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     // Its input as that workflow asks it, field by field, as a function's inputs are.
     const given = drawer.getByRole("region", { name: "Entrée donnée" });
     await expect.element(given.getByRole("group", { name: "amount", exact: true })).toBeVisible();
-    expect(
-      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toContain("charge-order");
+    expect(await optionsOf(chosen)).toContain("charge-order");
     // The field the call does not give yet is offered by name, as the workflow asks it.
     await given.getByRole("button", { name: "Ajouter un champ" }).click();
     await expect.element(screen.getByRole("option", { name: "currency" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
 
     // Another workflow: its slug is written over the old one, the input stays as it was.
-    await chosen.selectOptions("refund-order");
+    await pick(chosen, "refund-order");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('await launch("refund-order", { amount: input.order_id });');

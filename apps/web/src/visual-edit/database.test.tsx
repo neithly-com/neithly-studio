@@ -7,6 +7,7 @@ import { type Locator, page, userEvent } from "vitest/browser";
 
 import { getPreferences } from "#src/lib/preferences";
 import { pressToDrag } from "#src/lib/ui/press-to-drag";
+import { optionsOf, pick } from "#src/testing";
 import {
   AT,
   CHARGE_ORDER,
@@ -121,7 +122,7 @@ export class ChargeOrderWorkflow {
 
     // Given its column and its comparison first, among those of its table, then its value.
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("total_cents");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "total_cents");
     await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("≥");
     expect(served.formatRequests).toBe(0);
     const total = where.getByRole("group", { name: "total_cents ≥", exact: true });
@@ -241,7 +242,7 @@ type Input = z.output<typeof chargeInput>;
     const choice = drawer.getByRole("combobox", { name: "Table" });
     await expect.element(choice).toHaveValue("orders");
     // The update writes `status`, which products does not have: nothing is written.
-    await choice.selectOptions("products");
+    await pick(choice, "products");
     await expect
       .element(
         drawer.getByText(
@@ -252,7 +253,7 @@ type Input = z.output<typeof chargeInput>;
       .toBeVisible();
     expect(formats).toHaveLength(0);
 
-    await choice.selectOptions("invoices");
+    await pick(choice, "invoices");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(
@@ -266,9 +267,9 @@ type Input = z.output<typeof chargeInput>;
     await expect.element(choice, SOON).toHaveValue("invoices");
   });
 
-  // The arrows of the closed list changed only what it showed: the step kept its table until the
-  // list was left (test of 2026-12-13, J17).
-  it("writes a table reached with the arrows once they stop on it, the list still focused (J17)", async () => {
+  // The arrows of the list only move over its rows: the step keeps its table until a row is
+  // picked, with Entrée, and the field keeps the focus (J17, then #942).
+  it("writes a table reached with the arrows once a row is picked, the field still focused (J17)", async () => {
     const table = (name: string) => ({
       ...ORDERS,
       path: `packages/db/src/tables/${name}.table.ts`,
@@ -285,11 +286,11 @@ type Input = z.output<typeof chargeInput>;
     const drawer = screen.getByRole("complementary", { name: "mark · Mettre à jour" });
     const choice = drawer.getByRole("combobox", { name: "Table" });
     await choice.click();
-    await userEvent.keyboard("{Escape}");
-    // Up to invoices, then down past orders to payments: only where the arrows stop is written.
+    // Up to invoices, then down past orders to payments: only the row picked is written.
     await userEvent.keyboard("{ArrowUp}{ArrowDown}{ArrowDown}");
-    await expect.element(choice).toHaveValue("payments");
     expect(served.formatRequests).toBe(0);
+    await userEvent.keyboard("{Enter}");
+    await expect.element(choice).toHaveValue("payments");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(
@@ -554,12 +555,12 @@ type Input = z.output<typeof chargeInput>;
     // A condition compares with a value of its column: the form follows the column chosen.
     const where = drawer.getByRole("region", { name: "Où" });
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     const choice = where
       .getByRole("group", { name: "status =", exact: true })
       .getByRole("combobox", { name: "status =", exact: true });
     await expect.poll(optionsOf(choice)).toEqual(["Choisir une valeur", "new", "paid", "shipped"]);
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("paid");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "paid");
     const yes = where.getByRole("group", { name: "paid =", exact: true });
     await expect
       .element(yes.getByRole("combobox", { name: "paid = : son type" }))
@@ -572,7 +573,7 @@ type Input = z.output<typeof chargeInput>;
 
     // « contient » takes a pattern, not a value of the list: a text.
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("contient");
     const pattern = where.getByRole("group", { name: "status contient", exact: true });
     await expect
@@ -593,7 +594,7 @@ type Input = z.output<typeof chargeInput>;
 
     // A group starts with its first condition, the other way from those around it.
     await where.getByRole("button", { name: "Ajouter un groupe" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     const status = where.getByRole("group", { name: "status =", exact: true });
     await status.getByRole("button", { name: "Valeur fixe" }).click();
     await status.getByRole("textbox").fill("paid");
@@ -606,7 +607,7 @@ type Input = z.output<typeof chargeInput>;
     // Its next condition is added in it, and held to the first by « ou ».
     const group = where.getByRole("group", { name: "Groupe", exact: true });
     await group.getByRole("button", { name: "Ajouter une condition" }).click();
-    await group.getByRole("combobox", { name: "Colonne" }).last().selectOptions("total_cents");
+    await pick(group.getByRole("combobox", { name: "Colonne" }).last(), "total_cents");
     await group.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("<");
     const total = group.getByRole("group", { name: "total_cents <", exact: true });
     await total.getByRole("button", { name: "Valeur fixe" }).click();
@@ -678,7 +679,7 @@ type Input = z.output<typeof chargeInput>;
 
     // A group in the group: the other way again, with its first condition.
     await group.getByRole("button", { name: "Ajouter un groupe" }).click();
-    await group.getByRole("combobox", { name: "Colonne" }).last().selectOptions("id");
+    await pick(group.getByRole("combobox", { name: "Colonne" }).last(), "id");
     const id = group.getByRole("group", { name: "id =", exact: true });
     await id.getByRole("button", { name: "Valeur fixe" }).click();
     await id.getByRole("textbox").fill("7");
@@ -689,7 +690,7 @@ type Input = z.output<typeof chargeInput>;
     // No group deeper than the third: the innermost offers none.
     const second = group.getByRole("group", { name: "Groupe", exact: true });
     await second.getByRole("button", { name: "Ajouter un groupe" }).click();
-    await second.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(second.getByRole("combobox", { name: "Colonne" }).last(), "status");
     const inThird = second.getByRole("group", { name: "status =", exact: true });
     await inThird.getByRole("button", { name: "Valeur fixe" }).click();
     await inThird.getByRole("textbox").fill("paid");
@@ -770,7 +771,7 @@ type Input = z.output<typeof chargeInput>;
     // « Est vide » has no value to give: the condition is written as soon as it is chosen, with
     // no button to confirm it (feedback p. 13).
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("est vide");
     expect(where.getByRole("group", { name: "status est vide", exact: true }).query()).toBeNull();
     expect(where.getByRole("button", { name: "Ajouter la condition" }).query()).toBeNull();
@@ -965,20 +966,20 @@ type Input = z.output<typeof chargeInput>;
     await during(() => comparison.selectOptions("="), [() => type("id ≠", "B2")], /où id = "B2"$/);
     // A column, then another comparison.
     await during(
-      () => column.selectOptions("status"),
+      () => pick(column, "status"),
       [() => comparison.selectOptions("≠")],
       /où status ≠ "B2"$/,
     );
     // The three: the code is read again between two of them.
     await during(
       () => type("status ≠", "C3"),
-      [() => comparison.selectOptions("contient"), () => column.selectOptions("id")],
+      [() => comparison.selectOptions("contient"), () => pick(column, "id")],
       /où id contient "C3"$/,
     );
 
     // Taken off after all: the condition after it, which takes its place, is not changed for it.
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await column.last().selectOptions("status");
+    await pick(column.last(), "status");
     await comparison.last().selectOptions("est vide");
     await expect
       .poll(() => card.element().textContent, SOON)
@@ -1022,7 +1023,7 @@ type Input = z.output<typeof chargeInput>;
     const where = drawer.getByRole("region", { name: "Où" });
     const add = async (name: string) => {
       await where.getByRole("button", { name: "Ajouter une condition" }).click();
-      await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions(name);
+      await pick(where.getByRole("combobox", { name: "Colonne" }).last(), name);
       await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("est dans");
       return where.getByRole("group", { name: `${name} est dans`, exact: true });
     };
@@ -1356,7 +1357,7 @@ return orderRow;`);
     await drawer.getByRole("button", { name: "Ajouter une colonne calculée" }).click();
     await drawer.getByRole("textbox", { name: "Nom de la colonne" }).fill("label");
     // Joined text, the default kind: a column, then a text.
-    await drawer.getByRole("combobox", { name: "Valeur de l'élément 1" }).selectOptions("status");
+    await pick(drawer.getByRole("combobox", { name: "Valeur de l'élément 1" }), "status");
     await drawer.getByRole("combobox", { name: "Élément 2" }).selectOptions("Un texte");
     await drawer.getByRole("textbox", { name: "Valeur de l'élément 2" }).fill("!");
     await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
@@ -1387,7 +1388,7 @@ return orderRow;`);
     await drawer
       .getByRole("combobox", { name: "Quoi calculer" })
       .selectOptions("Une date quelques jours plus tard");
-    await drawer.getByRole("combobox", { name: "Date", exact: true }).selectOptions("created_at");
+    await pick(drawer.getByRole("combobox", { name: "Date", exact: true }), "created_at");
     await drawer.getByRole("textbox", { name: "Nombre de jours" }).fill("7");
     await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect
@@ -1772,7 +1773,7 @@ return orderRow;`);
       )
       .toBeVisible();
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
-    await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
+    await pick(where.getByRole("combobox", { name: "Colonne" }).last(), "status");
     const status = where.getByRole("group", { name: "status =", exact: true });
     await status.getByRole("button", { name: "Valeur fixe" }).click();
     await status.getByRole("textbox").fill("paid");
@@ -1820,12 +1821,7 @@ return orderRow;`);
     const preview = menu.getByRole("region", { name: "Aperçu : Calculer sur une colonne" });
     const table = preview.getByRole("combobox", { name: "Table" });
     await expect.element(table).toHaveValue("orders");
-    expect(
-      table
-        .getByRole("option")
-        .elements()
-        .map((option) => option.textContent),
-    ).toEqual(["orders"]);
+    expect(await optionsOf(table)).toEqual(["orders"]);
     await menu.getByRole("option", { name: "Calculer sur une colonne", exact: true }).click();
     // Its first column of numbers, as a number, 0 with no row: as the formatter writes it.
     await expect
@@ -1849,13 +1845,8 @@ return orderRow;`);
     // The columns of numbers of its table, an integer or a decimal.
     const summed = drawer.getByRole("combobox", { name: "Sur la colonne" });
     await expect.element(summed).toHaveValue("total_cents");
-    expect(
-      summed
-        .getByRole("option")
-        .elements()
-        .map((option) => option.textContent),
-    ).toEqual(["total_cents", "tip"]);
-    await summed.selectOptions("tip");
+    expect(await optionsOf(summed)).toEqual(["total_cents", "tip"]);
+    await pick(summed, "tip");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ total: sum(ordersTable.tip).mapWith(Number) })");

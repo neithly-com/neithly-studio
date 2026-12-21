@@ -38,7 +38,7 @@ function folderOf(name: string) {
  * first, then those of the environments, in the order of the environments.
  */
 function linesOf(
-  names: string[],
+  names: readonly string[],
   query: string,
   open: ReadonlySet<string>,
   environmentOrder: Map<string, number>,
@@ -113,7 +113,7 @@ export function BranchList({
   searchRef,
   onPick,
 }: {
-  names: string[];
+  names: readonly string[];
   /** Its environments name the branches they run and say which are protected. */
   project?: Project | undefined;
   defaultBranch?: string | undefined;

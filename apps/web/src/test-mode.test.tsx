@@ -29,7 +29,7 @@ import {
   run,
   workflows,
 } from "#src/test-fixtures";
-import { mockApi, pollingClock, renderApp } from "#src/testing";
+import { mockApi, pick, pollingClock, renderApp } from "#src/testing";
 
 const KEY = "a-local-admin-key-of-forty-characters-xx";
 const ADMIN = "http://localhost:3000/admin/v1";
@@ -643,7 +643,7 @@ describe("the test mode of the editor", () => {
     await expect
       .element(screen.getByText(/Un workflow qui répond dans la requête n'en laisse pas/))
       .toBeVisible();
-    await screen.getByLabelText("Workflow").selectOptions("create-order");
+    await pick(screen.getByLabelText("Workflow"), /^create-order/);
     await expect
       .element(screen.getByText(/il ne laisse pas de run, seule sa réponse s'affiche ici/))
       .toBeVisible();
@@ -690,7 +690,7 @@ describe("the test mode of the editor", () => {
   it("sends a request to the route of a workflow, with the example of its OpenAPI, and shows the answer", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await screen.getByLabelText("Workflow").selectOptions("create-order");
+    await pick(screen.getByLabelText("Workflow"), /^create-order/);
     await expect
       .element(screen.getByLabelText("Corps (JSON)"))
       .toHaveValue(JSON.stringify({ quantity: 2 }, null, 2));
@@ -707,7 +707,7 @@ describe("the test mode of the editor", () => {
   it("says an answer is of the request before once the request changes (K20)", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await screen.getByLabelText("Workflow").selectOptions("create-order");
+    await pick(screen.getByLabelText("Workflow"), /^create-order/);
     const body = screen.getByLabelText("Corps (JSON)");
     const example = JSON.stringify({ quantity: 2 }, null, 2);
     await expect.element(body).toHaveValue(example);
@@ -778,7 +778,7 @@ describe("the test mode of the editor", () => {
       ),
     );
     const screen = await renderApp(page);
-    await screen.getByLabelText("Workflow").selectOptions("ship-parcel");
+    await pick(screen.getByLabelText("Workflow"), /^ship-parcel/);
     const id = screen.getByLabelText(":id");
     await expect
       .element(id)
@@ -814,7 +814,7 @@ describe("the test mode of the editor", () => {
     await expect.element(workflow).toHaveValue("create-order");
     await expect.element(screen.getByLabelText("Corps (JSON)")).toBeVisible();
 
-    await workflow.selectOptions("ship-order");
+    await pick(workflow, /^ship-order/);
     await expect.element(screen.getByLabelText("Charge utile de order.created")).toBeVisible();
     await expect.element(workflow).toHaveValue("ship-order");
   });
@@ -850,21 +850,21 @@ describe("the test mode of the editor", () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     const workflow = screen.getByLabelText("Workflow");
-    await workflow.selectOptions("create-order");
+    await pick(workflow, /^create-order/);
     await screen.getByLabelText("Chemin").fill("/orders/42");
     await screen.getByLabelText("Corps (JSON)").fill('{ "quantity": 5 }');
-    await workflow.selectOptions("ship-order");
+    await pick(workflow, /^ship-order/);
     await screen.getByLabelText("Charge utile de order.created").fill('{ "order_id": "o-9" }');
 
-    await workflow.selectOptions("create-order");
+    await pick(workflow, /^create-order/);
     await expect.element(screen.getByLabelText("Chemin")).toHaveValue("/orders/42");
     await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue('{ "quantity": 5 }');
-    await workflow.selectOptions("ship-order");
+    await pick(workflow, /^ship-order/);
     await expect
       .element(screen.getByLabelText("Charge utile de order.created"))
       .toHaveValue('{ "order_id": "o-9" }');
 
-    await workflow.selectOptions("create-order");
+    await pick(workflow, /^create-order/);
     await screen.getByRole("button", { name: "Envoyer la requête" }).click();
     await expect
       .poll(() => asked.find((call) => call.path === "request")?.body)

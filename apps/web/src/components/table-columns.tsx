@@ -22,6 +22,7 @@ import { useTranslation, Trans } from "react-i18next";
 
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { Combobox } from "#src/components/ui/combobox";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -398,20 +399,18 @@ export function Target({
           components={{ hidden: <span className="sr-only" /> }}
         />
       </label>
-      <Select
+      <Combobox
         id={id}
         value={value}
+        mono
         wrapperClassName="w-48"
-        className="font-mono text-foreground"
-        onChange={(changed) => onChange(changed.target.value)}
-      >
-        <option value="">{t("column.chooseTable")}</option>
-        {tables.map((table) => (
-          <option key={table.name} value={table.name}>
-            {table.name}
-          </option>
-        ))}
-      </Select>
+        className="text-foreground"
+        options={[
+          { value: "", label: t("column.chooseTable") },
+          ...tables.map((table) => ({ value: table.name })),
+        ]}
+        onValueChange={onChange}
+      />
       {value !== "" && <span>{t("column.byKey")}</span>}
     </div>
   );

@@ -22,7 +22,7 @@ import type {
   AdminStepStats,
 } from "#src/api/generated/api.schemas";
 import { healthFrom, project, run, runs, up, workflows } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, pick, renderApp } from "#src/testing";
 
 const HOUR = 3_600_000;
 const FROM = "2026-11-09T13:00:00.000Z";
@@ -222,7 +222,7 @@ describe("the charts of an environment", () => {
         .toBe(midnight.toISOString());
     }
 
-    await charts.getByRole("combobox", { name: "Workflow" }).selectOptions("ship-order");
+    await pick(charts.getByRole("combobox", { name: "Workflow" }), "ship-order");
     await expect.poll(() => of("errors").at(-1)?.searchParams.get("workflow")).toBe("ship-order");
     for (const route of ["runs", "durations", "steps"]) {
       await expect
@@ -261,7 +261,7 @@ describe("the charts of an environment", () => {
       ),
     ).toBe(true);
 
-    await charts.getByRole("combobox", { name: "Workflow" }).selectOptions("fulfill-order");
+    await pick(charts.getByRole("combobox", { name: "Workflow" }), "fulfill-order");
     await expect.poll(() => of("runs").at(-1)?.searchParams.get("workflow")).toBe("fulfill-order");
     expect(charts.getByText(/masqué des statistiques/).elements()).toEqual([]);
     // Every chart read for it before the test ends: none lands in the next one.

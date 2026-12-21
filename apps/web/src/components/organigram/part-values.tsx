@@ -79,6 +79,7 @@ import { type Level, levelAt, moved, samePath } from "#src/components/organigram
 import { methodTone } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { Combobox } from "#src/components/ui/combobox";
 import { FieldDescription, FieldError } from "#src/components/ui/field";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -1273,6 +1274,7 @@ function ConflictForm({
   return (
     <div className="flex flex-col gap-3">
       <ChoiceSelect
+        searchable
         label={t("conflict.key")}
         value={key}
         options={choices}
@@ -2564,6 +2566,7 @@ function WhereEditor({
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-start gap-2">
             <ChoiceSelect
+              searchable
               label={t("column")}
               hideLabel
               value={column}
@@ -2682,23 +2685,21 @@ function WhereEditor({
         )}
         <div className="flex items-center gap-2">
           {columns.length > 0 ? (
-            <Select
+            <Combobox
               aria-label={t("column")}
               value={state.column}
+              mono
               disabled={disabled || busy}
               // The column takes the room the comparison and the trash leave, as in a written one.
               wrapperClassName="min-w-0 flex-1"
-              onChange={(event) => {
-                const next = { ...state, column: event.target.value };
+              options={columns.map((column) => ({ value: column }))}
+              onValueChange={(column) => {
+                const next = { ...state, column };
                 setAdding(next);
                 // Another column for a whole condition writes it too, or tries it again.
                 if (NO_VALUE.has(next.operator)) void writeNoValue(next);
               }}
-            >
-              {columns.map((column) => (
-                <option key={column}>{column}</option>
-              ))}
-            </Select>
+            />
           ) : (
             <Input
               aria-label={t("column")}
@@ -3158,17 +3159,13 @@ function VirtualColumns({
                 ))}
               </Select>
               {DATE_KINDS[dateKind] === "column" && (
-                <Select
+                <Combobox
                   aria-label={t("virtual.dateTo")}
                   value={pieces[1]?.value ?? ""}
-                  onChange={(event) => setPiece(1, { kind: "column", value: event.target.value })}
-                >
-                  {columns.map((column) => (
-                    <option key={column} value={column}>
-                      {column}
-                    </option>
-                  ))}
-                </Select>
+                  mono
+                  options={columns.map((column) => ({ value: column }))}
+                  onValueChange={(column) => setPiece(1, { kind: "column", value: column })}
+                />
               )}
               {DATE_KINDS[dateKind] === "number" && (
                 <Input
@@ -3234,20 +3231,14 @@ function VirtualColumns({
                     </option>
                   </Select>
                   {piece.kind === "column" ? (
-                    <Select
+                    <Combobox
                       wrapperClassName="w-full"
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
                       value={piece.value}
-                      onChange={(event) =>
-                        setPiece(place, { kind: "column", value: event.target.value })
-                      }
-                    >
-                      {columns.map((column) => (
-                        <option key={column} value={column}>
-                          {column}
-                        </option>
-                      ))}
-                    </Select>
+                      mono
+                      options={columns.map((column) => ({ value: column }))}
+                      onValueChange={(column) => setPiece(place, { kind: "column", value: column })}
+                    />
                   ) : (
                     <Input
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
@@ -3604,6 +3595,7 @@ function TableChoice({
   }
   return (
     <ChoiceSelect
+      searchable
       label={t("table")}
       value={table}
       options={choices.map((choice) => choice.name)}
@@ -3702,6 +3694,7 @@ function DatabaseValues({
       {database.operation === "sum" && (
         // The columns of numbers of its table; one written otherwise shows as the code names it.
         <ChoiceSelect
+          searchable
           label={t("summed")}
           value={database.summed}
           options={tables?.find((known) => known.local === database.table.local)?.numbers ?? []}
@@ -4149,6 +4142,7 @@ function LaunchedChoice({
   const { t } = useTranslation("parts");
   return (
     <ChoiceSelect
+      searchable
       label={t("choice.workflow")}
       value={workflow}
       options={workflows.map((known) => known.slug)}
@@ -4177,6 +4171,7 @@ function EmittedChoice({
   const { t } = useTranslation("parts");
   return (
     <ChoiceSelect
+      searchable
       label={t("choice.event")}
       value={event}
       options={events.map((known) => known.name)}

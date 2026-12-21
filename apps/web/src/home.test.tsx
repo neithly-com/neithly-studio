@@ -11,7 +11,7 @@ import type { Project } from "#src/api/generated/api.schemas";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
 import { healthFrom, PROJECT, project, up } from "#src/test-fixtures";
 import { resetTestPreferences } from "#src/test-language";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, pick, renderApp } from "#src/testing";
 
 // The cards of the home page and what finds a project among them (P2 C of the big test).
 
@@ -314,11 +314,11 @@ describe("the projects of the home page", () => {
     const group = screen.getByRole("combobox", { name: "Groupe" });
     await expect.element(group).toBeVisible();
 
-    await userEvent.selectOptions(group, "Interne");
+    await pick(group, "Interne");
     await expect.poll(cards).toEqual(["Atelier"]);
     expect(screen.getByRole("region", { name: /^Groupe / }).elements()).toHaveLength(1);
 
-    await userEvent.selectOptions(group, "Tous");
+    await pick(group, "Tous");
     await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
   });
 
@@ -334,7 +334,7 @@ describe("the projects of the home page", () => {
     const screen = await renderApp("/?group=Disparu");
 
     await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
-    await expect.element(screen.getByRole("combobox", { name: "Groupe" })).toHaveValue("");
+    await expect.element(screen.getByRole("combobox", { name: "Groupe" })).toHaveValue("Tous");
   });
 
   it("says when no project matches, and takes the filters back", async () => {

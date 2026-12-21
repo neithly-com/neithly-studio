@@ -114,7 +114,9 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
   it("compares the branch Dev runs, shows what changes, and says the branch it makes", async () => {
     const { asked, sent } = serve(() => outdated());
     const { screen, tab, save } = await openTab();
-    await expect.element(tab.getByRole("combobox")).toHaveValue("dev");
+    await expect
+      .element(tab.getByRole("button", { name: "Branche à mettre à jour" }))
+      .toHaveTextContent("dev");
     await tab.getByText("2 fichiers changent sans conflit").click();
     await expect
       .element(tab.getByRole("listitem").first())
@@ -215,7 +217,8 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
     );
     const { screen, tab, save } = await openTab();
     expect(save.query()).toBeNull();
-    await tab.getByRole("combobox").selectOptions("main");
+    await tab.getByRole("button", { name: "Branche à mettre à jour" }).click();
+    await screen.getByRole("option", { name: /^main/ }).click();
     await expect.element(tab.getByText("Le code de l'outil est à jour sur main.")).toBeVisible();
     await screen.unmount();
 

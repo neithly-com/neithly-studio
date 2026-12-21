@@ -8,7 +8,7 @@ import { page as browser, userEvent } from "vitest/browser";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import { setPreferences } from "#src/lib/preferences";
 import { project } from "#src/test-fixtures";
-import { giveUpDraft, renderApp } from "#src/testing";
+import { giveUpDraft, pick, renderApp } from "#src/testing";
 import {
   AT,
   BILL_ORDER,
@@ -58,7 +58,7 @@ describe("the settings and the documentation of a workflow (V2-workflow-reglages
       [...fields.element().querySelectorAll("tbody tr")].map((row) => row.textContent);
     await expect.poll(names, SOON).toEqual(["order_id", "amount"]);
 
-    await event.selectOptions("order.shipped");
+    await pick(event, "order.shipped");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('trigger: { type: "event", event: orderShippedEvent.name },');
@@ -822,18 +822,18 @@ ${shape}
     expect(popover.getByRole("textbox").query()).toBeNull();
   });
 
-  // Under Windows, a select changes at each arrow: the event was written at each one.
-  it("writes an event browsed with the arrows once the list is left, in one write", async () => {
+  // The list of events is a search bar: the arrows move over its rows, and nothing is written
+  // until a row is picked, with Entrée, in one write.
+  it("writes an event browsed with the arrows once a row is picked, in one write", async () => {
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const event = screen.getByRole("combobox", { name: "Événement" });
     await expect.element(event).toHaveValue("order.paid");
     await event.click();
-    await userEvent.keyboard("{Escape}");
     await userEvent.keyboard("{ArrowDown}");
-    await expect.element(event).toHaveValue("order.shipped");
     expect(served.formatRequests).toBe(0);
-    await userEvent.keyboard("{Tab}");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(event).toHaveValue("order.shipped");
     await expect.poll(() => formats.at(-1), SOON).toContain("event: orderShippedEvent.name");
     expect(formats).toHaveLength(1);
     await expect.poll(() => saves.at(-1), SOON).toContain("orderShippedEvent.schema");
@@ -843,7 +843,7 @@ ${shape}
     served.formatter = "down";
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
-    await screen.getByRole("combobox", { name: "Événement" }).selectOptions("order.shipped");
+    await pick(screen.getByRole("combobox", { name: "Événement" }), "order.shipped");
     await expect.poll(code, SOON).toContain("event: orderShippedEvent.name");
     expect(code()).not.toContain("// formatted");
     // A formatter that cannot be had says nothing.
@@ -867,7 +867,7 @@ ${shape}
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const event = screen.getByRole("combobox", { name: "Événement" });
-    await event.selectOptions("order.shipped");
+    await pick(event, "order.shipped");
     const lost = screen.getByText(
       "order.shipped n'a pas le champ amount de order.paid : le code de ce workflow qui le lit ne se compilera plus. Corrigez-le dans la vue Code.",
     );
@@ -875,7 +875,7 @@ ${shape}
     await expect.poll(code, SOON).toContain("event: orderShippedEvent.name");
 
     // Back to an event that has them all: nothing to say.
-    await event.selectOptions("order.paid");
+    await pick(event, "order.paid");
     await expect.poll(code, SOON).toContain("event: orderPaidEvent.name");
     await expect.poll(() => lost.query(), SOON).toBeNull();
     // Its save landed: left waiting, the pane gone would send it in the test after.
@@ -902,20 +902,20 @@ ${shape}
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const event = screen.getByRole("combobox", { name: "Événement" });
-    await event.selectOptions("order.shipped");
+    await pick(event, "order.shipped");
     await expect
       .element(screen.getByText(/^order\.shipped n'a pas le champ amount de order\.paid/), SOON)
       .toBeVisible();
     await expect.poll(code, SOON).toContain("event: orderShippedEvent.name");
 
     // The code still reads amount: what it was written for is said, not what it names now.
-    await event.selectOptions("order.cancelled");
+    await pick(event, "order.cancelled");
     await expect.poll(code, SOON).toContain("event: orderCancelledEvent.name");
     const lost = screen.getByText(/^order\.cancelled n'a pas le champ amount de order\.paid/);
     await expect.element(lost, SOON).toBeVisible();
 
     // Back to the event it was written for: nothing to say.
-    await event.selectOptions("order.paid");
+    await pick(event, "order.paid");
     await expect.poll(code, SOON).toContain("event: orderPaidEvent.name");
     await expect.poll(() => lost.query(), SOON).toBeNull();
     // Its save landed: left waiting, the pane gone would send it in the test after.
@@ -927,7 +927,7 @@ ${shape}
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
     const event = screen.getByRole("combobox", { name: "Événement" });
-    await event.selectOptions("order.shipped");
+    await pick(event, "order.shipped");
     const lost = screen.getByText(/^order\.shipped n'a pas le champ amount/);
     await expect.element(lost, SOON).toBeVisible();
     await expect.poll(() => saves.at(-1), SOON).toContain("event: orderShippedEvent.name");
@@ -943,7 +943,7 @@ ${shape}
     keepDrafts();
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
-    await screen.getByRole("combobox", { name: "Événement" }).selectOptions("order.shipped");
+    await pick(screen.getByRole("combobox", { name: "Événement" }), "order.shipped");
     const lost = screen.getByText(/^order\.shipped n'a pas le champ amount/);
     await expect.element(lost, SOON).toBeVisible();
     await expect.poll(code, SOON).toContain("event: orderShippedEvent.name");
@@ -1044,7 +1044,7 @@ ${shape}
       expect(getComputedStyle(region!).display).not.toBe("none");
     }
     // Each says what comes in that same region.
-    await choice.selectOptions("order.shipped");
+    await pick(choice, "order.shipped");
     await expect.poll(() => lacks!.textContent, SOON).toContain("n'a pas le champ amount");
     served.formatter = "invalid";
     await screen.getByRole("textbox", { name: "Nom" }).fill("Payer");

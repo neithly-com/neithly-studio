@@ -21,7 +21,7 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { POLL_MS } from "#src/lib/polling";
 import { health, MAIN_API, project, workflows } from "#src/test-fixtures";
-import { mockApi, pollingClock, renderApp } from "#src/testing";
+import { mockApi, pick, pollingClock, renderApp } from "#src/testing";
 
 /** What the API of Boutique says of its workflows: one called over HTTP, which wakes the other. */
 const plan: EnvironmentPlan = {
@@ -449,7 +449,9 @@ describe("the workflows of an environment", () => {
     const chips = screen.getByRole("list", { name: "Conditions" }).getByRole("listitem");
     await expect.element(chips.nth(0)).toHaveTextContent("application:api");
     await expect.element(chips.nth(1)).toHaveTextContent("état:avec-échecs");
-    await expect.element(screen.getByRole("combobox", { name: "Application" })).toHaveValue("api");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Application" }))
+      .toHaveValue("API principale");
     await expect
       .element(screen.getByRole("button", { name: /^Avec des échecs/ }))
       .toHaveAttribute("aria-pressed", "true");
@@ -488,7 +490,9 @@ describe("the workflows of an environment", () => {
     await screen.getByRole("button", { name: "Retirer application:api" }).click();
 
     await expect.poll(() => screen.router.state.location.search).toEqual({ show: "disabled" });
-    await expect.element(screen.getByRole("combobox", { name: "Application" })).toHaveValue("");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Application" }))
+      .toHaveValue("Toutes les applications");
   });
 
   it("says a state it does not know, on Enter, and keeps the rest", async () => {
@@ -789,10 +793,9 @@ describe("the workflows of an environment", () => {
     const screen = await renderApp(`${page}?app=nowhere`);
     const select = screen.getByRole("combobox", { name: "Application" });
 
-    await expect.element(select).toHaveValue("nowhere");
-    await expect.element(select.getByRole("option", { name: /^nowhere/ })).toBeInTheDocument();
+    await expect.element(select).toHaveValue("nowhere (aucune application de ce nom)");
     await expect.element(screen.getByText("Aucun workflow ne répond à ces filtres.")).toBeVisible();
-    await select.selectOptions("Toutes les applications");
+    await pick(select, "Toutes les applications");
 
     await expect.poll(() => screen.router.state.location.search).toEqual({});
     const table = screen.getByRole("table", { name: "Workflows" });
@@ -804,8 +807,8 @@ describe("the workflows of an environment", () => {
     const screen = await renderApp(`${page}?app=api`);
     const select = screen.getByRole("combobox", { name: "Application" });
 
-    await expect.element(select).toHaveValue("api");
-    await select.selectOptions("Toutes les applications");
+    await expect.element(select).toHaveValue("API principale (aucun workflow décrit)");
+    await pick(select, "Toutes les applications");
 
     await expect.poll(() => screen.router.state.location.search).toEqual({});
     await expect

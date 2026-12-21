@@ -5,6 +5,7 @@ import { setupWorker } from "msw/browser";
 import { Fragment, StrictMode } from "react";
 import { afterAll, afterEach, beforeAll, expect, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { type Locator, page, userEvent } from "vitest/browser";
 
 import { showLanguage } from "#src/i18n/i18n";
 import { forgetDraftQueues } from "#src/lib/editor/draft-queue";
@@ -312,4 +313,30 @@ export function mockApi(...handlers: Parameters<typeof setupWorker>) {
   afterAll(() => stopWithin(worker, STOP_MS));
   afterEach(() => worker.resetHandlers());
   return worker;
+}
+
+/**
+ * Picks an option of a list with a search (`Combobox`): opens it, then clicks the option, which is
+ * said whole when given as a string, so that « orders » is not « orders_items ».
+ */
+export async function pick(field: Locator, option: string | RegExp) {
+  await field.click();
+  await page
+    .getByRole(
+      "option",
+      typeof option === "string" ? { name: option, exact: true } : { name: option },
+    )
+    .click();
+}
+
+/** What a list with a search (`Combobox`) offers when opened, in order, as its rows read. */
+export async function optionsOf(field: Locator) {
+  await field.click();
+  await expect.element(page.getByRole("option").first()).toBeVisible();
+  const rows = page
+    .getByRole("option")
+    .elements()
+    .map((row) => row.textContent?.trim() ?? "");
+  await userEvent.keyboard("{Escape}");
+  return rows;
 }

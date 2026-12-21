@@ -1,6 +1,4 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { Radio } from "@base-ui/react/radio";
-import { RadioGroup } from "@base-ui/react/radio-group";
 import { createApplicationSchema, MAX_APPLICATIONS, slugOf } from "@repo/schemas";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -16,15 +14,16 @@ import {
   useGetRepository,
 } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
+import { BranchSelect } from "#src/components/branch-select";
 import { errorMessage, FormError } from "#src/components/form";
 import type { WriteProject } from "#src/components/project-writes";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { useAppKinds } from "#src/lib/applications-read";
 import { listOf } from "#src/lib/format";
@@ -328,56 +327,37 @@ export function NewApplicationDialog({
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-branch`}>{t("common:fields.branch")}</FieldLabel>
-          <Select
+          <BranchSelect
             id={`${id}-branch`}
             value={branch ?? ""}
-            className="font-mono"
+            names={branches}
+            project={project}
+            defaultBranch={workspace?.defaultBranch}
             disabled={branches.length === 0}
+            isDisabled={(candidate) => locked.has(candidate)}
             aria-describedby={`${id}-branch-hint`}
-            onChange={(changed) => setChosenBranch(changed.target.value)}
-          >
-            {branches.map((candidate) => (
-              <option key={candidate} value={candidate} disabled={locked.has(candidate)}>
-                {locked.has(candidate)
-                  ? t("common:branchProtected", { branch: candidate })
-                  : candidate}
-              </option>
-            ))}
-          </Select>
+            onValueChange={setChosenBranch}
+          />
           <FieldDescription id={`${id}-branch-hint`}>
             {noBranch ? t("newApplication.allProtected") : t("newApplication.branchHint")}
           </FieldDescription>
         </Field>
-        <RadioGroup
-          aria-labelledby={`${id}-type`}
-          value={chosen.id}
-          onValueChange={(value) => setKind(value)}
-          className="flex flex-col gap-2"
-        >
-          <span id={`${id}-type`} className="text-sm font-medium">
-            {t("common:fields.type")}
-          </span>
-          {kinds.map((each) => (
-            <Radio.Root
-              key={each.id}
-              value={each.id}
-              aria-describedby={`${id}-type-${each.id}`}
-              className="group flex cursor-default items-start gap-3 rounded-lg border bg-background p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-primary forced-colors:data-checked:border-[Highlight]"
-            >
-              <Server aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-sm font-medium">
-                  {t("newApplication.kind", { framework: each.label })}
-                </span>
-                <span id={`${id}-type-${each.id}`} className="text-sm text-muted-foreground">
-                  {each.extension
-                    ? t("newApplication.extensionHint", { framework: each.label })
-                    : t("newApplication.apiHint")}
-                </span>
-              </span>
-            </Radio.Root>
-          ))}
-        </RadioGroup>
+        <Field>
+          <FieldLabel htmlFor={`${id}-type`}>{t("common:fields.type")}</FieldLabel>
+          <Combobox
+            id={`${id}-type`}
+            value={chosen.id}
+            onValueChange={setKind}
+            options={kinds.map((each) => ({
+              value: each.id,
+              label: t("newApplication.kind", { framework: each.label }),
+              description: each.extension
+                ? t("newApplication.extensionHint", { framework: each.label })
+                : t("newApplication.apiHint"),
+              icon: <Server />,
+            }))}
+          />
+        </Field>
         <Field data-invalid={portError !== undefined || undefined}>
           <FieldLabel htmlFor={`${id}-port`}>{t("newApplication.port")}</FieldLabel>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

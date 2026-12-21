@@ -22,10 +22,10 @@ import {
 import { RepositorySection } from "#src/components/repository-settings";
 import { ToolCodeSection } from "#src/components/tool-code";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
-import { Select } from "#src/components/ui/select";
 import { TagField } from "#src/components/ui/tag-field";
 import { Textarea } from "#src/components/ui/textarea";
 import { UnrecognisedFolders } from "#src/components/unrecognised-folders";
@@ -351,26 +351,22 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
         </Field>
         <Field data-invalid={errors.group !== undefined}>
           <FieldLabel htmlFor={`${id}-group`}>{t("common:fields.group")}</FieldLabel>
-          <Select
+          <Combobox
             id={`${id}-group`}
             value={naming ? NEW_GROUP : group}
             aria-invalid={errors.group !== undefined}
             aria-describedby={`${id}-group-help`}
-            onChange={(event) => {
-              const next = event.target.value;
+            options={[
+              { value: "", label: t("settings.noGroup") },
+              ...groups.map((name) => ({ value: name })),
+              { value: NEW_GROUP, label: t("settings.newGroup") },
+            ]}
+            onValueChange={(next) => {
               setSaved(false);
               setNaming(next === NEW_GROUP);
               setGroup(next === NEW_GROUP ? "" : next);
             }}
-          >
-            <option value="">{t("settings.noGroup")}</option>
-            {groups.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-            <option value={NEW_GROUP}>{t("settings.newGroup")}</option>
-          </Select>
+          />
           {naming && (
             <Input
               aria-label={t("settings.newGroupName")}

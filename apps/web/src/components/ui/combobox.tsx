@@ -132,7 +132,11 @@ export function Combobox({
           aria-invalid={aria["aria-invalid"]}
           autoComplete="off"
           spellCheck={false}
+          // The choice is selected, so that the first letter typed replaces it and searches.
           onFocus={(event) => event.currentTarget.select()}
+          onClick={(event) => {
+            if (typed === undefined) event.currentTarget.select();
+          }}
           className={cn(
             // The chevron says it is a list, as in a Select.
             "truncate pr-8",
@@ -209,9 +213,9 @@ export function Combobox({
                           {option.hint}
                         </span>
                       )}
-                      <ComboboxPrimitive.ItemIndicator
-                        render={<Check aria-hidden className="size-3.5 shrink-0 text-primary" />}
-                      />
+                      <ComboboxPrimitive.ItemIndicator className="flex shrink-0">
+                        <Check aria-hidden className="size-3.5 text-primary" />
+                      </ComboboxPrimitive.ItemIndicator>
                     </ComboboxPrimitive.Item>
                   ))}
                 </div>

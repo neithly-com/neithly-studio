@@ -38,6 +38,7 @@ import {
 } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
@@ -471,20 +472,15 @@ export function NewWorkflowDialog({
         ) : (
           <Field>
             <FieldLabel htmlFor={ids.event}>{t("workflow.event")}</FieldLabel>
-            <Select
+            <Combobox
               id={ids.event}
               value={event?.name ?? ""}
-              className="font-mono"
+              mono
               disabled={events.length === 0}
               aria-describedby={`${ids.event}-hint`}
-              onChange={(changed) => setEventName(changed.target.value)}
-            >
-              {events.map((known) => (
-                <option key={known.path} value={known.name}>
-                  {known.name}
-                </option>
-              ))}
-            </Select>
+              options={events.map((known) => ({ value: known.name }))}
+              onValueChange={setEventName}
+            />
             <FieldDescription id={`${ids.event}-hint`}>
               {event === undefined
                 ? index.data
@@ -500,20 +496,18 @@ export function NewWorkflowDialog({
         {folders.length > 0 && (
           <Field>
             <FieldLabel htmlFor={ids.folder}>{t("workflow.folder")}</FieldLabel>
-            <Select
+            <Combobox
               id={ids.folder}
               value={place}
-              className="font-mono"
+              mono
               disabled={sending}
-              onChange={(changed) => setChosenFolder(changed.target.value)}
-            >
-              {/* Named from its application, which the window says above. */}
-              {folders.map((path) => (
-                <option key={path} value={path}>
-                  {`${path.slice(folderOf(sourceOf(path) ?? path).length + 1)}/`}
-                </option>
-              ))}
-            </Select>
+              // Named from its application, which the window says above.
+              options={folders.map((path) => ({
+                value: path,
+                label: `${path.slice(folderOf(sourceOf(path) ?? path).length + 1)}/`,
+              }))}
+              onValueChange={setChosenFolder}
+            />
           </Field>
         )}
         {/* Its file once it has a name: « Crée .workflow.ts » said nothing. */}

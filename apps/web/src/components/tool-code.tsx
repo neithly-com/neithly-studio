@@ -19,6 +19,7 @@ import type {
   ToolCode,
   UpdatedToolCode,
 } from "#src/api/generated/api.schemas";
+import { BranchSelect } from "#src/components/branch-select";
 import {
   type Choices,
   chosenFiles,
@@ -35,7 +36,6 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldLabel } from "#src/components/ui/field";
-import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
 import { impactsOf } from "#src/lib/data/tool-code-impact";
 import { projectEditorLink } from "#src/lib/links";
@@ -145,19 +145,14 @@ function Update({
     <>
       <Field className="max-w-[24rem]">
         <FieldLabel htmlFor={`${id}-branch`}>{t("toolCode.branch")}</FieldLabel>
-        <Select
+        <BranchSelect
           id={`${id}-branch`}
           value={branch}
-          className="font-mono"
+          names={names}
+          project={project}
           disabled={busy}
-          onChange={(event) => setChosen(event.target.value)}
-        >
-          {names.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </Select>
+          onValueChange={setChosen}
+        />
       </Field>
       {read.data !== undefined ? (
         <Compared
