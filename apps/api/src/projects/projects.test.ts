@@ -5781,6 +5781,75 @@ describe("the drafts of a project", () => {
     );
   });
 
+  // Feedback p. 10, still seen on staging: a `.gitkeep` left by an older commit beside files
+  // stayed, as no commit touched its folder again.
+  it("takes away, at any commit, the empty .gitkeep of a folder that holds something else (#499)", async () => {
+    const { id, head } = await started();
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "feat: folders",
+      author,
+      changes: [
+        { path: "orders/.gitkeep", content: "" },
+        { path: "orders/order.ts", content: "export {};\n" },
+        { path: "deep/.gitkeep", content: "" },
+        { path: "deep/inner/a.ts", content: "export {};\n" },
+        { path: "alone/.gitkeep", content: "" },
+        { path: "written/.gitkeep", content: "# Kept by the project.\n" },
+        { path: "written/b.ts", content: "export {};\n" },
+      ],
+    });
+    await save(id, {
+      path: "notes.md",
+      content: "# Notes\n",
+      base: held.commit,
+      baseSha: null,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "docs: notes", author, paths: ["notes.md"] })
+      .expect(201);
+    const changes = executor.commits.at(-1)!.changes;
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        { path: "notes.md", content: "# Notes\n" },
+        { path: "orders/.gitkeep", content: null },
+        { path: "deep/.gitkeep", content: null },
+      ]),
+    );
+    // A folder that holds nothing else keeps it; one written by the project stays.
+    const paths = changes.map((change) => change.path);
+    expect(paths).not.toContain("alone/.gitkeep");
+    expect(paths).not.toContain("written/.gitkeep");
+  });
+
+  it("keeps the .gitkeep of a folder the commit empties of its last file (#499)", async () => {
+    const { id, head } = await started();
+    const held = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "feat: a folder",
+      author,
+      changes: [
+        { path: "orders/.gitkeep", content: "" },
+        { path: "orders/order.ts", content: "export {};\n" },
+      ],
+    });
+    const order = await read(id, "orders/order.ts");
+    await save(id, {
+      path: "orders/order.ts",
+      content: null,
+      base: held.commit,
+      baseSha: order.sha,
+    }).expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({ branch: "main", message: "chore: no order", author, paths: ["orders/order.ts"] })
+      .expect(201);
+    expect(executor.commits.at(-1)!.changes).toEqual([{ path: "orders/order.ts", content: null }]);
+  });
+
   it("lets a folder go with its files when the commit deletes it whole (#499)", async () => {
     const { id, head } = await started();
     const held = await executor.commit(id, {
