@@ -120,6 +120,43 @@ describe("the settings of a project", () => {
       );
   });
 
+  it("sets the options of the code editor, kept in this browser (formatting, lint, theme)", async () => {
+    const screen = await renderApp(`${settings}?tab=editor`);
+    const options = screen.getByRole("region", { name: "Éditeur de code" });
+    await expect.element(options).toBeVisible();
+    // The defaults: no formatting on save, the linter's errors shown, lines not wrapped.
+    const format = options.getByRole("switch", { name: "Formater en enregistrant" });
+    const lint = options.getByRole("switch", { name: "Afficher les erreurs du linter" });
+    const wrap = options.getByRole("switch", { name: "Couper les lignes longues" });
+    await expect.element(format).not.toBeChecked();
+    await expect.element(lint).toBeChecked();
+    await expect.element(wrap).not.toBeChecked();
+    await expect
+      .element(options.getByRole("button", { name: "Moyenne" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(options.getByRole("button", { name: "Comme la console" }))
+      .toHaveAttribute("aria-pressed", "true");
+
+    await format.click();
+    await lint.click();
+    await wrap.click();
+    await options.getByRole("button", { name: "Grande" }).click();
+    await options.getByRole("button", { name: "Toujours sombre" }).click();
+    expect(getPreferences()).toMatchObject({
+      formatOnSave: true,
+      codeLint: false,
+      codeWrap: true,
+      codeSize: "large",
+      codeColors: "dark",
+    });
+    await expect
+      .element(format)
+      .toHaveAccessibleDescription(
+        "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
+      );
+  });
+
   it("renames the project, its identifier fixed", async () => {
     const sent: unknown[] = [];
     worker.use(
@@ -959,11 +996,24 @@ describe("the repository of a project", () => {
     await section
       .getByRole("textbox", { name: "Adresse du dépôt" })
       .fill("https://github.com/equipe/boutique.git");
-    await section.getByLabelText("Jeton d'accès").fill("ghp_a-token-3f9a");
+    // The token is given once, in a dialog: the form says it is given, never what it is.
+    await section.getByRole("button", { name: "Indiquer le jeton" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Indiquer le jeton d'accès" });
+    await dialog.getByLabelText("Jeton d'accès").fill("ghp_a-token-3f9a");
+    await dialog.getByRole("button", { name: "Valider" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect
+      .element(section.getByText("Jeton indiqué : il ne sera plus affiché."))
+      .toBeVisible();
+    expect(document.body.innerHTML).not.toContain("ghp_a-token-3f9a");
     await section.getByRole("button", { name: "Relier le dépôt" }).click();
 
     await expect.element(section.getByText("https://github.com/equipe/boutique.git")).toBeVisible();
     await expect.element(section.getByText("3f9a")).toBeVisible();
+    // The remote is asked whether it answers with the token.
+    await expect
+      .element(section.getByText("Connecté : le dépôt répond avec ce jeton."))
+      .toBeVisible();
     // The state of the project, in the header, says no more that the code has no remote.
     await expect
       .element(screen.getByRole("link", { name: /^Sans dépôt distant : / }))
@@ -1035,7 +1085,7 @@ describe("the repository of a project", () => {
     const linked = await renderApp(repositoryTab);
     await linked.getByRole("button", { name: "Remplacer le jeton" }).click();
     await expect
-      .element(linked.getByLabelText("Nouveau jeton"))
+      .element(linked.getByRole("dialog").getByLabelText("Jeton d'accès"))
       .toHaveAccessibleDescription(github);
     await linked.unmount();
 
@@ -1048,10 +1098,57 @@ describe("the repository of a project", () => {
     const forgejo = await renderApp(repositoryTab);
     await forgejo.getByRole("button", { name: "Remplacer le jeton" }).click();
     await expect
-      .element(forgejo.getByLabelText("Nouveau jeton"))
+      .element(forgejo.getByRole("dialog").getByLabelText("Jeton d'accès"))
       .toHaveAccessibleDescription(
         "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur Forgejo, un jeton avec la portée « repository » en lecture et écriture, rien d'autre. Il est chiffré, et ne revient jamais à la page.",
       );
+  });
+
+  it("says whether the remote answers with its token, and asks again on demand (#546)", async () => {
+    let state = "auth";
+    worker.use(
+      repositoryOf(linkedRepository),
+      http.get("*/projects/:projectId/repository/connection", () =>
+        HttpResponse.json({ state, checkedAt: "2026-12-21T08:00:00.000Z" }),
+      ),
+    );
+    const screen = await renderApp(repositoryTab);
+    const section = screen.getByRole("region", { name: "Dépôt" });
+    await expect
+      .element(section.getByText("Le dépôt refuse le jeton : remplacez-le."))
+      .toBeVisible();
+    state = "unreachable";
+    await section.getByRole("button", { name: "Vérifier la connexion à nouveau" }).click();
+    await expect
+      .element(
+        section.getByText("Le dépôt ne répond pas : vérifiez son adresse, ou réessayez plus tard."),
+      )
+      .toBeVisible();
+    state = "connected";
+    await section.getByRole("button", { name: "Vérifier la connexion à nouveau" }).click();
+    await expect
+      .element(section.getByText("Connecté : le dépôt répond avec ce jeton."))
+      .toBeVisible();
+  });
+
+  it("says when the connection cannot be checked, the execution server down", async () => {
+    worker.use(
+      repositoryOf(linkedRepository),
+      http.get("*/projects/:projectId/repository/connection", () =>
+        HttpResponse.json(
+          { statusCode: 503, problem: "executor_unavailable", message: "down" },
+          { status: 503 },
+        ),
+      ),
+    );
+    const screen = await renderApp(repositoryTab);
+    await expect
+      .element(
+        screen.getByText(
+          "La connexion n'a pas pu être vérifiée : le serveur d'exécution ne répond pas.",
+        ),
+      )
+      .toBeVisible();
   });
 
   it("replaces the token, and says when the remote refuses the new one", async () => {
@@ -1074,17 +1171,18 @@ describe("the repository of a project", () => {
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
     await section.getByRole("button", { name: "Remplacer le jeton" }).click();
-    await section.getByLabelText("Nouveau jeton").fill("ghp_wrong-0000");
-    await section.getByRole("button", { name: "Remplacer", exact: true }).click();
+    const dialog = screen.getByRole("dialog", { name: "Remplacer le jeton" });
+    await dialog.getByLabelText("Jeton d'accès").fill("ghp_wrong-0000");
+    await dialog.getByRole("button", { name: "Valider" }).click();
     await expect
-      .element(section.getByRole("alert"))
+      .element(dialog.getByRole("alert"))
       .toHaveTextContent(
         "Le dépôt distant refuse le jeton : il doit pouvoir lire et pousser sur ce dépôt.",
       );
-    await section.getByLabelText("Nouveau jeton").fill("ghp_right-77aa");
-    await section.getByRole("button", { name: "Remplacer", exact: true }).click();
+    await dialog.getByLabelText("Jeton d'accès").fill("ghp_right-77aa");
+    await dialog.getByRole("button", { name: "Valider" }).click();
     await expect.element(section.getByText("77aa")).toBeVisible();
-    await expect.element(section.getByLabelText("Nouveau jeton")).not.toBeInTheDocument();
+    await expect.element(dialog).not.toBeInTheDocument();
   });
 
   it("says what serves the remote, and where its merge requests are made (ADR 0029)", async () => {

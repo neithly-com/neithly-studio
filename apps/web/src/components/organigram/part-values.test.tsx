@@ -240,31 +240,40 @@ describe("a value of a field whose type its schema says (P15)", () => {
       .element(screen.getByRole("button", { name: "Référence" }))
       .toHaveAttribute("aria-pressed", "true");
     await screen.getByRole("button", { name: "Valeur fixe" }).click();
+    // A number and nothing else: its type is not asked (feedback p. 21).
     await expect
-      .element(screen.getByRole("combobox", { name: "quantity : son type" }))
-      .toHaveValue("number");
+      .element(screen.getByRole("textbox", { name: "quantity", exact: true }))
+      .toBeVisible();
+    expect(screen.getByRole("combobox", { name: "quantity : son type" }).query()).toBeNull();
     await screen.getByRole("textbox", { name: "quantity", exact: true }).fill("3");
     await userEvent.keyboard("{Enter}");
     expect(onCommit).toHaveBeenCalledExactlyOnceWith({ fixed: 3 });
   });
 
-  it("offers only the type of its field, and nothing, when the schema says it (#523)", async () => {
+  it("asks no type of a text or a number the schema says, but keeps null's list to leave it (#523)", async () => {
     const NAME: SchemaField = { name: "label", type: "text", code: "z.string()", at };
     const QUANTITY: SchemaField = { name: "quantity", type: "number", code: "z.int()", at };
     const write = async () => undefined;
-    for (const [field, value, options] of [
-      [NAME, "x", ["text", "null"]],
-      [QUANTITY, 3, ["number", "null"]],
+    for (const [field, value] of [
+      [NAME, "x"],
+      [QUANTITY, 3],
     ] as const) {
       const screen = await render(
         typed(field, { kind: "fixed", fixed: value, code: JSON.stringify(value) }, write),
       );
-      const select = screen.getByRole("combobox", { name: `${field.name} : son type` });
+      // Certain, the type is not asked (feedback p. 21): the value alone.
       await expect
-        .poll(() => [...select.element().querySelectorAll("option")].map((option) => option.value))
-        .toEqual(options);
+        .element(screen.getByRole("textbox", { name: field.name, exact: true }))
+        .toBeVisible();
+      expect(screen.getByRole("combobox", { name: `${field.name} : son type` }).query()).toBeNull();
       await screen.unmount();
     }
+    // Written null, the list stays, with its own type and null only.
+    const nulled = await render(typed(NAME, { kind: "fixed", fixed: null, code: "null" }, write));
+    const select = nulled.getByRole("combobox", { name: "label : son type" });
+    await expect
+      .poll(() => [...select.element().querySelectorAll("option")].map((option) => option.value))
+      .toEqual(["text", "null"]);
   });
 });
 

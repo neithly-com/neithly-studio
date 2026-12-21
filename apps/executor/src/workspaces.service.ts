@@ -2413,6 +2413,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
+  /** Whether the remote answers with this token, without the lock: it changes nothing. */
+  async checkRemote(projectId: string, token: string | undefined) {
+    const { repository } = await this.repository(projectId);
+    if ((await repository.remoteUrl()) === null) {
+      throw new Conflict("This project has no remote repository", "no_remote");
+    }
+    await repository.checkRemote(this.auth(token));
+  }
+
   /**
    * Links a remote to a project that had none: the remote must be empty, and gets every branch. It
    * is the project's once it has them, as a page may read the project meanwhile.

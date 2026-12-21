@@ -114,8 +114,14 @@ Without a remote, the code lives only in the tool: [back up its volume](installa
 or download the code from **Project settings › Repository**.
 
 To link a remote, create an empty repository at your host, and a token that can read and push. Give
-both in the settings. The address is `https`, without credentials: the token is encrypted and never
-shown again.
+both in the settings: the address in its field, the token once, in the dialog of **Give the token**.
+The address is `https`, without credentials: the token is encrypted and never shown again; the form
+says only that it is given. **Replace the token** opens the same dialog.
+
+Once linked, **Connection** says whether the repository answers with the token: connected, the token
+refused (replace it), or the repository not answering. It is asked each time the tab opens, and again
+with the button beside it. It checks that the token reads the repository; a token that may read but
+not push passes it, and the first push says so.
 
 You can also start a project from an existing repository, made by the tool or written by hand with
 its [conventions](your-code.md#conventions).

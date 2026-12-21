@@ -60,7 +60,7 @@ describe("the runs on a phone", () => {
     const list = screen.getByRole("list", { name: "Runs" });
     await expect.element(list).toBeVisible();
     expect(screen.getByRole("table").elements()).toEqual([]);
-    const card = list.getByRole("link", { name: /fulfill-order/ });
+    const card = list.getByRole("link", { name: /Préparer la commande/ });
     await expect.element(card).toMatchTextContent(/Échoué/);
     // A target of a finger, whatever the density.
     expect(card.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -98,7 +98,7 @@ describe("the runs on a phone", () => {
     key("k");
     await expect.poll(() => document.activeElement?.getAttribute("data-run")).toBe(RUN);
     await expect
-      .element(list.getByRole("link", { name: /fulfill-order/ }))
+      .element(list.getByRole("link", { name: /Préparer la commande/ }))
       .toHaveAttribute("aria-current", "true");
     expect(pane(screen).elements()).toEqual([]);
   });

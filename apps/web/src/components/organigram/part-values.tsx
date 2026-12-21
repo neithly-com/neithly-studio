@@ -255,6 +255,28 @@ const startOf = (expected: ValueType | undefined): FixedType | undefined =>
   typedOf(expected) ?? (expected?.type === "number" && !expected.array ? "number" : undefined);
 
 /**
+ * The type of a fixed value when it is certain, the schema or the column saying it (#523): only it
+ * is offered, and null, since the schema does not say whether a field may be null.
+ */
+const lockedType = (typed: Typed | undefined, expected: ValueType | undefined) =>
+  typed ??
+  (expected && !expected.array && (expected.type === "text" || expected.type === "number")
+    ? expected.type
+    : undefined);
+
+/**
+ * Whether a fixed value is a text or a number and nothing else (feedback p. 21): its type is not
+ * asked, the value alone stands. A value of a control of its own (a list, a yes or no, a day)
+ * keeps its list beside, which tells it from a text; one written null keeps it, to give the
+ * value its type back.
+ */
+const lockedPlain = (
+  typed: Typed | undefined,
+  expected: ValueType | undefined,
+  current: FixedType,
+) => typed === undefined && lockedType(typed, expected) !== undefined && current !== "null";
+
+/**
  * The types offered for a fixed value; that of its field first, when it has a control of its own,
  * in a few words: the list is as wide as the longest.
  */
@@ -279,13 +301,7 @@ function fixedTypes(
     { value: "boolean" as const, label: i18n.t("parts:value.types.boolean") },
     { value: "null" as const, label: i18n.t("parts:value.types.null") },
   ];
-  // The type is certain when the schema says it (#523): only it is offered, and nothing, since
-  // the schema does not say whether a field may be null.
-  const locked: FixedType | undefined =
-    typed ??
-    (expected && !expected.array && (expected.type === "text" || expected.type === "number")
-      ? expected.type
-      : undefined);
+  const locked = lockedType(typed, expected);
   return locked === undefined
     ? all
     : all.filter(
@@ -982,20 +998,24 @@ export function ValueEditor({
       )}
       {mode === "fixed" && list === undefined && (
         <div className="flex gap-2">
-          <Select
-            aria-label={t("value.typeOf", { name: label })}
-            value={drafts.type}
-            disabled={disabled}
-            // As wide as the browser makes a list: its longest type, whole, in either font size.
-            wrapperClassName="shrink-0"
-            {...typeSelect}
-          >
-            {fixedTypes(typed, expected, drafts.type).map((type) => (
-              <option key={type.value} value={type.value}>
-                {type.label}
-              </option>
-            ))}
-          </Select>
+          {/* A type that is certain is not asked (feedback p. 21): no list, the value alone. A
+              value written null keeps it, to give the value its type back. */}
+          {!lockedPlain(typed, expected, drafts.type) && (
+            <Select
+              aria-label={t("value.typeOf", { name: label })}
+              value={drafts.type}
+              disabled={disabled}
+              // As wide as the browser makes a list: its longest type, whole, in either font size.
+              wrapperClassName="shrink-0"
+              {...typeSelect}
+            >
+              {fixedTypes(typed, expected, drafts.type).map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </Select>
+          )}
           {drafts.type === "enum" && (
             <Select
               {...named}
@@ -3298,14 +3318,15 @@ function DatabaseValues({
         )}
       </div>
       {database.operation === "sum" && (
-        // The function of Drizzle the total calls, under its name in the code.
+        // The function of Drizzle the step calls, in words: sum, average, minimum, maximum
+        // (feedback p. 20).
         <ChoiceSelect
           label={t("calculation")}
           value={database.aggregate ?? "sum"}
           options={AGGREGATES}
+          labelOf={(choice) => t(`aggregates.${choice as (typeof AGGREGATES)[number]}`)}
           disabled={disabled || readOnly}
           className="w-48"
-          tone={() => "font-mono"}
           onChoose={(next) =>
             onEdit({ kind: "aggregate", ...part, function: next as (typeof AGGREGATES)[number] })
           }

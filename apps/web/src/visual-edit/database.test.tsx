@@ -75,7 +75,9 @@ export class ChargeOrderWorkflow {
     at: AT,
     declaredAs: "ordersTable",
     name: "orders",
-    columns: ["id", "status", "total_cents"].map((name) => ({ name, type: "text", at: AT })),
+    columns: Object.entries({ id: "uuid", status: "text", total_cents: "integer" }).map(
+      ([name, type]) => ({ name, type, at: AT }),
+    ),
   };
 
   beforeEach(() => {
@@ -113,7 +115,6 @@ export class ChargeOrderWorkflow {
     expect(served.formatRequests).toBe(0);
     const total = where.getByRole("group", { name: "total_cents ≥", exact: true });
     await total.getByRole("button", { name: "Valeur fixe" }).click();
-    await total.getByRole("combobox", { name: "total_cents ≥ : son type" }).selectOptions("number");
     await total.getByRole("textbox").fill("100");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -326,7 +327,6 @@ type Input = z.output<typeof chargeInput>;
     await screen.getByRole("option", { name: "total_cents" }).click();
     const total = values.getByRole("group", { name: "total_cents", exact: true });
     await total.getByRole("button", { name: "Valeur fixe" }).click();
-    await total.getByRole("combobox", { name: "total_cents : son type" }).selectOptions("number");
     await total.getByRole("textbox").fill("0");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -533,12 +533,13 @@ type Input = z.output<typeof chargeInput>;
       )
       .toHaveValue("2026-12-09T18:05");
 
-    // A number has no control of its own: given fixed, it starts as one.
+    // A number has no control of its own: given fixed, it is one, and its type is not asked.
     const total = await add("total_cents");
     await total.getByRole("button", { name: "Valeur fixe" }).click();
     await expect
-      .element(total.getByRole("combobox", { name: "total_cents : son type" }))
-      .toHaveValue("number");
+      .element(total.getByRole("textbox", { name: "total_cents", exact: true }))
+      .toBeVisible();
+    expect(total.getByRole("combobox", { name: "total_cents : son type" }).query()).toBeNull();
     expect(formats).toHaveLength(3);
 
     // A condition compares with a value of its column: the form follows the column chosen.
@@ -600,7 +601,6 @@ type Input = z.output<typeof chargeInput>;
     await group.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("<");
     const total = group.getByRole("group", { name: "total_cents <", exact: true });
     await total.getByRole("button", { name: "Valeur fixe" }).click();
-    await total.getByRole("combobox", { name: "total_cents < : son type" }).selectOptions("number");
     await total.getByRole("textbox").fill("3");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -1269,7 +1269,7 @@ return orderRow;`);
       "Lire une ligne",
       "Lire des lignes",
       "Compter des lignes",
-      "Additionner une colonne",
+      "Calculer sur une colonne",
       "Insérer une ligne",
       "Mettre à jour",
       "Supprimer des lignes",
@@ -1315,6 +1315,12 @@ return orderRow;`);
             path: "packages/db/src/tables/invoices.table.ts",
             declaredAs: "invoicesTable",
             name: "invoices",
+            // No column of numbers: no total offered on it.
+            columns: ["id", "status", "total_cents"].map((name) => ({
+              name,
+              type: "text",
+              at: AT,
+            })),
           },
           ORDERS,
         ]),
@@ -1401,7 +1407,9 @@ return orderRow;`);
     await expect.element(drawer, SOON).toBeVisible();
     await expect
       .element(drawer.getByRole("group", { name: "Champs gardés" }))
-      .toHaveAccessibleDescription("Chaque ligne : { id: text, status: text, total_cents: text }");
+      .toHaveAccessibleDescription(
+        "Chaque ligne : { id: uuid, status: text, total_cents: integer }",
+      );
     await expect
       .element(
         drawer
@@ -1565,8 +1573,8 @@ return orderRow;`);
     const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
     await menu.getByRole("option", { name: "Lire une ligne", exact: true }).hover();
     await expect.element(menu.getByRole("combobox", { name: "Table" })).toHaveValue("clients");
-    await menu.getByRole("option", { name: "Additionner une colonne", exact: true }).hover();
-    const preview = menu.getByRole("region", { name: "Aperçu : Additionner une colonne" });
+    await menu.getByRole("option", { name: "Calculer sur une colonne", exact: true }).hover();
+    const preview = menu.getByRole("region", { name: "Aperçu : Calculer sur une colonne" });
     const table = preview.getByRole("combobox", { name: "Table" });
     await expect.element(table).toHaveValue("orders");
     expect(
@@ -1575,7 +1583,7 @@ return orderRow;`);
         .elements()
         .map((option) => option.textContent),
     ).toEqual(["orders"]);
-    await menu.getByRole("option", { name: "Additionner une colonne", exact: true }).click();
+    await menu.getByRole("option", { name: "Calculer sur une colonne", exact: true }).click();
     // Its first column of numbers, as a number, 0 with no row: as the formatter writes it.
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -1584,11 +1592,11 @@ return orderRow;`);
       "  @Step()\n  async total() {\n    const [row] = await this.db\n      .select({ total: sum(ordersTable.total_cents).mapWith(Number) })\n      .from(ordersTable);\n    return row?.total ?? 0;\n  }\n}",
     );
     expect(formats.at(-1)).toMatch(/import \{[^}]*\bsum\b[^}]*\} from "drizzle-orm";/);
-    const drawer = screen.getByRole("complementary", { name: "total · Additionner une colonne" });
+    const drawer = screen.getByRole("complementary", { name: "total · Calculer sur une colonne" });
     await expect
       .element(
         drawer.getByText(
-          "Elle rend le total de la colonne : 0 quand aucune ligne ne remplit ses conditions.",
+          "Elle rend le résultat du calcul sur la colonne : 0 quand aucune ligne ne remplit ses conditions.",
         ),
         SOON,
       )
@@ -1596,7 +1604,7 @@ return orderRow;`);
     expect(drawer.getByRole("group", { name: /^Si aucune ligne/ }).query()).toBeNull();
 
     // The columns of numbers of its table, an integer or a decimal.
-    const summed = drawer.getByRole("combobox", { name: "Colonne additionnée" });
+    const summed = drawer.getByRole("combobox", { name: "Sur la colonne" });
     await expect.element(summed).toHaveValue("total_cents");
     expect(
       summed
@@ -1612,6 +1620,13 @@ return orderRow;`);
     // (#527) The calculation: its sum, average, smallest or largest value.
     const calculation = drawer.getByRole("combobox", { name: "Calcul" });
     await expect.element(calculation).toHaveValue("sum");
+    // In words, not the names of the functions of the code (feedback p. 20).
+    expect(
+      calculation
+        .getByRole("option")
+        .elements()
+        .map((option) => option.textContent),
+    ).toEqual(["Somme", "Moyenne", "Minimum", "Maximum"]);
     await calculation.selectOptions("avg");
     await expect
       .poll(() => formats.at(-1), SOON)
@@ -1632,7 +1647,7 @@ return orderRow;`);
       "Lire une ligne",
       "Lire des lignes",
       "Compter des lignes",
-      "Additionner une colonne",
+      "Calculer sur une colonne",
       "Insérer une ligne",
       "Mettre à jour",
       "Supprimer des lignes",

@@ -1,3 +1,4 @@
+import { Dialog } from "@base-ui/react/dialog";
 import {
   type CommitConvention,
   commitConventionSchema,
@@ -9,7 +10,14 @@ import {
 } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import {
+  CircleCheck,
+  CircleX,
+  KeyRound,
+  LoaderCircle,
+  RefreshCw,
+  TriangleAlert,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -18,12 +26,14 @@ import {
   fetchRepository,
   getGetRepositoryQueryKey,
   getListProjectsQueryKey,
+  getReadRepositoryConnectionQueryKey,
   linkRemote,
   replaceRepositoryToken,
   setCommitConvention,
   setRepositoryHost,
   useGetRepository,
   useReadBranchProtection,
+  useReadRepositoryConnection,
 } from "#src/api/generated/api";
 import type {
   Project,
@@ -36,7 +46,9 @@ import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
 import { ToolCodeSection } from "#src/components/tool-code";
 import { Button } from "#src/components/ui/button";
+import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
+import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
@@ -189,6 +201,7 @@ function RemoteFields({
   token,
   errors,
   optional,
+  tokenOnce = false,
   onChange,
 }: {
   url: string;
@@ -196,6 +209,8 @@ function RemoteFields({
   errors: StartErrors;
   /** The address may stay empty: then the project has no remote. */
   optional: boolean;
+  /** The token given once, in a dialog, and never shown again (#546), rather than a field. */
+  tokenOnce?: boolean;
   onChange: (value: { url: string; token: string }) => void;
 }) {
   const { t } = useTranslation(["repository", "projects"]);
@@ -230,13 +245,167 @@ function RemoteFields({
         </FieldDescription>
         {errors.url !== undefined && <FieldError errors={[{ message: errors.url }]} />}
       </Field>
-      <TokenField
-        value={token}
-        error={errors.token}
-        host={hostOfAddress(url)}
-        onChange={(value) => onChange({ url, token: value })}
-      />
+      {tokenOnce ? (
+        <TokenOnce
+          given={token !== ""}
+          error={errors.token}
+          host={hostOfAddress(url)}
+          onGive={(value) => onChange({ url, token: value })}
+        />
+      ) : (
+        <TokenField
+          value={token}
+          error={errors.token}
+          host={hostOfAddress(url)}
+          onChange={(value) => onChange({ url, token: value })}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * The token of a remote to link, given once in a dialog: the form then says only that it is given,
+ * never what it is, and it can be given again.
+ */
+function TokenOnce({
+  given,
+  error,
+  host,
+  onGive,
+}: {
+  given: boolean;
+  error: string | undefined;
+  host: RepositoryHost | null;
+  onGive: (token: string) => void;
+}) {
+  const { t } = useTranslation("repository");
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <Field data-invalid={error !== undefined}>
+      <span id={`${id}-label`} className="text-sm font-medium">
+        {t("token.label")}
+      </span>
+      <div
+        role="group"
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-hint`}
+        className={cn(
+          "flex min-h-11 items-center justify-between gap-3 rounded-lg border px-3 py-1.5",
+          error !== undefined && "border-destructive",
+        )}
+      >
+        <span className={cn("flex items-center gap-2 text-sm", !given && "text-muted-foreground")}>
+          <KeyRound
+            aria-hidden
+            className={cn("size-4 shrink-0", given && "text-status-completed")}
+          />
+          {given ? t("token.given") : t("token.notGiven")}
+        </span>
+        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+          {given ? t("token.change") : t("token.give")}
+        </Button>
+      </div>
+      <FieldDescription id={`${id}-hint`}>
+        {tokenRights(host)} {t("token.hidden")}
+      </FieldDescription>
+      {error !== undefined && <FieldError errors={[{ message: error }]} />}
+      <TokenDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("token.giveTitle")}
+        host={host}
+        submit={t("token.confirm")}
+        onToken={async (token) => {
+          onGive(token);
+          return undefined;
+        }}
+      />
+    </Field>
+  );
+}
+
+/**
+ * A dialog that takes a token: checked by its schema, then handed to `onToken`, which answers why
+ * it is refused, or nothing to close the dialog. The field is empty each time it opens.
+ */
+function TokenDialog({
+  open,
+  onOpenChange,
+  title,
+  hint,
+  host,
+  submit,
+  onToken,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  hint?: string;
+  host: RepositoryHost | null;
+  submit: string;
+  onToken: (token: string) => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation(["repository", "common"]);
+  const [token, setToken] = useState("");
+  const [error, setError] = useState<string>();
+  const [failure, setFailure] = useState<string>();
+  const [sending, setSending] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setToken("");
+      setError(undefined);
+      setFailure(undefined);
+    }
+  }
+  return (
+    <DialogShell
+      open={open}
+      onOpenChange={(next) => {
+        if (!sending) onOpenChange(next);
+      }}
+      className="max-w-[32rem] p-5"
+    >
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setFailure(undefined);
+          const parsed = repositoryTokenSchema.safeParse(token);
+          if (!parsed.success) {
+            setError(parsed.error.issues[0]?.message);
+            return;
+          }
+          setError(undefined);
+          setSending(true);
+          try {
+            const refused = await onToken(parsed.data);
+            if (refused === undefined) onOpenChange(false);
+            else setFailure(refused);
+          } finally {
+            setSending(false);
+          }
+        }}
+      >
+        <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
+        <TokenField value={token} error={error} host={host} onChange={setToken} />
+        {hint !== undefined && <p className="text-sm text-muted-foreground">{hint}</p>}
+        <FormError message={failure} />
+        <div className="flex justify-end gap-2">
+          <Dialog.Close render={<Button type="button" variant="ghost" />} disabled={sending}>
+            {t("common:actions.cancel")}
+          </Dialog.Close>
+          <Button type="submit" disabled={sending}>
+            {sending ? t("common:checking") : submit}
+          </Button>
+        </div>
+      </form>
+    </DialogShell>
   );
 }
 
@@ -298,8 +467,13 @@ export function TokenField({
 /** The repository in the page's cache, as the last answer gave it. */
 function useKeepRepository(projectId: string) {
   const queryClient = useQueryClient();
-  return (repository: Repository) =>
+  return (repository: Repository) => {
     queryClient.setQueryData(getGetRepositoryQueryKey(projectId), repository);
+    // A token replaced, a remote linked or fetched: the state of the connection is asked again.
+    void queryClient.invalidateQueries({
+      queryKey: getReadRepositoryConnectionQueryKey(projectId),
+    });
+  };
 }
 
 /**
@@ -711,6 +885,7 @@ function LinkRemote({ project }: { project: Project }) {
         token={remote.token}
         errors={errors}
         optional={false}
+        tokenOnce
         onChange={setRemote}
       />
       <FormError message={failure} />
@@ -769,6 +944,10 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
             />
           )}
         </dd>
+        <dt className="text-muted-foreground">{t("connection.label")}</dt>
+        <dd>
+          <ConnectionState projectId={project.id} />
+        </dd>
         <dt className="text-muted-foreground">{t("remote.lastFetch")}</dt>
         <dd>
           <Time value={repository.fetchedAt} />
@@ -794,11 +973,9 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
         >
           <RefreshCw aria-hidden /> {fetching ? t("remote.fetching") : t("remote.fetch")}
         </Button>
-        {!replacing && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setReplacing(true)}>
-            {remote.tokenHint === null ? t("token.give") : t("token.replace")}
-          </Button>
-        )}
+        <Button type="button" variant="outline" size="sm" onClick={() => setReplacing(true)}>
+          {remote.tokenHint === null ? t("token.give") : t("token.replace")}
+        </Button>
         {!choosing && (
           <Button type="button" variant="outline" size="sm" onClick={() => setChoosing(true)}>
             {t("remote.correctHost")}
@@ -816,16 +993,22 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
           }}
         />
       )}
-      {replacing && (
-        <ReplaceToken
-          project={project}
-          host={remote.host?.kind ?? hostOfAddress(remote.url)}
-          onDone={(repository) => {
-            if (repository) keep(repository);
-            setReplacing(false);
-          }}
-        />
-      )}
+      <TokenDialog
+        open={replacing}
+        onOpenChange={setReplacing}
+        title={remote.tokenHint === null ? t("token.give") : t("token.replace")}
+        hint={t("token.checkHint")}
+        host={remote.host?.kind ?? hostOfAddress(remote.url)}
+        submit={t("token.confirm")}
+        onToken={async (token) => {
+          try {
+            keep(await replaceRepositoryToken(project.id, { token }));
+            return undefined;
+          } catch (failed) {
+            return repositoryRefusal(failed);
+          }
+        }}
+      />
     </div>
   );
 }
@@ -903,60 +1086,43 @@ function ChooseHost({
   );
 }
 
-function ReplaceToken({
-  project,
-  host,
-  onDone,
-}: {
-  project: Project;
-  host: RepositoryHost | null;
-  onDone: (repository?: Repository) => void;
-}) {
-  const { t } = useTranslation(["repository", "common"]);
-  const [token, setToken] = useState("");
-  const [error, setError] = useState<string>();
-  const [failure, setFailure] = useState<string>();
-  const [sending, setSending] = useState(false);
+/**
+ * Whether the remote answers with the token kept, asked as the page opens and again on demand:
+ * its state in a word and a colour, and what to do when it does not.
+ */
+function ConnectionState({ projectId }: { projectId: string }) {
+  const { t } = useTranslation("repository");
+  const query = useReadRepositoryConnection(projectId, {
+    query: { retry: false, refetchOnWindowFocus: false },
+  });
+  const state = query.isFetching
+    ? "checking"
+    : (query.data?.state ?? (query.isError ? "unknown" : "checking"));
+  const icon = {
+    checking: (
+      <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-muted-foreground" />
+    ),
+    connected: <CircleCheck aria-hidden className="size-4 shrink-0 text-status-completed" />,
+    auth: <CircleX aria-hidden className="size-4 shrink-0 text-status-failed" />,
+    failed: <CircleX aria-hidden className="size-4 shrink-0 text-status-failed" />,
+    unreachable: <TriangleAlert aria-hidden className="size-4 shrink-0 text-status-waiting" />,
+    unknown: <TriangleAlert aria-hidden className="size-4 shrink-0 text-status-waiting" />,
+  }[state];
   return (
-    <form
-      noValidate
-      className="flex flex-col gap-3 rounded-lg border p-3"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setFailure(undefined);
-        const parsed = repositoryTokenSchema.safeParse(token);
-        if (!parsed.success) {
-          setError(parsed.error.issues[0]?.message);
-          return;
-        }
-        setError(undefined);
-        setSending(true);
-        try {
-          onDone(await replaceRepositoryToken(project.id, { token: parsed.data }));
-        } catch (failed) {
-          setFailure(repositoryRefusal(failed));
-        } finally {
-          setSending(false);
-        }
-      }}
-    >
-      <TokenField
-        label={t("token.new")}
-        value={token}
-        error={error}
-        host={host}
-        onChange={setToken}
-      />
-      <p className="text-sm text-muted-foreground">{t("token.checkHint")}</p>
-      <FormError message={failure} />
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={() => onDone()}>
-          {t("common:actions.cancel")}
-        </Button>
-        <Button type="submit" disabled={sending}>
-          {sending ? t("common:checking") : t("common:actions.replace")}
-        </Button>
-      </div>
-    </form>
+    <span className="flex min-h-6 items-center gap-2">
+      {icon}
+      <span role="status" className="min-w-0">
+        {t(`connection.${state}`)}
+      </span>
+      {state !== "checking" && (
+        <IconButton
+          label={t("connection.checkAgain")}
+          className="-my-1 shrink-0"
+          onClick={() => void query.refetch()}
+        >
+          <RefreshCw aria-hidden />
+        </IconButton>
+      )}
+    </span>
   );
 }

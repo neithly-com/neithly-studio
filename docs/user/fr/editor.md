@@ -17,7 +17,7 @@ un enregistrement dure un instant, et rien n'est perdu.
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
-fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier, et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche, et montre chaque ligne trouvée dans les couleurs de son fichier.
+fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier (un `.gitkeep` vide laissé à côté d'autres fichiers part au commit suivant, quoi qu'il change), et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche, et montre chaque ligne trouvée dans les couleurs de son fichier.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
 grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres. La page des réglages dit aussi la vue où s'ouvre chaque type de fichier
 (workflows, événements, tables, fichiers CSV et Markdown), tant que vous n'en choisissez pas une autre
@@ -58,6 +58,8 @@ que vous changez dans la vue Code. Rien n'est perdu en changeant de vue.
 
 La condition d'un Si a deux côtés, **En code** et **Formulaire** : le formulaire liste des comparaisons reliées par _et_ ou _ou_, et il est proposé quand la condition est faite de telles comparaisons. Chaque groupe a son propre interrupteur _et_/_ou_ ; **Ajouter un groupe** en imbrique un dans un autre (trois niveaux au plus, chacun avec une bordure de sa couleur), et la poignée à côté d'une condition ou d'un groupe la glisse ailleurs, dans son groupe ou dans un autre.
 
+Une valeur d'un pas est une **Référence** (un nom que le code a à cet endroit), une **Valeur fixe** ou une **Expression**. Quand le champ ou la colonne dit le type d'une valeur fixe (un texte, un nombre), aucun type n'est demandé : vous tapez la valeur seule.
+
 Un pas qui lit des lignes peut calculer une colonne : sous les colonnes gardées, **Ajouter une colonne calculée** prend un nom et un type : **Concaténer** (des colonnes et des textes, l'un après l'autre) **Calcul** (des colonnes et des nombres, avec `+ - * / %` entre eux) ou **Date** (l'année, le mois ou le jour d'une date, les jours entre deux dates, une date quelques jours plus tard), construits avec des listes, sans code à écrire. **Avancé** prend une expression sur les colonnes de la table (`prenom || ' ' || nom`, `total_cents * 2`), avec du texte, des nombres, `+ - * / %`, `||` et les fonctions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` et `round`, et `year`, `month`, `day`, `days_between` et `add_days` pour les dates. Elle est écrite dans le `select` du pas, et sa corbeille la retire.
 
 Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Un bloc de code, et une étape écrite en code, y montrent leur code en couleur, avec un bouton **Ouvrir dans l'éditeur** qui mène à lui dans la vue Code. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
@@ -69,7 +71,7 @@ ou sur la question qui vous demande de confirmer la suppression.
 Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus courantes sont un nom
 déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
 
-L'étape qui additionne une colonne en donne aussi la moyenne, la plus petite ou la plus grande valeur : choisissez le **Calcul** dans son tiroir.
+L'étape **Calculer sur une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres : choisissez le **Calcul** dans son tiroir, puis la colonne **Sur la colonne**.
 
 L'onglet **Réglages** d'un workflow montre ce qui le lance. Un départ par événement se change en choisissant un autre événement ; tout autre départ écrit `trigger: { type: "…" }` (http, cron, table, discord) se change dans la liste **Type de départ**, qui réécrit ce `type` et rien d'autre.
 
@@ -83,6 +85,12 @@ projet.
 Le linter du projet (oxlint) marque ses remarques dans le code, à côté des erreurs de type, environ
 une seconde après la dernière frappe. Survolez une marque pour la lire ; quand le linter a une
 correction, elle est proposée sous le message.
+
+L'onglet **Éditeur** des réglages du projet règle l'éditeur de code, dans ce navigateur et pour tous
+les projets : **Formater en enregistrant** (Ctrl S formate un fichier TypeScript avec le formateur du
+projet, puis l'enregistre), **Afficher les erreurs du linter** (désactivé, seules les erreurs de type
+sont dessinées), **Couper les lignes longues**, la **taille** du code et ses **couleurs** : comme le
+thème de la console, ou toujours sombres.
 
 Les fichiers Python d'une application FastAPI sont colorés eux aussi, et leurs erreurs viennent de
 Pyright, que l'extension FastAPI apporte. Pyright lit les bibliothèques que l'application a

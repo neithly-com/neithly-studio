@@ -113,11 +113,8 @@ function Rows({
     <ul className="flex flex-col gap-1">
       {rows.map((row) => (
         <li key={row.key} className="flex flex-wrap items-baseline gap-x-1.5">
-          <Link
-            {...workflowLink(place, row.slug)}
-            className={cn("hit-area font-mono text-[0.8rem]", textLink)}
-          >
-            {row.slug}
+          <Link {...workflowLink(place, row.slug)} className={cn("hit-area", textLink)}>
+            {row.name}
           </Link>
           {apps && <span className="text-xs text-muted-foreground">{row.application.name}</span>}
         </li>

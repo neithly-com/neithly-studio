@@ -134,7 +134,52 @@ export class DraftsService {
         changes.push({ path: keep, content: "" });
       }
     }
-    return changes;
+    return [...changes, ...(await this.staleKeepers(projectId, branch, rows, changes))];
+  }
+
+  /**
+   * The empty `.gitkeep` files that older commits left beside other files, in folders this commit
+   * does not touch (feedback p. 10): they hold nothing, and go with it. A folder holds something
+   * when any path is under it, a file of a subfolder too.
+   */
+  private async staleKeepers(
+    projectId: string,
+    branch: string,
+    rows: readonly Row[],
+    decided: readonly { path: string }[],
+  ): Promise<{ path: string; content: null }[]> {
+    let paths: readonly string[];
+    try {
+      ({ paths } = await this.executor.fileList(projectId, branch));
+    } catch {
+      return [];
+    }
+    const said = new Set([...rows.map((row) => row.path), ...decided.map((change) => change.path)]);
+    // The folders the commit touches are settled above, by what it leaves in them.
+    const touched = new Set(rows.map((row) => row.path.slice(0, row.path.lastIndexOf("/") + 1)));
+    const candidates = paths.filter(
+      (path) =>
+        path.endsWith("/.gitkeep") &&
+        !said.has(path) &&
+        !touched.has(path.slice(0, -".gitkeep".length)) &&
+        paths.some(
+          (other) => other !== path && other.startsWith(path.slice(0, -".gitkeep".length)),
+        ),
+    );
+    const stale: { path: string; content: null }[] = [];
+    for (const keep of candidates) {
+      const folder = keep.slice(0, -"/.gitkeep".length);
+      try {
+        const { entries } = await this.executor.tree(projectId, branch, folder);
+        // Only an empty one is the tool's own: one with a text is the project's, and stays.
+        if (entries.find((entry) => entry.path === keep)?.size === 0) {
+          stale.push({ path: keep, content: null });
+        }
+      } catch {
+        // Gone meanwhile: nothing to take away.
+      }
+    }
+    return stale;
   }
 
   private unchanged(row: Row) {

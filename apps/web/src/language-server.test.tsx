@@ -11,6 +11,7 @@ import type { Repository } from "#src/api/generated/api.schemas";
 import { lockOf } from "#src/components/file-editor";
 import { hoverDom, languageServer, offsetOf, positionOf } from "#src/components/language-server";
 import { LanguageServerClient, ROOT, statusOfClose } from "#src/lib/editor/language-server";
+import { setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -529,6 +530,22 @@ describe("the language server in the editor", () => {
     expect(document.querySelector(".cm-tooltip-lint .cm-diagnosticAction")?.textContent).toBe(
       "Remove it",
     );
+  });
+
+  it("asks the linter nothing when the option of the editor turns its errors off", async () => {
+    setPreferences({ codeLint: false });
+    let linters = 0;
+    const counted = lsp.addEventListener("connection", ({ client }) => {
+      if (new URL(client.url).searchParams.get("server") === "lint") linters += 1;
+    });
+    worker.use(counted);
+    await renderApp(page, { keepPreferences: true });
+    // TypeScript still draws its own errors.
+    await expect.poll(() => document.querySelector(".cm-lintRange-error")).not.toBeNull();
+    expect(linters).toBe(0);
+    expect(
+      [...document.querySelectorAll(".cm-lintRange-warning")].map((range) => range.textContent),
+    ).not.toContain("const");
   });
 
   it("says a common error of TypeScript in French, what TypeScript said under it", async () => {

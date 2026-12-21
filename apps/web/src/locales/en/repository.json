@@ -71,10 +71,24 @@
     },
     "short": "Token",
     "none": "None: the repository can be read without a token, and the tool cannot push to it.",
-    "give": "Give a token",
+    "give": "Give the token",
     "replace": "Replace the token",
-    "new": "New token",
-    "checkHint": "The tool fetches the repository with this token before keeping it: a refused token is never saved."
+    "checkHint": "The tool fetches the repository with this token before keeping it: a refused token is never saved.",
+    "given": "Token given: it will not be shown again.",
+    "notGiven": "No token given.",
+    "change": "Change the token",
+    "giveTitle": "Give the access token",
+    "confirm": "Confirm"
+  },
+  "connection": {
+    "label": "Connection",
+    "checking": "Checking the connection…",
+    "connected": "Connected: the repository answers with this token.",
+    "auth": "The repository refuses the token: replace it.",
+    "unreachable": "The repository does not answer: check its address, or try again later.",
+    "failed": "The repository refused the check.",
+    "unknown": "The connection could not be checked: the execution server does not answer.",
+    "checkAgain": "Check the connection again"
   },
   "branches": {
     "edit": "Edit<hidden> {{name}}</hidden>",

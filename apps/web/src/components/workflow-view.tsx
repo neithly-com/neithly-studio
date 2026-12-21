@@ -132,15 +132,12 @@ interface PlanRead {
   refetch: () => unknown;
 }
 
-/** A workflow and its application, linked: « ship-order (Expéditions) ». */
+/** A workflow and its application, linked: « Expédier la commande (Expéditions) ». */
 function RowLink({ row, place }: { row: FluxRow; place: EnvironmentPlace }) {
   return (
     <span>
-      <Link
-        {...workflowLink(place, row.slug)}
-        className={cn("hit-area font-mono text-[0.8rem]", textLink)}
-      >
-        {row.slug}
+      <Link {...workflowLink(place, row.slug)} className={cn("hit-area", textLink)}>
+        {row.name}
       </Link>{" "}
       <span className="text-muted-foreground">({row.application.name})</span>
     </span>
