@@ -32,6 +32,12 @@ const named = (column: keyof typeof SOURCE_WORDS.runs.columns) => ({
  * with the column of the menus (788 px), fit beside it from 1440 px (793 px, a scroll bar beside
  * the page): the status holds its words but the longest, the workflow a slug of 15 characters.
  */
+/** The tooltip of a workflow named by its name: « name · slug », whole where its cell cuts it. */
+export const titleOf = (slug: string, names: ReadonlyMap<string, string> | undefined) => {
+  const name = names?.get(slug);
+  return name === undefined || name === slug ? slug : `${name} · ${slug}`;
+};
+
 export const RUN_COLUMNS = helper.columns([
   helper.accessor("status", {
     id: "status",
@@ -54,7 +60,7 @@ export const RUN_COLUMNS = helper.columns([
       const slug = info.getValue();
       const names = (info.table.options.meta as { names?: ReadonlyMap<string, string> } | undefined)
         ?.names;
-      return <span title={slug}>{names?.get(slug) ?? slug}</span>;
+      return <span title={titleOf(slug, names)}>{names?.get(slug) ?? slug}</span>;
     },
   }),
   helper.accessor("createdAt", {
