@@ -102,7 +102,6 @@
   "noGroup": "No group",
   "application": {
     "upcoming": "Coming soon: its code is waiting for a commit or a merge",
-    "noFolder": "No folder in the repository",
     "noRepository": "This project has no repository yet: its applications will come from its apps/* folders.",
     "notDeployed": "Not deployed",
     "byTool": {
