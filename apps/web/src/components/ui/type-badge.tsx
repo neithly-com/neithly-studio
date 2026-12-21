@@ -102,6 +102,15 @@ const LOOKS: Record<TypeFamily, { icon: LucideIcon; color: string }> = {
 };
 
 /**
+ * The icon of a type alone, for what cannot hold more: the option of a list of types (drawn by the
+ * page where the browser lets it, else only its words show).
+ */
+export function TypeIcon({ type, family = familyOf(type) }: { type: string; family?: TypeFamily }) {
+  const { icon: Icon, color } = LOOKS[family];
+  return <Icon aria-hidden className={cn("size-3.5 shrink-0", color)} />;
+}
+
+/**
  * A type: its icon, then its name, both in the colour of its family. `onOpen` makes a named type
  * (a data type of the project) a button that goes to its definition; a base type has none.
  */
@@ -110,6 +119,7 @@ export function TypeBadge({
   family = familyOf(type),
   onOpen,
   iconOnly = false,
+  inline = false,
   className,
 }: {
   type: string;
@@ -117,9 +127,19 @@ export function TypeBadge({
   onOpen?: (() => void) | undefined;
   /** The icon alone, its name in the title: where the room is short. */
   iconOnly?: boolean;
+  /** In the flow of a sentence: no box of its own, so that the sentence reads as one text. */
+  inline?: boolean;
   className?: string;
 }) {
   const { icon: Icon, color } = LOOKS[family];
+  if (inline) {
+    return (
+      <span className={cn(color, className)}>
+        <Icon aria-hidden className="mr-1 inline size-3.5 align-[-0.15em]" />
+        <span className="font-mono">{type}</span>
+      </span>
+    );
+  }
   const body: ReactNode = (
     <>
       <Icon aria-hidden className="size-3.5 shrink-0" />
