@@ -75,8 +75,6 @@ export interface KnownEvent extends Imported {
  */
 export interface KnownWorkflow {
   slug: string;
-  /** Its own name, when it has one. */
-  name?: string;
 }
 
 /**

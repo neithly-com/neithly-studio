@@ -9,7 +9,7 @@ const PATH = "apps/api/src/orders/ship-order.workflow.ts";
 
 /** A workflow an event starts, whose `run` is the body given. */
 function workflow(body: string, trigger = `{ type: "event", event: "order.paid" }`) {
-  const text = `import { emit, group, sleep, step, waitFor, Workflow } from "@repo/workflow";
+  const text = `import { emit, group, launch, sleep, step, waitFor, Workflow } from "@repo/workflow";
 
 @Workflow({ slug: "ship-order", version: 1, trigger: ${trigger} })
 export class ShipOrderWorkflow {
@@ -142,5 +142,13 @@ describe("compareVersions", () => {
     expect(
       compareVersions(workflow(BEFORE, http), workflow(`    await step("x", async () => 0);`)),
     ).toEqual({ breaking: false, reasons: [] });
+  });
+
+  it("breaks on a launch whose workflow changed, and on one removed", () => {
+    const launched = BEFORE + `\n    await launch("invoice", {});`;
+    const base = (body: string) => compareVersions(workflow(launched), workflow(body));
+    expect(base(launched)).toEqual({ breaking: false, reasons: [] });
+    expect(base(launched.replace('"invoice"', '"restock"')).breaking).toBe(true);
+    expect(base(BEFORE).breaking).toBe(true);
   });
 });

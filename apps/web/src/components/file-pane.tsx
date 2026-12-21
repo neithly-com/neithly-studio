@@ -820,7 +820,7 @@ export function FilePane({
         ) {
           return [];
         }
-        return [{ slug, ...(workflow.name === undefined ? {} : { name: workflow.name }) }];
+        return [{ slug }];
       })
       .toSorted((a, b) => a.slug.localeCompare(b.slug));
   }, [index.data, path, appSource]);

@@ -59,15 +59,15 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toContain('await emit("order.paid", { order_id: input.order_id });');
   });
 
-  it("launches another workflow with the fields of its input, and changes the workflow (ST-13)", async () => {
+  it("launches another workflow with the fields of its input, from a select of the workflows (ST-13)", async () => {
     served.watchOrder = WATCH.replace(
       'await emit("order.watched", { order_id: input.order_id });',
       'await launch("charge-order", { amount: input.order_id });',
     ).replace("import { emit, Step }", "import { launch, Step }");
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>
-        indexOf(
-          INDEXED.map((element) =>
+        indexOf([
+          ...INDEXED.map((element) =>
             element.kind === "workflow" && element.slug === "charge-order"
               ? {
                   ...element,
@@ -80,7 +80,8 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
                 }
               : element,
           ),
-        ),
+          { ...INDEXED.find((element) => element.kind === "workflow"), slug: "refund-order" },
+        ]),
       ),
     );
     const screen = await open(WATCH_ORDER);
@@ -97,6 +98,13 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     // The field the call does not give yet is offered by name, as the workflow asks it.
     await given.getByRole("button", { name: "Ajouter un champ" }).click();
     await expect.element(screen.getByRole("option", { name: "currency" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+
+    // Another workflow: its slug is written over the old one, the input stays as it was.
+    await chosen.selectOptions("refund-order");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('await launch("refund-order", { amount: input.order_id });');
   });
 
   it("writes the condition of an if, and refuses a name the code does not have there", async () => {

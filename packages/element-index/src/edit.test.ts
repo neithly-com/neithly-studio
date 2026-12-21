@@ -794,10 +794,6 @@ describe("adding a part", () => {
   });
 
   it("adds a launch of another workflow by its slug, reads it back and takes it off", () => {
-    const loop = workflowOf(SHIP_ORDER).outline.find(
-      (node) => node.kind === "try" || node.kind === "group",
-    );
-    expect(loop).toBeDefined();
     const added = edited(SHIP_ORDER, {
       kind: "insert",
       place: { last: "run" },

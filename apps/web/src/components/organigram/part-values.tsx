@@ -3832,7 +3832,6 @@ export function PartValues({
   }
 }
 
-/** The event an « Émettre » sends, changed among those of its application (#525). */
 /** The workflow a « Lancer un workflow » launches, among those of the application (ST-13). */
 function LaunchedChoice({
   workflow,
@@ -3861,6 +3860,7 @@ function LaunchedChoice({
   );
 }
 
+/** The event an « Émettre » sends, changed among those of its application (#525). */
 function EmittedChoice({
   event,
   events,
