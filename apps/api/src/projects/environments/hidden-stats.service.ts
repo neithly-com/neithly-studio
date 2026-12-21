@@ -1,9 +1,10 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type Db, hiddenStatsTable, projectsTable } from "@repo/db";
 import { type HiddenStats, MAX_HIDDEN_STATS } from "@repo/schemas";
 import { and, asc, count, eq } from "drizzle-orm";
 
 import { DB } from "#src/database";
+import { refuse } from "#src/refusals";
 
 /**
  * The workflows a project leaves out of the statistics of its console (ADR 0022): a filter of
@@ -19,7 +20,7 @@ export class HiddenStatsService {
       .from(projectsTable)
       .where(eq(projectsTable.id, projectId));
     if (!project) {
-      throw new NotFoundException("No such project");
+      throw refuse.notFound("no_such_project", "No such project");
     }
     const rows = await this.db
       .select({ workflow: hiddenStatsTable.workflow })
@@ -39,7 +40,7 @@ export class HiddenStatsService {
         .where(eq(projectsTable.id, projectId))
         .for("update");
       if (!project) {
-        throw new NotFoundException("No such project");
+        throw refuse.notFound("no_such_project", "No such project");
       }
       const [{ hidden } = { hidden: 0 }] = await tx
         .select({ hidden: count() })
@@ -55,8 +56,10 @@ export class HiddenStatsService {
         return;
       }
       if (hidden >= MAX_HIDDEN_STATS) {
-        throw new BadRequestException(
+        throw refuse.badRequest(
+          "hidden_stats_limit",
           `The project hides ${MAX_HIDDEN_STATS} workflows from its statistics already`,
+          { max: MAX_HIDDEN_STATS },
         );
       }
       await tx.insert(hiddenStatsTable).values({ projectId, workflow });

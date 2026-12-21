@@ -7,13 +7,11 @@ import {
   Get,
   HttpCode,
   Inject,
-  NotFoundException,
   Param,
   Post,
   Req,
   Res,
   SerializeOptions,
-  UnauthorizedException,
 } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
@@ -38,10 +36,11 @@ import type { z } from "zod";
 import { PasskeysService } from "#src/accounts/passkeys.service";
 import { sessionCookie } from "#src/accounts/session-cookie";
 import { ForReaders, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { refuse } from "#src/refusals";
 
 /** The account the guard signed the request in with: before the first account, none. */
 function accountOf(request: SignedInRequest): Account {
-  if (!request.account) throw new UnauthorizedException("Sign in first");
+  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
   return request.account;
 }
 
@@ -116,7 +115,7 @@ export class PasskeysController {
     @Req() request: SignedInRequest,
   ) {
     if (!(await this.passkeys.remove(accountOf(request), passkeyId))) {
-      throw new NotFoundException("No such passkey");
+      throw refuse.notFound("no_such_passkey", "No such passkey");
     }
   }
 }

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   applicationsTable,
   type Db,
@@ -56,6 +56,7 @@ import {
 import { Formatter } from "#src/projects/repository/formatter";
 import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
 import { HostClient, recognizeHost } from "#src/projects/repository/repository-hosts";
+import { refuse } from "#src/refusals";
 
 /**
  * The base of the generator, which the bundled API ships next to itself (rspack.config.ts). From
@@ -115,7 +116,7 @@ export class RepositoryService {
       .select({ id: projectsTable.id, name: projectsTable.name, slug: projectsTable.slug })
       .from(projectsTable)
       .where(eq(projectsTable.id, projectId));
-    if (!project) throw new NotFoundException("No such project");
+    if (!project) throw refuse.notFound("no_such_project", "No such project");
     return project;
   }
 
@@ -453,7 +454,7 @@ export class RepositoryService {
       }
       await this.executor.deleteWorkspace(projectId).catch(() => undefined);
       // The project went meanwhile, and its workspace with it.
-      if (isForeignKeyViolation(error)) throw new NotFoundException("No such project");
+      if (isForeignKeyViolation(error)) throw refuse.notFound("no_such_project", "No such project");
       throw error;
     }
   }

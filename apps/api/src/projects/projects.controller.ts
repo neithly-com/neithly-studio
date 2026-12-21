@@ -6,7 +6,6 @@ import {
   Get,
   HttpCode,
   Inject,
-  NotFoundException,
   Param,
   Patch,
   Post,
@@ -105,6 +104,7 @@ import { HiddenStatsService } from "#src/projects/environments/hidden-stats.serv
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
+import { refuse } from "#src/refusals";
 
 /** The most runs the platform asks for in a page. */
 const MAX_RUNS_PER_PAGE = 100;
@@ -731,7 +731,7 @@ export class ProjectsController {
       (item) => item.applicationId === params.applicationId,
     );
     if (!(deployed && servesAdmin(deployed))) {
-      throw new NotFoundException("No API of this id is deployed in this environment");
+      throw refuse.notFound("no_api_deployed", "No API of this id is deployed in this environment");
     }
     const document = await this.admin.openApi(deployed.url, { dev: deployed.dev });
     return { readAt: new Date().toISOString(), routes: routesOf(document) };

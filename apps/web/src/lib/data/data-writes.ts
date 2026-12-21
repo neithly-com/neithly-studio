@@ -48,7 +48,8 @@ export function writeFailure(
     });
   }
   if (status === 403) {
-    return /protected/.test(messageOf(error))
+    const problem = (error as { info?: { problem?: unknown } } | null)?.info?.problem;
+    return problem === "environment_protected" || /protected/.test(messageOf(error))
       ? i18n.t("database:writes.protected")
       : i18n.t("database:writes.closed");
   }

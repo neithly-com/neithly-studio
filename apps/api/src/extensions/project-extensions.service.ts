@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import {
   type InstallResult,
   type LockedExtension,
@@ -36,6 +36,7 @@ import { GitHub } from "#src/extensions/github";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { PLATFORM_AUTHOR, RepositoryService } from "#src/projects/repository/repository.service";
+import { refuse } from "#src/refusals";
 
 /**
  * The runtime of the extensions, which the bundled API ships next to itself (rspack.config.ts).
@@ -350,7 +351,8 @@ export class ProjectExtensionsService {
 
   private async work(projectId: string, slug: string, body: AddExtension) {
     const installed = this.store.find(slug);
-    if (!installed) throw new NotFoundException(`No extension ${slug} in this instance`);
+    if (!installed)
+      throw refuse.notFound("no_such_extension", `No extension ${slug} in this instance`, { slug });
     const { extension } = installed;
     const settings = planSettingsOf(extension, body.settings);
     const key = planKey(settings);

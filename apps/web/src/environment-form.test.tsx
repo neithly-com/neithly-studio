@@ -305,7 +305,12 @@ describe("the first settings of Staging", () => {
     worker.use(
       http.put("*/projects/:projectId/environments/:environmentId", () =>
         HttpResponse.json(
-          { statusCode: 409, message: "The project has an environment named Production" },
+          {
+            statusCode: 409,
+            problem: "environment_name_taken",
+            message: "The project has an environment named Production",
+            values: { name: "Production" },
+          },
           { status: 409 },
         ),
       ),
@@ -574,6 +579,7 @@ describe("Dev and Local", () => {
     {
       answer: {
         statusCode: 409,
+        problem: "form_out_of_date",
         message: "The form is out of date: the applications of the project changed meanwhile",
       },
       said: "Les applications du projet ont changé entre-temps : rechargez la page pour les voir.",

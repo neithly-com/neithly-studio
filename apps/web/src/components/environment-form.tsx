@@ -28,7 +28,7 @@ import {
   useConnectionTests,
   waitsForKey,
 } from "#src/components/deployment-fields";
-import { errorMessage, FormError } from "#src/components/form";
+import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
@@ -89,21 +89,17 @@ function kindOf(environment: Environment) {
 
 /** Why the server refused, in the words of the page. */
 function refusalOf(error: Error & { status?: number; info?: unknown }) {
-  // The generated client keeps the body of the answer in `info`: what the server said. A problem
-  // is the executor's, which deploys Dev as it is saved: said as the repository says it.
-  if ((error.info as { problem?: unknown } | undefined)?.problem !== undefined) {
-    return repositoryRefusal(error);
+  // The generated client keeps the body of the answer in `info`: what the server said. Two
+  // refusals have words of the form; another problem is the executor's, which deploys Dev as it
+  // is saved, or any refusal of the API: said as the repository says it.
+  const problem = (error.info as { problem?: unknown } | undefined)?.problem;
+  if (problem === "environment_name_taken") {
+    return i18n.t("environments:form.nameTaken");
   }
-  const message = errorMessage(error);
-  if (error.status === 409) {
-    if (/environment named/.test(message)) {
-      return i18n.t("environments:form.nameTaken");
-    }
-    if (/out of date/.test(message)) {
-      return i18n.t("environments:form.applicationsChanged");
-    }
+  if (problem === "form_out_of_date") {
+    return i18n.t("environments:form.applicationsChanged");
   }
-  return message;
+  return repositoryRefusal(error);
 }
 
 /**
