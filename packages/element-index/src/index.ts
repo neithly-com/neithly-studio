@@ -50,6 +50,7 @@ export {
   TABLES_FOLDER,
   tableVariableOf,
 } from "./create-elements";
+export { controllerFilesOf } from "./move-registrations";
 export { checkNewModule, createModule, moduleClassOf, modulePathOf } from "./create-module";
 export {
   afterDeletion,
