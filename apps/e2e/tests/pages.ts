@@ -25,7 +25,6 @@ export const PAGES = {
   workflows: (paths) => paths.workflows(),
   monitoring: (paths) => paths.monitoring(),
   database: (paths) => paths.database(),
-  "database engine": (paths) => `${paths.database()}?tab=engine`,
   "database tables": (paths) => paths.fluxDatabase(),
   "database rows": (paths) => paths.fluxDatabase("?table=orders"),
   "database rows of a long column": (paths) => paths.fluxDatabase("?table=categories"),
