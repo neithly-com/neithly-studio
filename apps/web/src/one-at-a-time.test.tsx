@@ -183,13 +183,18 @@ const open = (path = PATH) =>
 const SOON = { timeout: 5000 };
 
 describe("a workflow whose runs go one at a time", () => {
-  it("is asked for by a warning, which opens its settings and goes once it is set (K19)", async () => {
+  it("is warned about, and the warning goes once its runs are set to go one at a time (K19)", async () => {
     const screen = await open();
-    const warning = screen.getByText(/^book lit bookings, décide, puis y ajoute une ligne/);
+    const warning = screen.getByText(
+      /^Si book est lancé deux fois en même temps, les deux peuvent ajouter une ligne dans bookings/,
+    );
     await expect.element(warning).toBeVisible();
     expect(screen.getByText("De la branche").query()).toBeNull();
 
-    await screen.getByRole("button", { name: "Ouvrir ses réglages" }).click();
+    // The warning mends it in the code: no button to a setting that is no longer advised.
+    expect(screen.getByRole("button", { name: "Ouvrir ses réglages" }).query()).toBeNull();
+
+    await screen.getByRole("tab", { name: "Réglages" }).click();
     const choice = screen.getByRole("combobox", { name: "Un seul à la fois" });
     await expect.element(choice).toHaveDisplayValue("Non, ils vont ensemble");
     // The fields that hold one value: not a list.

@@ -170,7 +170,7 @@ describe("a workflow that reads a table, decides, then writes it", () => {
       {
         code: "read-then-write",
         message:
-          "book reads bookings, decides, then adds a row to it: two requests at the same time read the same thing, and both do it. In its settings, choose “One at a time”.",
+          "If book is started twice at the same time, both can add a row to bookings. Make the column it looks for unique, so that the database refuses the second.",
       },
     ]);
     // The place is the query that writes.
@@ -252,7 +252,7 @@ describe("a workflow that reads a table, decides, then writes it", () => {
 
     expect(saidOf(register("client(input.email)"))).toEqual([]);
     expect(saidOf(register('named("Ada")'))[0]?.message).toMatch(
-      /choose “One at a time”, or make name unique in the table\.$/,
+      /Make name unique in the table, so that the database refuses the second\.$/,
     );
   });
 

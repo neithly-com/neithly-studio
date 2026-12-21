@@ -182,6 +182,25 @@ that says « not now » (408, 425, 429, a request that waited too long for its t
 The same key with other data is a 422, and a request that finds its key still running waits up to
 10 seconds, then gets a 409.
 
+A client makes the key when the user starts an action (a click, a form sent), not at each call: two
+clicks on the same action share it, and so do the retries of the network. It keeps the key while the
+call runs and a few seconds after its answer, and disables the button meanwhile. A new action, or
+other data, gets a new key.
+
+A key does not cover two people who act on the same row, each with a key of their own. For that,
+make the write itself conditional, so that the second one changes nothing:
+
+```ts
+const changed = await db
+  .update(sites)
+  .set({ status: "done" })
+  .where(and(eq(sites.id, id), eq(sites.status, "in-progress")))
+  .returning({ id: sites.id });
+if (changed.length === 0) throw new WorkflowError(409, "Already done");
+```
+
+To add a row only once, make the column it looks for unique: the database refuses the second.
+
 Settings of `@Workflow`, besides its trigger and its input:
 
 - `version`: raise it when a change would break the runs in progress.
