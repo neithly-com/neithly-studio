@@ -390,7 +390,9 @@ export class ExtensionsService {
       const ready = join(dir, `.${randomUUID()}`);
       await cp(from, ready, { recursive: true });
       await writeFile(join(ready, SOURCE_FILE), `${JSON.stringify(source, null, 2)}\n`);
-      const place = join(dir, id);
+      // An extension imported before its key was its folder name stays in its folder: a copy beside
+      // it would be left out by the store (the key is taken), and the update would never show.
+      const place = this.store.find(id)?.folder ?? join(dir, id);
       const old = join(dir, `.${randomUUID()}`);
       if (existsSync(place)) await rename(place, old);
       await rename(ready, place);
