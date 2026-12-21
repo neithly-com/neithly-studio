@@ -1,7 +1,8 @@
 import type { ToolUpdate, ToolVersion } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   getReadToolUpdateQueryKey,
@@ -10,9 +11,11 @@ import {
   useStartToolUpdate,
 } from "#src/api/generated/api";
 import { FormError } from "#src/components/form";
+import { guideLink } from "#src/components/guide/guide";
 import { Setting } from "#src/components/settings-rows";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
+import { sentenceLink } from "#src/components/ui/text-link";
 
 const STEPS = {
   pulling: "version.update.steps.pulling",
@@ -65,10 +68,23 @@ export function UpdateSection({ version }: { version: ToolVersion }) {
     },
   });
   const update = query.data;
-  if (!update?.enabled) return null;
+  if (!update) return null;
 
   const running = update.state === "running";
   const available = version.check === "available" && version.image !== null;
+  // Why there is no button, said on screen: a missing button reads as a bug (R8).
+  // An update that runs says where it is, whoever looks: it comes before any missing button.
+  const missing = running
+    ? undefined
+    : update.enabled
+      ? !admin
+        ? "admin"
+        : !available
+          ? "nothing"
+          : undefined
+      : version.version === null
+        ? "source"
+        : "updater";
   // What the last update said, for a day: then it is old news.
   const ended =
     update.state === "finished" &&
@@ -81,27 +97,25 @@ export function UpdateSection({ version }: { version: ToolVersion }) {
     <div className="flex flex-col">
       <Setting
         label={t("version.update.title")}
-        hint={<UpdateHint update={update} running={running} />}
+        hint={<UpdateHint update={update} running={running} missing={missing} />}
       >
-        {running ? (
+        {missing !== undefined ? (
+          <span className="text-sm text-muted-foreground">—</span>
+        ) : running ? (
           <span role="status" className="text-sm text-muted-foreground">
             {update.step ? t(STEPS[update.step]) : t("version.update.starting")}
           </span>
-        ) : admin && available ? (
-          confirming ? (
-            <div className="flex gap-2">
-              <Button disabled={start.isPending} onClick={() => start.mutate()}>
-                {t("version.update.confirm")}
-              </Button>
-              <Button variant="outline" onClick={() => setConfirming(false)}>
-                {t("version.update.cancel")}
-              </Button>
-            </div>
-          ) : (
-            <Button onClick={() => setConfirming(true)}>{t("version.update.button")}</Button>
-          )
+        ) : confirming ? (
+          <div className="flex gap-2">
+            <Button disabled={start.isPending} onClick={() => start.mutate()}>
+              {t("version.update.confirm")}
+            </Button>
+            <Button variant="outline" onClick={() => setConfirming(false)}>
+              {t("version.update.cancel")}
+            </Button>
+          </div>
         ) : (
-          <span className="text-sm text-muted-foreground">—</span>
+          <Button onClick={() => setConfirming(true)}>{t("version.update.button")}</Button>
         )}
       </Setting>
       {confirming && !running && (
@@ -117,8 +131,32 @@ export function UpdateSection({ version }: { version: ToolVersion }) {
   );
 }
 
-function UpdateHint({ update, running }: { update: ToolUpdate; running: boolean }) {
+type Missing = "source" | "updater" | "admin" | "nothing";
+
+function UpdateHint({
+  update,
+  running,
+  missing,
+}: {
+  update: ToolUpdate;
+  running: boolean;
+  missing: Missing | undefined;
+}) {
   const { t } = useTranslation("settings");
+  if (missing === "updater") {
+    return (
+      <Trans
+        t={t}
+        i18nKey="version.update.noButton.updater"
+        components={{
+          guide: (
+            <Link {...guideLink("installation", "from-the-console")} className={sentenceLink} />
+          ),
+        }}
+      />
+    );
+  }
+  if (missing !== undefined) return t(`version.update.noButton.${missing}`);
   if (!update.reachable) return t("version.update.unreachable");
   if (running) return t("version.update.running");
   return t("version.update.hint");

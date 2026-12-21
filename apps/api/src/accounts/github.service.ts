@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import {
   accountsTable,
   type Db,
@@ -19,6 +19,7 @@ import { sessionTokenOf } from "#src/accounts/session-cookie";
 import { addressOf } from "#src/accounts/where-is";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
+import { refuse } from "#src/refusals";
 
 /** What an account made by GitHub has for a password: none, which no password matches. */
 export const NO_PASSWORD = "none";
@@ -114,7 +115,7 @@ export class GithubService {
   private pathOf(purpose: Parameters<GithubStates["put"]>[0] | undefined, result: GithubResult) {
     const base =
       purpose?.intent === "link"
-        ? "/settings"
+        ? "/account"
         : purpose?.intent === "invite" && result !== "signed-in"
           ? `/invitations/${purpose.token}`
           : "/";
@@ -224,7 +225,8 @@ export class GithubService {
         .where(eq(passkeysTable.accountId, accountId))
         .limit(1);
       if (!passkey) {
-        throw new ConflictException(
+        throw refuse.conflict(
+          "no_password_to_unlink",
           "This account has no password: make a passkey before unlinking GitHub",
         );
       }

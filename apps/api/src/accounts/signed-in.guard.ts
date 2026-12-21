@@ -3,11 +3,9 @@ import type { IncomingMessage } from "node:http";
 import {
   type CanActivate,
   type ExecutionContext,
-  ForbiddenException,
   Inject,
   Injectable,
   SetMetadata,
-  UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { Account } from "@repo/schemas";
@@ -15,6 +13,7 @@ import type { Account } from "@repo/schemas";
 import { AccountsService } from "#src/accounts/accounts.service";
 import { ApiKeysService } from "#src/accounts/api-keys.service";
 import { sessionTokenOf } from "#src/accounts/session-cookie";
+import { refuse } from "#src/refusals";
 
 const OPEN = "accounts:open";
 const ADMIN = "accounts:admin";
@@ -95,29 +94,29 @@ export class SignedInGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<SignedInRequest & { method: string }>();
     const who = await this.sessions.read(request);
     if (who === undefined) {
-      throw new UnauthorizedException("Sign in first");
+      throw refuse.unauthorized("sign_in_first", "Sign in first");
     }
     const admin = this.reflector.getAllAndOverride<boolean>(ADMIN, where);
     if (who === "none yet") {
       // The people have no meaning before the first account: it is made from its own screen.
-      if (admin) throw new UnauthorizedException("Sign in first");
+      if (admin) throw refuse.unauthorized("sign_in_first", "Sign in first");
       return true;
     }
     request.account = who;
     request.viaKey = "viaKey" in who && who.viaKey === true;
     if (admin && request.viaKey) {
       // The people and their invitations are not for a key: a leaked key must not grow its reach.
-      throw new ForbiddenException("An API key cannot do this");
+      throw refuse.forbidden("api_key_cannot_do_this", "An API key cannot do this");
     }
     if (admin && who.role !== "admin") {
-      throw new ForbiddenException("Only an admin may do this");
+      throw refuse.forbidden("admin_only", "Only an admin may do this");
     }
     if (
       who.role === "reader" &&
       !SAFE_METHODS.has(request.method) &&
       !this.reflector.getAllAndOverride<boolean>(READERS, where)
     ) {
-      throw new ForbiddenException("A reader may only read");
+      throw refuse.forbidden("reader_read_only", "A reader may only read");
     }
     return true;
   }

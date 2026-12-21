@@ -31,7 +31,8 @@
     "create": "Make a link",
     "failed": "The link could not be made: {{reason}}",
     "link": "The link, shown this once",
-    "copy": "Copy the link"
+    "copy": "Copy the link",
+    "shownOnce": "The link is shown only now: copy it, the tool keeps no copy of it. Closing this box hides it for good."
   },
   "pending": {
     "title": "Links waiting",
@@ -51,11 +52,14 @@
     "github": "Join with GitHub",
     "githubResults": {
       "no-email": "This GitHub account has no verified email address: verify one on GitHub, or join with a password.",
-      "email-taken": "An account has the email address of this GitHub account already: sign in, then link GitHub in the preferences.",
+      "email-taken": "An account has the email address of this GitHub account already: sign in, then link GitHub in your account.",
       "gone": "This link is no longer valid.",
       "taken": "This GitHub account is linked to another account.",
       "refused": "GitHub did not complete. Try again."
     }
   },
-  "onlyAdmins": "Only an admin may see the people."
+  "onlyAdmins": "Only an admin may see the people.",
+  "account": {
+    "identity": "{{name}} · {{email}} · {{role}}"
+  }
 }

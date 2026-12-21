@@ -8,6 +8,7 @@ import {
   Puzzle,
   Search,
   Settings,
+  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -27,7 +28,7 @@ import {
 import { NewerVersionLink } from "#src/components/tool-version/newer-version-link";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
-import { extensionsLink, peopleLink, settingsLink } from "#src/lib/links";
+import { accountLink, extensionsLink, peopleLink, settingsLink } from "#src/lib/links";
 import {
   closeNavigation,
   closeNavigationThen,
@@ -180,7 +181,9 @@ function SidebarContent({
 }: Opens & { rail: boolean; inDrawer?: boolean }) {
   const { t } = useTranslation(["shell", "common"]);
   const { project } = useSidebarPlace();
-  const admin = useReadSession().data?.account?.role === "admin";
+  const account = useReadSession().data?.account;
+  const admin = account?.role === "admin";
+  const signedIn = account !== undefined && account !== null;
   return (
     <>
       <div className={cn("flex shrink-0 flex-col gap-1 p-2 pb-0", rail && "items-center")}>
@@ -282,6 +285,14 @@ function SidebarContent({
           />
         )}
         <NewerVersionLink rail={rail} />
+        {signedIn && (
+          <PlaceLink
+            link={accountLink()}
+            icon={<UserRound aria-hidden />}
+            label={t("common:nav.account")}
+            rail={rail}
+          />
+        )}
         <PlaceLink
           link={settingsLink()}
           icon={<Settings aria-hidden />}

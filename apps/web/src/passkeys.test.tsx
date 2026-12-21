@@ -1,5 +1,5 @@
 // The passkeys in the console (ADR 0039): the button to sign in with one, and the section of the
-// preferences that makes and removes them. The authenticator is the browser's: its answers are
+// account page that makes and removes them. The authenticator is the browser's: its answers are
 // given here, the API's are those of MSW.
 import "./styles.css";
 import { http, HttpResponse } from "msw";
@@ -42,13 +42,11 @@ describe("signing in with a passkey", () => {
         return HttpResponse.json(signedIn.account, { status: 201 });
       }),
     );
-    const screen = await renderApp("/settings");
+    const screen = await renderApp("/account");
 
     await screen.getByRole("button", { name: "Se connecter avec une clé d'accès" }).click();
 
-    await expect
-      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
     expect(authenticator.startAuthentication).toHaveBeenCalledWith({
       optionsJSON: options.options,
     });
@@ -63,7 +61,7 @@ describe("signing in with a passkey", () => {
         HttpResponse.json({ message: "Wrong email or password" }, { status: 401 }),
       ),
     );
-    const screen = await renderApp("/settings");
+    const screen = await renderApp("/account");
     const button = screen.getByRole("button", { name: "Se connecter avec une clé d'accès" });
 
     authenticator.startAuthentication.mockRejectedValueOnce(
@@ -84,7 +82,7 @@ describe("signing in with a passkey", () => {
   });
 });
 
-describe("the passkeys of the preferences", () => {
+describe("the passkeys of the account", () => {
   function passkeys() {
     let list = [{ id: "pk-1", name: "Laptop", createdAt: at, lastUsedAt: null as string | null }];
     const sent: unknown[] = [];
@@ -111,7 +109,7 @@ describe("the passkeys of the preferences", () => {
   it("lists them, makes one under a name, and removes one", async () => {
     const sent = passkeys();
     authenticator.startRegistration.mockResolvedValue({ id: "cred-3" });
-    const screen = await renderApp("/settings");
+    const screen = await renderApp("/account");
 
     await expect.element(screen.getByText("Laptop")).toBeVisible();
     await screen.getByLabelText("Nom de la clé d'accès").fill("Phone");
@@ -129,7 +127,7 @@ describe("the passkeys of the preferences", () => {
     authenticator.startRegistration.mockRejectedValue(
       Object.assign(new Error("closed"), { name: "NotAllowedError" }),
     );
-    const screen = await renderApp("/settings");
+    const screen = await renderApp("/account");
 
     await screen.getByLabelText("Nom de la clé d'accès").fill("Phone");
     await screen.getByRole("button", { name: "Faire une clé d'accès" }).click();

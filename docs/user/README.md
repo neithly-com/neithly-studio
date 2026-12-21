@@ -30,4 +30,5 @@ This guide is also in the tool: **Guide**, at the bottom of the sidebar, and the
 a page, which opens the section about it.
 
 The language, the theme, the density and the dates are in **Preferences**, and stay in your browser.
+Your passkeys, your API keys and your GitHub account are in **Account**.
 Press `Ctrl K` to go anywhere, and `?` to see the keyboard shortcuts.

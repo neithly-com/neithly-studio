@@ -31,4 +31,5 @@ Ce guide est aussi dans l'outil : **Guide**, en bas de la barre latérale, et le
 page, qui ouvre la section qui en parle.
 
 La langue, le thème, la densité et les dates sont dans **Préférences**, et restent dans votre
-navigateur. Appuyez sur `Ctrl K` pour aller n'importe où, et sur `?` pour voir les raccourcis clavier.
+navigateur. Vos clés d'accès, vos clés d'API et votre compte GitHub sont dans **Compte**.
+Appuyez sur `Ctrl K` pour aller n'importe où, et sur `?` pour voir les raccourcis clavier.

@@ -30,14 +30,12 @@ export type WriteProject = ReturnType<typeof useWriteProject>;
 
 /** Why the server refused, in the words of the settings. */
 export function refusalOf(error: Error & { status?: number }) {
-  const message = errorMessage(error);
-  if (error.status === 409) {
-    if (/application named/.test(message)) {
-      return i18n.t("projects:newApplication.nameTaken");
-    }
-    if (/has its folder/.test(message)) {
-      return i18n.t("projects:applications.folderBack");
-    }
+  const problem = (error as { info?: { problem?: string } }).info?.problem;
+  if (problem === "application_name_taken") {
+    return i18n.t("projects:newApplication.nameTaken");
   }
-  return message;
+  if (problem === "application_folder_exists") {
+    return i18n.t("projects:applications.folderBack");
+  }
+  return errorMessage(error);
 }

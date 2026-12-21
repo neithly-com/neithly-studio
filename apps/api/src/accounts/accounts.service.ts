@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { ConflictException, HttpException, Inject, Injectable } from "@nestjs/common";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { accountsTable, type Db, sessionsTable } from "@repo/db";
 import type { Account, firstAccountSchema, Role, signInSchema } from "@repo/schemas";
 import { and, eq, gt, lte, sql } from "drizzle-orm";
@@ -10,6 +10,7 @@ import { hashPassword, noAccountHashOf, verifyPassword } from "#src/accounts/pas
 import { SESSION_DAYS } from "#src/accounts/session-cookie";
 import { SignInLimit } from "#src/accounts/sign-in-limit";
 import { DB } from "#src/database";
+import { refuse } from "#src/refusals";
 
 function accountOf(row: typeof accountsTable.$inferSelect): Account {
   return { id: row.id, email: row.email, name: row.name, role: row.role as Role };
@@ -23,7 +24,10 @@ function sessionIdOf(token: string) {
 /** A wrong address or password: one answer for both, so that it tells no address apart. */
 export class WrongSignIn extends HttpException {
   constructor() {
-    super("Wrong email or password", 401);
+    super(
+      { statusCode: 401, problem: "wrong_credentials", message: "Wrong email or password" },
+      401,
+    );
   }
 }
 
@@ -64,7 +68,7 @@ export class AccountsService {
       await tx.execute(sql`lock table ${accountsTable} in exclusive mode`);
       const [existing] = await tx.select({ id: accountsTable.id }).from(accountsTable).limit(1);
       if (existing) {
-        throw new ConflictException("The tool has an account already: sign in");
+        throw refuse.conflict("account_exists", "The tool has an account already: sign in");
       }
       const [row] = await tx
         .insert(accountsTable)
@@ -78,9 +82,10 @@ export class AccountsService {
   async signIn({ email, password }: z.output<typeof signInSchema>) {
     const wait = this.limit.waitFor(email);
     if (wait > 0) {
-      throw new HttpException(
+      throw refuse.tooMany(
+        "too_many_sign_ins",
         `Too many failed sign-ins: try again in ${Math.ceil(wait / 60_000)} minutes`,
-        429,
+        { minutes: Math.ceil(wait / 60_000) },
       );
     }
     const [row] = await this.db.select().from(accountsTable).where(eq(accountsTable.email, email));

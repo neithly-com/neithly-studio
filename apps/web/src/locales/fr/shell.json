@@ -108,6 +108,7 @@
       "workflows": "Aller aux workflows de l'environnement",
       "runs": "Aller aux runs de l'environnement",
       "settings": "Aller aux préférences",
+      "account": "Aller au compte",
       "next": "Run suivant de la liste",
       "previous": "Run précédent de la liste",
       "open": "Ouvrir le run choisi en pleine page",
@@ -197,7 +198,7 @@
     "signOutShort": "Se déconnecter",
     "signOutFailed": "La déconnexion a échoué : réessayez.",
     "githubResults": {
-      "unknown": "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans les préférences.",
+      "unknown": "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans votre compte.",
       "refused": "La connexion avec GitHub n'a pas abouti. Réessayez, ou connectez-vous avec votre mot de passe."
     }
   }

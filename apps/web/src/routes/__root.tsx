@@ -18,6 +18,7 @@ import {
   homeLink,
   overviewLink,
   runsLink,
+  accountLink,
   settingsLink,
   useEnvironmentSlugs,
   workflowsLink,
@@ -208,6 +209,7 @@ function Layout() {
   );
   useShortcut(KEYMAP.home, () => navigate(homeLink()));
   useShortcut(KEYMAP.settings, () => navigate(settingsLink()));
+  useShortcut(KEYMAP.account, () => navigate(accountLink()));
   useEnvironmentShortcut(KEYMAP.overview, environment, (place) => navigate(overviewLink(place)));
   useEnvironmentShortcut(KEYMAP.flux, environment, (place) => navigate(fluxLink(place)));
   useEnvironmentShortcut(KEYMAP.workflows, environment, (place) => navigate(workflowsLink(place)));

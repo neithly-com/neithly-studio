@@ -43,6 +43,7 @@ function pathsOf(fixture: E2eFixture) {
     home: "/",
     newProject: "/projects/new",
     settings: "/settings",
+    account: "/account",
     shop: `/projects/${fixture.shop.id}`,
     projectSettings: `/projects/${fixture.shop.id}/settings`,
     environmentSettings: (name: ShopEnvironment = "staging") => `${environment(name)}/settings`,

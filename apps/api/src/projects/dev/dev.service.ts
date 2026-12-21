@@ -1,6 +1,6 @@
 import { randomBytes, randomUUIDv7 } from "node:crypto";
 
-import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   applicationsTable,
   type Db,
@@ -30,6 +30,7 @@ import {
 } from "#src/projects/repository/executor-client";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { RepositoryService } from "#src/projects/repository/repository.service";
+import { refuse } from "#src/refusals";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -89,7 +90,8 @@ export class DevService {
       .from(repositoriesTable)
       .where(eq(repositoriesTable.projectId, projectId));
     if (!repository) {
-      throw new ConflictException(
+      throw refuse.conflict(
+        "dev_needs_repository",
         "Dev needs the repository of the project: give it its code first",
       );
     }
@@ -179,7 +181,7 @@ export class DevService {
     try {
       await this.db.transaction(async (tx) => {
         if (!(await this.lockProject(tx, projectId))) {
-          throw new NotFoundException("No such project");
+          throw refuse.notFound("no_such_project", "No such project");
         }
         await change?.(tx);
         await this.write(tx, plan, new Map(apps.map((app) => [app.id, app.port])));
@@ -353,9 +355,10 @@ export class DevService {
       .where(
         and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
       );
-    if (!environment) throw new NotFoundException("No such environment in this project");
+    if (!environment)
+      throw refuse.notFound("no_such_environment", "No such environment in this project");
     if (!environment.deployedByTool) {
-      throw new NotFoundException("The tool does not deploy this environment");
+      throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
     }
     return environment;
   }
@@ -424,7 +427,8 @@ export class DevService {
   async deployNow(projectId: string, environmentId: string, { anyway }: { anyway: boolean }) {
     await this.devEnvironment(projectId, environmentId);
     const job = await this.redeploy(projectId, { anyway });
-    if (!job) throw new NotFoundException("The tool does not deploy this environment");
+    if (!job)
+      throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
     return job;
   }
 

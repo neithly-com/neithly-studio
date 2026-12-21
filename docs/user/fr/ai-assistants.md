@@ -19,9 +19,11 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 ## Le mettre en place
 
 1. Dans le dépôt de l'outil, construisez le serveur : `pnpm --filter @repo/mcp build`.
-2. Dans **Préférences > Clés d'API**, faites une clé : donnez-lui un nom, cochez **Lecture seule**
-   si l'assistant ne doit que lire, et copiez son texte : il n'est montré qu'une fois, l'outil n'en
-   garde aucune copie.
+2. Dans **Compte > Clés d'API**, faites une clé : donnez-lui un nom, choisissez **Lecture et
+   écriture** (par défaut) ou **Lecture seule** si l'assistant ne doit que lire, et copiez son
+   texte : il n'est montré qu'une fois, l'outil n'en garde aucune copie. Fermez le cadre une fois
+   le texte copié. Une clé ouvre toute l'API de l'outil avec vos droits, pas seulement le serveur
+   MCP : gardez-la aussi secrète qu'un mot de passe.
 3. Dites à votre assistant de le lancer. Pour Claude Code :
 
 ```bash

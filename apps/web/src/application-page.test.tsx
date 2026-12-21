@@ -516,7 +516,12 @@ describe("the page of an application", () => {
     worker.use(
       http.patch("*/projects/:projectId/applications/:applicationId", () =>
         HttpResponse.json(
-          { statusCode: 409, message: "The project already has an application named Site." },
+          {
+            statusCode: 409,
+            problem: "application_name_taken",
+            message: "The project has an application named Site",
+            values: { name: "Site" },
+          },
           { status: 409 },
         ),
       ),
