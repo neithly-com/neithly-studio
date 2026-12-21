@@ -25,6 +25,7 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 7. Commits: one per logical change, Conventional Commits (`fix(<scope>): …`).
 8. Open the PR to the integration branch (or to the parent feature branch, per the profile) with the required description sections and `Closes #<n>` (plus `Part of #<n>` for its parent feature, if any).
 9. If the fix needs a design decision with major impact (as defined by the `architect` agent), stop before coding and ask the owner.
-10. Report: PR link, root cause in one sentence, test added. Next step for the main session: run `reviewer` on the PR.
+10. Once the PR is merged into the integration branch, close the issue (`gh issue close <n> --reason completed`) unless the project closes it automatically (**profile: issue closing**).
+11. Report: PR link, root cause in one sentence, test added. Next step for the main session: run `reviewer` on the PR.
 
 Language: report to the owner in French. Everything you write in the repo or on GitHub (code, comments, tests, docs, commits, PRs, issues, reviews) is in English.

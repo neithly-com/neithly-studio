@@ -27,6 +27,7 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
    - general comments (description, commit split, scope) go in the `body`;
    - `event`: `APPROVE` if nothing blocks, `REQUEST_CHANGES` if at least one blocking point, otherwise `COMMENT`.
    - If GitHub refuses the approval (PR opened by the same account), post again as `COMMENT` with a body starting with "Approved by reviewer: no blocking issue."
-8. Report to the owner: verdict, number of comments per level, review link.
+8. If you approve, the main session turns on auto-merge; you still never merge yourself.
+9. Report to the owner: verdict, number of comments per level, review link.
 
 Language: report to the owner in French. Everything you write in the repo or on GitHub (code, comments, tests, docs, commits, PRs, issues, reviews) is in English.
