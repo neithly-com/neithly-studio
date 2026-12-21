@@ -34,8 +34,8 @@ import type {
 
 import { GitHub } from "#src/extensions/github";
 import { ApplicationsService } from "#src/projects/applications.service";
-import { ExecutorClient, ExecutorError } from "#src/projects/executor-client";
-import { PLATFORM_AUTHOR, RepositoryService } from "#src/projects/repository.service";
+import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { PLATFORM_AUTHOR, RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
  * The runtime of the extensions, which the bundled API ships next to itself (rspack.config.ts).

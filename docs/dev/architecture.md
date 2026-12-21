@@ -24,6 +24,14 @@ flowchart LR
 | `apps/updater`    | Optional container that replaces the tool by its newer image, with a backup (ADR 0046) |
 | `apps/e2e`        | Playwright tests of the whole                                                          |
 
+## The folders of the API
+
+`apps/api/src/projects` is grouped by domain, each folder under the 15-file rule of `AGENTS.md`:
+`repository/` (the git repository of a project, through the executor, its host and its sealed keys),
+`branches/` (drafts, commits, merges and views of a branch), `environments/` (addresses, admin API,
+health, variables, actions on runs) and `dev/` (the Dev server). What serves the project itself
+(controller, service, module, applications, jobs) stays at the root. Imports go by `#src/projects/<folder>/<file>`.
+
 ## Packages
 
 | Folder                                  | Role                                                                       |

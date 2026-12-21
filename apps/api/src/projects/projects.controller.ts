@@ -96,15 +96,15 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
-import { AdminClient, EnvironmentErrorFilter } from "#src/projects/admin-client";
 import { ApplicationsService } from "#src/projects/applications.service";
-import { EnvironmentHealthService } from "#src/projects/environment-health";
-import { EnvironmentVariablesService } from "#src/projects/environment-variables.service";
-import { ExecutorErrorFilter } from "#src/projects/executor-client";
-import { HiddenStatsService } from "#src/projects/hidden-stats.service";
+import { ViewsService } from "#src/projects/branches/views.service";
+import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
+import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
+import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
+import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
 import { ProjectsService } from "#src/projects/projects.service";
-import { RepositoryService } from "#src/projects/repository.service";
-import { ViewsService } from "#src/projects/views.service";
+import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
+import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /** The most runs the platform asks for in a page. */
 const MAX_RUNS_PER_PAGE = 100;
