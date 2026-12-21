@@ -1275,6 +1275,22 @@ describe("linking a remote", () => {
     const id = await newWorkspace();
     await api("post", `/v1/projects/${id}/fetch`).send({}).expect(409);
   });
+
+  it("says whether the remote answers, and keeps nothing of it", async () => {
+    const { origin } = await remote("check", { "a.ts": "1" });
+    const id = await newWorkspace(origin);
+    await git(root, `--git-dir=${origin}`, "branch", "other", "main");
+    await api("post", `/v1/projects/${id}/remote/check`).send({}).expect(204);
+    const workspace = await api("get", `/v1/projects/${id}/workspace`).expect(200);
+    expect(workspace.body.branches.map((branch: { name: string }) => branch.name)).toEqual([
+      "main",
+    ]);
+    await rename(origin, `${origin}.gone`);
+    const gone = await api("post", `/v1/projects/${id}/remote/check`).send({}).expect(502);
+    expect(gone.body.reason).toBe("unreachable");
+    const none = await newWorkspace();
+    await api("post", `/v1/projects/${none}/remote/check`).send({}).expect(409);
+  });
 });
 
 describe("the checks of a branch", () => {

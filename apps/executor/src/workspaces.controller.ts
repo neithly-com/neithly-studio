@@ -743,6 +743,16 @@ export class WorkspacesController {
     return this.workspaces.fetch(projectId, body.token);
   }
 
+  /** Answers 204 when the remote answers with the token, a remote failure otherwise. */
+  @Post("remote/check")
+  @HttpCode(204)
+  async checkRemote(
+    @Param("projectId") projectId: string,
+    @Body({ schema: tokenSchema }) body: z.output<typeof tokenSchema>,
+  ) {
+    await this.workspaces.checkRemote(projectId, body.token);
+  }
+
   @Put("remote")
   linkRemote(
     @Param("projectId") projectId: string,

@@ -252,6 +252,17 @@ export const repositorySchema = z.object({
     .nullable(),
 });
 
+/**
+ * Whether the remote answers with the token kept: `auth`, it refuses it; `unreachable`, it does
+ * not answer; `failed`, another refusal. Asked of the remote when the page asks it, never kept.
+ */
+export const repositoryConnectionSchema = z.object({
+  state: z.enum(["connected", "auth", "unreachable", "failed"]),
+  checkedAt: datetime,
+});
+
+export type RepositoryConnection = z.infer<typeof repositoryConnectionSchema>;
+
 /** Commits by their sha, full or abbreviated, at most 20, separated by commas. */
 export const commitDatesQuerySchema = z.object({
   shas: z
