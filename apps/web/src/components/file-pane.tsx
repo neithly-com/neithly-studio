@@ -785,44 +785,45 @@ export function FilePane({
       .toSorted((a, b) => a.name.localeCompare(b.name));
   }, [index.data, appSource]);
 
-  // The workflows a part can launch from here (V3-ajouter-etape): those of the application that
-  // start on one of its events, launched by emitting it (ADR 0019). Not that of this file, nor one
-  // whose event starts a workflow that leads back to it, at any depth: their runs would launch each
-  // other without end.
+  // The workflows a part can launch from here (V3-ajouter-etape, ST-13): the others of the
+  // application, however they start, launched directly by their slug. Not one that leads back to
+  // this file, at any depth, by what it launches or by the events it emits: their runs would start
+  // each other without end.
   const workflows = useMemo(() => {
     const all = (index.data?.elements ?? []).filter(
       (element): element is IndexedWorkflow => element.kind === "workflow",
     );
     const startedBy = (event: string) =>
       all.filter(({ trigger }) => trigger.type === "event" && trigger.event === event);
-    const leadsBack = (event: string) => {
+    const leadsBack = (from: IndexedWorkflow) => {
       const seen = new Set<IndexedWorkflow>();
-      const queue = startedBy(event);
+      const queue = [from];
       for (let next = queue.shift(); next; next = queue.shift()) {
         if (next.path === path) return true;
         if (seen.has(next)) continue;
         seen.add(next);
         for (const name of next.emits) queue.push(...startedBy(name));
+        for (const slug of next.launches ?? [])
+          queue.push(...all.filter((one) => one.slug === slug));
       }
       return false;
     };
     return all
       .flatMap((workflow): KnownWorkflow[] => {
-        const { trigger, slug } = workflow;
+        const { slug } = workflow;
         if (
           workflow.path === path ||
           slug === undefined ||
-          trigger.type !== "event" ||
           appSource === undefined ||
-          !workflow.path.startsWith(appSource)
+          !workflow.path.startsWith(appSource) ||
+          leadsBack(workflow)
         ) {
           return [];
         }
-        const event = events.find((known) => known.name === trigger.event);
-        return event && !leadsBack(event.name) ? [{ slug, event }] : [];
+        return [{ slug, ...(workflow.name === undefined ? {} : { name: workflow.name }) }];
       })
       .toSorted((a, b) => a.slug.localeCompare(b.slug));
-  }, [index.data, events, path, appSource]);
+  }, [index.data, path, appSource]);
 
   // The steps of the functions a part can call from here (V3-ajouter-etape): those of the
   // application that a module of this workflow provides too, which Nest injects in its class
@@ -939,6 +940,17 @@ export function FilePane({
     const eventOf = (event?: string) => events.find((known) => known.name === event);
     const fieldsOf = (event?: string) => eventOf(event)?.fields ?? [];
     const elements = index.data?.elements ?? [];
+    // What a launched workflow takes: the schema of the event that starts it, else its own.
+    const launchedSchema = (slug?: string) => {
+      const launched = elements.find(
+        (element): element is IndexedWorkflow =>
+          element.kind === "workflow" && element.slug === slug,
+      );
+      if (launched?.trigger.type === "event") return eventOf(launched.trigger.event)?.schema;
+      return launched?.input;
+    };
+    const launchedFields = (slug?: string) =>
+      (launchedSchema(slug)?.fields ?? []).filter((field) => field.parent === undefined);
     // Those of the event that starts it, else of the schema of its own a route's workflow has.
     const own = workflow?.kind === "workflow" ? workflow.input : undefined;
     const input = ((started ? started.schema : own)?.fields ?? []).filter(
@@ -971,14 +983,21 @@ export function FilePane({
           .map((name) => (name.whole ? { ...name, fieldTypes } : typed(name))),
       inputFields: started ? started.fields : input.map((field) => field.name),
       eventFields: (node) =>
-        node.kind === "emit" || node.kind === "wait" ? fieldsOf(node.event) : [],
+        node.kind === "launch"
+          ? launchedFields(node.workflow).map((field) => field.name)
+          : node.kind === "emit" || node.kind === "wait"
+            ? fieldsOf(node.event)
+            : [],
       // A field of its own, not one of an object in it: the drawer gives only those.
       eventField: (node, name) =>
-        node.kind === "emit" || node.kind === "wait"
-          ? eventOf(node.event)?.schema?.fields.find(
-              (field) => field.parent === undefined && field.name === name,
-            )
-          : undefined,
+        node.kind === "launch"
+          ? launchedFields(node.workflow).find((field) => field.name === name)
+          : node.kind === "emit" || node.kind === "wait"
+            ? eventOf(node.event)?.schema?.fields.find(
+                (field) => field.parent === undefined && field.name === name,
+              )
+            : undefined,
+      workflows,
       events,
       // By the import of the file, as the index names the table: none when it does not know it.
       tables,
@@ -1034,7 +1053,7 @@ export function FilePane({
           showCodeNow.current(line + 1, character);
         },
     };
-  }, [outline, events, started, workflow, expressions, path, index.data, tables, t]);
+  }, [outline, events, workflows, started, workflow, expressions, path, index.data, tables, t]);
 
   // What a link of the documentation can name: the workflows, routes and events of the branch.
   const targets = useMemo(() => linkTargets(index.data?.elements ?? []), [index.data]);

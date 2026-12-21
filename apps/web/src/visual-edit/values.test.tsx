@@ -59,6 +59,46 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toContain('await emit("order.paid", { order_id: input.order_id });');
   });
 
+  it("launches another workflow with the fields of its input, and changes the workflow (ST-13)", async () => {
+    served.watchOrder = WATCH.replace(
+      'await emit("order.watched", { order_id: input.order_id });',
+      'await launch("charge-order", { amount: input.order_id });',
+    ).replace("import { emit, Step }", "import { launch, Step }");
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf(
+          INDEXED.map((element) =>
+            element.kind === "workflow" && element.slug === "charge-order"
+              ? {
+                  ...element,
+                  input: {
+                    fields: [
+                      { name: "amount", type: "number", code: "z.number()", at: AT },
+                      { name: "currency", type: "string", code: "z.string()", at: AT },
+                    ],
+                  },
+                }
+              : element,
+          ),
+        ),
+      ),
+    );
+    const screen = await open(WATCH_ORDER);
+    await screen.getByRole("button", { name: /Lancer un workflow/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Lancer un workflow$/ });
+    const chosen = drawer.getByRole("combobox", { name: "Workflow" });
+    await expect.element(chosen).toHaveValue("charge-order");
+    // Its input as that workflow asks it, field by field, as a function's inputs are.
+    const given = drawer.getByRole("region", { name: "Entrée donnée" });
+    await expect.element(given.getByRole("group", { name: "amount", exact: true })).toBeVisible();
+    expect(
+      [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
+    ).toContain("charge-order");
+    // The field the call does not give yet is offered by name, as the workflow asks it.
+    await given.getByRole("button", { name: "Ajouter un champ" }).click();
+    await expect.element(screen.getByRole("option", { name: "currency" })).toBeVisible();
+  });
+
   it("writes the condition of an if, and refuses a name the code does not have there", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();

@@ -29,7 +29,7 @@ import {
 } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
-import type { KnownEvent } from "#src/components/organigram/add-part-menu";
+import type { KnownEvent, KnownWorkflow } from "#src/components/organigram/add-part-menu";
 import { canBeAForm, ConditionForm } from "#src/components/organigram/condition-form";
 import {
   ANY_FIELD,
@@ -118,6 +118,8 @@ export interface ValuesContext {
   tables?: readonly KnownTable[] | undefined;
   /** The events of the application an « Émettre » can send instead of its own. */
   events?: readonly KnownEvent[] | undefined;
+  /** The workflows of the application a « Lancer un workflow » can launch instead of its own. */
+  workflows?: readonly KnownWorkflow[] | undefined;
   /** What TypeScript proposes in an expression, at the first of its places the writer takes. */
   completeAt?: CompleteAt | undefined;
   /** Opens the Code view at a value, at the first of its places the writer takes. */
@@ -3593,6 +3595,7 @@ const placeOfValues = (node: OutlineNode) =>
 export const hasValues = (node: OutlineNode) =>
   (node.kind === "if" && node.test !== undefined && node.checks.length === 0 && !node.calls) ||
   node.kind === "emit" ||
+  node.kind === "launch" ||
   node.kind === "wait" ||
   (node.kind === "step" &&
     ((node.request !== undefined && !node.calls) ||
@@ -3678,6 +3681,46 @@ export function PartValues({
           )}
           <FieldsOrJson
             label={t("payload")}
+            written={node.payload}
+            words={WHOLE_WORDS.payload}
+            editor={{
+              known: context.eventFields(node),
+              fieldOf: (name) => context.eventField?.(node, name),
+              names,
+              inputFields,
+              readOnly,
+              disabled,
+              ...fieldsPlaced(context, part, "payload"),
+              onSet: (name, value) =>
+                onEdit({ kind: "field", ...part, in: "payload", name, value }),
+            }}
+            complete={context.completeAt?.((value) => ({
+              kind: "whole",
+              ...part,
+              in: "payload",
+              value,
+            }))}
+            onWrite={(value) => onEdit({ kind: "whole", ...part, in: "payload", value })}
+          />
+        </div>
+      );
+    case "launch":
+      return (
+        <div className="flex flex-col gap-4">
+          {/* Its workflow, among those of the application; one the code gives otherwise stays as
+              the code has it. */}
+          {node.workflow !== undefined && context.workflows && context.workflows.length > 0 && (
+            <LaunchedChoice
+              workflow={node.workflow}
+              workflows={context.workflows}
+              disabled={disabled || readOnly}
+              onChoose={(workflow) =>
+                onEdit({ kind: "launch-workflow", ...part, workflow: workflow.slug })
+              }
+            />
+          )}
+          <FieldsOrJson
+            label={t("launchInput")}
             written={node.payload}
             words={WHOLE_WORDS.payload}
             editor={{
@@ -3790,6 +3833,34 @@ export function PartValues({
 }
 
 /** The event an « Émettre » sends, changed among those of its application (#525). */
+/** The workflow a « Lancer un workflow » launches, among those of the application (ST-13). */
+function LaunchedChoice({
+  workflow,
+  workflows,
+  disabled,
+  onChoose,
+}: {
+  workflow: string;
+  workflows: readonly KnownWorkflow[];
+  disabled: boolean;
+  onChoose: (workflow: KnownWorkflow) => Promise<string | undefined>;
+}) {
+  const { t } = useTranslation("parts");
+  return (
+    <ChoiceSelect
+      label={t("choice.workflow")}
+      value={workflow}
+      options={workflows.map((known) => known.slug)}
+      disabled={disabled}
+      className="w-80 max-w-full font-mono"
+      onChoose={(slug) => {
+        const known = workflows.find((candidate) => candidate.slug === slug);
+        return known ? onChoose(known) : Promise.resolve(t("workflow.unknownWorkflow"));
+      }}
+    />
+  );
+}
+
 function EmittedChoice({
   event,
   events,

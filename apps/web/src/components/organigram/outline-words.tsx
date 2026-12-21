@@ -28,6 +28,7 @@ import {
   Split,
   SquareFunction,
   Undo2,
+  Workflow,
 } from "lucide-react";
 
 import { CodeChip } from "#src/components/code-text";
@@ -330,6 +331,13 @@ export function describe(node: OutlineNode): {
         type: i18n.t("parts:kinds.emit"),
         title: i18n.t("parts:kinds.emit"),
         ...(node.event ? { detail: node.event } : {}),
+      };
+    case "launch":
+      return {
+        icon: Workflow,
+        type: i18n.t("parts:kinds.launch"),
+        title: i18n.t("parts:kinds.launch"),
+        ...(node.workflow ? { detail: node.workflow } : {}),
       };
     case "rollback":
       return {

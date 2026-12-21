@@ -109,7 +109,7 @@
       },
       "launch": {
         "label": "Lancer un workflow",
-        "does": "Lance un autre workflow de l'application sans attendre sa fin, en émettant l'événement sur lequel il démarre : ce que l'émission envoie est son entrée. Les autres workflows qui démarrent sur cet événement partent aussi.",
+        "does": "Lance un autre workflow de l'application, quelle que soit la façon dont il démarre, et continue sans attendre sa fin. Son entrée se donne champ par champ, comme pour une fonction.",
         "when": "pour confier la suite à un autre workflow : expédier une commande payée."
       },
       "call": {
@@ -138,7 +138,7 @@
         "when": "Quand le module {{extension}} fait ce dont l'étape a besoin : son tiroir donne son entrée, et ce qu'il donne est gardé sous le nom de l'étape."
       }
     },
-    "launches": "Lance {{workflow}} sans attendre sa fin, en émettant {{event}}, l'événement sur lequel il démarre : ce que l'émission envoie est son entrée.",
+    "launches": "Lance {{workflow}} sans attendre sa fin. Son tiroir donne son entrée, champ par champ.",
     "calls": "Appelle l'étape {{method}} de la fonction {{function}}, une classe que des workflows partagent : elle compte pour une étape de celui-ci, sous la clé {{key}}. La classe du workflow la reçoit dans son constructeur si elle ne l'a pas déjà ; son tiroir donne ses entrées.",
     "named": {
       "emit": "Émettre {{name}}",
@@ -154,7 +154,7 @@
     "no": {
       "event": "l'application n'a pas d'événement.",
       "table": "le projet n'a pas de table.",
-      "workflow": "aucun autre workflow de l'application ne démarre sur un événement sans revenir à celui-ci.",
+      "workflow": "aucun autre workflow de l'application ne peut être lancé d'ici sans revenir à celui-ci.",
       "function": "aucun module de ce workflow ne fournit de fonction qui ait une étape.",
       "node": "le projet n'a pas de nœud de module."
     },
@@ -174,7 +174,8 @@
     "event": "Événement",
     "kind": "Type de départ",
     "table": "Table",
-    "function": "Fonction"
+    "function": "Fonction",
+    "workflow": "Workflow"
   },
   "atMost": "{{value}} au plus",
   "kinds": {
@@ -186,6 +187,7 @@
     "try": "Essayer",
     "group": "Groupe",
     "emit": "Émettre",
+    "launch": "Lancer un workflow",
     "undo": "Défaire",
     "undoRun": "Défaire tout le run",
     "undoBlock": "Défaire ce bloc",
@@ -556,6 +558,7 @@
   "givesCount": "Elle rend leur nombre : 0 quand aucune ligne ne remplit ses conditions.",
   "givesTotal": "Elle rend le résultat du calcul sur la colonne : 0 quand aucune ligne ne remplit ses conditions.",
   "payload": "Données envoyées",
+  "launchInput": "Entrée donnée",
   "match": {
     "label": "Correspondance",
     "hint": "Le run reprend avec l'événement dont ces champs ont ces valeurs ; sans champ, le premier qui vient."
@@ -633,6 +636,7 @@
     "rollbackHint": "Chaque étape terminée lance son « Pour défaire », de la dernière à la première.",
     "eventInCode": "Cet événement se change dans la vue Code, avec l'entrée du workflow : l'outil ne la lit pas comme tirée de lui.",
     "unknownEvent": "Cet événement n'est pas dans l'application.",
+    "unknownWorkflow": "Ce workflow n'est pas dans l'application.",
     "startedBy": "Lancé par",
     "otherKinds": "(planifié, une table…, ou écrit en code : il se lit dans la vue Code)",
     "otherStart": "(une autre sorte de départ s'écrit dans la vue Code)",

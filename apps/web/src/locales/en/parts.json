@@ -109,7 +109,7 @@
       },
       "launch": {
         "label": "Launch a workflow",
-        "does": "Launches another workflow of the application without waiting for its end, by emitting the event it starts on: what the emission sends is its input. The other workflows that start on this event start too.",
+        "does": "Launches another workflow of the application, however it starts, and goes on without waiting for its end. Its input is given field by field, as for a function.",
         "when": "to hand over what follows to another workflow: ship a paid order."
       },
       "call": {
@@ -138,7 +138,7 @@
         "when": "When the module {{extension}} does what this step needs: its drawer gives its input, and what it gives is kept under the name of the step."
       }
     },
-    "launches": "Launches {{workflow}} without waiting for its end, by emitting {{event}}, the event it starts on: what the emission sends is its input.",
+    "launches": "Launches {{workflow}} without waiting for its end. Its drawer gives its input, field by field.",
     "calls": "Calls the step {{method}} of the function {{function}}, a class that workflows share: it counts as a step of this one, under the key {{key}}. The class of the workflow receives it in its constructor if it does not have it already; its drawer gives its inputs.",
     "named": {
       "emit": "Emit {{name}}",
@@ -154,7 +154,7 @@
     "no": {
       "event": "the application has no event.",
       "table": "the project has no table.",
-      "workflow": "no other workflow of the application starts on an event without coming back to this one.",
+      "workflow": "no other workflow of the application can be launched from this one without coming back to it.",
       "function": "no module of this workflow provides a function that has a step.",
       "node": "the project has no node of a module."
     },
@@ -174,7 +174,8 @@
     "event": "Event",
     "kind": "Kind of start",
     "table": "Table",
-    "function": "Function"
+    "function": "Function",
+    "workflow": "Workflow"
   },
   "atMost": "{{value}} at most",
   "kinds": {
@@ -186,6 +187,7 @@
     "try": "Try",
     "group": "Group",
     "emit": "Emit",
+    "launch": "Launch a workflow",
     "undo": "Undo",
     "undoRun": "Undo the whole run",
     "undoBlock": "Undo this block",
@@ -549,6 +551,7 @@
   "givesCount": "It returns their number: 0 when no row meets its conditions.",
   "givesTotal": "It returns the result of the calculation over the column: 0 when no row meets its conditions.",
   "payload": "Data sent",
+  "launchInput": "Input given",
   "match": {
     "label": "Match",
     "hint": "The run resumes with the event whose fields have these values; without a field, the first one that comes."
@@ -626,6 +629,7 @@
     "rollbackHint": "Each completed step runs its “To undo”, from the last to the first.",
     "eventInCode": "This event is changed in the Code view, with the input of the workflow: the tool does not read the input as drawn from it.",
     "unknownEvent": "This event is not in the application.",
+    "unknownWorkflow": "This workflow is not in the application.",
     "startedBy": "Started by",
     "otherKinds": "(scheduled, a table…, or written in code: it is read in the Code view)",
     "otherStart": "(another kind of start is written in the Code view)",
