@@ -89,6 +89,7 @@
     "named": "Branche : {{branch}}",
     "list": "Branches",
     "search": "Chercher une branche",
+    "choose": "Choisir une branche",
     "workingTitle": "Branche de travail",
     "found": "Branches trouvées",
     "exists": "Cette branche existe déjà.",

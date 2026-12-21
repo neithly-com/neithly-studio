@@ -174,10 +174,6 @@ test("an environment of revision 0 says what it does not give, and shows its run
   await expect(page.getByRole("tabpanel", { name: "Données" })).toContainText(
     "Le projet ne donne pas ses tables : il sert la révision 0 de l'API d'administration.",
   );
-  await openConsole(`${paths.database("old")}?tab=engine`);
-  await expect(page.getByRole("region", { name: "Moteur" })).toContainText(
-    "il sert la révision 0 de l'API d'administration",
-  );
   await openConsole(paths.runs({}, "old"));
   await expect(page.locator("[data-run]").first()).toBeVisible();
 });
@@ -277,7 +273,8 @@ test("reads the rows of a table of revision 6 page by page, and draws the tables
   // The home, a card per table: the first table by name, then the orders.
   await page.getByRole("button", { name: /^categories/ }).click();
   await expect(page.getByRole("table", { name: "Lignes de categories" })).toContainText("Maison");
-  await page.getByRole("combobox", { name: "Table" }).selectOption("orders");
+  await page.getByRole("button", { name: "Toutes les tables" }).click();
+  await page.getByRole("button", { name: /^orders/ }).click();
   const pages = page.getByRole("navigation", { name: "Pages de lignes" });
   await expect(pages).toContainText(/^120 lignes · page 1 sur 3/);
   await pages.getByRole("button", { name: "Page suivante" }).click();

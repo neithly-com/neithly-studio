@@ -299,7 +299,6 @@ function RepositoryGate({
               path: file,
               ...(line !== undefined && { line, column: undefined }),
             }),
-            replace: true,
           })
         }
       />

@@ -22,7 +22,6 @@ import type {
   EnvironmentPlan,
   Project,
 } from "#src/api/generated/api.schemas";
-import { databaseLink } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { engine, health, LOCAL, MAIN_API, project, run, runs, workflows } from "#src/test-fixtures";
 import { mockApi, pollingClock, renderApp } from "#src/testing";
@@ -542,7 +541,7 @@ describe("the dashboard of an environment", () => {
     ).toEqual([]);
   });
 
-  it("tells the outbox late from the same wait as the page of the database: not at 20 s", async () => {
+  it("does not tell the outbox late at 20 s: the wait is 30 s", async () => {
     const up = health.environment as Extract<EnvironmentHealth["environment"], { state: "up" }>;
     worker.use(
       getReadEnvironmentHealthMockHandler({
@@ -552,51 +551,12 @@ describe("the dashboard of an environment", () => {
           outbox: { pending: 2, oldest: new Date(Date.now() - 20_000).toISOString() },
         },
       }),
-      // The engine's own clock, which its panel reads its delays by.
-      getReadEnvironmentEngineMockHandler({
-        ...engine,
-        now: "2026-11-10T12:00:00.000Z",
-        outbox: { pending: 2, oldest: "2026-11-10T11:59:40.000Z" },
-      }),
     );
     const screen = await renderApp(page);
 
     await expect
       .element(screen.getByRole("region", { name: "Santé" }).getByText("rien en retard"))
       .toBeVisible();
-
-    await screen.router.navigate(
-      databaseLink({ project: "boutique", environment: "local" }, "engine"),
-    );
-    const engineRegion = screen.getByRole("region", { name: "Moteur" });
-    await expect
-      .element(engineRegion.getByText("la plus vieille il y a 20 secondes"))
-      .toBeVisible();
-    expect(engineRegion.getByText("en retard", { exact: true }).elements()).toEqual([]);
-  });
-
-  it("leads from an outbox that waits to the engine, on its tab of the database page", async () => {
-    const up = health.environment as Extract<EnvironmentHealth["environment"], { state: "up" }>;
-    worker.use(
-      getReadEnvironmentHealthMockHandler({
-        ...health,
-        environment: {
-          ...up,
-          outbox: { pending: 2, oldest: new Date(Date.now() - 3 * 60_000).toISOString() },
-        },
-      }),
-    );
-    const screen = await renderApp(page);
-
-    await screen
-      .getByRole("region", { name: "Santé" })
-      .getByRole("link", { name: "La base de données" })
-      .click();
-
-    await expect.element(screen.getByRole("region", { name: "Moteur" })).toBeVisible();
-    await expect
-      .element(screen.getByRole("tab", { name: "Moteur" }))
-      .toHaveAttribute("aria-selected", "true");
   });
 
   it("keeps the dashboard when the environment could not be checked again, and says so", async () => {

@@ -1,12 +1,12 @@
 import { Popover } from "@base-ui/react/popover";
-import { Bookmark, Plus, X } from "lucide-react";
+import { Bookmark, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import type { DataFilter, DataSearch } from "#src/components/database/data-view";
 import { Button } from "#src/components/ui/button";
-import { IconButton } from "#src/components/ui/icon-button";
+import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 
@@ -110,9 +110,8 @@ export function SavedViews({
         }
       />
       <PopoverPopup className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3">
-        <Popover.Title className="text-sm font-semibold">
-          {t("views.title", { table })}
-        </Popover.Title>
+        {/* Where it is is known: the title is for a screen reader only. */}
+        <Popover.Title className="sr-only">{t("views.title", { table })}</Popover.Title>
         {views.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("views.none")}</p>
         ) : (
@@ -127,13 +126,11 @@ export function SavedViews({
                 >
                   <span className="truncate">{view.name}</span>
                 </Button>
-                <IconButton
+                <RemoveButton
                   size="icon-sm"
                   label={t("views.remove", { name: view.name })}
                   onClick={() => keep(views.filter((item) => item.name !== view.name))}
-                >
-                  <X aria-hidden />
-                </IconButton>
+                />
               </li>
             ))}
           </ul>
@@ -147,10 +144,15 @@ export function SavedViews({
             onChange={(event) => setName(event.target.value)}
             className="h-7 min-w-0 flex-1 text-sm"
           />
-          <Button type="submit" size="sm" disabled={name.trim() === ""}>
+          <IconButton
+            type="submit"
+            variant="outline"
+            size="icon-sm"
+            label={t("views.save")}
+            disabled={name.trim() === ""}
+          >
             <Plus aria-hidden />
-            {t("views.save")}
-          </Button>
+          </IconButton>
         </form>
       </PopoverPopup>
     </PopoverRoot>

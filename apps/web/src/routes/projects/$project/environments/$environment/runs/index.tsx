@@ -237,7 +237,6 @@ function RunsList({
   const select = (id: string | undefined) =>
     navigate({
       search: (previous) => ({ ...previous, run: id }),
-      replace: true,
       resetScroll: false,
     });
   const close = () => {

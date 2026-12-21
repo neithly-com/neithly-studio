@@ -3,6 +3,12 @@
 L'éditeur travaille sur une branche du projet. Ce que vous changez est gardé en brouillons, sur le
 serveur, et entre dans le dépôt quand vous commitez.
 
+Partout où la console demande une branche, une table, un événement, un workflow ou une application,
+le champ est une barre de recherche : cliquez-y pour voir tous les choix, tapez pour garder ceux qui
+correspondent. Une branche se choisit dans la même liste que le menu de branche de l'éditeur, avec ses
+dossiers, les environnements qui la suivent et un cadenas sur les branches protégées. Un petit choix
+fixe (un rôle, une unité) reste une liste simple.
+
 ## Plusieurs personnes sur un fichier
 
 Les brouillons d'une branche sont partagés par toutes les personnes qui modifient le projet. Quand

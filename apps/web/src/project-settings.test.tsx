@@ -14,7 +14,7 @@ import type { ApplicationsRead, Project, Repository } from "#src/api/generated/a
 import { getPreferences } from "#src/lib/preferences";
 import { pressToDrag } from "#src/lib/ui/press-to-drag";
 import { linkedRepository, LOCAL, localRepository, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, optionsOf, pick, renderApp } from "#src/testing";
 
 const SITE = "0198f0b2-0000-7000-8000-0000000000c1";
 
@@ -223,10 +223,8 @@ describe("the settings of a project", () => {
     await userEvent.keyboard(",");
     const group = general.getByRole("combobox", { name: "Groupe" });
     // The groups of the other projects, to pick one, and a way to name another.
-    expect(
-      [...(group.element() as HTMLSelectElement).options].map((option) => option.text),
-    ).toEqual(["Aucun", "Interne", "Nouveau groupe…"]);
-    await group.selectOptions("Nouveau groupe…");
+    expect(await optionsOf(group)).toEqual(["Aucun", "Interne", "Nouveau groupe…"]);
+    await pick(group, "Nouveau groupe…");
     await general.getByRole("textbox", { name: "Nom du nouveau groupe" }).fill("Clients");
     await general.getByRole("button", { name: "Enregistrer" }).click();
 
@@ -268,7 +266,7 @@ describe("the settings of a project", () => {
     const group = general.getByRole("combobox", { name: "Groupe" });
     await expect.element(group).toHaveValue("Clients");
 
-    await group.selectOptions("Aucun");
+    await pick(group, "Aucun");
     await general.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect.element(general.getByText("Enregistré.")).toBeVisible();
@@ -734,8 +732,12 @@ describe("the settings of a project", () => {
         .element(dialog.getByRole("textbox", { name: "Port en local" }))
         .toHaveValue("3002");
       await expect.element(dialog.getByText("3000 et 3001 sont pris")).toBeVisible();
-      await expect.element(dialog.getByRole("combobox", { name: "Branche" })).toHaveValue("main");
-      await expect.element(dialog.getByRole("radio", { name: /^API \(NestJS\)/ })).toBeChecked();
+      await expect
+        .element(dialog.getByRole("button", { name: "Branche" }))
+        .toHaveTextContent("main");
+      await expect
+        .element(dialog.getByRole("combobox", { name: "Type" }))
+        .toHaveValue("API (NestJS)");
       await folder.fill("billing");
       await expect
         .element(dialog.getByText(/^Crée apps\/billing à partir du modèle d'API du projet\./))
@@ -745,7 +747,8 @@ describe("the settings of a project", () => {
         .click();
       await expect.element(folder).toHaveValue("facturation");
       await folder.fill("billing");
-      await dialog.getByRole("combobox", { name: "Branche" }).selectOptions("feature");
+      await dialog.getByRole("button", { name: "Branche" }).click();
+      await screen.getByRole("option", { name: "feature" }).click();
       await dialog.getByRole("button", { name: "Créer l'application" }).click();
 
       await expect
@@ -771,12 +774,10 @@ describe("the settings of a project", () => {
       const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
 
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Facturation");
-      const fastapi = dialog.getByRole("radio", { name: /^API \(FastAPI\)/ });
-      await fastapi.click();
-      await expect.element(fastapi).toBeChecked();
-      await expect
-        .element(dialog.getByRole("radio", { name: /^API \(NestJS\)/ }))
-        .not.toBeChecked();
+      const type = dialog.getByRole("combobox", { name: "Type" });
+      await type.click();
+      await screen.getByRole("option", { name: /^API \(FastAPI\)/ }).click();
+      await expect.element(type).toHaveValue("API (FastAPI)");
       await expect
         .element(
           dialog.getByText(/^Crée apps\/facturation à partir du modèle de l'extension FastAPI\./),
@@ -864,10 +865,13 @@ describe("the settings of a project", () => {
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
       const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
-      const branch = dialog.getByRole("combobox", { name: "Branche" });
+      const branch = dialog.getByRole("button", { name: "Branche" });
 
-      await expect.element(branch).toHaveValue("feature");
-      await expect.element(dialog.getByRole("option", { name: "main (protégée)" })).toBeDisabled();
+      await expect.element(branch).toHaveTextContent("feature");
+      await branch.click();
+      await expect
+        .element(screen.getByRole("option", { name: /^main,/ }))
+        .toHaveAttribute("aria-disabled", "true");
     });
 
     it("says when every branch is protected, and creates nothing", async () => {

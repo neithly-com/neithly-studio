@@ -16,8 +16,8 @@ import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar
 import { statusClass } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { Segmented } from "#src/components/ui/segmented";
-import { Select } from "#src/components/ui/select";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { byGroup, filedBy } from "#src/lib/application-groups";
@@ -240,33 +240,30 @@ export function WorkflowsList({
           {(described || search.app !== undefined) && (
             <label className="flex items-center gap-2 text-sm">
               <span className="sr-only">{t("common:words.application")}</span>
-              <Select
+              <Combobox
                 value={search.app ?? ""}
-                onChange={(event) => onSearch({ app: event.target.value || undefined })}
-              >
-                <option value="">{t("allApplications")}</option>
-                {unlisted !== undefined && (
-                  <option value={unlisted}>
-                    {unlistedName
-                      ? t("applicationUndescribed", { name: unlistedName })
-                      : t("applicationUnknown", { name: unlisted })}
-                  </option>
-                )}
-                {byGroup(applications).map(({ group, applications: grouped }) => {
-                  const options = grouped.map((application) => (
-                    <option key={application.id} value={application.slug}>
-                      {application.name}
-                    </option>
-                  ));
-                  return group === null ? (
-                    options
-                  ) : (
-                    <optgroup key={group} label={group}>
-                      {options}
-                    </optgroup>
-                  );
-                })}
-              </Select>
+                onValueChange={(next) => onSearch({ app: next || undefined })}
+                options={[
+                  { value: "", label: t("allApplications") },
+                  ...(unlisted !== undefined
+                    ? [
+                        {
+                          value: unlisted,
+                          label: unlistedName
+                            ? t("applicationUndescribed", { name: unlistedName })
+                            : t("applicationUnknown", { name: unlisted }),
+                        },
+                      ]
+                    : []),
+                  ...byGroup(applications).flatMap(({ group, applications: grouped }) =>
+                    grouped.map((application) => ({
+                      value: application.slug,
+                      label: application.name,
+                      ...(group === null ? {} : { group }),
+                    })),
+                  ),
+                ]}
+              />
             </label>
           )}
           <Segmented

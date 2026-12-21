@@ -47,8 +47,8 @@ import { writeFailed } from "#src/components/organigram/part-settings";
 import type { KnownTable } from "#src/components/organigram/part-values";
 import type { AddPreview } from "#src/components/organigram/use-visual-edits";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
-import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { fileName } from "#src/lib/editor/files";
 import { cn } from "#src/lib/utils";
@@ -537,18 +537,15 @@ function Choice({
       <label htmlFor={id} className="text-xs text-muted-foreground">
         {label}
       </label>
-      <Select
+      <Combobox
         id={id}
         value={value}
-        onChange={(change) => onChange(change.target.value)}
-        className="h-7 w-auto font-mono text-xs"
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </Select>
+        mono
+        options={options.map((option) => ({ value: option }))}
+        onValueChange={onChange}
+        className="h-7 text-xs"
+        wrapperClassName="w-48"
+      />
       {create}
     </div>
   );

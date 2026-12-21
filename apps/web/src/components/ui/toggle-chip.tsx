@@ -15,21 +15,24 @@ export function ToggleChip({
   pressed,
   onPressedChange,
   className,
+  disabled,
   children,
 }: {
   pressed: boolean;
   onPressedChange: (pressed: boolean) => void;
   className?: string;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
+      disabled={disabled}
       onClick={() => onPressedChange(!pressed)}
       className={cn(
         pressable,
-        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs text-muted-foreground aria-pressed:border-primary/50 aria-pressed:bg-primary/10 aria-pressed:text-foreground",
+        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs text-muted-foreground disabled:opacity-50 aria-pressed:border-primary/50 aria-pressed:bg-primary/10 aria-pressed:text-foreground",
         className,
       )}
     >

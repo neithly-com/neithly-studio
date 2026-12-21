@@ -123,7 +123,7 @@ function EventsBody({
     );
   }, [events, typed, facets]);
   const open = (name: string | undefined) =>
-    void navigate({ search: name === undefined ? {} : { event: name }, replace: true });
+    void navigate({ search: name === undefined ? {} : { event: name } });
   const drawn = events.find((event) => event.name === chosen);
   const apis = graph.boxes.filter((box) => box.kind === "api");
   // An API whose description could not be read: its events are not known, which the page says.

@@ -280,7 +280,6 @@ function RunView({
           onChange={(next) =>
             navigate({
               search: (search) => ({ ...search, view: next === "timeline" ? undefined : next }),
-              replace: true,
             })
           }
         />
@@ -293,7 +292,7 @@ function RunView({
               run={data}
               view={view}
               selected={chosen}
-              onSelect={(key) => navigate({ search: { step: key, view }, replace: true })}
+              onSelect={(key) => navigate({ search: { step: key, view } })}
             />
           ) : (
             <RunTimeline
@@ -303,7 +302,7 @@ function RunView({
               run={data}
               now={now}
               selected={chosen}
-              onSelect={(key) => navigate({ search: { step: key }, replace: true })}
+              onSelect={(key) => navigate({ search: { step: key } })}
             />
           )}
           <div className="min-w-0 space-y-4">

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
+import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { buttonVariants } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
 import { i18n } from "#src/i18n/i18n";
@@ -101,12 +102,15 @@ function TableBox({
   hovered,
   onHover,
   linked,
+  extension,
 }: {
   placed: PlacedTable;
   hovered: Hovered | undefined;
   onHover: (hovered: Hovered | undefined) => void;
   /** Whether a relation of what is hovered ends in this table. */
   linked: boolean;
+  /** The extension that brought the table, when one did. */
+  extension: string | undefined;
 }) {
   const { t } = useTranslation("database");
   const { table } = placed;
@@ -136,7 +140,8 @@ function TableBox({
         <h3 id={id} className="truncate font-mono text-sm font-semibold" title={table.name}>
           {table.name}
         </h3>
-        <span className="shrink-0 text-xs text-muted-foreground">
+        <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          {extension !== undefined && <ExtensionTag id={extension} />}
           {t("schema.columns", { count: table.columns.length })}
         </span>
       </div>
@@ -203,10 +208,13 @@ function TableBox({
  */
 export function McdView({
   tables,
+  extensionTables,
   project,
   branch,
 }: {
   tables: readonly AdminTablesTablesItem[];
+  /** The extension that brought each table it did, by table name. */
+  extensionTables: ReadonlyMap<string, string>;
   /** The slug of the project, whose editor the link opens. */
   project: string;
   /** The branch of the environment; its default branch when it follows none. */
@@ -347,6 +355,7 @@ export function McdView({
                 hovered={hovered}
                 onHover={setHovered}
                 linked={linked.has(placed.table.name)}
+                extension={extensionTables.get(placed.table.name)}
               />
             ))}
           </div>

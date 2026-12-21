@@ -12,6 +12,7 @@ import {
 } from "#src/api/generated/api";
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
+import { BranchSelect } from "#src/components/branch-select";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypeAllHint } from "#src/components/type-all-hint";
@@ -19,7 +20,6 @@ import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { readApplicationsAgain } from "#src/lib/applications-read";
@@ -168,23 +168,18 @@ export function BranchMergeDialog({
         </Dialog.Title>
         <Field>
           <FieldLabel htmlFor={`${id}-target`}>{t("branchMerge.target")}</FieldLabel>
-          <Select
+          <BranchSelect
             id={`${id}-target`}
             value={target ?? ""}
-            className="font-mono"
+            names={targets}
+            project={project}
             disabled={targets.length === 0 || busy}
-            onChange={(changed) => {
-              setChosen(changed.target.value);
+            onValueChange={(next) => {
+              setChosen(next);
               setTyped("");
               setFailure(undefined);
             }}
-          >
-            {targets.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </Select>
+          />
         </Field>
         {targets.length === 0 && <Said>{t("branchMerge.alone")}</Said>}
         {target !== undefined && comparison.isPending && (

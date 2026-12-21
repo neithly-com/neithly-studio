@@ -11,7 +11,7 @@ import {
 import type { EnvironmentPlan, Project } from "#src/api/generated/api.schemas";
 import { POLL_MS } from "#src/lib/polling";
 import { health, LOCAL, MAIN_API, project, workflows } from "#src/test-fixtures";
-import { mockApi, pollingClock, renderApp } from "#src/testing";
+import { mockApi, pick, pollingClock, renderApp } from "#src/testing";
 
 const SHIPPING = "0198f0b2-0000-7000-8000-0000000000c9";
 
@@ -434,7 +434,7 @@ describe("the Flux of an environment", () => {
   it("keeps the chains an application's workflows are in, chosen in its list", async () => {
     const screen = await renderApp(flux);
 
-    await screen.getByRole("combobox", { name: "Application" }).selectOptions("Expéditions");
+    await pick(screen.getByRole("combobox", { name: "Application" }), "Expéditions");
 
     await expect
       .poll(() => screen.router.state.location.search)
@@ -682,7 +682,7 @@ describe("the Flux as a graph (#539)", () => {
       .toHaveClass("opacity-40");
     await screen.getByRole("button", { name: "Tout afficher" }).click();
 
-    await screen.getByRole("combobox", { name: "Application" }).selectOptions("shipping");
+    await pick(screen.getByRole("combobox", { name: "Application" }), "Expéditions");
     await expect
       .element(canvas.getByRole("button", { name: /^Expédier la commande/ }))
       .not.toHaveClass("opacity-40");

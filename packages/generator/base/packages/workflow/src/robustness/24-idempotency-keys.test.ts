@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { WorkflowError } from "../errors";
 import { defineWorkflow } from "../registry";
+import { Store } from "../store";
 import { recordEffect } from "../testing/fixtures";
 import { useHarness } from "../testing/harness";
 
@@ -221,5 +222,20 @@ describe("an idempotency key on a workflow run in a request", () => {
       { idempotencyKey: "fresh", onReplay: () => void (replayed = true) },
     );
     expect(replayed).toBe(false);
+  });
+
+  it("counts the keys it deletes, at most the limit it is given (B)", async () => {
+    const engine = await t.engine({ workflows: [], roles: false });
+    for (const key of ["a", "b", "c"]) {
+      await engine.runSync(invoicing(), { order: key }, { idempotencyKey: key });
+    }
+    await t.db.execute(
+      sql`update wf.idempotency_keys set expires_at = clock_timestamp() - interval '1 second'`,
+    );
+    const store = new Store(t.db, "worker-counting-keys", 1000, []);
+
+    expect(await store.deleteExpiredKeys(2)).toBe(2);
+    expect(await store.deleteExpiredKeys(2)).toBe(1);
+    expect(await store.deleteExpiredKeys(2)).toBe(0);
   });
 });

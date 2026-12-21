@@ -9,7 +9,7 @@ import { userEvent } from "vitest/browser";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { ElementIndex, Repository } from "#src/api/generated/api.schemas";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, optionsOf, pick, renderApp } from "#src/testing";
 
 /** « Nouveau workflow », from the menu of the + of the explorer (#496). */
 async function newWorkflow(screen: Awaited<ReturnType<typeof renderApp>>) {
@@ -492,25 +492,12 @@ describe("a new workflow", () => {
       .click();
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     const place = dialog.getByRole("combobox", { name: "Dossier" });
-    await expect.element(place).toHaveValue("apps/api/src");
+    await expect.element(place).toHaveValue("src/");
     // The source of the application and the folders right under it, named from the application:
     // not admin nor health, the code the tool provides (test of 2026-12-15, K34).
-    await expect
-      .poll(
-        () =>
-          [...(place.element() as HTMLSelectElement).options].map((option) => [
-            option.value,
-            option.textContent,
-          ]),
-        SOON,
-      )
-      .toEqual([
-        ["apps/api/src", "src/"],
-        ["apps/api/src/orders", "src/orders/"],
-        ["apps/api/src/workflows", "src/workflows/"],
-      ]);
+    expect(await optionsOf(place)).toEqual(["src/", "src/orders/", "src/workflows/"]);
 
-    await place.selectOptions("apps/api/src/orders");
+    await pick(place, "src/orders/");
     await expect.element(dialog.getByText("Dans apps/api/src/orders/")).toBeVisible();
     // Its file once it has a name: « Crée .workflow.ts » said nothing (K15).
     await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
@@ -587,12 +574,7 @@ describe("a new workflow", () => {
     await dialog.getByRole("button", { name: "Événement" }).click();
     const event = dialog.getByRole("combobox", { name: "Événement" });
     // Only those of its application.
-    await expect
-      .poll(
-        () => [...event.element().querySelectorAll("option")].map((option) => option.textContent),
-        SOON,
-      )
-      .toEqual(["order.paid"]);
+    await expect.poll(() => optionsOf(event), SOON).toEqual(["order.paid"]);
     await expect
       .element(
         dialog.getByText("Le workflow reçoit la charge utile de l'événement : order_id, amount."),
@@ -644,13 +626,8 @@ describe("a new workflow", () => {
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Préparer la commande");
     await dialog.getByRole("button", { name: "Événement" }).click();
     const event = dialog.getByRole("combobox", { name: "Événement" });
-    await expect
-      .poll(
-        () => [...event.element().querySelectorAll("option")].map((option) => option.textContent),
-        SOON,
-      )
-      .toContain("order.created");
-    await event.selectOptions("order.created");
+    await expect.poll(() => optionsOf(event), SOON).toContain("order.created");
+    await pick(event, "order.created");
 
     await dialog.getByRole("button", { name: "Créer" }).click();
     await expect

@@ -38,6 +38,19 @@ The tool knows an element by the end of its file name: `.workflow.ts`, `.functio
 exported by `packages/db/src/schema.ts`. The editor does it for what it creates, and the Problems
 panel points out what is missing.
 
+### A private column
+
+A column that holds a secret (a password hash, a token) is wrapped in `privateColumn`, imported
+from `@repo/db` (`../private-column` inside `packages/db`):
+
+```ts
+password_hash: privateColumn(text().notNull()),
+```
+
+The Database page hides it by default; the Columns panel shows it, and the choice is kept in the
+browser. It is a way of display, not of protection: the column is still read, written and exported
+as any other (an API route decides who sees it).
+
 ## A workflow in code
 
 ```ts

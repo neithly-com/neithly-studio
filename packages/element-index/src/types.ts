@@ -700,6 +700,8 @@ export interface TableColumn {
   /** What its type is held to: `varchar({ length: 8 })`, `numeric({ precision: 12, scale: 2 })`. */
   size?: ColumnSize;
   array?: true;
+  /** Wrapped in `privateColumn(…)`: the console hides it by default (a secret, a password). */
+  private?: true;
   required?: true;
   filled?: true;
   /** `.notNull()` written on it: a row cannot leave it empty (J3, its form). */

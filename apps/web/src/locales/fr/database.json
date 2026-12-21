@@ -128,7 +128,6 @@
     "closed": "Lecture seule : l'API de ce projet n'écrit pas ses données ici. En production, ADMIN_DATA_WRITES=on les ouvre.",
     "noKey": "Lecture seule : la table {{name}} n'a pas de clé primaire, qui nommerait ses lignes."
   },
-  "table": "Table",
   "rows": {
     "add": "Ajouter une ligne",
     "import": "Importer",
@@ -159,17 +158,10 @@
   },
   "loading": "Lecture des tables…",
   "stale": "Les tables n'ont pas pu être relues : la page les montre telles qu'elles étaient.",
-  "engine": {
-    "readBy": "Lue par",
-    "noApi": "Aucune API n'est déployée ici.",
-    "clockAhead": "L'horloge de la base avance de {{by}} sur celle de ce navigateur : les dates des runs et des réveils peuvent sembler décalées d'autant.",
-    "clockBehind": "L'horloge de la base retarde de {{by}} sur celle de ce navigateur : les dates des runs et des réveils peuvent sembler décalées d'autant."
-  },
   "failed": "La base n'a pas pu se charger.",
   "tabs": {
     "label": "Parties de la base de données",
     "data": "Données",
-    "engine": "Moteur",
     "schema": "MCD"
   },
   "bulk": {
@@ -318,5 +310,13 @@
     "back": "Toutes les tables",
     "columns_many": "{{count, number}} colonnes",
     "relations_many": "{{count, number}} relations"
+  },
+  "related": {
+    "title": "{{table}} · {{key}}",
+    "loading": "Lecture de la ligne…",
+    "gone": "Aucune ligne de {{table}} n'a {{column}} {{value}}.",
+    "back": "Revenir à la ligne précédente",
+    "openTable": "Ouvrir {{table}}",
+    "width": "Largeur du panneau de la ligne"
   }
 }

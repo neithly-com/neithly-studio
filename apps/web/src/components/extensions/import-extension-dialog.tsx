@@ -13,10 +13,10 @@ import { useExtensionsChanged } from "#src/components/extensions/extension-panel
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -164,21 +164,20 @@ export function ImportExtensionDialog({
             <>
               <Field>
                 <FieldLabel htmlFor={`${id}-ref`}>{t("importDialog.version")}</FieldLabel>
-                <Select
+                <Combobox
                   id={`${id}-ref`}
                   value={data.ref}
-                  className="font-mono"
-                  onChange={(event) => {
+                  mono
+                  options={refs.map((ref) => ({
+                    value: ref,
+                    label:
+                      ref === data.defaultBranch ? t("importDialog.branch", { branch: ref }) : ref,
+                  }))}
+                  onValueChange={(next) => {
                     setChosen(undefined);
-                    setRead({ repository: data.repository, ref: event.target.value });
+                    setRead({ repository: data.repository, ref: next });
                   }}
-                >
-                  {refs.map((ref) => (
-                    <option key={ref} value={ref}>
-                      {ref === data.defaultBranch ? t("importDialog.branch", { branch: ref }) : ref}
-                    </option>
-                  ))}
-                </Select>
+                />
               </Field>
               {data.extensions.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("importDialog.noneFound")}</p>

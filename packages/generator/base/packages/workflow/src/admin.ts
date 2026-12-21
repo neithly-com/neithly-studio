@@ -34,7 +34,7 @@ export const MAX_RUNS = 100;
  * The revision of version 1 this engine serves. A revision only adds: a client reads `features`
  * before it asks for what an older project would not know, and would answer as if unasked.
  */
-export const ADMIN_REVISION = 22;
+export const ADMIN_REVISION = 23;
 
 /** What each revision adds to the one before, by name: revision 1, then 2, 3, 4, 5, 6, 7, 8, 9 and 10. */
 export const ADMIN_FEATURES = [
@@ -103,6 +103,9 @@ export const ADMIN_FEATURES = [
   "variables",
   // Revision 22: the statistics count the workflows run in the request too (`wf.sync_counts`).
   "stats.requests",
+  // Revision 23: the columns the code marks private (`privateColumn(…)`), which the console hides by
+  // default (`tables[].columns[].private`).
+  "tables.private",
 ] as const;
 
 /** Revision 8: the sizes of the buckets the statistics count in, in seconds. */

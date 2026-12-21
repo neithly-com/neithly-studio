@@ -47,7 +47,7 @@ export function RunValues({ run, shown }: { run: AdminRun; shown: string | undef
         </h2>
         <Segmented
           size="sm"
-          className="max-md:w-full max-md:[&>button]:flex-1"
+          fill
           label={t("values.view")}
           value={view}
           onChange={setView}

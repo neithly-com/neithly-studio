@@ -120,23 +120,6 @@
     "unread": "Ses runs par heure n'ont pas pu se lire.",
     "lastFailure": "Dernier échec"
   },
-  "engine": {
-    "outdated": "Le projet ne donne pas l'état de son moteur : il sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
-    "oldest": "la plus vieille {{ago}}",
-    "lateWakeUps": "Réveils en retard (plus de {{seconds}} s)",
-    "due": "dû {{ago}}",
-    "expired_one": "{{count, number}} expiré",
-    "expired_many": "{{count, number}} expirés",
-    "expired_other": "{{count, number}} expirés",
-    "title": "Moteur",
-    "stale": "Le moteur n'a pas pu être relu : il est montré tel qu'il était.",
-    "loading": "Lecture du moteur…",
-    "outbox": "Émissions à distribuer",
-    "late": "en retard",
-    "leases": "Runs réservés",
-    "openWaits": "Attentes ouvertes",
-    "workers": "Workers qui tiennent un run"
-  },
   "tiles": {
     "dormantHint": "{{waiting}} en attente, {{sleeping}} en sommeil",
     "blockedHint_one": "{{count, number}} bloqué : version absente, {{paused}} en pause",
@@ -188,7 +171,6 @@
     "pendingEvents_one": "{{count, number}} événement en attente",
     "pendingEvents_many": "{{count, number}} événements en attente",
     "pendingEvents_other": "{{count, number}} événements en attente",
-    "database": "La base de données",
     "oldestSince": "le plus ancien depuis <when/>",
     "nothingLate": "rien en retard"
   },

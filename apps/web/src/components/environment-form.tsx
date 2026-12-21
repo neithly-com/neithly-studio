@@ -8,6 +8,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { getListProjectsQueryKey, saveEnvironment, useGetRepository } from "#src/api/generated/api";
 import type { Environment, Project, Projects } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
+import { BranchSelect } from "#src/components/branch-select";
 import {
   type DeploymentApplication,
   type DeploymentDraft,
@@ -34,7 +35,6 @@ import { Button, buttonVariants } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
@@ -410,27 +410,29 @@ export function EnvironmentForm({
               <Field data-invalid={errors.branch !== undefined}>
                 <FieldLabel htmlFor={`${id}-branch`}>{t("form.branch")}</FieldLabel>
                 {knownBranches.length > 0 ? (
-                  <Select
+                  <BranchSelect
                     id={`${id}-branch`}
                     value={branch}
-                    className="font-mono"
-                    aria-invalid={errors.branch !== undefined}
+                    names={
+                      branch !== "" && !knownBranches.includes(branch)
+                        ? [...knownBranches, branch]
+                        : knownBranches
+                    }
+                    project={project}
+                    defaultBranch={repository.data?.workspace?.defaultBranch}
+                    noneLabel={t("form.branchNone")}
+                    valueLabel={
+                      branch !== "" && !knownBranches.includes(branch)
+                        ? t("form.branchMissing", { branch })
+                        : undefined
+                    }
+                    invalid={errors.branch !== undefined}
                     aria-describedby={`${id}-branch-description`}
-                    onChange={(changed) => {
-                      setBranch(changed.target.value);
+                    onValueChange={(next) => {
+                      setBranch(next);
                       setSaved(false);
                     }}
-                  >
-                    <option value="">{t("form.branchNone")}</option>
-                    {branch !== "" && !knownBranches.includes(branch) && (
-                      <option value={branch}>{t("form.branchMissing", { branch })}</option>
-                    )}
-                    {knownBranches.map((known) => (
-                      <option key={known} value={known}>
-                        {known}
-                      </option>
-                    ))}
-                  </Select>
+                  />
                 ) : (
                   <Input
                     id={`${id}-branch`}

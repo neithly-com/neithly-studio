@@ -28,6 +28,6 @@ describe("the admin API of an app with no engine", () => {
       tables: true,
     }).meta();
 
-    expect(features).toEqual(expect.arrayContaining(["tables", "tables.values"]));
+    expect(features).toEqual(expect.arrayContaining(["tables", "tables.values", "tables.private"]));
   });
 });

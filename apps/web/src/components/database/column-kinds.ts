@@ -232,3 +232,11 @@ export function choiceSaid(value: string) {
   const words = value.replace(/[_-]+/g, " ").trim();
   return words === "" ? value : words.charAt(0).toLocaleUpperCase("fr") + words.slice(1);
 }
+
+/** A value of a row as a cell writes it; null for a value the table does not have. */
+export function cellText(value: unknown) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") return value;
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value as number | boolean);
+}

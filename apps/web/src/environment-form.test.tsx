@@ -471,9 +471,10 @@ describe("the branch of an environment", () => {
     );
     const screen = await renderApp(settingsOf(staging));
     await expect
-      .element(screen.getByRole("combobox", { name: "Branche du dépôt" }))
-      .toHaveValue("staging");
-    await screen.getByRole("combobox", { name: "Branche du dépôt" }).selectOptions("recette");
+      .element(screen.getByRole("button", { name: "Branche du dépôt" }))
+      .toHaveTextContent("staging");
+    await screen.getByRole("button", { name: "Branche du dépôt" }).click();
+    await screen.getByRole("option", { name: "recette" }).click();
     await screen.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect.element(screen.getByText("Enregistré.")).toBeVisible();

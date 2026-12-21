@@ -27,12 +27,23 @@ forms; this guide says how they look and respond.
 
 - Every control is the console's own (`src/components/ui`): no tooltip, menu or select left to the
   browser. A tooltip, a popover and a menu are styled, and a popover points to what opened it.
+- A choice in a list that grows with the project (events, tables, columns, workflows,
+  applications, folders, the types of application with their description) is a `Combobox` (`components/ui/combobox.tsx`): the field is a search bar,
+  the whole list when it is empty. A short fixed list (a role, a unit, an HTTP method) stays a
+  `Select`. A branch is always a `BranchSelect` (`components/branch-select.tsx`), the list of the
+  editor's branch menu; never a `Select` of branch names.
 - Deleting or removing is a red trash icon button (`IconButton`), never a cross, and never with a
   "Cancel" beside it.
 - What cannot be undone (deleting, discarding a change) asks for confirmation first
   (`confirm-deletion.tsx` for what has a name to type).
 - A read-only item shows a lock badge "readonly", not a sentence: the items of a list keep one
   height.
+- Back and Forward move one screen at a time. Showing another object (a table, a tab, an opened
+  run, event, extension or file) adds a history entry; typing in a filter, a search or a sort
+  replaces the entry of the same screen (`replace: true`).
+- A value among a closed list (an enum) is a chip (`ValueChip`), and one to choose among at most
+  eight is a group of `ToggleChip` (`ChoiceChips`). What an extension brought into a project wears
+  the tag of that extension (`ExtensionTag`).
 - A segmented switch between two views (form / code) takes the full width of its panel, and so
   does the choice of a setting in the drawer of a step ("If the step fails again", "No row");
   any other switch keeps its own size.

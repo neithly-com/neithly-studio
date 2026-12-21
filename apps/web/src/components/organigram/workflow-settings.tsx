@@ -237,6 +237,7 @@ function EventChoice({
   return (
     <div className="flex flex-col gap-2">
       <ChoiceSelect
+        searchable
         label={t("choice.event")}
         value={trigger.event ?? trigger.reference?.local}
         options={events.map((event) => event.name)}

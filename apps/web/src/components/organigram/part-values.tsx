@@ -79,6 +79,7 @@ import { type Level, levelAt, moved, samePath } from "#src/components/organigram
 import { methodTone } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { Combobox } from "#src/components/ui/combobox";
 import { FieldDescription, FieldError } from "#src/components/ui/field";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -929,24 +930,25 @@ export function ValueEditor({
         >
           {label}
         </label>
-        <Segmented
-          label={t("value.kindOf", { name: label })}
-          size="sm"
-          value={mode}
-          options={MODES.filter((one) => list !== "none" || one !== "fixed").map((value) => ({
-            value,
-            label: t(`value.modes.${value}`),
-          }))}
-          disabled={disabled}
-          onChange={(next) => {
-            setMode(next);
-            setTouched(false);
-            setError(undefined);
-          }}
-          className={action === undefined ? undefined : "ml-auto"}
-        />
         {action}
       </div>
+      {/* The whole width of the drawer, as the other choices of a setting. */}
+      <Segmented
+        fill
+        label={t("value.kindOf", { name: label })}
+        size="sm"
+        value={mode}
+        options={MODES.filter((one) => list !== "none" || one !== "fixed").map((value) => ({
+          value,
+          label: t(`value.modes.${value}`),
+        }))}
+        disabled={disabled}
+        onChange={(next) => {
+          setMode(next);
+          setTouched(false);
+          setError(undefined);
+        }}
+      />
       {mode === "reference" && (
         <NamesField
           {...field}
@@ -1096,6 +1098,7 @@ export function ValueEditor({
           )}
           {drafts.type === "boolean" && (
             <Segmented
+              fill
               label={t("value.yesOrNo", { name: label })}
               size="sm"
               value={drafts.boolean}
@@ -1273,6 +1276,7 @@ function ConflictForm({
   return (
     <div className="flex flex-col gap-3">
       <ChoiceSelect
+        searchable
         label={t("conflict.key")}
         value={key}
         options={choices}
@@ -1408,13 +1412,13 @@ export function FieldsEditor({
   disabled,
   completeFor,
   showFor,
-  action,
+  switcher,
   onSet,
 }: {
   label: string;
   fields: Fields | undefined;
-  /** Beside its title: the switch « Champs | JSON » of its group. */
-  action?: ReactNode;
+  /** Under its title, the width of the drawer: the switch « Champs | JSON » of its group. */
+  switcher?: ReactNode;
   /** How it names what it holds: fields, unless they are columns. */
   words?: FieldWords;
   /** The names the fields can take, offered first: those of the event. */
@@ -1566,10 +1570,11 @@ export function FieldsEditor({
   const [open, toggle] = useGroupOpen("fields");
   return (
     <section ref={section} aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <GroupHeading id={id} open={open} onToggle={toggle} action={action}>
+      <GroupHeading id={id} open={open} onToggle={toggle}>
         {label}
       </GroupHeading>
       <GroupBody id={id} open={open}>
+        {switcher}
         {hint !== undefined && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}
         {fields && "code" in fields ? (
           <InCode code={fields.code} then={t("inCode.it")} />
@@ -1956,7 +1961,7 @@ function FieldsOrJson({
   written: Written;
   words: WholeWords;
   /** The fields side, as the editor of fields takes it. */
-  editor: Omit<ComponentProps<typeof FieldsEditor>, "label" | "fields" | "action">;
+  editor: Omit<ComponentProps<typeof FieldsEditor>, "label" | "fields" | "switcher">;
   complete: Complete | undefined;
   /** Writes the whole group, or takes it off (`null`). */
   onWrite: (value: ValueInput | null) => Promise<string | undefined>;
@@ -1966,11 +1971,11 @@ function FieldsOrJson({
   const [side, setSide] = useState<Side>(() =>
     written === undefined || "fields" in written ? "fields" : "json",
   );
-  const action = (
-    <Segmented size="sm" label={words.sides} value={side} options={SIDES} onChange={setSide} />
+  const switcher = (
+    <Segmented fill size="sm" label={words.sides} value={side} options={SIDES} onChange={setSide} />
   );
   if (side === "fields" && (written === undefined || "fields" in written)) {
-    return <FieldsEditor {...editor} label={label} fields={written} action={action} />;
+    return <FieldsEditor {...editor} label={label} fields={written} switcher={switcher} />;
   }
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
@@ -1978,8 +1983,8 @@ function FieldsOrJson({
         <h3 id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
           {label}
         </h3>
-        {action}
       </div>
+      {switcher}
       {side === "fields" ? (
         <p className="text-xs text-muted-foreground">{words.notFields}</p>
       ) : (
@@ -2564,6 +2569,7 @@ function WhereEditor({
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-start gap-2">
             <ChoiceSelect
+              searchable
               label={t("column")}
               hideLabel
               value={column}
@@ -2682,23 +2688,21 @@ function WhereEditor({
         )}
         <div className="flex items-center gap-2">
           {columns.length > 0 ? (
-            <Select
+            <Combobox
               aria-label={t("column")}
               value={state.column}
+              mono
               disabled={disabled || busy}
               // The column takes the room the comparison and the trash leave, as in a written one.
               wrapperClassName="min-w-0 flex-1"
-              onChange={(event) => {
-                const next = { ...state, column: event.target.value };
+              options={columns.map((column) => ({ value: column }))}
+              onValueChange={(column) => {
+                const next = { ...state, column };
                 setAdding(next);
                 // Another column for a whole condition writes it too, or tries it again.
                 if (NO_VALUE.has(next.operator)) void writeNoValue(next);
               }}
-            >
-              {columns.map((column) => (
-                <option key={column}>{column}</option>
-              ))}
-            </Select>
+            />
           ) : (
             <Input
               aria-label={t("column")}
@@ -3158,17 +3162,13 @@ function VirtualColumns({
                 ))}
               </Select>
               {DATE_KINDS[dateKind] === "column" && (
-                <Select
+                <Combobox
                   aria-label={t("virtual.dateTo")}
                   value={pieces[1]?.value ?? ""}
-                  onChange={(event) => setPiece(1, { kind: "column", value: event.target.value })}
-                >
-                  {columns.map((column) => (
-                    <option key={column} value={column}>
-                      {column}
-                    </option>
-                  ))}
-                </Select>
+                  mono
+                  options={columns.map((column) => ({ value: column }))}
+                  onValueChange={(column) => setPiece(1, { kind: "column", value: column })}
+                />
               )}
               {DATE_KINDS[dateKind] === "number" && (
                 <Input
@@ -3234,20 +3234,14 @@ function VirtualColumns({
                     </option>
                   </Select>
                   {piece.kind === "column" ? (
-                    <Select
+                    <Combobox
                       wrapperClassName="w-full"
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
                       value={piece.value}
-                      onChange={(event) =>
-                        setPiece(place, { kind: "column", value: event.target.value })
-                      }
-                    >
-                      {columns.map((column) => (
-                        <option key={column} value={column}>
-                          {column}
-                        </option>
-                      ))}
-                    </Select>
+                      mono
+                      options={columns.map((column) => ({ value: column }))}
+                      onValueChange={(column) => setPiece(place, { kind: "column", value: column })}
+                    />
                   ) : (
                     <Input
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
@@ -3604,6 +3598,7 @@ function TableChoice({
   }
   return (
     <ChoiceSelect
+      searchable
       label={t("table")}
       value={table}
       options={choices.map((choice) => choice.name)}
@@ -3702,6 +3697,7 @@ function DatabaseValues({
       {database.operation === "sum" && (
         // The columns of numbers of its table; one written otherwise shows as the code names it.
         <ChoiceSelect
+          searchable
           label={t("summed")}
           value={database.summed}
           options={tables?.find((known) => known.local === database.table.local)?.numbers ?? []}
@@ -4149,6 +4145,7 @@ function LaunchedChoice({
   const { t } = useTranslation("parts");
   return (
     <ChoiceSelect
+      searchable
       label={t("choice.workflow")}
       value={workflow}
       options={workflows.map((known) => known.slug)}
@@ -4177,6 +4174,7 @@ function EmittedChoice({
   const { t } = useTranslation("parts");
   return (
     <ChoiceSelect
+      searchable
       label={t("choice.event")}
       value={event}
       options={events.map((known) => known.name)}

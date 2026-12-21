@@ -24,8 +24,8 @@ import { StaleNotice } from "#src/components/load-state";
 import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { Time } from "#src/components/time";
+import { Combobox } from "#src/components/ui/combobox";
 import { Segmented } from "#src/components/ui/segmented";
-import { Select } from "#src/components/ui/select";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { formatCount, formatMs } from "#src/lib/format";
@@ -124,24 +124,22 @@ export function RunCharts({ ids, up }: { ids: EnvironmentPlace; up: UpState }) {
             <label htmlFor={select} className="text-sm text-muted-foreground">
               {t("common:words.workflow")}
             </label>
-            <Select
+            <Combobox
               id={select}
-              value={workflow}
-              onChange={(event) => setWorkflow(event.target.value)}
               className="h-7 text-sm"
-            >
-              <option value="">{t("allWorkflows")}</option>
-              {(workflows.data?.workflows ?? []).map((each) => (
-                <option key={each.slug} value={each.slug}>
-                  {each.slug}
-                </option>
-              ))}
-              {/* Chosen, then gone from the list: still said, until another is chosen. */}
-              {workflow !== "" &&
-                workflows.data?.workflows.some((each) => each.slug === workflow) !== true && (
-                  <option value={workflow}>{workflow}</option>
-                )}
-            </Select>
+              value={workflow}
+              mono
+              onValueChange={setWorkflow}
+              options={[
+                { value: "", label: t("allWorkflows") },
+                ...(workflows.data?.workflows ?? []).map((each) => ({ value: each.slug })),
+                // Chosen, then gone from the list: still said, until another is chosen.
+                ...(workflow !== "" &&
+                workflows.data?.workflows.some((each) => each.slug === workflow) !== true
+                  ? [{ value: workflow }]
+                  : []),
+              ]}
+            />
           </div>
         )}
       </div>

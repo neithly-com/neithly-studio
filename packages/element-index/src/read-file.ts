@@ -642,6 +642,20 @@ const FILLS = new Set([
 /** Column types the database numbers itself. */
 const SERIALS = new Set(["serial", "smallserial", "bigserial"]);
 
+/** The helper of the generated `@repo/db` that marks a column private: `privateColumn(text("x"))`. */
+export const PRIVATE_COLUMN = "privateColumn";
+
+/**
+ * What a column is made of, under `privateColumn(…)` when it is private: the builder it wraps, or
+ * the node itself. The edits of a column work on that builder.
+ */
+export function unwrapPrivate(node: SyntaxNode, source: Source) {
+  if (node.name !== "CallExpression") return { node, private: false };
+  if (source.path(calleeOf(node))?.join(".") !== PRIVATE_COLUMN) return { node, private: false };
+  const inner = argumentsOf(node)[0];
+  return inner ? { node: inner, private: true } : { node, private: false };
+}
+
 /**
  * A column as its definition says it: the function it starts from (`uuid().primaryKey()` is a
  * `uuid`), the values of a text that lists them, of its own or by a `pgEnum` of the file, and its
@@ -654,7 +668,8 @@ function columnOf(
   source: Source,
   enums: ReadonlyMap<string, string[]>,
 ): Omit<TableColumn, "name" | "at"> {
-  let head: SyntaxNode | null = node;
+  const wrapped = unwrapPrivate(node, source);
+  let head: SyntaxNode | null = wrapped.node;
   let call: SyntaxNode | null = null;
   let array = false;
   const methods = new Set<string>();
@@ -692,6 +707,7 @@ function columnOf(
   const references = referenceOf(given.get("references"), source);
   return {
     type,
+    ...(wrapped.private ? { private: true as const } : {}),
     ...(values === undefined ? {} : { values }),
     ...(mode === undefined ? {} : { mode }),
     ...(Object.keys(size).length === 0 ? {} : { size }),

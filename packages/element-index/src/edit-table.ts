@@ -17,7 +17,7 @@ import { ensureImport, syncImports } from "./edit-imports";
 import { rebased } from "./edit-schema";
 import { indentOf, quoted, refuse, type Writer } from "./edit-writer";
 import { relativeTo, SCRIPT } from "./move-imports";
-import { constants, readFile } from "./read-file";
+import { constants, readFile, unwrapPrivate } from "./read-file";
 import { rowCheckSql } from "./row-check";
 import { say } from "./say";
 import { argumentsOf, children, nextCode } from "./syntax";
@@ -130,14 +130,24 @@ type Table = ReturnType<typeof tablesIn>[number];
 function columnsOf(writer: Writer, table: Table) {
   return (table.shape?.getChildren("Property") ?? []).flatMap((property) => {
     const entry = writer.source.entry(property);
-    return entry?.value ? [{ property, name: entry.key, definition: entry.value }] : [];
+    // Under `privateColumn(…)` the edits work on the builder it wraps, `at` stays that of the column.
+    return entry?.value
+      ? [
+          {
+            property,
+            name: entry.key,
+            at: entry.value.from,
+            definition: unwrapPrivate(entry.value, writer.source).node,
+          },
+        ]
+      : [];
   });
 }
 
 /** The column whose definition starts at `at`, and its table. */
 function columnAt(writer: Writer, at: number) {
   for (const table of tablesIn(writer)) {
-    const column = columnsOf(writer, table).find((each) => each.definition.from === at);
+    const column = columnsOf(writer, table).find((each) => each.at === at);
     if (column) return { table, ...column };
   }
   return refuse(say("table.columnMoved"));

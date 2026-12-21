@@ -28,7 +28,7 @@ import {
   project,
   workflows,
 } from "#src/test-fixtures";
-import { mockApi, pollingClock, renderApp } from "#src/testing";
+import { mockApi, pick, pollingClock, renderApp } from "#src/testing";
 
 const SITE = "0198f0b2-0000-7000-8000-0000000000a9";
 
@@ -263,7 +263,7 @@ describe("the page of an application", () => {
       }),
     );
     const screen = await renderApp(`${api}?tab=settings`);
-    await screen.getByRole("combobox", { name: "Groupe" }).selectOptions("Nouveau groupe…");
+    await pick(screen.getByRole("combobox", { name: "Groupe" }), "Nouveau groupe…");
     const named = screen.getByRole("textbox", { name: "Nom du nouveau groupe" });
     await expect.element(named).toHaveFocus();
     // Nothing is sent for a name left empty: the field closes.
@@ -271,7 +271,7 @@ describe("the page of an application", () => {
     await expect.element(named).not.toBeInTheDocument();
     expect(sent).toEqual([]);
 
-    await screen.getByRole("combobox", { name: "Groupe" }).selectOptions("Nouveau groupe…");
+    await pick(screen.getByRole("combobox", { name: "Groupe" }), "Nouveau groupe…");
     await userEvent.fill(screen.getByRole("textbox", { name: "Nom du nouveau groupe" }), "Interne");
     await userEvent.keyboard("{Enter}");
     await expect

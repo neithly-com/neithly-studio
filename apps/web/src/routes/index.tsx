@@ -13,8 +13,8 @@ import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { ProjectCard, ProjectRow } from "#src/components/project-card";
 import { buttonVariants } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { Segmented } from "#src/components/ui/segmented";
-import { Select } from "#src/components/ui/select";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { shownLanguage } from "#src/i18n/i18n";
@@ -248,20 +248,15 @@ function ProjectList({ projects }: { projects: Project[] }) {
                   <label htmlFor={`${id}-group`} className="text-sm text-muted-foreground">
                     {t("common:fields.group")}
                   </label>
-                  <Select
+                  <Combobox
                     id={`${id}-group`}
                     value={group ?? ""}
-                    onChange={(event) =>
-                      filter({ group: event.target.value === "" ? undefined : event.target.value })
-                    }
-                  >
-                    <option value="">{t("home.allGroups")}</option>
-                    {groups.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </Select>
+                    options={[
+                      { value: "", label: t("home.allGroups") },
+                      ...groups.map((name) => ({ value: name })),
+                    ]}
+                    onValueChange={(next) => filter({ group: next === "" ? undefined : next })}
+                  />
                 </div>
               )}
             </>

@@ -113,7 +113,6 @@
   "saved": "Enregistré.",
   "saving": "Enregistrement…",
   "defaultBranch": "par défaut",
-  "branchProtected": "{{branch}} (protégée)",
   "creating": "Création…",
   "labelled": "{{label}} : {{text}}",
   "afterLabel": " : {{text}}",
@@ -215,5 +214,8 @@
     "of": "Différences de {{path}}",
     "added": "ajoutée",
     "removed": "retirée"
+  },
+  "combobox": {
+    "noMatch": "Rien ne correspond à « {{query}} »."
   }
 }
