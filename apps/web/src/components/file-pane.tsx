@@ -19,7 +19,7 @@ import {
   turnProblems,
 } from "@repo/element-index";
 import { draftConflicts } from "@repo/schemas";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   CircleX,
