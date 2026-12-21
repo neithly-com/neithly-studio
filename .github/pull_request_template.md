@@ -7,6 +7,11 @@ Part of #
 
 <!-- The task or the problem. -->
 
+## The request, point by point
+
+<!-- Each point of the request as it was made (issue, feedback, screenshots): done or not done,
+and why, with a screenshot of the running app for each screen. -->
+
 ## What changed
 
 <!-- By workspace: `apps/web`, `apps/api`, `packages/...`. -->
