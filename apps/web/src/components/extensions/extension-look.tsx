@@ -6,41 +6,42 @@ import type { ExtensionItem } from "#src/api/generated/api.schemas";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
-/** The colour of a language, near the one its own community gives it: Python yellow, Go blue… */
-const LANGUAGE_COLOR: Record<string, PlaceColor> = {
-  typescript: "blue",
-  javascript: "amber",
-  python: "amber",
-  go: "sky",
-  rust: "orange",
-  java: "orange",
-  ruby: "red",
-  php: "violet",
-  elixir: "violet",
-  csharp: "green",
+/**
+ * The colour of each type of extension (R14, 21 Dec feedback): every application type has the
+ * same one whatever its language, and a module another. The language is a chip on the card, not a
+ * second colour for the same type.
+ */
+const TYPE_COLOR: Record<ExtensionItem["type"], PlaceColor> = {
+  "app-kind": "blue",
+  module: "violet",
 };
+
+/** The colour of an extension: its type's. */
+export function colorOf(extension: Pick<ExtensionItem, "type">) {
+  return PLACE_COLOR[TYPE_COLOR[extension.type]];
+}
 
 const PALETTE = Object.keys(PLACE_COLOR) as PlaceColor[];
 
-/** The colour of an extension: its language's, else one of the palette that its name always gets. */
-export function colorOf(extension: Pick<ExtensionItem, "language" | "id">) {
-  const known =
-    extension.language === null ? undefined : LANGUAGE_COLOR[extension.language.toLowerCase()];
-  if (known) return PLACE_COLOR[known];
+/**
+ * The colour of one extension among those of a project, as its tag on a table tells them apart:
+ * one of the palette that its id always gets. Not the colour of its type.
+ */
+export function tagColorOf(id: string) {
   let hash = 0;
-  for (const char of extension.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return PLACE_COLOR[PALETTE[hash % PALETTE.length]!];
 }
 
 /** The icon of what an extension brings: a server for an API, a window for a web app; blocks for a module. */
 export const FAMILY_ICON = { api: Server, web: AppWindow } as const;
 
-/** The mark of an extension: the icon of its family, on a tile of its language's colour. */
+/** The mark of an extension: the icon of its family, on a tile of its type's colour. */
 export function ExtensionMark({
   extension,
   className,
 }: {
-  extension: Pick<ExtensionItem, "language" | "id" | "family">;
+  extension: Pick<ExtensionItem, "type" | "family">;
   className?: string;
 }) {
   const color = colorOf(extension);
