@@ -13,7 +13,7 @@ const KEY_PATTERN = /^[\x21-\x7e]{1,255}$/;
 /** How often a request whose key is running asks again, at first and at most. */
 const ASK_AGAIN_MS = { first: 20, most: 250 };
 
-/** What a request does with the key it carries (ADR 0060). */
+/** What a request does with the key it carries. */
 export interface IdempotencyOptions {
   /** A key is kept this long after it was taken: 24 hours. */
   ttlMs: number;
