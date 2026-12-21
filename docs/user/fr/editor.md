@@ -17,7 +17,7 @@ un enregistrement dure un instant, et rien n'est perdu.
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
-fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier, et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche, et montre chaque ligne trouvée dans les couleurs de son fichier.
+fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier (un `.gitkeep` vide laissé à côté d'autres fichiers part au commit suivant, quoi qu'il change), et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche, et montre chaque ligne trouvée dans les couleurs de son fichier.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
 grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres. La page des réglages dit aussi la vue où s'ouvre chaque type de fichier
 (workflows, événements, tables, fichiers CSV et Markdown), tant que vous n'en choisissez pas une autre
@@ -58,10 +58,12 @@ que vous changez dans la vue Code. Rien n'est perdu en changeant de vue.
 
 La condition d'un Si a deux côtés, **En code** et **Formulaire** : le formulaire, montré d'abord, liste des comparaisons reliées par _et_ ou _ou_, comme le filtre de **Lire une ligne**. Chaque condition se présente comme un filtre : son côté gauche, la comparaison, puis son côté droit, chaque côté étant une valeur donnée en **Référence**, **Valeur fixe** ou **Expression**. Une comparaison oppose deux côtés, ou teste un nom seul : _est vrai_ ou _est faux_ (`!paid`). Un Si neuf commence sans condition, ce qui est toujours vrai. Le formulaire est proposé dès que la condition est faite de telles comparaisons ; le reste (un appel, une somme) reste **En code**. Chaque groupe a son propre interrupteur _et_/_ou_ ; **Ajouter un groupe** en imbrique un dans un autre (trois niveaux au plus, chacun avec une bordure de sa couleur), et la poignée à côté d'une condition ou d'un groupe la glisse ailleurs, dans son groupe ou dans un autre.
 
+Une valeur d'un pas est une **Référence** (un nom que le code a à cet endroit), une **Valeur fixe** ou une **Expression**. Quand le champ ou la colonne dit le type d'une valeur fixe (un texte, un nombre), aucun type n'est demandé : vous tapez la valeur seule.
+
 Un pas qui lit des lignes peut calculer une colonne : sous les colonnes gardées, **Ajouter une colonne calculée** prend un nom et un type : **Concaténer** (des colonnes et des textes, l'un après l'autre) **Calcul** (des colonnes et des nombres, avec `+ - * / %` entre eux) ou **Date** (l'année, le mois ou le jour d'une date, les jours entre deux dates, une date quelques jours plus tard), construits avec des listes, sans code à écrire. **Avancé** prend une expression sur les colonnes de la table (`prenom || ' ' || nom`, `total_cents * 2`), avec du texte, des nombres, `+ - * / %`, `||` et les fonctions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` et `round`, et `year`, `month`, `day`, `days_between` et `add_days` pour les dates. Elle est écrite dans le `select` du pas, et sa corbeille la retire.
 
 Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Un bloc de code, et une étape écrite en code, y montrent leur code en couleur, avec un bouton **Ouvrir dans l'éditeur** qui mène à lui dans la vue Code. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
-Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Un bloc de code, et une étape écrite en code, y montrent leur code en couleur, avec un bouton **Ouvrir dans l'éditeur** qui mène à lui dans la vue Code. Les groupes de paramètres qui s'y trouvent (les champs gardés, les entrées, le filtre) se replient d'un clic sur leur titre, et restent repliés pour le nœud suivant, dans ce navigateur. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
+Un nœud dont le code a un problème porte une petite marque, rouge pour une erreur et orange pour un avertissement ; survolez-la pour lire le problème. Cliquez sur un nœud pour ouvrir son tiroir, où vous changez ses réglages. Un bloc de code, et une étape écrite en code, y montrent leur code en couleur, avec un bouton **Ouvrir dans l'éditeur** qui mène à lui dans la vue Code. Les groupes de paramètres qui s'y trouvent (les entrées, le filtre, ce qui se passe quand aucune ligne n'est trouvée, les champs gardés, les échecs et nouveaux essais, le nom et la documentation), chacun sous un trait, se replient d'un clic sur leur titre, et restent repliés pour le nœud suivant, dans ce navigateur. Une étape y a un champ **Documentation** : il est gardé en lignes de commentaire `//` au-dessus de l'étape dans le code, et lu depuis elles. Faites un clic droit sur un
 nœud, ou appuyez sur la touche menu dessus, pour l'**Ouvrir**, le **Renommer**, le **Voir dans le
 code** là où il est écrit, ou le **Supprimer**. Renommer et supprimer ouvrent son tiroir sur son nom
 ou sur la question qui vous demande de confirmer la suppression.
@@ -69,7 +71,7 @@ ou sur la question qui vous demande de confirmer la suppression.
 Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus courantes sont un nom
 déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
 
-L'étape qui additionne une colonne en donne aussi la moyenne, la plus petite ou la plus grande valeur : choisissez le **Calcul** dans son tiroir.
+L'étape **Calculer sur une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres : choisissez le **Calcul** dans son tiroir, puis la colonne **Sur la colonne**.
 
 L'onglet **Réglages** d'un workflow montre ce qui le lance. Un départ par événement se change en choisissant un autre événement ; tout autre départ écrit `trigger: { type: "…" }` (http, cron, table, discord) se change dans la liste **Type de départ**, qui réécrit ce `type` et rien d'autre.
 
@@ -83,6 +85,12 @@ projet.
 Le linter du projet (oxlint) marque ses remarques dans le code, à côté des erreurs de type, environ
 une seconde après la dernière frappe. Survolez une marque pour la lire ; quand le linter a une
 correction, elle est proposée sous le message.
+
+L'onglet **Éditeur** des réglages du projet règle l'éditeur de code, dans ce navigateur et pour tous
+les projets : **Formater en enregistrant** (Ctrl S formate un fichier TypeScript avec le formateur du
+projet, puis l'enregistre), **Afficher les erreurs du linter** (désactivé, seules les erreurs de type
+sont dessinées), **Couper les lignes longues**, la **taille** du code et ses **couleurs** : comme le
+thème de la console, ou toujours sombres.
 
 Les fichiers Python d'une application FastAPI sont colorés eux aussi, et leurs erreurs viennent de
 Pyright, que l'extension FastAPI apporte. Pyright lit les bibliothèques que l'application a
@@ -157,7 +165,14 @@ brouillons.
 
 ## Fusionner des branches
 
-Le menu des branches propose **Fusionner dans une autre branche…**. Choisissez la branche où fusionner :
+Les branches se gèrent ici seulement, dans le menu des branches au-dessus des fichiers : **Créer une
+branche depuis…** en fait une, et pour la branche de travail, **Télécharger le code de…** la donne en
+zip tant que le projet n'a pas de dépôt distant, et **Supprimer la branche…** la retire, sauf la
+branche par défaut ou celle d'un environnement. La suppression dit d'abord ce qui part avec elle :
+rien quand une autre branche a tous ses commits, sinon les commits perdus et les brouillons gardés,
+et demande alors son nom. Une fois supprimée, l'éditeur ouvre la branche par défaut.
+
+Le menu des branches propose aussi **Fusionner dans une autre branche…**. Choisissez la branche où fusionner :
 la fenêtre dit ce que fait la fusion (une avance rapide, un commit de fusion, rien à fusionner),
 combien de commits elle apporte, et liste les fichiers que les deux branches ont changés, qu'elle ne
 fusionne pas : **Régler les conflits** garde un côté de chacun ou vous laisse écrire le texte, et l'enregistre en un commit sur la branche que vous fusionnez. La fusion se fait avec git, sur les commits que la fenêtre a montrés : si l'une des

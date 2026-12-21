@@ -1,13 +1,14 @@
 // The branch of the editor and its menu (mockup F-branches, lot 6 of the big test): the branch
 // worked on, the others in folders by their « / », the branches of the environments with their
-// names and their protection; a branch chosen, searched, or created from another.
+// names and their protection; a branch chosen, searched, or created from another; the branch
+// worked on downloaded or deleted (#490).
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
-import type { Project, Repository } from "#src/api/generated/api.schemas";
+import type { BranchDeletion, Project, Repository } from "#src/api/generated/api.schemas";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -137,6 +138,8 @@ describe("the branch menu of the editor", () => {
       "main, Production, protégée : elle s'ouvre en lecture seule",
       "Créer une branche depuis…",
       "Fusionner dans une autre branche…",
+      // The branch worked on is managed here (#490): no environment runs it.
+      "Supprimer la branche feature/notify",
     ]);
     // The folder of the branch worked on is open, the others closed; a click opens one.
     await expect
@@ -235,6 +238,7 @@ describe("the branch menu of the editor", () => {
       "feature/invoices-pdf",
       "Créer une branche depuis…",
       "Fusionner dans une autre branche…",
+      "Supprimer la branche release",
     ]);
     await userEvent.keyboard("{Enter}");
     await expect
@@ -242,7 +246,8 @@ describe("the branch menu of the editor", () => {
       .toBeVisible();
     // Down goes past the first, then round from the last to the first.
     list = await openMenu(screen, "feature/invoices-pdf");
-    await userEvent.keyboard("main{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
+    // main, « Créer… », « Fusionner… », « Supprimer la branche feature/invoices-pdf », then main.
+    await userEvent.keyboard("main{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
     await expect
       .element(screen.getByRole("tree", { name: "Fichiers de la branche main" }))
       .toBeVisible();
@@ -357,5 +362,155 @@ describe("the branch menu of the editor", () => {
     expect(created).toEqual([{ name: "taken", from: "dev" }]);
     await expect.element(name).toHaveValue("taken");
     expect(screen.router.state.location.search).toEqual({});
+  });
+});
+
+describe("the branch worked on, managed from its menu (#490)", () => {
+  const FEATURE = "2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c";
+  const deletion = (more: Partial<BranchDeletion> = {}): BranchDeletion => ({
+    branch: "feature/notify",
+    head: FEATURE,
+    commits: { total: 0, items: [] },
+    drafts: 0,
+    ...more,
+  });
+  const commit = (subject: string) => ({
+    sha: FEATURE,
+    parents: [],
+    author: { name: "Ada", email: "ada@example.com" },
+    date: "2026-12-15T07:00:00.000Z",
+    subject,
+  });
+
+  /** Serves the deletion of `feature/notify`, with or without a remote. */
+  function serve(answer: BranchDeletion, remote = true) {
+    const sent: unknown[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/repository", () =>
+        HttpResponse.json(remote ? repository() : { ...repository(), remote: null }),
+      ),
+      http.get("*/projects/:projectId/repository/branches/deletion", ({ request }) =>
+        new URL(request.url).searchParams.get("branch") === "feature/notify"
+          ? HttpResponse.json(answer)
+          : HttpResponse.json({}, { status: 404 }),
+      ),
+      http.post("*/projects/:projectId/repository/branches/delete", async ({ request }) => {
+        sent.push(await request.json());
+        branches = branches.filter((name) => name !== "feature/notify");
+        return HttpResponse.json({ name: "feature/notify", head: FEATURE, pushed: remote });
+      }),
+    );
+    return sent;
+  }
+
+  it("offers the code of the branch as a zip while the project has no remote", async () => {
+    reset();
+    serve(deletion(), false);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    onTestFinished(() => click.mockRestore());
+    const screen = await renderApp(`${editor}?branch=feature/notify`);
+    const list = await openMenu(screen, "feature/notify");
+    await list.getByRole("option", { name: "Télécharger le code de feature/notify" }).click();
+    expect(click).toHaveBeenCalledTimes(1);
+    const link = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toBe(
+      `/api/projects/${project.id}/repository/archive?branch=feature%2Fnotify`,
+    );
+    expect(link.hasAttribute("download")).toBe(true);
+  });
+
+  it("offers no zip once the project has a remote: a clone gets its code", async () => {
+    reset();
+    const screen = await renderApp(`${editor}?branch=feature/notify`);
+    const list = await openMenu(screen, "feature/notify");
+    expect(names(list)).not.toContain("Télécharger le code de feature/notify");
+  });
+
+  it("deletes a merged one on a plain yes, then opens the default branch; never the branch of an environment", async () => {
+    reset();
+    const sent = serve(deletion(), false);
+    const screen = await renderApp(`${editor}?branch=feature/notify`);
+    const list = await openMenu(screen, "feature/notify");
+    await list.getByRole("option", { name: "Supprimer la branche feature/notify" }).click();
+
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Supprimer la branche feature/notify ?",
+    });
+    await expect
+      .element(dialog.getByText("Rien ne se perd : ses commits sont tous sur une autre branche."))
+      .toBeVisible();
+    expect(dialog.getByRole("textbox").query()).toBeNull();
+    // It has no remote: nothing is said of one.
+    expect(dialog.getByText(/dépôt distant/).query()).toBeNull();
+    await dialog.getByRole("button", { name: "Supprimer la branche" }).click();
+
+    await expect.element(screen.getByRole("button", { name: "Branche : dev" })).toBeVisible();
+    expect(sent).toEqual([{ name: "feature/notify", expected: FEATURE, unmerged: false }]);
+    // dev is the branch of Local: it is not offered.
+    const devList = await openMenu(screen, "dev");
+    expect(names(devList).some((name) => name?.startsWith("Supprimer"))).toBe(false);
+  });
+
+  it("asks the name of one whose commits would be lost, and says its drafts and the remote", async () => {
+    reset();
+    const sent = serve(
+      deletion({
+        commits: { total: 3, items: [commit("feat: les commandes"), commit("feat: le panier")] },
+        drafts: 2,
+      }),
+    );
+    const screen = await renderApp(`${editor}?branch=feature/notify`);
+    const list = await openMenu(screen, "feature/notify");
+    await list.getByRole("option", { name: "Supprimer la branche feature/notify" }).click();
+    const dialog = screen.getByRole("alertdialog");
+    await expect
+      .element(dialog.getByText("3 commits ne sont sur aucune autre branche : ils seront perdus."))
+      .toBeVisible();
+    await expect.element(dialog.getByText("feat: les commandes")).toBeVisible();
+    await expect.element(dialog.getByText("Et 1 de plus.")).toBeVisible();
+    await expect
+      .element(
+        dialog.getByText(
+          "2 brouillons y sont gardés : l'éditeur propose ensuite de les déplacer vers une autre branche, ou de les abandonner.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText("Elle est supprimée du dépôt distant aussi."))
+      .toBeVisible();
+
+    const confirm = dialog.getByRole("button", { name: "Supprimer la branche" });
+    await expect.element(confirm).toBeDisabled();
+    const typed = dialog.getByRole("textbox", { name: /tapez le nom de la branche/ });
+    await typed.fill("feature");
+    await expect.element(confirm).toBeDisabled();
+    await typed.fill("feature/notify");
+    await confirm.click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(sent).toEqual([{ name: "feature/notify", expected: FEATURE, unmerged: true }]);
+  });
+
+  it("says why the server refused, and stays on the branch", async () => {
+    reset();
+    serve(deletion());
+    worker.use(
+      http.post("*/projects/:projectId/repository/branches/delete", () =>
+        HttpResponse.json(
+          { statusCode: 424, problem: "remote_refused", message: "pre-receive hook declined" },
+          { status: 424 },
+        ),
+      ),
+    );
+    const screen = await renderApp(`${editor}?branch=feature/notify`);
+    const list = await openMenu(screen, "feature/notify");
+    await list.getByRole("option", { name: "Supprimer la branche feature/notify" }).click();
+    const dialog = screen.getByRole("alertdialog");
+    await dialog.getByRole("button", { name: "Supprimer la branche" }).click();
+    await expect
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent(
+        "Le dépôt distant a refusé : ses règles (une protection, un hook) disent pourquoi. Rien n'a changé.",
+      );
+    expect(screen.router.state.location.search).toEqual({ branch: "feature/notify" });
   });
 });

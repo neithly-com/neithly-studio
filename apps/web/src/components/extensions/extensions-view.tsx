@@ -1,7 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { EXTENSION_TIERS } from "@repo/schemas";
 import type { LinkProps } from "@tanstack/react-router";
-import { Filter, PackagePlus, Puzzle, Search } from "lucide-react";
+import { PackagePlus, Puzzle } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -13,9 +13,9 @@ import { ExtensionPanel } from "#src/components/extensions/extension-panel";
 import { ImportExtensionDialog } from "#src/components/extensions/import-extension-dialog";
 import { listingOf } from "#src/components/extensions/listing";
 import { MarketplaceView } from "#src/components/extensions/marketplace";
+import { SearchField } from "#src/components/list-head";
 import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
-import { Input } from "#src/components/ui/input";
 import { TabList } from "#src/components/ui/page-tabs";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
@@ -164,7 +164,6 @@ function Installed({
   onImport: () => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
-  const id = useId();
   // What is typed, at once: the address follows it.
   const [query, setQuery] = useState(filters.q ?? "");
   const tiers = filters.tier ?? [];
@@ -208,28 +207,14 @@ function Installed({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="relative flex max-w-full min-w-0 flex-[1_1_18rem] items-center">
-          <label htmlFor={`${id}-search`} className="sr-only">
-            {t("search")}
-          </label>
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
-          />
-          <Input
-            id={`${id}-search`}
-            type="search"
-            value={query}
-            placeholder={t("search")}
-            autoComplete="off"
-            spellCheck={false}
-            className="pl-8"
-            onChange={(event) => {
-              setQuery(event.target.value);
-              onFilters({ q: event.target.value === "" ? undefined : event.target.value });
-            }}
-          />
-        </div>
+        <SearchField
+          label={t("search")}
+          value={query}
+          onChange={(value) => {
+            setQuery(value);
+            onFilters({ q: value === "" ? undefined : value });
+          }}
+        />
         <Button className="ml-auto" onClick={onImport}>
           <PackagePlus aria-hidden /> {t("import")}
         </Button>
@@ -237,9 +222,8 @@ function Installed({
       <div
         role="group"
         aria-label={t("filters.label")}
-        className="flex min-w-0 flex-wrap items-center gap-1.5"
+        className="flex min-w-0 flex-wrap items-center gap-2"
       >
-        <Filter aria-hidden className="size-3.5 text-muted-foreground" />
         <ToggleChip
           pressed={filters.type === "app-kind"}
           onPressedChange={(pressed) => onFilters({ type: pressed ? "app-kind" : undefined })}

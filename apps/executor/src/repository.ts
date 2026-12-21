@@ -977,6 +977,30 @@ export class Repository {
     return modes;
   }
 
+  /**
+   * When each of these commits was made (its committer date), by its full sha: one it does not
+   * have is left out, as a commit an environment runs may never have reached this repository.
+   */
+  async commitDates(shas: string[]) {
+    const known: string[] = [];
+    for (const sha of shas) {
+      try {
+        await this.git(["cat-file", "-e", `${sha}^{commit}`]);
+        known.push(sha);
+      } catch {
+        // Not here: left out.
+      }
+    }
+    if (known.length === 0) return {};
+    const { stdout } = await this.git(["log", "--no-walk=unsorted", "--format=%H %cI", ...known]);
+    const dates: Record<string, string> = {};
+    for (const line of stdout.toString().trim().split("\n")) {
+      const [full, date] = line.split(" ");
+      if (full && date) dates[full] = new Date(date).toISOString();
+    }
+    return dates;
+  }
+
   async remoteUrl() {
     try {
       return (await this.git(["config", "--get", "remote.origin.url"])).stdout.toString().trim();
@@ -1214,6 +1238,18 @@ export class Repository {
   }
 
   /** Takes the branches of the remote as they are: the remote is the reference. */
+  /**
+   * Asks the remote for its branches and keeps nothing: whether it answers with this token. A read,
+   * so a token that may read but not push passes it; a push says the rest.
+   */
+  async checkRemote(auth: RemoteAuth) {
+    try {
+      await this.git(["ls-remote", "--heads", "origin"], { env: authEnv(auth) });
+    } catch (error) {
+      remoteFailure(error);
+    }
+  }
+
   async fetch(auth: RemoteAuth) {
     try {
       await this.git(["fetch", "--prune", "--no-tags", "origin", "+refs/heads/*:refs/heads/*"], {

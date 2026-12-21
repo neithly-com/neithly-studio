@@ -71,10 +71,24 @@
     },
     "short": "Jeton",
     "none": "Aucun : le dépôt se lit sans jeton, et l'outil ne peut pas y pousser.",
-    "give": "Donner un jeton",
+    "give": "Indiquer le jeton",
     "replace": "Remplacer le jeton",
-    "new": "Nouveau jeton",
-    "checkHint": "L'outil récupère le dépôt avec ce jeton avant de le garder : un jeton refusé n'est jamais enregistré."
+    "checkHint": "L'outil récupère le dépôt avec ce jeton avant de le garder : un jeton refusé n'est jamais enregistré.",
+    "given": "Jeton indiqué : il ne sera plus affiché.",
+    "notGiven": "Aucun jeton indiqué.",
+    "change": "Changer le jeton",
+    "giveTitle": "Indiquer le jeton d'accès",
+    "confirm": "Valider"
+  },
+  "connection": {
+    "label": "Connexion",
+    "checking": "Vérification de la connexion…",
+    "connected": "Connecté : le dépôt répond avec ce jeton.",
+    "auth": "Le dépôt refuse le jeton : remplacez-le.",
+    "unreachable": "Le dépôt ne répond pas : vérifiez son adresse, ou réessayez plus tard.",
+    "failed": "Le dépôt a refusé la vérification.",
+    "unknown": "La connexion n'a pas pu être vérifiée : le serveur d'exécution ne répond pas.",
+    "checkAgain": "Vérifier la connexion à nouveau"
   },
   "branches": {
     "edit": "Modifier<hidden> {{name}}</hidden>",
@@ -85,15 +99,7 @@
     "absent": "absente du dépôt",
     "hint": "La branche et la protection se règlent dans le formulaire de chaque environnement. Une branche protégée s'ouvre en lecture seule dans l'éditeur.",
     "unreadable": "Le serveur d'exécution ne répond pas : les branches ne se lisent pas pour l'instant.",
-    "title": "Branches",
-    "empty": "Aucune branche : le dépôt est vide.",
-    "download": "Télécharger le code de {{name}} (.zip)",
-    "downloadHint": "Télécharger le code de {{name}} (.zip), sans les changements pas encore commités",
-    "new": "Nouvelle branche",
-    "from": "Partir de",
-    "create": "Créer la branche",
     "delete": "Supprimer la branche",
-    "deleteNamed": "Supprimer la branche {{name}}",
     "deletion": {
       "title": "Supprimer la branche {{name}} ?",
       "reading": "Lecture de ce qu'elle contient…",

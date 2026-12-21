@@ -15,7 +15,7 @@ La page d'accueil liste les projets en **Cartes** ou en **Liste**, une ligne cha
 ## Applications
 
 Chaque dossier de `apps/` est une application. Une **API** fait tourner NestJS et le moteur de
-workflows, ou FastAPI ; un **site web** est construit avec Vite. Un projet en contient 12 au plus. La page du projet montre chaque application dans chaque environnement : l'en-tête d'un environnement donne son nom (un lien vers son tableau de bord), la branche qu'il suit et un cadenas quand il est protégé ; une API montre le commit qu'elle fait tourner, avec un lien vers sa page chez l'hébergeur du dépôt distant quand l'outil le connaît. Chaque environnement commence avec sa couleur et son icône, pour qu'ils ne se ressemblent jamais : Local en vert avec un ordinateur portable, Dev en bleu avec du code, Staging en ambre avec une fiole, Production en rose avec une fusée. Ses réglages les changent.
+workflows, ou FastAPI ; un **site web** est construit avec Vite. Un projet en contient 12 au plus. La page du projet montre chaque application dans chaque environnement : l'en-tête d'un environnement donne son nom (un lien vers son tableau de bord), son état dans un badge à côté du nom (sa phrase dans l'infobulle), la branche qu'il suit et un cadenas quand il est protégé ; une API montre le commit qu'elle fait tourner, avec un lien vers sa page chez l'hébergeur du dépôt distant quand l'outil le connaît, et quand ce commit a été fait, sur la même ligne, quand le dépôt l'a. Chaque environnement commence avec sa couleur et son icône, pour qu'ils ne se ressemblent jamais : Local en vert avec un ordinateur portable, Dev en bleu avec du code, Staging en ambre avec une fiole, Production en rose avec une fusée. Ses réglages les changent.
 
 Ajoutez une API depuis la page du projet, ou avec **Nouvelle application**, sous les applications de la barre latérale dès que le projet a un dépôt : elle va dans vos changements, en brouillons, et existe
 une fois commitée. Choisissez son modèle : **NestJS**, avec workflows, événements et tables, ou un
@@ -43,8 +43,10 @@ réglages du projet.
 ## Tags et groupes
 
 Dans les réglages d'un projet, **Général** tient ce que dit sa carte sur l'accueil : une
-description, des tags et un groupe. Sous le champ des tags, ceux que d'autres projets utilisent déjà
-sont proposés comme des boutons : un appui l'ajoute, un second le retire. Le groupe se choisit dans
+description, des tags et un groupe. Chaque tag est une pastille du champ des tags : tapez-le puis
+Entrée ou une virgule pour l'ajouter, et sa poubelle rouge (ou Retour arrière dans le champ vide) le
+retire. Pendant la saisie, les tags que d'autres projets utilisent déjà sont proposés sous le champ,
+pour qu'un mot s'écrive d'une seule façon ; un clic ou Entrée en prend un. Le groupe se choisit dans
 une liste des groupes qui existent, ou **Nouveau groupe…** ouvre un champ pour en nommer un autre.
 
 ## Le menu des projets
@@ -119,8 +121,15 @@ Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](installa
 ou téléchargez le code depuis **Réglages du projet › Dépôt**.
 
 Pour relier un remote, créez un dépôt vide chez votre hébergeur, et un jeton qui peut lire et pousser.
-Donnez les deux dans les réglages. L'adresse est en `https`, sans identifiants : le jeton est chiffré
-et n'est plus jamais montré.
+Donnez les deux dans les réglages : l'adresse dans son champ, le jeton une seule fois, dans la fenêtre
+de **Indiquer le jeton**. L'adresse est en `https`, sans identifiants : le jeton est chiffré et n'est
+plus jamais montré ; le formulaire dit seulement qu'il est indiqué. **Remplacer le jeton** ouvre la
+même fenêtre.
+
+Une fois relié, **Connexion** dit si le dépôt répond avec le jeton : connecté, jeton refusé (à
+remplacer), ou dépôt qui ne répond pas. C'est demandé à chaque ouverture de l'onglet, et à nouveau
+avec le bouton à côté. Cela vérifie que le jeton lit le dépôt ; un jeton qui peut lire sans pouvoir
+pousser passe, et le premier push le dit.
 
 Vous pouvez aussi partir d'un dépôt existant, fait par l'outil ou écrit à la main selon ses
 [conventions](your-code.md#conventions).
@@ -138,7 +147,9 @@ dépôt.
 | `staging` | Staging      | Une fusion de `dev`           |
 | `main`    | Production   | Une fusion de `staging`       |
 
-C'est le réglage par défaut. Changez la branche d'un environnement dans ses réglages (**Réglages de
+C'est le réglage par défaut. Les branches se créent, se téléchargent et se suppriment dans l'éditeur,
+depuis son menu des branches ([Fusionner des branches](editor.md#merge-branches)), pas dans les
+réglages. Changez la branche d'un environnement dans ses réglages (**Réglages de
 l'environnement**, dans la navigation). La branche d'un environnement **protégé** est en lecture
 seule dans l'éditeur.
 

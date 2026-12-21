@@ -55,7 +55,10 @@ export function ListHead({
   );
 }
 
-/** The search of a list that has no query language: a field with its icon, taking the free width. */
+/**
+ * The search of a list that has no query language: a field with its icon, taking the free width as
+ * the query bar of the runs does, so that every list draws its search the same.
+ */
 export function SearchField({
   label,
   placeholder,
@@ -70,7 +73,7 @@ export function SearchField({
   maxLength?: number | undefined;
 }) {
   return (
-    <label className="relative flex min-w-48 flex-1 items-center md:max-w-md">
+    <label className="relative flex min-w-48 flex-1 items-center">
       <span className="sr-only">{label}</span>
       <Search
         aria-hidden

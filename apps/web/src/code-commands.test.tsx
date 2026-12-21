@@ -561,6 +561,40 @@ describe("the commands of the Code view", () => {
     expect(saves[0]!.content).toContain("return totals;");
   });
 
+  it("formats the file before Ctrl S saves it when the option asks it, saying nothing", async () => {
+    setPreferences({ formatOnSave: true });
+    formatted = (content) => content.replace("{ attempts: 3 }", "{\n    attempts: 3,\n  }");
+    const screen = await open();
+    const editor = view();
+    editor.dispatch({
+      selection: { anchor: code().indexOf("return total;") + "return total".length },
+    });
+    editor.focus();
+    await userEvent.keyboard("s");
+    await userEvent.keyboard("{Control>}s{/Control}");
+    await expect.poll(() => saves.length).toBe(1);
+    expect(formats).toEqual([WORKFLOW]);
+    expect(saves[0]!.content).toContain("return totals;");
+    expect(saves[0]!.content).toContain("attempts: 3,");
+    // Already formatted on the next save: nothing said.
+    await userEvent.keyboard("{Control>}s{/Control}");
+    await expect.poll(() => formats.length).toBe(2);
+    expect(screen.getByText("Le fichier était déjà formaté.").query()).toBeNull();
+  });
+
+  it("draws the code as its options say: lines wrapped, its size, always dark", async () => {
+    setPreferences({ codeWrap: true, codeSize: "large", codeColors: "dark" });
+    await open();
+    const editor = view();
+    expect(editor.contentDOM.classList.contains("cm-lineWrapping")).toBe(true);
+    const host = editor.dom.parentElement!;
+    expect(host.classList.contains("dark")).toBe(true);
+    expect(getComputedStyle(host).getPropertyValue("--code-size").trim()).toBe("0.9rem");
+
+    setPreferences({ codeWrap: false });
+    await expect.poll(() => editor.contentDOM.classList.contains("cm-lineWrapping")).toBe(false);
+  });
+
   it("opens a menu of its own on a right click: the commands, the clipboard, the drawer of a step", async () => {
     const screen = await open();
 

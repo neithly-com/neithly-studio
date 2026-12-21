@@ -146,7 +146,7 @@ describe("the page of a workflow", () => {
     const does = screen.getByRole("region", { name: "Ce qu'il fait" });
     await expect.element(does.getByText(/^Événement order\.paid, émis par/)).toBeVisible();
     await expect
-      .element(does.getByRole("link", { name: "pay-order" }))
+      .element(does.getByRole("link", { name: "Payer une commande" }))
       .toHaveAttribute("href", `${local}/workflows/pay-order`);
     await expect.element(does.getByText(/qu'aucun workflow décrit n'émet/)).toBeVisible();
     await expect.element(screen.getByText("Suspendu")).toBeVisible();
@@ -554,7 +554,7 @@ export class ShipOrderWorkflow {
     await expect.element(does.getByText("Appel HTTP POST /orders/{id}/pay")).toBeVisible();
     await expect.element(does.getByText(/, qui lance/)).toBeVisible();
     await expect
-      .element(does.getByRole("link", { name: "ship-order" }))
+      .element(does.getByRole("link", { name: "Expédier la commande" }))
       .toHaveAttribute("href", `${local}/workflows/ship-order`);
     await expect.element(screen.getByText("Dans la requête qui l'appelle")).toBeVisible();
     expect(screen.getByRole("region", { name: "Activité" }).elements()).toEqual([]);
@@ -829,18 +829,18 @@ export class ShipOrderWorkflow {
   it("opens from the list of the workflows, and from the drawer of a workflow chosen in the Flux", async () => {
     const list = await renderApp(`${local}/workflows`);
     await expect
-      .element(list.getByRole("link", { name: "pay-order" }).first())
+      .element(list.getByRole("link", { name: "Payer une commande" }).first())
       .toHaveAttribute("href", `${local}/workflows/pay-order`);
 
     const flux = await renderApp(
       `${local}/flux?sel=${encodeURIComponent("wf:shipping/ship-order")}`,
     );
     await expect
-      .element(flux.getByRole("button", { name: /^ship-order/ }))
+      .element(flux.getByRole("button", { name: /^Expédier la commande/ }))
       .toHaveAttribute("aria-pressed", "true");
     await flux
-      .getByRole("region", { name: /^ship-order/ })
-      .getByRole("link", { name: "ship-order" })
+      .getByRole("region", { name: /^Expédier la commande/ })
+      .getByRole("link", { name: "Expédier la commande" })
       .click();
 
     await expect

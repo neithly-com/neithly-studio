@@ -154,6 +154,11 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - Behavior that neither the task nor the plan settles (a business rule, an edge case, a message
   shown to the user) is not yours to decide: ask, or pick the least surprising option and list
   it in the pull request.
+- Before you push, and before an issue is closed, read again the request exactly as it was
+  made (the issue, the feedback document, the message, its screenshots) and compare it point by
+  point with the result seen in the running app, with a screenshot of each screen. The pull
+  request lists each point of the request as done or not done, and why. An issue done in part
+  is never closed: what is left stays written in it.
 - Report every particularity in the issue: when you meet a choice you made alone, a trap, a
   deviation from the plan or a limit, comment on the issue concerned (the task, else its
   feature) as you go, in one short comment each. The pull request keeps the summary; the issue
@@ -185,8 +190,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 
 ## Commits and pull requests
 
-- Work on a branch per issue (see GitHub below). Never push to `main` and never merge: the
-  reviewer does.
+- Work on a branch per issue (see GitHub below). Never push to `main`, and never merge by
+  hand: once the reviewer agent approves a pull request, it goes to auto-merge
+  (`gh pr merge <n> --auto --rebase`) and GitHub merges it when CI is green.
 - A pull request brings, with its code, what the code changes: the record of a decision it
   makes or changes (`docs/decisions`, see its README), the guides (`docs/user`, `docs/dev`) and
   the tests with their row of `docs/test-plan/`. None of them waits for a later pull request.
@@ -216,6 +222,11 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 
 - Branch from `dev` and open the pull request to `dev`. `staging` and `main` receive only
   promotions, decided by the owner (`docs/dev/releases.md`).
+- An epic has no branch: it stays an issue with its sub-issues, since a branch that lives for
+  weeks gathers conflicts. A small feature is one branch and one pull request to `dev`. A large
+  feature has its branch `feature/<n>-<slug>` from `dev`; its tasks open their pull requests to
+  that branch, and the feature branch opens its own to `dev`. Unfinished code that must reach
+  `dev` stays behind a feature flag rather than on a long branch.
 - One branch per issue, named by the type of the issue: `task/212-python-api`,
   `feature/198-guest-kinds`, `bug/230-menu-fade`. A fix of a few lines with no issue takes
   `task/<short-topic>`.
@@ -230,7 +241,26 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   `area:docs`, …) and a priority (`priority:high|medium|low`), as `.github/labels.json` lists them.
 - The Roadmap project moves an issue by itself, from the name of its branch and the `Closes #n`
   of its pull request (`.github/workflows/project-status.yml`): never set a status by hand.
-- Never close an issue, merge, or change a priority yourself: the owner does.
+- No agent merges by hand: a pull request merges through auto-merge once the reviewer agent
+  approves it and CI is green. Promotions between `dev`, `staging` and `main`, closing an issue
+  and changing a priority stay with the owner.
+- Naming, structure, typing, errors, tests and comments follow the shared code conventions,
+  `resources/dev/conventions-code.md` of the owner's second brain (`G:\Projets\second-brain`),
+  where it is present; this file wins where they differ.
+
+## Shared knowledge
+
+The owner keeps what is shared between projects in a second brain, outside this repository
+(`G:\Projets\second-brain` on the owner's machine). Where it is present, read it in addition to
+this file:
+
+- `resources/dev/pieges-bibliotheques.md`: library pitfalls met in any project;
+- `resources/dev/conventions-git.md`: commits, pull requests, branches and hooks;
+- `resources/dev/methode-plan-de-tests.md`: the test plan method, its eight conditions and
+  statuses;
+- `projects/nocode-platform/agents-config.md`: how the shared agents work on this project.
+
+This file wins where they differ.
 
 ## Library specifics
 

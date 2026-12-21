@@ -9,7 +9,7 @@
     "inBlock": "{{place}} {{name, of}}"
   },
   "add": {
-    "noNumbers": "La table {{table}} n'a pas de colonne de nombres à additionner.",
+    "noNumbers": "La table {{table}} n'a pas de colonne de nombres sur laquelle calculer.",
     "previewOf": "Aperçu : {{part}}",
     "preview": "Aperçu",
     "whenToUse": "Quand l'utiliser :",
@@ -53,8 +53,8 @@
         "when": "pour savoir combien de commandes attendent, si un client en a déjà passé une."
       },
       "sum": {
-        "label": "Additionner une colonne",
-        "does": "Fait le total d'une colonne de nombres sur les lignes d'une table qui remplissent ses conditions. Il est gardé sous le nom de l'étape : 0 quand aucune ne les remplit.",
+        "label": "Calculer sur une colonne",
+        "does": "Calcule la somme, la moyenne, le minimum ou le maximum d'une colonne de nombres sur les lignes d'une table qui remplissent ses conditions. Le résultat est gardé sous le nom de l'étape : 0 quand aucune ne les remplit.",
         "when": "pour les heures d'un chantier, le montant des commandes d'un client."
       },
       "insert": {
@@ -146,7 +146,7 @@
       "read": "Lire une ligne de {{name}}",
       "list": "Lire des lignes de {{name}}",
       "count": "Compter des lignes de {{name}}",
-      "sum": "Additionner une colonne de {{name}}",
+      "sum": "Calculer sur une colonne de {{name}}",
       "insert": "Insérer une ligne dans {{name}}",
       "update": "Mettre à jour {{name}}",
       "delete": "Supprimer des lignes de {{name}}"
@@ -222,7 +222,7 @@
       "read": "Lire",
       "list": "Lire des lignes",
       "count": "Compter",
-      "sum": "Additionner",
+      "sum": "Calculer",
       "insert": "Insérer",
       "update": "Mettre à jour",
       "delete": "Supprimer"
@@ -317,7 +317,7 @@
     "read": "Lire une ligne",
     "list": "Lire des lignes",
     "count": "Compter des lignes",
-    "sum": "Additionner une colonne",
+    "sum": "Calculer sur une colonne",
     "insert": "Insérer une ligne",
     "update": "Mettre à jour",
     "delete": "Supprimer des lignes"
@@ -482,7 +482,7 @@
     "title": "Où",
     "list": "Les lignes qui remplissent ces conditions ; sans condition, toutes.",
     "count": "Les lignes comptées remplissent ces conditions ; sans condition, toutes.",
-    "sum": "Les lignes additionnées remplissent ces conditions ; sans condition, toutes.",
+    "sum": "Les lignes du calcul remplissent ces conditions ; sans condition, toutes.",
     "read": "La première ligne qui remplit ces conditions ; sans condition, la première venue.",
     "deletesAll": "Sans condition, elle supprime toutes les lignes de sa table : ajoutez-en une.",
     "updatesAll": "Sans condition, elle change toutes les lignes de sa table : ajoutez-en une.",
@@ -532,7 +532,7 @@
   "table": "Table",
   "transactionHint": "En transaction : ses écritures et ses émissions partent ensemble.",
   "calculation": "Calcul",
-  "summed": "Colonne additionnée",
+  "summed": "Sur la colonne",
   "columnValues": "Valeurs",
   "noColumn": "La table {{table}} n'a pas la colonne {{column}}.",
   "limit": {
@@ -550,7 +550,7 @@
     "hint": "Pour la page suivante : les premières lignes sont laissées de côté. Écrit après le nombre de lignes au plus."
   },
   "givesCount": "Elle rend leur nombre : 0 quand aucune ligne ne remplit ses conditions.",
-  "givesTotal": "Elle rend le total de la colonne : 0 quand aucune ligne ne remplit ses conditions.",
+  "givesTotal": "Elle rend le résultat du calcul sur la colonne : 0 quand aucune ligne ne remplit ses conditions.",
   "payload": "Données envoyées",
   "match": {
     "label": "Correspondance",
@@ -763,5 +763,16 @@
       "days_between": "Jours entre deux dates",
       "add_days": "Une date quelques jours plus tard"
     }
+  },
+  "aggregates": {
+    "sum": "Somme",
+    "avg": "Moyenne",
+    "min": "Minimum",
+    "max": "Maximum"
+  },
+  "groups": {
+    "noRow": "Aucune ligne",
+    "retries": "Échecs et nouveaux essais",
+    "naming": "Nom et documentation"
   }
 }

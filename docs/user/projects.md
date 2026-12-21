@@ -14,7 +14,7 @@ The home page lists the projects as **Cards** or as a **List**, one row each wit
 ## Applications
 
 Each folder of `apps/` is an application. An **API** runs NestJS and the workflow engine, or
-FastAPI; a **website** is built with Vite. A project holds 12 at most. The project page shows each application in each environment: the head of an environment gives its name (a link to its dashboard), the branch it follows and a lock when it is protected; an API shows the commit it runs, linked to its page at the host of the remote when the tool knows it. Each environment starts with a colour and an icon of its own, so that they never look alike: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings.
+FastAPI; a **website** is built with Vite. A project holds 12 at most. The project page shows each application in each environment: the head of an environment gives its name (a link to its dashboard), its state in a badge beside the name (its sentence in the tooltip), the branch it follows and a lock when it is protected; an API shows the commit it runs, linked to its page at the host of the remote when the tool knows it, and when that commit was made, on the same line, when the repository has it. Each environment starts with a colour and an icon of its own, so that they never look alike: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings.
 
 Add an API from the project page, or with **New application**, under the applications in the sidebar once the project has a repository: it goes into your changes, as drafts, and exists once committed.
 Choose its model: **NestJS**, with workflows, events and tables, or one an extension brings, such
@@ -40,8 +40,10 @@ project settings.
 ## Tags and groups
 
 In the settings of a project, **General** holds what its card on the home page says: a description,
-tags and a group. Under the tags field, the tags that other projects already use are offered as
-buttons: press one to add it, press it again to remove it. A group is chosen in a list of the
+tags and a group. Each tag is a chip in the tags field: type it and press Enter or a comma to
+add it, and its red trash button (or Backspace in the empty field) takes it off. While you type, the
+tags that other projects already use are proposed under the field, so that one word is written one
+way; a click or Enter takes one. A group is chosen in a list of the
 groups that exist, or **New group…** opens a field to name another.
 
 ## The project menu
@@ -112,8 +114,14 @@ Without a remote, the code lives only in the tool: [back up its volume](installa
 or download the code from **Project settings › Repository**.
 
 To link a remote, create an empty repository at your host, and a token that can read and push. Give
-both in the settings. The address is `https`, without credentials: the token is encrypted and never
-shown again.
+both in the settings: the address in its field, the token once, in the dialog of **Give the token**.
+The address is `https`, without credentials: the token is encrypted and never shown again; the form
+says only that it is given. **Replace the token** opens the same dialog.
+
+Once linked, **Connection** says whether the repository answers with the token: connected, the token
+refused (replace it), or the repository not answering. It is asked each time the tab opens, and again
+with the button beside it. It checks that the token reads the repository; a token that may read but
+not push passes it, and the first push says so.
 
 You can also start a project from an existing repository, made by the tool or written by hand with
 its [conventions](your-code.md#conventions).
@@ -130,7 +138,8 @@ branches, the remote and when it was last read, with a link to the repository se
 | `staging` | Staging       | A merge of `dev`            |
 | `main`    | Production    | A merge of `staging`        |
 
-This is the default. Change the branch of an environment in its settings (**Environment settings**,
+This is the default. The branches are created, downloaded and deleted in the editor, from its branch
+menu ([Merge branches](editor.md#merge-branches)), not in the settings. Change the branch of an environment in its settings (**Environment settings**,
 in the navigation). The branch of a
 **protected** environment is read-only in the editor.
 

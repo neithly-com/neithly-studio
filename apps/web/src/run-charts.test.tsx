@@ -420,6 +420,13 @@ describe("the charts of an environment", () => {
       .element(charts.getByText("Aucun run échoué sur les dernières 24 h."))
       .toBeVisible();
     expect(charts.getByRole("img").elements()).toHaveLength(0);
+    // Nothing to count either way: no switch, and the two panels side by side say it at the
+    // same height.
+    expect(charts.getByText("Durée comptée").elements()).toHaveLength(0);
+    const top = (text: string) => charts.getByText(text).element().getBoundingClientRect().top;
+    expect(top("Aucun run terminé sur les dernières 24 h.")).toBe(
+      top("Aucune étape de code n'a tourné sur les dernières 24 h."),
+    );
   });
 
   it("keeps the failure of one read inside its panel", async () => {

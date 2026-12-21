@@ -185,11 +185,6 @@ export function imageTypeOf(path: string) {
   return dot <= 0 ? undefined : IMAGE_TYPES.get(name.slice(dot + 1).toLowerCase());
 }
 
-/** Whether a binary file is an image the console draws. */
-export function isImage(path: string) {
-  return imageTypeOf(path) !== undefined;
-}
-
 /** The format of a file by its extension, as its header says it: « PNG », « ZIP ». */
 export function formatOf(path: string) {
   const name = fileName(path);

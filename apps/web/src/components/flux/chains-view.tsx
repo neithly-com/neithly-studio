@@ -359,9 +359,9 @@ function Elsewhere({ group }: { group: ChainGroup }) {
   } else {
     const slugs = listOfNodes(
       box.rows.map((row) => (
-        <code key={row.key} className="font-mono text-foreground">
-          {row.slug}
-        </code>
+        <span key={row.key} className="text-foreground">
+          {row.name}
+        </span>
       )),
     );
     const holders = listOfNodes(
@@ -432,7 +432,7 @@ function ChainView({
         <p className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <StartPill start={chain.start} />{" "}
           <ArrowRight aria-hidden className="size-3 text-muted-foreground" />{" "}
-          {first && <span className="font-mono text-[0.8rem] font-semibold">{first.slug}</span>}{" "}
+          {first && <span className="text-[0.8rem] font-semibold">{first.name}</span>}{" "}
           {more > 0 && (
             <span className="text-muted-foreground">
               {t(chain.emitted.length > 0 ? "thenWithEvents" : "then", {
@@ -575,7 +575,7 @@ function EventPill({ link }: { link: ChainLink }) {
                   what={across.map((row, index) => (
                     <span key={row.key}>
                       {index > 0 && ", "}
-                      <span className="font-mono">{row.slug}</span>
+                      <span>{row.name}</span>
                     </span>
                   ))}
                 />
@@ -660,8 +660,8 @@ function Card({
         data-flux-card={row.key}
         data-lit={lit || undefined}
         aria-pressed={chosen}
-        // The slug and the name whole, which a narrow card cuts.
-        title={named ? `${row.slug} · ${row.name}` : row.slug}
+        // The name and the slug whole, which a narrow card cuts.
+        title={named ? `${row.name} · ${row.slug}` : row.slug}
         onClick={() => view.onSelect(row.key)}
         onMouseEnter={() => view.onHover(row.key)}
         onMouseLeave={() => view.onHover(undefined)}
@@ -676,7 +676,9 @@ function Card({
       >
         <span className="flex min-w-0 items-center gap-1.5">
           <Workflow aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate font-mono text-[0.8rem] font-semibold">{row.slug}</span>{" "}
+          {/* Its name first, as the list of the workflows and the editor show it; its slug, what
+              the code and the runs call it, under it. */}
+          <span className="truncate text-[0.8rem] font-semibold">{row.name}</span>{" "}
           {count > 1 && (
             <span className="ml-auto shrink-0 rounded border px-1 font-mono text-[0.7rem] text-muted-foreground">
               ×{count}
@@ -691,7 +693,7 @@ function Card({
                 <Ban aria-hidden className="size-3" /> {t("card.disabled")}
               </span>
             )}
-            {named && <span className="min-w-0 truncate">{row.name}</span>}{" "}
+            {named && <span className="min-w-0 truncate font-mono">{row.slug}</span>}{" "}
             {row.failed > 0 && (
               <span
                 className={cn(

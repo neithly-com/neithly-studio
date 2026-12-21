@@ -252,6 +252,34 @@ export const repositorySchema = z.object({
     .nullable(),
 });
 
+/**
+ * Whether the remote answers with the token kept: `auth`, it refuses it; `unreachable`, it does
+ * not answer; `failed`, another refusal. Asked of the remote when the page asks it, never kept.
+ */
+export const repositoryConnectionSchema = z.object({
+  state: z.enum(["connected", "auth", "unreachable", "failed"]),
+  checkedAt: datetime,
+});
+
+export type RepositoryConnection = z.infer<typeof repositoryConnectionSchema>;
+
+/** Commits by their sha, full or abbreviated, at most 20, separated by commas. */
+export const commitDatesQuerySchema = z.object({
+  shas: z
+    .string()
+    .max(20 * 41)
+    .transform((value) => value.split(",").filter(Boolean))
+    .pipe(
+      z
+        .array(z.string().regex(/^[0-9a-f]{7,40}$/))
+        .min(1)
+        .max(20),
+    ),
+});
+
+/** When each commit the repository has was made, by its full sha; the others are left out. */
+export const commitDatesSchema = z.object({ dates: z.record(z.string(), datetime) });
+
 /** A folder or a file on a branch: the root is the empty path. */
 export const repositoryPathQuerySchema = z.object({
   branch: branchNameSchema,

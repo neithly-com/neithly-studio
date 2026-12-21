@@ -9,7 +9,7 @@
     "inBlock": "{{place}} of {{name}}"
   },
   "add": {
-    "noNumbers": "The table {{table}} has no column of numbers to add up.",
+    "noNumbers": "The table {{table}} has no column of numbers to aggregate.",
     "previewOf": "Preview: {{part}}",
     "preview": "Preview",
     "whenToUse": "When to use it:",
@@ -53,8 +53,8 @@
         "when": "to know how many orders are waiting, or whether a customer has already placed one."
       },
       "sum": {
-        "label": "Add up a column",
-        "does": "Adds up a column of numbers over the rows of a table that meet its conditions. The total is kept under the name of the step: 0 when none meets them.",
+        "label": "Aggregate a column",
+        "does": "Computes the sum, the average, the minimum or the maximum of a column of numbers over the rows of a table that meet its conditions. The result is kept under the name of the step: 0 when none meets them.",
         "when": "for the hours of a project, the amount of a customer's orders."
       },
       "insert": {
@@ -146,7 +146,7 @@
       "read": "Read a row of {{name}}",
       "list": "Read rows of {{name}}",
       "count": "Count rows of {{name}}",
-      "sum": "Add up a column of {{name}}",
+      "sum": "Aggregate a column of {{name}}",
       "insert": "Insert a row in {{name}}",
       "update": "Update {{name}}",
       "delete": "Delete rows of {{name}}"
@@ -221,7 +221,7 @@
       "read": "Read",
       "list": "Read rows",
       "count": "Count",
-      "sum": "Add up",
+      "sum": "Aggregate",
       "insert": "Insert",
       "update": "Update",
       "delete": "Delete"
@@ -316,7 +316,7 @@
     "read": "Read a row",
     "list": "Read rows",
     "count": "Count rows",
-    "sum": "Add up a column",
+    "sum": "Aggregate a column",
     "insert": "Insert a row",
     "update": "Update",
     "delete": "Delete rows"
@@ -476,7 +476,7 @@
     "title": "Where",
     "list": "The rows that meet these conditions; without a condition, all of them.",
     "count": "The rows counted meet these conditions; without a condition, all of them.",
-    "sum": "The rows added up meet these conditions; without a condition, all of them.",
+    "sum": "The rows aggregated meet these conditions; without a condition, all of them.",
     "read": "The first row that meets these conditions; without a condition, the first that comes.",
     "deletesAll": "Without a condition, it deletes all the rows of its table: add one.",
     "updatesAll": "Without a condition, it changes all the rows of its table: add one.",
@@ -526,7 +526,7 @@
   "table": "Table",
   "transactionHint": "In a transaction: its writes and its emissions leave together.",
   "calculation": "Calculation",
-  "summed": "Column added up",
+  "summed": "Over the column",
   "columnValues": "Values",
   "noColumn": "The table {{table}} does not have the column {{column}}.",
   "limit": {
@@ -544,7 +544,7 @@
     "hint": "For the next page: the first rows are left out. Written after the number of rows at most."
   },
   "givesCount": "It returns their number: 0 when no row meets its conditions.",
-  "givesTotal": "It returns the total of the column: 0 when no row meets its conditions.",
+  "givesTotal": "It returns the result of the calculation over the column: 0 when no row meets its conditions.",
   "payload": "Data sent",
   "match": {
     "label": "Match",
@@ -756,5 +756,16 @@
       "days_between": "Days between two dates",
       "add_days": "A date some days later"
     }
+  },
+  "aggregates": {
+    "sum": "Sum",
+    "avg": "Average",
+    "min": "Minimum",
+    "max": "Maximum"
+  },
+  "groups": {
+    "noRow": "No row",
+    "retries": "Failures and retries",
+    "naming": "Name and documentation"
   }
 }

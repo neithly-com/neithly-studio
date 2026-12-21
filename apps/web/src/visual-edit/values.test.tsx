@@ -963,7 +963,6 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const amount = inputs.getByRole("group", { name: "amount", exact: true });
     await expect.element(amount.getByRole("combobox")).toHaveValue("");
     await amount.getByRole("button", { name: "Valeur fixe" }).click();
-    await amount.getByRole("combobox", { name: "amount : son type" }).selectOptions("number");
     await amount.getByRole("textbox").fill("250");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -1142,8 +1141,9 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toHaveAttribute("aria-pressed", "true");
     await copies.getByRole("button", { name: "Valeur fixe" }).click();
     await expect
-      .element(copies.getByRole("combobox", { name: "copies : son type" }))
-      .toHaveValue("number");
+      .element(copies.getByRole("textbox", { name: "copies", exact: true }))
+      .toBeVisible();
+    expect(copies.getByRole("combobox", { name: "copies : son type" }).query()).toBeNull();
     expect(formats).toHaveLength(3);
   });
 
