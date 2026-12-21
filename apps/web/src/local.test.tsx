@@ -231,6 +231,24 @@ describe("Local, read by this browser", () => {
     expect(toTool).toEqual([]);
   });
 
+  it("says nothing of an address when the project has no application to read", async () => {
+    const empty: Project = {
+      ...boutique,
+      environments: boutique.environments.map((environment) =>
+        environment.id === LOCAL ? { ...environment, deployments: [] } : environment,
+      ),
+    };
+    worker.use(getListProjectsMockHandler({ projects: [empty] }));
+    desktop();
+    const screen = await renderApp(page);
+    const card = screen.getByRole("region", { name: "Démarrer votre projet local" });
+    await card.getByRole("button", { name: "Démarrer Local" }).click();
+    await expect.element(screen.getByRole("region", { name: "Votre projet local" })).toBeVisible();
+    // No empty "read at …", no "nothing responds at …" with a blank where the address goes.
+    expect(screen.getByText(/lu par ce navigateur sur/).query()).toBeNull();
+    expect(screen.getByText(/Rien ne répond sur/).query()).toBeNull();
+  });
+
   it("says why Local did not start, and what it wrote", async () => {
     const failed: DesktopLocalStatus = {
       state: "failed",
