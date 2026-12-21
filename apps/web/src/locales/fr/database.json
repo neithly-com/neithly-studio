@@ -104,11 +104,9 @@
     "choose": "Choisir une valeur",
     "open": "Filtrer",
     "none": "Toutes les lignes, sans filtre.",
-    "remove": "Retirer le filtre {{filter}}",
     "column": "Colonne",
     "comparison": "Comparaison",
     "removeAll": "Tout retirer",
-    "add": "Ajouter le filtre",
     "ops": {
       "eq": "est égal à",
       "ne": "est différent de",
@@ -121,7 +119,8 @@
       "notNull": "n'est pas vide"
     },
     "zone": "À l'heure de {{zone}}",
-    "title": "Filtres de {{name}}"
+    "title": "Filtres de {{name}}",
+    "filter": "Filtre {{number}}"
   },
   "readOnly": {
     "protected": "Lecture seule : environnement protégé. Les données se modifient en Local et dans les environnements non protégés.",
