@@ -76,7 +76,8 @@
     "uninstall": "Uninstall {{name}}",
     "missing": "This extension is not installed anymore.",
     "uninstallUsed_one": "Used by {{count}} application: remove it from its project before uninstalling.",
-    "uninstallUsed_other": "Used by {{count}} applications: remove them from their projects before uninstalling."
+    "uninstallUsed_other": "Used by {{count}} applications: remove them from their projects before uninstalling.",
+    "notApplied": "The update was not applied: the version {{asked}} was asked for, and the instance reads {{read}}. Nothing changed."
   },
   "uninstall": {
     "title": "Uninstall {{name}}?",
@@ -129,6 +130,9 @@
     "reading": "Reading the applications of the project…",
     "unread": "The applications of the project could not be read. Try again in a moment.",
     "apps": "Applications ({{targets}})",
+    "appsHint": "The code of the module goes to the folder packages/ of the project. The applications you tick are the ones it is wired to: their routes, their variables and their database.",
+    "branch": "Branch",
+    "branchHint": "The module is written on a new branch made from {{branch}}, so that you read what it changes before you merge it into yours.",
     "noApps": "This project has no application yet.",
     "otherKind": "A {{kind}} application: not made for this module",
     "settings": "Settings",
@@ -150,7 +154,7 @@
     "confirm": "Add on a new branch",
     "adding": "Adding…",
     "failed": "The module was not added: {{reason}}",
-    "done": "{{name}} is on the branch {{branch}}. Review it and merge it from the editor.",
+    "done": "{{name}} is on the new branch {{branch}}. Its routes and variables are there, not on yours yet: review the branch and merge it from the editor. A table it adds is created by the migration the tool writes when you merge it.",
     "openBranch": "Open the branch in the editor",
     "noRepository": "Connect a repository to the project first: a module is added on a branch of it.",
     "confirmUpdate": "Update on a new branch",
@@ -244,5 +248,20 @@
   },
   "tag": {
     "of": "Brought by the extension {{name}}"
+  },
+  "page": {
+    "tabs": {
+      "label": "Parts of the page of {{name}}",
+      "docs": "Documentation",
+      "brings": "What it brings",
+      "versions": "Versions",
+      "uses": "Applications",
+      "source": "Source"
+    },
+    "noDocs": "The marketplace does not list it, so it has no documentation here: open its repository on the Source tab.",
+    "bringsKind": "A type of application for « New application ».",
+    "bringsModule": "A module: code that it adds to the applications of a project.",
+    "installedVersion": "Installed version:",
+    "backToList": "Back to the extensions"
   }
 }

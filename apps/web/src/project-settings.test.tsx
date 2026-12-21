@@ -718,6 +718,16 @@ describe("the settings of a project", () => {
       return sent;
     }
 
+    it("says when no application type matches what is typed in the type list", async () => {
+      serveRepository();
+      const screen = await renderApp(settings);
+      await screen.getByRole("button", { name: "Nouvelle application" }).click();
+      const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
+
+      await dialog.getByRole("combobox", { name: "Type" }).fill("zzz");
+      await expect.element(screen.getByText("Rien ne correspond à « zzz ».")).toBeVisible();
+    });
+
     it("makes an application from its dialog: its folder from its name, the next free port, then the editor of its branch", async () => {
       const sent = serveRepository();
       const screen = await renderApp(settings);

@@ -227,6 +227,41 @@ describe("the extensions of the instance", () => {
     expect((await install("1.1.0")).version).toBe("1.1.0");
   });
 
+  it("updates one imported before the key was its folder name in the folder it is in, so that the update is the one read", async () => {
+    const installed = temporary();
+    // The folder of an earlier import: named by the slug, not by the key.
+    const legacy = join(installed, "django");
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(join(legacy, "extension.json"), JSON.stringify(django("1.0.0")));
+    writeFileSync(
+      join(legacy, ".source.json"),
+      JSON.stringify({
+        repository: "alice/extensions",
+        folder: "",
+        ref: "main",
+        commit: COMMIT,
+        installedAt: "2026-12-20T10:00:00.000Z",
+      }),
+    );
+    const { extensions, store } = service(
+      github({ "extension.json": JSON.stringify(django("1.0.1")) }).gitHub,
+      installed,
+    );
+    expect(store.find("alice--django")?.extension.version).toBe("1.0.0");
+
+    const item = await extensions.install({
+      repository: "alice/extensions",
+      folder: "",
+      ref: "v1.0.0",
+    });
+
+    expect(item.version).toBe("1.0.1");
+    expect(store.find("alice--django")?.extension.version).toBe("1.0.1");
+    // One folder holds it: no copy beside the old one that the store would leave out.
+    expect(existsSync(join(installed, "alice--django"))).toBe(false);
+    expect((await extensions.list()).extensions).toHaveLength(1);
+  });
+
   it("refuses the tool's own kinds, an id installed from another repository, a kind of the same name, and a folder with a link", async () => {
     const installed = temporary();
     const { gitHub } = github({

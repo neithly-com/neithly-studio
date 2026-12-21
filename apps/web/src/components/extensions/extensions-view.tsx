@@ -1,6 +1,6 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { EXTENSION_TIERS } from "@repo/schemas";
-import type { LinkProps } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { PackagePlus, Puzzle } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -9,7 +9,6 @@ import { z } from "zod";
 import { useListExtensions, useListMarketplace } from "#src/api/generated/api";
 import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
 import { ExtensionCard } from "#src/components/extensions/extension-card";
-import { ExtensionPanel } from "#src/components/extensions/extension-panel";
 import { ImportExtensionDialog } from "#src/components/extensions/import-extension-dialog";
 import { listingOf } from "#src/components/extensions/listing";
 import { MarketplaceView } from "#src/components/extensions/marketplace";
@@ -19,14 +18,18 @@ import { Button } from "#src/components/ui/button";
 import { TabList } from "#src/components/ui/page-tabs";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
+import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
-/** The filters of an extensions page and the extension open beside it, in its address. */
+/** The filters of an extensions page and the tab it shows, in its address. */
 export const extensionsSearch = z.object({
   q: z.string().optional().catch(undefined),
   tier: z.array(z.enum(EXTENSION_TIERS)).optional().catch(undefined),
   type: z.literal("app-kind").optional().catch(undefined),
+  /** Legacy: the extension a side panel was open on; the address now redirects to its page. */
   extension: z.string().optional().catch(undefined),
+  /** The tab: the extensions installed here, or the marketplace. */
+  view: z.enum(["installed", "discover"]).optional().catch(undefined),
   /** The project open in the sidebar: the extensions its applications use come first. */
   project: z.string().optional().catch(undefined),
 });
@@ -52,7 +55,7 @@ function matches(extension: ExtensionItem, words: string[]) {
 
 /**
  * The extensions of the instance (ADR 0032), in cards: a search, the import right of it, chips by
- * who stands behind them and what they bring, then the cards; the detail of one in a side panel.
+ * who stands behind them and what they bring, then the cards; one opens its own page.
  * Under a project (`project`), those its applications use come first, in a section of their own.
  * A second tab, « Découvrir », is the marketplace (ADR 0051): each installed extension it does not
  * list is marked « non listée », and one whose version it revoked says so.
@@ -61,22 +64,20 @@ export function ExtensionsView({
   project,
   filters,
   onFilters,
-  linkTo,
 }: {
   project?: Project;
   filters: ExtensionsSearch;
   /** Changes the address, replacing the entry: the filters are no step back. */
   onFilters: (change: Partial<ExtensionsSearch>) => void;
-  /** The address of the page with `extension` open. */
-  linkTo: (extension: string) => LinkProps;
 }) {
+  const navigate = useNavigate();
   const { t } = useTranslation(["extensions", "common"]);
   const extensions = useListExtensions();
   // Read once for both tabs; a registry that does not answer leaves the installed ones as they are.
   const marketplace = useListMarketplace({ query: { retry: false } });
-  const [tab, setTab] = useState<"installed" | "discover">("installed");
+  // In the address, so that coming back from the page of an extension lands on the same tab.
+  const tab = filters.view ?? "installed";
   const [importing, setImporting] = useState(false);
-  const opened = filters.extension;
   const count = extensions.data?.extensions.length;
 
   return (
@@ -86,7 +87,9 @@ export function ExtensionsView({
       </StaleNotice>
       <Tabs.Root
         value={tab}
-        onValueChange={(value) => setTab(value as typeof tab)}
+        onValueChange={(value) =>
+          onFilters({ view: value === "discover" ? "discover" : undefined })
+        }
         className="flex min-w-0 flex-col gap-4"
       >
         <TabList
@@ -107,7 +110,6 @@ export function ExtensionsView({
                   project={project}
                   filters={filters}
                   onFilters={onFilters}
-                  linkTo={linkTo}
                   onImport={() => setImporting(true)}
                 />
               )}
@@ -115,31 +117,16 @@ export function ExtensionsView({
           </div>
         </Tabs.Panel>
         <Tabs.Panel value="discover" className="outline-none">
-          <MarketplaceView
-            onImport={() => setImporting(true)}
-            onInstalled={(extension) => {
-              setTab("installed");
-              onFilters({ extension: extension.id });
-            }}
-          />
+          <MarketplaceView project={project} onImport={() => setImporting(true)} />
         </Tabs.Panel>
       </Tabs.Root>
       <ImportExtensionDialog
         open={importing}
         onOpenChange={setImporting}
-        onInstalled={(extension) => {
-          setTab("installed");
-          onFilters({ extension: extension.id });
-        }}
+        onInstalled={(extension) =>
+          void navigate(extensionLink(extension.id, { project: project?.slug }))
+        }
       />
-      {opened !== undefined && extensions.data !== undefined && (
-        <ExtensionPanel
-          extension={extensions.data.extensions.find((each) => each.id === opened)}
-          marketplace={marketplace.data}
-          project={project}
-          onClose={() => onFilters({ extension: undefined })}
-        />
-      )}
     </>
   );
 }
@@ -151,7 +138,6 @@ function Installed({
   project,
   filters,
   onFilters,
-  linkTo,
   onImport,
 }: {
   extensions: ExtensionItem[];
@@ -160,7 +146,6 @@ function Installed({
   project: Project | undefined;
   filters: ExtensionsSearch;
   onFilters: (change: Partial<ExtensionsSearch>) => void;
-  linkTo: (extension: string) => LinkProps;
   onImport: () => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
@@ -195,8 +180,7 @@ function Installed({
         <ExtensionCard
           key={extension.id}
           extension={extension}
-          link={linkTo(extension.id)}
-          current={filters.extension === extension.id}
+          link={extensionLink(extension.id, { project: project?.slug, view: "installed" })}
           heading={heading}
           listing={listingOf(extension, marketplace)}
         />

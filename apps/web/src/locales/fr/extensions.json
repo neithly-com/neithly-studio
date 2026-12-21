@@ -80,7 +80,8 @@
     "uninstallUsed_one": "Utilisée par {{count}} application : retirez-la de son projet avant de désinstaller.",
     "uninstallUsed_many": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
     "uninstallUsed_other": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
-    "missing": "Cette extension n'est plus installée."
+    "missing": "Cette extension n'est plus installée.",
+    "notApplied": "La mise à jour n'a pas été appliquée : la version {{asked}} était demandée, et l'instance lit {{read}}. Rien n'a changé."
   },
   "uninstall": {
     "title": "Désinstaller {{name}} ?",
@@ -134,6 +135,9 @@
     "reading": "Lecture des applications du projet…",
     "unread": "Les applications du projet n'ont pas pu être lues. Réessayez dans un instant.",
     "apps": "Applications ({{targets}})",
+    "appsHint": "Le code du module va dans le dossier packages/ du projet. Les applications cochées sont celles auxquelles il est relié : leurs routes, leurs variables et leur base.",
+    "branch": "Branche",
+    "branchHint": "Le module est écrit sur une nouvelle branche faite depuis {{branch}}, pour que vous relisiez ce qu'il change avant de la fusionner dans la vôtre.",
     "noApps": "Ce projet n'a pas encore d'application.",
     "otherKind": "Une application {{kind}} : ce module n'est pas fait pour elle",
     "settings": "Réglages",
@@ -155,7 +159,7 @@
     "confirm": "Ajouter sur une nouvelle branche",
     "adding": "Ajout…",
     "failed": "Le module n'a pas été ajouté : {{reason}}",
-    "done": "{{name}} est sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur.",
+    "done": "{{name}} est sur la nouvelle branche {{branch}}. Ses routes et ses variables y sont, pas encore sur la vôtre : relisez la branche et fusionnez-la depuis l'éditeur. Une table qu'il ajoute est créée par la migration que l'outil écrit à la fusion.",
     "openBranch": "Ouvrir la branche dans l'éditeur",
     "noRepository": "Reliez d'abord un dépôt au projet : un module s'ajoute sur une de ses branches.",
     "confirmUpdate": "Mettre à jour sur une nouvelle branche",
@@ -252,5 +256,20 @@
   },
   "tag": {
     "of": "Apportée par l'extension {{name}}"
+  },
+  "page": {
+    "tabs": {
+      "label": "Parties de la page de {{name}}",
+      "docs": "Documentation",
+      "brings": "Ce qu'elle apporte",
+      "versions": "Versions",
+      "uses": "Applications",
+      "source": "Source"
+    },
+    "noDocs": "La marketplace ne la liste pas, elle n'a donc pas de documentation ici : ouvrez son dépôt depuis l'onglet Source.",
+    "bringsKind": "Un type d'application pour « Nouvelle application ».",
+    "bringsModule": "Un module : du code qu'elle ajoute aux applications d'un projet.",
+    "installedVersion": "Version installée :",
+    "backToList": "Retour aux extensions"
   }
 }

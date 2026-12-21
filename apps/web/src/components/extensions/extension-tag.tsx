@@ -2,7 +2,7 @@ import { Blocks } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useListProjectExtensions } from "#src/api/generated/api";
-import { colorOf } from "#src/components/extensions/extension-look";
+import { tagColorOf } from "#src/components/extensions/extension-look";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { cn } from "#src/lib/utils";
 
@@ -26,7 +26,7 @@ export function extensionOfPath(path: string) {
  */
 export function ExtensionTag({ id, className }: { id: string; className?: string }) {
   const { t } = useTranslation("extensions");
-  const color = colorOf({ id, language: null });
+  const color = tagColorOf(id);
   return (
     <span
       title={t("tag.of", { name: extensionName(id) })}
