@@ -25,7 +25,7 @@ import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { lookOf, StateDisc, type useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
-import { Select } from "#src/components/ui/select";
+import { Combobox } from "#src/components/ui/combobox";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { ACTIVE, activeFilter } from "#src/components/workflow-view";
 import { i18n } from "#src/i18n/i18n";
@@ -560,18 +560,16 @@ function OfAnApi({
                 <label htmlFor={selectId} className="text-sm text-muted-foreground">
                   {t("common:words.api")}
                 </label>
-                <Select
+                <Combobox
                   id={selectId}
-                  value={api!.id}
-                  onChange={(event) => setChosen(event.target.value)}
                   className="h-7 text-sm"
-                >
-                  {apis.map((application) => (
-                    <option key={application.id} value={application.id}>
-                      {application.name}
-                    </option>
-                  ))}
-                </Select>
+                  value={api!.id}
+                  onValueChange={setChosen}
+                  options={apis.map((application) => ({
+                    value: application.id,
+                    label: application.name,
+                  }))}
+                />
               </>
             )}
             {readable("measures") && <WindowChoice value={span} onChange={setSpan} />}

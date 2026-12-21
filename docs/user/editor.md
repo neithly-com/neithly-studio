@@ -3,6 +3,11 @@
 The editor works on a branch of the project. What you change is saved as drafts, on the server, and
 goes into the repository when you commit.
 
+Wherever the console asks for a branch, a table, an event, a workflow or an application, the field is a
+search bar: click it to see every choice, type to keep those that match. A branch is chosen from the
+same list as in the editor's branch menu, with its folders, the environments that follow it and a
+lock on the protected ones. A short fixed choice (a role, a unit) stays a plain list.
+
 ## Several people on one file
 
 The drafts of a branch are shared by everyone who edits the project. When someone else saved the file

@@ -12,12 +12,12 @@ import {
   useListGoneDraftBranches,
 } from "#src/api/generated/api";
 import type { GoneDraftBranchesBranchesItem, Project } from "#src/api/generated/api.schemas";
+import { BranchSelect } from "#src/components/branch-select";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
-import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 
 /** The red of a destructive button on a dialog, as the other deletions have it. */
@@ -90,22 +90,18 @@ function MoveDialog({
       </Dialog.Description>
       <Field>
         <FieldLabel htmlFor={id}>{t("gone.to")}</FieldLabel>
-        <Select
+        <BranchSelect
           id={id}
           value={to}
-          className="font-mono"
+          names={branches}
+          project={project}
+          isDisabled={(branch) => protectedBranches.has(branch)}
           aria-describedby={refusal ? `${id}-refusal` : undefined}
-          onChange={(changed) => {
-            setTo(changed.target.value);
+          onValueChange={(next) => {
+            setTo(next);
             setRefusal(undefined);
           }}
-        >
-          {branches.map((branch) => (
-            <option key={branch} value={branch} disabled={protectedBranches.has(branch)}>
-              {protectedBranches.has(branch) ? t("common:branchProtected", { branch }) : branch}
-            </option>
-          ))}
-        </Select>
+        />
         {refusal && (
           <FieldDescription id={`${id}-refusal`} role="alert" className="text-destructive">
             {refusal}

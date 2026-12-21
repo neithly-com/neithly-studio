@@ -15,6 +15,7 @@ import { FormError } from "#src/components/form";
 import { routeOf } from "#src/components/routes";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -588,18 +589,16 @@ export function LaunchTab({
       {uncommitted}
       <Field>
         <FieldLabel htmlFor={id}>{t("common:words.workflow")}</FieldLabel>
-        <Select
+        <Combobox
           id={id}
           value={workflow.slug}
-          className="font-mono"
-          onChange={(change) => onChoose(change.target.value)}
-        >
-          {workflows.map((candidate) => (
-            <option key={candidate.slug} value={candidate.slug}>
-              {candidate.slug} · {candidate.api.name}
-            </option>
-          ))}
-        </Select>
+          mono
+          options={workflows.map((candidate) => ({
+            value: candidate.slug,
+            hint: candidate.api.name,
+          }))}
+          onValueChange={onChoose}
+        />
       </Field>
       {workflow.cut && (
         <CutWorkflow

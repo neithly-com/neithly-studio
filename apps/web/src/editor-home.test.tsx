@@ -173,7 +173,7 @@ describe("the home of the editor", () => {
     await expect.element(list).toBeVisible();
     // The search field has the focus.
     await userEvent.keyboard("notify");
-    await list.getByRole("option", { name: "feature/notify" }).click();
+    await list.getByRole("option", { name: /^feature\/notify/ }).click();
     await expect
       .poll(() => screen.router.state.location.search)
       .toEqual({
@@ -687,7 +687,10 @@ describe("the drafts of a branch that is gone (ADR 0019)", () => {
 
     await card.getByRole("button", { name: "Déplacer vers…" }).click();
     const dialog = screen.getByRole("dialog", { name: "Déplacer les brouillons de feature/old" });
-    await dialog.getByRole("combobox", { name: "Vers la branche" }).selectOptions("feature/notify");
+    await dialog.getByRole("button", { name: "Vers la branche" }).click();
+    // The branch is in the folder « feature/ », closed while main is held.
+    await screen.getByRole("option", { name: /^Dossier feature\// }).click();
+    await screen.getByRole("option", { name: /^feature\/notify/ }).click();
     await dialog.getByRole("button", { name: "Déplacer" }).click();
     await expect
       .element(
@@ -724,9 +727,12 @@ describe("the drafts of a branch that is gone (ADR 0019)", () => {
       .getByRole("region", { name: "Brouillons d'une branche disparue" })
       .getByRole("button", { name: "Déplacer vers…" })
       .click();
-    const branch = screen.getByRole("combobox", { name: "Vers la branche" });
-    await expect.element(branch.getByRole("option", { name: "main (protégée)" })).toBeDisabled();
-    await expect.element(branch).toHaveValue("feature/notify");
+    const branch = screen.getByRole("button", { name: "Vers la branche" });
+    await expect.element(branch).toHaveTextContent("feature/notify");
+    await branch.click();
+    await expect
+      .element(screen.getByRole("option", { name: /^main,/ }))
+      .toHaveAttribute("aria-disabled", "true");
   });
 
   it("gives them up once asked, and keeps them when not", async () => {

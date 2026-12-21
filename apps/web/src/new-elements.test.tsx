@@ -9,7 +9,7 @@ import { userEvent } from "vitest/browser";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { ElementIndex, Repository } from "#src/api/generated/api.schemas";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, pick, renderApp } from "#src/testing";
 
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const SHA = "a".repeat(40);
@@ -716,9 +716,7 @@ describe("a new table", () => {
     };
 
     await add("commande_id", "relation");
-    await columns
-      .getByRole("combobox", { name: "Vers la table pour commande_id" })
-      .selectOptions("orders");
+    await pick(columns.getByRole("combobox", { name: "Vers la table pour commande_id" }), "orders");
     await expect.element(columns.getByText("par sa clé id")).toBeVisible();
 
     await add("statut", "liste de choix");

@@ -5,6 +5,7 @@ import { useTranslation, Trans } from "react-i18next";
 
 import { ParameterGroup } from "#src/components/organigram/group-heading";
 import { renamable } from "#src/components/organigram/outline-words";
+import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -345,9 +346,15 @@ export function ChoiceSelect({
   title,
   tone,
   labelOf,
+  searchable = false,
   onChoose,
 }: {
   label: string;
+  /**
+   * The list grows with the project (events, tables, columns, workflows): the field is a search
+   * bar (#942), written once a choice is picked.
+   */
+  searchable?: boolean;
   /** What the code says; undefined when it says nothing. */
   value: string | undefined;
   options: readonly string[];
@@ -387,24 +394,43 @@ export function ChoiceSelect({
       >
         {label}
       </label>
-      <Select
-        id={id}
-        value={browsed ?? choice}
-        disabled={disabled}
-        title={title}
-        className={tone?.(browsed ?? choice)}
-        wrapperClassName={className}
-        aria-describedby={error ? `${id}-error` : undefined}
-        {...select}
-      >
-        {value === undefined && <option value="">—</option>}
-        {value !== undefined && !options.includes(value) && <option>{value}</option>}
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {labelOf?.(option) ?? option}
-          </option>
-        ))}
-      </Select>
+      {searchable ? (
+        <Combobox
+          id={id}
+          value={choice}
+          mono={tone?.(choice)?.includes("font-mono") ?? false}
+          disabled={disabled}
+          placeholder="—"
+          wrapperClassName={className}
+          aria-describedby={error ? `${id}-error` : undefined}
+          options={[
+            ...(value !== undefined && !options.includes(value) ? [{ value }] : []),
+            ...options.map((option) => ({ value: option, label: labelOf?.(option) ?? option })),
+          ]}
+          onValueChange={(next) => {
+            if (next !== "") choose(next);
+          }}
+        />
+      ) : (
+        <Select
+          id={id}
+          value={browsed ?? choice}
+          disabled={disabled}
+          title={title}
+          className={tone?.(browsed ?? choice)}
+          wrapperClassName={className}
+          aria-describedby={error ? `${id}-error` : undefined}
+          {...select}
+        >
+          {value === undefined && <option value="">—</option>}
+          {value !== undefined && !options.includes(value) && <option>{value}</option>}
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {labelOf?.(option) ?? option}
+            </option>
+          ))}
+        </Select>
+      )}
       <FieldError id={`${id}-error`} className="text-xs">
         {error}
       </FieldError>

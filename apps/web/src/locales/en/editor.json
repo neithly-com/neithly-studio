@@ -87,6 +87,7 @@
     "named": "Branch: {{branch}}",
     "list": "Branches",
     "search": "Search for a branch",
+    "choose": "Choose a branch",
     "workingTitle": "Working branch",
     "found": "Branches found",
     "exists": "This branch already exists.",

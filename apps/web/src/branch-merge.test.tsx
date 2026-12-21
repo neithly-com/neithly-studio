@@ -142,8 +142,8 @@ describe("merging the branch worked on from its menu", () => {
 
     // The first other branch is the target; it is main, Production's.
     await expect
-      .element(dialog.getByRole("combobox", { name: "Dans la branche" }))
-      .toHaveValue("main");
+      .element(dialog.getByRole("button", { name: "Dans la branche" }))
+      .toHaveTextContent("main");
     await expect.element(dialog.getByText(/avance jusqu'au dernier commit/)).toBeVisible();
     expect(asked.at(-1)?.get("source")).toBe("dev");
     expect(asked.at(-1)?.get("target")).toBe("main");

@@ -14,7 +14,7 @@ import type { ElementIndex, Repository } from "#src/api/generated/api.schemas";
 import { ROOT } from "#src/lib/editor/language-server";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
 import { linkedRepository, project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, optionsOf, renderApp } from "#src/testing";
 
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const SHA = "a".repeat(40);
@@ -511,9 +511,7 @@ describe("the form of a table", () => {
     const type = added.getByRole("combobox", { name: "Type de la colonne montant" });
     await type.selectOptions("relation");
     const target = added.getByRole("combobox", { name: "Vers la table pour montant" });
-    expect(
-      [...target.element().querySelectorAll("option")].map((option) => option.textContent),
-    ).toEqual(["Choisir une table", "clients"]);
+    expect(await optionsOf(target)).toEqual(["Choisir une table", "clients"]);
 
     await type.selectOptions("décimal");
     await added.getByRole("button", { name: "Ajouter" }).click();

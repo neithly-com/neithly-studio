@@ -7,9 +7,9 @@ import { renameApplication } from "#src/api/generated/api";
 import type { Application, Project } from "#src/api/generated/api.schemas";
 import { ApplicationRemoval, FolderState, removalOf } from "#src/components/application-removal";
 import { refusalOf, useWriteProject } from "#src/components/project-writes";
+import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { projectLink } from "#src/lib/links";
 
@@ -127,29 +127,26 @@ export function ApplicationSettings({
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-group`}>{t("common:fields.group")}</FieldLabel>
-        <Select
+        <Combobox
           id={`${id}-group`}
           value={naming === undefined ? (application.group ?? NONE) : NEW_GROUP}
-          onChange={(event) => {
-            if (event.target.value === NEW_GROUP) {
+          options={[
+            { value: NONE, label: t("common:noGroup") },
+            ...groups.map((group) => ({ value: group })),
+            { value: NEW_GROUP, label: t("settings.newGroup") },
+          ]}
+          onValueChange={(next) => {
+            if (next === NEW_GROUP) {
               setNaming("");
               return;
             }
             setNaming(undefined);
             void save({
               name: application.name,
-              group: event.target.value === NONE ? null : event.target.value,
+              group: next === NONE ? null : next,
             });
           }}
-        >
-          <option value={NONE}>{t("common:noGroup")}</option>
-          {groups.map((group) => (
-            <option key={group} value={group}>
-              {group}
-            </option>
-          ))}
-          <option value={NEW_GROUP}>{t("settings.newGroup")}</option>
-        </Select>
+        />
         {naming !== undefined && (
           <Input
             aria-label={t("settings.newGroupName")}

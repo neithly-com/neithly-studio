@@ -22,8 +22,8 @@ import { useTranslation } from "react-i18next";
 import { ListHead, SearchField } from "#src/components/list-head";
 import { STATUS_TEXT } from "#src/components/status";
 import { Button } from "#src/components/ui/button";
+import { Combobox } from "#src/components/ui/combobox";
 import { IconButton } from "#src/components/ui/icon-button";
-import { Select } from "#src/components/ui/select";
 import { formatCount } from "#src/lib/format";
 import { cn } from "#src/lib/utils";
 
@@ -193,17 +193,17 @@ export function FluxGraphView({
         filters={
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">{t("common:words.application")}</span>
-            <Select
+            <Combobox
               value={application ?? ""}
-              onChange={(event) => onApplication(event.target.value || undefined)}
-            >
-              <option value="">{t("filter.allApplications")}</option>
-              {model.groups.map((group) => (
-                <option key={group.application.id} value={group.application.slug}>
-                  {group.application.name}
-                </option>
-              ))}
-            </Select>
+              onValueChange={(next) => onApplication(next || undefined)}
+              options={[
+                { value: "", label: t("filter.allApplications") },
+                ...model.groups.map((group) => ({
+                  value: group.application.slug,
+                  label: group.application.name,
+                })),
+              ]}
+            />
           </label>
         }
         note={summary}

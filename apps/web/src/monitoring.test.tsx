@@ -31,7 +31,7 @@ import {
   PRODUCTION,
   project,
 } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi, pick, renderApp } from "#src/testing";
 
 const DEV = "0198f0b2-0000-7000-8000-0000000000e1";
 const STAGING = "0198f0b2-0000-7000-8000-0000000000e2";
@@ -905,7 +905,7 @@ describe("what an API of the environment says of itself", () => {
     // The first deployed, until another is chosen.
     await expect.poll(() => asked("metrics")).toEqual([MAIN_API]);
 
-    await panelOf(screen, "Performances").getByLabelText("API").selectOptions("Back-office");
+    await pick(panelOf(screen, "Performances").getByLabelText("API"), "Back-office");
 
     await expect.poll(() => asked("metrics")).toEqual([MAIN_API, BACK_OFFICE]);
     await expect.poll(() => asked("logs").at(-1)).toBe(BACK_OFFICE);
