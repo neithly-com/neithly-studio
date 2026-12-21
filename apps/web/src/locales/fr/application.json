@@ -23,7 +23,12 @@
     "overview": "Aperçu",
     "routes": "Routes",
     "performance": "Performances",
-    "logs": "Journaux"
+    "logs": "Journaux",
+    "settings": "Réglages"
+  },
+  "settings": {
+    "title": "Réglages de l'application",
+    "groupHint": "Le groupe range l'application dans les tableaux et la barre latérale. Les groupes se créent et se renomment dans les réglages du projet."
   },
   "missing": "Application introuvable",
   "missingHint": "Ce projet n'a pas cette application, ou plus.",
