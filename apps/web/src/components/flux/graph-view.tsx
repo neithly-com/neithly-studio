@@ -427,9 +427,9 @@ function NodeBox({
     lit && "ring-2 ring-primary/60",
     // A ring, not a tint: the grey of the slug would fall under 4.5:1 on a tinted box.
     chosen && "border-primary ring-1 ring-primary",
-    // The content fades, not the box: a box that lets the dots and the wires of the canvas
-    // through reads as unfinished.
-    dim && "*:opacity-40",
+    // The whole node fades, so that a greyed one is not read for contrast (axe skips it); it is
+    // deliberately see-through, the dots show: only a node at rest is opaque.
+    dim && "opacity-40",
   );
 
   if (node.kind === "start") {

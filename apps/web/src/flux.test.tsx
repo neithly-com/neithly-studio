@@ -693,23 +693,23 @@ describe("the Flux as a graph (#539)", () => {
     await expect.element(screen.getByText("1 workflow ou événement correspond.")).toBeVisible();
     await expect
       .element(canvas.getByRole("button", { name: /^Rembourser/ }))
-      .not.toHaveClass("*:opacity-40");
+      .not.toHaveClass("opacity-40");
     await expect
       .element(canvas.getByRole("button", { name: /^Payer une commande/ }))
-      .toHaveClass("*:opacity-40");
+      .toHaveClass("opacity-40");
     await screen.getByRole("button", { name: "Tout afficher" }).click();
 
     await pick(screen.getByRole("combobox", { name: "Application" }), "Expéditions");
     await expect
       .element(canvas.getByRole("button", { name: /^Expédier la commande/ }))
-      .not.toHaveClass("*:opacity-40");
+      .not.toHaveClass("opacity-40");
     // The event that starts it stays, as the chain it is in; a workflow of the API does not.
     await expect
       .element(canvas.getByRole("button", { name: "order.paid" }))
-      .not.toHaveClass("*:opacity-40");
+      .not.toHaveClass("opacity-40");
     await expect
       .element(canvas.getByRole("button", { name: /^Rembourser/ }))
-      .toHaveClass("*:opacity-40");
+      .toHaveClass("opacity-40");
   });
 
   it("zooms in and out, back to 100 %, by its buttons and its keys", async () => {
