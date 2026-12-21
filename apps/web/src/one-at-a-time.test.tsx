@@ -215,5 +215,12 @@ describe("a workflow whose runs go one at a time", () => {
     await choice.selectOptions("Oui, par booking_id");
 
     await expect.poll(() => text, SOON).toContain('oneAtATime: "booking_id",');
+
+    // Back to "No": the code says nothing, and the card goes with the setting.
+    await choice.selectOptions("Non, ils vont ensemble");
+    await expect.poll(() => text, SOON).not.toContain("oneAtATime");
+    await expect
+      .poll(() => screen.getByRole("combobox", { name: "Un seul à la fois" }).query(), SOON)
+      .toBeNull();
   });
 });
