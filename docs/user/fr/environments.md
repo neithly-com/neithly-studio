@@ -91,7 +91,20 @@ Dev est déployé par l'outil, sur son propre serveur : ses applications sont to
 l'attend. Cherchez par nom, ne gardez que les événements qui ne lancent rien, que rien n'émet ou que
 quelque chose attend, et cliquez un nom pour le lire dans un panneau à côté de la liste, chaque
 workflow étant un lien vers sa page. La page **Flux** ouvre le même panneau quand vous cliquez un
-événement dans une chaîne.
+événement.
+
+## Le flux
+
+**Flux** dessine comment les workflows d'un environnement s'enchaînent, tels que chaque API se
+décrit. **Graphe**, la vue qui s'ouvre, les pose sur un canevas de gauche à droite : ce qui lance
+chaque workflow (une route, une planification, un événement de l'extérieur), le workflow, les
+événements qu'il émet, et les workflows qu'ils lancent. Une ligne en pointillés va d'un événement à
+un workflow qui l'attend, et dit « débloque l'attente » quand vous pointez l'un des deux. Glissez le
+fond pour vous déplacer, zoomez avec − et + (ou les touches `-`, `+` et `0` quand le canevas a le
+focus), et **Ajuster** montre toute la largeur. Cliquez un workflow ou un événement pour le lire dans
+un panneau à côté ; un départ ouvre son workflow. Le filtre entoure ce qu'il trouve et grise le
+reste ; une application choisie grise les autres. **Chaînes** montre la même chose en une ligne par
+chaîne, groupées par l'API où elles commencent, chaque chaîne repliable.
 
 ## Variables qui manquent à l’environnement
 
