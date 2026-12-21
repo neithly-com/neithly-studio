@@ -16,6 +16,10 @@ import { recordRequests } from "#src/admin/process/metrics";
 import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 // end piece:engine
 import { type ApiEnv, ENV } from "#src/env";
+// piece:engine
+import { addIdempotencyHeader, idempotencyHeader } from "#src/workflows/idempotency-header";
+import { WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
+// end piece:engine
 
 /**
  * How the server and the tests create the app. Literal segments before parameters, whatever the
@@ -48,6 +52,10 @@ export function configureApp(app: INestApplication) {
   // Each request counted by its route as it ends: what the admin API says of the performance of
   // the app (revision 9).
   app.use(recordRequests());
+  // piece:engine
+  // The key of a request that may be repeated, for the workflows it runs (ADR 0060).
+  app.use(idempotencyHeader());
+  // end piece:engine
   app.useSecurityHeaders();
   // In development, the test mode, the data and the actions of the console write from its own
   // site, behind the key.
@@ -76,7 +84,7 @@ export function createOpenApiDocument(app: INestApplication) {
     // The routes marked `access: key`, which `@ForKey()` names here.
     .addApiKey({ type: "apiKey", name: "x-api-key", in: "header" }, "api-key")
     .build();
-  return SwaggerModule.createDocument(app, config, {
+  const document = SwaggerModule.createDocument(app, config, {
     // Method names are unique across controllers and name the generated client functions.
     operationIdFactory: (_controllerKey, methodKey) => methodKey,
     // Nest writes OpenAPI 3.0 documents; zod-openapi defaults to 3.1, whose
@@ -84,4 +92,9 @@ export function createOpenApiDocument(app: INestApplication) {
     standardSchemaConverter: (schema, { schemaType }) =>
       createSchema(schema as z.ZodType, { io: schemaType, openapiVersion: "3.0.0" }),
   });
+  // piece:engine
+  // The routes that run a workflow take an idempotency key (ADR 0060).
+  addIdempotencyHeader(document, app.get<WorkflowCatalog>(WORKFLOW_CATALOG, { strict: false }));
+  // end piece:engine
+  return document;
 }

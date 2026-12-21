@@ -1,0 +1,121 @@
+import { Body, Controller, Inject, type INestApplication, Module, Post } from "@nestjs/common";
+import { WorkflowError } from "@repo/workflow";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { createOpenApiDocument } from "#src/app.setup";
+import { apiClient, startApp } from "#src/testing";
+import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
+import { Workflows, WorkflowsModule } from "#src/workflows/workflows.module";
+
+const input = z.object({ order: z.string() });
+
+/** How many times each order was invoiced: a repeated request must not add one. */
+const invoiced = new Map<string, number>();
+
+@Workflow({
+  slug: "idempotency-probe-invoice",
+  trigger: { type: "http" },
+  route: { method: "POST", path: "/idempotency-probe/invoices" },
+  input,
+})
+class InvoiceWorkflow implements WorkflowRun<z.output<typeof input>, { invoiced: string }> {
+  async run({ order }: z.output<typeof input>) {
+    invoiced.set(order, (invoiced.get(order) ?? 0) + 1);
+    if (order === "refused") {
+      throw new WorkflowError(409, "Already invoiced");
+    }
+    return { invoiced: order };
+  }
+}
+
+@Controller("idempotency-probe")
+class InvoiceController {
+  constructor(@Inject(Workflows) private readonly workflows: Workflows) {}
+
+  @Post("invoices")
+  invoice(@Body({ schema: input }) body: z.output<typeof input>) {
+    return this.workflows.run(InvoiceWorkflow, body);
+  }
+}
+
+@Module({
+  imports: [WorkflowsModule.forFeature({ events: [] })],
+  controllers: [InvoiceController],
+  providers: [InvoiceWorkflow],
+})
+class ProbeModule {}
+
+describe("the Idempotency-Key header of a route that runs a workflow (ADR 0060)", () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    app = await startApp({ imports: [ProbeModule] });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("runs the workflow once for a key, and answers a repeat with the first answer, marked", async () => {
+    const client = await apiClient(app);
+    const send = () =>
+      client
+        .post("/idempotency-probe/invoices")
+        .set("Idempotency-Key", "dbl-1")
+        .send({ order: "a" });
+
+    const first = await send().expect(201);
+    const again = await send().expect(201);
+
+    expect(again.body).toEqual(first.body);
+    expect(first.headers["idempotent-replayed"]).toBeUndefined();
+    expect(again.headers["idempotent-replayed"]).toBe("true");
+    expect(invoiced.get("a")).toBe(1);
+  });
+
+  it("runs the workflow each time without a key, as before", async () => {
+    const client = await apiClient(app);
+    await client.post("/idempotency-probe/invoices").send({ order: "b" }).expect(201);
+    await client.post("/idempotency-probe/invoices").send({ order: "b" }).expect(201);
+    expect(invoiced.get("b")).toBe(2);
+  });
+
+  it("refuses the key of another request with a 422, a key that is not valid with a 400", async () => {
+    const client = await apiClient(app);
+    const post = (key: string, order: string) =>
+      client.post("/idempotency-probe/invoices").set("Idempotency-Key", key).send({ order });
+
+    await post("k-1", "c").expect(201);
+    await post("k-1", "d").expect(422);
+    await post("with space", "c").expect(400);
+    expect(invoiced.get("d")).toBeUndefined();
+  });
+
+  it("answers a refusal of the workflow again without running it again", async () => {
+    const client = await apiClient(app);
+    const send = () =>
+      client
+        .post("/idempotency-probe/invoices")
+        .set("Idempotency-Key", "ref-1")
+        .send({ order: "refused" });
+
+    expect((await send().expect(409)).body).toMatchObject({ message: "Already invoiced" });
+    await send().expect(409);
+    expect(invoiced.get("refused")).toBe(1);
+  });
+
+  it("declares the header, optional, on the route of the workflow only", () => {
+    const { paths } = createOpenApiDocument(app);
+
+    const parameters = paths["/idempotency-probe/invoices"]?.post?.parameters ?? [];
+    expect(parameters).toContainEqual(
+      expect.objectContaining({ name: "Idempotency-Key", in: "header", required: false }),
+    );
+    const others = Object.entries(paths)
+      .filter(([path]) => path !== "/idempotency-probe/invoices")
+      .flatMap(([, operations]) => Object.values(operations ?? {}))
+      .flatMap((operation) => (operation as { parameters?: { name: string }[] }).parameters ?? []);
+    expect(others.some((parameter) => parameter.name === "Idempotency-Key")).toBe(false);
+  });
+});
