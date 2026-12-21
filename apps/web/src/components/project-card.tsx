@@ -36,6 +36,7 @@ import {
   runsLink,
 } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
+import { projectImageUrl } from "#src/lib/project-images";
 import { useNow } from "#src/lib/time";
 import { accentOf, PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
@@ -62,6 +63,7 @@ export function ProjectCard({
 }) {
   const { t } = useTranslation(["projects", "common"]);
   const color = project.color ? PLACE_COLOR[project.color] : undefined;
+  const bannerUrl = projectImageUrl(project, "banner");
   const opened = usePreference((preferences) => preferences.opened[project.id]);
   const dev = defaultEnvironmentOf(project);
   return (
@@ -69,12 +71,16 @@ export function ProjectCard({
       <div
         aria-hidden
         className={cn(
-          "relative h-18 shrink-0",
+          "relative h-18 shrink-0 overflow-hidden",
           color ? cn(color.tint, color.text) : "bg-muted text-muted-foreground",
         )}
       >
         {/* A fine dot pattern, in the colour of the project. */}
         <div className="absolute inset-0 bg-[radial-gradient(currentColor_1px,transparent_1.5px)] [background-size:12px_12px] opacity-20" />
+        {/* Its banner image, when it has one, over the colour and the dots. */}
+        {bannerUrl && (
+          <img src={bannerUrl} alt="" className="absolute inset-0 size-full object-cover" />
+        )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2.5 px-4 pb-3">
         {/* Its mark over the edge of the banner, in a ring of the card: a tint alone would let the

@@ -83,10 +83,22 @@
     }
   },
   "banner": {
+    "title": "Banner",
     "of": "Banner of the project, {{color}}",
-    "add": "Add a banner",
-    "change": "Change the banner",
-    "remove": "Remove the banner"
+    "image": "Banner image of the project",
+    "none": "No banner",
+    "color": "Or a colour"
+  },
+  "image": {
+    "choose": "Choose an image",
+    "replace": "Replace the image",
+    "remove": "Remove the image",
+    "bannerHint": "PNG, JPEG, WebP or GIF, {{max}} MB at most. Shown at the top of the page of the project; wide images look best.",
+    "iconTitle": "Icon image",
+    "iconHint": "PNG, JPEG, WebP or GIF, {{max}} KB at most, square. It takes the place of the icon of the set on the card, the page and the sidebar.",
+    "iconAlt": "Icon image of the project",
+    "refusedType": "Only a PNG, JPEG, WebP or GIF image is taken.",
+    "refusedSize": "This image is too large: {{max}} at most."
   },
   "appearance": {
     "none": "None",
