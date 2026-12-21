@@ -1,0 +1,135 @@
+import { renameApplicationSchema } from "@repo/schemas";
+import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { renameApplication } from "#src/api/generated/api";
+import type { Application, Project } from "#src/api/generated/api.schemas";
+import { refusalOf, useWriteProject } from "#src/components/project-writes";
+import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
+import { Input } from "#src/components/ui/input";
+import { Select } from "#src/components/ui/select";
+
+/** A group is chosen among those the project has, or none: the select's value for none. */
+const NONE = "";
+
+/**
+ * The settings of one application (VP-4): its name and its group, each saved as it is left. The
+ * folder, its type and what it serves are read from the code, so they are said and not editable;
+ * the whole list, with the creation and the removal of applications, stays in the settings of the
+ * project.
+ */
+export function ApplicationSettings({
+  project,
+  application,
+}: {
+  project: Project;
+  application: Application;
+}) {
+  const { t } = useTranslation(["application", "common"]);
+  const id = useId();
+  const write = useWriteProject();
+  const [name, setName] = useState(application.name);
+  const [error, setError] = useState<string>();
+  const [saved, setSaved] = useState(false);
+  const groups = [
+    ...new Set(project.applications.flatMap((candidate) => candidate.group ?? [])),
+  ].toSorted((a, b) => a.localeCompare(b));
+
+  const save = async (change: { name: string; group: string | null }) => {
+    setError(undefined);
+    setSaved(false);
+    try {
+      const renamed = await renameApplication(project.id, application.id, change);
+      write(project.id, (current) => ({
+        ...current,
+        applications: current.applications.map((candidate) =>
+          candidate.id === renamed.id ? renamed : candidate,
+        ),
+      }));
+      setSaved(true);
+      return true;
+    } catch (failed) {
+      setError(refusalOf(failed as Error & { status?: number }));
+      return false;
+    }
+  };
+
+  const commitName = async () => {
+    const parsed = renameApplicationSchema.shape.name.safeParse(name);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (parsed.data === application.name) {
+      setName(application.name);
+      setError(undefined);
+      return;
+    }
+    if (await save({ name: parsed.data, group: application.group ?? null })) {
+      setName(parsed.data);
+    }
+  };
+
+  return (
+    <section aria-labelledby={`${id}-title`} className="flex max-w-xl flex-col gap-4">
+      <h2 id={`${id}-title`} className="text-base font-semibold">
+        {t("settings.title")}
+      </h2>
+      <Field data-invalid={error !== undefined}>
+        <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
+        <Input
+          id={`${id}-name`}
+          value={name}
+          autoComplete="off"
+          aria-invalid={error !== undefined}
+          onChange={(event) => {
+            setName(event.target.value);
+            setError(undefined);
+            setSaved(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void commitName();
+            } else if (event.key === "Escape") {
+              setName(application.name);
+              setError(undefined);
+            }
+          }}
+          onBlur={() => void commitName()}
+        />
+        {error !== undefined && <FieldError>{error}</FieldError>}
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-group`}>{t("common:fields.group")}</FieldLabel>
+        <Select
+          id={`${id}-group`}
+          value={application.group ?? NONE}
+          onChange={(event) =>
+            void save({
+              name: application.name,
+              group: event.target.value === NONE ? null : event.target.value,
+            })
+          }
+        >
+          <option value={NONE}>{t("common:noGroup")}</option>
+          {groups.map((group) => (
+            <option key={group} value={group}>
+              {group}
+            </option>
+          ))}
+        </Select>
+        <FieldDescription>{t("settings.groupHint")}</FieldDescription>
+      </Field>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">{t("common:fields.folder")}</dt>
+        <dd className="font-mono">apps/{application.slug}</dd>
+        <dt className="text-muted-foreground">{t("common:fields.type")}</dt>
+        <dd>{application.type === "web" ? "Web" : "API"}</dd>
+      </dl>
+      <p className="text-sm text-muted-foreground" role="status">
+        {saved ? t("common:saved") : ""}
+      </p>
+    </section>
+  );
+}

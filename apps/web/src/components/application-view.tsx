@@ -11,6 +11,7 @@ import {
 import type { Application, Environment, Project } from "#src/api/generated/api.schemas";
 import { LogsTab } from "#src/components/app-logs";
 import { PerformanceTab } from "#src/components/app-performance";
+import { ApplicationSettings } from "#src/components/application-settings";
 import { CopyButton } from "#src/components/copy-button";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { PageHeading } from "#src/components/page-heading";
@@ -88,7 +89,14 @@ function Figure({
 }
 
 /** The parts of the page of an API. */
-export const APPLICATION_TABS = ["overview", "workflows", "routes", "performance", "logs"] as const;
+export const APPLICATION_TABS = [
+  "overview",
+  "workflows",
+  "routes",
+  "performance",
+  "logs",
+  "settings",
+] as const;
 export type ApplicationTab = (typeof APPLICATION_TABS)[number];
 
 /**
@@ -464,6 +472,11 @@ export function ApplicationView({
                 features={mine?.features}
               />
             ),
+          },
+          {
+            value: "settings",
+            label: t("tabs.settings"),
+            content: <ApplicationSettings project={project} application={application} />,
           },
         ]}
       />

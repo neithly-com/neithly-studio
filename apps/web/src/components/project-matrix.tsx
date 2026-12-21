@@ -18,8 +18,14 @@ import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { byGroup } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import { commitLink } from "#src/lib/commit-link";
-import { problemSaid } from "#src/lib/environment";
-import { applicationLink, environmentSettingsLink, overviewLink, placeOf } from "#src/lib/links";
+import { defaultEnvironmentOf, problemSaid } from "#src/lib/environment";
+import {
+  applicationLink,
+  type EnvironmentPlace,
+  environmentSettingsLink,
+  overviewLink,
+  placeOf,
+} from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { PLACE_ICON } from "#src/lib/ui/appearance";
@@ -51,6 +57,9 @@ export function ProjectMatrix({ project }: { project: Project }) {
   const { t } = useTranslation(["projects", "common"]);
   const healths = useHealths(project);
   const frameworkOf = useFrameworkOf(project.id);
+  // Where the settings of an application open: its page in the environment the project lands on.
+  const landing = defaultEnvironmentOf(project);
+  const home = landing ? placeOf(project, landing) : undefined;
   const remote = useGetRepository(project.id, { query: { retry: false, staleTime: 60_000 } }).data
     ?.remote;
   // Those on their own, then each group under its name: in the table and in the cards.
@@ -117,6 +126,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
                           <ApplicationHead
                             application={application}
                             framework={frameworkOf(application.id)}
+                            home={home}
                           />
                         </th>
                         {project.environments.map((environment, index) => (
@@ -161,6 +171,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
                     <ApplicationHead
                       application={application}
                       framework={frameworkOf(application.id)}
+                      home={home}
                     />
                     <ul className="flex flex-col divide-y">
                       {project.environments.map((environment, index) => (
@@ -195,15 +206,32 @@ export function ProjectMatrix({ project }: { project: Project }) {
 function ApplicationHead({
   application,
   framework,
+  home,
 }: {
   application: Application;
   /** What its code says it is made with: « NestJS », « FastAPI »… */
   framework: string | undefined;
+  /** The place its settings open in: its tab of settings, from the gear. */
+  home: EnvironmentPlace | undefined;
 }) {
+  const { t } = useTranslation("projects");
   const kind = application.type === "web" ? "Web" : "API";
   return (
     <div className="flex flex-col gap-1">
-      <span className="font-medium">{application.name}</span>
+      <div className="flex items-center gap-2">
+        <span className="font-medium">{application.name}</span>
+        {home && (
+          <Link
+            {...applicationLink(home, application.slug)}
+            search={{ tab: "settings" }}
+            aria-label={t("matrix.settingsOf", { name: application.name })}
+            title={t("matrix.settingsOf", { name: application.name })}
+            className="hit-area ml-auto text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
+          >
+            <Settings aria-hidden />
+          </Link>
+        )}
+      </div>
       <span className="text-xs text-muted-foreground">
         {framework === undefined ? kind : `${kind} (${framework})`}
       </span>

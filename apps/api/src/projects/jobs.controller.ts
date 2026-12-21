@@ -30,9 +30,9 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
-import { DraftsService } from "#src/projects/drafts.service";
-import { ExecutorClient, ExecutorErrorFilter } from "#src/projects/executor-client";
-import { RepositoryService } from "#src/projects/repository.service";
+import { DraftsService } from "#src/projects/branches/drafts.service";
+import { ExecutorClient, ExecutorErrorFilter } from "#src/projects/repository/executor-client";
+import { RepositoryService } from "#src/projects/repository/repository.service";
 
 const projectParams = z.object({ projectId: z.uuid() });
 const jobParams = projectParams.extend({ jobId: z.uuid() });

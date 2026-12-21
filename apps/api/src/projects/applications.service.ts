@@ -16,11 +16,11 @@ import type { z } from "zod";
 
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
-import { type FolderRead, readFolder } from "#src/projects/application-folders";
-import { DevService } from "#src/projects/dev.service";
-import { DraftsService } from "#src/projects/drafts.service";
-import { ExecutorClient, ExecutorError } from "#src/projects/executor-client";
-import { RepositoryService } from "#src/projects/repository.service";
+import { DraftsService } from "#src/projects/branches/drafts.service";
+import { DevService } from "#src/projects/dev/dev.service";
+import { type FolderRead, readFolder } from "#src/projects/repository/application-folders";
+import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { RepositoryService } from "#src/projects/repository/repository.service";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Row = typeof applicationsTable.$inferSelect;

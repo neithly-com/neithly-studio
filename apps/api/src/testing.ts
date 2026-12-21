@@ -12,7 +12,7 @@ import { SessionReader } from "#src/accounts/signed-in.guard";
 import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
 import { apiEnv, ENV } from "#src/env";
-import { HostClient } from "#src/projects/repository-hosts";
+import { HostClient } from "#src/projects/repository/repository-hosts";
 
 /**
  * The host of every remote the tests link, unless a test gives its own: one out of reach, as no

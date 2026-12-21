@@ -21,8 +21,8 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { byVersion, type Fetch, GitHub } from "#src/extensions/github";
 import type { ApplicationsService } from "#src/projects/applications.service";
-import type { ExecutorClient } from "#src/projects/executor-client";
-import { FakeExecutor } from "#src/projects/executor.fixture";
+import type { ExecutorClient } from "#src/projects/repository/executor-client";
+import { FakeExecutor } from "#src/projects/repository/executor.fixture";
 
 const COMMIT = "c".repeat(40);
 
