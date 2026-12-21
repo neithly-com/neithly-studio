@@ -246,7 +246,15 @@ function SidebarContent({
       {/* Alone to scroll, in its own place: the search and the settings stay in sight. */}
       <div
         data-scroll=""
-        className="min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-gutter:stable] overflow-y-auto overscroll-contain p-2"
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain p-2",
+          // The rail keeps no gutter for a scroll bar: a gutter on its right put its icons a few
+          // pixels left of those above and below it (Windows draws one). It still scrolls, by the
+          // wheel or a swipe, with no bar.
+          rail
+            ? "[scrollbar-width:none] [scrollbar-gutter:auto]"
+            : "[scrollbar-width:thin] [scrollbar-gutter:stable]",
+        )}
       >
         <SidebarPlace rail={rail} />
       </div>

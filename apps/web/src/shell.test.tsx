@@ -819,3 +819,26 @@ describe("the frame of a page", () => {
     });
   }
 });
+
+describe("the folded sidebar", () => {
+  it("lines up its icons in one column, those of the project as those above and below", async () => {
+    await screenOf(1440, 900);
+    setPreferences({ sidebar: "closed" });
+    const screen = await renderApp("/projects/boutique", { keepPreferences: true });
+    const nav = screen.getByRole("navigation", { name: "Navigation" });
+    await expect.element(nav.getByRole("link", { name: "Vue du projet" })).toBeVisible();
+    // A gutter kept for a scroll bar put the icons of the project a few pixels to the left
+    // (feedback of 21 December, Windows).
+    const centres = [...nav.element().querySelectorAll("a, button")]
+      .filter((target) => target.getClientRects().length > 0)
+      .map((target) => {
+        const box = target.getBoundingClientRect();
+        return {
+          name: target.getAttribute("aria-label") ?? target.textContent,
+          x: box.left + box.width / 2,
+        };
+      });
+    const first = centres[0]!.x;
+    expect(centres.filter(({ x }) => Math.abs(x - first) > 1)).toEqual([]);
+  });
+});
