@@ -221,6 +221,15 @@ describe("parentStatusPlaced", () => {
     ).toBe(STATUS.onDev);
   });
 
+  it("does not wait for a sub-issue given up (closed as not planned)", () => {
+    expect(
+      parentStatusPlaced([
+        { status: "On staging", byHand: false },
+        { status: "On dev", byHand: false, givenUp: true },
+      ]),
+    ).toBe(STATUS.onStaging);
+  });
+
   it("follows the sub-issues closed by hand when there is no other", () => {
     expect(parentStatusPlaced([{ status: "On dev", byHand: true }])).toBe(STATUS.onDev);
   });
