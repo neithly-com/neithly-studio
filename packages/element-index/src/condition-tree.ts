@@ -183,8 +183,11 @@ function binds(side: string): boolean {
   return /[-+*/%<>=!&|?:,]/.test(rest) || /\s(?:in|instanceof)\s/.test(` ${rest} `);
 }
 
-/** The deepest a group may sit in the form: more is written in the Code view (#517). */
-export const MAX_CONDITION_DEPTH = 3;
+/**
+ * The deepest the tree goes in the form, the root counted: three groups in each other under it,
+ * as in the filter of a read (`MAX_GROUP_DEPTH`, #517). More is written in the Code view.
+ */
+export const MAX_CONDITION_DEPTH = 4;
 
 /** How deep a tree goes: a group of conditions is 1, one with a group in it 2. */
 export function conditionDepth(item: ConditionLeaf | ConditionGroup): number {
