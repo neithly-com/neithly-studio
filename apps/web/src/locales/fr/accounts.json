@@ -61,5 +61,147 @@
   "onlyAdmins": "Seul un admin peut voir les personnes.",
   "account": {
     "identity": "{{name}} · {{email}} · {{role}}"
+  },
+  "profile": {
+    "title": "Profil",
+    "hint": "Qui vous êtes pour les autres dans l'outil.",
+    "avatar": {
+      "label": "Image",
+      "hint": "Votre image, réduite en carré. Sans image, celle de votre compte GitHub s'affiche s'il est relié, sinon vos initiales.",
+      "choose": "Choisir une image",
+      "remove": "Retirer l'image",
+      "saved": "Image enregistrée.",
+      "removed": "Image retirée.",
+      "unreadable": "Ce fichier n'est pas une image que le navigateur sait lire.",
+      "failed": "L'image n'a pas pu être enregistrée : {{reason}}"
+    },
+    "name": {
+      "label": "Nom",
+      "save": "Enregistrer le nom",
+      "saved": "Nom enregistré."
+    },
+    "email": {
+      "label": "Adresse e-mail",
+      "current": "Mot de passe actuel, pour confirmer le changement",
+      "currentHint": "Demandé pour s'assurer que c'est bien vous.",
+      "save": "Changer l'adresse",
+      "saved": "Adresse changée.",
+      "same": "C'est déjà votre adresse."
+    }
+  },
+  "password": {
+    "title": "Mot de passe",
+    "hint": "Le changer déconnecte les autres appareils.",
+    "hintNone": "Ce compte n'a pas de mot de passe : il se connecte avec GitHub ou une clé d'accès. Définissez-en un pour pouvoir aussi vous connecter avec.",
+    "current": "Mot de passe actuel",
+    "new": "Nouveau mot de passe",
+    "newHint": "{{min}} caractères au moins, pas un mot de passe que tout le monde essaie, ni fait de votre nom ou de votre adresse.",
+    "save": "Changer le mot de passe",
+    "saveNew": "Définir un mot de passe",
+    "saved": "Mot de passe changé. Les autres appareils sont déconnectés.",
+    "savedNew": "Mot de passe défini."
+  },
+  "sessions": {
+    "title": "Sessions ouvertes",
+    "hint": "Les appareils connectés à votre compte. Déconnectez celui que vous ne connaissez pas.",
+    "loading": "Chargement des sessions…",
+    "failed": "Les sessions n'ont pas pu être lues.",
+    "current": "Cet appareil",
+    "device": "{{browser}} sur {{system}}",
+    "deviceBrowser": "{{browser}}",
+    "deviceSystem": "{{system}}",
+    "unknown": "Appareil inconnu",
+    "opened": "Ouverte le {{date}}",
+    "used": "Dernier usage le {{date}}",
+    "close": "Déconnecter {{device}}",
+    "closed": "Appareil déconnecté.",
+    "closeFailed": "L'appareil n'a pas pu être déconnecté : {{reason}}",
+    "closeAll": "Se déconnecter partout",
+    "closedAll": "Déconnecté partout."
+  },
+  "activity": {
+    "title": "Activité",
+    "hint": "Vos connexions et les changements qui touchent à la façon de vous connecter. Un changement que vous n'avez pas fait ? Changez votre mot de passe.",
+    "adminHint": "Les connexions et changements sensibles de tous les comptes.",
+    "loading": "Chargement de l'activité…",
+    "failed": "L'activité n'a pas pu être lue.",
+    "none": "Rien pour l'instant.",
+    "by": "par {{name}}",
+    "unknownBrowser": "navigateur inconnu",
+    "events": {
+      "sign_in": "Connexion",
+      "sign_in_refused": "Connexion refusée",
+      "password_changed": "Mot de passe changé",
+      "password_reset_made": "Lien de réinitialisation fait",
+      "password_reset_forced": "Réinitialisation forcée : mot de passe arrêté, déconnecté partout",
+      "password_reset_used": "Mot de passe réinitialisé avec un lien",
+      "email_changed": "Adresse changée (c'était {{detail}})",
+      "name_changed": "Nom changé",
+      "sessions_closed_device": "Un appareil déconnecté",
+      "sessions_closed_everywhere": "Déconnecté partout",
+      "github_linked": "GitHub relié ({{detail}})",
+      "github_unlinked": "GitHub délié",
+      "passkey_added": "Clé d'accès ajoutée",
+      "passkey_removed": "Clé d'accès retirée",
+      "role_changed": "Rôle changé en {{detail}}",
+      "account_disabled": "Compte désactivé",
+      "account_enabled": "Compte réactivé",
+      "admin_handed_over": "A reçu le rôle d'admin",
+      "account_deleted": "Compte supprimé"
+    }
+  },
+  "danger": {
+    "title": "Supprimer le compte",
+    "hint": "Supprime votre compte, ses sessions, clés d'accès et clés d'API. Ce que vous avez fait dans les projets reste. Le dernier admin ne peut pas partir : passez d'abord le rôle à quelqu'un.",
+    "button": "Supprimer mon compte",
+    "dialogTitle": "Supprimer votre compte ?",
+    "dialogBody": "C'est définitif. Vous êtes déconnecté tout de suite.",
+    "password": "Votre mot de passe",
+    "confirm": "Supprimer le compte",
+    "failed": "Le compte n'a pas pu être supprimé : {{reason}}"
+  },
+  "reset": {
+    "title": "Choisir un nouveau mot de passe",
+    "hint": "Pour {{email}}. Vous êtes connecté dès qu'il est défini, et déconnecté des autres appareils.",
+    "password": "Nouveau mot de passe",
+    "submit": "Définir le mot de passe",
+    "gone": "Ce lien n'est plus valable.",
+    "goneHint": "Il a servi, ou il est arrivé à son terme. Demandez-en un autre à un admin.",
+    "unreadable": "Le lien n'a pas pu être lu."
+  },
+  "manage": {
+    "disabled": "Désactivé",
+    "actions": "Actions pour {{name}}",
+    "reset": {
+      "label": "Réinitialiser le mot de passe de {{name}}",
+      "title": "Réinitialiser le mot de passe de {{name}}",
+      "body": "Faites un lien qui permet à {{name}} de choisir un nouveau mot de passe. Il ne sert qu'une fois, pendant {{minutes}} minutes. Aucun e-mail n'est envoyé : donnez-le comme vous voulez.",
+      "make": "Faire un lien",
+      "force": "Arrêter le mot de passe actuel et déconnecter {{name}} partout, tout de suite",
+      "forceHint": "Pour un compte qui pourrait être en d'autres mains. Sans cela, le mot de passe actuel marche jusqu'à ce que le lien serve.",
+      "link": "Le lien, montré cette seule fois",
+      "copy": "Copier le lien",
+      "shownOnce": "Le lien n'est montré que maintenant : copiez-le, l'outil n'en garde pas de copie. Fermer cette boîte le cache pour de bon.",
+      "close": "Fermer",
+      "failed": "Le lien n'a pas pu être fait : {{reason}}"
+    },
+    "disable": {
+      "label": "Désactiver {{name}}",
+      "title": "Désactiver {{name}} ?",
+      "body": "{{name}} est déconnecté tout de suite et ne peut plus se connecter, ni par mot de passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous réactiviez le compte. Rien de ce qu'il a fait n'est perdu.",
+      "confirm": "Désactiver",
+      "failed": "{{name}} n'a pas pu être désactivé : {{reason}}"
+    },
+    "enable": {
+      "label": "Réactiver {{name}}",
+      "failed": "{{name}} n'a pas pu être réactivé : {{reason}}"
+    },
+    "handOver": {
+      "label": "Passer le rôle d'admin à {{name}}",
+      "title": "Passer le rôle d'admin à {{name}} ?",
+      "body": "{{name}} devient admin et vous devenez développeur, tout de suite. Vous ne pourrez pas l'annuler seul.",
+      "confirm": "Passer le rôle",
+      "failed": "Le rôle n'a pas pu être passé : {{reason}}"
+    }
   }
 }

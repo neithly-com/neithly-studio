@@ -525,5 +525,7 @@ export const signedIn = {
     email: "ada@example.com",
     name: "Ada Lovelace",
     role: "admin",
+    avatarUrl: null,
+    hasPassword: true,
   },
 } satisfies SessionState;

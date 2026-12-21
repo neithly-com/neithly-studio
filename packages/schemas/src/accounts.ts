@@ -18,7 +18,8 @@ const emailSchema = z
   .max(320)
   .transform((email) => email.toLowerCase());
 
-const passwordSchema = z
+/** The rule of a new password, which a form checks before it sends (a sign-in has none). */
+export const passwordSchema = z
   .string()
   .min(PASSWORD_MIN, { error: () => say("account.password") })
   .max(PASSWORD_MAX, { error: () => say("common.maxCharacters", { max: String(PASSWORD_MAX) }) });
