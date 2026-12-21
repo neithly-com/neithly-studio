@@ -80,7 +80,8 @@
     "uninstallUsed_one": "Utilisée par {{count}} application : retirez-la de son projet avant de désinstaller.",
     "uninstallUsed_many": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
     "uninstallUsed_other": "Utilisée par {{count}} applications : retirez-les de leurs projets avant de désinstaller.",
-    "missing": "Cette extension n'est plus installée."
+    "missing": "Cette extension n'est plus installée.",
+    "notApplied": "La mise à jour n'a pas été appliquée : la version {{asked}} était demandée, et l'instance lit {{read}}. Rien n'a changé."
   },
   "uninstall": {
     "title": "Désinstaller {{name}} ?",
@@ -255,5 +256,20 @@
   },
   "tag": {
     "of": "Apportée par l'extension {{name}}"
+  },
+  "page": {
+    "tabs": {
+      "label": "Parties de la page de {{name}}",
+      "docs": "Documentation",
+      "brings": "Ce qu'elle apporte",
+      "versions": "Versions",
+      "uses": "Applications",
+      "source": "Source"
+    },
+    "noDocs": "La marketplace ne la liste pas, elle n'a donc pas de documentation ici : ouvrez son dépôt depuis l'onglet Source.",
+    "bringsKind": "Un type d'application pour « Nouvelle application ».",
+    "bringsModule": "Un module : du code qu'elle ajoute aux applications d'un projet.",
+    "installedVersion": "Version installée :",
+    "backToList": "Retour aux extensions"
   }
 }

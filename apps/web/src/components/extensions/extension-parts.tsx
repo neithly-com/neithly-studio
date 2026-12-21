@@ -1,21 +1,8 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  AppWindow,
-  ArrowUpCircle,
-  Check,
-  FolderOpen,
-  GitBranch,
-  Package,
-  Plus,
-  Puzzle,
-  Sparkles,
-  TriangleAlert,
-  Wrench,
-  X,
-} from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { ArrowUpCircle, Check, FolderOpen, type LucideIcon } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -25,17 +12,13 @@ import {
   removeExtension,
   useReadExtensionSources,
 } from "#src/api/generated/api";
-import type { ExtensionItem, Marketplace, Project } from "#src/api/generated/api.schemas";
-import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
-import { ExtensionMark, projectsOf, TierBadge } from "#src/components/extensions/extension-look";
+import type { ExtensionItem } from "#src/api/generated/api.schemas";
+import { projectsOf } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
-import { listingOf } from "#src/components/extensions/listing";
 import { errorMessage } from "#src/components/form";
-import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
-import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
-import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
+import { RemoveButton } from "#src/components/ui/icon-button";
 import { textLink } from "#src/components/ui/text-link";
 import { projectLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
@@ -50,227 +33,14 @@ export function useExtensionsChanged() {
     ]);
 }
 
-/**
- * The detail of an extension, in a side panel over the right of the page (as a row of a table
- * has): what it brings, the tools it downloads, where it comes from, the applications that use it,
- * a newer version of its repository to update to, and its removal, refused while it is used.
- */
-export function ExtensionPanel({
-  extension,
-  marketplace,
-  project,
-  onClose,
-}: {
-  /** Undefined when the address names one that is not installed (anymore). */
-  extension: ExtensionItem | undefined;
-  /** The marketplace, once read: what it says of this extension. */
-  marketplace?: Marketplace | undefined;
-  /** The project open in the sidebar, whose applications a module can be added to. */
-  project: Project | undefined;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation(["extensions", "common"]);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const size = useDrawerWidth("extension");
-  const id = extension?.id;
-
-  // Another extension: the focus on its name, from which Tab goes through its panel.
-  useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-  }, [id]);
-  useEffect(() => {
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) onClose();
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [onClose]);
-
-  const title = extension?.name ?? t("title");
-  return (
-    <section
-      aria-labelledby="extension-panel"
-      className="fixed top-(--header-h) right-0 bottom-0 z-20 flex w-[min(var(--pane-w,26rem),calc(100vw-2rem))] flex-col border-l bg-card pr-(--safe-right) pb-(--safe-bottom) shadow-[-16px_0_40px_-8px_var(--pane-shadow)] [--pane-shadow:var(--edge-shadow)] dark:[--pane-shadow:oklch(0_0_0/0.85)]"
-      style={size.width === undefined ? undefined : { width: size.width }}
-    >
-      <DrawerEdge label={t("panel.width")} size={size} />
-      <div className="flex items-start gap-3 border-b p-3">
-        {extension && <ExtensionMark extension={extension} />}
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2
-            ref={heading}
-            id="extension-panel"
-            tabIndex={-1}
-            className="truncate text-base font-semibold outline-none"
-            title={title}
-          >
-            {title}
-          </h2>
-          {extension && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs">{extension.version}</span>
-              <TierBadge tier={extension.tier} />
-            </div>
-          )}
-        </div>
-        <IconButton size="icon-sm" label={t("common:actions.close")} onClick={onClose}>
-          <X aria-hidden />
-        </IconButton>
-      </div>
-      {extension ? (
-        <PanelBody
-          key={extension.id}
-          extension={extension}
-          listing={listingOf(extension, marketplace)}
-          project={project}
-          onRemoved={onClose}
-        />
-      ) : (
-        <p className="p-3 text-sm text-muted-foreground">{t("panel.missing")}</p>
-      )}
-    </section>
-  );
-}
-
-function PanelBody({
-  extension,
-  listing,
-  project,
-  onRemoved,
-}: {
-  extension: ExtensionItem;
-  listing: ReturnType<typeof listingOf>;
-  project: Project | undefined;
-  onRemoved: () => void;
-}) {
-  const { t } = useTranslation(["extensions", "common"]);
-  const { source } = extension;
-  const [adding, setAdding] = useState(false);
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3" data-scroll="">
-      {listing?.revoked && (
-        <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {extension.uses.length > 0
-            ? t("market.revokedUsed", { version: extension.version, count: extension.uses.length })
-            : t("market.revoked", { version: extension.version })}
-        </p>
-      )}
-      {listing?.listed === false && (
-        <p className="text-xs text-muted-foreground">{t("market.unlistedHint")}</p>
-      )}
-      {extension.description !== null && <p className="text-sm">{extension.description}</p>}
-
-      <Part title={t("panel.brings")} icon={Sparkles}>
-        <ul className="flex flex-col gap-1.5 text-sm">
-          <li className="flex items-center gap-2">
-            <Puzzle aria-hidden className="size-4 shrink-0 text-primary" />
-            {extension.language !== null && extension.family !== null
-              ? t("panel.kind", {
-                  language: extension.language,
-                  family: t(`family.${extension.family}`),
-                })
-              : t("panel.module", { targets: extension.targets.join(", ") })}
-          </li>
-          <li className="flex items-center gap-2 text-muted-foreground">
-            <Check
-              aria-hidden
-              className={cn(
-                "size-4 shrink-0",
-                extension.model ? "text-status-success" : "opacity-0",
-              )}
-            />
-            {extension.model ? t("panel.model") : t("panel.noModel")}
-          </li>
-        </ul>
-        {extension.type === "module" &&
-          (project ? (
-            <>
-              <Button size="sm" className="self-start" onClick={() => setAdding(true)}>
-                <Plus aria-hidden />
-                {t("add.open", { project: project.name })}
-              </Button>
-              <AddModuleDialog
-                extension={extension}
-                project={project}
-                open={adding}
-                onOpenChange={setAdding}
-              />
-            </>
-          ) : (
-            <p className="text-xs text-muted-foreground">{t("add.openProject")}</p>
-          ))}
-      </Part>
-
-      <Part title={t("panel.tools")} icon={Wrench}>
-        {extension.tools.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("panel.noTools")}</p>
-        ) : (
-          <>
-            <ul className="flex flex-wrap gap-1.5">
-              {extension.tools.map((tool) => (
-                <li
-                  key={tool.name}
-                  className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs"
-                >
-                  <Package aria-hidden className="size-3.5 text-muted-foreground" />
-                  <span className="font-medium">{tool.name}</span>
-                  <span className="font-mono text-muted-foreground">{tool.version}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="text-xs text-muted-foreground">{t("panel.toolsHint")}</p>
-          </>
-        )}
-      </Part>
-
-      <Part title={t("panel.uses")} icon={AppWindow}>
-        <Uses extension={extension} />
-      </Part>
-
-      <Part title={t("panel.source")} icon={GitBranch}>
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-          <Row label={t("panel.repository")}>
-            <a
-              href={`https://github.com/${source.repository}`}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(textLink, "font-mono")}
-            >
-              {source.repository}
-            </a>
-          </Row>
-          <Row label={t("panel.folder")}>
-            <span className="font-mono">{source.folder || t("panel.root")}</span>
-          </Row>
-          <Row label={t("panel.ref")}>
-            <span className="font-mono">{source.ref}</span>
-          </Row>
-          <Row label={t("panel.commit")}>
-            <span className="font-mono" title={source.commit}>
-              {source.commit.slice(0, 7)}
-            </span>
-          </Row>
-          <Row label={t("panel.installedAt")}>
-            <Time value={source.installedAt} />
-          </Row>
-        </dl>
-        <Update extension={extension} source={source} />
-      </Part>
-
-      <Uninstall extension={extension} onRemoved={onRemoved} />
-    </div>
-  );
-}
-
-/** A part of the panel, under a small heading with its icon. */
-function Part({
+/** A part of a page, under a small heading with its icon. */
+export function Part({
   title,
   icon: Icon,
   children,
 }: {
   title: string;
-  icon: typeof Wrench;
+  icon: LucideIcon;
   children: ReactNode;
 }) {
   const id = useId();
@@ -288,7 +58,7 @@ function Part({
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt className="text-muted-foreground">{label}</dt>
@@ -298,7 +68,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The applications that use it, under their project, each project a link to it. */
-function Uses({ extension }: { extension: ExtensionItem }) {
+export function Uses({ extension }: { extension: ExtensionItem }) {
   const { t } = useTranslation("extensions");
   if (extension.uses.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("panel.noUses")}</p>;
@@ -337,7 +107,7 @@ function Uses({ extension }: { extension: ExtensionItem }) {
  * A newer version of the same folder of its repository (its latest tag, else its default branch),
  * read as the panel opens, and the button that installs it in place of this one.
  */
-function Update({
+export function Update({
   extension,
   source,
 }: {
@@ -386,6 +156,15 @@ function Update({
         ref: newer!.ref,
       });
       await changed();
+      // The answer is the extension as the instance reads it now: if that is not the version
+      // asked for, nothing changed, and saying it is done would have the update offered again.
+      if (installed.version !== newer!.version) {
+        setSaid({
+          done: false,
+          text: t("panel.notApplied", { asked: newer!.version, read: installed.version }),
+        });
+        return;
+      }
       setSaid({ done: true, text: t("panel.updated", { version: installed.version }) });
     } catch (error) {
       setSaid({ done: false, text: extensionRefusal(error) });
@@ -431,7 +210,13 @@ function Update({
 /**
  * Its removal: a red trash, refused while an application uses it, with why beside it; asked once in a dialog, since its folder goes (it can be imported again).
  */
-function Uninstall({ extension, onRemoved }: { extension: ExtensionItem; onRemoved: () => void }) {
+export function Uninstall({
+  extension,
+  onRemoved,
+}: {
+  extension: ExtensionItem;
+  onRemoved: () => void;
+}) {
   const { t } = useTranslation(["extensions", "common"]);
   const changed = useExtensionsChanged();
   const [open, setOpen] = useState(false);
@@ -466,7 +251,7 @@ function Uninstall({ extension, onRemoved }: { extension: ExtensionItem; onRemov
   };
 
   return (
-    <div className="mt-auto flex items-center gap-2 border-t pt-3">
+    <div className="flex items-center gap-2 border-t pt-3">
       <RemoveButton
         size="icon-sm"
         label={label}

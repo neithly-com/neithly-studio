@@ -9,7 +9,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { getReadExtensionSourcesQueryOptions, installExtension } from "#src/api/generated/api";
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
-import { useExtensionsChanged } from "#src/components/extensions/extension-panel";
+import { useExtensionsChanged } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";

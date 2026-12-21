@@ -41,10 +41,25 @@ export const peopleLink = () => linkOptions({ to: "/people" });
 
 /**
  * The extensions of the instance (ADR 0032): those the applications of `project` use first, when
- * a project is open; `extension` open beside them.
+ * a project is open; `view` the tab, installed or the marketplace.
  */
-export const extensionsLink = (search: { project?: string; extension?: string } = {}) =>
-  linkOptions({ to: "/extensions", search });
+export const extensionsLink = (
+  search: { project?: string; view?: "installed" | "discover" } = {},
+) => linkOptions({ to: "/extensions", search });
+
+/**
+ * The page of an extension, by its key (`owner--name`, or the name of a kind): installed or only
+ * listed in the marketplace. `view` is the tab of the list it comes from, which its crumb goes back
+ * to; `tab` the part of the page.
+ */
+export const extensionLink = (
+  extension: string,
+  search: {
+    project?: string | undefined;
+    view?: "installed" | "discover" | undefined;
+    tab?: "docs" | "brings" | "versions" | "uses" | "source" | undefined;
+  } = {},
+) => linkOptions({ to: "/extensions/$extension", params: { extension }, search });
 
 /** The help page on the versions of a workflow (ADR 0022). */
 export const versionsHelpLink = () => linkOptions({ to: "/help/versions" });

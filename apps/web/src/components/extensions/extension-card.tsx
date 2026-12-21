@@ -14,21 +14,18 @@ import { textLink } from "#src/components/ui/text-link";
 import { cn } from "#src/lib/utils";
 
 /**
- * The card of an extension, as the projects have theirs: a band of its language's colour, its mark,
+ * The card of an extension, as the projects have theirs: a band of its type's colour, its mark,
  * its name and where it comes from, who stands behind it, what it is for, what it brings, and how
- * many applications use it, with its version. Its name opens its panel (`link`).
+ * many applications use it, with its version. Its name opens its page (`link`).
  */
 export function ExtensionCard({
   extension,
   link,
-  current,
   heading: Heading = "h2",
   listing,
 }: {
   extension: ExtensionItem;
   link: LinkProps;
-  /** Its panel is the one open. */
-  current: boolean;
   heading?: "h2" | "h3";
   /** What the marketplace says of it, once read. */
   listing?: ReturnType<typeof listingOf>;
@@ -40,7 +37,6 @@ export function ExtensionCard({
     <li
       className={cn(
         "relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/30",
-        current && "border-primary/60 ring-2 ring-primary/30",
       )}
     >
       {/* A thin band of its colour, as a project's banner, lower: an extension is no place. */}
@@ -53,7 +49,6 @@ export function ExtensionCard({
               {/* The whole card is its target, its name what a screen reader hears. */}
               <Link
                 {...link}
-                aria-current={current || undefined}
                 className={cn(
                   textLink,
                   "outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring",

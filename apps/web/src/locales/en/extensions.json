@@ -76,7 +76,8 @@
     "uninstall": "Uninstall {{name}}",
     "missing": "This extension is not installed anymore.",
     "uninstallUsed_one": "Used by {{count}} application: remove it from its project before uninstalling.",
-    "uninstallUsed_other": "Used by {{count}} applications: remove them from their projects before uninstalling."
+    "uninstallUsed_other": "Used by {{count}} applications: remove them from their projects before uninstalling.",
+    "notApplied": "The update was not applied: the version {{asked}} was asked for, and the instance reads {{read}}. Nothing changed."
   },
   "uninstall": {
     "title": "Uninstall {{name}}?",
@@ -247,5 +248,20 @@
   },
   "tag": {
     "of": "Brought by the extension {{name}}"
+  },
+  "page": {
+    "tabs": {
+      "label": "Parts of the page of {{name}}",
+      "docs": "Documentation",
+      "brings": "What it brings",
+      "versions": "Versions",
+      "uses": "Applications",
+      "source": "Source"
+    },
+    "noDocs": "The marketplace does not list it, so it has no documentation here: open its repository on the Source tab.",
+    "bringsKind": "A type of application for « New application ».",
+    "bringsModule": "A module: code that it adds to the applications of a project.",
+    "installedVersion": "Installed version:",
+    "backToList": "Back to the extensions"
   }
 }

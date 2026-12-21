@@ -59,19 +59,23 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 
 - **Extensions**, at the bottom of the sidebar, shows every extension of the instance as a card:
   who stands behind it (official or community), what it brings, its version, and how many
-  applications use it. With a project open, those its applications use come first.
+  applications use it. With a project open, those its applications use come first. The cards of an
+  application type all share one colour, those of a module another, whatever the language. A card
+  opens the **page** of the extension, with its own address and tabs: its documentation and
+  screenshots, what it brings, its versions, the applications that use it, and its source with its
+  removal.
 - **Discover** is the marketplace: the extensions listed in the public registry
   `neithly-com/nocode-registry`, found by a word or by who stands behind them (official, verified
   by the registry, community). Open one to see its page: what it asks for (tables, routes,
   variables, addresses), its versions, its screenshots and its README, in your language when it has
-  one. **Install** takes the newest version your tool accepts, without typing a repository; when
+  one. **Install**, at the top of its page, takes the newest version your tool accepts, without typing a repository; when
   the newest needs a newer tool, the page says so. An extension installed by **Import from GitHub**
   instead is marked **Not listed**: nobody checked it. A version the registry revokes is marked on
-  its card, and its panel asks to update it.
+  its card, and its page asks to update it.
 - A **module** is an extension of another sort: instead of a kind of application, it adds code to
   the applications of a kind (NestJS), such as routes, tables or a way to sign in. Its card names
   the kinds it adds to.
-- With a project open, the panel of a module offers **Add to the applications of** the project:
+- With a project open, the page of a module offers **Add to the applications of** the project:
   pick the branch (the one the editor opens on, by default), the applications (those of another
   kind are greyed out) and its settings, and the dialog shows what it would write: files, tables,
   routes, variables. The code of the module goes to `packages/`; the applications are the ones it is

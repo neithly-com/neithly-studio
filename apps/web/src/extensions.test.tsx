@@ -1,11 +1,12 @@
 // The extensions of the instance (ADR 0036): the page at the bottom of the sidebar, in cards, and the
-// same seen from a project, its own first; the panel of one, with the applications that use it, its
+// same seen from a project, its own first; the page of one, with the applications that use it, its
 // update and its removal, refused while it is used; the import from a public GitHub repository.
 import "./styles.css";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  getGetRepositoryMockHandler,
   getListExtensionsMockHandler,
   getListProjectsMockHandler,
 } from "#src/api/generated/api.msw";
@@ -15,7 +16,7 @@ import type {
   ExtensionSources,
   Marketplace,
 } from "#src/api/generated/api.schemas";
-import { MAIN_API, PROJECT, project } from "#src/test-fixtures";
+import { localRepository, MAIN_API, noRepository, PROJECT, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const fastapi: ExtensionItem = {
@@ -260,19 +261,60 @@ describe("the extensions page", () => {
   });
 });
 
-describe("the panel of an extension", () => {
-  it("lists the applications that use it, and refuses to uninstall it then", async () => {
+describe("the page of an extension", () => {
+  it("opens from its card on a page of its own, with an address and tabs", async () => {
     const screen = await renderApp("/extensions");
     await screen.getByRole("link", { name: "FastAPI" }).click();
 
-    const panel = screen.getByRole("region", { name: "FastAPI" });
-    await expect.element(panel.getByRole("link", { name: "Ouvrir Boutique" })).toBeVisible();
-    await expect.element(panel.getByText("API principale", { exact: true })).toBeVisible();
-    await expect.element(panel.getByText("apps/api", { exact: true })).toBeVisible();
-    await expect.element(panel.getByText("3.13.18", { exact: true })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { level: 1, name: "FastAPI" })).toBeVisible();
+    expect(screen.router.state.location.pathname).toBe("/extensions/fastapi");
+    // No side panel over the list: the page holds everything.
+    await expect.element(screen.getByRole("region", { name: "FastAPI" })).not.toBeInTheDocument();
+    await screen.getByRole("tab", { name: /Versions/ }).click();
+    expect(screen.router.state.location.search).toMatchObject({ tab: "versions" });
+    // Back goes to the list it came from.
+    await screen.getByRole("link", { name: "Extensions" }).first().click();
+    expect(screen.router.state.location.pathname).toBe("/extensions");
+  });
+
+  it("keeps an old link with ?extension= by redirecting to the page", async () => {
+    const screen = await renderApp("/extensions?extension=django");
+    await expect.element(screen.getByRole("heading", { level: 1, name: "Django" })).toBeVisible();
+    expect(screen.router.state.location.pathname).toBe("/extensions/django");
+  });
+
+  it("says an extension that is not installed nor listed is not there", async () => {
+    const screen = await renderApp("/extensions/nothing");
+    await expect.element(screen.getByRole("link", { name: "Retour aux extensions" })).toBeVisible();
+  });
+
+  it("lists the applications that use it, and refuses to uninstall it then", async () => {
+    const screen = await renderApp("/extensions/fastapi?tab=uses");
+
+    await expect.element(screen.getByRole("link", { name: "Ouvrir Boutique" })).toBeVisible();
+    await expect.element(screen.getByText("API principale", { exact: true }).first()).toBeVisible();
+    await expect.element(screen.getByText("apps/api", { exact: true })).toBeVisible();
+    await screen.getByRole("tab", { name: "Ce qu'elle apporte" }).click();
+    await expect.element(screen.getByText("3.13.18", { exact: true })).toBeVisible();
+    await screen.getByRole("tab", { name: "Source" }).click();
     await expect
-      .element(panel.getByRole("button", { name: "Désinstaller FastAPI" }))
+      .element(screen.getByRole("button", { name: "Désinstaller FastAPI" }))
       .toBeDisabled();
+  });
+
+  it("gives every application type the same colour, whatever its language", async () => {
+    const go: ExtensionItem = { ...django, id: "go", name: "Go", language: "go" };
+    worker.use(getListExtensionsMockHandler({ extensions: [fastapi, django, go], unread: 0 }));
+    const screen = await renderApp("/extensions");
+    await expect.element(screen.getByRole("link", { name: "Go", exact: true })).toBeVisible();
+    const band = (name: string) =>
+      screen
+        .getByRole("link", { name, exact: true })
+        .element()
+        .closest("li")!
+        .querySelector("div[aria-hidden]")!.className;
+    expect(band("Go")).toBe(band("FastAPI"));
+    expect(band("Django")).toBe(band("FastAPI"));
   });
 
   it("offers the newer version of its repository, and installs it", async () => {
@@ -284,14 +326,28 @@ describe("the panel of an extension", () => {
         return HttpResponse.json({ ...django, version: "1.2.0" });
       }),
     );
-    const screen = await renderApp("/extensions?extension=django");
+    const screen = await renderApp("/extensions/django?tab=versions");
 
-    const panel = screen.getByRole("region", { name: "Django" });
-    await panel.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
-    await expect.element(panel.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
+    await screen.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
+    await expect.element(screen.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
     expect(installed).toEqual([
       { repository: "someone/extensions", folder: "django", ref: "v1.2.0" },
     ]);
+  });
+
+  it("says an update that the instance does not read is not applied, instead of done", async () => {
+    // The answer is still 1.0.0: what the user saw as « update, then nothing » (R14, 21 Dec).
+    worker.use(
+      http.get("*/extensions/sources", () => HttpResponse.json(sources("1.0.1"))),
+      http.post("*/extensions", () => HttpResponse.json(django)),
+    );
+    const screen = await renderApp("/extensions/django?tab=versions");
+
+    await screen.getByRole("button", { name: "Mettre à jour vers 1.0.1" }).click();
+    await expect
+      .element(screen.getByRole("alert").filter({ hasText: "n'a pas été appliquée" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Mise à jour vers 1.0.0.")).not.toBeInTheDocument();
   });
 
   it("offers the latest version this tool accepts when the newest needs a newer tool", async () => {
@@ -310,16 +366,17 @@ describe("the panel of an extension", () => {
         return HttpResponse.json({ ...django, version: "1.2.0" });
       }),
     );
-    const screen = await renderApp("/extensions?extension=django");
+    const screen = await renderApp("/extensions/django?tab=versions");
 
-    const panel = screen.getByRole("region", { name: "Django" });
     await expect
       .element(
-        panel.getByText("La 1.3.0, dernière version, demande une version plus récente de l'outil."),
+        screen.getByText(
+          "La 1.3.0, dernière version, demande une version plus récente de l'outil.",
+        ),
       )
       .toBeVisible();
-    await panel.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
-    await expect.element(panel.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
+    await screen.getByRole("button", { name: "Mettre à jour vers 1.2.0" }).click();
+    await expect.element(screen.getByText("Mise à jour vers 1.2.0.")).toBeVisible();
     expect(installed).toEqual([
       { repository: "someone/extensions", folder: "django", ref: "v1.2.0" },
     ]);
@@ -333,7 +390,7 @@ describe("the panel of an extension", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const screen = await renderApp("/extensions?extension=django");
+    const screen = await renderApp("/extensions/django?tab=source");
 
     await screen.getByRole("button", { name: "Désinstaller Django" }).click();
     await screen.getByRole("alertdialog").getByRole("button", { name: "Désinstaller" }).click();
@@ -341,7 +398,8 @@ describe("the panel of an extension", () => {
     // has closed, which it does only when the request is answered.
     await expect.poll(() => removed).toEqual(["django"]);
     await expect.element(screen.getByRole("alertdialog")).not.toBeInTheDocument();
-    await expect.element(screen.getByRole("region", { name: "Django" })).not.toBeInTheDocument();
+    // Gone: back to the list.
+    await expect.poll(() => screen.router.state.location.pathname).toBe("/extensions");
   });
 });
 
@@ -373,7 +431,7 @@ describe("the import of an extension", () => {
     expect(asked).toEqual(["someone/extensions"]);
 
     await dialog.getByRole("button", { name: "Mettre à jour" }).click();
-    await expect.element(screen.getByRole("region", { name: "Django" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { level: 1, name: "Django" })).toBeVisible();
     expect(installed).toEqual([
       { repository: "someone/extensions", folder: "django", ref: "v1.0.0" },
     ]);
@@ -463,7 +521,7 @@ describe("the import of an extension", () => {
     expect(asked).toEqual([null, "v1.0.0"]);
 
     await dialog.getByRole("button", { name: "Mettre à jour" }).click();
-    await expect.element(screen.getByRole("region", { name: "Django" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { level: 1, name: "Django" })).toBeVisible();
     expect(installed).toEqual([
       { repository: "someone/extensions", folder: "django", ref: "v1.0.0" },
     ]);
@@ -471,6 +529,10 @@ describe("the import of an extension", () => {
 });
 
 describe("adding a module to a project", () => {
+  // A repository with its branches: the dialog asks on which one the module goes.
+  beforeEach(() => {
+    worker.use(getGetRepositoryMockHandler(localRepository));
+  });
   const WEB = "0198f0b2-0000-7000-8000-0000000000aa";
   const read = {
     branch: "main",
@@ -532,10 +594,9 @@ describe("adding a module to a project", () => {
       }),
       getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
     );
-    const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
 
-    const panel = screen.getByRole("region", { name: "Basic Auth" });
-    await panel.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
     // A Vite site is not what the module is made for.
     await expect.element(dialog.getByRole("checkbox", { name: /Site/ })).toBeDisabled();
@@ -559,7 +620,9 @@ describe("adding a module to a project", () => {
       });
 
     await dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }).click();
-    await expect.element(dialog.getByText(/est sur la branche ext\/basic-auth/)).toBeVisible();
+    await expect
+      .element(dialog.getByText(/est sur la nouvelle branche ext\/basic-auth/))
+      .toBeVisible();
     expect(added).toEqual([
       {
         id: "basic-auth",
@@ -573,6 +636,54 @@ describe("adding a module to a project", () => {
     await expect
       .element(dialog.getByRole("link", { name: "Ouvrir la branche dans l'éditeur" }))
       .toBeVisible();
+  });
+
+  it("asks the branch the module goes on, the one the editor opens on by default", async () => {
+    const asked: { branch: string }[] = [];
+    worker.use(
+      // Local follows dev: the editor opens there, and the module is added from it.
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment, index) =>
+              index === 0 ? { ...environment, readByBrowser: true, branch: "dev" } : environment,
+            ),
+          },
+        ],
+      }),
+      getGetRepositoryMockHandler({
+        ...localRepository,
+        workspace: {
+          defaultBranch: "main",
+          branches: [
+            { name: "main", head: "1".repeat(40) },
+            { name: "dev", head: "2".repeat(40) },
+          ],
+        },
+      }),
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", ({ request }) => {
+        const branch = new URL(request.url).searchParams.get("branch") ?? "";
+        asked.push({ branch });
+        return HttpResponse.json({ branch, extensions: [] });
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+
+    const field = dialog.getByRole("button", { name: /Branche/ });
+    await expect.element(field).toHaveTextContent("dev");
+    await expect
+      .element(dialog.getByText(/sur une nouvelle branche faite depuis dev/))
+      .toBeVisible();
+
+    await field.click();
+    await screen.getByRole("option", { name: /^main/ }).click();
+    await expect.element(field).toHaveTextContent("main");
+    await expect.poll(() => asked.map((each) => each.branch)).toContain("main");
   });
 
   it("does not add it while its plan has a problem, and says the problem", async () => {
@@ -787,14 +898,17 @@ describe("adding a module to a project", () => {
   });
 
   it("asks to open a project first, and a repository for the project", async () => {
-    worker.use(getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }));
-    const outside = await renderApp("/extensions?extension=basic-auth");
+    worker.use(
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+      getGetRepositoryMockHandler(noRepository),
+    );
+    const outside = await renderApp("/extensions/basic-auth");
     await expect
       .element(outside.getByText("Ouvrez un projet pour ajouter ce module à ses applications."))
       .toBeVisible();
     await outside.unmount();
 
-    const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await expect.element(screen.getByText(/Reliez d'abord un dépôt au projet/)).toBeVisible();
   });
@@ -827,12 +941,15 @@ describe("the marketplace", () => {
     const card = screen.getByRole("listitem").filter({ hasText: "Basic Auth" });
     await expect.element(card.getByText("Vérifiée", { exact: true })).toBeVisible();
     await expect.element(card.getByText("Par neithly-com")).toBeVisible();
-    await card.getByRole("button", { name: "Basic Auth" }).click();
+    await card.getByRole("link", { name: "Basic Auth" }).click();
 
-    const page = screen.getByRole("region", { name: "Basic Auth" });
+    // Its own page: the README first, in the language of the console.
+    expect(screen.router.state.location.pathname).toBe("/extensions/neithly-com--basic-auth");
+    const page = screen;
     await expect
       .element(page.getByText("Une table d'utilisateurs et des routes de connexion."))
       .toBeVisible();
+    await page.getByRole("tab", { name: "Ce qu'elle apporte" }).click();
     await expect.element(page.getByText("basic_auth_users", { exact: true })).toBeVisible();
     // The newest needs a newer tool: the one this tool accepts is offered.
     await expect
@@ -845,9 +962,7 @@ describe("the marketplace", () => {
     expect(docs).toEqual(["neithly-com--basic-auth 1.1.0 fr"]);
 
     await page.getByRole("button", { name: "Installer la 1.1.0" }).click();
-    await expect
-      .element(screen.getByRole("tab", { name: /Installées/ }))
-      .toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => installed.length).toBe(1);
     expect(installed).toEqual([
       {
         repository: "neithly-com/nocode-platform-extensions",
@@ -861,8 +976,8 @@ describe("the marketplace", () => {
     const screen = await renderApp("/extensions");
     await screen.getByRole("tab", { name: "Découvrir" }).click();
     await screen.getByRole("searchbox", { name: "Chercher dans la marketplace" }).fill("password");
-    await expect.element(screen.getByRole("button", { name: "Basic Auth" })).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "FastAPI" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("link", { name: "Basic Auth" })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
     await screen.getByRole("searchbox", { name: "Chercher dans la marketplace" }).fill("");
     await screen.getByRole("button", { name: "Communauté" }).click();
     await expect
@@ -878,9 +993,8 @@ describe("the marketplace", () => {
     await expect.element(fastapi.getByText("Version retirée", { exact: true })).toBeVisible();
 
     await screen.getByRole("link", { name: "FastAPI" }).click();
-    const panel = screen.getByRole("region", { name: "FastAPI" });
     await expect
-      .element(panel.getByRole("alert"))
+      .element(screen.getByRole("alert").filter({ hasText: "a retiré la version" }))
       .toHaveTextContent(
         "La marketplace a retiré la version 1.1.0, qu'utilise 1 application : mettez-la à jour.",
       );

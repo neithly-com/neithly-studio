@@ -17,7 +17,9 @@ forms; this guide says how they look and respond.
   title stays through loading, error and empty states, which each say their own sentence under it.
 - The main action of a list ("New project") sits right of the search, never in the top bar.
 - A detail opened from a list is a side panel. A list whose items have no detail says so; it does
-  not open nothing.
+  not open nothing. The exception is an extension, whose detail is long (documentation, images,
+  versions): it is a page of its own, with an address and tabs (the owner's choice, R15 of the
+  21 Dec feedback).
 - Every panel that can change size is resized by dragging its border, and keeps its size.
 - A page that waits for a setup (Local not linked, a project with no repository) shows that setup
   alone, centred in the page, with no page title; the dashboard of Local shows its steps, its other
