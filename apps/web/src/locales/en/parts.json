@@ -567,12 +567,12 @@
     "name": "Name of the field",
     "remove": "Remove the field {{name}}",
     "unnamed": "Give the field a name first.",
-    "exists": "This field already exists."
+    "giveUp": "Do not add this field"
   },
   "columns": {
     "add": "Add a value",
     "remove": "Remove the value of {{name}}",
-    "exists": "This column already has a value."
+    "giveUp": "Do not add this value"
   },
   "comparisonHints": {
     "ilike": "Upper and lower case are the same."

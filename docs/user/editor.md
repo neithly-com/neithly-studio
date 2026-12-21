@@ -55,7 +55,7 @@ Code view. Nothing is lost by switching views.
 
 The condition of an If has two sides, **As code** and **Form**: the form lists comparisons joined by _and_ or _or_, and is offered when the condition is made of such comparisons. Each group has its own _and_/_or_ switch; **Add a group** nests one in another (three levels at most, each with a border of its own colour), and the grip beside a condition or a group drags it to another place, in its group or in another.
 
-A value of a step is a **Reference** (a name the code has there), a **Fixed value** or an **Expression**. When the field or the column says the type of a fixed value (a text, a number), no type is asked: you type the value alone.
+A value of a step is a **Reference** (a name the code has there), a **Fixed value** or an **Expression**. When the field or the column says the type of a fixed value (a text, a number), no type is asked: you type the value alone. **Add a value** (or **Add a field**) first opens the list of the fields or the columns to choose: a new one gets its row, where you give its value; one already there is changed where it is. Each value takes the whole width of its row, under its red trash can, which takes it off, or gives up a field still being added.
 
 The drawer of a step that reads or writes the database starts with its **Table**, a list across the drawer: choose another table there. The columns a read keeps (**Fields kept**) are drawn as the object it gives back, with only the fields kept in it: untick one to leave it out, and add another from the small list at the entry of the object.
 
