@@ -37,6 +37,13 @@ flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the 
 | **Transaction**                  | Several writes to the database: all of them, or none               |
 | **Group**, **Undo**              | Undo the completed steps of a group, or of the whole run           |
 
+### Launching another workflow
+
+**Launch a workflow** starts any other workflow of the application, however that one starts (an
+event, a route, by hand). Its drawer has a select of the workflows, and gives the input that workflow
+asks for, field by field. The launched run is a run of its own: this one does not wait for it, and
+its failure does not fail this one. A workflow that would lead back to this one is not offered.
+
 ## Rules that matter
 
 1. **Put every effect in a step.** After a crash, the code outside the steps runs again. Reading the

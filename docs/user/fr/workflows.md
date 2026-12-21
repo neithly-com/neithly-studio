@@ -39,6 +39,14 @@ modifie.
 | **Transaction**                      | Plusieurs écritures dans la base : toutes, ou aucune                    |
 | **Groupe**, **Défaire**              | Défaire les étapes faites d'un groupe, ou de tout le run                |
 
+### Lancer un autre workflow
+
+**Lancer un workflow** démarre n'importe quel autre workflow de l'application, quelle que soit la
+façon dont celui-ci démarre (un événement, une route, à la main). Son tiroir propose la liste des
+workflows et donne, champ par champ, l'entrée que ce workflow demande. Le run lancé est un run à
+part : celui-ci ne l'attend pas, et son échec ne fait pas échouer celui-ci. Un workflow qui
+reviendrait à celui-ci n'est pas proposé.
+
 ## Les règles qui comptent
 
 1. **Mettez chaque effet dans une étape.** Après un plantage, le code hors des étapes tourne à
