@@ -1462,6 +1462,33 @@ describe("the relations of a row", () => {
     await expect.element(rows.getByText("Banc de jardin")).not.toBeInTheDocument();
   });
 
+  it("leaves the private columns of a related row out of its drawer (revision 23)", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler(healthAt(23)),
+      getReadEnvironmentTablesMockHandler({
+        ...tables,
+        tables: tables.tables.map((table) =>
+          table.name === "products"
+            ? {
+                ...table,
+                columns: table.columns.map((column) =>
+                  column.name === "spec" ? { ...column, private: true } : column,
+                ),
+              }
+            : table,
+        ),
+      }),
+    );
+    const screen = await renderApp(page);
+    const grid = screen.getByRole("table", { name: "Lignes de orders" });
+    await grid.getByRole("button", { name: "Bureau en chêne" }).first().click();
+    const drawer = screen.getByRole("region", { name: new RegExp(`^products · ${PRODUCT}`) });
+
+    await expect.element(drawer.getByText("Bureau en chêne")).toBeVisible();
+    expect(drawer.getByText(/^spec\b/).elements()).toEqual([]);
+    await expect.element(drawer.getByText(/^name\b/)).toBeVisible();
+  });
+
   it("opens the row a value points at from the drawer of another, and goes back through them", async () => {
     const CATEGORY = "019e4b20-7c13-7d4a-8e52-1f6a3c9d0c01";
     worker.use(
