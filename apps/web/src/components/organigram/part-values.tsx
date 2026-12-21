@@ -1220,7 +1220,6 @@ interface FieldWords {
   giveUp: string;
   takeOff: (name: string) => string;
   unnamed: string;
-  exists: string;
 }
 
 const FIELD_WORDS: FieldWords = {
@@ -1237,9 +1236,6 @@ const FIELD_WORDS: FieldWords = {
   get unnamed() {
     return i18n.t("parts:fields.unnamed");
   },
-  get exists() {
-    return i18n.t("parts:fields.exists");
-  },
 };
 
 const COLUMN_WORDS: FieldWords = {
@@ -1255,9 +1251,6 @@ const COLUMN_WORDS: FieldWords = {
   takeOff: (name) => i18n.t("parts:columns.remove", { name }),
   get unnamed() {
     return i18n.t("parts:chooseColumn");
-  },
-  get exists() {
-    return i18n.t("parts:columns.exists");
   },
 };
 
@@ -1373,8 +1366,8 @@ export function FieldsEditor({
         if (!target) return;
         focusTo.current = undefined;
         target.focus();
-        // The name offered, selected: one typed takes its place, never goes after it (`idtotal`,
-        // test of 2026-12-13).
+        // Selected, should it hold a name: one typed takes its place, never goes after it
+        // (`idtotal`, test of 2026-12-13).
         if (target instanceof HTMLInputElement) target.select();
         return;
       }
@@ -1634,16 +1627,16 @@ function InsertHint({ missing }: { missing: readonly string[] }) {
 
 /**
  * What TypeScript proposes in the expression of a field, by its name: where the writer would
- * write the field under that name, or under a placeholder when it has none yet or one the writer
- * refuses (a header name HTTP would not take), so that its value is still completed. And the way
- * to the value of a field in the Code view, by its name.
+ * write the field under that name, or under a placeholder when the writer refuses it (a header
+ * name HTTP would not take), so that its value is still completed. And the way to the value of a
+ * field in the Code view, by its name.
  */
 const fieldsPlaced = ({ completeAt, showAt }: ValuePlaces, part: PartAt, where: FieldsIn) => ({
   completeFor:
     completeAt &&
     ((name: string) =>
       completeAt(
-        (value) => ({ kind: "field", ...part, in: where, name: name || ANY_FIELD, value }),
+        (value) => ({ kind: "field", ...part, in: where, name, value }),
         (value) => ({ kind: "field", ...part, in: where, name: ANY_FIELD, value }),
       )),
   showFor:
