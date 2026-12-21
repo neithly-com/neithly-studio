@@ -25,6 +25,7 @@
     "default": "Default"
   },
   "rules": {
+    "discard": "Discard the new constraint",
     "addOnAll": "Constraint on the whole",
     "inCode": "Constraints in code",
     "addInCode": "Constraint in code",
@@ -34,7 +35,7 @@
     "changeInCode": "It is changed in the Code view.",
     "superRefine": "A .superRefine says its messages in its code.",
     "message": "Message",
-    "checkHint": "A function of the value, true when the value is right. Enter writes it, Esc cancels it.",
+    "checkHint": "An expression over value, true when the value is right: value.length > 0. Enter writes it, Esc gives it up.",
     "allInCode": "They are changed in the Code view.",
     "onAll": "Constraints on the whole",
     "onAllCounted": "Constraints on the whole · {{count, number}}",
@@ -110,11 +111,15 @@
     "usedByVersions_other": "The column {{column}} is used by {{versions}}: their unfinished runs would fail. First remove these versions, once no run uses them any more."
   },
   "indexes": {
+    "discard": "Discard the new uniqueness or index",
     "title": "Uniqueness and indexes",
     "unique": "Unique over",
     "index": "Index on",
     "kind": "Kind",
     "add": "Add a uniqueness or an index",
+    "columns": "Columns",
+    "columnsPlaceholder": "Pick the columns",
+    "columnsHint": "The order of the columns is the order of the index: drag a column, or move it with Alt and the arrows.",
     "addThis": "Add",
     "remove": "Remove the one over {{columns}}"
   },
@@ -127,8 +132,6 @@
   },
   "column": {
     "array": "A list of values: {{name}}",
-    "newOne": "New column",
-    "addThis": "Add",
     "add": "Add a column",
     "key": "The key of the table is changed in the Code view.",
     "name": "Name of the column {{name}}",
@@ -139,12 +142,10 @@
     "noTarget": "No table of the project has an id key to point at.",
     "chooseTable": "Choose a table",
     "byKey": "by its id key",
-    "new": "(new)",
     "optionalOf": "Optional<hidden>: {{name}}</hidden>",
     "toTable": "To the table<hidden> for {{name}}</hidden>",
     "example": "order_id",
-    "baseName": "column",
-    "describe": "Describe a new column"
+    "baseName": "column"
   },
   "values": {
     "of": "Values of {{name}}",
@@ -231,6 +232,7 @@
     "change": "Change the type"
   },
   "rowCheck": {
+    "discard": "Discard the new constraint",
     "add": "Add a constraint over the row",
     "title": "Constraint over the row",
     "name": "Name of the constraint",

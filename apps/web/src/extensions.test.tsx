@@ -4,6 +4,7 @@
 import "./styles.css";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import {
   getGetRepositoryMockHandler,
@@ -599,12 +600,19 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
     // A Vite site is not what the module is made for.
-    await expect.element(dialog.getByRole("checkbox", { name: /Site/ })).toBeDisabled();
+    const apps = dialog.getByRole("combobox", { name: /^Applications/ });
+    await apps.click();
+    await expect
+      .element(screen.getByRole("option", { name: /Site/ }))
+      .toHaveAttribute("aria-disabled", "true");
+    await userEvent.keyboard("{Escape}");
     await expect
       .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
       .toBeDisabled();
 
-    await dialog.getByRole("checkbox", { name: /API principale/ }).click();
+    await apps.click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
     await dialog.getByRole("switch", { name: "Inscription" }).click();
     await expect.element(dialog.getByText("basic_auth_users")).toBeVisible();
     await expect.element(dialog.getByText("POST /auth/login")).toBeVisible();
@@ -704,7 +712,9 @@ describe("adding a module to a project", () => {
 
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
-    await dialog.getByRole("checkbox", { name: /API principale/ }).click();
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
     await expect.element(dialog.getByText("packages/basic-auth is already taken")).toBeVisible();
     await expect
       .element(dialog.getByRole("button", { name: "Ajouter sur une nouvelle branche" }))
@@ -745,7 +755,10 @@ describe("adding a module to a project", () => {
 
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
-    await expect.element(dialog.getByRole("checkbox", { name: /API principale/ })).toBeChecked();
+    // Picked already: its chip is in the field.
+    await expect
+      .element(dialog.getByRole("button", { name: "Retirer API principale" }))
+      .toBeVisible();
     await expect
       .element(dialog.getByText(/La version 0.9.0 est sur main : ceci la met à jour en 1.0.0/))
       .toBeVisible();

@@ -114,15 +114,16 @@ after the commit, the tool generates it with drizzle-kit and commits it in turn.
 have been renamed rather than deleted and created, it asks you. It does not ask about a column you
 renamed with the tool, in its form or in the Code view: the tool keeps its values.
 
-**Uniqueness and indexes** lists what covers several columns: _Unique over nom, ville_ forbids two rows with the same pair, an index makes searches on its columns faster. Add one by ticking its columns; remove one with its trash can. They are written as the third argument of the table in the code.
+**Uniqueness and indexes** lists what covers several columns: _Unique over nom, ville_ forbids two rows with the same pair, an index makes searches on its columns faster. Add one with its button: the block shows its kind and a list of the columns with a search, whose picks become chips; their order is the order of the index (drag a chip, or move it with Alt and the arrows). Remove one with its trash can. They are written as the third argument of the table in the code.
 
-**A constraint over the row** compares columns of the same row, like a maximum that must stay above a minimum. Type its name and an expression over `value` (`value.maximum >= value.minimum * 2`), with numbers, text, `+ - * / %`, comparisons, `&&`, `||` and `!`; the field proposes the columns after `value.`. It is written as a named `check` of the table, and listed under _Rules written in the code_, where its trash can takes it off.
+**A constraint over the row** compares columns of the same row, like a maximum that must stay above a minimum. Its button opens the block with its name and its expression, a code block over `value` (`value.maximum >= value.minimum * 2`) that proposes `value`, then the columns after `value.`; it takes numbers, text, `+ - * / %`, comparisons, `&&`, `||` and `!`. It is written as a named `check` of the table, and listed under _Rules written in the code_, where its trash can takes it off.
 
 In the constraints of a text field, **Format** offers the usual formats (email, URL, UUID, date, IP…) and **Custom**: only Custom shows the **Pattern** field, a regular expression. A format and a pattern do not go together, so picking one removes the other.
 A table, and each column (with its book button), has a display name and documentation. They are kept in the code as comment lines above it (`// @name Invoices` for the name), so the Code view and the form agree.
+
 A new column can be a list of values of its type: tick **A list of values**. A list has no default value, and a relation cannot be a list.
 
-**Add a column** writes one at once: an optional text named `column_1` (then `column_2`…), which you rename, retype and constrain in its row. **Describe a new column** opens the form for a column whose type, default and constraints you want to choose first. The pencil beside a default turns its text into a field in the cell: type or pick the value, press Enter, and the cell says it again.
+**Add a column** writes one at once: an optional text named `column_1` (then `column_2`…), which you rename, retype and constrain in its row. The pencil beside a default turns its text into a field in the cell: type or pick the value, press Enter, and the cell says it again.
 
 Renaming a column, or a field of an event, also renames it in the code that reads it, in every
 application: each file changed becomes a draft. When something has to be written by hand, the tool

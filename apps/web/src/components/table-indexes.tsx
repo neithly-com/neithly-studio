@@ -4,8 +4,8 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { RemoveButton } from "#src/components/ui/icon-button";
+import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
 
 // The uniqueness over several columns and the indexes of a table (#532): listed with a trash
@@ -76,27 +76,23 @@ export function TableIndexes({
             <option value="unique">{t("indexes.unique")}</option>
             <option value="index">{t("indexes.index")}</option>
           </Select>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {columns.map((column) => (
-              <label key={column.name} className="flex cursor-pointer items-center gap-2 text-sm">
-                <Checkbox
-                  checked={chosen.includes(column.name)}
-                  onChange={(event) =>
-                    setChosen(
-                      event.target.checked
-                        ? [...chosen, column.name]
-                        : chosen.filter((name) => name !== column.name),
-                    )
-                  }
-                />
-                <span className="font-mono">{column.name}</span>
-              </label>
-            ))}
-          </div>
+          {/* The order of the columns is the order of the index: the chips move. */}
+          <MultiCombobox
+            mono
+            orderable
+            aria-label={t("indexes.columns")}
+            placeholder={t("indexes.columnsPlaceholder")}
+            options={columns.map((column) => ({ value: column.name }))}
+            value={chosen}
+            onValueChange={setChosen}
+          />
+          <p className="text-xs text-muted-foreground">{t("indexes.columnsHint")}</p>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
-              {t("common:actions.cancel")}
-            </Button>
+            <RemoveButton
+              type="button"
+              label={t("indexes.discard")}
+              onClick={() => setAdding(false)}
+            />
             <Button
               type="button"
               size="sm"

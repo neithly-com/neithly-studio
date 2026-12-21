@@ -23,10 +23,10 @@ import { RemoveModuleForm } from "#src/components/extensions/remove-module-form"
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import { errorMessage } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
+import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
@@ -287,43 +287,24 @@ function Choices({
           {read.applications.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
           ) : (
-            <ul className="flex flex-col gap-1.5">
-              {read.applications.map((application) => {
+            <MultiCombobox
+              aria-label={t("add.apps", { targets: extension.targets.join(", ") })}
+              placeholder={t("add.pickApps")}
+              disabled={busy}
+              options={read.applications.map((application) => {
                 const kind = kinds[application.id];
                 const fits = kind !== undefined && extension.targets.includes(kind);
-                return (
-                  <li key={application.id}>
-                    <label
-                      className={cn(
-                        "flex items-center gap-2 text-sm",
-                        !fits && "text-muted-foreground",
-                      )}
-                    >
-                      <Checkbox
-                        checked={apps.includes(application.slug)}
-                        disabled={!fits || busy}
-                        onChange={(event) =>
-                          setApps((now) =>
-                            event.target.checked
-                              ? [...now, application.slug]
-                              : now.filter((slug) => slug !== application.slug),
-                          )
-                        }
-                      />
-                      <span className="truncate">{application.name}</span>
-                      <span className="truncate font-mono text-xs text-muted-foreground">
-                        apps/{application.slug}
-                      </span>
-                      {!fits && (
-                        <span className="ml-auto shrink-0 text-xs">
-                          {t("add.otherKind", { kind: kind ?? "?" })}
-                        </span>
-                      )}
-                    </label>
-                  </li>
-                );
+                return {
+                  value: application.slug,
+                  label: application.name,
+                  description: `apps/${application.slug}`,
+                  disabled: !fits,
+                  ...(fits ? {} : { hint: t("add.otherKind", { kind: kind ?? "?" }) }),
+                };
               })}
-            </ul>
+              value={apps}
+              onValueChange={setApps}
+            />
           )}
         </Group>
 

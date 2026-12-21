@@ -123,15 +123,15 @@ Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous
 demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
 Code : l'outil garde ses valeurs.
 
-**Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un en cochant ses colonnes ; retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
+**Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un avec son bouton : le bloc montre son genre et une liste des colonnes avec une recherche, dont les choix deviennent des puces ; leur ordre est celui de l'index (glissez une puce, ou déplacez-la avec Alt et les flèches). Retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
 
-**Une contrainte sur la ligne** compare des colonnes de la même ligne, comme un maximum qui doit rester au-dessus d'un minimum. Tapez son nom et une expression sur `value` (`value.maximum >= value.minimum * 2`), avec des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!` ; le champ propose les colonnes après `value.`. Elle est écrite comme un `check` nommé de la table, et listée sous _Règles écrites dans le code_, où sa corbeille la retire.
+**Une contrainte sur la ligne** compare des colonnes de la même ligne, comme un maximum qui doit rester au-dessus d'un minimum. Son bouton ouvre le bloc avec son nom et son expression, un bloc de code sur `value` (`value.maximum >= value.minimum * 2`) qui propose `value`, puis les colonnes après `value.` ; elle accepte des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!`. Elle est écrite comme un `check` nommé de la table, et listée sous _Règles écrites dans le code_, où sa corbeille la retire.
 
 Dans les contraintes d'un champ texte, **Format** propose les formats usuels (email, URL, UUID, date, IP…) et **Personnalisé** : seul Personnalisé montre le champ **Motif**, une expression régulière. Un format et un motif ne vont pas ensemble : en choisir un retire l'autre.
 Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
 Une nouvelle colonne peut être une liste de valeurs de son type : cochez **Une liste de valeurs**. Une liste n'a pas de valeur par défaut, et une relation ne peut pas être une liste.
 
-**Ajouter une colonne** en écrit une aussitôt : un texte facultatif nommé `colonne_1` (puis `colonne_2`…), que vous renommez, retypez et contraignez dans sa ligne. **Détailler une nouvelle colonne** ouvre le formulaire pour une colonne dont vous voulez d'abord choisir le type, la valeur par défaut et les contraintes. Le crayon à côté d'une valeur par défaut transforme son texte en champ dans la cellule : tapez ou choisissez la valeur, Entrée, et la cellule la redit.
+**Ajouter une colonne** en écrit une aussitôt : un texte facultatif nommé `colonne_1` (puis `colonne_2`…), que vous renommez, retypez et contraignez dans sa ligne. Le crayon à côté d'une valeur par défaut transforme son texte en champ dans la cellule : tapez ou choisissez la valeur, Entrée, et la cellule la redit.
 
 Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le code qui le lit, dans
 chaque application : chaque fichier changé devient un brouillon. Quand quelque chose doit s'écrire à

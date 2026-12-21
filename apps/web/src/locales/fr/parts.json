@@ -410,6 +410,7 @@
   "fold": "Replier {{part}}",
   "unfold": "Déplier {{part}}",
   "value": {
+    "chooseSome": "Choisir les valeurs",
     "hints": {
       "listName": "Un nom qui tient une liste.",
       "list": "Une liste, comme [\"a\", \"b\"].",
@@ -817,6 +818,7 @@
     "addHint": "La valeur qu'il reconnaît, en code : \"paid\", 2. Il passe avant le cas par défaut, s'il y en a un."
   },
   "conflict": {
+    "pickColumns": "Choisir les colonnes à mettre à jour",
     "label": "Quand la ligne existe",
     "hint": "Du code : la colonne qui retrouve la ligne (target) et ce qu'on y écrit (set), comme { target: t.id, set: { total: 0 } }. Cette clause n'a pas la forme du formulaire.",
     "key": "Colonne qui retrouve la ligne",

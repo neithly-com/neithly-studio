@@ -124,6 +124,7 @@
     }
   },
   "add": {
+    "pickApps": "Pick the applications",
     "open": "Add to the applications of {{project}}",
     "openProject": "Open a project to add this module to its applications.",
     "title": "Add {{name}} to {{project}}",
