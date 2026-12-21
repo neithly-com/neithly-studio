@@ -1,7 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
-import { type RefObject, useId, useRef, useState } from "react";
+import { type RefObject, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -27,7 +26,7 @@ const SHOWN_COMMITS = 5;
  * Whether the tool offers to delete a branch (K32): one the repository has, neither its default
  * one nor that of an environment, which the server refuses too.
  */
-function deletable(project: Project, repository: Repository, branch: string) {
+export function deletable(project: Project, repository: Repository, branch: string) {
   const { workspace } = repository;
   return (
     workspace !== null &&
@@ -38,66 +37,50 @@ function deletable(project: Project, repository: Repository, branch: string) {
 }
 
 /**
- * « Supprimer la branche », where a branch is offered for deletion: nothing otherwise. Its dialog
- * says first what goes with it, read as it opens: a plain yes when another branch has all its
- * commits, its name typed when some would be lost.
+ * The dialog of « Supprimer la branche », opened from elsewhere: the menu of the branch in the
+ * editor, where the branches are managed (#490).
  */
-export function DeleteBranch({
+export function DeleteBranchDialog({
   project,
   repository,
   branch,
-  compact = false,
-  focusAfter,
+  open,
+  onOpenChange,
+  onDeleted,
+  finalFocus,
 }: {
   project: Project;
   repository: Repository;
   branch: string;
-  /** An icon alone, in a list that names each branch. */
-  compact?: boolean;
-  /** What takes the focus once the branch is gone, and its button with it. */
-  focusAfter: RefObject<HTMLElement | null>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Once the branch is gone: the editor goes to another. */
+  onDeleted: () => void;
+  finalFocus: RefObject<HTMLElement | null>;
 }) {
-  const { t } = useTranslation("repository");
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const deleted = useRef(false);
-  if (!deletable(project, repository, branch)) return null;
-  const named = t("branches.deleteNamed", { name: branch });
   return (
-    <>
-      <Button
-        variant={compact ? "ghost" : "outline"}
-        size={compact ? "icon-sm" : "default"}
-        aria-label={compact ? named : undefined}
-        title={compact ? named : undefined}
-        onClick={() => setOpen(true)}
-      >
-        <Trash2 aria-hidden /> {!compact && named}
-      </Button>
-      <DialogShell
-        alert
-        open={open}
-        onOpenChange={(next) => {
-          if (!busy) setOpen(next);
+    <DialogShell
+      alert
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
+      className="max-w-[30rem] p-5"
+      finalFocus={finalFocus}
+    >
+      <Deletion
+        project={project}
+        remote={repository.remote !== null}
+        branch={branch}
+        busy={busy}
+        onBusy={setBusy}
+        onDeleted={() => {
+          onOpenChange(false);
+          onDeleted();
         }}
-        className="max-w-[30rem] p-5"
-        finalFocus={() => !deleted.current}
-      >
-        <Deletion
-          project={project}
-          remote={repository.remote !== null}
-          branch={branch}
-          busy={busy}
-          onBusy={setBusy}
-          onDeleted={() => {
-            deleted.current = true;
-            setOpen(false);
-            // Once the dialog is gone, and the button that opened it: after this frame.
-            requestAnimationFrame(() => focusAfter.current?.focus());
-          }}
-        />
-      </DialogShell>
-    </>
+      />
+    </DialogShell>
   );
 }
 

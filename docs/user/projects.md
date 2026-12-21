@@ -130,7 +130,8 @@ branches, the remote and when it was last read, with a link to the repository se
 | `staging` | Staging       | A merge of `dev`            |
 | `main`    | Production    | A merge of `staging`        |
 
-This is the default. Change the branch of an environment in its settings (**Environment settings**,
+This is the default. The branches are created, downloaded and deleted in the editor, from its branch
+menu ([Merge branches](editor.md#merge-branches)), not in the settings. Change the branch of an environment in its settings (**Environment settings**,
 in the navigation). The branch of a
 **protected** environment is read-only in the editor.
 
