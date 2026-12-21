@@ -20,6 +20,11 @@ Issues have a type. An **Epic** is a goal of the [roadmap](https://github.com/or
 made of **Features**, its sub-issues; a Feature is made of **Tasks**, one pull request each. A
 **Bug** stands alone or under any of them. The forms of _New issue_ ask what each one needs.
 
+Every Feature has its Tasks as sub-issues before work starts on it. While you work, comment on the
+issue each time you meet a particularity: a choice you made alone, a trap, a deviation from the
+plan, a limit. The trail stays in the issue; non-obvious code is explained in the body of the commit
+that adds it.
+
 The status of each issue follows its code through the branches, by itself: _In review_ when its pull
 request is open, then _On dev_, _On staging_ and _Released_ as its code reaches those branches. An
 issue is closed once a pull request merged in `dev` closes it (a pull request that says _Part of_

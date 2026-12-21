@@ -154,6 +154,14 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - Behavior that neither the task nor the plan settles (a business rule, an edge case, a message
   shown to the user) is not yours to decide: ask, or pick the least surprising option and list
   it in the pull request.
+- Report every particularity in the issue: when you meet a choice you made alone, a trap, a
+  deviation from the plan or a limit, comment on the issue concerned (the task, else its
+  feature) as you go, in one short comment each. The pull request keeps the summary; the issue
+  keeps the trail, so a later reader finds why without reading the diff.
+- A Feature always has its Tasks as sub-issues, one pull request each. Before starting a
+  Feature, split it into Tasks (and attach them as sub-issues); an agent never works a Feature
+  directly. Creating issues is frozen while the maintainer says so: then propose the split in
+  the Feature instead.
 - Code comments say why, for whoever reads the code later: a non-obvious choice, a constraint,
   a workaround and what would lift it. What concerns only this change goes in the pull request,
   not in the code.
@@ -187,7 +195,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - Conventional Commits, scoped by workspace without `@repo/` (`feat(api): …`, `fix(web): …`,
   `refactor(db): …`). The subject, imperative and under 72 characters, says what changes. The
   body says why, and what the diff does not show: the behavior before and after, the option you
-  rejected and why, a migration to run, a follow-up left for later. A change that breaks a
+  rejected and why, a migration to run, a follow-up left for later. Describe any code that is not
+  obvious (a trick, an ordering that matters, a workaround and what would lift it) in the body of
+  the commit that adds it, so that `git blame` explains it. A change that breaks a
   consumer gets a `BREAKING CHANGE:` footer.
 - The pull request description is the summary of the task:
   - why: the task or the problem;
