@@ -583,8 +583,9 @@ function addStepMethod(
     case "insert":
       lines = body(
         part.upsert
-          ? // Drizzle refuses to set nothing: the row is inserted, and one in the way not updated,
-            // before its drawer gives the columns of `set`.
+          ? // Drizzle refuses an empty `set` as soon as it builds the query ("No values to set"), as
+            // it does an update with no column: the step fails at run time, inserting nothing,
+            // until its drawer gives the columns of `set`.
             `await ${db}.insert(${part.table.local}).values({}).onConflictDoUpdate({ target: ${part.table.local}.${part.upsert.key ?? "id"}, set: {} });`
           : `await ${db}.insert(${part.table.local}).values({});`,
       );

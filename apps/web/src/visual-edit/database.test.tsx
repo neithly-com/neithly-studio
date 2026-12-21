@@ -1524,11 +1524,9 @@ return orderRow;`);
     await expect.element(drawer, SOON).toBeVisible();
     const clause = drawer.getByRole("textbox", { name: "Quand la ligne existe" });
     await expect.element(clause).toHaveValue("{ target: ordersTable.id, set: {} }");
-    await clause.fill("{ target: ordersTable.id, set: { status: sql`excluded.status` } }");
+    await clause.fill('{ target: ordersTable.id, set: { status: "paid" } }');
     await userEvent.keyboard("{Enter}");
-    await expect
-      .poll(() => formats.at(-1), SOON)
-      .toContain("set: { status: sql`excluded.status` } })");
+    await expect.poll(() => formats.at(-1), SOON).toContain('set: { status: "paid" } })');
   });
 
   // « heures » found nothing, though « Émettre » offered heures.saisies: one had to know to look

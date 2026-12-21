@@ -350,9 +350,9 @@ export type DatabaseEdit =
    * fails with this status and message, only what is given written (a status is needed to add
    * it); or it goes on (`fail` undefined).
    */
+  | ({ kind: "no-row"; fail: { status?: number; message?: string } | undefined } & PartAt)
   /** The `onConflictDoUpdate(…)` of an insert that updates (#921): its one argument, as code. */
   | ({ kind: "conflict"; code: string } & PartAt)
-  | ({ kind: "no-row"; fail: { status?: number; message?: string } | undefined } & PartAt)
   /**
    * The columns a read keeps of its row (F-tiroirs-donnees), in their order, each under its own
    * name: `select({ id: ordersTable.id })`; all of them (`select()`) when undefined. A read keeps
