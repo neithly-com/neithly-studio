@@ -12,7 +12,7 @@ import {
   wordStart,
 } from "#src/components/organigram/expression-completion";
 import { ValueEditor } from "#src/components/organigram/part-values";
-import type { LanguageServerStatus } from "#src/lib/language-server";
+import type { LanguageServerStatus } from "#src/lib/editor/language-server";
 
 const fixed = (text: string): Value => ({ kind: "fixed", fixed: text, code: JSON.stringify(text) });
 

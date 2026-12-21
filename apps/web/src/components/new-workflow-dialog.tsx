@@ -44,7 +44,7 @@ import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
-import { fileName, folderOf } from "#src/lib/files";
+import { fileName, folderOf } from "#src/lib/editor/files";
 import { listOf } from "#src/lib/format";
 
 // « Nouveau workflow » (mockup V3-nouvel-element, lot 8 of the big test): its file in a folder of

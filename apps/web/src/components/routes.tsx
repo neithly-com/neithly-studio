@@ -20,9 +20,9 @@ import {
   type JsonSchema,
   type SchemaField,
   typeOf,
-} from "#src/lib/json-schema";
+} from "#src/lib/data/json-schema";
 import { type EnvironmentPlace, workflowLink } from "#src/lib/links";
-import { problemOf } from "#src/lib/runs";
+import { problemOf } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 export type Route = ApplicationRoutesRoutesItem;

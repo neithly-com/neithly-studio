@@ -11,7 +11,7 @@ import {
   getReadEnvironmentStepMockHandler,
 } from "#src/api/generated/api.msw";
 import type { AdminRun, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
-import { actionFailure, actionsOf, confirmationOf, stillStopping } from "#src/lib/run-actions";
+import { actionFailure, actionsOf, confirmationOf, stillStopping } from "#src/lib/runs/run-actions";
 import {
   health,
   MAIN_API,

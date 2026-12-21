@@ -9,8 +9,8 @@ import { Button } from "#src/components/ui/button";
 import { withoutAnsi } from "#src/lib/ansi";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { formatMs } from "#src/lib/format";
-import { saidText } from "#src/lib/said";
 import { duration } from "#src/lib/time";
+import { saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
 export type StepState = "waiting" | "running" | "done" | "failed" | "skipped";

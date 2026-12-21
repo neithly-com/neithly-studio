@@ -22,7 +22,7 @@ import { Status } from "#src/components/ui/status";
 import { Switch } from "#src/components/ui/switch";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
 
 // The settings of a workflow (maquette V2-workflow-reglages), written in its `@Workflow({ … })`
 // or the object `defineWorkflow` is given, as the settings of a part are: the writer changes the

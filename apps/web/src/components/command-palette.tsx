@@ -18,7 +18,7 @@ import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Kbd } from "#src/components/ui/kbd";
 import { menuItem } from "#src/components/ui/menu";
-import { startBranchOf } from "#src/lib/editor-branch";
+import { startBranchOf } from "#src/lib/editor/editor-branch";
 import {
   homeLink,
   isId,

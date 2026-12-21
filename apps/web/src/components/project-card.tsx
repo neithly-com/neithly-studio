@@ -23,7 +23,6 @@ import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
 import { textLink } from "#src/components/ui/text-link";
-import { accentOf, PLACE_COLOR } from "#src/lib/appearance";
 import { defaultEnvironmentOf } from "#src/lib/environment";
 import { formatCount } from "#src/lib/format";
 import {
@@ -36,6 +35,7 @@ import {
 } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
 import { useNow } from "#src/lib/time";
+import { accentOf, PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 /**

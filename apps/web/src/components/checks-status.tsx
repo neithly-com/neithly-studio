@@ -57,8 +57,8 @@ import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { withoutAnsi } from "#src/lib/ansi";
+import { withValueForRows } from "#src/lib/data/migration-values";
 import { overviewLink } from "#src/lib/links";
-import { withValueForRows } from "#src/lib/migration-values";
 import { cn } from "#src/lib/utils";
 
 export const STEP_NAMES = wordsOf<Job["steps"][number]["name"]>(

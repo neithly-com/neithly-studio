@@ -14,7 +14,7 @@ import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
 import { i18n } from "#src/i18n/i18n";
 import { perLanguage } from "#src/lib/format";
-import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs";
+import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 /** What a form says an environment does with an application, as typed. */

@@ -11,7 +11,6 @@ import { PageProjectStatus } from "#src/components/project-status";
 import { buttonVariants } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
 import { i18n } from "#src/i18n/i18n";
-import { accentOf } from "#src/lib/appearance";
 import { isProduction } from "#src/lib/environment";
 import {
   type EnvironmentPlace,
@@ -21,6 +20,7 @@ import {
   runsLink,
 } from "#src/lib/links";
 import { navigation } from "#src/lib/navigation";
+import { accentOf } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 export interface Crumb {

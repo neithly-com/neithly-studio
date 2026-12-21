@@ -8,7 +8,6 @@ import { shortType } from "#src/components/database/column-kinds";
 import { buttonVariants } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
 import { i18n } from "#src/i18n/i18n";
-import { projectEditorLink } from "#src/lib/links";
 import {
   BOX_WIDTH,
   type Diagram,
@@ -17,7 +16,8 @@ import {
   type PlacedTable,
   type Relation,
   ROW_HEIGHT,
-} from "#src/lib/mcd-layout";
+} from "#src/lib/data/mcd-layout";
+import { projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
 /** Around the diagram, inside its frame: room for the loops of a table that points at itself. */

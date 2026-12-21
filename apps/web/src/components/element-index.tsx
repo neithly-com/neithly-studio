@@ -16,10 +16,10 @@ import { Button } from "#src/components/ui/button";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { announce } from "#src/lib/announce";
 import { projectEditorLink } from "#src/lib/links";
-import { type Retiring, retiringOf } from "#src/lib/retiring";
-import { saidText } from "#src/lib/said";
+import { type Retiring, retiringOf } from "#src/lib/runs/retiring";
+import { announce } from "#src/lib/ui/announce";
+import { saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
 type Element = ElementIndex["elements"][number];

@@ -12,7 +12,7 @@ import {
 import { Matched } from "#src/components/ui/completion";
 import { Input } from "#src/components/ui/input";
 import type { EnvironmentPlace } from "#src/lib/links";
-import { retryUnlessEnvironment } from "#src/lib/runs";
+import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 /** How many rows the list of a relation shows: enough to choose, the rest by typing. */

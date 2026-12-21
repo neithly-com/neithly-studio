@@ -27,7 +27,6 @@ import { TabList } from "#src/components/ui/page-tabs";
 import { Segmented } from "#src/components/ui/segmented";
 import { Switch } from "#src/components/ui/switch";
 import { i18n } from "#src/i18n/i18n";
-import { KEYMAP_GROUPS } from "#src/lib/keymap";
 import {
   applyPreferences,
   DEFAULT_PREFERENCES,
@@ -35,6 +34,7 @@ import {
   PREFERENCES_KEY,
   setPreferences,
 } from "#src/lib/preferences";
+import { KEYMAP_GROUPS } from "#src/lib/ui/keymap";
 import {
   engine,
   health,

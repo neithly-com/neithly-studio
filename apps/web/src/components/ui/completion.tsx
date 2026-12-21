@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 
-import { COMPLETION_ICONS, COMPLETION_NAMES, type CompletionKind } from "#src/lib/completion-items";
+import {
+  COMPLETION_ICONS,
+  COMPLETION_NAMES,
+  type CompletionKind,
+} from "#src/lib/editor/completion-items";
 import { cn } from "#src/lib/utils";
 
 // What a list of propositions shows outside an editor of code, as the editor's own list does

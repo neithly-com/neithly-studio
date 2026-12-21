@@ -16,7 +16,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { byGroup } from "#src/lib/application-groups";
-import { usePressToDrag } from "#src/lib/press-to-drag";
+import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
 /** A group of the table: a name, or the applications on their own (`null`). */

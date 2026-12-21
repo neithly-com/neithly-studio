@@ -29,8 +29,8 @@ import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
-import { fileName } from "#src/lib/files";
-import { wordsOf } from "#src/lib/type-words";
+import { wordsOf } from "#src/lib/data/type-words";
+import { fileName } from "#src/lib/editor/files";
 import { cn } from "#src/lib/utils";
 
 // « Nouvelle table » (mockup V3-nouvel-element, lot 8 of the big test): its file where the

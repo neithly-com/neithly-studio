@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { IconButton } from "#src/components/ui/icon-button";
-import { KEYMAP, useShortcut } from "#src/lib/keymap";
+import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
 
 /**

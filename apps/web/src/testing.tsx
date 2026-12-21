@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, expect, onTestFinished, vi } from "vite
 import { render } from "vitest-browser-react";
 
 import { showLanguage } from "#src/i18n/i18n";
-import { forgetDraftQueues } from "#src/lib/draft-queue";
+import { forgetDraftQueues } from "#src/lib/editor/draft-queue";
 import {
   applyPreferences,
   getPreferences,

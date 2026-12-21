@@ -8,11 +8,11 @@ import { MiniBars } from "#src/components/charts/mini-bars";
 import { STATS_REVISION } from "#src/components/overview/run-charts";
 import { Time } from "#src/components/time";
 import { activeFilter } from "#src/components/workflow-view";
-import { useRunsOfTheDay } from "#src/lib/day-stats";
 import { formatCount } from "#src/lib/format";
-import { NONE_HIDDEN, useHiddenStats } from "#src/lib/hidden-stats";
 import { type EnvironmentPlace, runsLink } from "#src/lib/links";
-import { sumPerBucket } from "#src/lib/stats";
+import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
+import { NONE_HIDDEN, useHiddenStats } from "#src/lib/runs/hidden-stats";
+import { sumPerBucket } from "#src/lib/runs/stats";
 import { cn } from "#src/lib/utils";
 
 /** What the workflows of an application did, as the project counted them. */

@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 
 import { Button } from "#src/components/ui/button";
 import { Tooltip } from "#src/components/ui/tooltip";
-import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/keymap";
+import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
 
 /**

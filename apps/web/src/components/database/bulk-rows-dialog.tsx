@@ -10,7 +10,7 @@ import { RELATIONS_REVISION } from "#src/components/database/relations";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Textarea } from "#src/components/ui/textarea";
-import { useHoldUnload } from "#src/lib/hold-unload";
+import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { cn } from "#src/lib/utils";
 
 /** The rows the preview shows; the others are counted. */

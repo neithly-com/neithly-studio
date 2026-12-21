@@ -64,11 +64,11 @@ import {
   useDraftsInServer,
   useLanguageServer,
 } from "#src/components/use-language-server";
-import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/draft-queue";
-import { folderOf, foldersAbove, languageOf } from "#src/lib/files";
-import { useHoldUnload } from "#src/lib/hold-unload";
-import { KEYMAP, useShortcut } from "#src/lib/keymap";
+import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
+import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
+import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { rememberFile } from "#src/lib/preferences";
+import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 
 /** What the lower part of the explorer shows: the tree of the files, or the search in them. */
 /**

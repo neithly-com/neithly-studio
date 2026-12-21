@@ -21,8 +21,8 @@ import { sentenceLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { connectedDeployments } from "#src/lib/environment";
 import { overviewLink, placeOf, projectSettingsLink } from "#src/lib/links";
-import { usePhone } from "#src/lib/media";
 import { ago, useNow } from "#src/lib/time";
+import { usePhone } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 /** The tone of a badge: its state at a glance. */

@@ -72,11 +72,11 @@ import { Separator } from "#src/components/ui/separator";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { copyAndAnnounce } from "#src/lib/clipboard";
-import { fileName, folderOf, isSecondary, readOnlyReason } from "#src/lib/files";
+import { fileName, folderOf, isSecondary, readOnlyReason } from "#src/lib/editor/files";
 import { usePreference } from "#src/lib/preferences";
-import { usePressToDrag } from "#src/lib/press-to-drag";
 import { useToast } from "#src/lib/toasts";
+import { copyAndAnnounce } from "#src/lib/ui/clipboard";
+import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
 type TreeEntry = RepositoryTree["entries"][number];

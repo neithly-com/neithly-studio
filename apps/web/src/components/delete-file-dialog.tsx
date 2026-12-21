@@ -17,8 +17,8 @@ import { RunsLeftSaid, useEnvironmentReadings } from "#src/components/runs-left"
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { InlineCode } from "#src/components/ui/inline-code";
-import { fileName, migrationNote } from "#src/lib/files";
-import { retiringOf, runsLeftOf } from "#src/lib/retiring";
+import { fileName, migrationNote } from "#src/lib/editor/files";
+import { retiringOf, runsLeftOf } from "#src/lib/runs/retiring";
 
 /**
  * The red of a destructive button on a dialog, a little lighter in the dark theme, as the other

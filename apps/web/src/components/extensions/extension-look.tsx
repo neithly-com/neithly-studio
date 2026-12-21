@@ -3,7 +3,7 @@ import { AppWindow, BadgeCheck, Blocks, Server, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
-import { PLACE_COLOR } from "#src/lib/appearance";
+import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 /** The colour of a language, near the one its own community gives it: Python yellow, Go blue… */

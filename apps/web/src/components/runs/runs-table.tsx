@@ -14,16 +14,16 @@ import { openRowMenu, type RowMenuHandle, RowMenuTrigger } from "#src/components
 import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
 import { ariaSort } from "#src/components/ui/sort-header";
-import type { Change } from "#src/lib/changes";
-import { fromControl, keepFocus } from "#src/lib/row-focus";
-import { ORDER_SAID, type RunOrder } from "#src/lib/run-query";
 import {
   clampWidth,
   layoutFeatures,
   MAX_WIDTH,
   MIN_WIDTH,
   useColumnLayout,
-} from "#src/lib/table-layout";
+} from "#src/lib/data/table-layout";
+import type { Change } from "#src/lib/editor/changes";
+import { ORDER_SAID, type RunOrder } from "#src/lib/runs/run-query";
+import { fromControl, keepFocus } from "#src/lib/ui/row-focus";
 import { cn } from "#src/lib/utils";
 
 /** The width of the column of the menus, pinned to the right. */

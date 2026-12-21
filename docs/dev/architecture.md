@@ -32,6 +32,10 @@ flowchart LR
 health, variables, actions on runs) and `dev/` (the Dev server). What serves the project itself
 (controller, service, module, applications, jobs) stays at the root. Imports go by `#src/projects/<folder>/<file>`.
 
+`apps/web/src/lib` is grouped the same way: `editor/` (code, files, drafts, the language server), `runs/`
+(runs, their queries and statistics), `data/` (tables, the query bar, CSV, the diagram of the model)
+and `ui/` (keys, focus, appearance, clipboard); what several of them share stays at the root.
+
 ## Packages
 
 | Folder                                  | Role                                                                       |

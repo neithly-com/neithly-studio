@@ -32,11 +32,11 @@ import {
   positionOf,
 } from "#src/components/language-server";
 import { openRename, type RenameRequest, renameFields } from "#src/components/rename-field";
-import { changeBetween } from "#src/lib/change-between";
-import type { Position } from "#src/lib/completion-items";
-import { type FileLanguage, lineEndings } from "#src/lib/files";
-import type { LanguageServerClient } from "#src/lib/language-server";
-import type { LanguageId } from "#src/lib/open-files";
+import { changeBetween } from "#src/lib/editor/change-between";
+import type { Position } from "#src/lib/editor/completion-items";
+import { type FileLanguage, lineEndings } from "#src/lib/editor/files";
+import type { LanguageServerClient } from "#src/lib/editor/language-server";
+import type { LanguageId } from "#src/lib/editor/open-files";
 import {
   dockerfileLanguage,
   envLanguage,

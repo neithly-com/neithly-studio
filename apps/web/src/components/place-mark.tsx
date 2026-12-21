@@ -1,6 +1,6 @@
 import type { PlaceColor, PlaceIcon } from "@repo/schemas";
 
-import { PLACE_COLOR, PLACE_ICON } from "#src/lib/appearance";
+import { PLACE_COLOR, PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 const graphemes = new Intl.Segmenter("fr", { granularity: "grapheme" });

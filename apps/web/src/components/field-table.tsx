@@ -29,8 +29,8 @@ import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf as wordsByKey } from "#src/i18n/words";
+import { wordsOf } from "#src/lib/data/type-words";
 import { formatCount } from "#src/lib/format";
-import { wordsOf } from "#src/lib/type-words";
 import { cn } from "#src/lib/utils";
 
 // The fields of a schema as a table (G3 of the big test: one system wherever there are fields):

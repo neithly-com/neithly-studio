@@ -6,8 +6,8 @@ import { useTranslation, Trans } from "react-i18next";
 import { getReadRepositoryFileQueryOptions } from "#src/api/generated/api";
 import { IconButton } from "#src/components/ui/icon-button";
 import type { ReferenceList } from "#src/components/use-code-commands";
-import type { CodeLocation } from "#src/lib/code-locations";
-import { fileName } from "#src/lib/files";
+import type { CodeLocation } from "#src/lib/editor/code-locations";
+import { fileName } from "#src/lib/editor/files";
 
 /** The line of a text, from 0, its indent left out. */
 const lineOf = (text: string | null | undefined, line: number) =>

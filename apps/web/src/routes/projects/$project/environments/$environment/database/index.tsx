@@ -22,7 +22,7 @@ import { connectedDeployments, lastUpOf, staleHealth, unverified } from "#src/li
 import { formatMs } from "#src/lib/format";
 import { applicationLink, type EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
-import { failureOf, problemOf, retryUnlessEnvironment } from "#src/lib/runs";
+import { failureOf, problemOf, retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 /** How far the clock of the database may drift from this browser's before the page says so. */

@@ -27,7 +27,7 @@ import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf as wordsByKey } from "#src/i18n/words";
-import { wordsOf } from "#src/lib/type-words";
+import { wordsOf } from "#src/lib/data/type-words";
 
 // The columns of a new table (V3-nouvel-element): a name and a type each, whether a row may leave
 // it empty, and what its type needs besides: the values of a list of choices, the table a relation

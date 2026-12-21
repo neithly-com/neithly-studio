@@ -14,8 +14,8 @@ import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Field, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
-import { diffLines } from "#src/lib/diff";
-import { fileName, folderOf, languageOf } from "#src/lib/files";
+import { diffLines } from "#src/lib/editor/diff";
+import { fileName, folderOf, languageOf } from "#src/lib/editor/files";
 import { cn } from "#src/lib/utils";
 
 const FileEditor = lazy(() => import("#src/components/file-editor"));

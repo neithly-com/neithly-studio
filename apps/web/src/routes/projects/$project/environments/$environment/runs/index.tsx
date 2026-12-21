@@ -31,11 +31,9 @@ import { useRunsKeys } from "#src/components/runs/use-runs-keys";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
-import { useChanged, useChanges } from "#src/lib/changes";
+import { useChanged, useChanges } from "#src/lib/editor/changes";
 import { lastUpOf } from "#src/lib/environment";
-import { focusPageHeading, focusRun, runElement } from "#src/lib/focus";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
-import { usePhone } from "#src/lib/media";
 import { usePreference } from "#src/lib/preferences";
 import {
   apiConditions,
@@ -46,8 +44,10 @@ import {
   runQuerySchema,
   TEXT_SEARCH_PERIOD,
   withTextPeriod,
-} from "#src/lib/run-query";
-import { retryUnlessEnvironment } from "#src/lib/runs";
+} from "#src/lib/runs/run-query";
+import { retryUnlessEnvironment } from "#src/lib/runs/runs";
+import { focusPageHeading, focusRun, runElement } from "#src/lib/ui/focus";
+import { usePhone } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 const search = runQuerySchema.extend({

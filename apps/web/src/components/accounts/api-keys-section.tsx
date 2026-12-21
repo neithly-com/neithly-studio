@@ -16,9 +16,9 @@ import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
-import { announce } from "#src/lib/announce";
 import { usePreference } from "#src/lib/preferences";
 import { absolute } from "#src/lib/time";
+import { announce } from "#src/lib/ui/announce";
 
 /**
  * The API keys of the account, in the preferences (ADR 0051): each with its name, the start of

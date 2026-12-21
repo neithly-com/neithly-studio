@@ -16,9 +16,9 @@ import { useCommit } from "#src/components/organigram/part-settings";
 import type { MakeWorkflowEdit } from "#src/components/organigram/workflow-settings";
 import { FieldError } from "#src/components/ui/field";
 import { i18n } from "#src/i18n/i18n";
-import { announce } from "#src/lib/announce";
-import { fileName } from "#src/lib/files";
-import { useHoldUnload } from "#src/lib/hold-unload";
+import { fileName } from "#src/lib/editor/files";
+import { useHoldUnload } from "#src/lib/editor/hold-unload";
+import { announce } from "#src/lib/ui/announce";
 
 // The documentation of a workflow (maquette V2-workflow-reglages, onglet Documentation): its
 // description in Markdown, typed beside its preview, written in its `@Workflow({ description })`

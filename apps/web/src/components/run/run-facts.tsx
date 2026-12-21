@@ -9,7 +9,7 @@ import { textLink } from "#src/components/ui/text-link";
 import { formatCount, shortId } from "#src/lib/format";
 import { runLink, useEnvironmentSlugs } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
-import { roleOf, runStatus } from "#src/lib/runs";
+import { roleOf, runStatus } from "#src/lib/runs/runs";
 import { absolute, describe, duration } from "#src/lib/time";
 
 /**

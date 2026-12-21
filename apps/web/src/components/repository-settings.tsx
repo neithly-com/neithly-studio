@@ -47,7 +47,7 @@ import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { fieldErrors } from "#src/lib/field-errors";
+import { fieldErrors } from "#src/lib/data/field-errors";
 import { environmentSettingsLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 

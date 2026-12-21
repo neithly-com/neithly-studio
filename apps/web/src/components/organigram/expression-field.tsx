@@ -25,8 +25,8 @@ import { KindChip, Matched } from "#src/components/ui/completion";
 import { menuItem } from "#src/components/ui/menu";
 import { textLink } from "#src/components/ui/text-link";
 import { STATUS_TEXT } from "#src/components/use-language-server";
-import { announce } from "#src/lib/announce";
-import { placeUnder } from "#src/lib/text-offset";
+import { placeUnder } from "#src/lib/editor/text-offset";
+import { announce } from "#src/lib/ui/announce";
 import { cn } from "#src/lib/utils";
 
 // The field of an expression in the drawer (V3-valeur): code in the colours of the editor, on as

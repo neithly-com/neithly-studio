@@ -10,7 +10,7 @@ import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
-import { pressToDrag } from "#src/lib/press-to-drag";
+import { pressToDrag } from "#src/lib/ui/press-to-drag";
 import { linkedRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 

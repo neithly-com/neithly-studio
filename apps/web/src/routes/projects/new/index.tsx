@@ -34,7 +34,7 @@ import { Input } from "#src/components/ui/input";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { formatMs } from "#src/lib/format";
 import { homeLink, projectEditorLink, projectSettingsLink } from "#src/lib/links";
-import { useStaysOn } from "#src/lib/stays-on";
+import { useStaysOn } from "#src/lib/ui/stays-on";
 
 export const Route = createFileRoute("/projects/new/")({ component: NewProjectPage });
 

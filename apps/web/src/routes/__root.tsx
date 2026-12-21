@@ -12,10 +12,6 @@ import { SessionGate } from "#src/components/accounts/session-gate";
 import { AppSidebar, NavigationDrawer, type Opens } from "#src/components/app-sidebar";
 import { Toasts } from "#src/components/ui/toasts";
 import { showLanguage } from "#src/i18n/i18n";
-import { announce, prepareAnnouncements } from "#src/lib/announce";
-import { deferred, whenIdle } from "#src/lib/deferred";
-import { pageHeading } from "#src/lib/focus";
-import { KEYMAP, type Shortcut, useShortcut } from "#src/lib/keymap";
 import {
   type EnvironmentSlugs,
   fluxLink,
@@ -26,7 +22,6 @@ import {
   useEnvironmentSlugs,
   workflowsLink,
 } from "#src/lib/links";
-import { useWide } from "#src/lib/media";
 import {
   closeNavigationThen,
   navigation,
@@ -39,6 +34,11 @@ import {
   setPreferences,
   usePreference,
 } from "#src/lib/preferences";
+import { announce, prepareAnnouncements } from "#src/lib/ui/announce";
+import { deferred, whenIdle } from "#src/lib/ui/deferred";
+import { pageHeading } from "#src/lib/ui/focus";
+import { KEYMAP, type Shortcut, useShortcut } from "#src/lib/ui/keymap";
+import { useWide } from "#src/lib/ui/media";
 
 // The palette and the sheet of shortcuts come after Ctrl K or ?, not with the first page: their
 // code loads when the browser is idle, or when they are first asked for; asked for again after it

@@ -6,12 +6,12 @@ import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
 import { openRowMenu, type RowMenuHandle, RowMenuTrigger } from "#src/components/runs/run-row-menu";
 import { RunStatusIcon, statusClass } from "#src/components/status";
 import { Elapsed, Time } from "#src/components/time";
-import type { Change } from "#src/lib/changes";
-import { runElement } from "#src/lib/focus";
+import type { Change } from "#src/lib/editor/changes";
 import { shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
-import { keepFocus } from "#src/lib/row-focus";
-import { runStatus } from "#src/lib/runs";
+import { runStatus } from "#src/lib/runs/runs";
+import { runElement } from "#src/lib/ui/focus";
+import { keepFocus } from "#src/lib/ui/row-focus";
 import { cn } from "#src/lib/utils";
 
 /**

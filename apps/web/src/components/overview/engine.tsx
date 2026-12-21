@@ -7,11 +7,11 @@ import type { AdminEngine } from "#src/api/generated/api.schemas";
 import { StaleNotice } from "#src/components/load-state";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { STATUS_TEXT } from "#src/components/status";
-import { isOutboxLate } from "#src/lib/engine";
 import { formatCount } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
-import { problemOf } from "#src/lib/runs";
+import { isOutboxLate } from "#src/lib/runs/engine";
+import { problemOf } from "#src/lib/runs/runs";
 import { ago, useEngineNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 

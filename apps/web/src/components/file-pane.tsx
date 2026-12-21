@@ -138,9 +138,10 @@ import {
   STATUS_TEXT,
   type useLanguageServer,
 } from "#src/components/use-language-server";
-import { isIdentifier } from "#src/lib/code-locations";
-import { parseCsv } from "#src/lib/csv";
-import { draftQueue } from "#src/lib/draft-queue";
+import { parseCsv } from "#src/lib/data/csv";
+import { wordsOf } from "#src/lib/data/type-words";
+import { isIdentifier } from "#src/lib/editor/code-locations";
+import { draftQueue } from "#src/lib/editor/draft-queue";
 import {
   type FileLanguage,
   fileName,
@@ -152,18 +153,17 @@ import {
   lineEndings,
   migrationNote,
   readOnlyReason,
-} from "#src/lib/files";
-import { handOffFocus } from "#src/lib/focus";
-import { useHoldUnload } from "#src/lib/hold-unload";
-import { KEYMAP, useShortcut } from "#src/lib/keymap";
-import type { LanguageServerClient } from "#src/lib/language-server";
+} from "#src/lib/editor/files";
+import { useHoldUnload } from "#src/lib/editor/hold-unload";
+import type { LanguageServerClient } from "#src/lib/editor/language-server";
+import { partAtLine } from "#src/lib/editor/part-at";
 import { versionsHelpLink } from "#src/lib/links";
-import { partAtLine } from "#src/lib/part-at";
 import { setPreferences, usePreference } from "#src/lib/preferences";
-import { saidText } from "#src/lib/said";
-import { TAB_ID } from "#src/lib/tab-id";
 import { useNow } from "#src/lib/time";
-import { wordsOf } from "#src/lib/type-words";
+import { handOffFocus } from "#src/lib/ui/focus";
+import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
+import { saidText } from "#src/lib/ui/said";
+import { TAB_ID } from "#src/lib/ui/tab-id";
 import { cn } from "#src/lib/utils";
 
 // The editor comes with the first file opened, in a chunk of its own.

@@ -37,9 +37,9 @@ import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldLabel } from "#src/components/ui/field";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
+import { impactsOf } from "#src/lib/data/tool-code-impact";
 import { projectEditorLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
-import { impactsOf } from "#src/lib/tool-code-impact";
 
 type Workspace = NonNullable<Repository["workspace"]>;
 

@@ -8,7 +8,7 @@ import type {
   EnvironmentPlan,
 } from "#src/api/generated/api.schemas";
 import { connectedDeployments, lastUpOf } from "#src/lib/environment";
-import { currentVersionOf, triggerText } from "#src/lib/workflow-rows";
+import { currentVersionOf, triggerText } from "#src/lib/runs/workflow-rows";
 
 /** What starts a workflow, as its API describes it: its type, an HTTP route, an event. */
 export interface FluxTrigger {

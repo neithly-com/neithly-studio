@@ -11,8 +11,8 @@ import { RunStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
-import { useRun } from "#src/lib/run-queries";
-import { failureIn } from "#src/lib/runs";
+import { useRun } from "#src/lib/runs/run-queries";
+import { failureIn } from "#src/lib/runs/runs";
 
 /**
  * The failures listed: the last ones, not a history (P5 B of the big test). A project from revision 8

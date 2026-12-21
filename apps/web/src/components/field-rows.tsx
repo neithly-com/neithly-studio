@@ -15,7 +15,7 @@ import { Button } from "#src/components/ui/button";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
-import { wordsOf } from "#src/lib/type-words";
+import { wordsOf } from "#src/lib/data/type-words";
 
 // The fields a new element starts with (V3-nouvel-element): the payload of an event, the columns
 // of a table. A name and a type each, added and removed, the focus following.

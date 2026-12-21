@@ -43,8 +43,8 @@ import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink, runsLink, workflowLink } from "#src/lib/links";
-import { useRun } from "#src/lib/run-queries";
-import { failureOf, isFinal, noSuchRun, runStatus, staleRun, statusOf } from "#src/lib/runs";
+import { useRun } from "#src/lib/runs/run-queries";
+import { failureOf, isFinal, noSuchRun, runStatus, staleRun, statusOf } from "#src/lib/runs/runs";
 import { useEngineNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 

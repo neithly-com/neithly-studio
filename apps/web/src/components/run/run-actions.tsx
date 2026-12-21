@@ -21,7 +21,6 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
-import { announce } from "#src/lib/announce";
 import { shortId } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
 import {
@@ -38,8 +37,9 @@ import {
   servesActions,
   stillStopping,
   wantsRelaunch,
-} from "#src/lib/run-actions";
-import { problemOf } from "#src/lib/runs";
+} from "#src/lib/runs/run-actions";
+import { problemOf } from "#src/lib/runs/runs";
+import { announce } from "#src/lib/ui/announce";
 
 /** What an action is about: a run of a workflow, or the workflow itself. */
 export interface ActionTarget {

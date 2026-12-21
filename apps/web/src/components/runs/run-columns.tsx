@@ -5,9 +5,9 @@ import { RunStatusLabel } from "#src/components/status";
 import { Elapsed, Time } from "#src/components/time";
 import { i18n } from "#src/i18n/i18n";
 import { type SOURCE_WORDS } from "#src/i18n/source";
+import { layoutFeatures } from "#src/lib/data/table-layout";
 import { shortId } from "#src/lib/format";
-import { runStatus } from "#src/lib/runs";
-import { layoutFeatures } from "#src/lib/table-layout";
+import { runStatus } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 /** The key of the layout of the table in the preferences. */

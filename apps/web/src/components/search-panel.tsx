@@ -11,9 +11,9 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import { i18n } from "#src/i18n/i18n";
-import { styleOf } from "#src/lib/code-tokens";
-import { fileName, folderOf, languageOf } from "#src/lib/files";
-import { useHighlighter } from "#src/lib/use-highlighter";
+import { styleOf } from "#src/lib/editor/code-tokens";
+import { fileName, folderOf, languageOf } from "#src/lib/editor/files";
+import { useHighlighter } from "#src/lib/editor/use-highlighter";
 import { cn } from "#src/lib/utils";
 
 /** How the text is matched: each an option of the field, off at first. */

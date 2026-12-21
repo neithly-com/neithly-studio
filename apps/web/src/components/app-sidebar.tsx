@@ -27,9 +27,7 @@ import {
 import { NewerVersionLink } from "#src/components/tool-version/newer-version-link";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
-import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/keymap";
 import { extensionsLink, peopleLink, settingsLink } from "#src/lib/links";
-import { useWide } from "#src/lib/media";
 import {
   closeNavigation,
   closeNavigationThen,
@@ -40,6 +38,8 @@ import {
   navigationTrigger,
 } from "#src/lib/navigation";
 import { setPreferences, usePreference } from "#src/lib/preferences";
+import { ariaKeyShortcuts, keyLabel, KEYMAP } from "#src/lib/ui/keymap";
+import { useWide } from "#src/lib/ui/media";
 import { cn } from "#src/lib/utils";
 
 /** What opens the dialogs of the shell, from the sidebar or the drawer. */

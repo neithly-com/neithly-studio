@@ -15,7 +15,7 @@ import { FieldError } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
-import { wordsOf } from "#src/lib/type-words";
+import { wordsOf } from "#src/lib/data/type-words";
 
 // The popover « Type · <colonne> » of a table's form (#455): the type of a column, picked as
 // « Nouvelle table » picks it, with the values of a list or the table a relation points at. The

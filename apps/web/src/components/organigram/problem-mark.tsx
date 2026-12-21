@@ -3,7 +3,7 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 import { createContext, use } from "react";
 import { useTranslation } from "react-i18next";
 
-import { saidText } from "#src/lib/said";
+import { saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
 /** What is wrong in the code of the file, with where (the problems of the element index). */

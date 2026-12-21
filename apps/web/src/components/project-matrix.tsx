@@ -15,7 +15,6 @@ import { FailureCount, overallOf } from "#src/components/environment-switch";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
-import { PLACE_ICON } from "#src/lib/appearance";
 import { byGroup } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import { commitLink } from "#src/lib/commit-link";
@@ -28,7 +27,8 @@ import {
   placeOf,
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
-import { PROBLEM_SHORT } from "#src/lib/runs";
+import { PROBLEM_SHORT } from "#src/lib/runs/runs";
+import { PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 export type Health = { data: EnvironmentHealth | undefined; failed: boolean };

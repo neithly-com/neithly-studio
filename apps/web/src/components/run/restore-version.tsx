@@ -17,9 +17,9 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
-import { announce } from "#src/lib/announce";
-import { fileName } from "#src/lib/files";
+import { fileName } from "#src/lib/editor/files";
 import { projectEditorLink } from "#src/lib/links";
+import { announce } from "#src/lib/ui/announce";
 import { cn } from "#src/lib/utils";
 
 type Environment = Project["environments"][number];

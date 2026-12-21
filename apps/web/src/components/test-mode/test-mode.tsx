@@ -36,13 +36,13 @@ import { useTestAction } from "#src/components/test-mode/use-test-action";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { PageTabs } from "#src/components/ui/page-tabs";
-import { exampleOfFields, matching } from "#src/lib/json-schema";
+import { exampleOfFields, matching } from "#src/lib/data/json-schema";
 import { overviewLink, placeOf, runLink } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
-import { actionsOf } from "#src/lib/run-actions";
-import { useRun, useStep } from "#src/lib/run-queries";
-import { isFinal, problemOf } from "#src/lib/runs";
+import { actionsOf } from "#src/lib/runs/run-actions";
+import { useRun, useStep } from "#src/lib/runs/run-queries";
+import { isFinal, problemOf } from "#src/lib/runs/runs";
 import {
   closedText,
   type TestedApi,
@@ -54,7 +54,7 @@ import {
   testFailure,
   testModeClosed,
   untestable,
-} from "#src/lib/test-mode";
+} from "#src/lib/runs/test-mode";
 import { useEngineNow } from "#src/lib/time";
 
 /** The runs the test mode lists: the last ones, the newest first. */

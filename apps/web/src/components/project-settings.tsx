@@ -29,7 +29,7 @@ import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { useApplicationsRead } from "#src/lib/applications-read";
-import { fieldErrors } from "#src/lib/field-errors";
+import { fieldErrors } from "#src/lib/data/field-errors";
 import { homeLink } from "#src/lib/links";
 
 /** The tabs of the settings of a project, in their order (V2-reglages). */

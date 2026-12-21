@@ -20,7 +20,6 @@ import { Summary } from "#src/components/ui/disclosure";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { awaitsTheTool } from "#src/lib/applications-read";
-import { isOutboxLate } from "#src/lib/engine";
 import { connectedDeployments, problemSaid, uncountedOf } from "#src/lib/environment";
 import { formatCount, listOf } from "#src/lib/format";
 import {
@@ -32,6 +31,7 @@ import {
   workflowsLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { isOutboxLate } from "#src/lib/runs/engine";
 import { useNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 

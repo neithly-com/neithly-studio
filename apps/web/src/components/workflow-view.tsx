@@ -52,7 +52,6 @@ import {
   upOf,
 } from "#src/lib/environment";
 import { formatCount, listOfNodes } from "#src/lib/format";
-import { useHiddenStats, useToggleHiddenStats } from "#src/lib/hidden-stats";
 import {
   applicationLink,
   type EnvironmentPlace,
@@ -60,12 +59,10 @@ import {
   runsLink,
   workflowLink,
 } from "#src/lib/links";
-import { usePhone } from "#src/lib/media";
 import { environmentQuery } from "#src/lib/polling";
-import { problemOf } from "#src/lib/runs";
-import { saidText } from "#src/lib/said";
-import { testable } from "#src/lib/test-mode";
-import { cn } from "#src/lib/utils";
+import { useHiddenStats, useToggleHiddenStats } from "#src/lib/runs/hidden-stats";
+import { problemOf } from "#src/lib/runs/runs";
+import { testable } from "#src/lib/runs/test-mode";
 import {
   currentReadTriggerOf,
   currentVersionOf,
@@ -73,7 +70,10 @@ import {
   httpTriggerOf,
   type ReadWorkflow,
   triggerText,
-} from "#src/lib/workflow-rows";
+} from "#src/lib/runs/workflow-rows";
+import { usePhone } from "#src/lib/ui/media";
+import { saidText } from "#src/lib/ui/said";
+import { cn } from "#src/lib/utils";
 
 /** The runs a workflow keeps that are not finished. */
 export const ACTIVE = ["pending", "running", "sleeping", "waiting", "paused", "blocked"] as const;

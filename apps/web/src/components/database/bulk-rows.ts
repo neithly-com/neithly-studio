@@ -6,7 +6,7 @@ import {
   pastedDateOf,
 } from "#src/components/database/column-kinds";
 import { i18n } from "#src/i18n/i18n";
-import { delimiterOf, parseCsv } from "#src/lib/csv";
+import { delimiterOf, parseCsv } from "#src/lib/data/csv";
 
 // Rows pasted to be added at once (gardening test of 2026-12-13, J11): a list of objects in JSON,
 // or rows copied from a spreadsheet or a CSV file, the names of the columns on the first line.

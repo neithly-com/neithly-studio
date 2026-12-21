@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { getReadSessionQueryKey, signOut, useReadSession } from "#src/api/generated/api";
 import { RAIL_ITEM, ROW } from "#src/components/sidebar-place";
-import { announce } from "#src/lib/announce";
+import { announce } from "#src/lib/ui/announce";
 import { cn } from "#src/lib/utils";
 
 /**
