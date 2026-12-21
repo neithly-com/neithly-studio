@@ -68,6 +68,7 @@ import { Select } from "#src/components/ui/select";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
+import { TypeBadge } from "#src/components/ui/type-badge";
 import { ValueChip } from "#src/components/ui/value-chip";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
@@ -295,16 +296,21 @@ function orderSaid(type: string, order: "asc" | "desc") {
   return i18n.t(`database:order.${TIME.test(type) ? "time" : "value"}.${order}`);
 }
 
-/** What a column is, under its name: its type, its key. */
-function columnSaid(table: AdminTablesTablesItem, column: AdminTablesTablesItemColumnsItem) {
+/** What a column is besides its type, under its name: its key. */
+function columnNotes(table: AdminTablesTablesItem, column: AdminTablesTablesItemColumnsItem) {
   const key = table.foreignKeys.find((item) => item.columns.includes(column.name));
-  const parts = [column.type];
+  const parts: string[] = [];
   if (table.primaryKey.includes(column.name)) parts.push(i18n.t("database:primaryKey"));
   if (key) {
     const index = key.columns.indexOf(column.name);
     parts.push(`→ ${key.table}.${key.foreignColumns[index]}`);
   }
-  return parts.join(" · ");
+  return parts;
+}
+
+/** What a column is, said in words: its type, its key. */
+function columnSaid(table: AdminTablesTablesItem, column: AdminTablesTablesItemColumnsItem) {
+  return [column.type, ...columnNotes(table, column)].join(" · ");
 }
 
 const helper = createColumnHelper<typeof layoutFeatures, AdminRowsRowsItem>();
@@ -1002,10 +1008,12 @@ function TableRows({
                               />
                             </span>
                             <span
-                              className="truncate text-xs font-normal text-muted-foreground"
+                              className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground"
                               title={under}
                             >
-                              {under}
+                              {/* Its icon and its colour say the family; the words stay one text. */}
+                              <TypeBadge type={column.type} iconOnly className="shrink-0" />
+                              <span className="truncate">{under}</span>
                             </span>
                           </span>
                           <ResizeHandle

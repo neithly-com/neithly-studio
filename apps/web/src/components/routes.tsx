@@ -11,6 +11,7 @@ import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { filedBy } from "#src/lib/application-groups";
@@ -155,7 +156,9 @@ function Fields({ fields, label }: { fields: SchemaField[]; label: string }) {
                   </span>
                 )}
               </td>
-              <td className="px-3 py-1.5 text-xs whitespace-nowrap">{field.type}</td>
+              <td className="px-3 py-1.5 text-xs whitespace-nowrap">
+                <TypeBadge type={field.type} />
+              </td>
               <td className="px-3 py-1.5 text-xs text-muted-foreground">
                 {[field.description, ...field.rules].filter(Boolean).join(" · ") || "—"}
               </td>

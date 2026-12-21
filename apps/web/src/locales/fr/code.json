@@ -81,7 +81,7 @@
   },
   "key": {
     "text": "Une clé est un texte, sans guillemets ni barre oblique inverse.",
-    "dots": "Une clé ne contient pas de point et ne finit pas par un numéro (#2) : le moteur les ajoute lui-même."
+    "dots": "Une clé ne peut pas contenir de point ni finir par un numéro comme #2 : le moteur s’en sert dans ses propres clés. Séparez les mots par _ ou -."
   },
   "http": {
     "method": "{{method}} n'est pas une méthode HTTP.",
@@ -242,7 +242,9 @@
     "noDuration": "Ce Dormir n'a pas de durée à modifier."
   },
   "wait": {
-    "timeoutOf": "Un délai d'attente est celui d'un Attendre."
+    "timeoutOf": "Un délai d'attente est celui d'un Attendre.",
+    "eventOf": "Un événement à attendre est celui d'un Attendre.",
+    "eventInCode": "Cet Attendre donne son événement en code : changez-le dans la vue Code."
   },
   "emit": {
     "eventOf": "Un événement à envoyer est celui d'un Émettre.",
@@ -381,7 +383,7 @@
     "inputMissing": "Cette étape n'a pas cette entrée.",
     "inputsBefore": "Donnez d'abord les entrées d'avant.",
     "fieldName": "Un champ a un nom, sur une ligne.",
-    "payloadOf": "Ces données sont celles d'un Émettre ou d'un Lancer.",
+    "payloadOf": "Ces données sont celles d'un Émettre, d'un Lancer ou d'un Rendre.",
     "emitNoEvent": "Cette étape n'a ni événement ni workflow à qui envoyer.",
     "matchOf": "Une correspondance est celle d'un Attendre.",
     "payloadInCode": "Ces données ne sont pas écrites champ par champ : modifiez-les dans la vue Code.",

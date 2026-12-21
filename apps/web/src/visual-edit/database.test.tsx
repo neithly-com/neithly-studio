@@ -202,6 +202,12 @@ type Input = z.output<typeof chargeInput>;
         .getByRole("option")
         .elements()
         .map((option) => [...option.children].map((part) => part.textContent).join(" "));
+    // The names alone: the fields of `input` are under its chevron, shut (R2).
+    await expect.poll(options).toEqual(["orderId string", "input Input", "order", "LIMIT"]);
+    await screen
+      .getByRole("option", { name: /^input/ })
+      .getByRole("button", { name: "Afficher les champs de input" })
+      .click();
     await expect
       .poll(options)
       .toEqual([

@@ -478,22 +478,21 @@ describe("the pile of a workflow", () => {
       .toHaveAttribute("title", "Lancé à la main : ce qu'il rend se lit dans son run.");
   });
 
-  it("shows what a workflow gives back as code, in the colours of the editor", async () => {
+  it("shows what a workflow gives back as a form, field by field (R35)", async () => {
     setPreferences({ editorView: "pile" });
     const screen = await open(CLOSE_ORDER);
     await screen.getByRole("button", { name: /^Rendre/ }).click();
     const drawer = screen.getByRole("complementary", { name: "Rendre · Rendre" });
     await expect.element(drawer).toBeVisible();
-    // A block of its own, one entry a line, not a line cut anywhere (feedback PDF p. 18, #524).
-    const value = () => drawer.element().querySelector("dd pre code");
+    // Fields to choose from, not a copy of the code to read: each entry of what it gives back
+    // has its own value, a reference to a name of the workflow or a fixed value.
+    const given = drawer.getByRole("region", { name: "Rendu" });
+    await expect.element(given).toBeVisible();
     await expect
-      .poll(() => value()?.textContent)
-      .toBe("{\n  order_id: input.order_id,\n  closed: true,\n}");
-    // Read as an expression, an object and not a block: its names in colour once the highlighter
-    // is loaded.
-    await expect
-      .poll(() => value()?.querySelectorAll("span[style]").length ?? 0, { timeout: 5000 })
-      .toBeGreaterThanOrEqual(3);
+      .element(given.getByRole("group", { name: "order_id", exact: true }).getByRole("combobox"))
+      .toHaveValue("input.order_id");
+    await expect.element(given.getByRole("group", { name: "closed", exact: true })).toBeVisible();
+    expect(drawer.element().querySelector("dd pre code")).toBeNull();
   });
 
   it("reads the operators of a condition as signs and words, its names and values as pills of code", async () => {

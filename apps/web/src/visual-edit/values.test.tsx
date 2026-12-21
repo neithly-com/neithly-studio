@@ -759,6 +759,42 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     expect(send.getByRole("group", { name: "Adresse", exact: true }).query()).toBeNull();
   });
 
+  it("changes the event a wait waits for, among those of its application (R30)", async () => {
+    const screen = await open(REFUND_ORDER);
+    await screen.getByRole("button", { name: /^shipped Attendre/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "shipped · Attendre" });
+    const chosen = drawer.getByRole("combobox", { name: "Événement" });
+    await expect.element(chosen).toHaveValue("order.shipped");
+    expect(await optionsOf(chosen)).toEqual(
+      expect.arrayContaining(["order.paid", "order.shipped"]),
+    );
+    await pick(chosen, "order.paid");
+    // Written as the code wrote the old one, by its definition; its key and its delay stay.
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('await waitFor(orderPaidEvent, { key: "shipped", timeout: 60000 });');
+  });
+
+  it("gives what a workflow returns as fields to choose from, not as code to read (R35)", async () => {
+    const screen = await open(REFUND_ORDER);
+    await screen.getByRole("button", { name: /^Rendre/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "Rendre · Rendre" });
+    const given = drawer.getByRole("region", { name: "Rendu" });
+    const refunded = given.getByRole("group", { name: "refunded", exact: true });
+    await expect.element(refunded).toBeVisible();
+    // Another field, with a reference to a name of the workflow.
+    await given.getByRole("button", { name: "Ajouter un champ" }).click();
+    const name = given.getByRole("textbox", { name: "Nom du champ" });
+    await name.fill("order");
+    await userEvent.keyboard("{Enter}");
+    const value = given.getByRole("group", { name: "order", exact: true });
+    await value.getByRole("combobox").fill("input.order_id");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("return { refunded: true, order: input.order_id };");
+  });
+
   it("adds what a wait matches, from the fields of its event", async () => {
     const screen = await open(REFUND_ORDER);
     await screen.getByRole("button", { name: /^shipped Attendre/ }).click();
