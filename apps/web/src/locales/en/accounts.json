@@ -14,7 +14,7 @@
   "you": "you",
   "loading": "Loading the people…",
   "failed": "The people could not be read.",
-  "list": "People",
+  "list": "Members",
   "since": "Since {{date}}",
   "remove": {
     "label": "Remove {{name}}",
@@ -49,7 +49,6 @@
     "taken": "An account has this email address already.",
     "unreadable": "The invitation could not be read.",
     "github": "Join with GitHub",
-    "githubHint": "or",
     "githubResults": {
       "no-email": "This GitHub account has no verified email address: verify one on GitHub, or join with a password.",
       "email-taken": "An account has the email address of this GitHub account already: sign in, then link GitHub in the preferences.",

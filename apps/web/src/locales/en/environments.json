@@ -114,7 +114,7 @@
     "saveAnywayTitle": "Save anyway?",
     "backToForm": "Back to the form",
     "saveAnyway": "Save anyway",
-    "title": "Edit environment {{name}}",
+    "title": "{{name}} environment settings",
     "titleHint": "Each connection is tested before saving.",
     "notConnected": "not connected: not tested",
     "noneConnected": "No application connected: nothing to test."

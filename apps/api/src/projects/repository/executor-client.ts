@@ -499,6 +499,13 @@ export class ExecutorClient {
     return this.call<ElementIndex>("GET", projectId, "index", { query: { branch } });
   }
 
+  /** When the commits were made, by full sha: those the repository lacks left out. */
+  commitDates(projectId: string, shas: string[]) {
+    return this.call<{ dates: Record<string, string> }>("GET", projectId, "commit-dates", {
+      query: { shas: shas.join(",") },
+    });
+  }
+
   /** When each version of a workflow started on the branch, and why. */
   versionHistory(projectId: string, branch: string, slug: string) {
     return this.call<VersionHistory>("GET", projectId, "version-history", {

@@ -143,6 +143,15 @@ jobs:
           # playwright install then downloads only a browser that changed.
           restore-keys: playwright-${{ runner.os }}-
 
+      # The runner lists Microsoft's apt repository, which answered 403 to apt-get update from
+      # 21 Dec 2026 and so failed --with-deps before any test. No dependency of a browser comes
+      # from it: drop it. Remove this step once that repository answers again.
+      - &no-microsoft-apt
+        name: Drop the Microsoft apt source
+        run: |
+          { grep -rslZ packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d || true; } |
+            xargs -0r sudo rm -f
+
       # The Browser Mode of Vitest.
       - name: Install Chromium
         run: pnpm --filter @repo/web exec playwright install --with-deps chromium
@@ -181,6 +190,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-e2e-${{ runner.os }}-
+
+      - *no-microsoft-apt
 
       - name: Install Chromium, WebKit and Firefox
         run: pnpm --filter @repo/e2e exec playwright install --with-deps chromium webkit firefox

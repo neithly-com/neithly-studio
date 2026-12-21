@@ -25,8 +25,8 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components
 import { Input } from "#src/components/ui/input";
 import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
 import { Select } from "#src/components/ui/select";
+import { TagField } from "#src/components/ui/tag-field";
 import { Textarea } from "#src/components/ui/textarea";
-import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { UnrecognisedFolders } from "#src/components/unrecognised-folders";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
@@ -153,13 +153,6 @@ export function ProjectSettings({
   return <PageTabs label={t("settings.tabs.label")} value={tab} onChange={onTab} tabs={tabs} />;
 }
 
-/** The tags as their field holds them, separated by commas: each trimmed, none empty. */
-const tagsOf = (value: string) =>
-  value
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter((tag) => tag !== "");
-
 /** The tags of the projects other than `own`, each once whatever its case, by name. */
 function otherTagsOf(projects: Project[], own: string) {
   const seen = new Map<string, string>();
@@ -193,7 +186,7 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   const [name, setName] = useState(project.name);
   const [look, setLook] = useState({ icon: project.icon, color: project.color });
   const [description, setDescription] = useState(project.description);
-  const [tags, setTags] = useState(project.tags.join(", "));
+  const [tags, setTags] = useState<string[]>(project.tags);
   const [group, setGroup] = useState(project.group ?? "");
   // The list holds the groups there are; « New group » opens a field to name another.
   const [naming, setNaming] = useState(false);
@@ -202,7 +195,6 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const chosen = tagsOf(tags);
   const suggestions = otherTagsOf(projects.data?.projects ?? [], project.id);
   // The group of this project stays in the list when no other project holds it.
   const groups = projectGroupsOf([...(projects.data?.projects ?? []), project]);
@@ -211,12 +203,14 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
     look.icon !== project.icon ||
     look.color !== project.color ||
     description.trim() !== project.description ||
-    tagsOf(tags).join("\u0000") !== project.tags.join("\u0000") ||
+    tags.join("\u0000") !== project.tags.join("\u0000") ||
     (groupOf(group)?.trim() ?? null) !== project.group;
-  const typed = (set: (value: string) => void) => (value: string) => {
-    set(value);
-    setSaved(false);
-  };
+  const typed =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setSaved(false);
+    };
   return (
     <form
       noValidate
@@ -230,7 +224,7 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           name,
           ...look,
           description,
-          tags: tagsOf(tags),
+          tags,
           group: groupOf(group),
         });
         if (!parsed.success) {
@@ -256,7 +250,7 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           }));
           // What was saved, as it was saved: trimmed.
           setDescription(renamed.description);
-          setTags(renamed.tags.join(", "));
+          setTags(renamed.tags);
           setGroup(renamed.group ?? "");
           setNaming(false);
           setSaved(true);
@@ -320,42 +314,23 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
       <div className="grid gap-4 @lg/page:grid-cols-2">
         <Field data-invalid={errors.tags !== undefined}>
           <FieldLabel htmlFor={`${id}-tags`}>{t("settings.tags")}</FieldLabel>
-          <Input
+          <TagField
             id={`${id}-tags`}
             value={tags}
-            autoComplete="off"
-            placeholder="client, e-commerce"
-            aria-invalid={errors.tags !== undefined}
-            aria-describedby={`${id}-tags-help`}
-            onChange={(event) => typed(setTags)(event.target.value)}
+            known={suggestions}
+            max={MAX_PROJECT_TAGS}
+            invalid={errors.tags !== undefined}
+            placeholder={t("settings.tagsPlaceholder")}
+            describedBy={`${id}-tags-help`}
+            words={{
+              remove: (tag) => t("settings.removeTag", { tag }),
+              propositions: t("settings.tagSuggestions"),
+            }}
+            onChange={typed(setTags)}
           />
           <FieldDescription id={`${id}-tags-help`}>
             {t("settings.tagsHint", { max: MAX_PROJECT_TAGS })}
           </FieldDescription>
-          {suggestions.length > 0 && (
-            <div
-              role="group"
-              aria-label={t("settings.tagSuggestions")}
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {suggestions.map((tag) => (
-                <ToggleChip
-                  key={tag}
-                  pressed={chosen.some((own) => own.toLowerCase() === tag.toLowerCase())}
-                  onPressedChange={(pressed) =>
-                    typed(setTags)(
-                      (pressed
-                        ? [...chosen, tag]
-                        : chosen.filter((own) => own.toLowerCase() !== tag.toLowerCase())
-                      ).join(", "),
-                    )
-                  }
-                >
-                  {tag}
-                </ToggleChip>
-              ))}
-            </div>
-          )}
           {errors.tags !== undefined && <FieldError errors={[{ message: errors.tags }]} />}
         </Field>
         <Field data-invalid={errors.group !== undefined}>

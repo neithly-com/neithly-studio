@@ -128,7 +128,7 @@
     "saveAnywayTitle": "Enregistrer quand même ?",
     "backToForm": "Revenir au formulaire",
     "saveAnyway": "Enregistrer quand même",
-    "title": "Modifier l'environnement {{name}}",
+    "title": "Réglages de l'environnement {{name}}",
     "titleHint": "Chaque connexion est testée avant d'enregistrer.",
     "notConnected": "non connectée : pas testée",
     "noneConnected": "Aucune application connectée : rien à tester."

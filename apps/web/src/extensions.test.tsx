@@ -337,8 +337,11 @@ describe("the panel of an extension", () => {
 
     await screen.getByRole("button", { name: "Désinstaller Django" }).click();
     await screen.getByRole("alertdialog").getByRole("button", { name: "Désinstaller" }).click();
+    // The open dialog hides the page from the tree of roles: the region is looked for once it
+    // has closed, which it does only when the request is answered.
+    await expect.poll(() => removed).toEqual(["django"]);
+    await expect.element(screen.getByRole("alertdialog")).not.toBeInTheDocument();
     await expect.element(screen.getByRole("region", { name: "Django" })).not.toBeInTheDocument();
-    expect(removed).toEqual(["django"]);
   });
 });
 

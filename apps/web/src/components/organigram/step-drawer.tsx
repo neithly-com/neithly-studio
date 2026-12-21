@@ -291,15 +291,19 @@ export function StepDrawer({
                   part={part}
                   disabled={disabled}
                   naming={openFor === "rename"}
-                  onEdit={onEdit}
-                />
-              )}
-              {node.kind === "step" && text !== undefined && path !== undefined && (
-                <StepDocumentation
-                  path={path}
-                  text={text}
-                  part={part}
-                  disabled={disabled}
+                  documentation={
+                    node.kind === "step" &&
+                    text !== undefined &&
+                    path !== undefined && (
+                      <StepDocumentation
+                        path={path}
+                        text={text}
+                        part={part}
+                        disabled={disabled}
+                        onEdit={onEdit}
+                      />
+                    )
+                  }
                   onEdit={onEdit}
                 />
               )}

@@ -689,23 +689,27 @@ export function EditorWorkspace({
             </QueryState>
           </div>
         ) : (
-          <EditorHome
-            project={project}
-            workspace={workspace}
-            branch={branch}
-            drafts={drafts.data?.drafts}
-            draftsFailed={draftsFailed}
-            protectedBy={protectedBy?.name}
-            creationRefused={creationRefused}
-            onBranch={onBranch}
-            onChanges={() => setChanges(true)}
-            onNewWorkflow={() => createFromHome("workflow")}
-            onNewFunction={() => createFromHome("function")}
-            onNewEvent={() => createFromHome("event")}
-            onNewTable={() => createFromHome("table")}
-            onNewPage={() => setNewPage(true)}
-            onRetire={(file) => setRetiring({ path: file, open: true })}
-          />
+          // Only its content scrolls: the grid is as tall as the screen, so what it holds must
+          // not push the page (test of 2026-12-21).
+          <div data-scroll="" className="min-h-0 flex-1 overflow-auto">
+            <EditorHome
+              project={project}
+              workspace={workspace}
+              branch={branch}
+              drafts={drafts.data?.drafts}
+              draftsFailed={draftsFailed}
+              protectedBy={protectedBy?.name}
+              creationRefused={creationRefused}
+              onBranch={onBranch}
+              onChanges={() => setChanges(true)}
+              onNewWorkflow={() => createFromHome("workflow")}
+              onNewFunction={() => createFromHome("function")}
+              onNewEvent={() => createFromHome("event")}
+              onNewTable={() => createFromHome("table")}
+              onNewPage={() => setNewPage(true)}
+              onRetire={(file) => setRetiring({ path: file, open: true })}
+            />
+          </div>
         )}
       </section>
       {drafts.data && (

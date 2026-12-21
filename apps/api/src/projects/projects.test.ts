@@ -793,7 +793,6 @@ describe("the projects of the platform and their environments", () => {
     const projectId = await project();
     const environmentId = await environment(projectId, { url: `${adminUrl}/admin/v1/` });
     const unsaved = {
-      icon: null,
       createdAt: expect.any(String),
       deployments: [],
     };
@@ -830,6 +829,7 @@ describe("the projects of the platform and their environments", () => {
             id: fixedOf(projectId, "local"),
             slug: "local",
             name: "Local",
+            icon: "laptop",
             color: "green",
             branch: "dev",
             protected: false,
@@ -841,7 +841,8 @@ describe("the projects of the platform and their environments", () => {
             id: fixedOf(projectId, "dev"),
             slug: "dev",
             name: "Dev",
-            color: "teal",
+            icon: "code",
+            color: "blue",
             branch: "dev",
             protected: false,
             deployedByTool: true,
@@ -851,8 +852,8 @@ describe("the projects of the platform and their environments", () => {
             id: environmentId,
             slug: "staging",
             name: "Staging",
-            icon: null,
-            color: "slate",
+            icon: "flask-conical",
+            color: "amber",
             branch: "staging",
             protected: true,
             deployedByTool: false,
@@ -872,7 +873,8 @@ describe("the projects of the platform and their environments", () => {
             id: fixedOf(projectId, "production"),
             slug: "production",
             name: "Production",
-            color: null,
+            icon: "rocket",
+            color: "pink",
             branch: "main",
             protected: true,
             deployedByTool: false,
@@ -1928,7 +1930,7 @@ describe("the projects of the platform and their environments", () => {
       expect(cleared).toMatchObject({ icon: null, color: "violet" });
       expect(kept).toMatchObject({ icon: "shield", color: "pink" });
       expect(changed).toMatchObject({ icon: "rocket", color: null });
-      expect(added).toMatchObject({ icon: null, color: "amber" });
+      expect(added).toMatchObject({ icon: "rocket", color: "amber" });
     });
 
     it("refuses an icon or a colour the console does not have", async () => {
@@ -3955,6 +3957,18 @@ describe("the repository of a project", () => {
       .query({ branch: "main", path: "pnpm-workspace.yaml", commit: "HEAD~1" })
       .expect(400);
     expect(JSON.stringify(invalid.body)).toContain("The identifier of a commit");
+  });
+
+  it("says when the commits it has were made, by full sha, the others left out", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    executor.commitTimes.set("1a2b3c4".padEnd(40, "0"), "2026-12-20T09:30:00.000Z");
+    const { body } = await api()
+      .get(`/projects/${id}/repository/commit-dates`)
+      .query({ shas: `1a2b3c4,${"f".repeat(40)}` })
+      .expect(200);
+    expect(body).toEqual({ dates: { ["1a2b3c4".padEnd(40, "0")]: "2026-12-20T09:30:00.000Z" } });
+    await api().get(`/projects/${id}/repository/commit-dates`).query({ shas: "HEAD" }).expect(400);
   });
 
   it("says when each version of a workflow started, as the executor reads it (ADR 0022)", async () => {

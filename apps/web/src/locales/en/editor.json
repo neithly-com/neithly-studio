@@ -198,6 +198,7 @@
     "stateOf": "State of the branch {{branch}}",
     "explorer": "Explorer",
     "explorerWidth": "Width of the explorer",
+    "elementsHeight": "Height of the elements list",
     "panes": "Panes of the explorer",
     "collapseAll": "Collapse all",
     "protectedBranch": "protected branch",

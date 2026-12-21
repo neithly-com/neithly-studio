@@ -282,13 +282,15 @@ const deploymentsInput = z
 /**
  * The four environments of every project (ADR 0020), made with it in this order; none is added
  * or deleted. Local is read by the browser on the developer's machine, Dev deployed by the tool,
- * Staging and Production by the developer, their branch read only in the tool. Production takes
- * the accent its name gives (`accentOf` in the console).
+ * Staging and Production by the developer, their branch read only in the tool. Each starts with
+ * the colour and icon `docs/dev/interface.md` gives it (Local green, Dev blue, Staging amber,
+ * Production pink), so that four places never look alike; its settings change them.
  */
 export const FIXED_ENVIRONMENTS = [
   {
     slug: "local",
     name: "Local",
+    icon: "laptop",
     color: "green",
     branch: "dev",
     protected: false,
@@ -298,7 +300,8 @@ export const FIXED_ENVIRONMENTS = [
   {
     slug: "dev",
     name: "Dev",
-    color: "teal",
+    icon: "code",
+    color: "blue",
     branch: "dev",
     protected: false,
     deployedByTool: true,
@@ -307,7 +310,8 @@ export const FIXED_ENVIRONMENTS = [
   {
     slug: "staging",
     name: "Staging",
-    color: "slate",
+    icon: "flask-conical",
+    color: "amber",
     branch: "staging",
     protected: true,
     deployedByTool: false,
@@ -316,7 +320,8 @@ export const FIXED_ENVIRONMENTS = [
   {
     slug: "production",
     name: "Production",
-    color: null,
+    icon: "rocket",
+    color: "pink",
     branch: "main",
     protected: true,
     deployedByTool: false,
@@ -325,7 +330,8 @@ export const FIXED_ENVIRONMENTS = [
 ] as const satisfies readonly {
   slug: string;
   name: string;
-  color: PlaceColor | null;
+  icon: PlaceIcon;
+  color: PlaceColor;
   branch: string;
   protected: boolean;
   deployedByTool: boolean;
