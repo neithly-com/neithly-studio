@@ -21,7 +21,7 @@ Choose its model: **NestJS**, with workflows, events and tables, or one an exten
 as **FastAPI**, in Python (import it first, see [Extensions](projects.md#extensions)), with its health, its admin API and its logs, which reads the tables of
 the project through SQLAlchemy. Workflows and events stay in the NestJS APIs.
 The page of each application names its framework, as its code says it; a FastAPI one has no tab
-Workflows. Its **Settings** tab, opened by the gear of the application on the project page, changes its name and its group (chosen in the list, or **New group…** names another; a group exists while an application is in it); its folder and its type are read from the code.
+Workflows. Its **Settings** tab, opened by the gear of the application on the project page, changes its name and its group (chosen in the list, or **New group…** names another; a group exists while an application is in it); its folder and its type are read from the code. A website, or an application that is not running, has no tabs: its settings are at the foot of its page.
 Committed on the branch of Dev, it runs there at once, before any merge. Deleted on that branch, it
 stops there, and stays in the project as long as the default branch has it.
 
