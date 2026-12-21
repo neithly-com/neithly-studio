@@ -150,12 +150,16 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
     expect(others.some((parameter) => parameter.name === "Idempotency-Key")).toBe(false);
   });
 
-  it("still makes the document in preview, as `pnpm dev` does, where nothing is instantiated", async () => {
+  it("declares it in the document made in preview, as `pnpm dev` does, where nothing is instantiated", async () => {
     @Module({ imports: [AppModule, ProbeModule] })
     class PreviewModule {}
     const preview = await NestFactory.create(PreviewModule, { preview: true, logger: false });
     try {
-      expect(createOpenApiDocument(preview).paths["/idempotency-probe/invoices"]).toBeDefined();
+      expect(
+        createOpenApiDocument(preview).paths["/idempotency-probe/invoices"]?.post?.parameters,
+      ).toContainEqual(
+        expect.objectContaining({ name: "Idempotency-Key", in: "header", required: false }),
+      );
     } finally {
       await preview.close();
     }

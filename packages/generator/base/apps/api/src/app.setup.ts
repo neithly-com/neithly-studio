@@ -1,4 +1,7 @@
 import type { INestApplication, NestApplicationOptions } from "@nestjs/common";
+// piece:engine
+import { ModulesContainer } from "@nestjs/core";
+// end piece:engine
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 import { z } from "zod";
@@ -18,7 +21,7 @@ import { TEST_WRITES } from "#src/admin/test-mode/test.controller";
 import { type ApiEnv, ENV } from "#src/env";
 // piece:engine
 import { addIdempotencyHeader } from "#src/workflows/idempotency-header";
-import { WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
+import { routesOfModules } from "#src/workflows/workflows.module";
 // end piece:engine
 
 /**
@@ -90,11 +93,7 @@ export function createOpenApiDocument(app: INestApplication) {
   });
   // piece:engine
   // The routes that run a workflow take an idempotency key.
-  // A preview app (`openapi.ts`, run by `pnpm dev`) instantiates nothing and Nest discovers no
-  // workflow there, so there is no catalog: the document then lacks the header, which only the
-  // running app declares.
-  const catalog = app.get<WorkflowCatalog | null>(WORKFLOW_CATALOG, { strict: false });
-  if (catalog) addIdempotencyHeader(document, catalog);
+  addIdempotencyHeader(document, routesOfModules(app.get(ModulesContainer, { strict: false })));
   // end piece:engine
   return document;
 }
