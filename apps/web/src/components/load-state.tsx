@@ -171,7 +171,7 @@ export function StateBlock({
 export function PageState(props: Parameters<typeof StateBlock>[0]) {
   return (
     <PageBody
-      width="narrow"
+      width="form"
       className="min-h-[calc(100dvh-var(--header-h)-var(--safe-bottom))] justify-center"
     >
       <StateBlock {...props} />

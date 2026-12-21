@@ -15,6 +15,12 @@ forms; this guide says how they look and respond.
   cards or anything else). The runs page is the model, and `ListHead` and `SearchField`
   (`components/list-head.tsx`) draw it for every list: Projects, Workflows, Events, Flow, Runs. The
   title stays through loading, error and empty states, which each say their own sentence under it.
+- Every page that is not a list or a dashboard has one width, `PageBody width="form"` (720 px), and
+  is centred beside the sidebar. A form in a tab of a wide page (an application's settings, an
+  extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left.
+- A settings page is cut into cards, one per subject (identity, appearance, branch…), each with its
+  title; a toggle with its explanation is a bordered row, the switch on the right. A text that only
+  says what everyone knows (what an identifier is) is left out.
 - The main action of a list ("New project") sits right of the search, never in the top bar.
 - A detail opened from a list is a side panel. A list whose items have no detail says so; it does
   not open nothing. The exception is an extension, whose detail is long (documentation, images,
@@ -37,7 +43,11 @@ forms; this guide says how they look and respond.
 - Deleting or removing is a red trash icon button (`IconButton`), never a cross, and never with a
   "Cancel" beside it.
 - What cannot be undone (deleting, discarding a change) asks for confirmation first
-  (`confirm-deletion.tsx` for what has a name to type).
+  (`confirm-deletion.tsx` for what has a name to type). Every such dialog is built on
+  `components/confirmation.tsx`: a heading with the icon of its risk and what it concerns in a chip
+  (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
+  amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a
+  wall of sentences.
 - A read-only item shows a lock badge "readonly", not a sentence: the items of a list keep one
   height.
 - Back and Forward move one screen at a time. Showing another object (a table, a tab, an opened

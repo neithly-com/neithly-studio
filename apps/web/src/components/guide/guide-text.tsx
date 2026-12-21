@@ -22,7 +22,7 @@ export function GuideText({ page, language }: { page: GuidePage; language: strin
     <>
       <PageTitle parts={page === "README" ? [title] : [title, t("help.title")]} />
       <PageHeader crumbs={crumbs} />
-      <PageBody width="narrow" className="gap-4">
+      <PageBody width="form" className="gap-4">
         <PageHeading>{title}</PageHeading>
         <Markdown source={body} level={1} links={guideLinks} ids={ids} />
       </PageBody>

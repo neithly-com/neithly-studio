@@ -14,6 +14,12 @@ import {
   useReadEnvironmentPlan,
 } from "#src/api/generated/api";
 import type { Project, ProjectEnvironmentsItem } from "#src/api/generated/api.schemas";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
@@ -295,16 +301,14 @@ function ActionDialog({
           }
         }}
       >
-        <div className="flex flex-col gap-1">
-          <Dialog.Title className="text-base font-semibold">
-            {about.question(environment.name)}
-          </Dialog.Title>
-          <p className="font-mono text-xs text-muted-foreground">
-            {target.workflow}
-            {target.runId && t("confirm.ofRun", { id: shortId(target.runId) })}
-          </p>
-        </div>
-        <Dialog.Description className="text-sm">{about.does}</Dialog.Description>
+        <ConfirmHeading
+          title={about.question(environment.name)}
+          target={`${target.workflow}${target.runId ? t("confirm.ofRun", { id: shortId(target.runId) }) : ""}`}
+          risk={about.destructive ? "lost" : "warning"}
+        />
+        <Consequences>
+          <Consequence tone={about.destructive ? "lost" : "warning"}>{about.does}</Consequence>
+        </Consequences>
         {asking && (
           <Field>
             <FieldLabel htmlFor={`${id}-name`}>
@@ -335,7 +339,7 @@ function ActionDialog({
             {failure}
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+        <ConfirmActions>
           {moot ? (
             // Its page shows the run as it is now, read again: nothing is left to do here.
             <Dialog.Close render={<Button />} disabled={busy}>
@@ -360,7 +364,7 @@ function ActionDialog({
                   : about.again}
             </Button>
           )}
-        </div>
+        </ConfirmActions>
         {asking && <TypeAllHint done={exact}>{t("confirm.whenTyped")}</TypeAllHint>}
       </form>
     </DialogShell>

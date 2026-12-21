@@ -7,6 +7,13 @@ A project is one git repository. The tool keeps its own copy of it, with or with
 A project page can carry a banner: a band of colour at the top. On the page, choose **Add a banner**
 (or **Change the banner**) and pick a colour of the palette; **Remove the banner** takes it away.
 
+## The settings
+
+The settings of a project, of an environment and of an application are cut into cards, one per
+subject (identity, appearance, branch…), in one centred column. The colour and the icon show
+their result as you choose them. Anything that deletes or discards asks first, and says what is
+lost (red), what to check (amber) and what stays (green).
+
 ## The projects page
 
 The home page lists the projects as **Cards** or as a **List**, one row each with its tags, what it is for, its environments and when it was opened here. The environments hold on one line: those the project deploys, three at most (Local, each person's own, is left out), then **+N** to the page of the project, which shows them all; each mark turns while its state is asked, then shows it. The choice is kept in this browser. Search, tags and group narrow both views.

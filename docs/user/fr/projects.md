@@ -8,6 +8,13 @@ La page d'un projet peut porter une bannière : une bande de couleur en haut. Su
 **Ajouter une bannière** (ou **Changer la bannière**) puis une couleur de la palette ; **Retirer la bannière**
 l'enlève.
 
+## Les réglages
+
+Les réglages d'un projet, d'un environnement et d'une application sont découpés en cartes, une par
+sujet (identité, apparence, branche…), dans une seule colonne centrée. La couleur et l'icône
+montrent leur résultat pendant que vous choisissez. Tout ce qui supprime ou abandonne demande
+d'abord, et dit ce qui est perdu (rouge), ce qu'il faut vérifier (orange) et ce qui reste (vert).
+
 ## La page des projets
 
 La page d'accueil liste les projets en **Cartes** ou en **Liste**, une ligne chacun avec ses étiquettes, ce à quoi il sert, ses environnements et la date de son ouverture ici. Les environnements tiennent sur une ligne : ceux que le projet déploie, trois au plus (Local, propre à chacun, est laissé de côté), puis **+N** vers la page du projet, qui les montre tous ; chaque marque tourne pendant que son état est demandé, puis le montre. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux affichages.

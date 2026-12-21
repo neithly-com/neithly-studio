@@ -230,8 +230,8 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   return (
     <form
       noValidate
-      aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+      aria-label={t("common:words.project")}
+      className="flex flex-col gap-4"
       onSubmit={async (event) => {
         event.preventDefault();
         setFailure(undefined);
@@ -277,113 +277,134 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
         }
       }}
     >
-      <h2 id={`${id}-title`} className="text-base font-semibold">
-        {t("common:words.project")}
-      </h2>
-      <div className="grid gap-4 @lg/page:grid-cols-2">
-        <Field data-invalid={errors.name !== undefined}>
-          <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
-          <Input
-            ref={field}
-            id={`${id}-name`}
-            value={name}
-            autoComplete="off"
-            aria-invalid={errors.name !== undefined}
-            onChange={(event) => typed(setName)(event.target.value)}
-          />
-          {errors.name !== undefined && <FieldError errors={[{ message: errors.name }]} />}
-        </Field>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">{t("settings.slug")}</span>
-          <code className="py-1 font-mono text-sm">{project.slug}</code>
-          <p className="text-sm text-muted-foreground">{t("settings.slugHint")}</p>
-        </div>
-      </div>
-      <AppearanceFields
-        of="project"
-        icon={look.icon}
-        color={look.color}
-        onChange={(value) => {
-          setLook(value);
-          setSaved(false);
-        }}
-      />
-      <Field data-invalid={errors.description !== undefined}>
-        <FieldLabel htmlFor={`${id}-description`}>{t("common:fields.description")}</FieldLabel>
-        <Textarea
-          id={`${id}-description`}
-          value={description}
-          rows={2}
-          maxLength={PROJECT_DESCRIPTION_MAX}
-          placeholder={t("settings.descriptionPlaceholder")}
-          aria-invalid={errors.description !== undefined}
-          aria-describedby={`${id}-description-help`}
-          onChange={(event) => typed(setDescription)(event.target.value)}
-        />
-        <FieldDescription id={`${id}-description-help`}>
-          {t("settings.descriptionHint")}
-        </FieldDescription>
-        {errors.description !== undefined && (
-          <FieldError errors={[{ message: errors.description }]} />
-        )}
-      </Field>
-      <div className="grid gap-4 @lg/page:grid-cols-2">
-        <Field data-invalid={errors.tags !== undefined}>
-          <FieldLabel htmlFor={`${id}-tags`}>{t("settings.tags")}</FieldLabel>
-          <TagField
-            id={`${id}-tags`}
-            value={tags}
-            known={suggestions}
-            max={MAX_PROJECT_TAGS}
-            invalid={errors.tags !== undefined}
-            placeholder={t("settings.tagsPlaceholder")}
-            describedBy={`${id}-tags-help`}
-            words={{
-              remove: (tag) => t("settings.removeTag", { tag }),
-              propositions: t("settings.tagSuggestions"),
-            }}
-            onChange={typed(setTags)}
-          />
-          <FieldDescription id={`${id}-tags-help`}>
-            {t("settings.tagsHint", { max: MAX_PROJECT_TAGS })}
-          </FieldDescription>
-          {errors.tags !== undefined && <FieldError errors={[{ message: errors.tags }]} />}
-        </Field>
-        <Field data-invalid={errors.group !== undefined}>
-          <FieldLabel htmlFor={`${id}-group`}>{t("common:fields.group")}</FieldLabel>
-          <Combobox
-            id={`${id}-group`}
-            value={naming ? NEW_GROUP : group}
-            aria-invalid={errors.group !== undefined}
-            aria-describedby={`${id}-group-help`}
-            options={[
-              { value: "", label: t("settings.noGroup") },
-              ...groups.map((name) => ({ value: name })),
-              { value: NEW_GROUP, label: t("settings.newGroup") },
-            ]}
-            onValueChange={(next) => {
-              setSaved(false);
-              setNaming(next === NEW_GROUP);
-              setGroup(next === NEW_GROUP ? "" : next);
-            }}
-          />
-          {naming && (
+      <section
+        aria-labelledby={`${id}-title`}
+        className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+      >
+        <h2 id={`${id}-title`} className="text-base font-semibold">
+          {t("settings.sections.identity")}
+        </h2>
+        <div className="grid gap-4 @lg/page:grid-cols-[1fr_auto]">
+          <Field data-invalid={errors.name !== undefined}>
+            <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
             <Input
-              aria-label={t("settings.newGroupName")}
-              value={group}
+              ref={field}
+              id={`${id}-name`}
+              value={name}
               autoComplete="off"
-              // The field was opened to be typed in.
-              // oxlint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus
+              aria-invalid={errors.name !== undefined}
+              onChange={(event) => typed(setName)(event.target.value)}
+            />
+            {errors.name !== undefined && <FieldError errors={[{ message: errors.name }]} />}
+          </Field>
+          <div className="flex flex-col gap-1.5 @lg/page:min-w-32">
+            <span className="text-sm font-medium">{t("settings.slug")}</span>
+            <code className="py-1.5 font-mono text-sm">{project.slug}</code>
+          </div>
+        </div>
+      </section>
+      <section
+        aria-labelledby={`${id}-look`}
+        className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+      >
+        <h2 id={`${id}-look`} className="text-base font-semibold">
+          {t("settings.sections.appearance")}
+        </h2>
+        <AppearanceFields
+          of="project"
+          name={name}
+          icon={look.icon}
+          color={look.color}
+          onChange={(value) => {
+            setLook(value);
+            setSaved(false);
+          }}
+        />
+      </section>
+      <section
+        aria-labelledby={`${id}-about`}
+        className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+      >
+        <h2 id={`${id}-about`} className="text-base font-semibold">
+          {t("settings.sections.about")}
+        </h2>
+        <Field data-invalid={errors.description !== undefined}>
+          <FieldLabel htmlFor={`${id}-description`}>{t("common:fields.description")}</FieldLabel>
+          <Textarea
+            id={`${id}-description`}
+            value={description}
+            rows={2}
+            maxLength={PROJECT_DESCRIPTION_MAX}
+            placeholder={t("settings.descriptionPlaceholder")}
+            aria-invalid={errors.description !== undefined}
+            aria-describedby={`${id}-description-help`}
+            onChange={(event) => typed(setDescription)(event.target.value)}
+          />
+          <FieldDescription id={`${id}-description-help`}>
+            {t("settings.descriptionHint")}
+          </FieldDescription>
+          {errors.description !== undefined && (
+            <FieldError errors={[{ message: errors.description }]} />
+          )}
+        </Field>
+        <div className="grid gap-4 @lg/page:grid-cols-2">
+          <Field data-invalid={errors.tags !== undefined}>
+            <FieldLabel htmlFor={`${id}-tags`}>{t("settings.tags")}</FieldLabel>
+            <TagField
+              id={`${id}-tags`}
+              value={tags}
+              known={suggestions}
+              max={MAX_PROJECT_TAGS}
+              invalid={errors.tags !== undefined}
+              placeholder={t("settings.tagsPlaceholder")}
+              describedBy={`${id}-tags-help`}
+              words={{
+                remove: (tag) => t("settings.removeTag", { tag }),
+                propositions: t("settings.tagSuggestions"),
+              }}
+              onChange={typed(setTags)}
+            />
+            <FieldDescription id={`${id}-tags-help`}>
+              {t("settings.tagsHint", { max: MAX_PROJECT_TAGS })}
+            </FieldDescription>
+            {errors.tags !== undefined && <FieldError errors={[{ message: errors.tags }]} />}
+          </Field>
+          <Field data-invalid={errors.group !== undefined}>
+            <FieldLabel htmlFor={`${id}-group`}>{t("common:fields.group")}</FieldLabel>
+            <Combobox
+              id={`${id}-group`}
+              value={naming ? NEW_GROUP : group}
               aria-invalid={errors.group !== undefined}
               aria-describedby={`${id}-group-help`}
-              onChange={(event) => typed(setGroup)(event.target.value)}
+              options={[
+                { value: "", label: t("settings.noGroup") },
+                ...groups.map((name) => ({ value: name })),
+                { value: NEW_GROUP, label: t("settings.newGroup") },
+              ]}
+              onValueChange={(next) => {
+                setSaved(false);
+                setNaming(next === NEW_GROUP);
+                setGroup(next === NEW_GROUP ? "" : next);
+              }}
             />
-          )}
-          <FieldDescription id={`${id}-group-help`}>{t("settings.groupHint")}</FieldDescription>
-          {errors.group !== undefined && <FieldError errors={[{ message: errors.group }]} />}
-        </Field>
-      </div>
+            {naming && (
+              <Input
+                aria-label={t("settings.newGroupName")}
+                value={group}
+                autoComplete="off"
+                // The field was opened to be typed in.
+                // oxlint-disable-next-line jsx-a11y/no-autofocus
+                autoFocus
+                aria-invalid={errors.group !== undefined}
+                aria-describedby={`${id}-group-help`}
+                onChange={(event) => typed(setGroup)(event.target.value)}
+              />
+            )}
+            <FieldDescription id={`${id}-group-help`}>{t("settings.groupHint")}</FieldDescription>
+            {errors.group !== undefined && <FieldError errors={[{ message: errors.group }]} />}
+          </Field>
+        </div>
+      </section>
       <FormError message={failure} />
       <div className="flex flex-wrap items-center justify-end gap-3">
         <p role="status" className="text-sm text-muted-foreground">

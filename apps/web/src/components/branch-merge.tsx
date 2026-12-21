@@ -13,6 +13,7 @@ import {
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
+import { ConfirmHeading } from "#src/components/confirmation";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypeAllHint } from "#src/components/type-all-hint";
@@ -157,9 +158,7 @@ export function BranchMergeDialog({
           }
         }}
       >
-        <Dialog.Title className="text-base font-semibold">
-          {t("branchMerge.title", { source })}
-        </Dialog.Title>
+        <ConfirmHeading title={t("branchMerge.title", { source })} target={source} risk="warning" />
         <Field>
           <FieldLabel htmlFor={`${id}-target`}>{t("branchMerge.target")}</FieldLabel>
           <BranchSelect

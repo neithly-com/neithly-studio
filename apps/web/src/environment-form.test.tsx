@@ -166,9 +166,10 @@ describe("an environment of the project", () => {
       .toBeVisible();
     await expect.element(screen.getByText("Déployé par vous,")).toBeVisible();
     await expect.element(screen.getByText("production", { exact: true })).toBeVisible();
-    await expect
-      .element(screen.getByText("L'identifiant ne change pas : il est dans les adresses."))
-      .toBeVisible();
+    // The identifier is said, not explained: everyone knows what an identifier is (R41).
+    expect(
+      screen.getByText("L'identifiant ne change pas : il est dans les adresses.").elements(),
+    ).toEqual([]);
     expect(screen.getByRole("textbox", { name: "Identifiant" }).elements()).toEqual([]);
     expect(screen.getByRole("button", { name: /Supprimer/ }).elements()).toEqual([]);
     expect(screen.getByRole("switch", { name: "Déployé par l'outil" }).elements()).toEqual([]);

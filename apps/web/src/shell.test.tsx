@@ -785,7 +785,7 @@ describe("the frame of a page", () => {
           const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
           // Centred beside the sidebar, at most so wide.
           expect(box.width, where).toBeLessThanOrEqual(
-            (column === "narrow" ? 48 : 100) * rem + 0.5,
+            (column === "narrow" ? 45 : 100) * rem + 0.5,
           );
           expect(
             Math.abs(box.left - main.left - (main.right - box.right)),
