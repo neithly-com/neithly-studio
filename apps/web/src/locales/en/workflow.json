@@ -19,7 +19,13 @@
     "stale": "Its figures could not be refreshed: they are shown as they were.",
     "unfinished": "Unfinished",
     "lastRun": "Last run",
-    "lastFailure": "Last failure"
+    "lastFailure": "Last failure",
+    "callsNotCounted": "Its calls are not counted: the application serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}.",
+    "callsLoading": "Reading its calls…",
+    "calledIn": "Calls in {{hours}} h",
+    "callsByHour": "Calls of {{workflow}} per hour over 24 h: {{completed}}, {{failed}}.",
+    "endedCalls_one": "{{count, number}} ended well",
+    "endedCalls_other": "{{count, number}} ended well"
   },
   "versions": {
     "codeGone_one": "The code of v{{version}} is no longer in {{environment}}: an unfinished run cannot go on.",
@@ -59,7 +65,9 @@
     "view": "View of the steps",
     "flowchart": "Flowchart",
     "stack": "Stack",
-    "readOnly": "Read only: deployed code."
+    "readOnly": "Read only: deployed code.",
+    "code": "Code",
+    "codeOf": "Code of {{workflow}}"
   },
   "does": {
     "title": "What it does",
