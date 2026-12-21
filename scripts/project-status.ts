@@ -493,7 +493,11 @@ export function parentStatus(children: (string | undefined)[]): Status | undefin
  * epic whose last sub-issue was closed that way stayed On dev for ever, though all its code was on
  * staging. If every sub-issue was closed by hand, they speak for it.
  */
-export function parentStatusPlaced(children: { status: string | undefined; byHand: boolean }[]) {
+export function parentStatusPlaced(
+  all: { status: string | undefined; byHand: boolean; givenUp?: boolean }[],
+) {
+  // A sub-issue given up (closed as not planned) has no code to wait for, whatever its status.
+  const children = all.filter((child) => !child.givenUp);
   const placed = children.filter((child) => !child.byHand);
   return parentStatus((placed.length > 0 ? placed : children).map((child) => child.status));
 }
@@ -737,6 +741,9 @@ async function reconcile(context: Context) {
         children.map((child) => ({
           status: statusOf.get(child.number) ?? items.get(child.number)?.status,
           byHand: byHand.has(child.number),
+          givenUp:
+            items.get(child.number)?.state === "CLOSED" &&
+            items.get(child.number)?.reason === "NOT_PLANNED",
         })),
       );
       if (status) {
