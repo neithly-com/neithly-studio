@@ -27,8 +27,11 @@ export interface DataFilter {
 
 export type DataFilterNode = DataFilter | { all: DataFilterNode[] } | { any: DataFilterNode[] };
 
-/** The most levels of groups, the list itself counted: that of the conditions of an If. */
-export const MAX_FILTER_DEPTH = 4;
+/**
+ * The most levels of groups: the 4 of the conditions of an If, and one more for the group of a list
+ * the editor joins by "or". As the admin API reads.
+ */
+export const MAX_FILTER_DEPTH = 5;
 
 /** At most this many filters and groups in a list or a group, as the admin API reads. */
 export const MAX_FILTER_ITEMS = 20;

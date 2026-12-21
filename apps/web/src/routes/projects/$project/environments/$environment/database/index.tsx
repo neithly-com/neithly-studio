@@ -41,7 +41,7 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
     filters: z
       .array(dataFilterNodeSchema)
       .max(MAX_FILTER_ITEMS)
-      .refine((nodes) => filterDepth(nodes) < MAX_FILTER_DEPTH)
+      .refine((nodes) => filterDepth(nodes) <= MAX_FILTER_DEPTH)
       .optional()
       .catch(undefined),
   }),

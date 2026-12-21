@@ -29,6 +29,7 @@ import {
   FILTER_OPS,
   type FilterOp,
   leavesOf,
+  MAX_FILTER_ITEMS,
   nodesOf,
   pruned,
   treeOf,
@@ -328,6 +329,7 @@ export function FiltersPanel({
             disabled={false}
             onChange={(tree) => onChange(nodesOf(tree))}
             newLeaf={() => newFilter(table)}
+            maxItems={MAX_FILTER_ITEMS}
             leafLabel={(number) => t("filters.filter", { number })}
             empty={<p className="text-sm text-muted-foreground">{t("filters.none")}</p>}
             renderLeaf={(filter, change) => (

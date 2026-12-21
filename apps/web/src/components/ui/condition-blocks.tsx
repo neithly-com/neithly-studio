@@ -52,6 +52,7 @@ export function ConditionBlocks<TLeaf extends object>({
   newLeaf,
   leafLabel,
   empty,
+  maxItems,
 }: {
   tree: ConditionGroup<TLeaf>;
   disabled: boolean;
@@ -69,6 +70,8 @@ export function ConditionBlocks<TLeaf extends object>({
   leafLabel?: (number: number) => string;
   /** What the tree says when it holds nothing. */
   empty?: ReactNode;
+  /** The most items a group holds: past it, nothing is added to it. */
+  maxItems?: number;
 }) {
   const { t } = useTranslation("parts");
   // What is being dragged, by its path: dropped on a row, it moves to sit before it.
@@ -143,16 +146,22 @@ export function ConditionBlocks<TLeaf extends object>({
           ? { ...tree, items: [...tree.items, item] }
           : replacedItem(tree, here, { ...level, items: [...level.items, item] }),
       );
+    const full = maxItems !== undefined && level.items.length >= maxItems;
     return (
       <div className="flex flex-wrap items-center gap-1">
-        <Button variant="ghost" size="sm" disabled={disabled} onClick={() => add(newLeaf())}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled || full}
+          onClick={() => add(newLeaf())}
+        >
           <Plus aria-hidden /> {t("conditionForm.add")}
         </Button>
         {depth < MAX_CONDITION_DEPTH && (
           <Button
             variant="ghost"
             size="sm"
-            disabled={disabled}
+            disabled={disabled || full}
             onClick={() =>
               add({
                 connective: level.connective === "and" ? "or" : "and",
