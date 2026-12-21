@@ -165,7 +165,7 @@ const BOOKING = `
     await this.book(input.id, input.quantity);`;
 
 describe("a workflow that reads a table, decides, then writes it", () => {
-  it("is warned about, with the setting that mends it (K19)", () => {
+  it("is warned about, with how to mend it in the code (K19)", () => {
     expect(saidOf(BOOKING)).toEqual([
       {
         code: "read-then-write",

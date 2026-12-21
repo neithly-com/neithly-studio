@@ -81,6 +81,8 @@ workflow run in the request has no run row, so it has nothing to hold a key.
 - Cost: one insert per request that carries a key, and a table that grows by the traffic of 24 hours.
 - Limit: a key protects against _repeats_, not against two real requests that carry two keys and
   touch the same row. Only 9 does, which is why it is part of the same decision.
+- Migration note: a project made before takes the table with its own `db:generate` and migration after it updates the engine. Until then a request with a key fails at the claim and each catch-up pass logs a warning from the cleanup of expired keys.
+- Scope of a key: the sender is the hash of the credential headers (`authorization`, `x-api-key`, `cookie`). A rotating cookie changes the scope, so a browser retry after a rotation runs again; scoping by the identity of the app, when it has one, is a later improvement. Requests with no credentials share one scope, which is fine because keys are random.
 - Data model: one table in the generated project (additive, no existing rows). API contract: an
   optional header on the routes that start a workflow, three new answers (replay header, 409, 422).
 
@@ -89,6 +91,6 @@ workflow run in the request has no run row, so it has nothing to hold a key.
 1. Engine: the table, the `Store` methods, `runSync(workflow, input, { idempotencyKey })`, the
    cleanup, with the eight conditions of the test plan (concurrency first).
 2. Generated API: the header on the routes that start a workflow, in the OpenAPI.
-3. Generated front: the client sends the key (kept per intent, disabled button).
+3. Generated front: the client sends the key (kept per intent, disabled button). Left to #931, with the front apps.
 4. Conditional write (plain Drizzle, no helper), and the new text of the warning.
 5. Console: stop offering « One at a time » for new workflows; guide and test plan.
