@@ -42,6 +42,7 @@ import {
   useReadDev,
 } from "#src/api/generated/api";
 import type { Job, Project } from "#src/api/generated/api.schemas";
+import { AnsiText } from "#src/components/ansi-text";
 import { blockingMigration, RemoveMigrationsDialog } from "#src/components/blocking-migrations";
 import { Loading } from "#src/components/load-state";
 import { badgeClassName, type Tone } from "#src/components/project-status";
@@ -56,7 +57,6 @@ import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { withoutAnsi } from "#src/lib/ansi";
 import { withValueForRows } from "#src/lib/data/migration-values";
 import { overviewLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
@@ -197,7 +197,7 @@ export function JobDialog({
             </span>
             {step.output !== "" && (
               <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap">
-                {withoutAnsi(step.output)}
+                <AnsiText text={step.output} />
               </pre>
             )}
           </li>
