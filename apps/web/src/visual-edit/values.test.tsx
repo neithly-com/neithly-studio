@@ -63,6 +63,8 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     const condition = drawer.getByRole("group", { name: "Condition", exact: true });
     await expect
       .element(condition.getByRole("button", { name: "Expression" }))
@@ -114,6 +116,33 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toBeVisible();
   });
 
+  it("(#518) shows the form first, says a name tested false, and leaves true once it is empty", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    await expect
+      .element(drawer.getByRole("button", { name: "Formulaire" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await drawer.getByRole("combobox", { name: "Comparaison" }).selectOptions("falsy");
+    await expect.poll(() => formats.at(-1), SOON).toContain("if (!input.order_id) {");
+    await expect.poll(() => saves.at(-1), SOON).toContain("if (!input.order_id) {");
+    // A test has no right side; the form still says it once the code is read again.
+    await expect
+      .element(drawer.getByRole("textbox", { name: "Côté droit" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(drawer.getByRole("combobox", { name: "Comparaison" }))
+      .toHaveValue("falsy");
+
+    await drawer.getByRole("button", { name: "Retirer la condition" }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain("if (true) {");
+    await expect
+      .element(drawer.getByText("Toujours vrai : ajoutez une condition pour choisir la branche."))
+      .toBeVisible();
+    await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain("if (value === null) {");
+  });
+
   it("(#517) adds a group in the condition, joined the other way, its own switch and border", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
@@ -139,6 +168,8 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     await drawer
       .getByRole("group", { name: "Condition", exact: true })
       .getByRole("button", { name: "Ouvrir dans le code" })
@@ -161,6 +192,8 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     const field = drawer
       .getByRole("group", { name: "Condition", exact: true })
       .getByRole("textbox");
@@ -293,6 +326,8 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     const condition = drawer.getByRole("group", { name: "Condition", exact: true });
     await condition.getByRole("textbox").fill("input.order_id");
     await userEvent.keyboard("{Enter}");

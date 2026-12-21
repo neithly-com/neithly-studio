@@ -592,7 +592,12 @@
     "remove": "Retirer la condition",
     "addGroup": "Ajouter un groupe",
     "group": "Groupe",
-    "removeGroup": "Retirer le groupe"
+    "removeGroup": "Retirer le groupe",
+    "tests": {
+      "truthy": "est vrai",
+      "falsy": "est faux"
+    },
+    "always": "Toujours vrai : ajoutez une condition pour choisir la branche."
   },
   "conditionHint": "Vraie : Alors ; fausse : Sinon.",
   "settings": {

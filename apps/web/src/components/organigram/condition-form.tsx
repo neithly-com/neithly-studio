@@ -1,4 +1,5 @@
 import {
+  comparesTwo,
   type Comparison,
   COMPARISONS,
   type ConditionGroup,
@@ -6,6 +7,8 @@ import {
   conditionTree,
   MAX_CONDITION_DEPTH,
   moveCondition,
+  type Test,
+  TESTS,
   writeCondition,
 } from "@repo/element-index";
 import { GripVertical, Plus } from "lucide-react";
@@ -19,9 +22,10 @@ import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { cn } from "#src/lib/utils";
 
-// The condition of an If as a form (#518): comparisons of two pieces of code, joined by and or
-// or. Each change writes the whole condition from its tree; what the form cannot say (a call, a
-// `!x`) stays in the Code view, where the switch is held.
+// The condition of an If as a form (#518): comparisons of two pieces of code, or a name tested
+// true or false, joined by and or or, as the filter of a read is built. Each change writes the
+// whole condition from its tree; what the form cannot say (a call) stays in the Code view, where
+// the switch is held.
 
 const SYMBOLS: Record<Comparison, string> = {
   "===": "=",
@@ -69,8 +73,7 @@ export function ConditionForm({
   const [busy, setBusy] = useState(false);
   if (!tree) return null;
   const write = async (next: ConditionGroup) => {
-    // A group with nothing in it is no condition: the last one stays.
-    if (next.items.length === 0) return undefined;
+    // Taking off the last condition leaves `true`, the condition of a new If.
     setBusy(true);
     try {
       const why = await onWrite(writeCondition(next));
@@ -117,7 +120,6 @@ export function ConditionForm({
         aria-label={t("conditionForm.connective")}
         value={level.connective}
         disabled={disabled || busy}
-        wrapperClassName="w-24"
         onChange={(event) =>
           void write(
             here.length === 0
@@ -139,8 +141,7 @@ export function ConditionForm({
       );
     const leaf: ConditionLeaf = { left: "value", operator: "===", right: "null" };
     return (
-      <div className="flex items-center gap-2">
-        {connective(level, here)}
+      <div className="flex flex-wrap items-center gap-1">
         <Button variant="ghost" size="sm" disabled={disabled || busy} onClick={() => add(leaf)}>
           <Plus aria-hidden /> {t("conditionForm.add")}
         </Button>
@@ -160,7 +161,7 @@ export function ConditionForm({
     );
   };
   const group = (level: ConditionGroup, path: number[], depth: number) => (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       {level.items.map((item, index) => {
         const here = [...path, index];
         return "items" in item ? (
@@ -176,6 +177,8 @@ export function ConditionForm({
                 aria-hidden
                 className="size-4 shrink-0 cursor-grab text-muted-foreground"
               />
+              {/* Above its conditions, one switch for them all (and or or), as in the feedback. */}
+              <span className="mr-auto">{connective(item, here)}</span>
               <RemoveButton
                 label={t("conditionForm.removeGroup")}
                 disabled={disabled || busy}
@@ -196,50 +199,72 @@ export function ConditionForm({
               aria-hidden
               className="mt-2 size-4 shrink-0 cursor-grab text-muted-foreground"
             />
-            <Input
-              aria-label={t("conditionForm.left")}
-              className="min-w-0 flex-1 font-mono"
-              defaultValue={item.left}
-              disabled={disabled || busy}
-              onBlur={(event) => {
-                const left = event.target.value.trim();
-                if (left !== item.left && left !== "") {
-                  void write(replaced(tree, here, { ...item, left }));
-                }
-              }}
-            />
-            <Select
-              aria-label={t("conditionForm.operator")}
-              value={item.operator}
-              disabled={disabled || busy}
-              wrapperClassName="shrink-0"
-              onChange={(event) =>
-                void write(
-                  replaced(tree, here, { ...item, operator: event.target.value as Comparison }),
-                )
-              }
-            >
-              {COMPARISONS.map((operator) => (
-                <option key={operator} value={operator}>
-                  {SYMBOLS[operator]}
-                </option>
-              ))}
-            </Select>
-            <Input
-              aria-label={t("conditionForm.right")}
-              className="min-w-0 flex-1 font-mono"
-              defaultValue={item.right}
-              disabled={disabled || busy}
-              onBlur={(event) => {
-                const right = event.target.value.trim();
-                if (right !== item.right && right !== "") {
-                  void write(replaced(tree, here, { ...item, right }));
-                }
-              }}
-            />
+            {/* What is compared on its own line, whole: the drawer is too narrow for three
+                fields in a row, where a path such as input.order_id was cut. */}
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Input
+                aria-label={t("conditionForm.left")}
+                className="w-full font-mono"
+                key={`${index}:${item.left}`}
+                defaultValue={item.left}
+                disabled={disabled || busy}
+                onBlur={(event) => {
+                  const left = event.target.value.trim();
+                  if (left !== item.left && left !== "") {
+                    void write(replaced(tree, here, { ...item, left }));
+                  }
+                }}
+              />
+              <div className="flex min-w-0 gap-2">
+                <Select
+                  aria-label={t("conditionForm.operator")}
+                  value={item.operator}
+                  disabled={disabled || busy}
+                  wrapperClassName="w-28 shrink-0"
+                  onChange={(event) => {
+                    const operator = event.target.value as Comparison | Test;
+                    // A test has one side; a comparison given to it starts against null, as a new one.
+                    const next: ConditionLeaf = (TESTS as readonly string[]).includes(operator)
+                      ? { left: item.left, operator: operator as Test }
+                      : {
+                          left: item.left,
+                          operator: operator as Comparison,
+                          right: comparesTwo(item) ? item.right : "null",
+                        };
+                    void write(replaced(tree, here, next));
+                  }}
+                >
+                  {COMPARISONS.map((operator) => (
+                    <option key={operator} value={operator}>
+                      {SYMBOLS[operator]}
+                    </option>
+                  ))}
+                  {TESTS.map((test) => (
+                    <option key={test} value={test}>
+                      {t(`conditionForm.tests.${test}`)}
+                    </option>
+                  ))}
+                </Select>
+                {comparesTwo(item) ? (
+                  <Input
+                    key={`${index}:${item.right}`}
+                    aria-label={t("conditionForm.right")}
+                    className="min-w-0 flex-1 font-mono"
+                    defaultValue={item.right}
+                    disabled={disabled || busy}
+                    onBlur={(event) => {
+                      const right = event.target.value.trim();
+                      if (right !== item.right && right !== "") {
+                        void write(replaced(tree, here, { ...item, right }));
+                      }
+                    }}
+                  />
+                ) : null}
+              </div>
+            </div>
             <RemoveButton
               label={t("conditionForm.remove")}
-              disabled={disabled || busy || (level === tree && level.items.length === 1)}
+              disabled={disabled || busy}
               onClick={() => void write(replaced(tree, here, undefined))}
             />
           </div>
@@ -249,6 +274,10 @@ export function ConditionForm({
   );
   return (
     <div className="flex flex-col gap-2">
+      {tree.items.length === 0 && (
+        <span className="text-xs text-muted-foreground">{t("conditionForm.always")}</span>
+      )}
+      {tree.items.length > 1 && <span>{connective(tree, [])}</span>}
       {group(tree, [], 0)}
       {adders(tree, [], 0)}
       <FieldError className="text-xs">{error}</FieldError>

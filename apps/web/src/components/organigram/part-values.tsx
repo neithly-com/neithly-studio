@@ -1105,8 +1105,8 @@ export function ValueEditor({
 const AGGREGATES = ["sum", "avg", "min", "max"] as const;
 
 /**
- * The condition of an If: a form of comparisons when the code is one the form can say, with a
- * switch to the code; the code alone else (#518).
+ * The condition of an If: a form of comparisons when the code is one the form can say, shown
+ * first, with a switch to the code; the code alone else (#518).
  */
 function IfCondition({
   test,
@@ -1120,8 +1120,9 @@ function IfCondition({
   onWrite: (code: string) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("parts");
-  const [view, setView] = useState<"form" | "code">("code");
   const form = canBeAForm(test.code);
+  // The form first, as the filter of a read (#518); the code when the form cannot say it.
+  const [view, setView] = useState<"form" | "code">("form");
   if (!form || view === "code") {
     return (
       <div className="flex flex-col gap-2">
@@ -1147,20 +1148,18 @@ function ViewSwitch({
   onChange: (next: "form" | "code") => void;
 }) {
   const { t } = useTranslation("parts");
+  // Two views of one condition: the whole width of the drawer (docs/dev/interface.md).
   return (
-    <div role="group" aria-label={t("conditionForm.view")} className="flex gap-1">
-      {(["form", "code"] as const).map((choice) => (
-        <Button
-          key={choice}
-          variant={view === choice ? "outline" : "ghost"}
-          size="xs"
-          aria-pressed={view === choice}
-          onClick={() => onChange(choice)}
-        >
-          {t(`conditionForm.${choice}`)}
-        </Button>
-      ))}
-    </div>
+    <Segmented
+      label={t("conditionForm.view")}
+      value={view}
+      fill
+      options={(["form", "code"] as const).map((choice) => ({
+        value: choice,
+        label: t(`conditionForm.${choice}`),
+      }))}
+      onChange={onChange}
+    />
   );
 }
 

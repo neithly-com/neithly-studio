@@ -6,12 +6,23 @@ import { Source, children } from "./syntax";
 export const COMPARISONS = ["===", "!==", ">", ">=", "<", "<="] as const;
 export type Comparison = (typeof COMPARISONS)[number];
 
-/** `order.total >= 100`: two sides, as code, and how they compare. */
-export interface ConditionLeaf {
-  left: string;
-  operator: Comparison;
-  right: string;
-}
+/**
+ * What a condition says of one side alone: that it is true (`paid`) or false (`!paid`), as the If
+ * of the feedback reads `!jardinier.actif` (#518). Only a name or a path of names is read so: a
+ * call or a sum alone stays in the code.
+ */
+export const TESTS = ["truthy", "falsy"] as const;
+export type Test = (typeof TESTS)[number];
+
+/** `order.total >= 100`: two sides, as code, and how they compare; one side for a test. */
+export type ConditionLeaf =
+  | { left: string; operator: Comparison; right: string }
+  | { left: string; operator: Test };
+
+/** Whether the operator of a condition compares two sides, or tests one. */
+export const comparesTwo = (
+  leaf: ConditionLeaf,
+): leaf is Extract<ConditionLeaf, { operator: Comparison }> => "right" in leaf;
 
 /** Conditions joined by `&&` (and) or `||` (or); a group in a group is one in parentheses. */
 export interface ConditionGroup {
@@ -31,11 +42,13 @@ const JS: Record<string, Comparison> = {
 };
 
 /**
- * A condition as a form says it (#518): comparisons of two pieces of code, joined by and or or,
- * in groups. Undefined for any other expression (a call, a `!x`, a value alone): that one is
- * written in the Code view only, so the form never rewrites what it does not understand.
+ * A condition as a form says it (#518): comparisons of two pieces of code, or a name tested true
+ * or false, joined by and or or, in groups; `true`, the condition of a new If, is a group with
+ * nothing in it. Undefined for any other expression (a call, a value alone): that one is written
+ * in the Code view only, so the form never rewrites what it does not understand.
  */
 export function conditionTree(condition: string): ConditionGroup | undefined {
+  if (condition.trim() === "true") return { connective: "and", items: [] };
   const source = new Source(`(${condition});`);
   const outer = source.top.firstChild?.firstChild;
   const inner = outer?.name === "ParenthesizedExpression" ? children(outer)[0] : undefined;
@@ -84,6 +97,14 @@ function parsed(source: Source, node: SyntaxNode): ConditionLeaf | ConditionGrou
     const right = parsed(source, joined.right);
     return left && right ? { connective: joined.op, items: [...left, right] } : undefined;
   }
+  if (isPath(source, node)) return { left: source.of(node).trim(), operator: "truthy" };
+  if (node.name === "UnaryExpression") {
+    const [op, operand] = children(node);
+    if (op && source.of(op) === "!" && operand && isPath(source, operand)) {
+      return { left: source.of(operand).trim(), operator: "falsy" };
+    }
+    return undefined;
+  }
   const [left, operator, right] = children(node);
   if (node.name !== "BinaryExpression" || operator?.name !== "CompareOp" || !left || !right) {
     return undefined;
@@ -94,8 +115,18 @@ function parsed(source: Source, node: SyntaxNode): ConditionLeaf | ConditionGrou
     : undefined;
 }
 
+/** `paid` or `order.customer.active`: a name, or names joined by dots, nothing computed. */
+function isPath(source: Source, node: SyntaxNode): boolean {
+  return (
+    (node.name === "VariableName" || node.name === "MemberExpression") &&
+    /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/.test(source.of(node).trim())
+  );
+}
+
 /** The code of a tree: a group inside another in parentheses, as the formatter keeps them. */
 export function writeCondition(group: ConditionGroup): string {
+  // A group emptied of its conditions is always true, as a new If starts.
+  if (group.items.length === 0) return "true";
   const join = group.connective === "and" ? " && " : " || ";
   return group.items
     .map((item) =>
@@ -103,9 +134,14 @@ export function writeCondition(group: ConditionGroup): string {
         ? item.items.length === 1
           ? writeCondition(item)
           : `(${writeCondition(item)})`
-        : `${item.left} ${item.operator} ${item.right}`,
+        : writeLeaf(item),
     )
     .join(join);
+}
+
+function writeLeaf(leaf: ConditionLeaf): string {
+  if (!comparesTwo(leaf)) return leaf.operator === "truthy" ? leaf.left : `!${leaf.left}`;
+  return `${leaf.left} ${leaf.operator} ${leaf.right}`;
 }
 
 /** The deepest a group may sit in the form: more is written in the Code view (#517). */

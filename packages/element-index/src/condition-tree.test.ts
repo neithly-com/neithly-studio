@@ -34,9 +34,38 @@ describe("a condition as a form says it (#518)", () => {
   });
 
   it("leaves what a form cannot say to the code", () => {
-    for (const code of ["!paid", "items.includes(x)", "paid", "a + b", "a === 1 &&", "a ?? b"]) {
+    for (const code of [
+      "items.includes(x)",
+      "!items.includes(x)",
+      "!!paid",
+      "a?.b",
+      "a[0]",
+      "a + b",
+      "a === 1 &&",
+      "a ?? b",
+      "false",
+    ]) {
       expect(conditionTree(code)).toBeUndefined();
     }
+  });
+
+  it("reads a name alone as true, and a name after ! as false, as the If of the feedback", () => {
+    expect(conditionTree("!jardinier.actif")).toEqual({
+      connective: "and",
+      items: [{ left: "jardinier.actif", operator: "falsy" }],
+    });
+    expect(conditionTree("paid && order.total > 0")).toEqual({
+      connective: "and",
+      items: [
+        { left: "paid", operator: "truthy" },
+        { left: "order.total", operator: ">", right: "0" },
+      ],
+    });
+  });
+
+  it("reads true, the condition of a new If, as no condition, and writes no condition as true", () => {
+    expect(conditionTree("true")).toEqual({ connective: "and", items: [] });
+    expect(writeCondition({ connective: "or", items: [] })).toBe("true");
   });
 
   it("writes back what it read", () => {
@@ -44,6 +73,9 @@ describe("a condition as a form says it (#518)", () => {
       "order.total >= 100",
       'a === 1 && b !== "x" && (c < 2 || d > 3)',
       "a === 1 || b === 2",
+      "!jardinier.actif",
+      "paid || (order.total > 0 && !order.cancelled)",
+      "true",
     ]) {
       expect(writeCondition(conditionTree(code)!)).toBe(code);
     }

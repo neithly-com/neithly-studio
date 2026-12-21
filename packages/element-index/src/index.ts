@@ -1,6 +1,7 @@
 export { conditionInWords, type ConditionWords, type Words } from "./condition";
 export {
   COMPARISONS,
+  comparesTwo,
   type Comparison,
   type ConditionGroup,
   type ConditionLeaf,
@@ -8,6 +9,8 @@ export {
   conditionTree,
   MAX_CONDITION_DEPTH,
   moveCondition,
+  TESTS,
+  type Test,
   writeCondition,
 } from "./condition-tree";
 export { type Constant, constantsOf, type ImportedName, importedNames } from "./constants";

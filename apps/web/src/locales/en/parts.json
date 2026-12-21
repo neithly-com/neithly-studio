@@ -586,7 +586,12 @@
     "remove": "Remove the condition",
     "addGroup": "Add a group",
     "group": "Group",
-    "removeGroup": "Remove the group"
+    "removeGroup": "Remove the group",
+    "tests": {
+      "truthy": "is true",
+      "falsy": "is false"
+    },
+    "always": "Always true: add a condition to choose the branch."
   },
   "conditionHint": "True: Then; false: Otherwise.",
   "settings": {
