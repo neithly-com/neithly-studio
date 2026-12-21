@@ -1,7 +1,7 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { TOOL_SIDE } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { RefreshCw } from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -10,6 +10,7 @@ import {
   getReadToolCodeConflictQueryOptions,
   getReadToolCodeQueryKey,
   updateToolCode,
+  useGetRepository,
   useReadToolCode,
 } from "#src/api/generated/api";
 import type {
@@ -28,11 +29,10 @@ import {
   settledCount,
   withChoice,
 } from "#src/components/conflict-files";
-import { LoadError } from "#src/components/load-state";
+import { LoadError, QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
 import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldLabel } from "#src/components/ui/field";
 import { Select } from "#src/components/ui/select";
@@ -44,48 +44,54 @@ import { setPreferences, usePreference } from "#src/lib/preferences";
 type Workspace = NonNullable<Repository["workspace"]>;
 
 /**
- * « Code de l'outil » (ADR 0030, K2): what the tool wrote in the project, brought to what it writes
- * today by a merge request. Compared as the dialog opens, on the branch Dev runs unless another is
- * chosen: the engine is tried there before it goes further.
+ * The update of the code the tool wrote in the project (ADR 0030, K2), in a tab of its own of the
+ * settings (feedback RG-4): what the tool wrote, when it last did, what an update changes and what
+ * taking it or not means, then the branch that brings it, to review and merge in the editor.
+ * Compared as the tab opens, on the branch Dev runs unless another is chosen: the engine is tried
+ * there before it goes further.
  */
-export function ToolCodeSection({
-  project,
-  workspace,
-}: {
-  project: Project;
-  workspace: Workspace;
-}) {
-  const { t } = useTranslation("repository");
+export function ToolCodeSection({ project }: { project: Project }) {
+  const { t } = useTranslation(["repository", "common"]);
   const id = useId();
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (workspace.branches.length === 0) return null;
+  const query = useGetRepository(project.id);
   return (
-    <section aria-labelledby={id} className="flex flex-col items-start gap-3">
+    <section aria-labelledby={id} className="flex flex-col gap-4 rounded-xl border bg-card p-4">
       <div className="flex flex-col gap-1">
-        <h3 id={id} className="text-sm font-semibold">
+        <h2 id={id} className="text-base font-semibold">
           {t("toolCode.title")}
-        </h3>
+        </h2>
         <p className="text-sm text-muted-foreground">{t("toolCode.hint")}</p>
+        <p className="text-sm text-muted-foreground">{t("toolCode.description")}</p>
       </div>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        {t("toolCode.open")}
-      </Button>
-      <DialogShell
-        open={open}
-        onOpenChange={(next) => {
-          if (!busy) setOpen(next);
-        }}
-        className="flex max-h-[min(calc(100dvh-2rem),56rem)] w-[min(calc(100vw-2rem),80rem)] max-w-none flex-col gap-4 overflow-auto p-5"
-      >
-        <div className="flex flex-col gap-1">
-          <Dialog.Title className="text-base font-semibold">{t("toolCode.open")}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground">
-            {t("toolCode.description")}
-          </Dialog.Description>
-        </div>
-        <Update project={project} workspace={workspace} busy={busy} onBusy={setBusy} />
-      </DialogShell>
+      <QueryState query={query} loading={t("loading")} error={t("failed")}>
+        {(repository) =>
+          repository.createdAt === null ? (
+            <p className="text-sm">{t("toolCode.noRepository")}</p>
+          ) : repository.workspace === null ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+              <p className="text-sm">{t("branches.unreadable")}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void query.refetch()}
+              >
+                <RefreshCw aria-hidden /> {t("common:actions.retry")}
+              </Button>
+            </div>
+          ) : repository.workspace.branches.length === 0 ? (
+            <p className="text-sm">{t("toolCode.noBranch")}</p>
+          ) : (
+            <Update
+              project={project}
+              workspace={repository.workspace}
+              busy={busy}
+              onBusy={setBusy}
+            />
+          )
+        }
+      </QueryState>
     </section>
   );
 }
@@ -124,9 +130,9 @@ function Update({
           {t("toolCode.made", { branch: made.branch })}
         </p>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Dialog.Close render={<Button variant="ghost" />}>
-            {t("common:actions.close")}
-          </Dialog.Close>
+          <Button type="button" variant="ghost" onClick={() => setMade(undefined)}>
+            {t("toolCode.again")}
+          </Button>
           <Link {...projectEditorLink(project.slug, { branch: made.branch })} className={textLink}>
             {t("toolCode.toEditor", { branch: made.branch })}
           </Link>
@@ -173,19 +179,9 @@ function Update({
               {t("toolCode.reading")}
             </p>
           )}
-          <CloseOnly />
         </>
       )}
     </>
-  );
-}
-
-function CloseOnly() {
-  const { t } = useTranslation("common");
-  return (
-    <div className="flex justify-end">
-      <Dialog.Close render={<Button variant="ghost" />}>{t("actions.close")}</Dialog.Close>
-    </div>
   );
 }
 
@@ -220,7 +216,19 @@ function Compared({
             ? t("toolCode.foreign", { branch })
             : t("toolCode.upToDate", { branch })}
         </p>
-        <CloseOnly />
+        {code.since !== null && (
+          <p className="text-sm text-muted-foreground">
+            <Trans
+              t={t}
+              i18nKey="toolCode.stakes.since"
+              values={{ branch }}
+              components={{
+                when: <Time value={code.since} />,
+                code: <code className="font-mono" />,
+              }}
+            />
+          </p>
+        )}
       </>
     );
   }
@@ -321,9 +329,6 @@ function Compared({
             {t("conflicts.progress", { done, total: conflicts.length })}
           </p>
         )}
-        <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
-          {t("common:actions.close")}
-        </Dialog.Close>
         <Button type="submit" disabled={!ready || busy}>
           {busy ? t("toolCode.saving") : t("toolCode.save")}
         </Button>

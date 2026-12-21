@@ -8,11 +8,11 @@ import { setPreferences } from "#src/lib/preferences";
 import { localRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
-// « Code de l'outil », in the settings of a project (ADR 0030, K2).
+// « Code de l'outil », in the tab « Mise à jour » of the settings of a project (ADR 0030, K2).
 
 const worker = mockApi();
 
-const PAGE = `/projects/${project.slug}/settings?tab=repository`;
+const PAGE = `/projects/${project.slug}/settings?tab=update`;
 const ADA = { name: "Ada", email: "ada@example.com" };
 const [HEAD, BASE, UPDATE] = ["a", "b", "c"].map((letter) => letter.repeat(40)) as [
   string,
@@ -89,15 +89,15 @@ function serve(of: (branch: string) => ToolCode, answer?: () => Response) {
   return { asked, sent };
 }
 
-async function openDialog() {
+/** The tab « Mise à jour » of the settings, where the update is read as it opens. */
+async function openTab() {
   setPreferences({ author: ADA });
   const screen = await renderApp(PAGE, { keepPreferences: true });
-  await screen.getByRole("button", { name: "Mettre à jour le code de l'outil" }).click();
-  const dialog = screen.getByRole("dialog", { name: "Mettre à jour le code de l'outil" });
+  const tab = screen.getByRole("region", { name: "Code de l'outil" });
   return {
     screen,
-    dialog,
-    save: dialog.getByRole("button", { name: "Faire la branche" }),
+    tab,
+    save: tab.getByRole("button", { name: "Faire la branche" }),
   };
 }
 
@@ -113,17 +113,17 @@ const conflict = (path: string, revision = "1") => ({
 describe("the code of the tool in a project, brought up to date (K2)", () => {
   it("compares the branch Dev runs, shows what changes, and says the branch it makes", async () => {
     const { asked, sent } = serve(() => outdated());
-    const { screen, dialog, save } = await openDialog();
-    await expect.element(dialog.getByRole("combobox")).toHaveValue("dev");
-    await dialog.getByText("2 fichiers changent sans conflit").click();
+    const { screen, tab, save } = await openTab();
+    await expect.element(tab.getByRole("combobox")).toHaveValue("dev");
+    await tab.getByText("2 fichiers changent sans conflit").click();
     await expect
-      .element(dialog.getByRole("listitem").first())
+      .element(tab.getByRole("listitem").first())
       .toHaveTextContent("package.jsonmodifié");
-    expect(dialog.getByText(/pnpm install/).query()).toBeNull();
+    expect(tab.getByText(/pnpm install/).query()).toBeNull();
     await save.click();
-    await expect.element(dialog.getByText(/La branche mise-a-jour-outil est prête/)).toBeVisible();
+    await expect.element(tab.getByText(/La branche mise-a-jour-outil est prête/)).toBeVisible();
     await expect
-      .element(dialog.getByRole("link", { name: "Ouvrir mise-a-jour-outil dans l'éditeur" }))
+      .element(tab.getByRole("link", { name: "Ouvrir mise-a-jour-outil dans l'éditeur" }))
       .toBeVisible();
     expect(screen).toBeDefined();
     expect(sent).toEqual([
@@ -154,8 +154,8 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
         conflicts: [conflict(ADMIN)],
       }),
     );
-    const { dialog } = await openDialog();
-    const stakes = dialog.getByRole("region", { name: "Ce que cette mise à jour touche" });
+    const { tab } = await openTab();
+    const stakes = tab.getByRole("region", { name: "Ce que cette mise à jour touche" });
 
     await expect.element(stakes).toMatchTextContent(/dernière fois dans dev/);
     await expect.element(stakes).toMatchTextContent(/Le moteur des workflows : 1 fichier/);
@@ -172,8 +172,8 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
 
   it("shows no risk note for an update with neither conflict nor migration", async () => {
     serve(() => outdated());
-    const { dialog } = await openDialog();
-    const stakes = dialog.getByRole("region", { name: "Ce que cette mise à jour touche" });
+    const { tab } = await openTab();
+    const stakes = tab.getByRole("region", { name: "Ce que cette mise à jour touche" });
 
     await expect.element(stakes).toMatchTextContent(/Configuration/);
     expect(stakes.getByRole("note").query()).toBeNull();
@@ -181,24 +181,24 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
 
   it("waits for each conflict to be settled", async () => {
     const { sent } = serve(() => outdated({ conflicts: [conflict(ENGINE), conflict(ADMIN)] }));
-    const { dialog, save } = await openDialog();
+    const { tab, save } = await openTab();
     await expect.element(save).toBeDisabled();
     await expect
-      .element(dialog.getByRole("region", { name: "La version de l'outil aujourd'hui" }))
+      .element(tab.getByRole("region", { name: "La version de l'outil aujourd'hui" }))
       .toMatchTextContent(/tries = 3/);
     await expect
-      .element(dialog.getByRole("region", { name: "dev (votre version)" }))
+      .element(tab.getByRole("region", { name: "dev (votre version)" }))
       .toMatchTextContent(/tries = 2/);
-    await dialog.getByRole("button", { name: "Garder la version de l'outil" }).click();
-    const files = dialog.getByRole("list", { name: "Conflits à régler" });
+    await tab.getByRole("button", { name: "Garder la version de l'outil" }).click();
+    const files = tab.getByRole("list", { name: "Conflits à régler" });
     await expect.element(files).toMatchTextContent(/Comme la version de l'outil/);
 
     // A text with git's marks, the tool's named as it names them, is not settled.
     await files.getByRole("button", { name: /admin\.controller\.ts/ }).click();
-    await dialog.getByRole("button", { name: "Écrire le texte" }).click();
+    await tab.getByRole("button", { name: "Écrire le texte" }).click();
     await expect.element(files).toMatchTextContent(/Marques à retirer/);
     await expect.element(save).toBeDisabled();
-    await dialog.getByRole("button", { name: "Garder dev" }).click();
+    await tab.getByRole("button", { name: "Garder dev" }).click();
     await save.click();
     await expect.poll(() => sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
@@ -213,16 +213,16 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
     serve((branch) =>
       outdated({ state: "up_to_date", branch, merge: null, files: { total: 0, items: [] } }),
     );
-    const { screen, dialog, save } = await openDialog();
+    const { screen, tab, save } = await openTab();
     expect(save.query()).toBeNull();
-    await dialog.getByRole("combobox").selectOptions("main");
-    await expect.element(dialog.getByText("Le code de l'outil est à jour sur main.")).toBeVisible();
+    await tab.getByRole("combobox").selectOptions("main");
+    await expect.element(tab.getByText("Le code de l'outil est à jour sur main.")).toBeVisible();
     await screen.unmount();
 
     serve((branch) => outdated({ state: "foreign", branch, merge: null }));
-    const foreign = await openDialog();
+    const foreign = await openTab();
     await expect
-      .element(foreign.dialog.getByText(/L'outil n'a pas écrit le code de dev/))
+      .element(foreign.tab.getByText(/L'outil n'a pas écrit le code de dev/))
       .toBeVisible();
   });
 
@@ -238,27 +238,27 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
         );
       },
     );
-    const { dialog, save } = await openDialog();
-    await dialog.getByRole("button", { name: "Garder dev" }).click();
-    await dialog.getByRole("button", { name: /admin\.controller\.ts/ }).click();
-    await dialog.getByRole("button", { name: "Garder dev" }).click();
+    const { tab, save } = await openTab();
+    await tab.getByRole("button", { name: "Garder dev" }).click();
+    await tab.getByRole("button", { name: /admin\.controller\.ts/ }).click();
+    await tab.getByRole("button", { name: "Garder dev" }).click();
     await save.click();
     await expect
-      .element(dialog.getByRole("alert"))
+      .element(tab.getByRole("alert"))
       .toMatchTextContent(/dev a changé entre-temps : la comparaison est refaite/);
     await expect.poll(() => asked).toEqual(["dev", "dev"]);
-    await expect.element(dialog.getByText("Réglés : 1 sur 2")).toBeVisible();
+    await expect.element(tab.getByText("Réglés : 1 sur 2")).toBeVisible();
   });
 
   it("says the branch it made, and where to review it", async () => {
     serve(() => outdated());
-    const { dialog, save } = await openDialog();
+    const { tab, save } = await openTab();
     await save.click();
     await expect
-      .element(dialog.getByRole("alert"))
+      .element(tab.getByRole("alert"))
       .toMatchTextContent(/La branche mise-a-jour-outil est prête/);
     await expect
-      .element(dialog.getByRole("link", { name: "Ouvrir mise-a-jour-outil dans l'éditeur" }))
+      .element(tab.getByRole("link", { name: "Ouvrir mise-a-jour-outil dans l'éditeur" }))
       .toBeVisible();
   });
 
@@ -271,9 +271,9 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
           { status: 503 },
         ),
     );
-    const refused = await openDialog();
+    const refused = await openTab();
     await refused.save.click();
-    await expect.element(refused.dialog.getByRole("alert")).toBeVisible();
+    await expect.element(refused.tab.getByRole("alert")).toBeVisible();
     await expect.element(refused.save).toBeEnabled();
   });
 });

@@ -67,7 +67,7 @@ describe("the settings of a project", () => {
         .getByRole("tab")
         .elements()
         .map((tab) => tab.textContent),
-    ).toEqual(["Général", "Éditeur", "Dépôt"]);
+    ).toEqual(["Général", "Éditeur", "Dépôt", "Mise à jour"]);
     await expect
       .element(tabs.getByRole("tab", { name: "Général" }))
       .toHaveAttribute("aria-selected", "true");
@@ -865,7 +865,7 @@ describe("the repository of a project", () => {
     );
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
-    const table = section.getByRole("table", { name: "Branches des environnements" });
+    const table = screen.getByRole("table", { name: "Branches des environnements" });
     const productionRow = table.getByRole("row").filter({ hasText: "Production" });
     await expect.element(productionRow.getByText("main", { exact: true })).toBeVisible();
     await section.getByRole("textbox", { name: "Branche principale" }).fill("trunk");
@@ -1216,8 +1216,7 @@ describe("the repository of a project", () => {
       }),
     );
     const screen = await renderApp(repositoryTab);
-    const section = screen.getByRole("region", { name: "Dépôt" });
-    const form = section.getByRole("form", { name: "Convention des commits" });
+    const form = screen.getByRole("form", { name: "Convention des commits" });
     await expect
       .element(form.getByRole("button", { name: "Aucune" }))
       .toHaveAttribute("aria-pressed", "true");

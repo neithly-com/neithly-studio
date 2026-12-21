@@ -168,7 +168,8 @@
       "general": "Général",
       "editor": "Éditeur",
       "repository": "Dépôt",
-      "label": "Parties des réglages du projet"
+      "label": "Parties des réglages du projet",
+      "update": "Mise à jour"
     },
     "slug": "Identifiant",
     "slugHint": "L'identifiant ne change plus : il est dans les adresses.",

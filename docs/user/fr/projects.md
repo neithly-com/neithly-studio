@@ -175,10 +175,12 @@ branche.
 ## Mettre à jour le code de l'outil
 
 Un projet contient sa propre copie du moteur de workflows et de l'API d'administration. Quand
-l'outil en apporte une nouvelle version, **Réglages du projet › Dépôt** propose la mise à jour. Elle
-vient comme une branche à relire et fusionner, et garde ce que vous avez changé.
+l'outil en apporte une nouvelle version, l'onglet **Mise à jour** des **Réglages du projet** propose
+la mise à jour. Elle vient comme une branche à relire et fusionner, et garde ce que vous avez changé.
 
-Avant que la branche soit faite, la fenêtre dit ce que la mise à jour touche, par sorte de fichier (le
+L'onglet compare la branche que Dev fait tourner dès qu'il s'ouvre (choisissez-en une autre au-dessus).
+Il dit quand l'outil y a écrit son code pour la dernière fois, et si la branche est à jour. Avant que la
+branche soit faite, il dit ce que la mise à jour touche, par sorte de fichier (le
 moteur de workflows, l'API d'administration, les migrations de la base, la configuration, les autres
 fichiers), depuis quand le projet n'a pas le code de l'outil, et, pour chaque sorte, ce que veut dire
 la prendre ou non. Elle signale un risque plus élevé quand des fichiers ont été changés par vous et
