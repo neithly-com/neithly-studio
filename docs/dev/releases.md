@@ -1,14 +1,17 @@
 # Releases
 
-| Branch    | What it receives                               |
-| --------- | ---------------------------------------------- |
-| `dev`     | Every pull request, rebased                    |
-| `staging` | A promotion of `dev`, decided by the owner     |
-| `main`    | A promotion of `staging`, decided by the owner |
+| Branch    | What it receives                                             |
+| --------- | ------------------------------------------------------------ |
+| `dev`     | Every pull request, rebased                                  |
+| `staging` | A promotion of `dev`, made as soon as the checklist is green |
+| `main`    | A promotion of `staging`, decided by the owner               |
 
 A promotion is a pull request between two of these branches. It contains no change of its own.
 
 ## Before a promotion
+
+The release agent goes through this list before each promotion. To `staging`, it promotes as soon
+as every point holds; to `main`, it reports and waits for the owner. Anything red stops both.
 
 1. CI is green on the commit to promote.
 2. `pnpm turbo run e2e` passes; `check-project` too if `packages/generator` (its engine included)
