@@ -6,7 +6,7 @@
     "viewCards": "Cards",
     "viewList": "List",
     "search": "Search for a project",
-    "filterByTag": "Filter by tag",
+    "tags": "Tags",
     "allGroups": "All",
     "noMatch": "No project matches these filters. <button>Clear the filters</button>",
     "noGroupLabel": "Projects without a group",

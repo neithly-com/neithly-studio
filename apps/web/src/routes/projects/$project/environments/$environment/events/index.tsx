@@ -8,6 +8,7 @@ import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { usePlace } from "#src/components/environment-state";
 import { EventDrawer } from "#src/components/event-drawer";
 import { EventsList } from "#src/components/events-list";
+import { FacetMenu } from "#src/components/facet-menu";
 import { eventsOf, type FluxEvent, fluxGraph } from "#src/components/flux/graph";
 import { ListHead, SearchField } from "#src/components/list-head";
 import {
@@ -18,10 +19,10 @@ import {
   toolFailed,
 } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
+import { NoApiState } from "#src/components/no-api-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
-import { ToggleChip } from "#src/components/ui/toggle-chip";
 import type { EnvironmentPlace } from "#src/lib/links";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/events/")({
@@ -143,21 +144,15 @@ function EventsBody({
           }
           filters={
             plan.data && apis.length > 0 && events.length > 0 ? (
-              <div role="group" aria-label={t("facets.label")} className="flex flex-wrap gap-2">
-                {(Object.keys(FACETS) as Facet[]).map((facet) => (
-                  <ToggleChip
-                    key={facet}
-                    pressed={facets.includes(facet)}
-                    onPressedChange={(on) =>
-                      setFacets((now) =>
-                        on ? [...now, facet] : now.filter((one) => one !== facet),
-                      )
-                    }
-                  >
-                    {t(`facets.${facet}`)}
-                  </ToggleChip>
-                ))}
-              </div>
+              <FacetMenu
+                label={t("facets.label")}
+                values={facets}
+                options={(Object.keys(FACETS) as Facet[]).map((facet) => ({
+                  value: facet,
+                  label: t(`facets.${facet}`),
+                }))}
+                onChange={(values) => setFacets(values as Facet[])}
+              />
             ) : undefined
           }
           note={
@@ -176,9 +171,13 @@ function EventsBody({
             <Loading>{t("loading")}</Loading>
           )
         ) : apis.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("common:noApiIn", { name: environment.name })}
-          </p>
+          <NoApiState
+            tab="events"
+            environment={environment.name}
+            place={place}
+            deployedByTool={environment.deployedByTool}
+            applications={project.applications.length}
+          />
         ) : (
           <>
             {unread.length > 0 && (

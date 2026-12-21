@@ -7,8 +7,10 @@ import { useListEnvironmentWorkflows, useReadEnvironmentPlan } from "#src/api/ge
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { useBucketLabels } from "#src/components/charts/buckets";
 import { MiniBars } from "#src/components/charts/mini-bars";
+import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
+import { NoApiState } from "#src/components/no-api-state";
 import { REQUESTS_REVISION, STATS_REVISION } from "#src/components/overview/run-charts";
 import { startingWords, usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type BarLanguage, QueryBar } from "#src/components/query-bar";
@@ -16,11 +18,9 @@ import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar
 import { statusClass } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
-import { Combobox } from "#src/components/ui/combobox";
-import { Segmented } from "#src/components/ui/segmented";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
-import { byGroup, filedBy } from "#src/lib/application-groups";
+import { filedBy } from "#src/lib/application-groups";
 import { barWords, plain } from "#src/lib/data/query-words";
 import {
   connectedDeployments,
@@ -49,6 +49,8 @@ import {
 import { cn } from "#src/lib/utils";
 
 const FILTERS = ["all", "failing", "late", "disabled"] as const satisfies WorkflowFilter[];
+/** What the state menu offers: every filter, « all » being its « Tous ». */
+const SHOWN = FILTERS.filter((value) => value !== "all");
 
 /**
  * The words of the bar of the page: an application, by its identifier (its name beside it), a
@@ -151,6 +153,55 @@ export function WorkflowsList({
       : undefined;
   const unlistedName = project.applications.find((item) => item.slug === unlisted)?.name;
 
+  // The menus of the conditions, once the list is there: they and the chips of the bar say the
+  // same query.
+  const listed =
+    health.data !== undefined &&
+    lastUpOf(health.data) !== undefined &&
+    workflows.data !== undefined &&
+    !plan.isPending;
+  const menus = listed ? (
+    <>
+      {(described || search.app !== undefined) && (
+        <FacetMenu
+          single
+          label={t("common:words.application")}
+          empty={t("allApplications")}
+          values={search.app === undefined ? [] : [search.app]}
+          options={[
+            ...(unlisted !== undefined
+              ? [
+                  {
+                    value: unlisted,
+                    label: unlistedName
+                      ? t("applicationUndescribed", { name: unlistedName })
+                      : t("applicationUnknown", { name: unlisted }),
+                  },
+                ]
+              : []),
+            ...applications.map((application) => ({
+              value: application.slug,
+              label: application.name,
+            })),
+          ]}
+          onChange={([next]) => onSearch({ app: next })}
+        />
+      )}
+      <FacetMenu
+        single
+        label={t("facetState")}
+        empty={t("filters.all")}
+        values={filter === "all" ? [] : [filter]}
+        options={SHOWN.map((value) => ({
+          value,
+          label: t(`filters.${value}`),
+          count: all.filter(keepsRow[value]).length,
+        }))}
+        onChange={([next]) => onSearch({ show: SHOWN.find((value) => value === next) })}
+      />
+    </>
+  ) : undefined;
+
   return (
     <div className="flex flex-col gap-4">
       <ListHead
@@ -165,6 +216,7 @@ export function WorkflowsList({
             onApply={(next) => onSearch({ app: next.app, show: next.show, q: next.q })}
           />
         }
+        filters={menus}
       />
       {content()}
     </div>
@@ -188,9 +240,13 @@ export function WorkflowsList({
       return (
         <>
           {stale}
-          <p className="text-sm text-muted-foreground">
-            {t("common:noApiIn", { name: environment.name })}
-          </p>
+          <NoApiState
+            tab="workflows"
+            environment={environment.name}
+            place={place}
+            deployedByTool={environment.deployedByTool}
+            applications={project.applications.length}
+          />
         </>
       );
     }
@@ -235,47 +291,6 @@ export function WorkflowsList({
             </p>
           )
         )}
-        {/* The menus of the conditions: they and the chips of the bar say the same query. */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(described || search.app !== undefined) && (
-            <label className="flex items-center gap-2 text-sm">
-              <span className="sr-only">{t("common:words.application")}</span>
-              <Combobox
-                value={search.app ?? ""}
-                onValueChange={(next) => onSearch({ app: next || undefined })}
-                options={[
-                  { value: "", label: t("allApplications") },
-                  ...(unlisted !== undefined
-                    ? [
-                        {
-                          value: unlisted,
-                          label: unlistedName
-                            ? t("applicationUndescribed", { name: unlistedName })
-                            : t("applicationUnknown", { name: unlisted }),
-                        },
-                      ]
-                    : []),
-                  ...byGroup(applications).flatMap(({ group, applications: grouped }) =>
-                    grouped.map((application) => ({
-                      value: application.slug,
-                      label: application.name,
-                      ...(group === null ? {} : { group }),
-                    })),
-                  ),
-                ]}
-              />
-            </label>
-          )}
-          <Segmented
-            label={t("which")}
-            value={filter}
-            options={FILTERS.map((value) => ({
-              value,
-              label: `${t(`filters.${value}`)} ${all.filter(keepsRow[value]).length}`,
-            }))}
-            onChange={(value) => onSearch({ show: value === "all" ? undefined : value })}
-          />
-        </div>
         <p id={`${id}-count`} role="status" className="sr-only">
           {t("shown", { count })}
         </p>

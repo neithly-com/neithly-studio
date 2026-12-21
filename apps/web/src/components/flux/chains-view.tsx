@@ -14,12 +14,12 @@ import {
 import { createContext, type ReactNode, use, useMemo, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead, SearchField } from "#src/components/list-head";
 import { MethodPill } from "#src/components/routes";
 import { STATUS_TEXT } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { Combobox } from "#src/components/ui/combobox";
 import { Shown } from "#src/components/ui/shown";
 import { formatCount, listOfNodes } from "#src/lib/format";
 import { setFluxFolded, usePreference } from "#src/lib/preferences";
@@ -199,22 +199,7 @@ export function FluxChainsView({
               )}
             </>
           }
-          filters={
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground">{t("common:words.application")}</span>
-              <Combobox
-                value={application ?? ""}
-                onValueChange={(next) => onApplication(next || undefined)}
-                options={[
-                  { value: "", label: t("filter.allApplications") },
-                  ...model.groups.map((group) => ({
-                    value: group.application.slug,
-                    label: group.application.name,
-                  })),
-                ]}
-              />
-            </label>
-          }
+          filters={<ApplicationFacet model={model} value={application} onChange={onApplication} />}
           note={summary}
         />
         <Legend />
@@ -230,17 +215,7 @@ export function FluxChainsView({
                 values={{ total: model.chains.length, workflow: namedRow?.slug }}
                 components={{ slug: <span className="font-mono text-foreground" /> }}
               />
-            )}{" "}
-            <button
-              type="button"
-              className="hit-area font-medium text-primary underline-offset-4 hover:underline"
-              onClick={() => {
-                onWords("");
-                onApplication(undefined);
-              }}
-            >
-              {t("filter.clear")}
-            </button>
+            )}
           </p>
         )}
         {groups.map((group) => {
@@ -735,5 +710,34 @@ function Card({
         )}
       </button>
     </div>
+  );
+}
+
+/**
+ * The application the Flux is kept to, as the compact menu of Runs: the graph and the chains share
+ * it, so that both views filter the same way.
+ */
+export function ApplicationFacet({
+  model,
+  value,
+  onChange,
+}: {
+  model: FluxChains;
+  value: string | undefined;
+  onChange: (slug: string | undefined) => void;
+}) {
+  const { t } = useTranslation(["flow", "common"]);
+  return (
+    <FacetMenu
+      single
+      label={t("common:words.application")}
+      empty={t("filter.allApplications")}
+      values={value === undefined ? [] : [value]}
+      options={model.groups.map((group) => ({
+        value: group.application.slug,
+        label: group.application.name,
+      }))}
+      onChange={([next]) => onChange(next)}
+    />
   );
 }

@@ -11,7 +11,7 @@ import {
 import type { EnvironmentPlan, Project } from "#src/api/generated/api.schemas";
 import { POLL_MS } from "#src/lib/polling";
 import { health, LOCAL, MAIN_API, project, workflows } from "#src/test-fixtures";
-import { mockApi, pick, pollingClock, renderApp } from "#src/testing";
+import { mockApi, pickFacet, pollingClock, renderApp } from "#src/testing";
 
 const SHIPPING = "0198f0b2-0000-7000-8000-0000000000c9";
 
@@ -397,7 +397,7 @@ describe("the Flux of an environment", () => {
 
     await expect
       .element(screen.getByRole("status").filter({ hasText: /sur 3/ }))
-      .toHaveTextContent("2 chaînes sur 3 · refund-order est dans celles-ci. Tout afficher");
+      .toHaveTextContent("2 chaînes sur 3 · refund-order est dans celles-ci.");
     await expect
       .poll(() => screen.router.state.location.search)
       .toEqual({ view: "chains", q: "refund" });
@@ -416,14 +416,14 @@ describe("the Flux of an environment", () => {
     await filter.fill("delivered");
     await expect
       .element(screen.getByRole("status").filter({ hasText: /sur 3/ }))
-      .toHaveTextContent("2 chaînes sur 3. Tout afficher");
+      .toHaveTextContent("2 chaînes sur 3.");
 
     await filter.fill("nothing-here");
     await expect
       .element(screen.getByRole("status").filter({ hasText: "Aucune chaîne" }))
       .toBeVisible();
 
-    await screen.getByRole("button", { name: "Tout afficher" }).click();
+    await filter.fill("");
     await expect.poll(() => screen.router.state.location.search).toEqual({ view: "chains" });
     await expect.element(filter).toHaveValue("");
     await expect
@@ -434,7 +434,7 @@ describe("the Flux of an environment", () => {
   it("keeps the chains an application's workflows are in, chosen in its list", async () => {
     const screen = await renderApp(flux);
 
-    await pick(screen.getByRole("combobox", { name: "Application" }), "Expéditions");
+    await pickFacet(screen.getByRole("button", { name: "Application Toutes" }), "Expéditions");
 
     await expect
       .poll(() => screen.router.state.location.search)
@@ -680,9 +680,9 @@ describe("the Flux as a graph (#539)", () => {
     await expect
       .element(canvas.getByRole("button", { name: /^Payer une commande/ }))
       .toHaveClass("opacity-40");
-    await screen.getByRole("button", { name: "Tout afficher" }).click();
+    await screen.getByRole("searchbox", { name: "Filtrer le graphe" }).fill("");
 
-    await pick(screen.getByRole("combobox", { name: "Application" }), "Expéditions");
+    await pickFacet(screen.getByRole("button", { name: "Application Toutes" }), "Expéditions");
     await expect
       .element(canvas.getByRole("button", { name: /^Expédier la commande/ }))
       .not.toHaveClass("opacity-40");

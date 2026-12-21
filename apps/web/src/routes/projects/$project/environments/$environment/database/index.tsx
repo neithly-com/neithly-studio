@@ -4,13 +4,14 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { useReadEnvironmentTables } from "#src/api/generated/api";
-import type { AdminTablesTablesItem, Environment } from "#src/api/generated/api.schemas";
+import type { AdminTablesTablesItem, Environment, Project } from "#src/api/generated/api.schemas";
 import { DataView, FILTER_OPS } from "#src/components/database/data-view";
 import { McdView } from "#src/components/database/mcd-view";
 import { usePlace } from "#src/components/environment-state";
 import { useExtensionTables } from "#src/components/extensions/extension-tag";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
+import { NoApiState } from "#src/components/no-api-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -51,10 +52,14 @@ type Health = ReturnType<typeof useEnvironmentHealth>;
 function ThroughAnApi({
   health,
   environment,
+  project,
+  place,
   children,
 }: {
   health: Health;
   environment: Environment;
+  project: Project;
+  place: EnvironmentPlace;
   children: (up: NonNullable<ReturnType<typeof lastUpOf>>) => ReactNode;
 }) {
   const { t } = useTranslation(["database", "common"]);
@@ -73,10 +78,19 @@ function ThroughAnApi({
       </StaleNotice>
       {up ? (
         children(up)
-      ) : (
+      ) : health.data.environment.state !== "none" ? (
+        // An API is there, and does not answer: the one to wait for or to mend, not to connect.
         <p className="text-sm text-muted-foreground">
           {t("noApi", { environment: environment.name })}
         </p>
+      ) : (
+        <NoApiState
+          tab="database"
+          environment={environment.name}
+          place={place}
+          deployedByTool={environment.deployedByTool}
+          applications={project.applications.length}
+        />
       )}
     </>
   );
@@ -154,7 +168,7 @@ function DatabasePage() {
   const tables = (
     content: (tables: AdminTablesTablesItem[], writes: boolean, revision: number) => ReactNode,
   ) => (
-    <ThroughAnApi health={health} environment={environment}>
+    <ThroughAnApi health={health} environment={environment} project={project} place={place}>
       {(up) => (
         <WithTables ids={place} revision={up.revision}>
           {(described, writes) => content(described, writes, up.revision)}
