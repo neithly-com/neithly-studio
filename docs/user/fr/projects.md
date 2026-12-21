@@ -83,7 +83,9 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   choisissez la branche (celle où s'ouvre l'éditeur, par défaut), les applications (celles d'un
   autre type sont grisées) et ses réglages, et la fenêtre montre ce qu'il écrirait : fichiers,
   tables, routes, variables. Le code du module va dans `packages/` ; les applications sont celles
-  auxquelles il est relié. Il s'ajoute sur une nouvelle branche faite depuis celle choisie,
+  auxquelles il est relié. Avant le premier ajout, les tables qu'il apporte et chacune de leurs
+  colonnes peuvent être renommées : seuls les noms dans la base changent, le code du module continue
+  de fonctionner, et une mise à jour garde vos noms. Il s'ajoute sur une nouvelle branche faite depuis celle choisie,
   `ext/<propriétaire>--<nom>`, que vous relisez et fusionnez depuis l'éditeur comme toute branche :
   ses routes et ses variables ne sont sur la vôtre qu'une fois fusionnée.
 - Un module déjà sur la branche choisie s'ouvre avec ses applications et ses réglages : la même

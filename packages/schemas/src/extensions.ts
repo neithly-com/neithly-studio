@@ -254,6 +254,19 @@ export const addExtensionSchema = z.object({
     .max(20),
   /** The booleans and choices that pick its plan; a setting left out takes its default. */
   settings: z.record(z.string(), z.union([z.boolean(), z.string()])).default({}),
+  /**
+   * What is renamed of its tables, by the name the module gives them: the name in the database, and
+   * the name of columns by their key in the code. Taken on a first add; an update keeps what the project has.
+   */
+  tables: z
+    .record(
+      z.string().max(100),
+      z.object({
+        name: z.string().max(100).optional(),
+        columns: z.record(z.string().max(100), z.string().max(100)).optional(),
+      }),
+    )
+    .optional(),
 });
 export type AddExtension = z.infer<typeof addExtensionSchema>;
 
@@ -271,6 +284,14 @@ export const extensionPreviewSchema = z.object({
   conflicts: z.array(z.string()),
   files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
   tables: z.array(z.string()),
+  /** The same tables with their columns, for the person to rename: the name the module gives, and the current one. */
+  renamable: z.array(
+    z.object({
+      original: z.string(),
+      name: z.string(),
+      columns: z.array(z.object({ key: z.string(), name: z.string() })),
+    }),
+  ),
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
   env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string() })),

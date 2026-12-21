@@ -79,7 +79,9 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   pick the branch (the one the editor opens on, by default), the applications (those of another
   kind are greyed out) and its settings, and the dialog shows what it would write: files, tables,
   routes, variables. The code of the module goes to `packages/`; the applications are the ones it is
-  wired to. It is added on a new branch made from the branch you picked, `ext/<owner>--<name>`,
+  wired to. Before the first add, the tables it brings can be renamed, and each of their columns:
+  only the names in the database change, the code of the module keeps working, and an update keeps
+  your names. It is added on a new branch made from the branch you picked, `ext/<owner>--<name>`,
   which you review and merge from the editor like any branch: its routes and variables are on your
   branch only once merged.
 - A module already on the picked branch opens with its applications and settings: the same

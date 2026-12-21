@@ -1,8 +1,8 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { GitBranch, Route } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useDeferredValue, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -27,6 +27,7 @@ import { Checkbox } from "#src/components/ui/checkbox";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
+import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
@@ -36,6 +37,8 @@ import { projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
 type Settings = Record<string, boolean | string>;
+/** What the person renamed of the tables, by the name the module gives them. */
+type Renames = Record<string, { name?: string; columns?: Record<string, string> }>;
 
 /** The settings of a module at their defaults: what the plan is before the person picks. */
 const defaultsOf = (extension: ExtensionItem): Settings =>
@@ -151,7 +154,12 @@ type FormProps = {
   project: Project;
   busy: boolean;
   failure: string | undefined;
-  onAdd: (body: { branch: string; apps: string[]; settings: Settings }) => Promise<void>;
+  onAdd: (body: {
+    branch: string;
+    apps: string[];
+    settings: Settings;
+    tables?: Renames;
+  }) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
   onPane: (pane: Pane) => void;
 };
@@ -259,13 +267,20 @@ function Choices({
   const { t, i18n } = useTranslation(["extensions", "common"]);
   const [apps, setApps] = useState<string[]>(initialApps);
   const [settings, setSettings] = useState<Settings>(initialSettings);
-  const body = { branch, apps, settings };
+  const [renames, setRenames] = useState<Renames>({});
+  // Only a first add takes names: an update keeps the ones the project's files have.
+  const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
+  const asked = { branch, apps, settings, ...(tables === undefined ? {} : { tables }) };
+  // A key typed does not ask the server at once: the preview follows what is typed, a moment later.
+  const body = useDeferredValue(asked);
   const preview = useQuery({
     queryKey: ["extension-preview", project.id, extension.id, body],
     queryFn: () => previewProjectExtension(project.id, extension.id, body),
     enabled: apps.length > 0,
     retry: false,
     staleTime: 30_000,
+    // The names being typed stay on the screen while the preview follows them.
+    placeholderData: keepPreviousData,
   });
   const french = i18n.language.startsWith("fr");
 
@@ -278,7 +293,7 @@ function Choices({
       className="flex min-h-0 flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready) void onAdd({ branch, apps, settings });
+        if (ready) void onAdd(asked);
       }}
     >
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
@@ -387,7 +402,13 @@ function Choices({
                 : t("add.previewing")}
             </p>
           ) : (
-            <Preview preview={shown} branch={branch} version={extension.version} />
+            <Preview
+              preview={shown}
+              branch={branch}
+              version={extension.version}
+              renames={installed === undefined ? renames : undefined}
+              onRename={setRenames}
+            />
           )}
         </Group>
       </div>
@@ -435,19 +456,34 @@ function Preview({
   preview,
   branch,
   version,
+  renames,
+  onRename,
 }: {
   preview: ExtensionPreview;
   branch: string;
   version: string;
+  /** The names given to the tables, when they can be (a first add); none for an update. */
+  renames: Renames | undefined;
+  onRename: (renames: Renames) => void;
 }) {
   const { t } = useTranslation("extensions");
+  // A plan with problems lists no table, but the names stay on the screen to be corrected: the
+  // last list the plan gave is kept, with the problems below it.
+  const [known, setKnown] = useState(preview.renamable);
+  if (preview.renamable.length > 0 && preview.renamable !== known) setKnown(preview.renamable);
+  const names = { ...preview, renamable: known };
   if (preview.problems.length > 0) {
     return (
-      <ul role="alert" className="flex flex-col gap-1 text-sm text-destructive">
-        {preview.problems.map((problem) => (
-          <li key={problem}>{problem}</li>
-        ))}
-      </ul>
+      <div className="flex flex-col gap-2 text-sm">
+        {renames !== undefined && names.renamable.length > 0 && (
+          <TableNames preview={names} renames={renames} onRename={onRename} />
+        )}
+        <ul role="alert" className="flex flex-col gap-1 text-destructive">
+          {preview.problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+      </div>
     );
   }
   const counted = (change: "added" | "changed" | "removed") =>
@@ -484,7 +520,11 @@ function Preview({
           branch,
         })}
       </p>
-      <Listed title={t("add.tables")} items={preview.tables} />
+      {renames !== undefined && preview.renamable.length > 0 ? (
+        <TableNames preview={preview} renames={renames} onRename={onRename} />
+      ) : (
+        <Listed title={t("add.tables")} items={preview.tables} />
+      )}
       <Listed
         title={t("add.routes")}
         items={preview.routes.map((route) => `${route.method} ${route.path}`)}
@@ -508,6 +548,81 @@ function Preview({
           ))}
         </ul>
       </details>
+    </div>
+  );
+}
+
+/**
+ * The tables it brings, each with its name in the database and its columns as inputs (R17): the
+ * names are written into the files before they are added. The code of the module keeps its own names.
+ */
+function TableNames({
+  preview,
+  renames,
+  onRename,
+}: {
+  preview: ExtensionPreview;
+  renames: Renames;
+  onRename: (renames: Renames) => void;
+}) {
+  const { t } = useTranslation("extensions");
+  const id = useId();
+  const change = (original: string, patch: Renames[string]) =>
+    onRename({ ...renames, [original]: { ...renames[original], ...patch } });
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-muted-foreground">{t("add.tables")}</span>
+      <p className="text-xs text-muted-foreground">{t("add.tablesHint")}</p>
+      <ul className="flex flex-col gap-2">
+        {preview.renamable.map((table) => (
+          <li key={table.original} className="flex flex-col gap-1.5 rounded-lg border p-2.5">
+            <label htmlFor={`${id}-${table.original}`} className="text-xs text-muted-foreground">
+              {t("add.tableName")}
+            </label>
+            <Input
+              id={`${id}-${table.original}`}
+              value={renames[table.original]?.name ?? table.name}
+              autoComplete="off"
+              spellCheck={false}
+              className="font-mono"
+              onChange={(event) => change(table.original, { name: event.target.value })}
+            />
+            <details className="text-xs">
+              <summary className={cn(textLink, "cursor-pointer")}>
+                {t("add.columns", { count: table.columns.length })}
+              </summary>
+              <ul className="mt-1.5 flex flex-col gap-1.5">
+                {table.columns.map((column) => (
+                  <li key={column.key} className="flex items-center gap-2">
+                    <label
+                      htmlFor={`${id}-${table.original}-${column.key}`}
+                      className="w-32 shrink-0 truncate font-mono text-muted-foreground"
+                      title={column.key}
+                    >
+                      {column.key}
+                    </label>
+                    <Input
+                      id={`${id}-${table.original}-${column.key}`}
+                      value={renames[table.original]?.columns?.[column.key] ?? column.name}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-7 font-mono"
+                      onChange={(event) =>
+                        change(table.original, {
+                          columns: {
+                            ...renames[table.original]?.columns,
+                            [column.key]: event.target.value,
+                          },
+                        })
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
