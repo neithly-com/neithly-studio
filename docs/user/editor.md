@@ -98,12 +98,31 @@ Python files of a FastAPI application are coloured too, and their errors come fr
 FastAPI extension brings. Pyright reads the libraries the application installed, so it waits until
 the branch is installed, as the status bar says. It reads the other Python files as committed.
 
+**Link to a line.** A click on a line number selects the line and copies the link to it; shift and a
+click on another number takes every line between. **Copy the link to this line** in the menu of a
+right click does the same from the caret or the selection. The link opens the editor on that branch
+and file with those lines selected.
+
+**Routes of a controller.** A controller file draws one route at a time. The routes are listed in a
+column on the left (each with its method in colour; drag its border to size it), and over the chart
+come the method and path of the route shown, with the name and the documentation of the workflow it
+runs.
+
+**Make a folder a module.** In the menu of a folder of an application, **Make it a module** writes its
+NestJS module and lists it in the module above. What that module lists of the files of the folder (its
+workflows, functions, events, controllers) moves to the new one, and so do the routes its controllers
+serve for those workflows, in a controller of the folder that is made when it has none. A route that
+uses more than the workflows stays where it is.
+
 ## Documentation
 
 The documentation of the project is its `README.md` and the Markdown files of `docs/`, as GitHub
 shows them. The home of the editor lists its pages; **New page** makes one in `docs/` from its title.
 A Markdown file opens with its source and its preview side by side. In the preview, a link to another
-page (`[Install](setup.md)`, from the folder of the page) opens it in the editor.
+page (`[Install](setup.md)`, from the folder of the page) opens it in the editor. Drag the bar between
+the source and the preview to the left or the right (or move it with the arrow keys; a double click
+shares the width again): the editor keeps the width you chose, for the documentation of a workflow as
+well.
 
 In the list of names a value can refer to, those of another type than the field expects (a number for a text, say) come last and are greyed; you can still pick them.
 
