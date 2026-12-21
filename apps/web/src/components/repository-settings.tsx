@@ -44,7 +44,6 @@ import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
-import { ToolCodeSection } from "#src/components/tool-code";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
@@ -484,30 +483,40 @@ export function RepositorySection({ project }: { project: Project }) {
   const { t } = useTranslation(["repository", "projects"]);
   const id = useId();
   const query = useGetRepository(project.id);
+  // One card per subject, as the other tabs: the repository, the convention of its commits, the
+  // branches of its environments.
   return (
-    <section
-      id="depot"
-      aria-labelledby={`${id}-title`}
-      className="flex scroll-mt-[calc(var(--header-h)+1rem)] flex-col gap-4 rounded-xl border bg-card p-4"
-    >
-      <h2 id={`${id}-title`} className="text-base font-semibold">
-        {t("projects:settings.tabs.repository")}
-      </h2>
-      <QueryState query={query} loading={t("loading")} error={t("failed")}>
-        {(repository) =>
-          repository.createdAt === null ? (
-            <StartRepository project={project} />
-          ) : (
-            <RepositoryDetails
-              project={project}
-              repository={repository}
-              onRetry={() => void query.refetch()}
-            />
-          )
-        }
-      </QueryState>
+    <div className="flex flex-col gap-4">
+      <section
+        id="depot"
+        aria-labelledby={`${id}-title`}
+        className="flex scroll-mt-[calc(var(--header-h)+1rem)] flex-col gap-4 rounded-xl border bg-card p-4"
+      >
+        <h2 id={`${id}-title`} className="text-base font-semibold">
+          {t("projects:settings.tabs.repository")}
+        </h2>
+        <QueryState query={query} loading={t("loading")} error={t("failed")}>
+          {(repository) =>
+            repository.createdAt === null ? (
+              <StartRepository project={project} />
+            ) : (
+              <RepositoryDetails
+                project={project}
+                repository={repository}
+                onRetry={() => void query.refetch()}
+              />
+            )
+          }
+        </QueryState>
+      </section>
+      {query.data !== undefined && query.data.createdAt !== null && (
+        <CommitConventionSetting
+          project={project}
+          convention={query.data.commitConvention as CommitConvention}
+        />
+      )}
       <EnvironmentBranches project={project} repository={query.data} />
-    </section>
+    </div>
   );
 }
 
@@ -532,10 +541,13 @@ function EnvironmentBranches({
   const branches = repository?.workspace?.branches;
   const names = branches === undefined ? null : new Set(branches.map((branch) => branch.name));
   return (
-    <div className="flex flex-col gap-2">
-      <h3 id={`${id}-title`} className="text-sm font-semibold">
+    <section
+      aria-labelledby={`${id}-title`}
+      className="flex flex-col gap-2 rounded-xl border bg-card p-4"
+    >
+      <h2 id={`${id}-title`} className="text-base font-semibold">
         {t("branches.ofEnvironments")}
-      </h3>
+      </h2>
       {/* At 320 px, its four columns hold beside each other with these gaps: what the host says goes under the tool's own answer, not in a column. */}
       <table aria-labelledby={`${id}-title`} className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
@@ -605,7 +617,7 @@ function EnvironmentBranches({
         </tbody>
       </table>
       <p className="text-xs text-muted-foreground">{t("branches.hint")}</p>
-    </div>
+    </section>
   );
 }
 
@@ -720,15 +732,7 @@ function RepositoryDetails({
             <RefreshCw aria-hidden /> {t("common:actions.retry")}
           </Button>
         </div>
-      ) : (
-        <>
-          <ToolCodeSection project={project} workspace={repository.workspace} />
-        </>
-      )}
-      <CommitConventionSetting
-        project={project}
-        convention={repository.commitConvention as CommitConvention}
-      />
+      ) : null}
     </div>
   );
 }
@@ -766,7 +770,7 @@ function CommitConventionSetting({
     <form
       noValidate
       aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-3 rounded-xl border bg-card p-4"
       onSubmit={async (event) => {
         event.preventDefault();
         setFailure(undefined);
@@ -790,9 +794,9 @@ function CommitConventionSetting({
         }
       }}
     >
-      <h3 id={`${id}-title`} className="text-sm font-semibold">
+      <h2 id={`${id}-title`} className="text-base font-semibold">
         {t("convention.title")}
-      </h3>
+      </h2>
       <Segmented
         label={t("convention.label")}
         value={kind}

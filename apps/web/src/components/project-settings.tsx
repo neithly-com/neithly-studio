@@ -20,6 +20,7 @@ import {
   type WriteProject as Write,
 } from "#src/components/project-writes";
 import { RepositorySection } from "#src/components/repository-settings";
+import { ToolCodeSection } from "#src/components/tool-code";
 import { Button } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
@@ -33,7 +34,7 @@ import { fieldErrors } from "#src/lib/data/field-errors";
 import { homeLink } from "#src/lib/links";
 
 /** The tabs of the settings of a project, in their order (V2-reglages). */
-export const PROJECT_SETTINGS_TABS = ["general", "editor", "repository"] as const;
+export const PROJECT_SETTINGS_TABS = ["general", "editor", "repository", "update"] as const;
 export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_TABS)[number];
 
 /**
@@ -157,6 +158,12 @@ export function ProjectSettings({
       value: "repository",
       label: t("settings.tabs.repository"),
       content: <RepositorySection project={project} />,
+    },
+    // The code the tool wrote in the project, brought up to date: a tab of its own (RG-4).
+    {
+      value: "update",
+      label: t("settings.tabs.update"),
+      content: <ToolCodeSection project={project} />,
     },
   ];
   return <PageTabs label={t("settings.tabs.label")} value={tab} onChange={onTab} tabs={tabs} />;

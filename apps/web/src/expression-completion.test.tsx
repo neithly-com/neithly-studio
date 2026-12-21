@@ -18,7 +18,7 @@ import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
-import { ANY_FIELD, SENTINEL } from "#src/components/organigram/expression-completion";
+import { SENTINEL } from "#src/components/organigram/expression-completion";
 import { STATUS_TEXT } from "#src/components/use-language-server";
 import { ROOT } from "#src/lib/editor/language-server";
 import { setPreferences } from "#src/lib/preferences";
@@ -579,15 +579,17 @@ describe("the completion of an expression in the drawer", () => {
       "input.",
       ["amount", "order_id"],
     );
-    // A field added, still without a name.
+    // A field added: its name chosen first (#521), then its value.
     await emission.getByRole("button", { name: "Ajouter un champ" }).click();
+    await emission.getByLabelText("Nom du champ").fill("note");
+    await userEvent.keyboard("{Enter}");
     await complete(
-      emission.getByRole("group", { name: "Valeur", exact: true }),
-      { kind: "field", at: emit, in: "payload", name: ANY_FIELD, value: sentinel },
+      emission.getByRole("group", { name: "note", exact: true }),
+      { kind: "field", at: emit, in: "payload", name: "note", value: sentinel },
       "input.",
       ["amount", "order_id"],
     );
-    await emission.getByRole("button", { name: "Annuler" }).click();
+    await emission.getByRole("button", { name: "Ne pas ajouter ce champ" }).click();
 
     await screen.getByRole("button", { name: /^delivered Attendre/ }).click();
     const match = screen

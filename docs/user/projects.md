@@ -165,10 +165,11 @@ there. A merge deploys nothing by itself: your hosting does, as it follows the b
 ## Updating the code of the tool
 
 A project holds its own copy of the workflow engine and of the admin API. When the tool brings a new
-version of them, **Project settings › Repository** offers the update. It comes as a branch to review and merge,
-and keeps what you changed.
+version of them, the **Update** tab of **Project settings** offers the update. It comes as a branch
+to review and merge, and keeps what you changed.
 
-Before the branch is made, the window says what the update touches, by kind of file (the workflow
+The tab compares the branch Dev runs as it opens (choose another above). It says when the tool last
+wrote its code there, and whether the branch is up to date. Before the branch is made, it says what the update touches, by kind of file (the workflow
 engine, the admin API, database migrations, configuration, other files), since when the project has
 not had the tool's code, and, for each kind, what taking it or not means. It flags a higher risk when
 files were changed by you and by the tool, or when a database migration comes with it.

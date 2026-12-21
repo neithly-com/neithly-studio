@@ -168,7 +168,6 @@
   "toolCode": {
     "title": "Code of the tool",
     "hint": "The tool wrote the workflow engine, the admin API and the configuration of the project. When they evolve, a branch brings the new code and keeps your changes.",
-    "open": "Update the code of the tool",
     "description": "The tool compares what it had written, what it writes today and what you made of it. The result goes to a branch of its own, for you to review and merge: nothing changes before.",
     "branch": "Branch to update",
     "reading": "Comparing with today's code…",
@@ -233,7 +232,10 @@
       "riskMigrations": "Higher risk: a database migration comes with it. Review it in the editor before merging.",
       "riskBoth_one": "Higher risk: {{count, number}} file was changed by you and by the tool, and a database migration comes with it. Settle the file below, and review the migration in the editor before merging.",
       "riskBoth_other": "Higher risk: {{count, number}} files were changed by you and by the tool, and a database migration comes with it. Settle each below, and review the migration in the editor before merging."
-    }
+    },
+    "noRepository": "The project has no repository yet: the tool's code is written with it.",
+    "noBranch": "The repository has no branch yet.",
+    "again": "Compare again"
   },
   "convention": {
     "kinds": {
