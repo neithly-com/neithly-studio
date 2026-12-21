@@ -90,7 +90,11 @@ export function createOpenApiDocument(app: INestApplication) {
   });
   // piece:engine
   // The routes that run a workflow take an idempotency key.
-  addIdempotencyHeader(document, app.get<WorkflowCatalog>(WORKFLOW_CATALOG, { strict: false }));
+  // A preview app (`openapi.ts`, run by `pnpm dev`) instantiates nothing and Nest discovers no
+  // workflow there, so there is no catalog: the document then lacks the header, which only the
+  // running app declares.
+  const catalog = app.get<WorkflowCatalog | null>(WORKFLOW_CATALOG, { strict: false });
+  if (catalog) addIdempotencyHeader(document, catalog);
   // end piece:engine
   return document;
 }
