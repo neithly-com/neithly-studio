@@ -171,6 +171,7 @@
     "tablesHint": "Renommez une table ou une colonne si son nom est pris ou ne vous convient pas. Seul le nom dans la base change : le code du module continue de fonctionner.",
     "tableName": "Nom dans la base",
     "columns_one": "{{count}} colonne",
+    "columns_many": "{{count, number}} colonnes",
     "columns_other": "{{count}} colonnes"
   },
   "remove": {
