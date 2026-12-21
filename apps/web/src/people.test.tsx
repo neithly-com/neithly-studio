@@ -95,7 +95,12 @@ describe("the people page", () => {
     await screen.getByRole("button", { name: "Faire un lien" }).click();
     await expect
       .element(screen.getByLabelText("Le lien, montré cette seule fois"))
-      .toHaveValue(`${location.origin}/invitations/tok-123`);
+      .toHaveTextContent(`${location.origin}/invitations/tok-123`);
+    // Copied: the box closes by its cross, and the link is gone for good.
+    await screen.getByRole("button", { name: "Fermer" }).click();
+    await expect
+      .element(screen.getByLabelText("Le lien, montré cette seule fois"))
+      .not.toBeInTheDocument();
 
     await screen.getByRole("button", { name: /^Révoquer le lien de Lecteur/ }).click();
     await expect

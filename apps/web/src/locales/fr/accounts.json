@@ -31,7 +31,8 @@
     "create": "Faire un lien",
     "failed": "Le lien n'a pas pu être fait : {{reason}}",
     "link": "Le lien, montré cette seule fois",
-    "copy": "Copier le lien"
+    "copy": "Copier le lien",
+    "shownOnce": "Le lien n'est montré que maintenant : copiez-le, l'outil n'en garde aucune copie. Fermer ce cadre le cache pour de bon."
   },
   "pending": {
     "title": "Liens en attente",
@@ -51,11 +52,14 @@
     "github": "Rejoindre avec GitHub",
     "githubResults": {
       "no-email": "Ce compte GitHub n'a pas d'adresse e-mail vérifiée : vérifiez-en une sur GitHub, ou rejoignez avec un mot de passe.",
-      "email-taken": "Un compte a déjà l'adresse e-mail de ce compte GitHub : connectez-vous, puis reliez GitHub dans les préférences.",
+      "email-taken": "Un compte a déjà l'adresse e-mail de ce compte GitHub : connectez-vous, puis reliez GitHub dans votre compte.",
       "gone": "Ce lien n'est plus valable.",
       "taken": "Ce compte GitHub est relié à un autre compte.",
       "refused": "GitHub n'a pas abouti. Réessayez."
     }
   },
-  "onlyAdmins": "Seul un admin peut voir les personnes."
+  "onlyAdmins": "Seul un admin peut voir les personnes.",
+  "account": {
+    "identity": "{{name}} · {{email}} · {{role}}"
+  }
 }

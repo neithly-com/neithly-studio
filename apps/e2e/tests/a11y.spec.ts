@@ -63,6 +63,7 @@ const CHECKED: PageName[] = [
   "runs with one chosen",
   "failed run",
   "settings",
+  "account",
   "page not found",
 ];
 

@@ -19,8 +19,10 @@ with the rights of the account you give it. By default it writes nothing.
 ## Set it up
 
 1. In the repository of the tool, build the server: `pnpm --filter @repo/mcp build`.
-2. In **Preferences > API keys**, make a key: give it a name, check **Read only** if the assistant
-   should only read, and copy its text: it is shown once, and the tool keeps no copy.
+2. In **Account > API keys**, make a key: give it a name, choose **Read and write** (the default)
+   or **Read only** if the assistant should only read, and copy its text: it is shown once, and the
+   tool keeps no copy. Close the box once it is copied. A key opens the whole API of the tool with
+   your rights, not only the MCP server, so keep it as secret as a password.
 3. Tell your assistant to start it. For Claude Code:
 
 ```bash

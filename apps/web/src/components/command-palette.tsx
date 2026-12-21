@@ -28,6 +28,7 @@ import {
   projectLink,
   runLink,
   runsLink,
+  accountLink,
   settingsLink,
   useEnvironmentSlugs,
 } from "#src/lib/links";
@@ -187,6 +188,12 @@ export function CommandPalette({
         label: t("common:nav.preferences"),
         hint: t("palette.hints.page"),
         run: () => navigate(settingsLink()),
+      },
+      {
+        value: "account",
+        label: t("common:nav.account"),
+        hint: t("palette.hints.page"),
+        run: () => navigate(accountLink()),
       },
     ];
     for (const project of list) {

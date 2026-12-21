@@ -105,6 +105,7 @@ for (const { project: owner, width, height } of WIDTHS) {
 // its heading names it.
 const NARROW: PageName[] = [
   "settings",
+  "account",
   "page not found",
   "new project",
   "project settings",
@@ -115,7 +116,7 @@ const NARROW: PageName[] = [
 ];
 
 /** The pages with nothing above them: no crumbs. */
-const LONE: PageName[] = ["home", "settings", "page not found"];
+const LONE: PageName[] = ["home", "settings", "account", "page not found"];
 
 /**
  * The boxes of the frame of the page shown: its column, the sidebar, its first crumb (none on a

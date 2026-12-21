@@ -160,7 +160,13 @@
         "failed": "The update stopped before replacing the tool, which runs as it did.",
         "broken": "The tool is down: the new version failed and the previous one could not be started again. Start it by hand (see the installation guide)."
       },
-      "backup": "Backup: {{backup}}"
+      "backup": "Backup: {{backup}}",
+      "noButton": {
+        "source": "There is no update button because this tool runs from its source and does not know its version. Update it from its source: pull the new code, then start it again.",
+        "updater": "There is no update button because no updater is installed beside the tool. Add one to update from here (<guide>installation guide</guide>), or update by hand with the commands of the guide.",
+        "admin": "Only an admin can update the tool from here.",
+        "nothing": "No newer version is known: there is nothing to update to."
+      }
     },
     "checks": {
       "off": "The check is turned off on this instance.",
@@ -193,7 +199,7 @@
   },
   "apiKeys": {
     "title": "API keys",
-    "hint": "A key lets a program, such as an AI assistant through the MCP server, use the tool with your rights. Its text is shown once, when it is made.",
+    "hint": "A key opens the whole API of the tool, not only the MCP server: a program that holds it acts with your rights, or only reads when the key is read only. It cannot make or revoke keys. Its text is shown once, when it is made.",
     "loading": "Reading the API keys…",
     "loadError": "The API keys could not be read.",
     "none": "No API key yet.",
@@ -203,15 +209,18 @@
     "readOnlyBadge": "read only",
     "name": "Name of the API key",
     "namePlaceholder": "My assistant",
-    "readOnly": "Read only",
     "make": "Make an API key",
     "made": "The API key {{name}} is made.",
-    "shownOnce": "The key {{name}} is shown only now: copy it, the tool keeps no copy of it.",
+    "shownOnce": "The key {{name}} is shown only now: copy it, the tool keeps no copy of it. Closing this box hides it for good.",
     "copy": "Copy the API key",
     "revoke": "Revoke the API key {{name}}",
     "revoked": "The API key {{name}} is revoked.",
     "revokeFailed": "The API key could not be revoked: {{reason}}",
-    "failed": "The API key could not be made: {{reason}}"
+    "failed": "The API key could not be made: {{reason}}",
+    "access": "What the key may do",
+    "accessWrite": "Read and write",
+    "accessRead": "Read only",
+    "keyText": "Text of the API key"
   },
   "github": {
     "title": "GitHub",

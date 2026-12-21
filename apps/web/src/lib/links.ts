@@ -36,6 +36,9 @@ export const homeLink = () => linkOptions({ to: "/" });
 
 export const settingsLink = () => linkOptions({ to: "/settings" });
 
+/** The account of the person signed in: passkeys, API keys, GitHub. */
+export const accountLink = () => linkOptions({ to: "/account" });
+
 /** The people of the tool and their invitations (ADR 0039), for the admins. */
 export const peopleLink = () => linkOptions({ to: "/people" });
 

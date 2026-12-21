@@ -850,7 +850,7 @@ describe("GitHub", () => {
     const trip = await start("link", cookie);
     await back(code, trip.state, `${cookie}; ${trip.cookie}`).expect(
       "location",
-      "/settings?github=linked",
+      "/account?github=linked",
     );
   }
 
@@ -952,7 +952,7 @@ describe("GitHub", () => {
     const trip = await start("link", developer);
     await back("dev", trip.state, `${developer}; ${trip.cookie}`).expect(
       "location",
-      "/settings?github=taken",
+      "/account?github=taken",
     );
     await api().get("/account/github").set("Cookie", developer).expect(200, { login: null });
   });

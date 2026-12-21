@@ -145,7 +145,7 @@ account; what they did in the projects stays.
 
 ## 6. Sign in with a passkey
 
-In **Preferences**, **Passkeys** lists the passkeys of your account. Give one a name (the device, say)
+In **Account**, **Passkeys** lists the passkeys of your account. Give one a name (the device, say)
 and choose **Make a passkey**: the browser asks for your fingerprint, your face, a PIN or your
 password manager. On the sign-in screen, **Sign in with a passkey** then signs you in with no password
 to type. A passkey works only at the address of the tool where it was made, over HTTPS (or on
@@ -161,7 +161,7 @@ Copy the client id, make a client secret, and give both to the tool as `GITHUB_C
 `GITHUB_CLIENT_SECRET`, then restart it.
 
 The sign-in screen then offers **Sign in with GitHub**. A GitHub account is linked to an account by
-its owner, never by guess: signed in, open **Preferences**, **GitHub**, and choose **Link GitHub**;
+its owner, never by guess: signed in, open **Account**, **GitHub**, and choose **Link GitHub**;
 or choose **Join with GitHub** on an invitation, which makes the account from your GitHub name and
 verified email address, with no password. A GitHub account nobody linked signs in nothing. An account
 made with GitHub keeps no password: make a passkey before unlinking GitHub from it.
@@ -195,7 +195,7 @@ application does not update itself yet: download the new installer after a relea
 
 ## Update
 
-The console tells you when a newer version is out: **Settings → Version of the tool** shows the
+The console tells you when a newer version is out: **Preferences → Version of the tool** shows the
 version that runs, the newer one, what it brings and the commands below, and the sidebar shows a
 "New version" link until you update. The tool follows the branch its image was made from (`main`,
 the releases, for `latest`); set `UPDATE_CHANNEL` to follow another one. It asks GitHub once a day,
@@ -216,9 +216,10 @@ tag you started from: `staging`, `dev` or a release. An image you built yourself
 
 ### From the console
 
-With the Compose file of step 2, the updater is already there. Without it, the button does not show,
-and you update by hand as above. An **updater** container next to the tool replaces it for you, when
-an admin chooses **Update the tool** in **Settings → Version of the tool**. The tool never holds
+With the Compose file of step 2, the updater is already there. Without it, there is no button, and
+the section says so: you update by hand as above. A tool run from its sources does not know its
+version, so it has no button either: update it with `git pull` and start it again. An **updater** container next to the tool replaces it for you, when
+an admin chooses **Update the tool** in **Preferences → Version of the tool**. The tool never holds
 the Docker socket: only the updater does, so keep it on a private network and never publish its port.
 
 To add one to a tool started with `docker run`:
