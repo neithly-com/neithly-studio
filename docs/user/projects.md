@@ -40,8 +40,10 @@ project settings.
 ## Tags and groups
 
 In the settings of a project, **General** holds what its card on the home page says: a description,
-tags and a group. Under the tags field, the tags that other projects already use are offered as
-buttons: press one to add it, press it again to remove it. A group is chosen in a list of the
+tags and a group. Each tag is a chip in the tags field: type it and press Enter or a comma to
+add it, and its red trash button (or Backspace in the empty field) takes it off. While you type, the
+tags that other projects already use are proposed under the field, so that one word is written one
+way; a click or Enter takes one. A group is chosen in a list of the
 groups that exist, or **New group…** opens a field to name another.
 
 ## The project menu

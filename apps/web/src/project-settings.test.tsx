@@ -183,7 +183,12 @@ describe("the settings of a project", () => {
     await general
       .getByRole("textbox", { name: "Description" })
       .fill("  La boutique en ligne de la marque.  ");
-    await general.getByRole("textbox", { name: "Tags" }).fill(" client , e-commerce,, ");
+    // Enter and a comma each make a tag of what is typed, trimmed (#546).
+    const tags = general.getByRole("combobox", { name: "Tags" });
+    await tags.fill(" client ");
+    await userEvent.keyboard("{Enter}");
+    await tags.fill("e-commerce");
+    await userEvent.keyboard(",");
     const group = general.getByRole("combobox", { name: "Groupe" });
     // The groups of the other projects, to pick one, and a way to name another.
     expect(
@@ -204,10 +209,14 @@ describe("the settings of a project", () => {
         group: "Clients",
       },
     ]);
-    // As they were saved.
+    // As they were saved: a chip each, with its trash button.
     await expect
-      .element(general.getByRole("textbox", { name: "Tags" }))
-      .toHaveValue("client, e-commerce");
+      .element(general.getByRole("button", { name: "Retirer le tag client" }))
+      .toBeVisible();
+    await expect
+      .element(general.getByRole("button", { name: "Retirer le tag e-commerce" }))
+      .toBeVisible();
+    await expect.element(tags).toHaveValue("");
     await expect
       .element(general.getByRole("textbox", { name: "Description" }))
       .toHaveValue("La boutique en ligne de la marque.");
@@ -234,7 +243,7 @@ describe("the settings of a project", () => {
     expect(sent).toMatchObject([{ group: null }]);
   });
 
-  it("suggests the tags of the other projects, each added or removed with a click", async () => {
+  it("proposes the tags of the other projects as one types, and takes a tag off with its trash", async () => {
     const sent: unknown[] = [];
     const atelier: Project = {
       ...boutique,
@@ -252,30 +261,57 @@ describe("the settings of a project", () => {
     );
     const screen = await renderApp(settings);
     const general = screen.getByRole("form", { name: "Projet" });
-    const suggestions = general.getByRole("group", { name: "Tags des autres projets" });
+    const field = general.getByRole("combobox", { name: "Tags" });
+    await field.click();
+    const list = general.getByRole("listbox", { name: "Tags des autres projets" });
     // Those of the other projects only, not its own.
-    await expect.element(suggestions.getByRole("button", { name: "client" })).toBeVisible();
-    await expect.element(suggestions.getByRole("button", { name: "Interne" })).toBeVisible();
-    await expect
-      .element(suggestions.getByRole("button", { name: "propre" }))
-      .not.toBeInTheDocument();
+    await expect.element(list.getByRole("option", { name: "client" })).toBeVisible();
+    await expect.element(list.getByRole("option", { name: "Interne" })).toBeVisible();
+    await expect.element(list.getByRole("option", { name: "propre" })).not.toBeInTheDocument();
 
-    await suggestions.getByRole("button", { name: "client" }).click();
+    // Typed, the list narrows; a click takes the proposition.
+    await field.fill("cli");
+    await expect.element(list.getByRole("option", { name: "Interne" })).not.toBeInTheDocument();
+    await list.getByRole("option", { name: "client" }).click();
     await expect
-      .element(general.getByRole("textbox", { name: "Tags" }))
-      .toHaveValue("propre, client");
-    await suggestions.getByRole("button", { name: "Interne" }).click();
-    await suggestions.getByRole("button", { name: "Interne" }).click();
+      .element(general.getByRole("button", { name: "Retirer le tag client" }))
+      .toBeVisible();
+    // The arrows choose one, Enter takes it; a word typed as another's keeps its case.
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect
+      .element(general.getByRole("button", { name: "Retirer le tag Interne" }))
+      .toBeVisible();
+    await general.getByRole("button", { name: "Retirer le tag Interne" }).click();
+    await field.fill("CLIENT");
+    await userEvent.keyboard("{Enter}");
     await general.getByRole("button", { name: "Enregistrer" }).click();
     await expect.element(general.getByText("Enregistré.")).toBeVisible();
     expect(sent).toMatchObject([{ tags: ["propre", "client"] }]);
   });
 
-  it.each([
-    ["two tags alike, whatever their case", "client, Client", "Deux tags identiques"],
-    ["a ninth tag", "a, b, c, d, e, f, g, h, i", "8 tags au plus"],
-    ["a tag too long", "x".repeat(25), "24 caractères au plus par tag"],
-  ])("refuses %s before asking", async (_name, tags, message) => {
+  it("takes the last tag off with Backspace, and takes no tag past the eighth", async () => {
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...boutique, tags: ["a", "b", "c", "d", "e", "f", "g"] }],
+      }),
+    );
+    const screen = await renderApp(settings);
+    const general = screen.getByRole("form", { name: "Projet" });
+    const field = general.getByRole("combobox", { name: "Tags" });
+    await field.fill("h");
+    await userEvent.keyboard("{Enter}");
+    // Eight: the field takes no more.
+    await expect.element(field).toBeDisabled();
+    await general.getByRole("button", { name: "Retirer le tag h" }).click();
+    await expect.element(field).toBeEnabled();
+    await field.click();
+    await userEvent.keyboard("{Backspace}");
+    await expect
+      .element(general.getByRole("button", { name: "Retirer le tag g" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("refuses a tag too long before asking", async () => {
     let patches = 0;
     worker.use(
       getRenameProjectMockHandler(() => {
@@ -285,12 +321,13 @@ describe("the settings of a project", () => {
     );
     const screen = await renderApp(settings);
     const general = screen.getByRole("form", { name: "Projet" });
-    const field = general.getByRole("textbox", { name: "Tags" });
+    const field = general.getByRole("combobox", { name: "Tags" });
 
-    await field.fill(tags);
+    await field.fill("x".repeat(25));
+    await userEvent.keyboard("{Enter}");
     await general.getByRole("button", { name: "Enregistrer" }).click();
 
-    await expect.element(general.getByText(message)).toBeVisible();
+    await expect.element(general.getByText("24 caractères au plus par tag")).toBeVisible();
     await expect.element(field).toHaveAttribute("aria-invalid", "true");
     expect(patches).toBe(0);
   });
