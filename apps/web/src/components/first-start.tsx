@@ -4,6 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { readElementIndex, useListJobs, useReadElementIndex } from "#src/api/generated/api";
 import type { Job, JobStepsItemName } from "#src/api/generated/api.schemas";
+import { AnsiText } from "#src/components/ansi-text";
 import { running } from "#src/components/checks-status";
 import { Button } from "#src/components/ui/button";
 import { withoutAnsi } from "#src/lib/ansi";
@@ -21,12 +22,12 @@ export type StartStep = { label: string; state: StepState; detail?: string; dura
 /** How many of the last lines of a running step the journal shows (mockup V3-projet-nouveau). */
 const JOURNAL_LINES = 4;
 
-/** The last lines a step wrote that hold something. */
+/** The last lines a step wrote that hold something, their colours kept (`AnsiText` draws them). */
 export function lastLines(output: string, count = JOURNAL_LINES) {
-  return withoutAnsi(output)
+  return output
     .split(/\r?\n|\r/)
     .map((line) => line.trimEnd())
-    .filter((line) => line !== "")
+    .filter((line) => withoutAnsi(line) !== "")
     .slice(-count);
 }
 
@@ -101,7 +102,7 @@ export function FirstStart({
             {t("firstStart.journal", { lines: JOURNAL_LINES })}
           </figcaption>
           <pre className="overflow-x-auto rounded-md border bg-muted/40 p-2 font-mono text-xs">
-            {journal.join("\n")}
+            <AnsiText text={journal.join("\n")} />
           </pre>
         </figure>
       )}

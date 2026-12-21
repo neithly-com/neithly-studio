@@ -7,3 +7,55 @@ const ESCAPES = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b
 export function withoutAnsi(text: string) {
   return text.replace(ESCAPES, "");
 }
+
+/** The look a run of text takes from the escapes before it. */
+export type AnsiStyle = { color?: AnsiColor; bold?: boolean; dim?: boolean };
+export type AnsiColor = "red" | "green" | "yellow" | "blue" | "magenta" | "cyan" | "gray";
+export type AnsiSegment = { text: string; style: AnsiStyle };
+
+const COLORS: AnsiColor[] = ["red", "green", "yellow", "blue", "magenta", "cyan"];
+// oxlint-disable-next-line no-control-regex -- the escape character is what is looked for
+const SGR = /\u001b\[([0-9;]*)m/g;
+
+/** What a list of SGR codes (`1;31`) does to a style: the colours of a terminal, bold and dim. */
+function applied(style: AnsiStyle, codes: string): AnsiStyle {
+  const next = { ...style };
+  for (const code of codes === "" ? [0] : codes.split(";").map(Number)) {
+    if (code === 0) {
+      delete next.color;
+      delete next.bold;
+      delete next.dim;
+    } else if (code === 1) next.bold = true;
+    else if (code === 2) next.dim = true;
+    else if (code === 22) {
+      delete next.bold;
+      delete next.dim;
+    } else if (code === 39) delete next.color;
+    else if (code >= 31 && code <= 36) next.color = COLORS[code - 31]!;
+    else if (code >= 91 && code <= 96) next.color = COLORS[code - 91]!;
+    else if (code === 90) next.color = "gray";
+  }
+  return next;
+}
+
+/**
+ * A text a command wrote, cut where its colours change. Only the colours, bold and dim are kept:
+ * the moves of a cursor and the other escapes are dropped, as `withoutAnsi` does. Linear: it reads
+ * the text once.
+ */
+export function ansiSegments(text: string): AnsiSegment[] {
+  const segments: AnsiSegment[] = [];
+  let style: AnsiStyle = {};
+  let at = 0;
+  const push = (end: number) => {
+    const piece = withoutAnsi(text.slice(at, end));
+    if (piece !== "") segments.push({ text: piece, style });
+  };
+  for (const found of text.matchAll(SGR)) {
+    push(found.index);
+    style = applied(style, found[1]!);
+    at = found.index + found[0].length;
+  }
+  push(text.length);
+  return segments;
+}
