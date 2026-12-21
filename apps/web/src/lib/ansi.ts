@@ -20,8 +20,14 @@ const SGR = /\u001b\[([0-9;]*)m/g;
 /** What a list of SGR codes (`1;31`) does to a style: the colours of a terminal, bold and dim. */
 function applied(style: AnsiStyle, codes: string): AnsiStyle {
   const next = { ...style };
-  for (const code of codes === "" ? [0] : codes.split(";").map(Number)) {
-    if (code === 0) {
+  const list = codes === "" ? [0] : codes.split(";").map(Number);
+  for (let at = 0; at < list.length; at += 1) {
+    const code = list[at]!;
+    // An extended colour (`38;5;n`, `38;2;r;g;b`, also 48 and 58) carries arguments that are not
+    // codes of their own: they are skipped, the colour is not drawn.
+    if (code === 38 || code === 48 || code === 58) {
+      at += list[at + 1] === 2 ? 4 : 2;
+    } else if (code === 0) {
       delete next.color;
       delete next.bold;
       delete next.dim;

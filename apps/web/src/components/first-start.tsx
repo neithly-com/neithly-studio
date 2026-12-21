@@ -22,7 +22,8 @@ export type StartStep = { label: string; state: StepState; detail?: string; dura
 /** How many of the last lines of a running step the journal shows (mockup V3-projet-nouveau). */
 const JOURNAL_LINES = 4;
 
-/** The last lines a step wrote that hold something, their colours kept (`AnsiText` draws them). */
+/** The last lines a step wrote that hold something, their colours kept (`AnsiText` draws them). A colour opened on a line before them is lost: the
+ * journal is four lines. */
 export function lastLines(output: string, count = JOURNAL_LINES) {
   return output
     .split(/\r?\n|\r/)

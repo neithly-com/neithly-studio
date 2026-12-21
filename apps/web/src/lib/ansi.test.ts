@@ -28,6 +28,14 @@ describe("a text a command wrote, cut where its colours change (R63)", () => {
     ]);
   });
 
+  it("skips the arguments of an extended colour instead of reading them as codes", () => {
+    expect(ansiSegments("\u001b[38;5;1mrouge\u001b[0m \u001b[38;2;1;2;3;31mbleu")).toEqual([
+      { text: "rouge", style: {} },
+      { text: " ", style: {} },
+      { text: "bleu", style: { color: "red" } },
+    ]);
+  });
+
   it("returns a text with no escape whole", () => {
     expect(ansiSegments("plain [1] text")).toEqual([{ text: "plain [1] text", style: {} }]);
     expect(ansiSegments("")).toEqual([]);
