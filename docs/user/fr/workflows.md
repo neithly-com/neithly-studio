@@ -58,10 +58,11 @@ reviendrait à celui-ci n'est pas proposé.
 3. **Choisissez quoi faire en cas d'échec.** Une étape a un nombre d'essais et un délai qui double à
    chaque fois. Après le dernier, l'échec remonte au workflow, sauf si l'étape dit de continuer.
 4. **Deux demandes en même temps.** Un double clic, un client qui réessaie ou deux personnes peuvent
-   lancer le même workflow ensemble. Un client qui envoie le même en-tête `Idempotency-Key` (le front généré par l'outil le fait tout seul) avec une
+   lancer le même workflow ensemble. Un client qui envoie le même en-tête `Idempotency-Key` avec une
    demande reçoit la réponse de la première et ne relance rien. Pour deux personnes qui changent la
    même ligne, rendez l'écriture conditionnelle (modifier la ligne seulement si elle est encore comme
-   le workflow l'a lue). Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
+   le workflow l'a lue). Pour ajouter une ligne qui dépend d'un total, comme une réservation face à une capacité, relisez
+   avec un verrou (`select … for update`), dans l'étape qui l'ajoute, la ligne dont elle dépend. Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
    prend une colonne unique. Le panneau Problèmes vous prévient quand
    il reconnaît ce cas.
 

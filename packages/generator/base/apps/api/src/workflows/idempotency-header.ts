@@ -77,8 +77,15 @@ export function requestKey() {
   if (!found) return undefined;
   // A request that runs two workflows has one key: the second gets a key of its own from it.
   const call = found.calls++;
+  // Past 255 characters the derived key would be refused: a hash of it keeps it valid.
+  const derived = `${found.key}:${call}`;
   return {
-    idempotencyKey: call === 0 ? found.key : `${found.key}:${call}`,
+    idempotencyKey:
+      call === 0
+        ? found.key
+        : derived.length <= 255
+          ? derived
+          : createHash("sha256").update(derived).digest("hex"),
     scope: found.scope,
     onReplay: () => void found.response.setHeader(REPLAYED_HEADER, "true"),
   };

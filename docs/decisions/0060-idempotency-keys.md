@@ -1,6 +1,6 @@
 # 0060. Idempotency keys on the routes of workflows
 
-Date: 21 December 2026. Status: proposed. Replaces the « one at a time » setting of ADR 0031 as the
+Date: 21 December 2026. Status: accepted, built in part (the key on routes and in the engine are built; the key sent by a generated front waits for the front apps, #931). Replaces the « one at a time » setting of ADR 0031 as the
 answer to doubled requests (the setting stays for the projects that use it, see Consequences).
 
 ## Context
@@ -36,14 +36,15 @@ workflow run in the request has no run row, so it has nothing to hold a key.
    (`running` | `done`), `holder`, `until` (the lease of a running call), `response` (jsonb: the
    output as the engine encodes it, or the refusal's status and message), `created_at`,
    `expires_at` (indexed, for the cleanup). It
-   is written by the same `Store` that writes runs, with `insert … on conflict do nothing`, so two
-   requests racing for one key have exactly one winner, decided by Postgres.
+   is written by the same `Store` that writes runs, with one `insert … on conflict (slug, scope, key) do update … where` that
+   only takes a key that is expired, or running with its lease over, so two requests racing for one
+   key have exactly one winner, decided by Postgres.
 3. **Life.** A key is kept 24 hours (as Stripe does). The engine's background loop deletes the
    expired ones. A key of a durable workflow (`trigger`, events) keeps living on its run, as now.
 4. **Same key, same request, finished.** The stored status and body are answered again, with the
    header `Idempotent-Replayed: true`. No step runs.
 5. **Same key, same request, still running.** The second request waits for the first for up to 10
-   seconds, then answers its result. After that it answers `409 Conflict` with `Retry-After: 1`.
+   seconds, then answers its result. After that it answers `409 Conflict`.
    It never starts a second run. A `running` key whose process died is taken over once its lease is
    over: half the lease of the engine, 15 seconds by default (the request is not recorded, so
    nothing else can finish it). The 409 carries no `Retry-After` for now: the engine does not set
@@ -55,7 +56,7 @@ workflow run in the request has no run row, so it has nothing to hold a key.
    and a refusal that says « not now » (408, 425, 429, and the 409 of a request that waited too long
    for its turn), release the key, so a retry can run. This is the Stripe rule. A replay gives back
    the output decoded: a date stays a date.
-8. **The client sends it by itself.** The generated front's client adds the header to every mutation
+8. **The client sends it by itself (not built yet: #931, with the front apps).** The generated front's client adds the header to every mutation
    of a route that declares it. The key is made when the user _starts_ an intent and kept until it
    settles, so that two clicks share it: it is held per (route, input) for the duration of the call
    and a few seconds after its answer, and the button is disabled while the call runs. Network
