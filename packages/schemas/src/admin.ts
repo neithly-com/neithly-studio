@@ -563,9 +563,6 @@ export type RowFilterNode =
   | { all: RowFilterNode[] }
   | { any: RowFilterNode[] };
 
-/** The most levels of groups a filter holds: those of the conditions of an If. */
-export const MAX_ROW_FILTER_DEPTH = 4;
-
 export const rowFilterSchema: z.ZodType<RowFilterNode> = z.lazy(() =>
   z.union([
     rowFilterLeafSchema,
