@@ -2,6 +2,12 @@
 
 Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans remote.
 
+## Bannière
+
+La page d'un projet peut porter une bannière : une bande de couleur en haut. Sur la page, choisissez
+**Ajouter une bannière** (ou **Changer la bannière**) puis une couleur de la palette ; **Retirer la bannière**
+l'enlève.
+
 ## La page des projets
 
 La page d'accueil liste les projets en **Cartes** ou en **Liste**, une ligne chacun avec ses étiquettes, ce à quoi il sert, ses environnements et la date de son ouverture ici. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux affichages.

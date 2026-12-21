@@ -35,6 +35,7 @@ export const project: Project = {
   description: "",
   tags: [],
   group: null,
+  banner: null,
   createdAt: "2026-11-10T09:00:00.000Z",
   applications: [
     {

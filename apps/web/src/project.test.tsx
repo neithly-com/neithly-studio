@@ -10,6 +10,7 @@ import {
   getListProjectsMockHandler,
   getReadApplicationsMockHandler,
   getReadEnvironmentHealthMockHandler,
+  getRenameProjectMockHandler,
 } from "#src/api/generated/api.msw";
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { health, LOCAL, linkedRepository, MAIN_API, project } from "#src/test-fixtures";
@@ -425,6 +426,36 @@ describe("the view of a project", () => {
     // The settings are one click away in the sidebar, not a button of this page (VP-1).
     expect(main.getByRole("link", { name: "Réglages du projet" }).elements()).toEqual([]);
     expect(main.getByRole("region", { name: "Applications du dépôt" }).elements()).toEqual([]);
+  });
+
+  it("sets, changes and takes away a banner from the page itself (VP-3)", async () => {
+    const sent: unknown[] = [];
+    // The server keeps it: the list read again after a write says it.
+    let banner: Project["banner"] = null;
+    worker.use(
+      getListProjectsMockHandler(() => ({ projects: [{ ...project, banner }] })),
+      getRenameProjectMockHandler(async ({ request }) => {
+        const body = (await request.json()) as { banner: Project["banner"] };
+        sent.push(body);
+        banner = body.banner;
+        return { ...project, banner };
+      }),
+    );
+    const screen = await renderApp(page);
+    const main = screen.getByRole("main");
+    // None by default: only the way to add one.
+    expect(main.getByRole("img", { name: /^Bannière du projet/ }).elements()).toEqual([]);
+    await main.getByRole("button", { name: "Ajouter une bannière" }).click();
+    await screen.getByRole("menuitem", { name: "Bleu" }).click();
+    await expect.element(main.getByRole("img", { name: "Bannière du projet, Bleu" })).toBeVisible();
+    expect(sent).toEqual([{ name: "Boutique", banner: "blue" }]);
+
+    await main.getByRole("button", { name: "Changer la bannière" }).click();
+    await screen.getByRole("menuitem", { name: "Retirer la bannière" }).click();
+    await expect
+      .poll(() => main.getByRole("img", { name: /^Bannière du projet/ }).elements())
+      .toEqual([]);
+    expect(sent.at(-1)).toEqual({ name: "Boutique", banner: null });
   });
 
   it("keeps the page when the projects fail to load again, and says so", async () => {
