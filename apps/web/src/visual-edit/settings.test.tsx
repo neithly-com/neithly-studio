@@ -270,8 +270,12 @@ ${shape}
     await expect.poll(() => formats.at(-1), SOON).toContain("note: z.string().max(80).optional(),");
     // Typed without its slashes, the pattern gets them.
     const pattern = note.getByRole("textbox", { name: "Motif" });
-    // The write of the format is still on its way: the field is read only until it lands.
+    // The write of the format is still on its way: the field is read only until it lands, and the
+    // code read again after it puts back what is typed in the meantime.
     await expect.element(pattern).not.toHaveAttribute("readonly");
+    await expect
+      .element(note.getByText("Dans le code : z.string().max(80).optional()"), SOON)
+      .toBeVisible();
     await pattern.fill("^[a-z.@]+$");
     await expect.element(pattern).toHaveValue("^[a-z.@]+$");
     await userEvent.keyboard("{Enter}");
