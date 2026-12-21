@@ -41,6 +41,9 @@ forms; this guide says how they look and respond.
   (`usePressToDrag`, `lib/press-to-drag.ts`).
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
+- An icon says what it does in a tooltip, `IconButton` or `Tooltip` (`components/ui/tooltip.tsx`), never
+  in a native `title`, which cannot be styled and never shows on a touch screen. A popover opened
+  from a button points at it with a notch (`PopoverPopup`, `NOTCH_CLASS`).
 - Code is in colour wherever it is shown: the editors, the search results, the fenced blocks of a
   Markdown text (by their language), the JSON of a log line (`CodeTokens`). Chart lines that tell
   series apart take `theme.series`, never a status colour, which would say an outcome.

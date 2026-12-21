@@ -1,22 +1,23 @@
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AppWindow, Layers, Server, Settings } from "lucide-react";
+import { AppWindow, Layers, Lock, Server, Settings } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { getReadEnvironmentHealthQueryOptions } from "#src/api/generated/api";
+import { getReadEnvironmentHealthQueryOptions, useGetRepository } from "#src/api/generated/api";
 import type {
   Application,
   Environment,
   EnvironmentHealth,
   Project,
+  Repository,
 } from "#src/api/generated/api.schemas";
 import { FailureCount, overallOf } from "#src/components/environment-switch";
-import { ProductionMark } from "#src/components/page-header";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { byGroup } from "#src/lib/application-groups";
-import { awaitsTheTool } from "#src/lib/applications-read";
+import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
+import { commitLink } from "#src/lib/commit-link";
 import { problemSaid } from "#src/lib/environment";
 import { applicationLink, environmentSettingsLink, overviewLink, placeOf } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
@@ -49,6 +50,9 @@ const deploymentOf = (environment: Environment, applicationId: string) =>
 export function ProjectMatrix({ project }: { project: Project }) {
   const { t } = useTranslation(["projects", "common"]);
   const healths = useHealths(project);
+  const frameworkOf = useFrameworkOf(project.id);
+  const remote = useGetRepository(project.id, { query: { retry: false, staleTime: 60_000 } }).data
+    ?.remote;
   // Those on their own, then each group under its name: in the table and in the cards.
   const groups = byGroup(project.applications);
   return (
@@ -110,7 +114,10 @@ export function ProjectMatrix({ project }: { project: Project }) {
                           scope="row"
                           className="sticky left-0 z-1 border-b bg-card px-3 py-3 text-left align-top font-normal"
                         >
-                          <ApplicationHead application={application} />
+                          <ApplicationHead
+                            application={application}
+                            framework={frameworkOf(application.id)}
+                          />
                         </th>
                         {project.environments.map((environment, index) => (
                           <td
@@ -122,6 +129,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
                               environment={environment}
                               application={application}
                               health={healths[index]!}
+                              remote={remote}
                             />
                           </td>
                         ))}
@@ -150,7 +158,10 @@ export function ProjectMatrix({ project }: { project: Project }) {
                     key={application.id}
                     className="flex flex-col gap-3 rounded-xl border bg-card p-3"
                   >
-                    <ApplicationHead application={application} />
+                    <ApplicationHead
+                      application={application}
+                      framework={frameworkOf(application.id)}
+                    />
                     <ul className="flex flex-col divide-y">
                       {project.environments.map((environment, index) => (
                         <li
@@ -165,6 +176,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
                             environment={environment}
                             application={application}
                             health={healths[index]!}
+                            remote={remote}
                           />
                         </li>
                       ))}
@@ -180,14 +192,56 @@ export function ProjectMatrix({ project }: { project: Project }) {
   );
 }
 
-function ApplicationHead({ application }: { application: Application }) {
+function ApplicationHead({
+  application,
+  framework,
+}: {
+  application: Application;
+  /** What its code says it is made with: « NestJS », « FastAPI »… */
+  framework: string | undefined;
+}) {
+  const kind = application.type === "web" ? "Web" : "API";
   return (
     <div className="flex flex-col gap-1">
       <span className="font-medium">{application.name}</span>
-      <span className="font-mono text-xs text-muted-foreground">
-        {application.slug} · {application.type === "web" ? "Web" : "API"}
+      <span className="text-xs text-muted-foreground">
+        {framework === undefined ? kind : `${kind} (${framework})`}
       </span>
+      <span className="font-mono text-xs text-muted-foreground">apps/{application.slug}</span>
     </div>
+  );
+}
+
+/** The commit an API runs, as git abbreviates it, linked to its page at the host when known. */
+function CommitOf({
+  commit,
+  remote,
+}: {
+  commit: string;
+  remote: Repository["remote"] | undefined;
+}) {
+  const { t } = useTranslation("projects");
+  const link = remote ? commitLink(remote.url, remote.host?.kind, commit) : undefined;
+  const short = commit.slice(0, 7);
+  return (
+    <span className="text-xs text-muted-foreground">
+      {t("matrix.commit")}{" "}
+      {link === undefined ? (
+        <code title={commit} className="font-mono">
+          {short}
+        </code>
+      ) : (
+        <a
+          href={link}
+          target="_blank"
+          rel="noreferrer"
+          title={commit}
+          className={cn("font-mono", textLink)}
+        >
+          {short}
+        </a>
+      )}
+    </span>
   );
 }
 
@@ -222,8 +276,19 @@ function EnvironmentHead({
           <EnvironmentIcon className={cn("size-3.5", look.tone)} />
           <StateDisc disc={look.disc} className="-right-0.5 -bottom-0.5 size-2" />
         </span>
-        <span className="font-medium">{environment.name}</span>
-        <ProductionMark name={environment.name} />
+        <Link
+          {...overviewLink(place)}
+          className={cn("font-medium underline-offset-4 hover:underline", "hit-area")}
+        >
+          {environment.name}
+        </Link>
+        {environment.protected && (
+          <Lock
+            aria-label={t("matrix.protected")}
+            role="img"
+            className="size-3 shrink-0 text-muted-foreground"
+          />
+        )}
         {recent && recent.failed > 0 && (
           <FailureCount failed={recent.failed} hours={recent.hours} />
         )}
@@ -236,19 +301,17 @@ function EnvironmentHead({
           <Settings aria-hidden />
         </Link>
       </div>
+      {environment.branch !== null && (
+        <p className="font-mono text-xs text-muted-foreground" title={t("matrix.branchOf")}>
+          {environment.branch}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         {look.words}
         {down.length > 0 && down.length < (health.data?.applications.length ?? 0) && firstName
           ? ` · ${t("common:labelled", { label: firstName, text: PROBLEM_SHORT[first!.state as keyof typeof PROBLEM_SHORT].toLowerCase() })}`
           : ""}
       </p>
-      <Link
-        {...overviewLink(place)}
-        aria-label={t("matrix.dashboardOf", { name: environment.name })}
-        className={cn("hit-area self-start text-xs", textLink)}
-      >
-        {t("matrix.dashboard")}
-      </Link>
     </div>
   );
 }
@@ -258,11 +321,14 @@ function Cell({
   environment,
   application,
   health,
+  remote,
 }: {
   project: Project;
   environment: Environment;
   application: Application;
   health: Health;
+  /** Where the commit it runs is shown, at the host of the remote. */
+  remote: Repository["remote"] | undefined;
 }) {
   const { t } = useTranslation(["projects", "common"]);
   const place = placeOf(project, environment);
@@ -329,6 +395,7 @@ function Cell({
       <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
         {deployment.url}
       </code>
+      {state?.commit != null && <CommitOf commit={state.commit} remote={remote} />}
       {/* A line kept for what it did, from the start: the cell keeps its height as it comes. */}
       <span className="min-h-4 text-xs text-muted-foreground">
         {state?.state === "refused" && !environment.deployedByTool ? (

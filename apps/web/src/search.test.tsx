@@ -227,7 +227,11 @@ describe("the search in the files of a branch", () => {
 
     const caseButton = screen.getByRole("button", { name: "Respecter la casse" });
     await expect.element(caseButton).toHaveAttribute("aria-pressed", "false");
-    await expect.element(caseButton).toHaveAttribute("title", "Respecter la casse (Alt C)");
+    await expect.element(caseButton).toHaveAttribute("aria-keyshortcuts", "Alt+C");
+    await caseButton.hover();
+    await expect
+      .element(screen.getByText("Respecter la casse (Alt C)"), { timeout: 3000 })
+      .toBeVisible();
     await caseButton.click();
     await expect.element(caseButton).toHaveAttribute("aria-pressed", "true");
 
