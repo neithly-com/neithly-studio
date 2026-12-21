@@ -3,6 +3,7 @@ import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 
 import { describeTable } from "#src/admin/data/data";
+import { tablesResponse } from "#src/admin/data/data.controller";
 
 // Pure: no database. A table as the code of a project declares it, with a column marked private.
 const users = snakeCase.table("private_probe_users", {
@@ -30,5 +31,18 @@ describe("the private columns of the admin API (revision 23)", () => {
 
   it("refuses what is not a column builder", () => {
     expect(() => privateColumn({} as never)).toThrow("privateColumn takes a column");
+  });
+
+  it("keeps the mark in the response of the tables route, which serializes through its schema", () => {
+    const response = tablesResponse.parse({
+      writes: true,
+      tables: [describeTable(users)],
+    });
+
+    expect(response.tables[0]?.columns.map((column) => column.private)).toEqual([
+      undefined,
+      undefined,
+      true,
+    ]);
   });
 });
