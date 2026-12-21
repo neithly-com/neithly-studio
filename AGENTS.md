@@ -244,8 +244,8 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   of its pull request (`.github/workflows/project-status.yml`): never set a status by hand.
 - No agent merges by hand: a pull request merges through auto-merge once the reviewer agent
   approves it and CI is green. A task issue closes when its pull request is merged in `dev`
-  (the Project status workflow does it from `Closes #n`; close it with `gh issue close` if the
-  workflow did not). The promotion to `staging` is made by the release agent once its checklist
+  (the Project status workflow does it when the Roadmap project is set up; close it with
+  `gh issue close` if it stayed open). The promotion to `staging` is made by the release agent once its checklist
   is green; the promotion to `main` and changing a priority stay with the owner.
 - Naming, structure, typing, errors, tests and comments follow the shared code conventions,
   `resources/dev/conventions-code.md` of the owner's second brain (`G:\Projets\second-brain`),
