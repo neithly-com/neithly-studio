@@ -17,7 +17,7 @@ const option =
   "hit-area relative grid size-7 cursor-pointer place-items-center rounded-md border has-checked:border-foreground has-checked:inset-ring-1 has-checked:inset-ring-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring pointer-coarse:size-11";
 
 /** A group of radios: « Aucune », then `options`, each with its name said, never only drawn. */
-function Picker<Key extends string>({
+export function Picker<Key extends string>({
   legend,
   name,
   value,
@@ -70,6 +70,7 @@ export function AppearanceFields({
   onChange,
   of,
   name,
+  image,
 }: {
   icon: PlaceIcon | null;
   color: PlaceColor | null;
@@ -78,6 +79,8 @@ export function AppearanceFields({
   of: "project" | "environment";
   /** Its name, shown beside the look it is given. */
   name: string;
+  /** The image that takes the place of the icon, when it has one. */
+  image?: string | undefined;
 }) {
   const { t } = useTranslation("projects");
   const id = useId();
@@ -92,7 +95,11 @@ export function AppearanceFields({
           color ? PLACE_COLOR[color].tint : "bg-muted/40",
         )}
       >
-        <Chosen className={cn("size-6", tone)} />
+        {image ? (
+          <img src={image} alt="" className="size-6 rounded object-cover" />
+        ) : (
+          <Chosen className={cn("size-6", tone)} />
+        )}
         <span className={cn("max-w-32 truncate text-sm font-medium", tone)}>{name}</span>
       </div>
       <div className="flex min-w-0 flex-col gap-4">
