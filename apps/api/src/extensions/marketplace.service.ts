@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { toolAccepts } from "@repo/extensions/extension";
 import { ExtensionStore } from "@repo/extensions/store";
 import { type MarketplaceItem, marketplaceVersionSchema } from "@repo/schemas";
@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { type ApiEnv, ENV } from "#src/env";
 import type { Fetch } from "#src/extensions/github";
+import { refuse } from "#src/refusals";
 
 /** How long the index of the registry is kept before it is read again: it is rebuilt hourly. */
 export const MARKETPLACE_TTL = 15 * 60 * 1000;
@@ -124,11 +125,11 @@ export class MarketplaceService {
       .find((each) => each.key === key)
       ?.versions.find((each) => each.version === version);
     if (!found) {
-      throw new NotFoundException({
-        statusCode: 404,
-        problem: "not_found",
-        message: `No version ${version} of ${key} in the marketplace`,
-      });
+      throw refuse.notFound(
+        "no_such_version",
+        `No version ${version} of ${key} in the marketplace`,
+        { version, key },
+      );
     }
     const translated = language ? await this.text(found.docs.locales[language]) : undefined;
     const readme = translated ?? (await this.text(found.docs.readme ?? undefined));
