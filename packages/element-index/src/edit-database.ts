@@ -36,6 +36,7 @@ import { say } from "./say";
 import { scopeAt } from "./scope";
 import { argumentsOf, findAll, readsName } from "./syntax";
 import { fieldsOf } from "./values";
+import { virtualSql } from "./virtual-column";
 import { calleeOf, ENGINE_MODULE } from "./workflow";
 
 // The steps that read or write the database, in the forms the reader knows (database.ts): the
@@ -60,6 +61,10 @@ export function editDatabase(writer: Writer, edit: DatabaseEdit) {
       break;
     case "kept":
       setKept(writer, edit);
+      break;
+    case "virtual-add":
+    case "virtual-remove":
+      setVirtual(writer, edit);
       break;
     case "limit":
       setLimit(writer, edit);
@@ -180,27 +185,91 @@ function setKept(writer: Writer, edit: Extract<DatabaseEdit, { kind: "kept" }>) 
   // A read keeps them in its `select`, a write gives them back in its `returning` (ADR 0019).
   const list = syntax.calls.get(read ? "select" : "returning")?.getChild("ArgList");
   if ((!read && !write) || !list) refuse(KEPT_BY_A_READ());
-  let written = "";
+  // The columns it computes stay as written, after the others.
+  const virtual = read ? (database.virtual ?? []) : [];
   if (edit.columns) {
     const columns = [...new Set(edit.columns)];
-    if (columns.length === 0) {
+    if (columns.length === 0 && virtual.length === 0) {
       refuse(read ? say("database.keepsOne") : say("database.returnsOne"));
     }
     for (const column of columns) {
       if (!IDENTIFIER.test(column)) refuse(say("database.notColumn", { name: column }));
     }
-    const table = database.table.local;
-    const properties = columns.map((column) => `${column}: ${table}.${column}`);
-    const single = `{ ${properties.join(", ")} }`;
-    const line = writer.lineAt(list.from);
-    const indent = indentOf(line.text);
-    const width = line.text.length - (list.to - list.from - 2) + single.length;
-    written =
-      width <= LINE_WIDTH
-        ? single
-        : `{\n${properties.map((property) => `${indent}${writer.unit}${property},`).join("\n")}\n${indent}}`;
+    writeSelect(writer, list, database.table.local, columns, virtual);
+  } else if (virtual.length > 0) {
+    // All of them, and the computed ones: `select()` would drop them.
+    refuse(say("database.virtualAll"));
+  } else {
+    writer.change(list.from + 1, list.to - 1, "");
   }
+}
+
+/** The object of a `select`: the columns by their names, then the columns it computes. */
+function writeSelect(
+  writer: Writer,
+  list: SyntaxNode,
+  table: string,
+  columns: readonly string[],
+  virtual: readonly { name: string; code: string }[],
+) {
+  const properties = [
+    ...columns.map((column) => `${column}: ${table}.${column}`),
+    ...virtual.map((each) => `${each.name}: ${each.code}`),
+  ];
+  const single = `{ ${properties.join(", ")} }`;
+  const line = writer.lineAt(list.from);
+  const indent = indentOf(line.text);
+  const width = line.text.length - (list.to - list.from - 2) + single.length;
+  const written =
+    width <= LINE_WIDTH
+      ? single
+      : `{\n${properties.map((property) => `${indent}${writer.unit}${property},`).join("\n")}\n${indent}}`;
   writer.change(list.from + 1, list.to - 1, written);
+}
+
+/**
+ * A column a read computes, added to its `select` or taken off it (#519). Added to a read of all
+ * the columns, the select lists them first, as it must to say one more.
+ */
+function setVirtual(
+  writer: Writer,
+  edit: Extract<DatabaseEdit, { kind: "virtual-add" | "virtual-remove" }>,
+) {
+  const { database, syntax } = databaseStep(writer, edit.at, edit.undo, KEPT_BY_A_READ());
+  const list = syntax.calls.get("select")?.getChild("ArgList");
+  const read = syntax.operation === "read" || syntax.operation === "list";
+  if (!read || !list) refuse(KEPT_BY_A_READ());
+  if (database.kept && "code" in database.kept) refuse(KEPT_BY_A_READ());
+  const own = database.kept ?? [];
+  const virtual = [...(database.virtual ?? [])];
+  const table = database.table.local;
+  if (edit.kind === "virtual-remove") {
+    const rest = virtual.filter((each) => each.name !== edit.name);
+    if (rest.length === virtual.length) refuse(say("database.virtualGone", { name: edit.name }));
+    if (own.length === 0 && rest.length === 0) {
+      writer.change(list.from + 1, list.to - 1, "");
+      return;
+    }
+    writeSelect(writer, list, table, own, rest);
+    return;
+  }
+  if (!IDENTIFIER.test(edit.name)) refuse(say("database.notColumn", { name: edit.name }));
+  if (
+    own.includes(edit.name) ||
+    edit.columns.includes(edit.name) ||
+    virtual.some((each) => each.name === edit.name)
+  ) {
+    refuse(say("database.virtualTaken", { name: edit.name }));
+  }
+  const made = virtualSql(edit.expression, edit.columns, table);
+  if ("refused" in made) refuse(say("database.virtualExpression", { text: made.refused }));
+  const code = `sql<${made.type}>\`${made.sql}\``;
+  ensureImport(writer, "sql", "drizzle-orm");
+  const columns = database.kept === undefined ? edit.columns : own;
+  writeSelect(writer, list, table, columns, [
+    ...virtual,
+    { name: edit.name, expression: edit.expression, code },
+  ]);
 }
 
 /**

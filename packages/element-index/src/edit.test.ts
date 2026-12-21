@@ -687,6 +687,37 @@ describe("adding a part", () => {
     );
   });
 
+  it("adds a node of a module, its input each field empty, what it gives kept under its name", () => {
+    const text = edited(SHIP_ORDER, {
+      kind: "insert",
+      place: { first: "run" },
+      part: {
+        kind: "step",
+        name: "hashPassword",
+        does: "node",
+        extension: "neithly-com--basic-auth",
+        node: "hash-password",
+        fields: [
+          { name: "password", type: "text" },
+          { name: "cost", type: "number" },
+          { name: "check", type: "code" },
+        ],
+      },
+    });
+    expect(text).toContain('import { runExtensionNode } from "#src/extensions";\n');
+    expect(text).toContain(
+      "  async run(input: Input) {\n    const hashPassword = await this.hashPassword();\n",
+    );
+    expect(text).toContain(
+      '  @Step()\n  async hashPassword() {\n    return runExtensionNode("neithly-com--basic-auth", "hash-password", { password: "", cost: 0 });\n  }\n',
+    );
+    const keys: string[] = [];
+    walkOutline(workflowOf(text).outline, (node) => {
+      if ("fullKey" in node) keys.push(node.fullKey);
+    });
+    expect(keys).toContain("hashPassword");
+  });
+
   it("adds a wait, an emission and a failure, with what they import", () => {
     let text = edited(SHIP_ORDER, {
       kind: "insert",

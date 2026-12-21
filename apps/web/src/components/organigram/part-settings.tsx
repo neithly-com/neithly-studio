@@ -100,7 +100,8 @@ export function useCommit<T>({
   disabled: boolean;
   onCommit: (next: T) => Promise<string | undefined>;
   /** Puts the drafts back to what the code says. */
-  onSync: () => void;
+  /** `reading`: the code was read again, not given up by the person (Échap). */
+  onSync: (reading: boolean) => void;
 }) {
   const [shown, setShown] = useState(current);
   const [error, setError] = useState<string>();
@@ -115,7 +116,7 @@ export function useCommit<T>({
     setShown(current);
     setError(undefined);
     setSent(undefined);
-    onSync();
+    onSync(true);
   }
   const write = async (first: Write<T>) => {
     flying.current = first.key;
@@ -167,7 +168,7 @@ export function useCommit<T>({
   const putBack = () => {
     queued.current = undefined;
     setError(undefined);
-    onSync();
+    onSync(false);
   };
   /** What says the state of the field to whoever is in it. */
   const fieldProps = (id: string, hasHint: boolean) => {
@@ -452,11 +453,25 @@ export function SettingField({
   // A setting written as code starts empty: what is typed is a value of its own.
   const current = value ?? "";
   const [draft, setDraft] = useState(current);
+  // What the code said before: a draft that is no longer that is being typed. The code read again
+  // after our own write must not give it back to what it says (a slow reading came after the
+  // field was emptied, and put the old text back).
+  const [said, setSaid] = useState(current);
+  // What was written last: the code read back says it in its own form, which the field takes.
+  const sentLast = useRef<string>(undefined);
   const { error, setError, commit, putBack, fieldProps } = useCommit<string>({
     current: current.trim(),
     disabled,
-    onCommit,
-    onSync: () => setDraft(current),
+    onCommit: (next) => {
+      sentLast.current = next;
+      return onCommit(next);
+    },
+    onSync: (reading) => {
+      setDraft((now) =>
+        reading && now !== said && now.trim() !== sentLast.current ? now : current,
+      );
+      setSaid(current);
+    },
   });
   const hasHint = written !== undefined || hint !== undefined;
   // What − and + start from: the count typed, else the one that applies when the code says none.

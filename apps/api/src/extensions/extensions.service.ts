@@ -7,7 +7,14 @@ import { join, relative, resolve } from "node:path";
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { type Db, projectsTable, repositoriesTable } from "@repo/db";
 import { APP_KINDS } from "@repo/extensions";
-import { type Extension, extensionSchema, issuesOf } from "@repo/extensions/extension";
+import {
+  engineVersion,
+  type Extension,
+  extensionSchema,
+  issuesOf,
+  ownedBy,
+  toolAccepts,
+} from "@repo/extensions/extension";
 import {
   type ExtensionSource,
   ExtensionStore,
@@ -18,6 +25,7 @@ import type { ExtensionItem, InstallExtension } from "@repo/schemas";
 import { asc, eq } from "drizzle-orm";
 
 import { DB } from "#src/database";
+import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ExecutorClient } from "#src/projects/repository/executor-client";
@@ -25,10 +33,20 @@ import { ExecutorClient } from "#src/projects/repository/executor-client";
 /** The owner whose repositories hold the official extensions. */
 const OFFICIAL_OWNER = "neithly-com";
 
+/** How many earlier tags are read for a version that an older tool accepts. */
+const COMPATIBLE_TAGS = 10;
+
 /** Why an extension cannot be installed or removed, as the API says it (`problem`). */
 export class ExtensionRefused extends ConflictException {
   constructor(
-    readonly problem: "built_in" | "id_taken" | "in_use" | "invalid_extension" | "links",
+    readonly problem:
+      | "built_in"
+      | "id_taken"
+      | "in_use"
+      | "invalid_extension"
+      | "kind_taken"
+      | "links"
+      | "tool_too_old",
     message: string,
   ) {
     super({ statusCode: 409, problem, message });
@@ -83,6 +101,7 @@ export class ExtensionsService {
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(GitHub) private readonly github: GitHub,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
+    @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
   ) {}
 
   /**
@@ -147,8 +166,8 @@ export class ExtensionsService {
     const { extension, source } = installed;
     const official = source.repository.split("/")[0] === OFFICIAL_OWNER;
     return {
-      // The slug, not `owner/name`: an id of the API, in its routes (ADR 0051).
-      id: extension.slug,
+      // Its key, `owner--name`: an id of the API, in its routes (ADR 0051).
+      id: extension.key,
       name: extension.name,
       version: extension.version,
       description: extension.description ?? null,
@@ -165,12 +184,17 @@ export class ExtensionsService {
     };
   }
 
+  /** The applications of the kind it brings: those of a project name the kind by its name alone. */
+  private usesOf(installed: InstalledExtension, byKind: Map<string, ExtensionItem["uses"]>) {
+    return installed.kind ? (byKind.get(installed.kind.id) ?? []) : [];
+  }
+
   async list() {
     const { byKind, unread } = await this.uses();
     return {
       extensions: this.store
         .read()
-        .extensions.map((each) => this.itemOf(each, byKind.get(each.extension.slug) ?? [])),
+        .extensions.map((each) => this.itemOf(each, this.usesOf(each, byKind))),
       unread,
     };
   }
@@ -194,13 +218,16 @@ export class ExtensionsService {
     manifest: unknown,
     repository: string,
   ):
-    | { ok: false; problem: "invalid_extension" | "built_in" | "id_taken"; message: string }
+    | {
+        ok: false;
+        problem: "invalid_extension" | "built_in" | "id_taken" | "kind_taken" | "tool_too_old";
+        message: string;
+      }
     | { ok: true; extension: Extension; installed: InstalledExtension | undefined } {
     const parsed = extensionSchema.safeParse(manifest);
     if (!parsed.success) {
       return { ok: false, problem: "invalid_extension", message: issuesOf(parsed.error) };
     }
-    const { slug: id } = parsed.data;
     // A manifest 2 names the owner of its repository: another's would pass for theirs.
     const owner = parsed.data.id.includes("/") ? parsed.data.id.split("/")[0] : undefined;
     if (owner !== undefined && owner.toLowerCase() !== repository.split("/")[0]!.toLowerCase()) {
@@ -210,18 +237,47 @@ export class ExtensionsService {
         message: `id: ${parsed.data.id} is not of the owner of ${repository}`,
       };
     }
-    if (APP_KINDS.some((kind) => kind.id === id)) {
-      return { ok: false, problem: "built_in", message: `${id} is a kind of the tool's own` };
+    // Known by its owner and its name: one of the same name from another owner is another.
+    const extension = ownedBy(parsed.data, repository);
+    const engine = extension.engines?.nocode;
+    if (!toolAccepts(engine, this.env.TOOL_VERSION)) {
+      return {
+        ok: false,
+        problem: "tool_too_old",
+        message: `${extension.id} needs the tool ${engineVersion(engine!)} or newer, and this one is ${this.env.TOOL_VERSION}`,
+      };
     }
-    const known = this.store.find(id);
+    // The applications of a project name a kind by its name alone: one name, one kind.
+    if (extension.kind === "app-kind") {
+      if (APP_KINDS.some((kind) => kind.id === extension.slug)) {
+        return {
+          ok: false,
+          problem: "built_in",
+          message: `${extension.slug} is a kind of the tool's own`,
+        };
+      }
+      const namesake = this.store
+        .read()
+        .extensions.find(
+          (each) => each.kind?.id === extension.slug && each.extension.key !== extension.key,
+        );
+      if (namesake) {
+        return {
+          ok: false,
+          problem: "kind_taken",
+          message: `A kind ${extension.slug} is installed already, from ${namesake.source.repository}`,
+        };
+      }
+    }
+    const known = this.store.find(extension.key);
     if (known && known.source.repository !== repository) {
       return {
         ok: false,
         problem: "id_taken",
-        message: `${id} is installed already, from ${known.source.repository}`,
+        message: `${extension.key} is installed already, from ${known.source.repository}`,
       };
     }
-    return { ok: true, extension: parsed.data, installed: known };
+    return { ok: true, extension, installed: known };
   }
 
   /** What `repository` offers at `ref` (its latest tag, else its default branch). */
@@ -242,20 +298,55 @@ export class ExtensionsService {
           }
           const read = extensionSchema.safeParse(manifest);
           const refusal = this.refusalOf(manifest, repository);
+          const compatible =
+            !refusal.ok && refusal.problem === "tool_too_old"
+              ? await this.compatibleBefore(repository, folder, tags, at)
+              : null;
           return {
             folder,
-            id: read.success ? read.data.slug : null,
+            id: read.success ? ownedBy(read.data, repository).key : null,
             name: read.success ? read.data.name : null,
             version: read.success ? read.data.version : null,
             description: read.success ? (read.data.description ?? null) : null,
             tools: read.success ? toolsOf(read.data) : [],
             problem: refusal.ok ? null : refusal.problem,
             installed: refusal.ok ? (refusal.installed?.extension.version ?? null) : null,
+            compatible,
           };
         }),
       );
     });
     return { repository, defaultBranch, tags, ref: at, commit, extensions };
+  }
+
+  /**
+   * The newest tag older than `at` where the extension of `folder` is one this tool accepts: a
+   * tool too old for the latest version can still install an earlier one. Only the manifest is
+   * read, at most COMPATIBLE_TAGS tags back, since GitHub allows 60 requests an hour unsigned.
+   */
+  private async compatibleBefore(
+    repository: string,
+    folder: string,
+    tags: readonly string[],
+    at: string,
+  ) {
+    const index = tags.indexOf(at);
+    const older = tags.slice(index + 1, index + 1 + COMPATIBLE_TAGS);
+    const path = folder === "" ? "extension.json" : `${folder}/extension.json`;
+    for (const tag of older) {
+      let manifest: unknown;
+      try {
+        const text = await this.github.file(repository, tag, path);
+        if (text === undefined) continue;
+        manifest = JSON.parse(text);
+      } catch (error) {
+        this.logger.debug(`${repository}/${path} at ${tag}: ${(error as Error).message}`);
+        return null;
+      }
+      const refusal = this.refusalOf(manifest, repository);
+      if (refusal.ok) return { ref: tag, version: refusal.extension.version };
+    }
+    return null;
   }
 
   /**
@@ -288,7 +379,7 @@ export class ExtensionsService {
       if (link) {
         throw new ExtensionRefused("links", `The extension holds a link: ${relative(from, link)}`);
       }
-      const id = refusal.extension.slug;
+      const id = refusal.extension.key;
       const source: ExtensionSource = {
         repository,
         folder,
@@ -310,7 +401,7 @@ export class ExtensionsService {
     const installed = this.store.find(id);
     if (!installed) throw new Error(`The extension ${id} was copied but is not read`);
     await this.pruneTools();
-    return this.itemOf(installed, (await this.uses()).byKind.get(id) ?? []);
+    return this.itemOf(installed, this.usesOf(installed, (await this.uses()).byKind));
   }
 
   /** Removes an imported extension that no application needs. */
@@ -323,11 +414,11 @@ export class ExtensionsService {
         message: `No extension ${id}`,
       });
     }
-    const uses = (await this.uses()).byKind.get(id) ?? [];
+    const uses = this.usesOf(installed, (await this.uses()).byKind);
     if (uses.length > 0) {
       throw new ExtensionRefused(
         "in_use",
-        `${uses.length} application(s) are of the kind ${id}: ${uses.map((use) => `${use.projectName}/${use.folder}`).join(", ")}`,
+        `${uses.length} application(s) are of the kind ${installed.kind!.id}: ${uses.map((use) => `${use.projectName}/${use.folder}`).join(", ")}`,
       );
     }
     // Moved aside first: the servers stop reading it at once, even if removing its files fails.

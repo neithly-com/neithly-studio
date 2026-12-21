@@ -76,7 +76,8 @@
     },
     "noFormat": "None",
     "datesIncludedZone": "Dates included. A moment is written with its time zone: <date>{{date}}</date>.",
-    "titleOf": "Constraints · <name>{{name}}</name>"
+    "titleOf": "Constraints · <name>{{name}}</name>",
+    "customFormat": "Custom"
   },
   "removeValue": "Remove {{value}}",
   "default": {
@@ -225,6 +226,8 @@
     "titleOf": "Type · <name>{{name}}</name>",
     "label": "Type",
     "hint": "The rows already there are converted at the commit: its window says what they lose.",
+    "valuesHint": "The values of the list are rewritten in the code. Dropping one that a row holds fails the migration: the window of the commit says it.",
+    "saveValues": "Save the values",
     "change": "Change the type"
   },
   "rowCheck": {

@@ -1,6 +1,7 @@
 import type { INestApplication } from "@nestjs/common";
 import {
   accountsTable,
+  apiKeysTable,
   type Db,
   githubIdentitiesTable,
   invitationsTable,
@@ -608,6 +609,153 @@ describe("the passkeys", () => {
   it("asks a session to make one", async () => {
     await asBrowser(api().post("/account/passkeys/options")).expect(401);
     await asBrowser(api().get("/account/passkeys")).expect(401);
+  });
+});
+
+describe("the API keys", () => {
+  const PASSWORD = "correct horse";
+
+  async function signedIn(role: string) {
+    await db
+      .insert(accountsTable)
+      .values({
+        email: `${role}@example.com`,
+        name: role,
+        passwordHash: await hashPassword(PASSWORD),
+        role,
+      })
+      .onConflictDoNothing();
+    const response = await api()
+      .post("/session")
+      .send({ email: `${role}@example.com`, password: PASSWORD })
+      .expect(201);
+    return String(response.headers["set-cookie"]![0]).split(";")[0]!;
+  }
+
+  let admin: string;
+
+  beforeEach(async () => {
+    await db.delete(accountsTable);
+    admin = await signedIn("admin");
+  });
+
+  const makeKey = async (cookie: string, body: object = { name: "Assistant" }) =>
+    (await api().post("/account/api-keys").set("Cookie", cookie).send(body).expect(201)).body as {
+      id: string;
+      key: string;
+      prefix: string;
+      readOnly: boolean;
+    };
+
+  it("makes a key, shows its text once, and lists it without it", async () => {
+    const made = await makeKey(admin);
+    expect(made.key).toMatch(/^nck_[A-Za-z0-9_-]{43}$/);
+    expect(made.prefix).toBe(made.key.slice(0, 10));
+    const { body } = await api().get("/account/api-keys").set("Cookie", admin).expect(200);
+    expect(body.apiKeys).toEqual([
+      expect.objectContaining({
+        id: made.id,
+        name: "Assistant",
+        readOnly: false,
+        lastUsedAt: null,
+      }),
+    ]);
+    expect(JSON.stringify(body)).not.toContain(made.key);
+  });
+
+  it("says who a key is on the session route, as a cookie does", async () => {
+    const made = await makeKey(admin, { name: "Reading", readOnly: true });
+    const { body } = await api()
+      .get("/session")
+      .set("Authorization", `Bearer ${made.key}`)
+      .expect(200);
+    expect(body.account).toMatchObject({ email: "admin@example.com", role: "reader" });
+    expect(JSON.stringify(body)).not.toContain("viaKey");
+  });
+
+  it("keeps only the hash of the key, which opens nothing", async () => {
+    const made = await makeKey(admin);
+    const [row] = await db.select().from(apiKeysTable);
+    expect(row!.keyHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row!.keyHash).not.toContain(made.key);
+    await api().get("/projects").set("Authorization", `Bearer ${row!.keyHash}`).expect(401);
+  });
+
+  it("opens the routes with the rights of its account, and dates its use", async () => {
+    const made = await makeKey(admin);
+    await api().get("/projects").set("Authorization", `Bearer ${made.key}`).expect(200);
+    await api().post("/projects").set("Authorization", `Bearer ${made.key}`).send({}).expect(400);
+    const { body } = await api().get("/account/api-keys").set("Cookie", admin).expect(200);
+    expect(body.apiKeys[0].lastUsedAt).not.toBeNull();
+  });
+
+  it("gives a developer's key the developer's rights, not the admin's", async () => {
+    const developer = await signedIn("developer");
+    const made = await makeKey(developer);
+    await api().post("/projects").set("Authorization", `Bearer ${made.key}`).send({}).expect(400);
+    await api().get("/people").set("Authorization", `Bearer ${made.key}`).expect(403);
+  });
+
+  it("makes a key that only reads, whatever the role of its account", async () => {
+    const made = await makeKey(admin, { name: "Reader", readOnly: true });
+    await api().get("/projects").set("Authorization", `Bearer ${made.key}`).expect(200);
+    await api().post("/projects").set("Authorization", `Bearer ${made.key}`).send({}).expect(403);
+  });
+
+  it("never lets a key reach the people, the invitations or the keys", async () => {
+    const made = await makeKey(admin);
+    const auth = { Authorization: `Bearer ${made.key}` };
+    await api().get("/people").set(auth).expect(403);
+    await api().post("/invitations").set(auth).send({ role: "reader" }).expect(403);
+    await api().get("/account/api-keys").set(auth).expect(403);
+    await api().post("/account/api-keys").set(auth).send({ name: "More" }).expect(403);
+    await api().delete(`/account/api-keys/${made.id}`).set(auth).expect(403);
+  });
+
+  it("stops a revoked key at once, and a key that is not one is a 401", async () => {
+    const made = await makeKey(admin);
+    await api().delete(`/account/api-keys/${made.id}`).set("Cookie", admin).expect(204);
+    await api().get("/projects").set("Authorization", `Bearer ${made.key}`).expect(401);
+    await api().get("/projects").set("Authorization", "Bearer nck_nothing").expect(401);
+    await api().get("/projects").set("Authorization", "Bearer something").expect(401);
+  });
+
+  it("does not fall back to the cookie when the key is wrong", async () => {
+    await api()
+      .get("/projects")
+      .set("Cookie", admin)
+      .set("Authorization", "Bearer nck_nothing")
+      .expect(401);
+  });
+
+  it("revokes only the keys of the account that asks", async () => {
+    const developer = await signedIn("developer");
+    const made = await makeKey(admin);
+    await api().delete(`/account/api-keys/${made.id}`).set("Cookie", developer).expect(404);
+    await api().delete(`/account/api-keys/${made.id}`).set("Cookie", admin).expect(204);
+    await api().delete(`/account/api-keys/${made.id}`).set("Cookie", admin).expect(404);
+  });
+
+  it("lets a reader make and list their own keys", async () => {
+    const reader = await signedIn("reader");
+    await makeKey(reader, { name: "Mine", readOnly: false });
+    const { body } = await api().get("/account/api-keys").set("Cookie", reader).expect(200);
+    expect(body.apiKeys).toHaveLength(1);
+    // Whatever it asks, a reader's key is a reader's.
+    const made = (await api().get("/account/api-keys").set("Cookie", reader)).body.apiKeys[0];
+    expect(made.name).toBe("Mine");
+  });
+
+  it("refuses a name that is empty, and asks a session", async () => {
+    await api().post("/account/api-keys").set("Cookie", admin).send({ name: "  " }).expect(400);
+    await api().get("/account/api-keys").expect(401);
+    await api().post("/account/api-keys").send({ name: "x" }).expect(401);
+  });
+
+  it("goes with its account", async () => {
+    await makeKey(admin);
+    await db.delete(accountsTable);
+    expect(await db.select().from(apiKeysTable)).toEqual([]);
   });
 });
 

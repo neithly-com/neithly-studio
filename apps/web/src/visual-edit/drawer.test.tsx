@@ -5,6 +5,7 @@ import * as elementIndex from "@repo/element-index";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { getPreferences } from "#src/lib/preferences";
 import { renderApp } from "#src/testing";
 import {
   COUNT_CODE,
@@ -613,6 +614,15 @@ describe("the code of a block of code in its drawer", () => {
     await expect.poll(code, SOON).toContain("    total *= 2;\n    await this.report();");
     await expect.element(field).toHaveValue(`${COUNT_CODE}\ntotal *= 2;`);
     expect(document.activeElement).toBe(field.element());
+  });
+
+  it("opens its code in the editor, on the line of the block", async () => {
+    const screen = await open(COUNT_ORDER);
+    await screen.getByRole("button", { name: /^Code let total = 0;/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "Code · Code" });
+    await drawer.getByRole("button", { name: "Ouvrir dans l'éditeur" }).click();
+    await expect.element(screen.getByText(/^Ln \d+, Col 1$/)).toBeVisible();
+    expect(getPreferences().editorView).toBe("code");
   });
 
   it("refuses code that would leave its block, says why, and puts the code back on Échap", async () => {
