@@ -1659,6 +1659,8 @@ ${shape}
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     const condition = drawer.getByRole("group", { name: "Condition", exact: true });
     await condition.getByRole("button", { name: "Référence" }).click();
     const reference = condition.getByRole("combobox");

@@ -194,10 +194,13 @@ async function mergeInto(id: string, source: string, target: string) {
 }
 
 const MODULE = "apps/api/src/app.module.ts";
-const withOrders = (version: number) =>
-  model("api", version)
-    [MODULE]!.replace("import a;", "import orders;\nimport a;")
-    .replace("  B,\n", "  B,\n  Orders,\n");
+const withOrders = (version: number) => {
+  const files = model("api", version);
+  return files[MODULE]!.replace("import a;", "import orders;\nimport a;").replace(
+    "  B,\n",
+    "  B,\n  Orders,\n",
+  );
+};
 
 describe("the code of the tool, brought up to date (K2)", { timeout: 60_000 }, () => {
   it("finds the last commit where the tool wrote its code, and the applications it had there", async () => {

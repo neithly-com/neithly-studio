@@ -161,7 +161,8 @@ export const MAX_COMMIT_PATTERN = 200;
 
 const compiles = (pattern: string) => {
   try {
-    new RegExp(pattern, "u");
+    // Built only for the error it throws on a pattern that does not read.
+    void new RegExp(pattern, "u");
     return true;
   } catch {
     return false;

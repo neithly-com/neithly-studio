@@ -16,6 +16,7 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
+import { codeOf, Refusal, valueOfCode } from "@repo/element-index";
 import { Braces, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
@@ -1138,23 +1139,29 @@ export function ValueEditor({
 const AGGREGATES = ["sum", "avg", "min", "max"] as const;
 
 /**
- * The condition of an If: a form of comparisons when the code is one the form can say, with a
- * switch to the code; the code alone else (#518).
+ * The condition of an If: a form of comparisons when the code is one the form can say, shown
+ * first, with a switch to the code; the code alone else (#518).
  */
 function IfCondition({
   test,
   disabled,
   editor,
+  names,
+  inputFields,
   onWrite,
 }: {
   test: Value;
   disabled: boolean;
   editor: ReactNode;
+  /** The names a side of a comparison can refer to, as the value of the code side. */
+  names: readonly OfferedName[];
+  inputFields: readonly string[];
   onWrite: (code: string) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("parts");
-  const [view, setView] = useState<"form" | "code">("code");
   const form = canBeAForm(test.code);
+  // The form first, as the filter of a read (#518); the code when the form cannot say it.
+  const [view, setView] = useState<"form" | "code">("form");
   if (!form || view === "code") {
     return (
       <div className="flex flex-col gap-2">
@@ -1167,7 +1174,31 @@ function IfCondition({
     <div className="flex flex-col gap-2">
       <ViewSwitch view={view} onChange={setView} />
       <span className="text-xs text-muted-foreground">{t("conditionHint")}</span>
-      <ConditionForm code={test.code} disabled={disabled} onWrite={onWrite} />
+      <ConditionForm
+        code={test.code}
+        disabled={disabled}
+        onWrite={onWrite}
+        side={({ label, code, onCode }) => (
+          <ValueEditor
+            label={label}
+            value={valueOfCode(code)}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            onCommit={async (input) => {
+              // Checked as the writer checks a value: a name known there, an expression.
+              let written: string;
+              try {
+                written = codeOf(input, names, label);
+              } catch (refusal) {
+                if (refusal instanceof Refusal) return refusal.message;
+                throw refusal;
+              }
+              return onCode(written);
+            }}
+          />
+        )}
+      />
     </div>
   );
 }
@@ -3210,9 +3241,11 @@ function KeptFields({
     }
     void write(next);
   };
-  const kept_ = shown.filter((column) => checked.has(column));
+  const keptColumns = shown.filter((column) => checked.has(column));
   const unchecked = shown.filter((column) => !checked.has(column));
-  const shape = kept_.map((column) => (types[column] ? `${column}: ${types[column]}` : column));
+  const shape = keptColumns.map((column) =>
+    types[column] ? `${column}: ${types[column]}` : column,
+  );
   return (
     <div
       role="group"
@@ -3268,9 +3301,9 @@ function KeptFields({
                 />
               )}
             </div>
-            {kept_.length > 0 && (
+            {keptColumns.length > 0 && (
               <ul className="flex flex-col border-l pl-3">
-                {kept_.map((column) => (
+                {keptColumns.map((column) => (
                   <li key={column}>
                     <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
                       <Checkbox
@@ -3654,6 +3687,8 @@ export function PartValues({
               onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
             />
           }
+          names={names}
+          inputFields={inputFields}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
         />
       ) : null;

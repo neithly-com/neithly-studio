@@ -491,6 +491,9 @@ type Screen = Awaited<ReturnType<typeof open>>;
 const condition = async (screen: Screen, { choose = true } = {}) => {
   if (choose) await screen.getByRole("button", { name: /^input\.amount .* Si/ }).click();
   const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+  // A comparison opens as a form (#518), again when the drawer comes back: the completion is
+  // that of its code.
+  await drawer.getByRole("button", { name: "En code" }).click();
   const field = drawer.getByRole("group", { name: "Condition", exact: true }).getByRole("textbox");
   await expect.element(field).toHaveValue("input.amount > 100");
   return { drawer, field };

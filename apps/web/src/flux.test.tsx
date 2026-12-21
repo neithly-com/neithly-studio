@@ -162,6 +162,25 @@ describe("the Flux of an environment", () => {
   // `facture.validee` ended its chain in a dashed frame, « un événement que personne n'écoute »,
   // though facturer-un-chantier waits for it: the two chains were drawn apart, with nothing between
   // them (test of 2026-12-13, J39).
+  it("shows the name and the slug of each card whole, and joins a branch to its card (#539)", async () => {
+    const screen = await renderApp(flux);
+    const card = screen.getByRole("button", { name: /^Expédier la commande/ });
+    await expect.element(card).toBeVisible();
+    for (const text of card.element().querySelectorAll("span")) {
+      expect(text.scrollWidth, text.textContent ?? "").toBeLessThanOrEqual(text.clientWidth + 1);
+    }
+
+    // pay-order branches to order.cancelled under ship-order's own branch: its line starts at
+    // its card, not below the main line.
+    const payOrder = screen.getByRole("button", { name: /^Payer une commande/ }).element();
+    const line = payOrder.closest("div.relative")!.nextElementSibling as HTMLElement;
+    expect(line.getBoundingClientRect().top).toBeCloseTo(
+      payOrder.getBoundingClientRect().bottom,
+      0,
+    );
+    expect(line.getBoundingClientRect().height).toBeGreaterThan(0);
+  });
+
   it("says the wait an event emitted unblocks, and who emits the event a wait is for (J39)", async () => {
     worker.use(
       getReadEnvironmentPlanMockHandler({

@@ -74,7 +74,7 @@ export function hintArguments(hints: readonly MigrationHint[] | undefined) {
  * line that holds one.
  */
 export function readEnvelope(output: string): Record<string, unknown> | undefined {
-  const lines = output.split("\n").reverse();
+  const lines = output.split("\n").toReversed();
   for (const line of lines) {
     const start = line.indexOf('{"status"');
     if (start < 0) continue;

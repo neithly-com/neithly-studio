@@ -273,12 +273,10 @@ describe("the overview as it loads", () => {
       const held = new Promise<void>((resolve) => {
         release = resolve;
       });
-      const after =
-        <T,>(data: T) =>
-        async () => {
-          await held;
-          return HttpResponse.json(data as object);
-        };
+      const after = (data: unknown) => async () => {
+        await held;
+        return HttpResponse.json(data as object);
+      };
       worker.use(
         http.get("*/projects/:projectId/environments/:environmentId/engine", after(engine)),
         http.get("*/projects/:projectId/environments/:environmentId/runs", after(failures)),

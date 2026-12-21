@@ -388,7 +388,8 @@ function check(wanted: FieldConstraints, type: Read["type"], array: boolean) {
       const [, body, flags] = PATTERN.exec(pattern) ?? [];
       let valid = body !== undefined;
       try {
-        if (valid) new RegExp(body ?? "", flags);
+        // Built only for the error it throws on a pattern that does not read.
+        if (valid) void new RegExp(body ?? "", flags);
       } catch {
         valid = false;
       }

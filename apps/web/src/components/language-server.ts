@@ -85,7 +85,7 @@ const TAG_CLASSES: Record<number, string> = { 1: "cm-unnecessary", 2: "cm-deprec
  * no answer while the server started (a `tsc --lsp` takes seconds): they are asked again then. So
  * are they when the server is told a draft of another file, which this one may import.
  */
-const errorsDue = StateEffect.define<null>();
+const errorsDue = StateEffect.define();
 
 /**
  * The characters a completion is asked after as soon as they are typed, and said with: some of

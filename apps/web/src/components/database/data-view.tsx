@@ -744,7 +744,7 @@ function TableRows({
       setOpened({ mode: "row", row, side: opened?.side ?? "form" });
       return row;
     } catch (error) {
-      throw new Error(writeFailure(error, table));
+      throw new Error(writeFailure(error, table), { cause: error });
     } finally {
       void reread();
     }
@@ -755,7 +755,9 @@ function TableRows({
     try {
       await insertMany.mutateAsync({ ...where, data: { rows: values } });
     } catch (error) {
-      throw new Error(writeFailure(error, table, { before, count: values.length }));
+      throw new Error(writeFailure(error, table, { before, count: values.length }), {
+        cause: error,
+      });
     }
   };
   /** Read again once for all the rows pasted, and even with none: an answer may be lost. */
@@ -781,6 +783,7 @@ function TableRows({
         answerLost(error)
           ? t("delete.maybe", { why: writeFailure(error, table) })
           : t("delete.failed", { why: writeFailure(error, table) }),
+        { cause: error },
       );
     } finally {
       void reread();

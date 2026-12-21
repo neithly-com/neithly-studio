@@ -125,3 +125,54 @@ export function CodeText({
     </code>
   );
 }
+
+/**
+ * An object or a list written on one line, one entry a line, as the formatter writes a long one:
+ * `{ id: row.id, cost: input.hours * rate }` reads better entry by entry in a block than cut
+ * anywhere by the width. Anything else, or one with a single entry, stays as it is.
+ */
+export function spreadEntries(code: string): string {
+  const text = code.trim();
+  const close = text.startsWith("{") ? "}" : text.startsWith("[") ? "]" : undefined;
+  if (!close || !text.endsWith(close) || text.includes("\n")) return code;
+  const entries: string[] = [];
+  let depth = 0;
+  let quote: string | undefined;
+  let start = 1;
+  for (let index = 1; index < text.length - 1; index += 1) {
+    const char = text[index]!;
+    if (quote) {
+      if (char === "\\") index += 1;
+      else if (char === quote) quote = undefined;
+    } else if (char === '"' || char === "'" || char === "`") quote = char;
+    else if ("([{".includes(char)) depth += 1;
+    else if (")]}".includes(char)) {
+      depth -= 1;
+      // The first bracket closed before the end: two objects joined, not one.
+      if (depth < 0) return code;
+    } else if (char === "," && depth === 0) {
+      entries.push(text.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  // Brackets that do not close where the text ends: not one object, left as it is.
+  if (depth !== 0 || quote) return code;
+  const last = text.slice(start, -1).trim();
+  if (last !== "") entries.push(last);
+  if (entries.length < 2) return code;
+  return `${text[0]}\n${entries.map((entry) => `  ${entry},`).join("\n")}\n${close}`;
+}
+
+/**
+ * Some TypeScript in a block of its own, as an editor shows it: in its colours, an object one
+ * entry a line, scrolled sideways rather than cut (feedback PDF p. 18, #524).
+ */
+export function CodeBlock({ code, expression = false }: { code: string; expression?: boolean }) {
+  return (
+    <pre className="overflow-x-auto rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs leading-relaxed">
+      <code>
+        <CodeTokens code={expression ? spreadEntries(code) : code} expression={expression} />
+      </code>
+    </pre>
+  );
+}

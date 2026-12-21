@@ -21,7 +21,7 @@ const worker = mockApi(
   // The pane reads each run as itself: its id, and the workflow of its row.
   getReadEnvironmentRunMockHandler(({ params }) => ({
     ...run,
-    id: String(params.runId),
+    id: params.runId,
     workflow: params.runId === OTHER_RUN ? "ship-order" : run.workflow,
     input: { order_id: "o-1", note: "a value long enough to be wider than the pane of a tablet" },
   })),

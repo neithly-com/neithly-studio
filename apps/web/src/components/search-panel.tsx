@@ -42,7 +42,7 @@ const DEBOUNCE_MS = 300;
 function regexError(query: string) {
   try {
     // As the executor reads it (`patternOf`): with `u`, a pattern means the same on both sides.
-    new RegExp(query, "u");
+    void new RegExp(query, "u");
     return undefined;
   } catch (error) {
     return (error as Error).message.replace(/^Invalid regular expression: \/.*\/[a-z]*: /s, "");

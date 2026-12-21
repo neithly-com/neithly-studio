@@ -115,11 +115,11 @@ describe("the page of a run", () => {
     worker.use(
       getReadEnvironmentStepMockHandler(({ params }) => ({
         ...step,
-        key: String(params.key),
+        key: params.key,
         status: "completed",
         error: null,
-        input: { step: String(params.key) },
-        output: { given: String(params.key) },
+        input: { step: params.key },
+        output: { given: params.key },
       })),
     );
     const screen = await renderApp(`${page}?step=reserve`);
@@ -655,10 +655,10 @@ describe("the page of a run", () => {
     worker.use(
       getReadEnvironmentStepMockHandler(({ params }) => ({
         ...step,
-        key: String(params.key),
+        key: params.key,
         status: "completed",
         error: null,
-        input: { step: String(params.key), items: [1, 2, 3], address: { city: "Lyon" } },
+        input: { step: params.key, items: [1, 2, 3], address: { city: "Lyon" } },
       })),
     );
     const screen = await renderApp(`${page}?step=reserve`);
@@ -882,7 +882,7 @@ describe("the page of a run", () => {
     let asked = "";
     worker.use(
       getReadEnvironmentStepMockHandler(({ params }) => {
-        asked = String(params.key);
+        asked = params.key;
         return { ...step, key: "reserve", status: "completed", error: null, output: { count: 1 } };
       }),
     );
@@ -902,10 +902,10 @@ describe("the page of a run", () => {
         }
         return {
           ...step,
-          key: String(params.key),
+          key: params.key,
           status: "completed",
           error: null,
-          input: { step: String(params.key) },
+          input: { step: params.key },
         };
       }),
     );
@@ -1034,7 +1034,7 @@ describe("the page of a run", () => {
         return run;
       }),
       getReadEnvironmentStepMockHandler(({ params }) => {
-        const key = String(params.key);
+        const key = params.key;
         asked.steps.push(key);
         // Each step as its summary in the run says it is, as the engine gives it.
         const summary = run.steps.find((candidate) => candidate.key === key);
@@ -1333,7 +1333,7 @@ describe("the timeline of a run", () => {
     worker.use(
       getReadEnvironmentRunMockHandler(({ params }) => ({
         ...run,
-        id: String(params.runId),
+        id: params.runId,
         workflow: params.runId === OTHER_RUN ? "ship-order" : run.workflow,
       })),
     );

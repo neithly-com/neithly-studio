@@ -586,15 +586,29 @@
     "view": "View of the condition",
     "form": "Form",
     "code": "As code",
-    "left": "Left side",
+    "left": "Left",
     "operator": "Comparison",
-    "right": "Right side",
+    "right": "Right",
     "connective": "Joined by",
     "add": "Add a condition",
     "remove": "Remove the condition",
     "addGroup": "Add a group",
     "group": "Group",
-    "removeGroup": "Remove the group"
+    "removeGroup": "Remove the group",
+    "tests": {
+      "truthy": "is true",
+      "falsy": "is false"
+    },
+    "always": "Always true: add a condition to choose the branch.",
+    "comparisons": {
+      "eq": "is equal to",
+      "ne": "is not equal to",
+      "gt": "is greater than",
+      "gte": "is greater than or equal to",
+      "lt": "is less than",
+      "lte": "is less than or equal to"
+    },
+    "condition": "Condition {{number}}"
   },
   "conditionHint": "True: Then; false: Otherwise.",
   "settings": {
