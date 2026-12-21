@@ -14,7 +14,7 @@ The home page lists the projects as **Cards** or as a **List**, one row each wit
 ## Applications
 
 Each folder of `apps/` is an application. An **API** runs NestJS and the workflow engine, or
-FastAPI; a **website** is built with Vite. A project holds 12 at most. The project page shows each application in each environment: the head of an environment gives its name (a link to its dashboard), the branch it follows and a lock when it is protected; an API shows the commit it runs, linked to its page at the host of the remote when the tool knows it.
+FastAPI; a **website** is built with Vite. A project holds 12 at most. The project page shows each application in each environment: the head of an environment gives its name (a link to its dashboard), the branch it follows and a lock when it is protected; an API shows the commit it runs, linked to its page at the host of the remote when the tool knows it. Each environment starts with a colour and an icon of its own, so that they never look alike: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings.
 
 Add an API from the project page, or with **New application**, under the applications in the sidebar once the project has a repository: it goes into your changes, as drafts, and exists once committed.
 Choose its model: **NestJS**, with workflows, events and tables, or one an extension brings, such

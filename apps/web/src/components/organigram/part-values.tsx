@@ -1178,12 +1178,12 @@ function ViewSwitch({
   onChange: (next: "form" | "code") => void;
 }) {
   const { t } = useTranslation("parts");
-  // Two views of one condition: the whole width of the drawer (docs/dev/interface.md).
+  // Full width, as the switch between the form and the code of the other drawers.
   return (
     <Segmented
+      fill
       label={t("conditionForm.view")}
       value={view}
-      fill
       options={(["form", "code"] as const).map((choice) => ({
         value: choice,
         label: t(`conditionForm.${choice}`),
@@ -2290,6 +2290,8 @@ function WhereEditor({
             value={column}
             options={columns}
             disabled={disabled || busy}
+            // The column takes the room the comparison and the trash can leave.
+            rootClassName="min-w-0 flex-1"
             className="w-full"
             onChoose={(next) =>
               change(condition, index, group, (now) => ({ ...now, column: next }))
@@ -2301,7 +2303,8 @@ function WhereEditor({
             value={symbol}
             options={symbols()}
             disabled={disabled || busy}
-            className="w-36"
+            rootClassName="shrink-0"
+            className="w-28"
             onChoose={(next) => compare(operatorOf(next) ?? condition.operator)}
           />
           {!readOnly && removable && (
@@ -2789,29 +2792,34 @@ function VirtualColumns({
         </ul>
       )}
       {adding ? (
-        <fieldset className="flex flex-col gap-2 rounded-lg border p-2">
-          <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
-            {t("virtual.name")}
-          </label>
-          <Input
-            id={`${id}-name`}
-            value={name}
-            className="font-mono"
-            onChange={(event) => setName(event.target.value)}
-          />
-          <label htmlFor={`${id}-kind`} className="text-xs text-muted-foreground">
-            {t("virtual.kind")}
-          </label>
-          <Select
-            id={`${id}-kind`}
-            value={builder}
-            onChange={(event) => changeBuilder(event.target.value as BuilderMode)}
-          >
-            <option value="concat">{t("virtual.kinds.concat")}</option>
-            <option value="calc">{t("virtual.kinds.calc")}</option>
-            <option value="date">{t("virtual.kinds.date")}</option>
-            <option value="advanced">{t("virtual.kinds.advanced")}</option>
-          </Select>
+        <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-name`} className="text-xs font-medium text-muted-foreground">
+              {t("virtual.name")}
+            </label>
+            <Input
+              id={`${id}-name`}
+              value={name}
+              className="font-mono"
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-kind`} className="text-xs font-medium text-muted-foreground">
+              {t("virtual.kind")}
+            </label>
+            <Select
+              id={`${id}-kind`}
+              value={builder}
+              wrapperClassName="w-full"
+              onChange={(event) => changeBuilder(event.target.value as BuilderMode)}
+            >
+              <option value="concat">{t("virtual.kinds.concat")}</option>
+              <option value="calc">{t("virtual.kinds.calc")}</option>
+              <option value="date">{t("virtual.kinds.date")}</option>
+              <option value="advanced">{t("virtual.kinds.advanced")}</option>
+            </Select>
+          </div>
           {builder === "advanced" ? (
             <>
               <label htmlFor={`${id}-expression`} className="text-xs text-muted-foreground">
@@ -2886,30 +2894,40 @@ function VirtualColumns({
           ) : (
             <div className="flex flex-col gap-1.5">
               {pieces.map((piece, place) => (
-                <div key={place} className="flex flex-wrap items-center gap-1.5">
-                  {place > 0 &&
-                    (builder === "calc" ? (
-                      <Select
-                        aria-label={t("virtual.operator", { place })}
-                        value={operators[place - 1] ?? "+"}
-                        onChange={(event) =>
-                          setOperators((now) =>
-                            Object.assign([...now], { [place - 1]: event.target.value }),
-                          )
-                        }
-                      >
-                        {ARITHMETIC.map((operator) => (
-                          <option key={operator} value={operator}>
-                            {operator}
-                          </option>
-                        ))}
-                      </Select>
-                    ) : (
-                      <span aria-hidden className="font-mono text-xs text-muted-foreground">
-                        ||
-                      </span>
-                    ))}
+                // A grid: the operators, the kinds and the values line up from one row to the next.
+                <div
+                  key={place}
+                  className="grid grid-cols-[3.5rem_8.5rem_minmax(0,1fr)_auto] items-center gap-1.5"
+                >
+                  {place === 0 ? (
+                    <span aria-hidden />
+                  ) : builder === "calc" ? (
+                    <Select
+                      wrapperClassName="w-full"
+                      aria-label={t("virtual.operator", { place })}
+                      value={operators[place - 1] ?? "+"}
+                      onChange={(event) =>
+                        setOperators((now) =>
+                          Object.assign([...now], { [place - 1]: event.target.value }),
+                        )
+                      }
+                    >
+                      {ARITHMETIC.map((operator) => (
+                        <option key={operator} value={operator}>
+                          {operator}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="text-center font-mono text-xs text-muted-foreground"
+                    >
+                      ||
+                    </span>
+                  )}
                   <Select
+                    wrapperClassName="w-full"
                     aria-label={t("virtual.pieceKind", { place: place + 1 })}
                     value={piece.kind}
                     onChange={(event) =>
@@ -2928,6 +2946,7 @@ function VirtualColumns({
                   </Select>
                   {piece.kind === "column" ? (
                     <Select
+                      wrapperClassName="w-full"
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
                       value={piece.value}
                       onChange={(event) =>
@@ -2944,18 +2963,20 @@ function VirtualColumns({
                     <Input
                       aria-label={t("virtual.pieceValue", { place: place + 1 })}
                       value={piece.value}
-                      className="w-32 font-mono"
+                      className="min-w-0 font-mono"
                       onChange={(event) =>
                         setPiece(place, { kind: "fixed", value: event.target.value })
                       }
                     />
                   )}
-                  {pieces.length > 2 && (
+                  {pieces.length > 2 ? (
                     <RemoveButton
                       type="button"
                       label={t("virtual.removePiece", { place: place + 1 })}
                       onClick={() => setPieces((now) => now.filter((_, at) => at !== place))}
                     />
+                  ) : (
+                    <span aria-hidden />
                   )}
                 </div>
               ))}
@@ -2973,7 +2994,7 @@ function VirtualColumns({
               </Button>
             </div>
           )}
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t pt-3">
             <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
               {t("common:actions.cancel")}
             </Button>
@@ -3182,7 +3203,11 @@ function KeptFields({
             onEdit={onEdit}
           />
         )}
-        <p id={`${id}-shape`} className="text-xs text-muted-foreground">
+        {/* Drawn above as the object itself: said again in words only to a screen reader. */}
+        <p
+          id={`${id}-shape`}
+          className={cn("text-xs text-muted-foreground", shape.length > 0 && "sr-only")}
+        >
           {shape.length > 0 ? (
             <>
               <Trans

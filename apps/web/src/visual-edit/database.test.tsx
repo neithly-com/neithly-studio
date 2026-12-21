@@ -101,6 +101,10 @@ export class ChargeOrderWorkflow {
     );
     expect(labels.length).toBeGreaterThanOrEqual(2);
     expect(labels.every((label) => label.classList.contains("sr-only"))).toBe(true);
+    // The column takes the room the comparison leaves, instead of being as narrow as its value.
+    const widthOf = (name: string) =>
+      where.getByRole("combobox", { name }).first().element().getBoundingClientRect().width;
+    expect(widthOf("Colonne")).toBeGreaterThan(widthOf("Comparaison"));
 
     // Given its column and its comparison first, among those of its table, then its value.
     await where.getByRole("button", { name: "Ajouter une condition" }).click();

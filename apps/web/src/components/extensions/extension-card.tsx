@@ -71,11 +71,13 @@ export function ExtensionCard({
           </div>
           <TierBadge tier={extension.tier} />
         </div>
-        {extension.description !== null && (
-          <p className="line-clamp-2 text-sm text-muted-foreground" title={extension.description}>
-            {extension.description}
-          </p>
-        )}
+        {/* Two lines kept even when it has none: the chips of the cards of a row stay level. */}
+        <p
+          className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground"
+          title={extension.description ?? undefined}
+        >
+          {extension.description}
+        </p>
         <ul className="flex min-w-0 flex-wrap gap-1.5 text-xs">
           <li className={cn("rounded-md px-1.5 leading-5 font-medium", color.tint, color.text)}>
             {t(`type.${extension.type}`)}

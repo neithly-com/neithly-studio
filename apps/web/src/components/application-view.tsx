@@ -243,7 +243,9 @@ export function ApplicationView({
         ) : (
           <Loading>{t("checking")}</Loading>
         )}
-        {ownSettings}
+        {/* Not while it is checked: its settings would show at the foot, then move to their
+            tab when the check answers, and what was typed in them would be lost. */}
+        {health.isError && ownSettings}
       </>
     );
   }
