@@ -14,7 +14,7 @@ import {
 } from "./edit-writer";
 import { importsOf, type WorkflowIn } from "./read-file";
 import { say } from "./say";
-import { argumentsOf, children, findAll, parseErrors, Source } from "./syntax";
+import { argumentsOf, children, findAll, parseErrors, returnedValue, Source } from "./syntax";
 import type { ScopeName } from "./types";
 import { fieldsOf, referenceOf } from "./values";
 import { primitiveCall, stepCall } from "./workflow";
@@ -142,6 +142,41 @@ function setField(writer: Writer, edit: Extract<ValueEdit, { kind: "field" }>) {
       : values.code(edit.value, say("valueName.field", { name }));
   switch (edit.in) {
     case "payload": {
+      if (writer.part(edit.at, edit.undo).node.kind === "return") {
+        const { workflow } = writer.partOfKind(
+          edit.at,
+          edit.undo,
+          "return",
+          say("value.payloadOf"),
+        );
+        const statement = writer.syntaxAt(edit.at, "ReturnStatement");
+        const payload = returnedValue(statement);
+        const code = value(valuesAt(writer, edit.at));
+        if (!payload) {
+          if (code !== undefined)
+            writer.change(
+              statement.from + "return".length,
+              statement.from + "return".length,
+              ` { ${written}: ${code} }`,
+            );
+          return;
+        }
+        const object = objectOf(writer, payload, NOT_FIELDS.payload);
+        freeOf(writer, workflow, object, name);
+        // A return keeps its object when its last field goes: it gives back `{}`.
+        setProperty(
+          writer,
+          object,
+          name,
+          code,
+          () => writer.change(payload.from, payload.to, "{}"),
+          {
+            written,
+            fields: true,
+          },
+        );
+        return;
+      }
       const { workflow } = writer.partOfKind(edit.at, edit.undo, SENDS, say("value.payloadOf"));
       const call = writer.syntaxAt(edit.at, "CallExpression");
       const [event, payload] = argumentsOf(call);
@@ -189,6 +224,29 @@ function setWhole(writer: Writer, edit: Extract<ValueEdit, { kind: "whole" }>) {
     edit.value === null ? undefined : values.code(edit.value, what);
   switch (edit.in) {
     case "payload": {
+      if (writer.part(edit.at, edit.undo).node.kind === "return") {
+        const { workflow } = writer.partOfKind(
+          edit.at,
+          edit.undo,
+          "return",
+          say("value.payloadOf"),
+        );
+        const statement = writer.syntaxAt(edit.at, "ReturnStatement");
+        const payload = returnedValue(statement);
+        if (payload && callsAPart(writer, workflow, payload)) refuse(CALLS_A_STEP());
+        const data = code(valuesAt(writer, edit.at), say("valueName.payload"));
+        if (payload) {
+          if (data === undefined) writer.change(payload.from, payload.to, "{}");
+          else writer.change(payload.from, payload.to, data);
+        } else if (data !== undefined) {
+          writer.change(
+            statement.from + "return".length,
+            statement.from + "return".length,
+            ` ${data}`,
+          );
+        }
+        return;
+      }
       const { workflow } = writer.partOfKind(edit.at, edit.undo, SENDS, say("value.payloadOf"));
       const call = writer.syntaxAt(edit.at, "CallExpression");
       const [event, payload] = argumentsOf(call);

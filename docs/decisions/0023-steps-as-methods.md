@@ -80,7 +80,7 @@ What can change is the way a step is written.
 4. **A key that comes back in the same group is numbered**: `log#2`, `log#3`. This is the last
    resort, as for the emissions today.
 
-The keys of `sleep` and `waitFor` are `sleep` and `wait:<event>`, numbered likewise; a name is given
+The keys of `sleep` and `waitFor` are `sleep` and `wait:<event>` (the dots of the event written `_`), numbered likewise; a name is given
 with `key`. Two calls cannot have the same key, as today.
 
 ### Ordinary `try`, `catch` and `finally`

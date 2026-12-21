@@ -81,7 +81,7 @@
   },
   "key": {
     "text": "A key is a text, without quotation marks or backslashes.",
-    "dots": "A key has no dot and does not end with a number (#2): the engine adds them itself."
+    "dots": "A key cannot hold a dot or end with a number such as #2: the engine uses them in its own keys. Write the words apart with _ or -."
   },
   "http": {
     "method": "{{method}} is not an HTTP method.",
@@ -242,7 +242,9 @@
     "noDuration": "This Sleep has no duration to change."
   },
   "wait": {
-    "timeoutOf": "A timeout is that of a Wait."
+    "timeoutOf": "A timeout is that of a Wait.",
+    "eventOf": "An event to wait for is that of a Wait.",
+    "eventInCode": "This Wait gives its event in code: change it in the Code view."
   },
   "emit": {
     "eventOf": "An event to send is that of an Emit.",
@@ -385,7 +387,7 @@
     "inputMissing": "This step does not have this input.",
     "inputsBefore": "First give the inputs before it.",
     "fieldName": "A field has a name, on one line.",
-    "payloadOf": "This payload is that of an Emit or a Launch.",
+    "payloadOf": "This payload is that of an Emit, a Launch or a Return.",
     "emitNoEvent": "This part has no event or workflow to send to.",
     "matchOf": "A match is that of a Wait.",
     "payloadInCode": "This payload is not written field by field: change it in the Code view.",
