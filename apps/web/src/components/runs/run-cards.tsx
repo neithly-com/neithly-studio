@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
+import { titleOf } from "#src/components/runs/run-columns";
 import { openRowMenu, type RowMenuHandle, RowMenuTrigger } from "#src/components/runs/run-row-menu";
 import { RunStatusIcon, statusClass } from "#src/components/status";
 import { Elapsed, Time } from "#src/components/time";
@@ -46,6 +47,7 @@ export function RunCards({
   stale,
   menu,
   ids,
+  names,
 }: {
   runs: AdminRunsRunsItem[];
   selected: string | undefined;
@@ -53,6 +55,8 @@ export function RunCards({
   stale: boolean;
   menu: RowMenuHandle;
   ids: EnvironmentPlace;
+  /** The name of each workflow, by its slug. */
+  names: ReadonlyMap<string, string>;
 }) {
   const { t } = useTranslation(["runs", "common"]);
   useRevealed(selected);
@@ -86,11 +90,12 @@ export function RunCards({
             >
               <span className="flex items-center gap-2">
                 <RunStatusIcon status={run.status} />
+                {/* Its name and its slug whole in its tooltip, which a narrow card cuts. */}
                 <span
-                  title={run.workflow}
-                  className="min-w-0 truncate font-mono text-[0.8rem] font-medium"
+                  title={titleOf(run.workflow, names)}
+                  className="min-w-0 truncate text-[0.8rem] font-medium"
                 >
-                  {run.workflow}
+                  {names.get(run.workflow) ?? run.workflow}
                 </span>
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   v{run.version}

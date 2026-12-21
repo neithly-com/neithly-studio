@@ -80,9 +80,9 @@ export function ChainDrawer({
       key={target.key}
       type="button"
       onClick={() => onSelect(target.key)}
-      className={cn("hit-area self-start text-left font-mono text-[0.8rem]", textLink)}
+      className={cn("hit-area self-start text-left", textLink)}
     >
-      {target.slug}
+      {target.name}
     </button>
   );
   const heard = row.listens === undefined ? undefined : eventOf(row.listens);
@@ -104,13 +104,16 @@ export function ChainDrawer({
           tabIndex={-1}
           className="min-w-0 flex-1 text-sm outline-none"
         >
+          {/* Its name first, as on its card; its slug under it. */}
           <Link
             {...workflowLink(place, row.slug)}
-            className={cn("hit-area font-mono text-base font-semibold", textLink)}
+            className={cn("hit-area text-base font-semibold", textLink)}
           >
-            {row.slug}
-          </Link>
-          {row.name !== row.slug && <span className="text-muted-foreground"> · {row.name}</span>}
+            {row.name}
+          </Link>{" "}
+          {row.name !== row.slug && (
+            <span className="block font-mono text-xs text-muted-foreground">{row.slug}</span>
+          )}
         </h2>
         <Button
           type="button"
