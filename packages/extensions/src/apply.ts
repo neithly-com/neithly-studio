@@ -553,10 +553,13 @@ export function planInstall(input: InstallInput): InstallResult {
       key === slug ? [] : locked.tables.map((table) => [table.name, key] as const),
     ),
   );
+  const seen = new Set<string>();
   for (const { name, file } of tables) {
     const now = nameOf(name, file);
     const other = takenBy.get(now);
     if (other !== undefined) problems.push(`The table ${now} is the table of ${other} already`);
+    else if (seen.has(now)) problems.push(`Two tables of the module are named ${now}`);
+    seen.add(now);
   }
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
   const routes = plan.operations.flatMap((each) =>

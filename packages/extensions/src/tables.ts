@@ -20,9 +20,29 @@ const snake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLo
 /** The `key: type(` lines of the columns, in the order the file has them. */
 const COLUMN = /^(\s{2,})(\w+):\s*(\w+)\(([^)]*)/gm;
 
+/**
+ * The span of the object that lists the columns, the first `{ … }` after `.table(name,`: what
+ * follows it (indexes, constraints) looks like a column line but is not one.
+ */
+function columnsSpan(content: string): { start: number; end: number } | undefined {
+  const table = /\.table\(\s*["'`][^"'`]*["'`]\s*,\s*\{/.exec(content);
+  if (table === null) return undefined;
+  const start = table.index + table[0].length;
+  let depth = 1;
+  for (let at = start; at < content.length; at++) {
+    if (content[at] === "{") depth++;
+    if (content[at] === "}" && --depth === 0) return { start, end: at };
+  }
+  return undefined;
+}
+
 /** The columns of the table of a file, with the name each has in the database. */
 export function columnsOf(content: string): TableColumn[] {
-  return [...content.matchAll(COLUMN)].map((match) => {
+  const span = columnsSpan(content);
+  if (span === undefined) return [];
+  const body = content.slice(span.start, span.end);
+  // The line break the body starts after is not part of it: a first column needs its own.
+  return [...`\n${body}`.matchAll(COLUMN)].map((match) => {
     const named = /^\s*["'`]([A-Za-z0-9_]+)["'`]/.exec(match[4]!);
     return { key: match[2]!, name: named?.[1] ?? snake(match[2]!) };
   });
@@ -44,7 +64,9 @@ export function renameTable(
   const problems: string[] = [];
   let next = content;
   if (rename.name !== undefined && rename.name !== tableNameOf(content)) {
-    if (!SQL_NAME.test(rename.name) || rename.name.length > 63) {
+    if (tableNameOf(content) === undefined) {
+      problems.push("The table is not declared the way modules do, so it cannot be renamed");
+    } else if (!SQL_NAME.test(rename.name) || rename.name.length > 63) {
       problems.push(`${rename.name} is not a table name: lower-case letters, digits and _`);
     } else {
       next = next.replace(/(\.table\(\s*)(["'`])[a-z][a-z0-9_]*\2/, `$1"${rename.name}"`);
@@ -65,6 +87,10 @@ export function renameTable(
       `^(\\s{2,}${key}:\\s*\\w+\\()(\\s*["'\`][A-Za-z0-9_]+["'\`]\\s*,?\\s*)?`,
       "m",
     );
+    if (!line.test(next)) {
+      problems.push(`The column ${key} is not written the way modules do, so it cannot be renamed`);
+      continue;
+    }
     next = next.replace(line, (_, head: string, had: string | undefined) => {
       const rest = next.slice(next.search(line) + head.length + (had?.length ?? 0));
       const closes = /^\s*\)/.test(rest);

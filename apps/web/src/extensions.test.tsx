@@ -746,6 +746,56 @@ describe("adding a module to a project", () => {
     });
   });
 
+  it("keeps the names on the screen when one is refused, so that it can be corrected", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        const body = (await request.json()) as {
+          tables?: Record<string, { name?: string }>;
+        };
+        const named = body.tables?.["basic_auth_users"]?.name;
+        if (named !== undefined && named !== "members") {
+          return HttpResponse.json({
+            ...preview,
+            tables: [],
+            renamable: [],
+            problems: [`${named} is not a table name: lower-case letters, digits and _`],
+          });
+        }
+        return HttpResponse.json({
+          ...preview,
+          tables: [named ?? "basic_auth_users"],
+          renamable: [
+            {
+              original: "basic_auth_users",
+              name: named ?? "basic_auth_users",
+              columns: [{ key: "id", name: "id" }],
+            },
+          ],
+        });
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("checkbox", { name: /API principale/ }).click();
+
+    const name = dialog.getByRole("textbox", { name: "Nom dans la base" });
+    await name.fill("Members");
+    await expect
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent("Members is not a table name: lower-case letters, digits and _");
+    // The field is still there, with what was typed, and can be corrected.
+    await expect.element(name).toHaveValue("Members");
+    await name.fill("members");
+    await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
+    await expect.element(name).toHaveValue("members");
+  });
+
   it("does not add it while its plan has a problem, and says the problem", async () => {
     worker.use(
       http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),

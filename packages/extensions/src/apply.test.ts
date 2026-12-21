@@ -186,7 +186,7 @@ describe("installing a module", () => {
 
   it("writes the table under the name and the column names the person gave, kept through an update", () => {
     const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
-    const files = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
     const first = install(PROJECT, {
       extensionFile: (path) => files[path],
       renames: { basic_auth_users: { name: "members", columns: { email: "mail" } } },
@@ -219,7 +219,7 @@ describe("installing a module", () => {
 
   it("refuses a table name that is not one, and a column the table does not have", () => {
     const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n  }),\n);\n`;
-    const files = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
     const refused = install(PROJECT, {
       extensionFile: (path) => files[path],
       renames: { basic_auth_users: { name: "Bad Name", columns: { nope: "x" } } },

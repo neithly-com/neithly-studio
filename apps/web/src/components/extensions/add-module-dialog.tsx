@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { GitBranch, Route } from "lucide-react";
 import { type ReactNode, useDeferredValue, useId, useState } from "react";
@@ -279,6 +279,8 @@ function Choices({
     enabled: apps.length > 0,
     retry: false,
     staleTime: 30_000,
+    // The names being typed stay on the screen while the preview follows them.
+    placeholderData: keepPreviousData,
   });
   const french = i18n.language.startsWith("fr");
 
@@ -465,13 +467,23 @@ function Preview({
   onRename: (renames: Renames) => void;
 }) {
   const { t } = useTranslation("extensions");
+  // A plan with problems lists no table, but the names stay on the screen to be corrected: the
+  // last list the plan gave is kept, with the problems below it.
+  const [known, setKnown] = useState(preview.renamable);
+  if (preview.renamable.length > 0 && preview.renamable !== known) setKnown(preview.renamable);
+  const names = { ...preview, renamable: known };
   if (preview.problems.length > 0) {
     return (
-      <ul role="alert" className="flex flex-col gap-1 text-sm text-destructive">
-        {preview.problems.map((problem) => (
-          <li key={problem}>{problem}</li>
-        ))}
-      </ul>
+      <div className="flex flex-col gap-2 text-sm">
+        {renames !== undefined && names.renamable.length > 0 && (
+          <TableNames preview={names} renames={renames} onRename={onRename} />
+        )}
+        <ul role="alert" className="flex flex-col gap-1 text-destructive">
+          {preview.problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+      </div>
     );
   }
   const counted = (change: "added" | "changed" | "removed") =>

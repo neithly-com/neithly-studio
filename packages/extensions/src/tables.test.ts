@@ -59,4 +59,31 @@ describe("the table of a module file", () => {
       problems: ["Two columns are named id"],
     });
   });
+
+  it("does not take an index or a constraint for a column", () => {
+    const indexed = `export const t = defineTable(
+  snakeCase.table(
+    "t",
+    {
+      id: uuid().primaryKey(),
+      email: text().notNull(),
+    },
+    (table) => ({
+      byEmail: index("by_email").on(table.email),
+    }),
+  ),
+);
+`;
+    expect(columnsOf(indexed).map((column) => column.key)).toEqual(["id", "email"]);
+    expect(renameTable(indexed, { columns: { byEmail: "x" } })).toEqual({
+      problems: ["The table has no column byEmail"],
+    });
+  });
+
+  it("says so when the table or a column is not written the way modules do", () => {
+    const other = `export const t = pgTable("T", { id: uuid() });\n`;
+    expect(renameTable(other, { name: "members" })).toMatchObject({
+      problems: [expect.stringContaining("cannot be renamed")],
+    });
+  });
 });
