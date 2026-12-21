@@ -244,6 +244,7 @@
     "title": "Desktop application",
     "download": "Download the desktop app",
     "hint": "The same console in a window of its own. It is also where Local, your project on your computer, runs. The installers are not signed yet: your system warns the first time.",
+    "none": "No installer is published for this version yet. Try again once its build has finished.",
     "releases": "All releases",
     "systems": {
       "windows": "Windows",

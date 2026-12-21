@@ -179,7 +179,8 @@ tourner d'abord (étapes 1 à 4).
 
 1. Téléchargez l'installeur de votre système : dans l'outil, **Préférences**, **Application de
    bureau**, ou la [dernière version](https://github.com/neithly-com/nocode-platform/releases/latest) : `.exe` pour
-   Windows, `.dmg` pour macOS, `.AppImage` pour Linux (`chmod +x`, puis lancez-le).
+   Windows, `.dmg` pour macOS, `.AppImage` pour Linux (`chmod +x`, puis lancez-le). Un outil qui
+   suit `staging` ou `dev` propose les installeurs de cette branche, refaits à chaque push.
 2. Ouvrez-le. Les installeurs ne sont pas encore signés, le système prévient donc la première fois :
    sous Windows, **Informations complémentaires** puis **Exécuter quand même** ; sous macOS, clic droit
    sur l'application, **Ouvrir**.

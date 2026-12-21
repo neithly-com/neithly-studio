@@ -1,14 +1,15 @@
 // The installer of the desktop application, in the settings of a browser (ADR 0054): the link of
 // each system, the one of this browser first; nothing in the application itself.
 import "./styles.css";
+import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
-import { installerUrl, systemOf } from "#src/lib/desktop";
+import { installerUrl, releaseApiUrl, releaseUrl, systemOf } from "#src/lib/desktop";
 import { project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
-mockApi(getListProjectsMockHandler({ projects: [project] }));
+const worker = mockApi(getListProjectsMockHandler({ projects: [project] }));
 
 // The tests run as in the application (test-setup.ts); the one of the browser removes the door.
 const door = (window as { desktop?: unknown }).desktop;
@@ -35,7 +36,62 @@ describe("the system of a browser", () => {
   });
 });
 
+describe("the release of a channel", () => {
+  it("is the last release for main, and for a branch with no installers", () => {
+    expect(releaseUrl("main")).toBe(
+      "https://github.com/neithly-com/nocode-platform/releases/latest",
+    );
+    expect(releaseUrl("feature/x")).toBe(releaseUrl("main"));
+    expect(releaseApiUrl("main")).toBe(
+      "https://api.github.com/repos/neithly-com/nocode-platform/releases/latest",
+    );
+  });
+
+  it("is the rolling pre-release of its own branch for dev and staging", () => {
+    expect(installerUrl("windows", "staging")).toBe(
+      "https://github.com/neithly-com/nocode-platform/releases/download/desktop-staging/nocode-windows.exe",
+    );
+    expect(releaseUrl("dev")).toBe(
+      "https://github.com/neithly-com/nocode-platform/releases/tag/desktop-dev",
+    );
+    expect(releaseApiUrl("staging")).toContain("/releases/tags/desktop-staging");
+  });
+});
+
 describe("the desktop application, in the settings", () => {
+  it("follows the branch of the instance", async () => {
+    delete (window as { desktop?: unknown }).desktop;
+    worker.use(
+      http.get("*/tool/version", () =>
+        HttpResponse.json({
+          version: "abc1234",
+          commit: "abc1234",
+          channel: "staging",
+          image: null,
+          check: "current",
+          checkedAt: null,
+          latest: null,
+        }),
+      ),
+    );
+    const screen = await renderApp("/settings");
+    await expect
+      .element(screen.getByRole("link", { name: "Windows" }))
+      .toHaveAttribute("href", expect.stringContaining("/releases/download/desktop-staging/"));
+  });
+
+  it("says so, instead of a link that fails, when nothing is published", async () => {
+    delete (window as { desktop?: unknown }).desktop;
+    worker.use(
+      http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () =>
+        HttpResponse.json({ message: "Not Found" }, { status: 404 }),
+      ),
+    );
+    const screen = await renderApp("/settings");
+    await expect.element(screen.getByText(/Aucun installeur n'est encore publié/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Windows" }).query()).toBeNull();
+  });
+
   it("offers the installer of each system in a browser", async () => {
     delete (window as { desktop?: unknown }).desktop;
     const screen = await renderApp("/settings");

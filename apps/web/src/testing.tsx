@@ -216,6 +216,16 @@ const fallbacks = [
       latest: null,
     }),
   ),
+  // The installers of the desktop application, as GitHub lists them (read from the browser).
+  http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () =>
+    HttpResponse.json({
+      assets: [
+        { name: "nocode-windows.exe" },
+        { name: "nocode-macos.dmg" },
+        { name: "nocode-linux.AppImage" },
+      ],
+    }),
+  ),
   // No description of any API: what they serve is not told.
   http.get("*/projects/:projectId/environments/:environmentId/plan", () =>
     HttpResponse.json({ applications: [] }),
