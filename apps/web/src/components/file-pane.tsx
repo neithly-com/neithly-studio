@@ -160,6 +160,7 @@ import { partAtLine } from "#src/lib/editor/part-at";
 import { versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useNow } from "#src/lib/time";
+import { useToast } from "#src/lib/toasts";
 import { handOffFocus } from "#src/lib/ui/focus";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 import { saidText } from "#src/lib/ui/said";
@@ -555,6 +556,33 @@ export function FilePane({
     },
     onOpen: (other, target) => onOpen?.(other, target),
   });
+  // What a merge and a command of the code said (#471): toasts, which close by themselves; their
+  // region is in the page before any of them. What the formatter said of an edit stays above the
+  // tabs: it is a state of the code (written as written), not the end of an action.
+  const closeNotice = t("explorer.closeNotice");
+  useToast(
+    "file-merge-failed",
+    mergeFailure === undefined
+      ? undefined
+      : {
+          text: t("file.mergeFailed", { reason: mergeFailure }),
+          tone: "error",
+          closeLabel: closeNotice,
+          onClose: () => setMergeFailure(undefined),
+        },
+  );
+  useToast(
+    "file-merged",
+    merged === undefined
+      ? undefined
+      : { text: merged, closeLabel: closeNotice, onClose: () => setMerged(undefined) },
+  );
+  useToast(
+    "file-command",
+    commands.notice === undefined
+      ? undefined
+      : { text: commands.notice, closeLabel: closeNotice, onClose: commands.clearNotice },
+  );
   // The copy of the file the drawer asks TypeScript about as an expression is typed (ADR 0019):
   // closed with the drawer, on another part, and on the Code view.
   const expressions = useExpressionDocument(
@@ -2053,15 +2081,6 @@ export function FilePane({
           </Link>
         </Notice>
       )}
-      {/* How « Fusionner » went: said as it comes, wherever the focus is. */}
-      <Status>
-        {mergeFailure !== undefined && (
-          <Notice>{t("file.mergeFailed", { reason: mergeFailure })}</Notice>
-        )}
-        {merged !== undefined && <Notice info>{merged}</Notice>}
-      </Status>
-      {/* What a command of the code did, or why it did nothing (F-code-outils). */}
-      <Status>{commands.notice !== undefined && <Notice>{commands.notice}</Notice>}</Status>
       {/* What the formatter said of the last edit: said as it comes, the focus left in the field,
           far from it, and shown in one place, above the tabs, whatever tab or view is in sight. A
           change of tab or view neither says it again nor moves the tabs. */}
