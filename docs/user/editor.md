@@ -145,7 +145,14 @@ branch (the ones the generator wrote and yours) and shows how they ended, with t
 
 ## Merge branches
 
-The branch menu has **Merge into another branch…**. Choose the branch to merge into: the dialog says
+The branches are managed here only, in the branch menu above the files: **Create a branch from…**
+makes one, and for the branch you work on, **Download the code of…** gives it as a zip while the
+project has no remote, and **Delete the branch…** removes it, unless it is the default branch or the
+branch of an environment. The deletion says first what goes with it: nothing when another branch has
+all its commits, else the commits lost and the drafts kept, and then asks for its name. Once it is
+deleted, the editor opens the default branch.
+
+The branch menu also has **Merge into another branch…**. Choose the branch to merge into: the dialog says
 what the merge does (a fast-forward, a merge commit, nothing to merge), how many commits it brings,
 and lists the files that both branches changed, which it does not merge: **Settle the conflicts** keeps one side of each or lets you write the text, and saves it as one commit on the branch you merge. The merge is made with git, on
 the commits the dialog showed: if either branch moved meanwhile, it is refused and you check again.

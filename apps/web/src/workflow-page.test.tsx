@@ -829,7 +829,7 @@ export class ShipOrderWorkflow {
   it("opens from the list of the workflows, and from the drawer of a workflow chosen in the Flux", async () => {
     const list = await renderApp(`${local}/workflows`);
     await expect
-      .element(list.getByRole("link", { name: "pay-order" }).first())
+      .element(list.getByRole("link", { name: "Payer une commande" }).first())
       .toHaveAttribute("href", `${local}/workflows/pay-order`);
 
     const flux = await renderApp(

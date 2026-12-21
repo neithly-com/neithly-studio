@@ -43,8 +43,10 @@ réglages du projet.
 ## Tags et groupes
 
 Dans les réglages d'un projet, **Général** tient ce que dit sa carte sur l'accueil : une
-description, des tags et un groupe. Sous le champ des tags, ceux que d'autres projets utilisent déjà
-sont proposés comme des boutons : un appui l'ajoute, un second le retire. Le groupe se choisit dans
+description, des tags et un groupe. Chaque tag est une pastille du champ des tags : tapez-le puis
+Entrée ou une virgule pour l'ajouter, et sa poubelle rouge (ou Retour arrière dans le champ vide) le
+retire. Pendant la saisie, les tags que d'autres projets utilisent déjà sont proposés sous le champ,
+pour qu'un mot s'écrive d'une seule façon ; un clic ou Entrée en prend un. Le groupe se choisit dans
 une liste des groupes qui existent, ou **Nouveau groupe…** ouvre un champ pour en nommer un autre.
 
 ## Le menu des projets
@@ -138,7 +140,9 @@ dépôt.
 | `staging` | Staging      | Une fusion de `dev`           |
 | `main`    | Production   | Une fusion de `staging`       |
 
-C'est le réglage par défaut. Changez la branche d'un environnement dans ses réglages (**Réglages de
+C'est le réglage par défaut. Les branches se créent, se téléchargent et se suppriment dans l'éditeur,
+depuis son menu des branches ([Fusionner des branches](editor.md#merge-branches)), pas dans les
+réglages. Changez la branche d'un environnement dans ses réglages (**Réglages de
 l'environnement**, dans la navigation). La branche d'un environnement **protégé** est en lecture
 seule dans l'éditeur.
 

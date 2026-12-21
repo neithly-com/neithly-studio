@@ -102,7 +102,9 @@
     "folderClosed_other": "Folder {{folder}}/, {{count, number}} branches",
     "count_one": "{{count, number}} branch",
     "count_other": "{{count, number}} branches",
-    "noMatch": "No branch matches “{{query}}”."
+    "noMatch": "No branch matches “{{query}}”.",
+    "download": "Download the code of {{branch}}",
+    "delete": "Delete the branch {{branch}}"
   },
   "drafts": {
     "reading": "Reading the drafts…",

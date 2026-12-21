@@ -2,7 +2,6 @@ import {
   type CommitConvention,
   commitConventionSchema,
   createRepositorySchema,
-  newBranchSchema,
   REPOSITORY_HOSTS,
   remoteSchema,
   type RepositoryHost,
@@ -10,17 +9,15 @@ import {
 } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Download, GitBranch, RefreshCw, TriangleAlert } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { RefreshCw, TriangleAlert } from "lucide-react";
+import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
   createRepository,
-  createRepositoryBranch,
   fetchRepository,
   getGetRepositoryQueryKey,
   getListProjectsQueryKey,
-  getReadRepositoryArchiveUrl,
   linkRemote,
   replaceRepositoryToken,
   setCommitConvention,
@@ -33,13 +30,12 @@ import type {
   Repository,
   SetRepositoryHostBodyHost,
 } from "#src/api/generated/api.schemas";
-import { DeleteBranch } from "#src/components/branch-deletion";
 import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
 import { ToolCodeSection } from "#src/components/tool-code";
-import { Button, buttonVariants } from "#src/components/ui/button";
+import { Button } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
@@ -307,8 +303,8 @@ function useKeepRepository(projectId: string) {
 }
 
 /**
- * The repository of a project: how it starts when it has none; its remote, its token and its
- * branches once it has one.
+ * The repository of a project: how it starts when it has none; its remote and its token once it
+ * has one. Its branches are managed in the editor only (#490).
  */
 export function RepositorySection({ project }: { project: Project }) {
   const { t } = useTranslation(["repository", "projects"]);
@@ -552,7 +548,6 @@ function RepositoryDetails({
         </div>
       ) : (
         <>
-          <Branches project={project} repository={repository} workspace={repository.workspace} />
           <ToolCodeSection project={project} workspace={repository.workspace} />
         </>
       )}
@@ -963,155 +958,5 @@ function ReplaceToken({
         </Button>
       </div>
     </form>
-  );
-}
-
-function Branches({
-  project,
-  repository,
-  workspace,
-}: {
-  project: Project;
-  repository: Repository;
-  workspace: NonNullable<Repository["workspace"]>;
-}) {
-  const { t } = useTranslation(["repository", "common"]);
-  const id = useId();
-  const queryClient = useQueryClient();
-  const [name, setName] = useState("");
-  const [from, setFrom] = useState(workspace.defaultBranch);
-  const [error, setError] = useState<string>();
-  const [failure, setFailure] = useState<string>();
-  const [sending, setSending] = useState(false);
-  const source = workspace.branches.some((branch) => branch.name === from)
-    ? from
-    : workspace.branches[0]?.name;
-  // No remote: no clone gets the code of a branch, which is downloaded here instead.
-  const downloadable = repository.remote === null;
-  const heading = useRef<HTMLHeadingElement>(null);
-  return (
-    <div className="flex flex-col gap-3">
-      <h3
-        ref={heading}
-        id={`${id}-branches`}
-        tabIndex={-1}
-        className="text-sm font-semibold outline-none"
-      >
-        {t("branches.title")}
-      </h3>
-      {workspace.branches.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("branches.empty")}</p>
-      ) : (
-        <ul aria-labelledby={`${id}-branches`} className="flex flex-col divide-y rounded-lg border">
-          {workspace.branches.map((branch) => (
-            <li key={branch.name} className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="flex min-w-0 items-center gap-2">
-                <GitBranch aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate font-mono text-sm">{branch.name}</span>
-                {branch.name === workspace.defaultBranch && (
-                  <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs">
-                    {t("common:defaultBranch")}
-                  </span>
-                )}
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                <code className="font-mono text-xs text-muted-foreground" title={branch.head}>
-                  {branch.head.slice(0, 7)}
-                </code>
-                {downloadable && (
-                  <a
-                    href={getReadRepositoryArchiveUrl(project.id, { branch: branch.name })}
-                    download
-                    aria-label={t("branches.download", { name: branch.name })}
-                    title={t("branches.downloadHint", { name: branch.name })}
-                    className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-                  >
-                    <Download aria-hidden />
-                  </a>
-                )}
-                <DeleteBranch
-                  project={project}
-                  repository={repository}
-                  branch={branch.name}
-                  compact
-                  focusAfter={heading}
-                />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {source !== undefined && (
-        <form
-          noValidate
-          className="flex flex-col gap-3"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            setFailure(undefined);
-            const parsed = newBranchSchema.safeParse({ name, from: source });
-            if (!parsed.success) {
-              setError(parsed.error.issues[0]?.message);
-              return;
-            }
-            setError(undefined);
-            setSending(true);
-            try {
-              await createRepositoryBranch(project.id, parsed.data);
-              setName("");
-              await queryClient.invalidateQueries({
-                queryKey: getGetRepositoryQueryKey(project.id),
-              });
-            } catch (failed) {
-              setFailure(repositoryRefusal(failed));
-            } finally {
-              setSending(false);
-            }
-          }}
-        >
-          <div className="grid items-start gap-3 @lg/page:grid-cols-[1fr_auto_auto]">
-            <Field data-invalid={error !== undefined}>
-              <FieldLabel htmlFor={`${id}-name`}>{t("branches.new")}</FieldLabel>
-              <Input
-                id={`${id}-name`}
-                value={name}
-                placeholder="feature/orders"
-                autoComplete="off"
-                spellCheck={false}
-                className="font-mono"
-                aria-invalid={error !== undefined}
-                onChange={(event) => setName(event.target.value)}
-              />
-              {error !== undefined && <FieldError errors={[{ message: error }]} />}
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-from`}>{t("branches.from")}</FieldLabel>
-              <Select
-                id={`${id}-from`}
-                value={source}
-                className="font-mono"
-                onChange={(event) => setFrom(event.target.value)}
-              >
-                {workspace.branches.map((branch) => (
-                  <option key={branch.name} value={branch.name}>
-                    {branch.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {/* Down by the height of a label and the gap under it: level with the fields, even
-                while the name says its error under it. */}
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={sending}
-              className="@lg/page:mt-[calc(var(--text-sm)*var(--leading-snug)+--spacing(2))]"
-            >
-              {sending ? t("common:creating") : t("branches.create")}
-            </Button>
-          </div>
-          <FormError message={failure} />
-        </form>
-      )}
-    </div>
   );
 }
