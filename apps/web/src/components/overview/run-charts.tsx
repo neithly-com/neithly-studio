@@ -387,19 +387,23 @@ function Durations({ scope }: { scope: StatWindow }) {
       <StaleNotice query={stats} className="px-4 pt-3">
         {t("durations.stale")}
       </StaleNotice>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3">
-        <Segmented
-          label={t("durations.counted")}
-          size="sm"
-          value={kind}
-          options={[
-            { value: "active", label: t("durations.active") },
-            { value: "total", label: t("durations.total") },
-          ]}
-          onChange={setKind}
-        />
-        <p className="text-xs text-muted-foreground">{t(`durations.hints.${kind}`)}</p>
-      </div>
+      {/* With no run ended there is nothing to count either way: without the switch, the panel
+          says so at the same height as the one beside it. */}
+      {stats.data?.overall.runs !== 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3">
+          <Segmented
+            label={t("durations.counted")}
+            size="sm"
+            value={kind}
+            options={[
+              { value: "active", label: t("durations.active") },
+              { value: "total", label: t("durations.total") },
+            ]}
+            onChange={setKind}
+          />
+          <p className="text-xs text-muted-foreground">{t(`durations.hints.${kind}`)}</p>
+        </div>
+      )}
       <PanelQuery query={stats} loading={t("durations.loading")} ghost={NO_DURATION_STATS}>
         {(data) => <DurationsChart data={data} kind={kind} period={scope.period} />}
       </PanelQuery>
