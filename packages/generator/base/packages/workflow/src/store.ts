@@ -788,12 +788,18 @@ export class Store {
 
   /** Deletes the keys whose time is over, at most `limit`. */
   async deleteExpiredKeys(limit: number) {
-    const { rowCount } = await this.db.execute(sql`
-      delete from wf.idempotency_keys where (slug, scope, key) in (
-        select slug, scope, key from wf.idempotency_keys where expires_at <= ${CLOCK} limit ${limit}
+    // Counted in SQL: the raw result of `execute` is a result or a list of them, depending on the
+    // driver's mode, and neither shape types `rowCount` for every driver.
+    const result = await this.db.execute(sql`
+      with gone as (
+        delete from wf.idempotency_keys where (slug, scope, key) in (
+          select slug, scope, key from wf.idempotency_keys where expires_at <= ${CLOCK} limit ${limit}
+        ) returning 1
       )
+      select count(*)::int as count from gone
     `);
-    return rowCount ?? 0;
+    const [first] = Array.isArray(result) ? result : [result];
+    return Number(first?.rows[0]?.count ?? 0);
   }
 
   /** Gives the run back until its step `stepKey` is due. */
