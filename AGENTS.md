@@ -221,7 +221,8 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 ## GitHub
 
 - Branch from `dev` and open the pull request to `dev`. `staging` and `main` receive only
-  promotions, decided by the owner (`docs/dev/releases.md`).
+  promotions (`docs/dev/releases.md`): to `staging` as soon as its checklist is green, to `main`
+  when the owner decides.
 - An epic has no branch: it stays an issue with its sub-issues, since a branch that lives for
   weeks gathers conflicts. A small feature is one branch and one pull request to `dev`. A large
   feature has its branch `feature/<n>-<slug>` from `dev`; its tasks open their pull requests to
@@ -242,8 +243,11 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - The Roadmap project moves an issue by itself, from the name of its branch and the `Closes #n`
   of its pull request (`.github/workflows/project-status.yml`): never set a status by hand.
 - No agent merges by hand: a pull request merges through auto-merge once the reviewer agent
-  approves it and CI is green. Promotions between `dev`, `staging` and `main`, closing an issue
-  and changing a priority stay with the owner.
+  approves it and CI is green. A task issue closes when its pull request is merged in `dev`
+  (the Project status workflow does it when the Roadmap project is set up; close it with
+  `gh issue close` if it stayed open). The promotion to `staging` is made by the release agent
+  once its checklist is green; the promotion to `main` and changing a priority stay with the
+  owner.
 - Naming, structure, typing, errors, tests and comments follow the shared code conventions,
   `resources/dev/conventions-code.md` of the owner's second brain (`G:\Projets\second-brain`),
   where it is present; this file wins where they differ.

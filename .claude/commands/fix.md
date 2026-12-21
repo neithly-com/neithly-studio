@@ -19,4 +19,5 @@ You orchestrate the fix of issue #$ARGUMENTS.
    - `gh pr merge <n> --auto --rebase` (or the method in the profile);
    - if auto-merge is not enabled on the repo, wait for checks with `gh pr checks <n> --watch`, then `gh pr merge <n> --rebase` if all are green;
    - never merge with a failing or pending required check, and never into a long-lived branch other than the integration branch.
-6. Report to the owner in French, in 3 lines max: root cause, PR, merge status.
+6. When the PR is merged, close the issue (`gh issue close <n> --reason completed`) unless **profile: issue closing** says a workflow does it.
+7. Report to the owner in French, in 3 lines max: root cause, PR, merge status.

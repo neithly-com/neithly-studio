@@ -18,4 +18,5 @@ You orchestrate the agent chain for: $ARGUMENTS
 5. If an agent opens issues for defects in this PR, run the `fixer` on each, then come back to the chain.
 6. Run the `reviewer`. If it requests changes, fix them yourself on the branch (or with the agent that owns the area), push, and run the `reviewer` again. Stop after 3 review rounds and ask the owner.
 7. Once the reviewer approves: merge per **profile: feature merge** (default: auto-merge when CI is green — see `/fix` step 5 for the commands).
-8. Report to the owner in French, in 5 lines max: PR, ADR, tests, docs, merge status, issues opened.
+8. When the PR is merged into the integration branch, close its task issue (`gh issue close <n> --reason completed`) unless **profile: issue closing** says a workflow does it.
+9. Report to the owner in French, in 5 lines max: PR, ADR, tests, docs, merge status, issues opened.
