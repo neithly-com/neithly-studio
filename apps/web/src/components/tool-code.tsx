@@ -23,10 +23,8 @@ import { BranchSelect } from "#src/components/branch-select";
 import {
   type Choices,
   chosenFiles,
-  CommitAuthorFields,
   ConflictFiles,
   type ConflictSides,
-  isSigned,
   settledCount,
   withChoice,
 } from "#src/components/conflict-files";
@@ -39,7 +37,6 @@ import { Field, FieldLabel } from "#src/components/ui/field";
 import { textLink } from "#src/components/ui/text-link";
 import { impactsOf } from "#src/lib/data/tool-code-impact";
 import { projectEditorLink } from "#src/lib/links";
-import { setPreferences, usePreference } from "#src/lib/preferences";
 
 type Workspace = NonNullable<Repository["workspace"]>;
 
@@ -197,8 +194,6 @@ function Compared({
 }) {
   const { t } = useTranslation(["repository", "common"]);
   const queryClient = useQueryClient();
-  const savedAuthor = usePreference((preferences) => preferences.author);
-  const [author, setAuthor] = useState(savedAuthor);
   const [choices, setChoices] = useState<Choices>(new Map());
   const [failure, setFailure] = useState<string>();
   const { branch, conflicts, files, merge } = code;
@@ -233,18 +228,16 @@ function Compared({
     target: { name: t("toolCode.version"), mark: TOOL_SIDE, title: t("toolCode.ofTool") },
   };
   const done = settledCount(conflicts, choices, sides);
-  const ready = done === conflicts.length && isSigned(author);
+  const ready = done === conflicts.length;
 
   const save = async () => {
     setFailure(undefined);
     onBusy(true);
-    setPreferences({ author });
     try {
       const made = await updateToolCode(project.id, {
         branch,
         head: code.head,
         ...merge,
-        author,
         files: chosenFiles(conflicts, choices),
       });
       void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(project.id) });
@@ -312,7 +305,6 @@ function Compared({
           />
         </>
       )}
-      {!isSigned(savedAuthor) && <CommitAuthorFields author={author} onChange={setAuthor} />}
       {failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
           {failure}

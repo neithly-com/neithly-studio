@@ -23,7 +23,6 @@ import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { readApplicationsAgain } from "#src/lib/applications-read";
-import { setPreferences, usePreference } from "#src/lib/preferences";
 
 /** What merging does, by the state of the two branches (the words of the requests of ADR 0029). */
 const EFFECT = wordsOf<BranchComparison["state"]>(
@@ -90,12 +89,10 @@ export function BranchMergeDialog({
   const queryClient = useQueryClient();
   const field = useRef<HTMLInputElement>(null);
   const settledFocus = useRef<HTMLButtonElement>(null);
-  const savedAuthor = usePreference((preferences) => preferences.author);
   const targets = branches.filter((name) => name !== source);
   const [chosen, setChosen] = useState<string>();
   const target = chosen ?? targets[0];
   const [typed, setTyped] = useState("");
-  const [author, setAuthor] = useState(savedAuthor);
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   const comparison = useCompareBranches(
@@ -108,7 +105,6 @@ export function BranchMergeDialog({
   const exact = environment === undefined || typed === environment.name;
   const mergeable = compared !== undefined && MERGEABLE.has(compared.state);
   const waits = compared?.unwritten === "writing";
-  const authorMissing = savedAuthor.name.trim() === "" || savedAuthor.email.trim() === "";
   const able = mergeable && !waits && target !== undefined;
 
   const close = (next: boolean) => {
@@ -139,13 +135,11 @@ export function BranchMergeDialog({
           if (!exact || !able || busy || compared === undefined || target === undefined) return;
           setFailure(undefined);
           setBusy(true);
-          setPreferences({ author });
           try {
             await mergeBranches(
               project.id,
               {
                 expected: { source: compared.source.head, target: compared.target.head },
-                author,
               },
               { source, target },
             );
@@ -222,29 +216,6 @@ export function BranchMergeDialog({
               </p>
             )}
           </>
-        )}
-        {authorMissing && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor={`${id}-name`}>{t("author")}</FieldLabel>
-              <Input
-                id={`${id}-name`}
-                value={author.name}
-                autoComplete="name"
-                onChange={(event) => setAuthor({ ...author, name: event.target.value })}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-email`}>{t("email")}</FieldLabel>
-              <Input
-                id={`${id}-email`}
-                type="email"
-                value={author.email}
-                autoComplete="email"
-                onChange={(event) => setAuthor({ ...author, email: event.target.value })}
-              />
-            </Field>
-          </div>
         )}
         {environment !== undefined && target !== undefined && (
           <Field>

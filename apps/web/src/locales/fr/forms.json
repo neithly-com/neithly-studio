@@ -13,7 +13,6 @@
     "maxSize": "2 Mo au plus",
     "base64": "Des octets en base64",
     "email": "Une adresse e-mail",
-    "author": "Votre nom, pour l'auteur",
     "maxRows": "{{max}} lignes au plus"
   },
   "tags": {
@@ -49,7 +48,6 @@
     "pattern": "Une expression régulière",
     "patternUnreadable": "Cette expression régulière ne se lit pas",
     "message": "Écrivez un message de commit",
-    "author": "Votre nom, pour l'auteur du commit",
     "files": "Cochez au moins un fichier"
   },
   "url": {

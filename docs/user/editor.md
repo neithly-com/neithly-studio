@@ -3,6 +3,10 @@
 The editor works on a branch of the project. What you change is saved as drafts, on the server, and
 goes into the repository when you commit.
 
+A commit, and a merge of two branches, are signed with your account: the tool asks for no name and
+no e-mail. When a change gives a workflow a new version, the commit window says so in a short sentence,
+then lists what changed in plain words.
+
 Wherever the console asks for a branch, a table, an event, a workflow or an application, the field is a
 search bar: click it to see every choice, type to keep those that match. A branch is chosen from the
 same list as in the editor's branch menu, with its folders, the environments that follow it and a
