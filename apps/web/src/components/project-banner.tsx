@@ -10,7 +10,7 @@ import { FormError } from "#src/components/form";
 import { refusalOf, useWriteProject } from "#src/components/project-writes";
 import { Button } from "#src/components/ui/button";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
-import { PLACE_COLOR } from "#src/lib/appearance";
+import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
 // The band at the top of the page of a project, as in Notion (VP-3): one of the colours of the
