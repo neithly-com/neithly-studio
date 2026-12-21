@@ -22,7 +22,7 @@ import {
 import type { WorkflowIn } from "./read-file";
 import { say } from "./say";
 import { argumentsOf, children, ifBranches, importedBy } from "./syntax";
-import type { OutlineNode } from "./types";
+import type { FieldType, OutlineNode } from "./types";
 import { functionParts } from "./workflow";
 
 // Adding a part: its statement, written at the indentation of where it goes, the method of a new
@@ -102,7 +102,21 @@ const isDatabaseStep = (part: NewPart): part is DatabaseStep =>
 /** Whether a new step keeps what it gives under its name: a row, rows, or a number. */
 const keepsWhatItGives = (part: NewPart) =>
   part.kind === "step" &&
-  (part.does === "read" || part.does === "list" || part.does === "count" || part.does === "sum");
+  (part.does === "read" ||
+    part.does === "list" ||
+    part.does === "count" ||
+    part.does === "sum" ||
+    part.does === "node");
+
+/** An empty value of a field of a node's input, for its drawer to change: none for code. */
+const EMPTY: Partial<Record<FieldType, string>> = {
+  text: '""',
+  enum: '""',
+  date: '""',
+  number: "0",
+  boolean: "false",
+  object: "{}",
+};
 
 /** Where the workflows of an application take the database, as the generator imports it. */
 const WORKFLOWS_MODULE = "#src/workflows/workflows.module";
@@ -526,6 +540,16 @@ function addStepMethod(
     case "update":
       lines = body(`await ${db}.update(${part.table.local}).set({});`);
       break;
+    case "node": {
+      const given = part.fields.flatMap((field) =>
+        EMPTY[field.type] === undefined ? [] : [`${field.name}: ${EMPTY[field.type]}`],
+      );
+      const input = given.length === 0 ? "{}" : `{ ${given.join(", ")} }`;
+      lines = body(
+        `return runExtensionNode(${quoted(part.extension)}, ${quoted(part.node)}, ${input});`,
+      );
+      break;
+    }
     default:
       lines = [`async ${part.name}() {}`];
   }

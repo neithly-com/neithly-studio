@@ -36,6 +36,7 @@ import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { STATUS_TEXT, TONE_SURFACE } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
+import { Fact } from "#src/components/ui/fact";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
 import { Segmented } from "#src/components/ui/segmented";
@@ -158,15 +159,6 @@ function rowsOf(rows: FluxRow[], place: EnvironmentPlace) {
         ),
       )}
     />
-  );
-}
-
-function Fact({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd className="min-w-0">{children}</dd>
-    </>
   );
 }
 

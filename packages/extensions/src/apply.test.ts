@@ -43,6 +43,7 @@ const EXTENSION_FILES: Record<string, string> = {
   "src/register.route.ts": "export default 2;\n",
   "src/basic.provider.ts": "export default 3;\n",
   "src/password.ts": "export const hash = 1;\n",
+  "src/hash-password.node.ts": "export default 4;\n",
 };
 
 const basicAuth = extensionSchema.parse({
@@ -67,6 +68,7 @@ const plan = (registration: boolean) =>
           "src/login.route.ts",
           "src/basic.provider.ts",
           "src/password.ts",
+          "src/hash-password.node.ts",
           ...(registration ? ["src/register.route.ts"] : []),
         ],
       },
@@ -75,6 +77,7 @@ const plan = (registration: boolean) =>
       { op: "env", name: "BASIC_AUTH_SECRET", secret: true },
       { op: "env", name: "BASIC_AUTH_TOKEN_TTL", default: "3600" },
       { op: "provider", kind: "auth", name: "basic", file: "src/basic.provider.ts" },
+      { op: "node", file: "src/hash-password.node.ts", category: "auth" },
       { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
       ...(registration
         ? [{ op: "route", method: "POST", path: "/auth/register", file: "src/register.route.ts" }]
@@ -154,6 +157,16 @@ describe("installing a module", () => {
     );
     expect(after["apps/api/src/extensions.ts"]).toContain(
       `export const EXTENSION_SERVICES = { db: DB };`,
+    );
+    // Its nodes by the name of their file, and what the workflows of the app call them with.
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `import neithlyComBasicAuth3 from "@repo/neithly-com--basic-auth/src/hash-password.node";`,
+    );
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `    nodes: { "hash-password": neithlyComBasicAuth3 },\n`,
+    );
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      "export const runExtensionNode = nodeRunner(EXTENSIONS);",
     );
     expect(after["apps/api/src/app.module.ts"]).toContain(
       "imports: [ExtensionsModule.forRoot(EXTENSIONS, { services: EXTENSION_SERVICES }), EnvModule",

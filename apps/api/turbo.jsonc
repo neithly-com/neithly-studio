@@ -16,6 +16,7 @@
         "ENVIRONMENT_ADDRESSES",
         "EXECUTOR_URL",
         "EXTENSIONS_DIR",
+        "MARKETPLACE_URL",
         "EXECUTOR_SECRET",
         "ALLOWED_HOSTS",
         "HOST",

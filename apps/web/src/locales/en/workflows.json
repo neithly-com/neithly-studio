@@ -83,7 +83,8 @@
     "workflow": "Workflow",
     "function": "Function",
     "event": "Event",
-    "table": "Table"
+    "table": "Table",
+    "node": "Node"
   },
   "trigger": {
     "event": "Started by the event {{event}}",

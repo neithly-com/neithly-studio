@@ -26,8 +26,8 @@ const environmentPath = (project: string, environment: string) =>
 
 /**
  * The tools of the server (ADR 0050): each one reads one route of the API and gives its answer
- * as JSON. The read tools say so to the client (`readOnlyHint`); the account the server signs in
- * as sets what they may read. The write tools exist only with `writes` (NOCODE_ALLOW_WRITES), and
+ * as JSON. The read tools say so to the client (`readOnlyHint`); the account of its API key
+ * sets what they may read. The write tools exist only with `writes` (NOCODE_ALLOW_WRITES), and
  * the API still refuses them to a reader.
  */
 export function createServer(api: Api, { writes = false }: { writes?: boolean } = {}) {

@@ -425,7 +425,7 @@ function DurationsChart({
           ].join(" · ");
         },
       },
-      series: PERCENTILES.map(({ key, opacity, dash }) => ({
+      series: PERCENTILES.map(({ key, opacity, dash }, index) => ({
         type: "line",
         name: key,
         data: data[kind][key],
@@ -433,8 +433,8 @@ function DurationsChart({
         connectNulls: false,
         showSymbol: true,
         symbolSize: 6,
-        lineStyle: { color: theme.foreground, opacity, width: 2, type: dash },
-        itemStyle: { color: theme.foreground, opacity },
+        lineStyle: { color: theme.series[index], opacity, width: 2, type: dash },
+        itemStyle: { color: theme.series[index], opacity },
         emphasis: { disabled: true },
       })),
     }),
@@ -447,8 +447,8 @@ function DurationsChart({
   return (
     <div className="flex flex-col gap-2 p-4">
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {PERCENTILES.map(({ key, dash, opacity }) => (
-          <Key key={key} color={theme.foreground} dash={dash}>
+        {PERCENTILES.map(({ key, dash, opacity }, index) => (
+          <Key key={key} color={theme.series[index]!} dash={dash}>
             <span style={{ opacity: Math.max(opacity, 0.7) }}>{key}</span>
             <span className="text-foreground tabular-nums">
               {overall[key] === null ? "—" : formatMs(overall[key])}

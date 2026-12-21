@@ -33,7 +33,7 @@ import { MenuPopup, MenuRoot, menuItem, PopoverPopup, PopoverRoot } from "#src/c
 import { Separator } from "#src/components/ui/separator";
 import { i18n } from "#src/i18n/i18n";
 import { accentOf, PLACE_ICON } from "#src/lib/appearance";
-import { byGroup } from "#src/lib/application-groups";
+import { byGroup, filedBy } from "#src/lib/application-groups";
 import { useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
 import { defaultEnvironmentOf } from "#src/lib/environment";
 import {
@@ -184,6 +184,24 @@ export function PlaceLink({
   );
 }
 
+/** How many projects the menu of the sidebar lists: the others are one link away, in the list. */
+const RECENT_PROJECTS = 5;
+
+/**
+ * The projects the menu lists: those opened last in this browser, the latest first; with fewer
+ * than five opened, the others fill it in the order of the list.
+ */
+export function recentProjects(projects: Project[], opened: Record<string, string>) {
+  const when = (project: Project) => Date.parse(opened[project.id] ?? "") || 0;
+  return projects.toSorted((a, b) => when(b) - when(a)).slice(0, RECENT_PROJECTS);
+}
+
+/** A project, on the environment last worked in there when it still has it, else its page. */
+function projectPlaceLink(project: Project, environment: string | undefined) {
+  const found = project.environments.find((candidate) => candidate.slug === environment);
+  return found ? overviewLink(placeOf(project, found)) : projectLink(project.slug);
+}
+
 /** The project of the sidebar, and a menu to go to another one, to all of them, or to a new one. */
 function ProjectPicker({
   project,
@@ -197,6 +215,9 @@ function ProjectPicker({
 }) {
   const { t } = useTranslation("shell");
   const name = project?.name ?? t("place.chooseProject");
+  const opened = usePreference((preferences) => preferences.opened);
+  const environments = usePreference((preferences) => preferences.lastEnvironments);
+  const recent = recentProjects(projects, opened);
   return (
     <MenuRoot>
       <Menu.Trigger
@@ -225,20 +246,33 @@ function ProjectPicker({
         {!rail && <ChevronsUpDown aria-hidden className="text-muted-foreground" />}
       </Menu.Trigger>
       <MenuPopup className="w-60">
-        {projects.map((item) => (
-          <Menu.Item
-            key={item.id}
-            className={menuItem}
-            render={<Link {...projectLink(item.slug)} />}
-          >
-            <ProjectMark project={item} />
-            <span title={item.name} className="min-w-0 flex-1 truncate">
-              {item.name}
-            </span>
-            {item.id === project?.id && (
-              <Check aria-label={t("place.currentProject")} className="size-4" />
+        {/* Those of no group first, then each group under its name, as the home page files them. */}
+        {filedBy(recent, (item) => item.group ?? null).map(({ key, items }) => (
+          <Menu.Group key={key ?? ""}>
+            {key !== null && (
+              <Menu.GroupLabel
+                title={key}
+                className="mt-1 truncate px-2 pt-1 text-xs text-muted-foreground"
+              >
+                {key}
+              </Menu.GroupLabel>
             )}
-          </Menu.Item>
+            {items.map((item) => (
+              <Menu.Item
+                key={item.id}
+                className={menuItem}
+                render={<Link {...projectPlaceLink(item, environments[item.slug])} />}
+              >
+                <ProjectMark project={item} />
+                <span title={item.name} className="min-w-0 flex-1 truncate">
+                  {item.name}
+                </span>
+                {item.id === project?.id && (
+                  <Check aria-label={t("place.currentProject")} className="size-4" />
+                )}
+              </Menu.Item>
+            ))}
+          </Menu.Group>
         ))}
         <Menu.Separator className="my-1 h-px bg-border" />
         <Menu.Item className={menuItem} render={<Link {...homeLink()} />}>

@@ -7,9 +7,9 @@ import { useListEnvironmentWorkflows, useReadEnvironmentPlan } from "#src/api/ge
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { useBucketLabels } from "#src/components/charts/buckets";
 import { MiniBars } from "#src/components/charts/mini-bars";
+import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { REQUESTS_REVISION, STATS_REVISION } from "#src/components/overview/run-charts";
-import { PageHeading } from "#src/components/page-heading";
 import { startingWords, usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type BarLanguage, QueryBar } from "#src/components/query-bar";
 import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar-place";
@@ -153,20 +153,19 @@ export function WorkflowsList({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* As compact as the head of the runs: the heading, and the bar on its line. */}
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="flex items-center self-start max-md:basis-full">
-          <PageHeading className="mr-2">{t("common:nav.workflows")}</PageHeading>
-        </div>
-        <QueryBar
-          label={t("search")}
-          placeholder={t("searchHint")}
-          language={workflowBar(applications)}
-          query={search}
-          live
-          onApply={(next) => onSearch({ app: next.app, show: next.show, q: next.q })}
-        />
-      </div>
+      <ListHead
+        title={t("common:nav.workflows")}
+        search={
+          <QueryBar
+            label={t("search")}
+            placeholder={t("searchHint")}
+            language={workflowBar(applications)}
+            query={search}
+            live
+            onApply={(next) => onSearch({ app: next.app, show: next.show, q: next.q })}
+          />
+        }
+      />
       {content()}
     </div>
   );

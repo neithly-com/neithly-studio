@@ -939,5 +939,5 @@ export function triggerOf(
     return { type: "event", ...eventNamed(trigger.get("event"), source, imports) };
   }
   if (type === "manual") return { type: "manual" };
-  return { type: "unknown" };
+  return type === undefined ? { type: "unknown" } : { type: "unknown", kind: type };
 }

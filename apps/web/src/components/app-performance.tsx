@@ -267,7 +267,7 @@ function Measures({ data }: { data: AdminMetrics }) {
   );
 }
 
-/** The lines of a chart of the process, each its dash: told apart without their colour. */
+/** The lines of a chart of the process, each its colour and its dash: told apart without the colour. */
 const DASHES = [
   { dash: "solid", opacity: 1 },
   { dash: "dashed", opacity: 0.7 },
@@ -329,8 +329,8 @@ function ProcessPanel({
           showSymbol: true,
           showAllSymbol: true,
           symbolSize: 0,
-          lineStyle: { color: theme.foreground, opacity, width: 2, type: dash },
-          itemStyle: { color: theme.foreground, opacity },
+          lineStyle: { color: theme.series[index], opacity, width: 2, type: dash },
+          itemStyle: { color: theme.series[index], opacity },
           emphasis: { disabled: true },
         };
       }),
@@ -343,7 +343,7 @@ function ProcessPanel({
       <div className="flex flex-col gap-2 p-4">
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {lines.map(({ name, now }, index) => (
-            <Key key={name} color={theme.foreground} dash={(DASHES[index] ?? DASHES[0]).dash}>
+            <Key key={name} color={theme.series[index]!} dash={(DASHES[index] ?? DASHES[0]).dash}>
               {name}
               <span className="text-foreground tabular-nums">{format(now)}</span>
             </Key>

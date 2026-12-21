@@ -194,6 +194,10 @@ describe("the search in the files of a branch", () => {
     expect([...results.element().querySelectorAll("mark")].map((mark) => mark.textContent)).toEqual(
       ["total", "total", "total", "total"],
     );
+    // The line in the colours of its file, the match marked over them.
+    await expect
+      .poll(() => results.element().querySelectorAll("button span[style]").length)
+      .toBeGreaterThan(0);
     await expect
       .element(results.getByRole("button", { name: /^3\s*const total = sum\(lines\);$/ }))
       .toBeVisible();

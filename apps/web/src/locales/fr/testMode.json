@@ -2,7 +2,7 @@
   "title": "Mode test",
   "noEnvironment": "Ce projet n'a pas d'environnement : le mode test tourne sur Local et sur Dev.",
   "titleIn": "Mode test · {{environment}}",
-  "link": "Relier votre projet local",
+  "link": "Démarrer votre projet local",
   "unlinked": "Ce navigateur n'a pas encore la clé de votre projet local : reliez-le depuis son tableau de bord, puis revenez ici.",
   "runs": {
     "of": "Runs de {{environment}}",

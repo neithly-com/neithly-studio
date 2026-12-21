@@ -1,21 +1,26 @@
-import type { Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
+import type { FieldType, Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
 import {
   Code,
   Database,
   Globe,
   Group,
   Hourglass,
+  KeyRound,
+  Lock,
   type LucideIcon,
   Moon,
   OctagonX,
   Plus,
+  Puzzle,
   Repeat,
   Search,
   Send,
   Shield,
+  ShieldCheck,
   Split,
   SquareFunction,
   Type,
+  UserRound,
   Workflow,
 } from "lucide-react";
 import {
@@ -87,6 +92,32 @@ export interface KnownFunctionStep extends Imported {
   path?: string;
 }
 
+/**
+ * A node of a module of the project (ADR 0051): `hash-password` of `neithly-com--basic-auth`, its
+ * name and what it does in the language shown, its category, and the fields of its input.
+ */
+export interface KnownNode {
+  extension: string;
+  slug: string;
+  label: string;
+  does: string;
+  category: string;
+  icon?: string;
+  fields: readonly { name: string; type: FieldType }[];
+}
+
+/** The icons a node may name, as Lucide names them: another shows a piece of puzzle. */
+const NODE_ICONS: Record<string, LucideIcon> = {
+  "key-round": KeyRound,
+  lock: Lock,
+  "shield-check": ShieldCheck,
+  "user-round": UserRound,
+};
+
+/** The step a node is in the workflow: its name, camelCased (`hashPassword`). */
+const stepOfNode = (node: KnownNode) =>
+  node.slug.replaceAll(/-([a-z0-9])/g, (_, next: string) => next.toUpperCase());
+
 /** A kind of part the writer adds. */
 type Kind =
   | "read"
@@ -107,6 +138,7 @@ type Kind =
   | "wait"
   | "launch"
   | "call"
+  | "node"
   | "fail";
 
 /** The kinds that read or write a row of a table: the menu asks which. */
@@ -131,6 +163,8 @@ interface Item {
   workflow?: KnownWorkflow;
   /** The step it calls, for an item of « Fonctions du projet ». */
   step?: KnownFunctionStep;
+  /** The node it runs, for an item of a module's nodes. */
+  node?: KnownNode;
   /** The event it sends or waits for, for an item found by the event's name. */
   event?: KnownEvent;
   /** The table it reads or writes, for an item found by the table's name. */
@@ -168,6 +202,17 @@ const calling = (step: KnownFunctionStep): Item => ({
     key: stepName(step),
   }),
   when: i18n.t("parts:add.kinds.call.when"),
+});
+
+/** The item of a module's group that runs `node`. */
+const running = (node: KnownNode): Item => ({
+  kind: "node",
+  id: `node:${node.extension}/${node.slug}`,
+  node,
+  label: node.label,
+  icon: (node.icon && NODE_ICONS[node.icon]) || Puzzle,
+  does: node.does,
+  when: i18n.t("parts:add.kinds.node.when", { extension: node.extension }),
 });
 
 /** Which an item is in the menu. */
@@ -225,6 +270,7 @@ const ICONS: Record<Kind, LucideIcon> = {
   code: Code,
   launch: Workflow,
   call: SquareFunction,
+  node: Puzzle,
   emit: Send,
   wait: Hourglass,
   fail: OctagonX,
@@ -251,6 +297,7 @@ function partOf(
   table: KnownTable | undefined,
   workflow: KnownWorkflow | undefined,
   step: KnownFunctionStep | undefined,
+  node?: KnownNode,
 ): NewPart | string {
   const imported = event ? { local: event.local, from: event.from } : i18n.t("parts:add.no.event");
   const row = table ? { local: table.local, from: table.from } : i18n.t("parts:add.no.table");
@@ -328,6 +375,17 @@ function partOf(
             method: step.method,
           }
         : i18n.t("parts:add.no.function");
+    case "node":
+      return node
+        ? {
+            kind: "step",
+            name: stepOfNode(node),
+            does: "node",
+            extension: node.extension,
+            node: node.slug,
+            fields: node.fields,
+          }
+        : i18n.t("parts:add.no.node");
     case "fail":
       return { kind: "fail", status: 500, message: "Failed" };
   }
@@ -652,6 +710,7 @@ export function AddPartMenu({
   tables,
   workflows,
   functions,
+  nodes = [],
   indexed,
   create,
   waiting = false,
@@ -671,6 +730,8 @@ export function AddPartMenu({
   workflows: readonly KnownWorkflow[];
   /** The steps of the functions this one can call, each an item of its own. */
   functions: readonly KnownFunctionStep[];
+  /** The nodes of the modules of the project, a group per category after « Appels ». */
+  nodes?: readonly KnownNode[];
   /** The files the index knows elements of, drafts included: a file created is read once there. */
   indexed?: ReadonlySet<string>;
   /** Where what a kind needs is created; undefined, the menu creates nothing. */
@@ -731,8 +792,16 @@ export function AddPartMenu({
         ...(section === "calls" && functions.length > 0
           ? [{ label: t("add.groups.functions"), items: functions.map(calling), byName: true }]
           : []),
+        // The nodes of the modules, by their category: a few, each shown without words.
+        ...(section === "calls"
+          ? [...new Set(nodes.map((node) => node.category))].toSorted().map((category) => ({
+              label: t("add.groups.nodes", { category }),
+              items: nodes.filter((node) => node.category === category).map(running),
+              byName: false,
+            }))
+          : []),
       ]),
-    [workflows, functions, t],
+    [workflows, functions, nodes, t],
   );
 
   // What each item would write here: once per reading of the code, and per event, table,
@@ -748,6 +817,7 @@ export function AddPartMenu({
           tableFor(item.kind, tables, table),
           item.workflow ?? workflow,
           item.step ?? step,
+          item.node,
         );
         if (typeof part !== "string") {
           all.set(idOf(item), preview(part));
@@ -887,6 +957,7 @@ export function AddPartMenu({
       need === "table" ? (made as KnownTable) : tableFor(item.kind, tables, table),
       item.workflow ?? workflow,
       need === "function" ? (made as KnownFunctionStep) : step,
+      item.node,
     );
     const found = typeof part === "string" ? { refused: part } : preview(part);
     if ("refused" in found) {

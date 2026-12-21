@@ -16,6 +16,7 @@ import {
   UseFilters,
 } from "@nestjs/common";
 import {
+  ApiBadGatewayResponse,
   ApiConflictResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -36,6 +37,9 @@ import {
   extensionSourcesSchema,
   extensionsSchema,
   installExtensionSchema,
+  marketplaceDocsQuerySchema,
+  marketplaceDocsSchema,
+  marketplaceSchema,
   projectExtensionsSchema,
   removeProjectExtensionSchema,
   setRouteOverridesSchema,
@@ -44,6 +48,7 @@ import { z } from "zod";
 
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { GitHubError } from "#src/extensions/github";
+import { MarketplaceService, MarketplaceUnavailable } from "#src/extensions/marketplace.service";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 
 const STATUS: Record<GitHubError["problem"], number> = {
@@ -68,20 +73,68 @@ class GitHubErrorFilter implements ExceptionFilter {
   }
 }
 
+/** The registry of the marketplace did not answer, and no earlier list is kept: 502. */
+@Catch(MarketplaceUnavailable)
+class MarketplaceUnavailableFilter implements ExceptionFilter {
+  catch(error: MarketplaceUnavailable, host: ArgumentsHost) {
+    const response = host
+      .switchToHttp()
+      .getResponse<{ err?: unknown; status(code: number): { json(body: unknown): void } }>();
+    response.err = error;
+    response.status(502).json({
+      statusCode: 502,
+      problem: "marketplace_unavailable",
+      message: `The marketplace does not answer: ${error.message}`,
+    });
+  }
+}
+
+const marketplaceParams = z.object({
+  extensionId: z
+    .string()
+    .max(120)
+    .regex(/^[a-z0-9-]+--[a-z0-9-]+$/),
+});
 const extensionParams = z.object({ extensionId: z.string().min(1).max(40) });
 const projectParams = z.object({ projectId: z.uuid() });
 const projectExtensionParams = projectParams.extend({ extensionId: z.string().min(1).max(40) });
 const branchQuery = z.object({ branch: branchNameSchema });
 
 @ApiTags("extensions")
-@UseFilters(GitHubErrorFilter)
+@UseFilters(GitHubErrorFilter, MarketplaceUnavailableFilter)
 @Controller()
 export class ExtensionsController {
   constructor(
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
     @Inject(ExtensionsService) private readonly extensions: ExtensionsService,
     @Inject(ProjectExtensionsService) private readonly projectExtensions: ProjectExtensionsService,
+    @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
   ) {}
+
+  /**
+   * The extensions of the registry (ADR 0051), each with the version to install here and the one
+   * installed already. The last list read is given, marked `stale`, while the registry is down.
+   */
+  @Get("marketplace")
+  @SerializeOptions({ schema: marketplaceSchema })
+  @ApiOkResponse({ standardSchema: marketplaceSchema.meta({ id: "Marketplace" }) })
+  @ApiBadGatewayResponse({ description: "The registry does not answer, and no list is kept" })
+  listMarketplace() {
+    return this.marketplace.list();
+  }
+
+  /** The README of a version listed in the marketplace, in the language asked if it has it. */
+  @Get("marketplace/:extensionId/docs")
+  @SerializeOptions({ schema: marketplaceDocsSchema })
+  @ApiOkResponse({ standardSchema: marketplaceDocsSchema.meta({ id: "MarketplaceDocs" }) })
+  @ApiNotFoundResponse({ description: "No such version in the marketplace" })
+  readMarketplaceDocs(
+    @Param({ schema: marketplaceParams }) params: z.output<typeof marketplaceParams>,
+    @Query({ schema: marketplaceDocsQuerySchema })
+    query: z.output<typeof marketplaceDocsQuerySchema>,
+  ) {
+    return this.marketplace.docs(params.extensionId, query.version, query.language);
+  }
 
   /**
    * The kinds of application the tool knows, built in and from its extensions (ADR 0032): what

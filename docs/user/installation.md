@@ -166,6 +166,23 @@ or choose **Join with GitHub** on an invitation, which makes the account from yo
 verified email address, with no password. A GitHub account nobody linked signs in nothing. An account
 made with GitHub keeps no password: make a passkey before unlinking GitHub from it.
 
+## The desktop application
+
+If you prefer a window of its own to a tab of your browser, install the desktop application. It is
+the same console, in a window: it holds no server, so the tool must run first (steps 1 to 4).
+
+1. Download the installer of your system: in the tool, **Preferences**, **Desktop application**, or
+   the [last release](https://github.com/neithly-com/nocode-platform/releases/latest): `.exe` for
+   Windows, `.dmg` for macOS, `.AppImage` for Linux (`chmod +x` it, then run it).
+2. Open it. The installers are not signed yet, so the system warns the first time: on Windows,
+   **More info** then **Run anyway**; on macOS, right-click the application, **Open**.
+3. The application opens `http://localhost:8080`. If your tool is elsewhere, or does not answer, it
+   asks for its address. **File → Change the server…** (`Ctrl Shift S`, `Cmd Shift S` on macOS)
+   asks again.
+
+Local, the project on your computer, runs in the application only (see [Environments](environments.md#local)). The address is kept on your machine. A link to another website opens in your browser. The
+application does not update itself yet: download the new installer after a release.
+
 ## What runs in the container
 
 | Process          | User       | Role                                                          |

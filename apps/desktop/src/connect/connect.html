@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <title>No-code platform</title>
+    <link rel="stylesheet" href="connect.css" />
+  </head>
+  <body>
+    <main>
+      <h1 id="title"></h1>
+      <p id="help"></p>
+      <p id="error" role="alert" hidden></p>
+      <form id="form">
+        <label for="address" id="label"></label>
+        <input id="address" name="address" type="text" autocomplete="off" spellcheck="false" />
+        <button type="submit" id="submit"></button>
+      </form>
+    </main>
+    <script src="connect.js"></script>
+  </body>
+</html>

@@ -56,6 +56,7 @@ const FORMAT_LABELS: Record<string, string> = wordsOf(FORMATS, (format) =>
   i18n.t(`fields:constraints.formats.${format}`),
 );
 const noFormat = () => i18n.t("fields:constraints.noFormat");
+const customLabel = () => i18n.t("fields:constraints.customFormat");
 
 /** A format in the words of the popover; another keeps its zod name, as the code writes it. */
 const formatLabel = (format: string | undefined) =>
@@ -232,6 +233,10 @@ function ConstraintsForm({
   onRule: EditRule | undefined;
 }) {
   const { t } = useTranslation("fields");
+  // « Personnalisé » (#534): a format of its own, a pattern. Picked, it shows the pattern before
+  // anything is typed; a field that has a pattern and no format reads as it.
+  const [custom, setCustom] = useState(false);
+  const customNow = custom || (field.pattern !== undefined && field.format === undefined);
   // From the field as last read: a constraint written meanwhile is in it.
   const write = (change: (current: FieldConstraints) => FieldConstraints) =>
     onConstrain(field, change(constraintsOf(field)));
@@ -318,31 +323,42 @@ function ConstraintsForm({
           </Bounds>
           <ChoiceSelect
             label={t("constraints.format")}
-            value={formatLabel(field.format)}
-            options={[noFormat(), ...FORMATS.map(formatLabel)]}
+            value={customNow ? customLabel() : formatLabel(field.format)}
+            options={[noFormat(), ...FORMATS.map(formatLabel), customLabel()]}
             disabled={disabled}
-            onChoose={(label) =>
-              write((current) =>
+            onChoose={(label) => {
+              if (label === customLabel()) {
+                setCustom(true);
+                // A format and a pattern do not go together: the pattern replaces the format.
+                return field.format === undefined
+                  ? Promise.resolve(undefined)
+                  : write((current) => withValue(current, "format", undefined));
+              }
+              setCustom(false);
+              return write((current) =>
                 withValue(
-                  current,
+                  withValue(current, "pattern", undefined),
                   "format",
                   // A format the popover does not offer keeps its zod name, its label.
                   FORMATS.find((each) => formatLabel(each) === label) ??
                     (label === noFormat() ? undefined : label),
                 ),
-              )
-            }
+              );
+            }}
           />
-          <SettingField
-            label={t("constraints.pattern")}
-            value={field.pattern}
-            placeholder="/^[A-Z]{3}$/"
-            mono
-            disabled={disabled}
-            onCommit={(text) =>
-              write((current) => withValue(current, "pattern", patternTyped(text)))
-            }
-          />
+          {customNow && (
+            <SettingField
+              label={t("constraints.pattern")}
+              value={field.pattern}
+              placeholder="/^[A-Z]{3}$/"
+              mono
+              focused={custom && field.pattern === undefined}
+              disabled={disabled}
+              onCommit={(text) =>
+                write((current) => withValue(current, "pattern", patternTyped(text)))
+              }
+            />
+          )}
         </>
       )}
       {/* One under the other: a moment with its offset is wider than half the popover. */}
