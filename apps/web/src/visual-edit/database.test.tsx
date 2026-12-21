@@ -1474,6 +1474,7 @@ return orderRow;`);
       "Compter des lignes",
       "Calculer sur une colonne",
       "Insérer une ligne",
+      "Insérer ou mettre à jour une ligne",
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
@@ -1504,6 +1505,30 @@ return orderRow;`);
           .getByRole("button", { name: "Ajouter une condition" }),
       )
       .toBeVisible();
+  });
+
+  it("adds an insert that updates the row there, and changes its clause as code (#921)", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
+    await menu
+      .getByRole("option", { name: "Insérer ou mettre à jour une ligne", exact: true })
+      .click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        "await this.db.insert(ordersTable).values({}).onConflictDoUpdate({ target: ordersTable.id, set: {} });",
+      );
+    const drawer = screen.getByRole("complementary", { name: /^saveRow · / });
+    await expect.element(drawer, SOON).toBeVisible();
+    const clause = drawer.getByRole("textbox", { name: "Quand la ligne existe" });
+    await expect.element(clause).toHaveValue("{ target: ordersTable.id, set: {} }");
+    await clause.fill("{ target: ordersTable.id, set: { status: sql`excluded.status` } }");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain("set: { status: sql`excluded.status` } })");
   });
 
   // « heures » found nothing, though « Émettre » offered heures.saisies: one had to know to look
@@ -1559,6 +1584,7 @@ return orderRow;`);
       "Lire des lignes de invoices",
       "Compter des lignes de invoices",
       "Insérer une ligne dans invoices",
+      "Insérer ou mettre à jour une ligne dans invoices",
       "Mettre à jour invoices",
       "Supprimer des lignes de invoices",
     ]);
@@ -1852,10 +1878,13 @@ return orderRow;`);
       "Compter des lignes",
       "Calculer sur une colonne",
       "Insérer une ligne",
+      "Insérer ou mettre à jour une ligne",
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
     await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Mettre à jour");
+    // The upsert matches the filter too, and comes first: point at the update itself.
+    await menu.getByRole("option", { name: "Mettre à jour", exact: true }).hover();
     await expect
       .element(
         menu

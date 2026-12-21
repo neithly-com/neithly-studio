@@ -3702,6 +3702,16 @@ function DatabaseValues({
           {database.operation === "count" ? t("givesCount") : t("givesTotal")}
         </p>
       )}
+      {database.conflict && (
+        <SettingField
+          label={t("conflict.label")}
+          value={database.conflict.code}
+          mono
+          hint={t("conflict.hint")}
+          disabled={disabled || readOnly}
+          onCommit={(code) => onEdit({ kind: "conflict", ...part, code })}
+        />
+      )}
       {database.returned !== undefined && (
         <KeptFields
           key={part.at}

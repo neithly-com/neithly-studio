@@ -62,6 +62,11 @@
         "does": "Écrit une ligne dans une table ; les colonnes qu'elle ne donne pas prennent leur valeur par défaut.",
         "when": "pour enregistrer une commande, un message reçu."
       },
+      "upsert": {
+        "label": "Insérer ou mettre à jour une ligne",
+        "does": "Écrit une ligne dans une table, ou met à jour celle qui a la même clé. Ce qu'elle met à jour se règle dans son tiroir.",
+        "when": "pour enregistrer un client une seule fois, pour tenir un compteur."
+      },
       "update": {
         "label": "Mettre à jour",
         "does": "Change des colonnes des lignes d'une table qui remplissent ses conditions, que Postgres vérifie dans la requête.",
@@ -158,6 +163,7 @@
       "count": "Compter des lignes de {{name}}",
       "sum": "Calculer sur une colonne de {{name}}",
       "insert": "Insérer une ligne dans {{name}}",
+      "upsert": "Insérer ou mettre à jour une ligne dans {{name}}",
       "update": "Mettre à jour {{name}}",
       "delete": "Supprimer des lignes de {{name}}"
     },
@@ -807,5 +813,9 @@
     "remove": "Retirer le cas {{case}}",
     "add": "Ajouter un cas",
     "addHint": "La valeur qu'il reconnaît, en code : \"paid\", 2. Il passe avant le cas par défaut, s'il y en a un."
+  },
+  "conflict": {
+    "label": "Quand la ligne existe",
+    "hint": "Du code : la colonne qui la trouve (target) et ce qu'on y écrit (set), comme { target: t.id, set: { total: 0 } }."
   }
 }

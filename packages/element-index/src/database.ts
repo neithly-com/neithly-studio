@@ -629,6 +629,8 @@ export function dbOperationOf(
   const values = written ? argumentsOf(written)[0] : undefined;
   const select = calls.get("select");
   const selected = select ? argumentsOf(select)[0] : undefined;
+  const clause = operation === "insert" ? calls.get("onConflictDoUpdate") : undefined;
+  const conflict = clause ? argumentsOf(clause)[0] : undefined;
   const returning = calls.get("returning");
   const back = returning ? argumentsOf(returning)[0] : undefined;
   const limit = calls.get("limit");
@@ -649,13 +651,7 @@ export function dbOperationOf(
       ? {}
       : { where: whereOf(where ? argumentsOf(where)[0] : undefined, local, source, imports) }),
     ...(values ? { values: fieldsOrCode(values, source) } : {}),
-    ...(operation === "insert" && calls.has("onConflictDoUpdate")
-      ? {
-          conflict: {
-            code: source.of(argumentsOf(calls.get("onConflictDoUpdate") as SyntaxNode)[0]).trim(),
-          },
-        }
-      : {}),
+    ...(conflict ? { conflict: { code: source.of(conflict).trim() } } : {}),
     ...(selected && !isAggregate(operation) ? keptOfSelect(selected, local, source) : {}),
     ...(returning
       ? {
