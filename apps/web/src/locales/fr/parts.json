@@ -755,5 +755,10 @@
     "avg": "Moyenne",
     "min": "Minimum",
     "max": "Maximum"
+  },
+  "groups": {
+    "noRow": "Aucune ligne",
+    "retries": "Échecs et nouveaux essais",
+    "naming": "Nom et documentation"
   }
 }

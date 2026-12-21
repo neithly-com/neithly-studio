@@ -351,6 +351,19 @@ export class FakeExecutor implements Public<ExecutorClient> {
    * after the branch has the workflow.
    */
   readonly versionHistories = new Map<string, VersionHistory>();
+  /** When the commits were made, by full sha, for `commitDates`. */
+  readonly commitTimes = new Map<string, string>();
+
+  /** When the commits a test names were made: those it set in `commitTimes`, by full sha. */
+  async commitDates(projectId: string, shas: string[]) {
+    this.record("commitDates", projectId);
+    this.workspace(projectId);
+    const dates: Record<string, string> = {};
+    for (const [full, date] of this.commitTimes) {
+      if (shas.some((sha) => full.startsWith(sha))) dates[full] = date;
+    }
+    return { dates };
+  }
 
   async versionHistory(projectId: string, branch: string, slug: string) {
     this.record("versionHistory", projectId);

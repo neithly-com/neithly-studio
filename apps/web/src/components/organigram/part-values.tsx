@@ -39,7 +39,12 @@ import {
   useFieldsOf,
 } from "#src/components/organigram/expression-completion";
 import { ExpressionField } from "#src/components/organigram/expression-field";
-import { GroupBody, GroupHeading, useGroupOpen } from "#src/components/organigram/group-heading";
+import {
+  GroupBody,
+  GroupHeading,
+  ParameterGroup,
+  useGroupOpen,
+} from "#src/components/organigram/group-heading";
 import { DB_CONNECTIVES, DB_SYMBOLS, tableOfStep } from "#src/components/organigram/outline-words";
 import {
   ChoiceSelect,
@@ -2627,7 +2632,7 @@ function NoRowSettings({
             message: t("noRow.readMessage", { table }),
           };
   return (
-    <div className="flex flex-col gap-4">
+    <ParameterGroup group="noRow" title={t("groups.noRow")}>
       <SettingChoice
         label={label}
         value={noRow ? "fail" : "go"}
@@ -2666,7 +2671,7 @@ function NoRowSettings({
           />
         </>
       )}
-    </div>
+    </ParameterGroup>
   );
 }
 

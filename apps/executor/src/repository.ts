@@ -977,6 +977,30 @@ export class Repository {
     return modes;
   }
 
+  /**
+   * When each of these commits was made (its committer date), by its full sha: one it does not
+   * have is left out, as a commit an environment runs may never have reached this repository.
+   */
+  async commitDates(shas: string[]) {
+    const known: string[] = [];
+    for (const sha of shas) {
+      try {
+        await this.git(["cat-file", "-e", `${sha}^{commit}`]);
+        known.push(sha);
+      } catch {
+        // Not here: left out.
+      }
+    }
+    if (known.length === 0) return {};
+    const { stdout } = await this.git(["log", "--no-walk=unsorted", "--format=%H %cI", ...known]);
+    const dates: Record<string, string> = {};
+    for (const line of stdout.toString().trim().split("\n")) {
+      const [full, date] = line.split(" ");
+      if (full && date) dates[full] = new Date(date).toISOString();
+    }
+    return dates;
+  }
+
   async remoteUrl() {
     try {
       return (await this.git(["config", "--get", "remote.origin.url"])).stdout.toString().trim();

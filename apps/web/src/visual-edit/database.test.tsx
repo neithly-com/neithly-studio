@@ -1022,6 +1022,46 @@ return orderRow;`);
     expect(getPreferences().closedGroups).toEqual([]);
   });
 
+  it("draws each group of settings of a step under a line, and opens that of its name to rename it (ST-8)", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    // From one group to the next with a break (feedback p. 16): its title over a line.
+    for (const name of [
+      "Aucune ligne",
+      "Champs gardés",
+      "Échecs et nouveaux essais",
+      "Nom et documentation",
+    ]) {
+      const title = drawer.getByRole("button", { name, exact: true });
+      await expect.element(title).toBeVisible();
+      const line = title.element().closest("div")!;
+      expect(getComputedStyle(line).borderTopWidth).toBe("1px");
+    }
+    const retries = drawer.getByRole("group", { name: "Échecs et nouveaux essais" });
+    await expect.element(retries.getByRole("textbox", { name: "Essais" })).toBeVisible();
+    await expect
+      .element(
+        drawer
+          .getByRole("group", { name: "Nom et documentation" })
+          .getByRole("textbox", { name: "Documentation" }),
+      )
+      .toBeVisible();
+
+    // Folded, the name is still there when the drawer opens to rename the step.
+    await drawer.getByRole("button", { name: "Nom et documentation" }).click();
+    await expect
+      .element(drawer.getByRole("textbox", { name: "Identifiant" }))
+      .not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click({ button: "right" });
+    await screen.getByRole("menuitem", { name: "Renommer" }).click();
+    const name = screen
+      .getByRole("complementary", { name: "order · Lire une ligne" })
+      .getByRole("textbox", { name: "Identifiant" });
+    await expect.element(name).toHaveFocus();
+  });
+
   it("keeps the fields of a read checked in its drawer, with the shape of its row, and all again (« Champs gardés »)", async () => {
     const types = { id: "uuid", status: "text", total_cents: "integer" };
     worker.use(

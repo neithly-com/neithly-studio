@@ -748,5 +748,10 @@
     "avg": "Average",
     "min": "Minimum",
     "max": "Maximum"
+  },
+  "groups": {
+    "noRow": "No row",
+    "retries": "Failures and retries",
+    "naming": "Name and documentation"
   }
 }
