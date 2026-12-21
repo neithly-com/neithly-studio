@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { type GuidePage, guideLink } from "#src/components/guide/guide";
 import { buttonVariants } from "#src/components/ui/button";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 const ENVIRONMENT = "/projects/$project/environments/$environment";
@@ -49,16 +50,17 @@ function HelpLink() {
   const help = HELP_OF[matches.at(-1)?.routeId ?? ""];
   if (!help) return null;
   return (
-    <Link
-      {...guideLink(help.page, help.section)}
-      aria-label={t("help.open")}
-      title={t("help.open")}
-      className={cn(
-        buttonVariants({ variant: "ghost", size: "icon-sm" }),
-        "shrink-0 text-muted-foreground hover:text-foreground",
-      )}
-    >
-      <CircleHelp aria-hidden />
-    </Link>
+    <Tooltip content={t("help.open")}>
+      <Link
+        {...guideLink(help.page, help.section)}
+        aria-label={t("help.open")}
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "icon-sm" }),
+          "shrink-0 text-muted-foreground hover:text-foreground",
+        )}
+      >
+        <CircleHelp aria-hidden />
+      </Link>
+    </Tooltip>
   );
 }

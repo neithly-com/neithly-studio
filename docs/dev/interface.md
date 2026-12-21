@@ -70,7 +70,13 @@ forms; this guide says how they look and respond.
   comes: a notice that must be heard goes there, not in a region made with its text.
 - A button says what it does: "Open test mode", not "Test".
 - The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in
-  `components/guide/help-button.tsx`). A new page adds its line there.
+  `components/guide/help-button.tsx`). A new page adds its line there. It sits at the right of the
+  last crumb, never among the badges (a page with no crumb has it at the end of the bar).
+- The header holds the state badges, then what acts, then the discreet download of the desktop
+  application (`DesktopDownloadButton`), which only a browser shows. Local has no badge in a
+  browser (it is greyed in the switch); the application says when it is not linked.
+- The icon of the app is one file, `apps/web/public/app-icon.png` (the tab, the sidebar, the
+  home screen), copied to `apps/desktop/build/icon.png`. It is provisional: replace both.
 
 ## Status and colors
 
