@@ -86,7 +86,7 @@ describe("a workflow that launches another", () => {
     expect(inputs).toEqual(expect.arrayContaining([{ orderId: 1 }, { orderId: 2 }]));
   });
 
-  it("is refused in a transactional step, which emits an event instead, and starts nothing", async () => {
+  it("is refused in a transactional step, and starts nothing", async () => {
     const launcher = testWorkflow("launcher", async (ctx) => {
       await ctx.step("write", async () => ctx.launch("shipping", { orderId: 7 }), {
         transactional: true,
@@ -98,5 +98,18 @@ describe("a workflow that launches another", () => {
 
     expect((await t.waitForRun(runId, "failed")).status).toBe("failed");
     expect(await t.allRuns()).toHaveLength(1);
+  });
+
+  it("is refused in a transactional step of a workflow run in the request", async () => {
+    const launcher = testWorkflow("launcher", async (ctx) => {
+      await ctx.step("write", async () => ctx.launch("shipping", { orderId: 7 }), {
+        transactional: true,
+      });
+    });
+    const engine = await t.engine({ workflows: [launcher, shipping], events: [] });
+
+    await expect(engine.runSync(launcher, {})).rejects.toThrow("not for a transactional step");
+
+    expect(await t.allRuns()).toHaveLength(0);
   });
 });
