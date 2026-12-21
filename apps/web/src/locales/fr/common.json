@@ -102,7 +102,6 @@
   "noGroup": "Sans groupe",
   "application": {
     "upcoming": "À venir : son code attend un commit ou une fusion",
-    "noFolder": "Pas de dossier dans le dépôt",
     "noRepository": "Ce projet n'a pas encore de dépôt : ses applications viendront de ses dossiers apps/*.",
     "notDeployed": "Non déployée",
     "byTool": {

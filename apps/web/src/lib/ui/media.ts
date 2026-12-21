@@ -10,8 +10,6 @@ export const WIDE = "(width >= 64rem)";
 export const PHONE = "(width < 48rem)";
 /** From `xl`: room in the header for the four environments of a project side by side. */
 export const ROOMY = "(width >= 80rem)";
-/** A touch screen: targets of 44 px where a layout is computed, not styled (the Flux). */
-export const COARSE = "(pointer: coarse)";
 
 export function useMediaQuery(query: string) {
   return useSyncExternalStore(

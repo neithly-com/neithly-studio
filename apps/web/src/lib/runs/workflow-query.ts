@@ -12,8 +12,6 @@ export interface WorkflowsSearch {
   q?: string | undefined;
 }
 
-export type WorkflowState = NonNullable<WorkflowsSearch["show"]>;
-
 /** What the key typed filters on, whichever language it is in. */
 export const workflowKeyOf = wordIndex("workflowKeys");
 const statesOf = wordIndex("workflowStates", {
