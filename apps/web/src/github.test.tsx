@@ -53,8 +53,9 @@ describe("signing in with GitHub", () => {
     cameBack("unknown");
     const screen = await renderApp("/");
 
+    // The region of the toasts is in the page too, empty: the one that says something.
     await expect
-      .element(screen.getByRole("status"))
+      .element(screen.getByRole("status").filter({ hasText: /\S/ }))
       .toHaveTextContent(
         "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans les préférences.",
       );
@@ -71,7 +72,9 @@ describe("signing in with GitHub", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Se connecter", level: 1 }))
       .toBeVisible();
-    await expect.element(screen.getByRole("status")).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("status").filter({ hasText: /\S/ }))
+      .not.toBeInTheDocument();
   });
 });
 

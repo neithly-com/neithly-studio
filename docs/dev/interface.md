@@ -48,7 +48,9 @@ forms; this guide says how they look and respond.
   Markdown text (by their language), the JSON of a log line (`CodeTokens`). Chart lines that tell
   series apart take `theme.series`, never a status colour, which would say an outcome.
   A component owns the state of its notice and shows it with `useToast(key, toast)` (`lib/toasts.ts`);
-  closing the toast, by hand or after 8 s (15 s for a failure), calls its `onClose`.
+  closing the toast, by hand or after 8 s (15 s for a failure), calls its `onClose`. Its region
+  (`Toasts`) is a polite live region that is always in the page, so what is said in it is read as it
+  comes: a notice that must be heard goes there, not in a region made with its text.
 - A button says what it does: "Open test mode", not "Test".
 - The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in
   `components/guide/help-button.tsx`). A new page adds its line there.

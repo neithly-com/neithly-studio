@@ -19,7 +19,8 @@ function ToastItem({ toast }: { toast: Toast }) {
   }, [toast.text, tone]);
   return (
     <div
-      role={tone === "error" ? "alert" : "status"}
+      // Said in the region around it, a polite one; a failure is read at once.
+      role={tone === "error" ? "alert" : undefined}
       className="pointer-events-auto flex w-80 max-w-full animate-appear items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg"
     >
       <p className={cn("min-w-0 flex-1 break-words", tone === "error" && "text-destructive")}>
@@ -42,12 +43,19 @@ function ToastItem({ toast }: { toast: Toast }) {
   );
 }
 
-/** The toasts at the bottom right of every page, one under the other. In the root layout. */
+/**
+ * The toasts at the bottom right of every page, one under the other. In the root layout. Its
+ * region is always in the page, empty before the first: a screen reader does not read a live region
+ * created with its text, and the notices that moved here (a merge, a command, the formatter) were
+ * read as they came.
+ */
 export function Toasts() {
   const toasts = useToasts();
-  if (toasts.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed right-4 bottom-[max(1rem,var(--safe-bottom))] z-60 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2">
+    <div
+      role="status"
+      className="pointer-events-none fixed right-4 bottom-[max(1rem,var(--safe-bottom))] z-60 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2"
+    >
       {toasts.map(([key, toast]) => (
         <ToastItem key={key} toast={toast} />
       ))}

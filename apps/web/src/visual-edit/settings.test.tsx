@@ -457,12 +457,13 @@ ${shape}
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('day: z.iso.date().refine((day) => isWorkday(day), "Un jour de semaine"),');
-    await expect.element(message).not.toHaveAttribute("readonly");
-    await message.fill("");
-    await expect.element(message).toHaveValue("");
-    await userEvent.keyboard("{Enter}");
+    // Emptied again until the code is read back: a draft typed before that re-read is reset (G3).
     await expect
-      .poll(() => formats.at(-1), SOON)
+      .poll(async () => {
+        await message.fill("");
+        await userEvent.keyboard("{Enter}");
+        return formats.at(-1);
+      }, SOON)
       .toContain("day: z.iso.date().refine((day) => isWorkday(day)),");
     await expect.element(message, SOON).toHaveAttribute("placeholder", "Invalid input");
 

@@ -53,3 +53,10 @@ test("closes by itself, a failure later than the rest, and reads a failure at on
   vi.advanceTimersByTime(TOAST_MS.error);
   await expect.element(toast).not.toBeInTheDocument();
 });
+
+test("has its live region in the page before the first toast: a region made with its text is not read", async () => {
+  await render(<Toasts />);
+  const region = document.querySelector('[role="status"]');
+  expect(region).not.toBeNull();
+  expect(region!.textContent).toBe("");
+});
