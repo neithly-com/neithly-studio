@@ -1,8 +1,9 @@
-import { Link2, Table2 } from "lucide-react";
+import { ArrowRight, Link2, Table2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
+import { shortType } from "#src/components/database/column-kinds";
 import { Input } from "#src/components/ui/input";
 
 /** Whether a table answers a search: its name, or one of its columns, as typed anywhere in it. */
@@ -17,7 +18,7 @@ function answers(table: AdminTablesTablesItem, search: string) {
 
 /**
  * The home of the data: a card per table of the code, under a search over the free width, for a
- * project that has many (CO-7). A card opens the rows of its table.
+ * project that has many (CO-7). A card shows the row of its table and opens its rows.
  */
 export function TablesHome({
   tables,
@@ -45,36 +46,90 @@ export function TablesHome({
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("home.noMatch")}</p>
       ) : (
-        <ul aria-label={t("home.tables")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul
+          aria-label={t("home.tables")}
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+        >
           {shown.map((table) => (
             <li key={table.name}>
-              <button
-                type="button"
-                onClick={() => onOpen(table.name)}
-                className="hit-area flex h-full w-full flex-col gap-1 rounded-xl border bg-card px-3 py-2.5 text-left outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <span className="flex items-center gap-2">
-                  <Table2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 font-mono text-sm font-medium [overflow-wrap:anywhere]">
-                    {table.name}
-                  </span>
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {t("home.columns", { count: table.columns.length })}
-                  {table.primaryKey.length > 0 &&
-                    ` · ${t("home.key", { names: table.primaryKey.join(", ") })}`}
-                </span>
-                {table.foreignKeys.length > 0 && (
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Link2 aria-hidden className="size-3.5" />
-                    {t("home.relations", { count: table.foreignKeys.length })}
-                  </span>
-                )}
-              </button>
+              <TableCard table={table} onOpen={() => onOpen(table.name)} />
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/** The columns a card shows before it says how many more there are: the height of every card. */
+const SHOWN_COLUMNS = 8;
+
+/**
+ * A table as Xano shows one (CO-7, owner's capture): its name, then its row as an object in the
+ * code colours, each column with its type, its key and the table it points to. Same height for all,
+ * so the grid reads in rows; the rest of a long table is counted, and opens with the card.
+ */
+function TableCard({ table, onOpen }: { table: AdminTablesTablesItem; onOpen: () => void }) {
+  const { t } = useTranslation("database");
+  const pointsTo = new Map(
+    table.foreignKeys
+      .filter((key) => key.columns.length === 1)
+      .map((key) => [key.columns[0], key.table] as const),
+  );
+  const shown = table.columns.slice(0, SHOWN_COLUMNS);
+  const more = table.columns.length - shown.length;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="hit-area flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <span className="flex items-center gap-2 px-3 py-2.5">
+        <Table2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate font-mono text-sm font-medium">{table.name}</span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {t("home.columns", { count: table.columns.length })}
+        </span>
+      </span>
+      <span className="flex flex-1 flex-col border-t bg-muted/40 px-3 py-2 font-mono text-xs leading-5">
+        <span className="text-code-punctuation">{"{"}</span>
+        {shown.map((column) => {
+          const target = pointsTo.get(column.name);
+          return (
+            <span key={column.name} className="flex min-w-0 items-baseline gap-1.5 pl-3">
+              <span className="truncate text-code-key">
+                {column.name}
+                {!column.notNull && <span className="text-code-punctuation">?</span>}
+                <span className="text-code-punctuation">:</span>
+              </span>
+              <span className="shrink-0 text-code-literal">{shortType(column.type)}</span>
+              {column.primaryKey && (
+                <span className="shrink-0 rounded-sm bg-primary/15 px-1 text-[0.625rem] leading-4 font-semibold text-primary">
+                  {t("home.primary")}
+                </span>
+              )}
+              {target !== undefined && (
+                <span className="flex min-w-0 items-center gap-0.5 text-muted-foreground">
+                  <ArrowRight aria-hidden className="size-3 shrink-0" />
+                  <span className="truncate">{target}</span>
+                </span>
+              )}
+            </span>
+          );
+        })}
+        {more > 0 && (
+          <span className="pl-3 font-sans text-muted-foreground">
+            {t("home.more", { count: more })}
+          </span>
+        )}
+        <span className="text-code-punctuation">{"}"}</span>
+      </span>
+      {table.foreignKeys.length > 0 && (
+        <span className="flex items-center gap-1 border-t px-3 py-1.5 text-xs text-muted-foreground">
+          <Link2 aria-hidden className="size-3.5" />
+          {t("home.relations", { count: table.foreignKeys.length })}
+        </span>
+      )}
+    </button>
   );
 }
