@@ -42,7 +42,9 @@ export function ListHead({
           </div>
         )}
         {search}
-        {aside && <div className="ml-auto flex items-center gap-2">{aside}</div>}
+        {aside && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{aside}</div>
+        )}
       </div>
       {(filters || note) && (
         <div className="flex flex-wrap items-center gap-2">
