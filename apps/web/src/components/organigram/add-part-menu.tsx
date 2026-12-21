@@ -125,6 +125,7 @@ type Kind =
   | "count"
   | "sum"
   | "insert"
+  | "upsert"
   | "update"
   | "delete"
   | "if"
@@ -150,6 +151,7 @@ const DATABASE: ReadonlySet<Kind> = new Set([
   "count",
   "sum",
   "insert",
+  "upsert",
   "update",
   "delete",
 ]);
@@ -233,6 +235,7 @@ const NAMED = [
   "count",
   "sum",
   "insert",
+  "upsert",
   "update",
   "delete",
 ] as const;
@@ -248,7 +251,7 @@ const namedOf = (kind: Kind) => {
  * writer does not add one.
  */
 const CATALOGUE: readonly { id: Section; kinds: readonly Kind[] }[] = [
-  { id: "data", kinds: ["read", "list", "count", "sum", "insert", "update", "delete"] },
+  { id: "data", kinds: ["read", "list", "count", "sum", "insert", "upsert", "update", "delete"] },
   { id: "control", kinds: ["if", "switch", "for", "while", "try", "group", "sleep"] },
   { id: "calls", kinds: ["http", "code", "launch", "call"] },
   { id: "events", kinds: ["emit", "wait"] },
@@ -261,6 +264,7 @@ const ICONS: Record<Kind, LucideIcon> = {
   count: Database,
   sum: Database,
   insert: Database,
+  upsert: Database,
   update: Database,
   delete: Database,
   if: Split,
@@ -314,6 +318,11 @@ function partOf(
       return typeof row === "string"
         ? row
         : { kind: "step", name: "insertRow", does: "insert", table: row };
+    // An insert whose row, when its key is taken, is updated instead (#921).
+    case "upsert":
+      return typeof row === "string"
+        ? row
+        : { kind: "step", name: "saveRow", does: "insert", table: row, upsert: {} };
     case "update":
       return typeof row === "string"
         ? row

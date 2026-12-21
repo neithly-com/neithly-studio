@@ -213,6 +213,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
     for (const name of [
       "Lire une ligne",
       "Insérer une ligne",
+      "Insérer ou mettre à jour une ligne",
       "Mettre à jour",
       "Appeler une fonction",
       "Émettre",

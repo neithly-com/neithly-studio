@@ -62,6 +62,11 @@
         "does": "Writes a row in a table; the columns it does not give take their default value.",
         "when": "to record an order, a message received."
       },
+      "upsert": {
+        "label": "Insert or update a row",
+        "does": "Writes a row in a table, or updates the one that has the same key. What it updates is set in its drawer.",
+        "when": "to record a customer once, to keep a counter."
+      },
       "update": {
         "label": "Update",
         "does": "Changes columns of the rows of a table that meet its conditions, which Postgres checks in the query.",
@@ -158,6 +163,7 @@
       "count": "Count rows of {{name}}",
       "sum": "Aggregate a column of {{name}}",
       "insert": "Insert a row in {{name}}",
+      "upsert": "Insert or update a row in {{name}}",
       "update": "Update {{name}}",
       "delete": "Delete rows of {{name}}"
     },
@@ -799,5 +805,9 @@
     "remove": "Remove case {{case}}",
     "add": "Add a case",
     "addHint": "The value it matches, as code: \"paid\", 2. It goes before the default case, when there is one."
+  },
+  "conflict": {
+    "label": "When the row exists",
+    "hint": "Code: the column that finds it (target), and what to set (set), as { target: t.id, set: { total: 0 } }."
   }
 }

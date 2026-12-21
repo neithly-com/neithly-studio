@@ -61,7 +61,7 @@ const CHAINS: Record<DbOperation["operation"], [string, "optional"?][]> = {
   ],
   count: [["select"], ["from"], ["where", "optional"]],
   sum: [["select"], ["from"], ["where", "optional"]],
-  insert: [["insert"], ["values"], ["returning", "optional"]],
+  insert: [["insert"], ["values"], ["onConflictDoUpdate", "optional"], ["returning", "optional"]],
   update: [["update"], ["set"], ["where", "optional"], ["returning", "optional"]],
   delete: [["delete"], ["where", "optional"], ["returning", "optional"]],
 };
@@ -629,6 +629,8 @@ export function dbOperationOf(
   const values = written ? argumentsOf(written)[0] : undefined;
   const select = calls.get("select");
   const selected = select ? argumentsOf(select)[0] : undefined;
+  const clause = operation === "insert" ? calls.get("onConflictDoUpdate") : undefined;
+  const conflict = clause ? argumentsOf(clause)[0] : undefined;
   const returning = calls.get("returning");
   const back = returning ? argumentsOf(returning)[0] : undefined;
   const limit = calls.get("limit");
@@ -649,6 +651,7 @@ export function dbOperationOf(
       ? {}
       : { where: whereOf(where ? argumentsOf(where)[0] : undefined, local, source, imports) }),
     ...(values ? { values: fieldsOrCode(values, source) } : {}),
+    ...(conflict ? { conflict: { code: source.of(conflict).trim() } } : {}),
     ...(selected && !isAggregate(operation) ? keptOfSelect(selected, local, source) : {}),
     ...(returning
       ? {
