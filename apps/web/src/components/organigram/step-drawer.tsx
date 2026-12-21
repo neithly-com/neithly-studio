@@ -23,6 +23,7 @@ const SETTINGS = new Set<OutlineNode["kind"]>([
   "step",
   "sleep",
   "wait",
+  "switch",
   "fail",
   "rollback",
   "group",

@@ -151,6 +151,39 @@ describe("adding, removing and renaming parts", () => {
       .toContain('default:\n            await sleep("1h", { key: "pause" });');
   });
 
+  it("adds, renames and removes the cases of a switch from its drawer", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    await menu.getByRole("option", { name: "Selon", exact: true }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Selon$/ });
+    await expect.element(drawer, SOON).toBeVisible();
+
+    // The default case alone: nothing to rename, and it may go while it holds no part.
+    const add = drawer.getByRole("textbox", { name: "Ajouter un cas" });
+    await add.fill('"paid"');
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(code, SOON).toContain('case "paid":\n            break;\n          default:');
+    await expect.element(drawer.getByRole("textbox", { name: "Cas 1" })).toHaveValue('"paid"');
+    // The field starts empty again, for the next case.
+    await expect.element(drawer.getByRole("textbox", { name: "Ajouter un cas" })).toHaveValue("");
+
+    await drawer.getByRole("textbox", { name: "Cas 1" }).fill('"shipped"');
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(code, SOON).toContain('case "shipped":');
+
+    // A twin is refused, and says why.
+    await drawer.getByRole("textbox", { name: "Ajouter un cas" }).fill('"shipped"');
+    await userEvent.keyboard("{Enter}");
+    await expect.element(drawer.getByText(/déjà un cas pour cette valeur/)).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+
+    await drawer.getByRole("button", { name: "Retirer le cas 1" }).click();
+    await expect.poll(code, SOON).not.toContain('case "shipped"');
+    expect(code()).toContain("default:");
+  });
+
   it("offers the kinds in groups under its button, and previews the one highlighted", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();

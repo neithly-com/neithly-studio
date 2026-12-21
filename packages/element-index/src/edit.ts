@@ -1,3 +1,4 @@
+import { editCase } from "./edit-case";
 import { replaceCode, replaceMethod } from "./edit-code";
 import { editDatabase, setColumn } from "./edit-database";
 import { syncDeclared } from "./edit-declared";
@@ -190,6 +191,7 @@ export type Edit =
   | TableEdit
   | ValueEdit
   | DatabaseEdit
+  | CaseEdit
   | WorkflowEdit;
 
 /**
@@ -371,12 +373,25 @@ export type DatabaseEdit =
   /** How a calculation over a column goes: its sum, average, smallest or largest value. */
   | ({ kind: "aggregate"; function: "sum" | "avg" | "min" | "max" } & PartAt);
 
+/**
+ * The cases of a switch (#920). `case` counts the groups of labels the way the outline does
+ * (labels with nothing between them are one case); `label` counts the `case` labels of that
+ * group, a `default` having none to change.
+ */
+export type CaseEdit =
+  /** A case with a `break` before its `default`, or last: `label` is the code it matches. */
+  | ({ kind: "case-add"; label: string } & PartAt)
+  | ({ kind: "case-label"; case: number; label: number; text: string } & PartAt)
+  /** A case with no part in it, `break` apart, taken out. */
+  | ({ kind: "case-remove"; case: number } & PartAt);
+
 /** An edit of a setting of a part, made in edit-options.ts. */
 export type SettingEdit = Exclude<
   Edit,
   | { kind: "remove" | "rename" | "code" | "method" | "insert" }
   | ValueEdit
   | DatabaseEdit
+  | CaseEdit
   | WorkflowEdit
 >;
 
@@ -435,6 +450,11 @@ function make(writer: Writer, edit: Edit) {
     case "summed":
     case "aggregate":
       editDatabase(writer, edit);
+      break;
+    case "case-add":
+    case "case-label":
+    case "case-remove":
+      editCase(writer, edit);
       break;
     case "workflow-name":
     case "workflow-description":

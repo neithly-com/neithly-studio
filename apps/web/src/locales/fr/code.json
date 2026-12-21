@@ -225,6 +225,7 @@
     "list": "La liste",
     "condition": "La condition",
     "subject": "Ce que le Selon examine",
+    "caseLabel": "La valeur du cas",
     "ofColumn": "La valeur de {{column}}",
     "column": "La colonne {{name}}",
     "rule": "Cette règle",
@@ -357,6 +358,13 @@
     "inCode": "Cette table ne s'écrit pas comme le formulaire l'écrit : ajoutez la colonne dans la vue Code.",
     "columnNoName": "Le nom de la colonne est vide.",
     "enumExists": "Le fichier déclare déjà {{name}}."
+  },
+  "case": {
+    "notSwitch": "Seul un Selon a des cas.",
+    "duplicate": "Ce Selon a déjà un cas pour cette valeur.",
+    "notEmpty": "Ce cas contient des parties : retirez-les d'abord.",
+    "noLabel": "Ce cas n'a pas cette valeur à changer.",
+    "gone": "Ce cas n'existe plus."
   },
   "value": {
     "callsStep": "Cette valeur appelle une étape : modifiez-la dans la vue Code.",

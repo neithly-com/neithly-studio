@@ -797,6 +797,15 @@
   "groups": {
     "noRow": "Aucune ligne",
     "retries": "Échecs et nouveaux essais",
-    "naming": "Nom et documentation"
+    "naming": "Nom et documentation",
+    "cases": "Cas"
+  },
+  "cases": {
+    "one": "Cas {{case}}",
+    "several": "Cas {{case}}, valeur {{value}}",
+    "default": "Le cas {{case}} est celui par défaut : il s'exécute quand aucun autre cas ne correspond.",
+    "remove": "Retirer le cas {{case}}",
+    "add": "Ajouter un cas",
+    "addHint": "La valeur qu'il reconnaît, en code : \"paid\", 2. Il passe avant le cas par défaut, s'il y en a un."
   }
 }
