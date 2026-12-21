@@ -755,10 +755,18 @@ type Input = z.output<typeof chargeInput>;
     await expect.element(where.getByText("Choisissez d'abord une colonne.")).toBeVisible();
     expect(formats).toHaveLength(0);
     await column.fill("status");
+    const release = holdFormat();
     await userEvent.keyboard("{Enter}");
+    await expect.poll(() => served.formatRequests, SOON).toBe(1);
+    // Enter again and leaving the field while it is written do not write it twice.
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard("{Tab}");
+    release();
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".where(and(eq(ordersTable.id, orderId), isNull(ordersTable.status)))");
+    await expect.poll(() => card.element().textContent, SOON).toMatch(/status est vide$/);
+    expect(formats).toHaveLength(1);
   });
 
   it("keeps no Cancel on a written condition waiting for the value of another comparison (feedback p. 13)", async () => {

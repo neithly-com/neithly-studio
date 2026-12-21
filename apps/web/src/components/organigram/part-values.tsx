@@ -2477,7 +2477,10 @@ function WhereEditor({
               onChange={(event) => setAdding({ ...state, column: event.target.value })}
               // A column typed after a comparison with no value makes the condition whole: written
               // when the field is left, or on Enter, not at each letter.
+              // While the condition is written, and until its code is read again, the field stays
+              // with the focus: another Enter or leaving it would write it twice.
               onBlur={() => {
+                if (busy) return;
                 if (NO_VALUE.has(state.operator) && state.column.trim() !== "") {
                   void writeNoValue(state);
                 }
@@ -2485,6 +2488,7 @@ function WhereEditor({
               onKeyDown={(event) => {
                 if (event.key === "Enter" && NO_VALUE.has(state.operator)) {
                   event.preventDefault();
+                  if (busy) return;
                   void writeNoValue(state);
                 }
               }}
