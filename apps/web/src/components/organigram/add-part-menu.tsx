@@ -2,6 +2,7 @@ import type { FieldType, Imported, NewPart, OutlineNode, SchemaShape } from "@re
 import {
   Code,
   Database,
+  GitFork,
   Globe,
   Group,
   Hourglass,
@@ -131,6 +132,7 @@ type Kind =
   | "if"
   | "for"
   | "while"
+  | "switch"
   | "try"
   | "group"
   | "sleep"
@@ -249,7 +251,7 @@ const namedOf = (kind: Kind) => {
  */
 const CATALOGUE: readonly { id: Section; kinds: readonly Kind[] }[] = [
   { id: "data", kinds: ["read", "list", "count", "sum", "insert", "update", "delete"] },
-  { id: "control", kinds: ["if", "for", "while", "try", "group", "sleep"] },
+  { id: "control", kinds: ["if", "switch", "for", "while", "try", "group", "sleep"] },
   { id: "calls", kinds: ["http", "code", "launch", "call"] },
   { id: "events", kinds: ["emit", "wait"] },
   { id: "end", kinds: ["fail"] },
@@ -266,6 +268,7 @@ const ICONS: Record<Kind, LucideIcon> = {
   if: Split,
   for: Repeat,
   while: RotateCw,
+  switch: GitFork,
   try: Shield,
   group: Group,
   sleep: Moon,
@@ -352,6 +355,9 @@ function partOf(
     // run with it, before its condition is changed.
     case "while":
       return { kind: "while", condition: "false" };
+    // `switch (true)`, as `if (true)`: what it looks at is the first thing changed.
+    case "switch":
+      return { kind: "switch", subject: "true" };
     case "try":
       return { kind: "try" };
     case "group":

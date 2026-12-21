@@ -180,6 +180,8 @@ export function resolveWorkflow<Workflow extends IndexedWorkflow>(
           };
         case "for":
           return { ...node, body: resolve(node.body) };
+        case "switch":
+          return { ...node, cases: node.cases.map((one) => ({ ...one, body: resolve(one.body) })) };
         case "group":
           return { ...node, body: resolve(node.body) };
         default:

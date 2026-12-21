@@ -279,6 +279,24 @@ export const boundBy = (node: SyntaxNode | null | undefined) =>
         .flatMap(bindings)
     : [];
 
+/**
+ * The cases of a `switch` statement: labels with nothing between them (`case "a": case "b":`) are
+ * one case, whose statements run to the next label.
+ */
+export function switchCases(statement: SyntaxNode) {
+  const groups: { labels: SyntaxNode[]; statements: SyntaxNode[] }[] = [];
+  for (const child of children(statement.getChild("SwitchBody") ?? statement)) {
+    if (child.name === "CaseLabel" || child.name === "DefaultLabel") {
+      const last = groups.at(-1);
+      if (last && last.statements.length === 0) last.labels.push(child);
+      else groups.push({ labels: [child], statements: [] });
+    } else {
+      groups.at(-1)?.statements.push(child);
+    }
+  }
+  return groups;
+}
+
 /** The names an import binds: those of its braces, its default one, its namespace. */
 export function importedBy(declaration: SyntaxNode) {
   const group = declaration.getChild("ImportGroup");

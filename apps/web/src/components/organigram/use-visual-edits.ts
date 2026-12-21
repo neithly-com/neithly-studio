@@ -178,6 +178,9 @@ function besideOf(outline: OutlineNode[], target: OutlineNode) {
       case "if":
         for (const nodes of [node.whenTrue, node.whenFalse]) visit(nodes);
         break;
+      case "switch":
+        for (const one of node.cases) visit(one.body);
+        break;
       case "for":
       case "group":
         visit(node.body);

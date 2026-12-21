@@ -87,6 +87,11 @@
         "does": "Répète ses étapes tant qu'une condition est vraie, vérifiée avant chaque tour. Elle commence par une condition fausse : changez-la, sinon la boucle ne tourne jamais.",
         "when": "pour continuer jusqu'à un compte, ou jusqu'à ce qu'une valeur lue dans la boucle change."
       },
+      "switch": {
+        "label": "Selon",
+        "does": "Regarde une valeur et va au cas qui lui correspond, comme plusieurs Si. Le cas « par défaut » prend ce qu'aucun autre ne prend. Il commence par un cas par défaut seul.",
+        "when": "pour traiter à part chaque type de commande, chaque statut, chaque pays."
+      },
       "try": {
         "label": "Essayer",
         "does": "Essaie ses étapes ; si l'une échoue, le run passe à « En cas d'échec » au lieu de s'arrêter.",
@@ -195,6 +200,7 @@
     "undoRun": "Défaire tout le run",
     "undoBlock": "Défaire ce bloc",
     "if": "Si",
+    "switch": "Selon",
     "for": "Pour chaque",
     "repeat": "Répéter",
     "fail": "Échouer",
@@ -247,12 +253,14 @@
     "else": "Sinon",
     "catch": "En cas d'échec",
     "finally": "Toujours",
+    "default": "par défaut",
     "empty": "{{branch}} : rien"
   },
   "in": {
     "then": "dans Alors",
     "else": "dans Sinon",
     "loop": "dans la boucle",
+    "case": "dans {{name}}",
     "group": "dans le groupe",
     "try": "dans Essayer",
     "catch": "dans En cas d'échec",
@@ -288,6 +296,7 @@
     "condition": "Condition",
     "forEach": "Pour chaque élément de",
     "repeatWhile": "Répéter tant que",
+    "switchOn": "Selon",
     "inCode": "Dans le code",
     "method": "Sa méthode",
     "showCode": "Voir dans le code",
@@ -304,6 +313,7 @@
     "in": {
       "group": "Dans le groupe",
       "loop": "Dans la boucle",
+      "case": "Dans {{name}}",
       "try": "Dans Essayer",
       "catch": "Dans En cas d'échec",
       "finally": "Dans Toujours",
@@ -368,6 +378,7 @@
   "nothing": "rien",
   "ifCondition": "Si <condition/>",
   "whileCondition": "tant que <condition/>",
+  "switchSubject": "selon <subject/>",
   "repeatWhile": "Répéter tant que <condition/>",
   "forEachOf": "Pour chaque élément de <items/>",
   "itemOf": "élément de <items/>",

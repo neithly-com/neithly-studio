@@ -947,6 +947,113 @@ describe("adding a part", () => {
     }
   });
 
+  describe("a switch", () => {
+    const SWITCHED = SHIP_ORDER.replace(
+      '    await step("report", () => ({ done: true }));\n',
+      `    switch (input.kind) {
+      case "a":
+      case "b": {
+        await sleep("1s", { key: "short" });
+        break;
+      }
+      case "c":
+        await sleep("2s", { key: "long" });
+        break;
+      default:
+        break;
+    }
+    await step("report", () => ({ done: true }));
+`,
+    );
+    const switched = (text: string) =>
+      workflowOf(text).outline.find((node) => node.kind === "switch");
+
+    it("reads one case per group of labels, without the break that ends it", () => {
+      expect(switched(SWITCHED)).toMatchObject({
+        subject: "input.kind",
+        test: { code: "input.kind" },
+        cases: [
+          { labels: ['"a"', '"b"'], isDefault: false, body: [{ kind: "sleep", key: "short" }] },
+          { labels: ['"c"'], isDefault: false, body: [{ kind: "sleep", key: "long" }] },
+          { labels: [], isDefault: true, body: [] },
+        ],
+      });
+      expect(switched(SWITCHED)).not.toHaveProperty("calls");
+    });
+
+    it("reads a switch of nothing but code as code, and an empty one as a switch", () => {
+      const code = SWITCHED.replace(
+        /await sleep\("[12]s", \{ key: "\w+" \}\);/g,
+        "console.log(1);",
+      );
+      expect(switched(code)).toBe(undefined);
+      const empty = SWITCHED.replace(/await sleep\("[12]s", \{ key: "\w+" \}\);/g, "");
+      expect(switched(empty)?.kind).toBe("switch");
+    });
+
+    it("adds a switch with a default case only, first in run and after a step", () => {
+      const part = { kind: "switch", subject: "input.kind" } as const;
+      const first = edited(SHIP_ORDER, { kind: "insert", place: { first: "run" }, part });
+      expect(first).toContain("    switch (input.kind) {\n      default:\n    }\n");
+      expect(switched(first)).toMatchObject({ cases: [{ isDefault: true, body: [] }] });
+      const after = edited(SHIP_ORDER, {
+        kind: "insert",
+        place: { after: at(SHIP_ORDER, "report") },
+        part,
+      });
+      expect(workflowOf(after).outline.at(-1)?.kind).toBe("switch");
+    });
+
+    it("puts a part first in a case, in its braces or after its labels", () => {
+      const node = switched(SWITCHED);
+      const sleep = { kind: "sleep", key: "added", duration: "5s" } as const;
+      const braced = edited(SWITCHED, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:0" },
+        part: sleep,
+      });
+      expect(braced).toContain('case "b": {\n        await sleep("5s", { key: "added" });');
+      const flat = edited(SWITCHED, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:1" },
+        part: sleep,
+      });
+      expect(flat).toContain(
+        'case "c":\n        await sleep("5s", { key: "added" });\n        await sleep("2s"',
+      );
+      const last = edited(SWITCHED, {
+        kind: "insert",
+        place: { first: node?.at.from ?? -1, branch: "case:2" },
+        part: sleep,
+      });
+      expect(switched(last)).toMatchObject({ cases: [{}, {}, { body: [{ key: "added" }] }] });
+      expect(
+        refused(SWITCHED, {
+          kind: "insert",
+          place: { first: node?.at.from ?? -1, branch: "case:3" },
+          part: sleep,
+        }),
+      ).toMatch(/no branch/);
+    });
+
+    it("changes what the switch looks at, and refuses what is no expression", () => {
+      const node = switched(SWITCHED);
+      const written = edited(SWITCHED, {
+        kind: "condition",
+        at: node?.at.from ?? -1,
+        value: { expression: "input.type" },
+      });
+      expect(written).toContain("switch (input.type) {");
+      expect(
+        refused(SHIP_ORDER, {
+          kind: "insert",
+          place: { first: "run" },
+          part: { kind: "switch", subject: "a) || (b" },
+        }),
+      ).toMatch(/^What the switch looks at: /);
+    });
+  });
+
   it("adds a part at the end of run, before the return or the failure that ends it", () => {
     const sleep = { kind: "sleep", key: "settle", duration: "5s" } as const;
     expect(edited(SHIP_ORDER, { kind: "insert", place: { last: "run" }, part: sleep })).toContain(

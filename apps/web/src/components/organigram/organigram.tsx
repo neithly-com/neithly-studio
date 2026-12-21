@@ -31,6 +31,7 @@ import {
 } from "#src/components/organigram/adding";
 import {
   attemptsOf,
+  caseName,
   conditionSaid,
   describe,
   endOf,
@@ -672,7 +673,8 @@ function Branch({
   merges,
   into,
 }: {
-  side: "left" | "right";
+  /** Which part of the bar over the branches it draws: the left one's goes right, and so on. */
+  side: "left" | "middle" | "right" | "only";
   label: string;
   nodes: OutlineNode[];
   selection: Selection;
@@ -697,7 +699,9 @@ function Branch({
         aria-hidden
         className={cn(
           "absolute top-0 h-px bg-wire",
-          side === "left" ? "right-0 left-1/2" : "right-1/2 left-0",
+          side === "left" && "right-0 left-1/2",
+          side === "middle" && "inset-x-0",
+          side === "right" && "right-1/2 left-0",
         )}
       />
       <span aria-hidden className="h-2.5 w-px bg-wire" />
@@ -728,10 +732,11 @@ function Branch({
 }
 
 /**
- * The two branches of a Si, each as wide as itself (V2-organigramme). Each draws its half of the bar
- * on top, from its middle to the other: the stem of the Si, in the middle of the two, falls on it.
- * The bar that joins them at the bottom runs from the middle of each branch that goes on to the wire
- * that goes down, in the middle too: measured, since the widths of the two are not the same.
+ * The branches of a Si or of a Selon, each as wide as itself (V2-organigramme). Each draws its half
+ * of the bar on top, from its middle to the neighbour's: the stem of the part, in the middle of
+ * the row, falls on it. The bar that joins them at the bottom runs from the middle of each branch
+ * that goes on to the wire that goes down, in the middle too: measured, since the widths of the
+ * branches are not the same.
  */
 function Branches({
   node,
@@ -739,7 +744,7 @@ function Branches({
   insideTry,
   followed,
 }: {
-  node: Extract<OutlineNode, { kind: "if" }>;
+  node: Extract<OutlineNode, { kind: "if" | "switch" }>;
   selection: Selection;
   insideTry: boolean;
   followed: boolean;
@@ -747,11 +752,29 @@ function Branches({
   const { t } = useTranslation("parts");
   const grid = useRef<HTMLDivElement>(null);
   const [join, setJoin] = useState<{ left: number; right: number }>();
-  const leftGoesOn = followed && !stops(node.whenTrue);
-  const rightGoesOn = followed && !stops(node.whenFalse);
+  const branches: {
+    label: string;
+    nodes: OutlineNode[];
+    branch: NonNullable<Extract<Into, { block: OutlineNode }>["branch"]>;
+    place: string;
+  }[] =
+    node.kind === "if"
+      ? [
+          { label: t("branch.then"), nodes: node.whenTrue, branch: "then", place: t("in.then") },
+          { label: t("branch.else"), nodes: node.whenFalse, branch: "else", place: t("in.else") },
+        ]
+      : node.cases.map((one, index) => ({
+          label: caseName(one),
+          nodes: one.body,
+          branch: `case:${index}`,
+          place: t("in.case", { name: caseName(one) }),
+        }));
+  // Which of them reach what follows: the others fail or answer.
+  const goesOn = branches.map((branch) => followed && !stops(branch.nodes));
+  const goesOnKey = goesOn.join();
   useLayoutEffect(() => {
     const element = grid.current;
-    if (!element || !(leftGoesOn || rightGoesOn)) {
+    if (!element || !goesOn.some(Boolean)) {
       setJoin(undefined);
       return;
     }
@@ -762,13 +785,13 @@ function Branches({
           child instanceof HTMLElement && child.dataset.branch !== undefined,
       );
       const middles = columns
-        .filter((column) => (column.dataset.branch === "left" ? leftGoesOn : rightGoesOn))
+        .filter((_, index) => goesOn[index])
         .map((column) => column.offsetLeft + column.offsetWidth / 2);
       const points = [width / 2, ...middles];
       // In hundredths of the width: the zoom of the chart changes neither.
       const left = (Math.min(...points) / width) * 100;
       const right = 100 - (Math.max(...points) / width) * 100;
-      // Measured again each time the steps are shown: an equal bar keeps the state, or the Si and
+      // Measured again each time the steps are shown: an equal bar keeps the state, or the part and
       // all it holds would render again for nothing.
       setJoin((was) => (was?.left === left && was.right === right ? was : { left, right }));
     };
@@ -777,32 +800,37 @@ function Branches({
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
     return () => observer.disconnect();
-  }, [leftGoesOn, rightGoesOn]);
+    // `goesOnKey` stands for `goesOn`, a new array each render.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [goesOnKey]);
   return (
     <div
       ref={grid}
       role="group"
       aria-label={t("branches", { name: describe(node).title })}
-      className="relative grid w-max grid-cols-[max-content_max-content]"
+      className="relative grid w-max"
+      style={{ gridTemplateColumns: `repeat(${branches.length}, max-content)` }}
     >
-      <Branch
-        side="left"
-        label={t("branch.then")}
-        nodes={node.whenTrue}
-        selection={selection}
-        insideTry={insideTry}
-        merges={followed}
-        into={{ block: node, branch: "then", label: t("in.then") }}
-      />
-      <Branch
-        side="right"
-        label={t("branch.else")}
-        nodes={node.whenFalse}
-        selection={selection}
-        insideTry={insideTry}
-        merges={followed}
-        into={{ block: node, branch: "else", label: t("in.else") }}
-      />
+      {branches.map((branch, index) => (
+        <Branch
+          key={branch.branch}
+          side={
+            branches.length === 1
+              ? "only"
+              : index === 0
+                ? "left"
+                : index === branches.length - 1
+                  ? "right"
+                  : "middle"
+          }
+          label={branch.label}
+          nodes={branch.nodes}
+          selection={selection}
+          insideTry={insideTry}
+          merges={followed}
+          into={{ block: node, branch: branch.branch, label: branch.place }}
+        />
+      ))}
       {join && (
         <span
           aria-hidden
@@ -905,6 +933,14 @@ function Piece({
     case "return":
       return <ReturnNode node={node} selection={selection} />;
     case "if":
+      return (
+        <div className="flex flex-col items-center">
+          <NodeCard node={node} selection={selection} />
+          <span aria-hidden className="h-3 w-px bg-wire" />
+          <Branches node={node} selection={selection} insideTry={insideTry} followed={followed} />
+        </div>
+      );
+    case "switch":
       return (
         <div className="flex flex-col items-center">
           <NodeCard node={node} selection={selection} />

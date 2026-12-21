@@ -77,7 +77,7 @@ describe("the values the writer writes", () => {
     });
     expect(
       apply({ kind: "condition", at: atOf(FULFILL, emitted), value: { fixed: true } }),
-    ).toEqual({ refused: "A condition is that of an If or a While." });
+    ).toEqual({ refused: "A condition is that of an If, a While or a Switch." });
   });
 
   it("sets, adds and takes off the fields of what an emission sends", () => {

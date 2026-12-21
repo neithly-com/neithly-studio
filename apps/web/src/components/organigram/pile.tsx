@@ -25,6 +25,7 @@ import {
 } from "#src/components/organigram/adding";
 import {
   attemptsOf,
+  caseName,
   conditionSaid,
   describe,
   endOf,
@@ -248,6 +249,16 @@ function NodeDetail({ node, place }: { node: OutlineNode; place: Place }) {
         </Detail>
       );
     }
+    case "switch":
+      return (
+        <Detail>
+          <Trans
+            t={t}
+            i18nKey="switchSubject"
+            components={{ subject: <CodeChip code={node.subject} /> }}
+          />
+        </Detail>
+      );
     case "for":
       // A loop over a list says what it goes over; one that repeats, its condition (J36).
       return node.while === undefined ? (
@@ -866,6 +877,7 @@ function Item({
     node.kind === "try" ||
     node.kind === "for" ||
     node.kind === "if" ||
+    node.kind === "switch" ||
     (node.kind === "step" && (node.undo.length > 0 || acted !== undefined));
   const open = holds
     ? isOpen(context, id, acted === undefined || acted.length <= FOLDED_BEYOND)
@@ -942,6 +954,26 @@ function Item({
                 )}
               </ol>
             )}
+          </>
+        );
+      case "switch":
+        return (
+          <>
+            {row}
+            {node.cases.map((one, index) => (
+              <Rows
+                key={one.at.from}
+                nodes={one.body}
+                place={inner}
+                context={context}
+                lead={caseName(one)}
+                into={{
+                  block: node,
+                  branch: `case:${index}`,
+                  label: t("in.case", { name: caseName(one) }),
+                }}
+              />
+            ))}
           </>
         );
       case "if":

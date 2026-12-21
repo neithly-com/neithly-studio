@@ -11,6 +11,7 @@ import {
   initializerOf,
   returnedValue,
   type Source,
+  switchCases,
 } from "./syntax";
 import type {
   CodeOption,
@@ -23,6 +24,7 @@ import type {
   StepInput,
   StepInputs,
   StepParameter,
+  SwitchCase,
   Trigger,
 } from "./types";
 import { fieldsOrCode, valueOf } from "./values";
@@ -345,6 +347,9 @@ function plainOrNot(node: OutlineNode, at: Location): OutlineNode {
     return { kind: "code", at };
   }
   if (node.kind === "for" && onlyCode(node.body)) return { kind: "code", at };
+  if (node.kind === "switch" && onlyCode(...node.cases.map((one) => one.body))) {
+    return { kind: "code", at };
+  }
   if (node.kind === "try" && onlyCode(node.try, node.catch, node.finally)) {
     return { kind: "code", at };
   }
@@ -393,7 +398,10 @@ class OutlineReader {
 
   block(node: SyntaxNode | null | undefined, place: Place): OutlineNode[] {
     if (!node) return [];
-    const statements = node.name === "Block" ? children(node) : [node];
+    return this.statements(node.name === "Block" ? children(node) : [node], place);
+  }
+
+  private statements(statements: SyntaxNode[], place: Place): OutlineNode[] {
     const outline: OutlineNode[] = [];
     for (const statement of statements) {
       for (const item of this.statement(statement, place)) {
@@ -424,6 +432,8 @@ class OutlineReader {
         return [plainOrNot(this.loop(node, place), at)];
       case "TryStatement":
         return [plainOrNot(this.ordinaryTry(node, place), at)];
+      case "SwitchStatement":
+        return [plainOrNot(this.switching(node, place), at)];
       case "ThrowStatement":
         return [this.failure(node)];
       case "ReturnStatement": {
@@ -810,6 +820,53 @@ class OutlineReader {
     return outline;
   }
 
+  private switching(node: SyntaxNode, place: Place): OutlineNode {
+    const subject = node.getChild("ParenthesizedExpression");
+    const inner = subject ? children(subject)[0] : undefined;
+    const callsAPart = inner
+      ? findAll(inner, (candidate) => candidate.name === "CallExpression").some(
+          (call) =>
+            primitiveCall(call, this.source, this.imports) !== undefined ||
+            stepCall(call, this.source, this.klass) !== undefined,
+        )
+      : false;
+    const groups = switchCases(node);
+    // Each case counts from where the switch is; after it, from the furthest any went.
+    const before = place.counts;
+    const paths: Map<string, number>[] = [];
+    const cases = groups.map(({ labels, statements }): SwitchCase => {
+      const path = { ...place, counts: new Map(before) };
+      paths.push(path.counts);
+      // `case "a": { … break; }`: what the braces hold is the case.
+      const only = statements.length === 1 ? statements[0] : undefined;
+      const flat = only?.name === "Block" ? children(only) : statements;
+      const last = flat.at(-1);
+      const written = last?.name === "BreakStatement" ? flat.slice(0, -1) : flat;
+      const first = this.source.at(labels[0] as SyntaxNode);
+      const end = this.source.at((statements.at(-1) ?? labels.at(-1)) as SyntaxNode);
+      return {
+        labels: labels
+          .filter((label) => label.name === "CaseLabel")
+          .map((label) => {
+            const expression = children(label).find((part) => part.name !== "case");
+            return expression ? this.source.of(expression) : "";
+          }),
+        isDefault: labels.some((label) => label.name === "DefaultLabel"),
+        at: this.span(first, end),
+        body: this.statements(written, path),
+      };
+    });
+    joinCounts(place, ...paths);
+    return {
+      kind: "switch",
+      at: this.source.at(node),
+      subject: inner ? this.source.of(inner) : "",
+      ...(inner ? { test: valueOf(inner, this.source) } : {}),
+      ...(callsAPart ? { calls: true as const } : {}),
+      cases,
+    };
+  }
+
   private loop(node: SyntaxNode, place: Place): OutlineNode {
     const at = this.source.at(node);
     const body = this.block(node.getChild("Block"), place);
@@ -886,6 +943,9 @@ export function walkOutline(outline: OutlineNode[], visit: (node: OutlineNode) =
         break;
       case "for":
         walkOutline(node.body, visit);
+        break;
+      case "switch":
+        for (const one of node.cases) walkOutline(one.body, visit);
         break;
       case "group":
         walkOutline(node.body, visit);

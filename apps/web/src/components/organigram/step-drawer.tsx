@@ -7,7 +7,7 @@ import { CodeBlock } from "#src/components/code-text";
 import { FormError } from "#src/components/form";
 import { CodeBlockField } from "#src/components/organigram/code-block-field";
 import type { OpenFor } from "#src/components/organigram/node-menu";
-import { describe, lines } from "#src/components/organigram/outline-words";
+import { caseName, describe, lines } from "#src/components/organigram/outline-words";
 import { type MakeEdit, type PartAt, PartSettings } from "#src/components/organigram/part-settings";
 import { hasValues, PartValues, type ValuesContext } from "#src/components/organigram/part-values";
 import { ActionList, actionRows, hasActions } from "#src/components/organigram/step-actions";
@@ -37,11 +37,19 @@ const VIEWS = ["form", "code"] as const satisfies View[];
 type Branch = Extract<PartPlace, { first: number }>["branch"];
 
 /** A part of a block: one of its branches, or its only body. */
-type Inside = Branch | "group" | "loop";
+type Inside = Exclude<Branch, `case:${number}`> | "case" | "group" | "loop";
 
 /** Where a new part can go in a block: first in each of its parts. */
-function placesIn(node: OutlineNode): { inside: NonNullable<Inside>; branch?: Branch }[] {
+function placesIn(
+  node: OutlineNode,
+): { inside: NonNullable<Inside>; branch?: Branch; caseName?: string }[] {
   switch (node.kind) {
+    case "switch":
+      return node.cases.map((one, index) => ({
+        inside: "case" as const,
+        branch: `case:${index}` as const,
+        caseName: caseName(one),
+      }));
     case "group":
       return [{ inside: "group" }];
     case "for":
@@ -247,7 +255,7 @@ export function StepDrawer({
           (SETTINGS.has(node.kind) ||
             (values &&
               hasValues(node) &&
-              !((node.kind === "if" || node.kind === "for") && readOnly !== undefined))) && (
+              !(["if", "for", "switch"].includes(node.kind) && readOnly !== undefined))) && (
             <section aria-label={t("drawer.settings")} className="flex flex-col gap-4">
               {query && (
                 <Segmented
@@ -351,6 +359,12 @@ export function StepDrawer({
                 {node.condition}
               </Row>
             )}
+          {node.kind === "switch" &&
+            !(onEdit && values && hasValues(node) && readOnly === undefined) && (
+              <Row term={t("drawer.switchOn")} mono>
+                {node.subject}
+              </Row>
+            )}
           {node.kind === "for" &&
             !(onEdit && values && hasValues(node) && readOnly === undefined) &&
             (node.while === undefined ? (
@@ -396,9 +410,9 @@ export function StepDrawer({
                   <Plus aria-hidden /> {t("drawer.addAfter")}
                 </Button>
               )}
-              {inside.map(({ inside: part, branch }) => (
+              {inside.map(({ inside: part, branch, caseName: named }) => (
                 <Button
-                  key={part}
+                  key={branch ?? part}
                   variant="outline"
                   size="sm"
                   disabled={locked}
@@ -406,12 +420,19 @@ export function StepDrawer({
                     onAdd(
                       node,
                       (found) => ({ first: found.at.from, ...(branch ? { branch } : {}) }),
-                      t("place.inBlock", { place: t(`in.${part}`), name: title }),
+                      t("place.inBlock", {
+                        place:
+                          named === undefined ? t(`in.${part}`) : t("in.case", { name: named }),
+                        name: title,
+                      }),
                       click.currentTarget,
                     )
                   }
                 >
-                  <Plus aria-hidden /> {t(`drawer.in.${part}`)}
+                  <Plus aria-hidden />{" "}
+                  {named === undefined
+                    ? t(`drawer.in.${part}`)
+                    : t("drawer.in.case", { name: named })}
                 </Button>
               ))}
               {!confirming && (
