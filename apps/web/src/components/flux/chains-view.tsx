@@ -175,7 +175,6 @@ export function FluxChainsView({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   // Every chain folded, a group folded staying so; or everything open again.
                   onClick={() =>
                     setFluxFolded(

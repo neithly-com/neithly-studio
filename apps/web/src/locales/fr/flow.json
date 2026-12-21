@@ -89,6 +89,7 @@
     "lastFailure": "Dernier échec",
     "seeRuns": "Voir les runs"
   },
+  "noApi": "Aucune API n'est déployée dans {{name}} : le flux suit les workflows des API.",
   "unfoldAll": "Tout déplier",
   "foldAll": "Tout replier",
   "loadFailed": "Le flux n'a pas pu se charger.",

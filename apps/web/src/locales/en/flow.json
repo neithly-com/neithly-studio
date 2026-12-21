@@ -78,6 +78,7 @@
     "lastFailure": "Last failure",
     "seeRuns": "See the runs"
   },
+  "noApi": "No API is deployed in {{name}}: the flow follows the workflows of the APIs.",
   "unfoldAll": "Expand all",
   "foldAll": "Collapse all",
   "loadFailed": "The flow could not be loaded.",

@@ -189,13 +189,8 @@ function FluxBody({
             applications={project.applications.length}
           />
         ) : model.groups.length === 0 ? (
-          <NoApiState
-            tab="flow"
-            environment={environment.name}
-            place={place}
-            deployedByTool={environment.deployedByTool}
-            applications={project.applications.length}
-          />
+          // An API is deployed and describes no workflow: nothing to connect, so no state to set up.
+          <p className="text-sm text-muted-foreground">{t("noApi", { name: environment.name })}</p>
         ) : query.view === "chains" ? (
           <FluxChainsView
             projectId={project.id}
