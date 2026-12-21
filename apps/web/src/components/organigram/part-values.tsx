@@ -2398,17 +2398,6 @@ function WhereEditor({
             }}
           />
         )}
-        {here && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start"
-            disabled={busy}
-            onClick={() => setChoosing(undefined)}
-          >
-            {t("common:actions.cancel")}
-          </Button>
-        )}
       </div>
     );
   };
@@ -2419,18 +2408,19 @@ function WhereEditor({
       : undefined;
     const list =
       state.operator === "inArray" ? listOfColumn(columnType?.(state.column.trim())) : undefined;
-    const condition = (typed?: ValueInput): DbConditionInput => ({
-      column: state.column.trim(),
-      operator: state.operator,
+    // `at` is the condition as chosen by the change that writes it, before the state shows it.
+    const condition = (typed?: ValueInput, at: Adding = state): DbConditionInput => ({
+      column: at.column.trim(),
+      operator: at.operator,
       ...(typed === undefined ? {} : { value: typed }),
     });
     /** Writes the condition, with its value or none; says why it could not be. */
-    const write = async (typed?: ValueInput) => {
-      if (state.column.trim() === "") return t("chooseColumn");
+    const write = async (typed?: ValueInput, at: Adding = state) => {
+      if (at.column.trim() === "") return t("chooseColumn");
       setWriting(true);
       try {
         const why = await inTurn(() =>
-          onEdit({ kind: "where", ...part, ...place, condition: condition(typed) }),
+          onEdit({ kind: "where", ...part, ...place, condition: condition(typed, at) }),
         );
         if (why === undefined) {
           setAdded(count);
@@ -2439,6 +2429,15 @@ function WhereEditor({
         return why;
       } finally {
         setWriting(false);
+      }
+    };
+    const writeNoValue = async (at: Adding) => {
+      setError(undefined);
+      try {
+        setError(await write(undefined, at));
+      } catch (failure) {
+        console.error(failure);
+        setError(writeFailed());
       }
     };
     return (
@@ -2454,7 +2453,8 @@ function WhereEditor({
               aria-label={t("column")}
               value={state.column}
               disabled={busy}
-              wrapperClassName="w-full"
+              // The column takes the room the comparison and the trash leave, as in a written one.
+              wrapperClassName="min-w-0 flex-1"
               onChange={(event) => setAdding({ ...state, column: event.target.value })}
             >
               {columns.map((column) => (
@@ -2467,7 +2467,7 @@ function WhereEditor({
               placeholder={t("column")}
               value={state.column}
               readOnly={busy}
-              className="font-mono"
+              className="min-w-0 flex-1 font-mono"
               onChange={(event) => setAdding({ ...state, column: event.target.value })}
             />
           )}
@@ -2475,38 +2475,29 @@ function WhereEditor({
             aria-label={t("comparison")}
             value={DB_SYMBOLS[state.operator]}
             disabled={busy}
-            wrapperClassName="w-36"
-            onChange={(event) =>
-              setAdding({
-                ...state,
-                operator: operatorOf(event.target.value) ?? state.operator,
-              })
-            }
+            wrapperClassName="w-28 shrink-0"
+            onChange={(event) => {
+              const operator = operatorOf(event.target.value) ?? state.operator;
+              setAdding({ ...state, operator });
+              // A comparison with no value to give is a whole condition: written at once, with no
+              // button to confirm it (feedback p. 13).
+              if (NO_VALUE.has(operator)) void writeNoValue({ ...state, operator });
+            }}
           >
             {symbols().map((symbol) => (
               <option key={symbol}>{symbol}</option>
             ))}
           </Select>
-        </div>
-        {NO_VALUE.has(state.operator) ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            disabled={disabled || busy}
-            onClick={async () => {
-              setError(undefined);
-              try {
-                setError(await write());
-              } catch (failure) {
-                console.error(failure);
-                setError(writeFailed());
-              }
+          <RemoveButton
+            label={t("filter.giveUp")}
+            disabled={busy}
+            onClick={() => {
+              setAdding(undefined);
+              refocus.current = true;
             }}
-          >
-            {t("filter.addThis")}
-          </Button>
-        ) : (
+          />
+        </div>
+        {!NO_VALUE.has(state.operator) && (
           <ValueEditor
             // It opens on the control of the column chosen, whatever was typed for another.
             key={keyOfControl(expected, list)}
@@ -2524,21 +2515,9 @@ function WhereEditor({
               ...place,
               condition: condition(typed),
             }))}
-            onCommit={write}
+            onCommit={(typed) => write(typed)}
           />
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          disabled={busy}
-          onClick={() => {
-            setAdding(undefined);
-            refocus.current = true;
-          }}
-        >
-          {t("common:actions.cancel")}
-        </Button>
       </div>
     );
   };

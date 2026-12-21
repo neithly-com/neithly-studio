@@ -659,12 +659,13 @@ type Input = z.output<typeof chargeInput>;
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
     const where = drawer.getByRole("region", { name: "Où" });
 
-    // « Est vide » has no value to give: the condition is written as it is.
+    // « Est vide » has no value to give: the condition is written as soon as it is chosen, with
+    // no button to confirm it (feedback p. 13).
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
     await where.getByRole("combobox", { name: "Colonne" }).last().selectOptions("status");
     await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("est vide");
     expect(where.getByRole("group", { name: "status est vide", exact: true }).query()).toBeNull();
-    await where.getByRole("button", { name: "Ajouter la condition" }).click();
+    expect(where.getByRole("button", { name: "Ajouter la condition" }).query()).toBeNull();
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".where(and(eq(ordersTable.id, orderId), isNull(ordersTable.status)))");
@@ -707,6 +708,52 @@ type Input = z.output<typeof chargeInput>;
       .toContain('.where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, "pa%d")))');
     expect(formats.at(-1)).toContain('import { and, eq } from "drizzle-orm";');
     expect(formats).toHaveLength(4);
+  });
+
+  it("lays a condition being added out as a written one: wide column, then comparison and a red trash (feedback p. 13)", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    await where.getByRole("button", { name: "Ajouter une condition" }).click();
+    const column = where.getByRole("combobox", { name: "Colonne" }).last().element();
+    const comparison = where.getByRole("combobox", { name: "Comparaison" }).last().element();
+    const trash = where.getByRole("button", { name: "Ne pas ajouter cette condition" });
+    await expect.element(trash).toBeVisible();
+    const box = (element: Element) => element.getBoundingClientRect();
+    // On one line: the column takes the room, the comparison then the trash at the right.
+    expect(box(column).width).toBeGreaterThan(box(comparison).width);
+    expect(box(comparison).left).toBeGreaterThan(box(column).right - 1);
+    expect(box(trash.element()).left).toBeGreaterThan(box(comparison).right - 1);
+    expect(Math.abs(box(trash.element()).top - box(comparison).top)).toBeLessThan(
+      box(comparison).height,
+    );
+    expect(trash.element().className).toContain("text-destructive");
+    // No cross, no Cancel: the trash gives it up.
+    expect(where.getByRole("button", { name: "Annuler" }).query()).toBeNull();
+    await trash.click();
+    expect(where.getByRole("combobox", { name: "Comparaison" }).elements()).toHaveLength(1);
+    expect(formats).toHaveLength(0);
+  });
+
+  it("keeps no Cancel on a written condition waiting for the value of another comparison (feedback p. 13)", async () => {
+    const screen = await open(CHARGE_ORDER);
+    const card = screen.getByRole("button", { name: /^order Lire une ligne/ });
+    await card.click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const comparison = where.getByRole("combobox", { name: "Comparaison" }).last();
+    await comparison.selectOptions("est vide");
+    await expect.poll(() => card.element().textContent, SOON).toMatch(/où id est vide$/);
+    await comparison.selectOptions("contient");
+    await expect
+      .element(where.getByRole("group", { name: "id contient", exact: true }))
+      .toBeVisible();
+    expect(where.getByRole("button", { name: "Annuler" }).query()).toBeNull();
+    // Choosing the comparison it has again leaves it as it was.
+    await comparison.selectOptions("est vide");
+    expect(where.getByRole("group", { name: "id contient", exact: true }).query()).toBeNull();
+    expect(formats).toHaveLength(1);
   });
 
   // Each change of a condition writes it whole: it starts from what is being written, not from what
@@ -792,7 +839,6 @@ type Input = z.output<typeof chargeInput>;
     await where.getByRole("button", { name: "Ajouter une condition" }).click();
     await column.last().selectOptions("status");
     await comparison.last().selectOptions("est vide");
-    await where.getByRole("button", { name: "Ajouter la condition" }).click();
     await expect
       .poll(() => card.element().textContent, SOON)
       .toMatch(/où id contient "C3" et status est vide$/);

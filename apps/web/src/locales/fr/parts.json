@@ -478,7 +478,7 @@
   "filter": {
     "linkHint": "Et : les deux conditions ; ou : l'une ou l'autre. Les liens d'un même niveau changent ensemble.",
     "remove": "Retirer la condition sur {{column}}",
-    "addThis": "Ajouter la condition",
+    "giveUp": "Ne pas ajouter cette condition",
     "title": "Où",
     "list": "Les lignes qui remplissent ces conditions ; sans condition, toutes.",
     "count": "Les lignes comptées remplissent ces conditions ; sans condition, toutes.",
