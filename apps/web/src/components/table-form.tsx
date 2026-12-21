@@ -234,7 +234,7 @@ export function TableForm({
               <th
                 scope="col"
                 // Over the card, as its row is: the cells pass under it.
-                className={`${head} sticky left-0 z-1 w-1/4 bg-card bg-linear-to-r from-muted/50 to-muted/50`}
+                className={`${head} sticky left-0 z-1 w-40 bg-card bg-linear-to-r from-muted/50 to-muted/50`}
               >
                 {t("heads.column")}
               </th>
@@ -552,7 +552,7 @@ function ColumnLine({
             onChange={(changed) => void onOptional(changed.target.checked)}
           />
         </td>
-        <td className="px-3 py-1 text-xs text-muted-foreground">
+        <td className="min-w-36 px-3 py-1 text-xs text-muted-foreground">
           <ColumnDefaultCell
             column={column}
             said={fill?.said}
@@ -562,7 +562,7 @@ function ColumnLine({
           />
         </td>
         <td className="px-3 py-1">
-          <div className="flex min-w-48 items-center gap-1">
+          <div className="flex min-w-36 items-center gap-1">
             {/* The chips take the cell, the button at its end: no chip under another. */}
             <div className="min-w-0 flex-1">
               <Chips chips={columnChipsOf(column)} />

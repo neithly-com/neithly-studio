@@ -1147,20 +1147,18 @@ function ViewSwitch({
   onChange: (next: "form" | "code") => void;
 }) {
   const { t } = useTranslation("parts");
+  // Full width, as the switch between the form and the code of the other drawers.
   return (
-    <div role="group" aria-label={t("conditionForm.view")} className="flex gap-1">
-      {(["form", "code"] as const).map((choice) => (
-        <Button
-          key={choice}
-          variant={view === choice ? "outline" : "ghost"}
-          size="xs"
-          aria-pressed={view === choice}
-          onClick={() => onChange(choice)}
-        >
-          {t(`conditionForm.${choice}`)}
-        </Button>
-      ))}
-    </div>
+    <Segmented
+      fill
+      label={t("conditionForm.view")}
+      value={view}
+      options={(["form", "code"] as const).map((choice) => ({
+        value: choice,
+        label: t(`conditionForm.${choice}`),
+      }))}
+      onChange={onChange}
+    />
   );
 }
 

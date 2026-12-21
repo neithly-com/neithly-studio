@@ -339,7 +339,7 @@ function DevState({
                 values={{ branch: state.branch, commit: state.commit?.slice(0, 7) }}
                 components={{ code: <code className="font-mono" /> }}
               />{" "}
-              ·{" "}
+              {/* Its sentence already ends with the dot that separates it from the link. */}
               <Link
                 {...overviewLink({ project: project.slug, environment: environment.slug })}
                 className={textLink}
