@@ -2,7 +2,7 @@
 // The fake API and the texts it serves: fixtures.tsx.
 import "../styles.css";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getPreferences } from "#src/lib/preferences";
@@ -187,8 +187,11 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id === "") {');
   });
 
-  it("(#917) drags a condition by its grip only, so that grabbing a field never drags the panel", async () => {
+  it("(#517) drags a condition by its grip only, so that grabbing a field never drags the panel", async () => {
     pressToDrag.delay = 0;
+    onTestFinished(() => {
+      pressToDrag.delay = 200;
+    });
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
@@ -203,8 +206,7 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     expect(draggable).toHaveLength(2);
     for (const row of rows) expect(row.getAttribute("draggable")).toBeNull();
     for (const grip of draggable) expect(rows.some((row) => row.contains(grip))).toBe(true);
-    // The first condition dropped on the second: it goes before it, so the order is the same;
-    // the second dropped on the first swaps them.
+    // The second dropped on the first goes before it: the two swap.
     const transfer = new DataTransfer();
     const fire = (element: Element, type: string) =>
       element.dispatchEvent(
@@ -216,6 +218,9 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     fire(rows[0]!, "dragover");
     fire(rows[0]!, "drop");
     await expect.poll(() => formats.length, SOON).toBeGreaterThan(before);
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(`if (value === null && input.order_id === "") {`);
   });
 
   it("opens the Code view at the condition from « Ouvrir dans le code », and at the value of a field", async () => {

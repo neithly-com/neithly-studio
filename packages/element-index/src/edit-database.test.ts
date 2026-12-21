@@ -480,7 +480,12 @@ describe("the groups in groups, and the conditions moved among them", () => {
     const flipped = applied("order", holding("or", [1, 2]), deeper);
     expect(lineWith(flipped, ".where(")).toContain("or(lt(ordersTable.total_cents, 3))))");
     const third = applied("order", inGroup([1, 2], 0, few, true), deeper);
-    expect(databaseOf(third, "order")?.where).toBeDefined();
+    expect(databaseOf(third, "order")?.where).toMatchObject({
+      conditions: [
+        {},
+        { conditions: [{}, {}, { connective: "and", conditions: [{}, { connective: "or" }] }] },
+      ],
+    });
     expect(apply("order", inGroup([1, 2, 1], 0, few, true), third)).toEqual({
       refused: "A group goes no deeper than 3 levels.",
     });
@@ -527,6 +532,15 @@ describe("the groups in groups, and the conditions moved among them", () => {
       '.where(or(eq(ordersTable.id, orderId), eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3)))',
     );
     expect(lineWith(single, "drizzle-orm")).toBe('import { eq, lt, or } from "drizzle-orm";');
+  });
+
+  it("writes a single condition as the where itself, whatever its level's connective", () => {
+    const one = applied(
+      "order",
+      arranged({ connective: "or", items: [id, { connective: "or", items: [] }] }),
+      applied("order", where(1), ABC),
+    );
+    expect(lineWith(one, ".where(")).toBe(".where(eq(ordersTable.id, orderId))");
   });
 
   it("refuses a layout that loses or repeats a condition, or nests too deep", () => {

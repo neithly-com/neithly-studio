@@ -537,8 +537,8 @@ function setConnective(writer: Writer, edit: Extract<DatabaseEdit, { kind: "conn
 
 /**
  * The conditions put in another order or other groups: the `where` is written again from the
- * layout, each condition as it stands in the code (its value, its names, its comments if any)
- * and each level `and(…)` or `or(…)` of its own. Every condition must be given once, and a group
+ * layout, each condition as it stands in the code (its value and its names, as written; a comment
+ * between two conditions is not kept) and each level `and(…)` or `or(…)` of its own. Every condition must be given once, and a group
  * may not nest deeper than `MAX_GROUP_DEPTH`.
  */
 function setArrangement(writer: Writer, edit: Extract<DatabaseEdit, { kind: "arrange" }>) {
@@ -575,6 +575,10 @@ function setArrangement(writer: Writer, edit: Extract<DatabaseEdit, { kind: "arr
     });
     if (codes.length === 0) return undefined;
     connectives.add(layout.connective);
+    // The `where` with one condition is that condition, with no `and(…)` or `or(…)` around it.
+    if (depth === 0 && codes.length === 1 && layout.items.every((item) => "from" in item)) {
+      return codes[0];
+    }
     return `${layout.connective}(${codes.join(", ")})`;
   };
 
@@ -582,12 +586,10 @@ function setArrangement(writer: Writer, edit: Extract<DatabaseEdit, { kind: "arr
   const root = edit.layout;
   const live = root.items.filter((item) => "from" in item || hasConditions(item));
   const alone = live.length === 1 ? live[0] : undefined;
-  const code =
+  const written =
     alone && !("from" in alone) ? levelCode(alone, 1) : levelCode({ ...root, items: live }, 0);
   if (taken.size !== total) refuse(say("database.arrangement"));
-  if (code === undefined) refuse(say("database.arrangement"));
-  // A single condition is the `where` itself, with no `and(…)` around it.
-  const written = code.startsWith("and(") && taken.size === 1 ? unwrapOne(code) : code;
+  if (written === undefined) refuse(say("database.arrangement"));
   const old = [top, ...allGroups(where.conditions, items)].flatMap((node) =>
     node ? [calleeOf(node) as SyntaxNode] : [],
   );
@@ -597,9 +599,6 @@ function setArrangement(writer: Writer, edit: Extract<DatabaseEdit, { kind: "arr
 
 const hasConditions = (layout: WhereLayout): boolean =>
   layout.items.some((item) => "from" in item || hasConditions(item));
-
-/** `and(x)` is `x`. */
-const unwrapOne = (code: string) => code.slice("and(".length, -1);
 
 /** The `and(…)` and `or(…)` nodes among the conditions, groups in groups included. */
 function allGroups(

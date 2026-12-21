@@ -148,7 +148,7 @@ export interface DbCondition {
 export type DbConnective = "and" | "or";
 
 /**
- * How deep groups nest in a `where`: a group in a group in a group (#917). More would be code no
+ * How deep groups nest in a `where`: a group in a group in a group (#517). More would be code no
  * one reads at a glance, and the console draws no further.
  */
 export const MAX_GROUP_DEPTH = 3;

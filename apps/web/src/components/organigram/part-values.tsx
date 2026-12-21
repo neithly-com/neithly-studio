@@ -16,7 +16,6 @@ import type {
   StepInputs,
   Value,
   ValueInput,
-  WhereLayout,
 } from "@repo/element-index";
 import { codeOf, flatConditions, MAX_GROUP_DEPTH, Refusal, valueOfCode } from "@repo/element-index";
 import { Braces, GripVertical, List, Plus, Trash2, TriangleAlert } from "lucide-react";
@@ -76,6 +75,7 @@ import {
   ARITHMETIC,
   type Piece,
 } from "#src/components/organigram/virtual-builder";
+import { type Level, levelAt, moved, samePath } from "#src/components/organigram/where-layout";
 import { methodTone } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
@@ -2160,79 +2160,12 @@ interface Adding {
   newGroup?: boolean;
 }
 
-/** A level of conditions: the `where` or one of its groups. */
-type Level = { connective: DbConnective; conditions: (DbCondition | DbConditionGroup)[] };
-
-/** The conditions of the level at `path` among the groups, from the `where` down. */
-function levelAt(root: Level, path: readonly number[]): Level | undefined {
-  let level: Level | undefined = root;
-  for (const place of path) {
-    const held: DbCondition | DbConditionGroup | undefined = level?.conditions[place];
-    level = held && "conditions" in held ? held : undefined;
-  }
-  return level;
-}
-
-const samePath = (a: readonly number[] | undefined, b: readonly number[]) =>
-  (a ?? []).length === b.length && (a ?? []).every((place, at) => place === b[at]);
-
-/** How many levels of groups a level holds, itself included: a group alone is 1. */
-const groupsDeep = (level: Level): number =>
-  1 + Math.max(0, ...level.conditions.map((item) => ("conditions" in item ? groupsDeep(item) : 0)));
-
-/** The layout of a level as it stands: each condition where it is, to be moved by a drop. */
-function layoutOf(level: Level, path: number[]): WhereLayout {
-  return {
-    connective: level.connective,
-    items: level.conditions.map((item, at) =>
-      "conditions" in item ? layoutOf(item, [...path, at]) : { from: [...path, at] },
-    ),
-  };
-}
-
-/**
- * The conditions with the item at `from` (the places of its groups, then its own) moved to sit at
- * `index` among those of the level at `to`: a layout for the writer; undefined when it would go
- * into itself, nowhere new, or deeper than the groups go.
- */
-function moved(
-  root: Level,
-  from: readonly number[],
-  to: readonly number[],
-  index: number,
-): WhereLayout | undefined {
-  const layout = layoutOf(root, []);
-  const level = (path: readonly number[]) => {
-    let at: WhereLayout | undefined = layout;
-    for (const place of path) {
-      const held: WhereLayout | { from: number[] } | undefined = at?.items[place];
-      at = held && "items" in held ? held : undefined;
-    }
-    return at;
-  };
-  const source = level(from.slice(0, -1));
-  const target = level(to);
-  const item = source?.items[from.at(-1) ?? -1];
-  const held = levelAt(root, from);
-  if (!source || !target || !item) return undefined;
-  // Into itself: the target is the group moved, or inside it.
-  if (held && from.every((place, at) => to[at] === place)) return undefined;
-  // A group brings its own groups: all of them must still fit.
-  const height = held ? groupsDeep(held) : 0;
-  if (to.length + height > MAX_GROUP_DEPTH) return undefined;
-  const same = source === target;
-  const before = from.at(-1) as number;
-  source.items.splice(before, 1);
-  target.items.splice(same && before < index ? index - 1 : index, 0, item);
-  return same && (before === index || before + 1 === index) ? undefined : layout;
-}
-
 /**
  * The conditions of a read, an update or a delete (« Où »): each a column of its table, a
  * comparison and a value, none for « est vide » and « n'est pas vide ». Those of a level are all
  * joined by « et » or all by « ou », as one `and(…)` or `or(…)` of Drizzle holds them, chosen once
  * at the top of the level; a group, in parentheses, has its own, and groups nest to
- * `MAX_GROUP_DEPTH` (#917). A condition or a group is dragged by its grip to another place, in
+ * `MAX_GROUP_DEPTH` (#517). A condition or a group is dragged by its grip to another place, in
  * another group or out of it. A new condition is given its column and its
  * comparison, then its value, and written then; so is a condition « est vide » given a comparison
  * with a value. An update and a delete keep their last one: without it, they would change or
@@ -2296,7 +2229,7 @@ function WhereEditor({
   // An update's only condition, or the only one of its only group, stays: the writer refuses it.
   // So does a delete's.
   const writes = operation === "update" || operation === "delete";
-  const lastOne = writes && items.length === 1;
+  const lastOne = writes && count === 1;
   const [first] = items;
   // The condition a delete added from the menu starts with: « id est dans [] », which no row holds.
   const holdsNoRow =
@@ -2473,7 +2406,10 @@ function WhereEditor({
       const box = event.currentTarget.getBoundingClientRect();
       const at = index(event.clientY < box.top + box.height / 2 ? "before" : "after");
       event.stopPropagation();
-      if (!moved(root, dragged, to, at)) return;
+      if (!moved(root, dragged, to, at)) {
+        setOver(undefined);
+        return;
+      }
       event.preventDefault();
       event.dataTransfer.dropEffect = "move";
       setOver(`${to.join(".")}:${at}`);
@@ -2781,7 +2717,7 @@ function WhereEditor({
         {grip(here)}
         {/* Above its conditions, one switch for them all (« et » or « ou »). */}
         <span className="mr-auto">{joiner(group, here)}</span>
-        {!readOnly && (
+        {!readOnly && !(writes && flatConditions(group.conditions).length === count) && (
           <RemoveButton
             label={t("filter.removeGroup")}
             disabled={disabled || busy}
@@ -2803,7 +2739,7 @@ function WhereEditor({
             <Fragment key={index}>
               {"connective" in item
                 ? groupView(item, here)
-                : conditionRow(item, index, path, !(lastOne && path.length === 0))}
+                : conditionRow(item, index, path, !lastOne)}
             </Fragment>
           );
         })}

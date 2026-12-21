@@ -661,7 +661,7 @@ type Input = z.output<typeof chargeInput>;
     '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))\n      .limit(1);',
   );
 
-  it("draws one « et » or « ou » at the top of each level, no name for a group, and groups in groups (#917)", async () => {
+  it("draws one « et » or « ou » at the top of each level, no name for a group, and groups in groups (#517)", async () => {
     served.chargeOrder = GROUPED;
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
@@ -701,7 +701,7 @@ type Input = z.output<typeof chargeInput>;
     expect(third.getByRole("button", { name: "Ajouter un groupe" }).elements()).toHaveLength(0);
   });
 
-  it("drags a condition into a group, and a group out of the where's order, writing the whole (#917)", async () => {
+  it("drags a condition into a group, and a group out of the where's order, writing the whole (#517)", async () => {
     served.chargeOrder = GROUPED;
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
@@ -729,6 +729,36 @@ type Input = z.output<typeof chargeInput>;
         '.where(or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3), eq(ordersTable.id, orderId)))',
       );
     expect(formats.at(-1)).toContain('import { eq, lt, or } from "drizzle-orm";');
+  });
+
+  it("drags a group before a condition, its conditions with it (#517)", async () => {
+    pressToDrag.delay = 0;
+    served.chargeOrder = GROUPED;
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const grip = where
+      .getByRole("group", { name: "Groupe", exact: true })
+      .element()
+      .querySelector<HTMLElement>("[draggable]");
+    const idRow = where.element().querySelector<HTMLElement>("[data-condition]");
+    const transfer = new DataTransfer();
+    const fire = (element: Element, type: string, clientY = 0) =>
+      element.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer, clientY }),
+      );
+    fire(grip!, "dragstart");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The upper half of the first condition: the group goes before it.
+    const top = idRow!.getBoundingClientRect().top + 3;
+    fire(idRow!, "dragover", top);
+    fire(idRow!, "drop", top);
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        '.where(and(or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3)), eq(ordersTable.id, orderId)))',
+      );
   });
 
   it("compares with « est vide », « contient » and « est dans », the value kept across", async () => {
