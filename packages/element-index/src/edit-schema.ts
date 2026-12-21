@@ -446,6 +446,20 @@ export function fieldAt(source: Source, at: number, code: string) {
 }
 
 /**
+ * The zod of a field whose documentation is written: as read, or once its own documentation was
+ * written since (a second line typed before the code is read again). The text before its first
+ * `.describe(` tells it is the same field; anything else changed it and is refused.
+ */
+export function documentedAt(source: Source, field: { at: number; code: string }) {
+  const exact = zodAt(source, field.at, field.code);
+  if (exact) return exact;
+  const now = zodAt(source, field.at);
+  const head = (code: string) => code.split(".describe(")[0];
+  if (now && head(source.of(now)) === head(field.code)) return now;
+  return refuse(GONE());
+}
+
+/**
  * The zod a constraints edit writes: the field as read, or once it changed since, the one at its
  * place when the edit says what it was composed from (`from`). Undefined when it is gone.
  */
