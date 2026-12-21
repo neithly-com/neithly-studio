@@ -300,6 +300,10 @@
     "closed": "Fichier binaire ({{size}}) : il ne s'ouvre pas dans l'éditeur."
   },
   "code": {
+    "copyLink": "Copier le lien vers cette ligne",
+    "linkToLine": "Lien vers la ligne {{from}} copié.",
+    "linkToLines": "Lien vers les lignes {{from}} à {{to}} copié.",
+    "linkFailed": "Le lien n'a pas pu être copié.",
     "actions": "Actions sur le code",
     "openInDrawer": "Ouvrir dans le tiroir",
     "definition": "Aller à la définition",

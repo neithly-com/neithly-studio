@@ -287,6 +287,10 @@
     "closed": "Binary file ({{size}}): it does not open in the editor."
   },
   "code": {
+    "copyLink": "Copy the link to this line",
+    "linkToLine": "Link to line {{from}} copied.",
+    "linkToLines": "Link to lines {{from}} to {{to}} copied.",
+    "linkFailed": "The link could not be copied.",
     "actions": "Actions on the code",
     "openInDrawer": "Open in the drawer",
     "definition": "Go to the definition",

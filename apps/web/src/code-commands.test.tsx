@@ -5,7 +5,7 @@
 import "./styles.css";
 import { EditorView } from "@codemirror/view";
 import { HttpResponse, http, ws } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
@@ -325,6 +325,84 @@ function caretOn(word: string, nth = 0) {
 
 const code = () => view().state.doc.toString();
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** The number of a line in the gutter of the editor. */
+const lineNumber = (line: number) =>
+  [...document.querySelectorAll<HTMLElement>(".cm-lineNumbers .cm-gutterElement")].find(
+    (element) => element.textContent === String(line),
+  )!;
+
+describe("a link to a line of the code (R49)", () => {
+  it("copies the link to a line from a click on its number, and to several with shift", async () => {
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    const screen = await open();
+
+    await userEvent.click(lineNumber(4));
+    await expect.element(screen.getByText("Lien vers la ligne 4 copié.")).toBeVisible();
+    const link = new URL(writeText.mock.lastCall![0]);
+    expect(link.pathname).toBe("/projects/boutique/editor");
+    expect(link.searchParams.get("path")).toBe(WORKFLOW);
+    expect(link.searchParams.get("branch")).toBe("main");
+    expect(link.searchParams.get("line")).toBe("4");
+    expect(link.searchParams.has("lineTo")).toBe(false);
+    // The line is selected, so that what the link is to shows.
+    expect(
+      view().state.sliceDoc(view().state.selection.main.from, view().state.selection.main.to),
+    ).toBe(code().split("\n")[3]);
+
+    await userEvent.keyboard("{Shift>}");
+    await userEvent.click(lineNumber(6));
+    await userEvent.keyboard("{/Shift}");
+    await expect.element(screen.getByText("Lien vers les lignes 4 à 6 copié.")).toBeVisible();
+    const range = new URL(writeText.mock.lastCall![0]);
+    expect(range.searchParams.get("line")).toBe("4");
+    expect(range.searchParams.get("lineTo")).toBe("6");
+  });
+
+  it("opens the file with the lines of the link selected", async () => {
+    const screen = await renderApp(
+      `/projects/boutique/editor?path=${encodeURIComponent(WORKFLOW)}&line=8&lineTo=10`,
+      { keepPreferences: true },
+    );
+    await expect.element(screen.getByText("TypeScript prêt")).toBeVisible();
+    await expect.poll(() => document.querySelector(".cm-editor")).not.toBeNull();
+
+    const lines = code().split("\n");
+    await expect
+      .poll(() =>
+        view().state.sliceDoc(view().state.selection.main.from, view().state.selection.main.to),
+      )
+      .toBe(lines.slice(7, 10).join("\n"));
+    // Once there, the address forgets the place, the range with it.
+    await expect.poll(() => screen.router.state.location.search.lineTo).toBeUndefined();
+  });
+
+  it("copies the link to the line of the caret from the menu of the code", async () => {
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    const screen = await open();
+    caretOn("priceOf", 0);
+    const place = view().coordsAtPos(view().state.selection.main.head)!;
+    view().contentDOM.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+        clientX: place.left + 1,
+        clientY: (place.top + place.bottom) / 2,
+      }),
+    );
+    await screen
+      .getByRole("menu", { name: "Actions sur le code" })
+      .getByRole("menuitem", { name: "Copier le lien vers cette ligne" })
+      .click();
+    await expect.element(screen.getByText("Lien vers la ligne 4 copié.")).toBeVisible();
+    expect(new URL(writeText.mock.lastCall![0]).searchParams.get("line")).toBe("4");
+  });
+});
+
 describe("the commands of the Code view", () => {
   it("goes to a definition in the file with F12, and to one in another file with Ctrl and a click", async () => {
     const screen = await open();
@@ -376,7 +454,7 @@ describe("the commands of the Code view", () => {
   it("lists the references of a name by file under the code, each opening its place", async () => {
     const screen = await open();
 
-    caretOn("priceOf", 1);
+    caretOn("priceOf", 0);
     await userEvent.keyboard("{Shift>}{F12}{/Shift}");
     const panel = screen.getByRole("region", { name: /Références de priceOf/ });
     await expect.element(panel).toBeVisible();
@@ -437,7 +515,7 @@ describe("the commands of the Code view", () => {
   it("renames in the other files too, as their drafts", async () => {
     const screen = await open();
 
-    caretOn("priceOf", 1);
+    caretOn("priceOf", 0);
     await userEvent.keyboard("{F2}");
     const field = screen.getByRole("textbox", { name: "Nouveau nom de priceOf" });
     await expect
@@ -459,7 +537,7 @@ describe("the commands of the Code view", () => {
     drafts.set(PRICE, `// The price of an order.\n${files[PRICE]}`);
     const screen = await open();
 
-    caretOn("priceOf", 1);
+    caretOn("priceOf", 0);
     await userEvent.keyboard("{F2}");
     await screen.getByRole("textbox", { name: "Nouveau nom de priceOf" }).fill("costOf");
     await userEvent.keyboard("{Enter}");
@@ -479,7 +557,7 @@ describe("the commands of the Code view", () => {
     refused.add(PRICE);
     const screen = await open();
 
-    caretOn("priceOf", 1);
+    caretOn("priceOf", 0);
     await userEvent.keyboard("{F2}");
     await screen.getByRole("textbox", { name: "Nouveau nom de priceOf" }).fill("costOf");
     await userEvent.keyboard("{Enter}");
@@ -628,12 +706,13 @@ describe("the commands of the Code view", () => {
         "Trouver les référencesMaj F12",
         "Renommer le symboleF2",
         "Formater le fichierMaj Alt F",
+        "Copier le lien vers cette ligne",
         "CouperCtrl X",
         "CopierCtrl C",
         "CollerCtrl V",
       ]);
     await expect
-      .element(menu.getByRole("menuitem", { name: /Copier/ }))
+      .element(menu.getByRole("menuitem", { name: /^Copier\s*Ctrl C$/ }))
       .toHaveAttribute("aria-disabled", "true");
     await menu.getByRole("menuitem", { name: /Aller à la définition/ }).click();
     await expect.poll(() => screen.router.state.location.search.path).toBe(PRICE);

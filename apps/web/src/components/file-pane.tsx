@@ -20,7 +20,7 @@ import {
 } from "@repo/element-index";
 import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import {
   CircleX,
   CloudCheck,
@@ -156,10 +156,12 @@ import {
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { partAtLine } from "#src/lib/editor/part-at";
+import { projectEditorLink } from "#src/lib/links";
 import { versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useNow } from "#src/lib/time";
 import { useToast } from "#src/lib/toasts";
+import { copyText } from "#src/lib/ui/clipboard";
 import { handOffFocus } from "#src/lib/ui/focus";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 import { saidText } from "#src/lib/ui/said";
@@ -553,6 +555,29 @@ export function FilePane({
   // region is in the page before any of them. What the formatter said of an edit stays above the
   // tabs: it is a state of the code (written as written), not the end of an action.
   const closeNotice = t("explorer.closeNotice");
+  // The link to a line of this file, or to several, copied from a click on a line number or from
+  // the menu of the code (R49): its text says which, in a toast.
+  const router = useRouter();
+  const [linkCopied, setLinkCopied] = useState<string>();
+  const copyLineLink = async ({ from, to }: { from: number; to: number }) => {
+    const link = router.buildLocation(
+      projectEditorLink(project.slug, {
+        branch,
+        path,
+        line: from,
+        ...(to > from ? { lineTo: to } : {}),
+      }),
+    );
+    const copied = await copyText(`${window.location.origin}${link.href}`);
+    const said = from === to ? "code.linkToLine" : "code.linkToLines";
+    setLinkCopied(copied ? t(said, { from, to }) : t("code.linkFailed"));
+  };
+  useToast(
+    "file-line-link",
+    linkCopied === undefined
+      ? undefined
+      : { text: linkCopied, closeLabel: closeNotice, onClose: () => setLinkCopied(undefined) },
+  );
   useToast(
     "file-merge-failed",
     mergeFailure === undefined
@@ -706,7 +731,7 @@ export function FilePane({
   );
   // Opened at a place (a definition, a reference): the code shows, its caret there. Once the text
   // is in the editor, as the file and its draft are read; once per place asked.
-  const arriveAt = useEffectEvent(({ line, character }: CodeTarget) => {
+  const arriveAt = useEffectEvent(({ line, character, endLine }: CodeTarget) => {
     // After the frame the editor was drawn in, as « Voir dans le code » does.
     requestAnimationFrame(() => {
       if (!workflow) {
@@ -714,22 +739,28 @@ export function FilePane({
         // the arrival does not wait for the file to be read to know.
         if (kindOfPath(path) === "event") setPreferences({ eventView: "code" });
         if (kindOfPath(path) === "table") setPreferences({ tableView: "code" });
-        handle.current?.goTo(line, character);
+        handle.current?.goTo(line, character, endLine);
         return;
       }
       setTab("steps");
       showCode(line, character);
+      if (endLine !== undefined) handle.current?.goTo(line, character, endLine);
     });
     onArrived?.();
   });
   const shownToo = shown !== undefined && shown !== null && editorReady;
   const arriveLine = shownToo ? at?.line : undefined;
+  const arriveEnd = shownToo ? at?.endLine : undefined;
   const arriveCharacter = shownToo ? (at?.character ?? 0) : undefined;
   useEffect(() => {
     if (arriveLine !== undefined && arriveCharacter !== undefined) {
-      arriveAt({ line: arriveLine, character: arriveCharacter });
+      arriveAt({
+        line: arriveLine,
+        character: arriveCharacter,
+        ...(arriveEnd === undefined ? {} : { endLine: arriveEnd }),
+      });
     }
-  }, [arriveLine, arriveCharacter]);
+  }, [arriveLine, arriveCharacter, arriveEnd]);
   /** The part of the workflow the caret is in: what « Ouvrir dans le tiroir » opens. */
   const partAtCaret = () =>
     workflow && handle.current
@@ -1953,6 +1984,9 @@ export function FilePane({
                   onCommand={commands.run}
                   onOpenPart={openPart}
                   onNotice={commands.say}
+                  onCopyLink={() => {
+                    if (handle.current) void copyLineLink(handle.current.selectedLines());
+                  }}
                 >
                   <FileEditor
                     text={text}
@@ -1980,6 +2014,7 @@ export function FilePane({
                       setEditorReady(true);
                     }}
                     onCommand={commands.run}
+                    onLineLink={(lines) => void copyLineLink(lines)}
                   />
                 </CodeContextMenu>
               </Suspense>
