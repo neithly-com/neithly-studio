@@ -6,6 +6,11 @@ import { ChoiceSelect, InCode } from "#src/components/organigram/part-settings";
 /** The file of the engine that has its runs go one at a time: a project made before has none. */
 export const TURNS_FILE = "packages/workflow/src/turns.ts";
 
+/** Whether a workflow already has its runs go one at a time, in the code or by its setting. */
+export const usesOneAtATime = (workflow: IndexedWorkflow) =>
+  workflow.asCode?.oneAtATime !== undefined ||
+  (workflow.oneAtATime !== undefined && workflow.oneAtATime !== false);
+
 /**
  * Whether the runs of a workflow go one at a time (ADR 0031, K19): all of them, or by the value of
  * a field of its input.

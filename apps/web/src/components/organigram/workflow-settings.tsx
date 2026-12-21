@@ -7,7 +7,7 @@ import type { AddRule, EditRule } from "#src/components/code-rules";
 import type { Constrain } from "#src/components/field-constraints";
 import { type AddField, type EditField, FieldTable } from "#src/components/field-table";
 import type { KnownEvent } from "#src/components/organigram/add-part-menu";
-import { OneAtATime } from "#src/components/organigram/one-at-a-time";
+import { OneAtATime, usesOneAtATime } from "#src/components/organigram/one-at-a-time";
 import {
   ChoiceSelect,
   InCode,
@@ -421,15 +421,19 @@ export function WorkflowSettings({
           </>
         )}
       </Card>
-      <Card icon={ListOrdered} title={t("workflows:oneAtATime.title")}>
-        <OneAtATime
-          workflow={workflow}
-          eventSchema={started?.schema}
-          engineKnows={engineKnowsTurns}
-          disabled={locked}
-          onChoose={(oneAtATime) => onEdit({ kind: "workflow-one-at-a-time", oneAtATime })}
-        />
-      </Card>
+      {/* Idempotency keys and conditional writes answer a double start now (ADR 0060): the setting
+          stays for a workflow that already uses it, and is no longer offered to the others. */}
+      {usesOneAtATime(workflow) ? (
+        <Card icon={ListOrdered} title={t("workflows:oneAtATime.title")}>
+          <OneAtATime
+            workflow={workflow}
+            eventSchema={started?.schema}
+            engineKnows={engineKnowsTurns}
+            disabled={locked}
+            onChoose={(oneAtATime) => onEdit({ kind: "workflow-one-at-a-time", oneAtATime })}
+          />
+        </Card>
+      ) : null}
       <Card icon={Undo2} title={t("workflow.ifFails")}>
         <RollbackSwitch workflow={workflow} disabled={locked} onEdit={onEdit} />
       </Card>
