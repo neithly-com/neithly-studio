@@ -1,15 +1,16 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { argumentsOf, children, findAll, ifBranches, type Source } from "./syntax";
-import type {
-  DbCondition,
-  DbConditionGroup,
-  DbConnective,
-  DbOperation,
-  DbOperator,
-  Reference,
-  Value,
-  VirtualColumn,
+import {
+  type DbCondition,
+  type DbConditionGroup,
+  type DbConnective,
+  type DbOperation,
+  type DbOperator,
+  MAX_GROUP_DEPTH,
+  type Reference,
+  type Value,
+  type VirtualColumn,
 } from "./types";
 import { fieldsOrCode, valueOf } from "./values";
 import { isVirtualExpression, virtualExpression } from "./virtual-column";
@@ -509,10 +510,14 @@ function groupOf(
   table: string,
   source: Source,
   imports: Record<string, string>,
+  depth = 1,
 ): DbConditionGroup | undefined {
   const connective = connectiveOf(node, source, imports);
-  if (!connective) return undefined;
-  const conditions = argumentsOf(node).map((arg) => conditionOf(arg, table, source, imports));
+  if (!connective || depth > MAX_GROUP_DEPTH) return undefined;
+  const conditions = argumentsOf(node).map(
+    (arg) =>
+      conditionOf(arg, table, source, imports) ?? groupOf(arg, table, source, imports, depth + 1),
+  );
   return conditions.length > 0 && conditions.every((condition) => condition !== undefined)
     ? { connective, conditions }
     : undefined;

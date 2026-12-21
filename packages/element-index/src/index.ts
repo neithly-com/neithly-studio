@@ -103,6 +103,7 @@ export {
   type TextChange,
   type ValueEdit,
   type ValueInput,
+  type WhereLayout,
   type WorkflowEdit,
 } from "./edit";
 export { blockCode, methodCode } from "./edit-code";
@@ -184,5 +185,6 @@ export { type KnownElement, resolveWorkflow, tableOf } from "./resolve";
 export { UNIQUE_TYPES } from "./schema-fields";
 export { namesAt, toolNames } from "./scope";
 export type * from "./types";
+export { flatConditions, MAX_GROUP_DEPTH } from "./types";
 export { walkOutline } from "./workflow";
 export { inEnglish, say, type Said, type SayKey, type SayValues, speakWith } from "./say";

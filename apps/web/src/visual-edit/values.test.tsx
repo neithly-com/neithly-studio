@@ -2,10 +2,11 @@
 // The fake API and the texts it serves: fixtures.tsx.
 import "../styles.css";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getPreferences } from "#src/lib/preferences";
+import { pressToDrag } from "#src/lib/ui/press-to-drag";
 import {
   AT,
   CHARGE,
@@ -232,6 +233,42 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toContain('if (input.order_id === "" && (value === null && value === null)) {');
     await group.getByRole("button", { name: "Retirer le groupe" }).click();
     await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id === "") {');
+  });
+
+  it("(#517) drags a condition by its grip only, so that grabbing a field never drags the panel", async () => {
+    pressToDrag.delay = 0;
+    onTestFinished(() => {
+      pressToDrag.delay = 200;
+    });
+    const screen = await open();
+    await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    await drawer.getByRole("button", { name: "Formulaire" }).click();
+    await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
+    await expect
+      .poll(() => drawer.element().querySelectorAll("[data-condition-row]").length, SOON)
+      .toBe(2);
+    const rows = [...drawer.element().querySelectorAll<HTMLElement>("[data-condition-row]")];
+    // Nothing but the grips is draggable: a field, or the row around it, is not.
+    const draggable = [...drawer.element().querySelectorAll("[draggable=true]")];
+    expect(draggable).toHaveLength(2);
+    for (const row of rows) expect(row.getAttribute("draggable")).toBeNull();
+    for (const grip of draggable) expect(rows.some((row) => row.contains(grip))).toBe(true);
+    // The second dropped on the first goes before it: the two swap.
+    const transfer = new DataTransfer();
+    const fire = (element: Element, type: string) =>
+      element.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
+    const before = formats.length;
+    fire(draggable[1]!, "dragstart");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fire(rows[0]!, "dragover");
+    fire(rows[0]!, "drop");
+    await expect.poll(() => formats.length, SOON).toBeGreaterThan(before);
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(`if (value === null && input.order_id === "") {`);
   });
 
   it("opens the Code view at the condition from « Ouvrir dans le code », and at the value of a field", async () => {

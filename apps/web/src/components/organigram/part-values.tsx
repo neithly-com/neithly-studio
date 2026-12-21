@@ -1,6 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import type {
   DbCondition,
+  DbConditionGroup,
   DbConditionInput,
   DbConnective,
   DbOperation,
@@ -16,10 +17,11 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
-import { codeOf, Refusal, valueOfCode } from "@repo/element-index";
-import { Braces, List, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { codeOf, flatConditions, MAX_GROUP_DEPTH, Refusal, valueOfCode } from "@repo/element-index";
+import { Braces, GripVertical, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
+  type DragEvent,
   Fragment,
   type ReactNode,
   useId,
@@ -73,6 +75,7 @@ import {
   ARITHMETIC,
   type Piece,
 } from "#src/components/organigram/virtual-builder";
+import { type Level, levelAt, moved, samePath } from "#src/components/organigram/where-layout";
 import { methodTone } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
@@ -85,6 +88,7 @@ import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
 // The values of a part in its drawer (V3-valeur): the condition of an if, what an emission sends,
@@ -2152,15 +2156,19 @@ const OTHER: Record<DbConnective, DbConnective> = { and: "or", or: "and" };
 interface Adding {
   column: string;
   operator: DbOperator;
-  /** The group it goes in, by its place among the conditions; `"new"`: a group of its own. */
-  into?: number | "new";
+  /** The group it goes in, by the places of the groups from the `where` down; none: the `where`. */
+  into?: number[];
+  /** It starts a group of its own, at the end of that level, instead of joining its conditions. */
+  newGroup?: boolean;
 }
 
 /**
  * The conditions of a read, an update or a delete (« Où »): each a column of its table, a
  * comparison and a value, none for « est vide » and « n'est pas vide ». Those of a level are all
- * joined by « et » or all by « ou », as one `and(…)` or `or(…)` of Drizzle holds them; a group, in
- * parentheses, joins its own the other way. A new condition is given its column and its
+ * joined by « et » or all by « ou », as one `and(…)` or `or(…)` of Drizzle holds them, chosen once
+ * at the top of the level; a group, in parentheses, has its own, and groups nest to
+ * `MAX_GROUP_DEPTH` (#517). A condition or a group is dragged by its grip to another place, in
+ * another group or out of it. A new condition is given its column and its
  * comparison, then its value, and written then; so is a condition « est vide » given a comparison
  * with a value. An update and a delete keep their last one: without it, they would change or
  * delete every row.
@@ -2200,17 +2208,18 @@ function WhereEditor({
   // A condition with no value given a comparison that takes one: written once its value is.
   const [choosing, setChoosing] = useState<{
     index: number;
-    group?: number;
+    path: number[];
     operator: DbOperator;
   }>();
+  // What is dragged, by its place; and the place it would drop to, as « level:index ».
+  const [dragged, setDragged] = useState<number[]>();
+  const [over, setOver] = useState<string>();
+  const press = usePressToDrag();
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string>();
   const items = "conditions" in where ? where.conditions : [];
-  const connective = "conditions" in where ? where.connective : "and";
-  const count = items.reduce(
-    (sum, item) => sum + ("conditions" in item ? item.conditions.length : 1),
-    0,
-  );
+  const root: Level = "conditions" in where ? where : { connective: "and", conditions: [] };
+  const count = flatConditions(items).length;
   // The number of conditions before one was added, until the code is read again with it: its
   // form stays until then, or the condition would vanish from the drawer and come back.
   const [added, setAdded] = useState<number>();
@@ -2219,14 +2228,10 @@ function WhereEditor({
     setAdding(undefined);
   }
   const busy = writing || added !== undefined;
-  // « Groupe 1 » is the first group, whatever its place among the conditions.
-  const groupNumbers = items.map(
-    (_, at) => items.slice(0, at + 1).filter((item) => "connective" in item).length,
-  );
   // An update's only condition, or the only one of its only group, stays: the writer refuses it.
   // So does a delete's.
   const writes = operation === "update" || operation === "delete";
-  const lastOne = writes && items.length === 1;
+  const lastOne = writes && count === 1;
   const [first] = items;
   // The condition a delete added from the menu starts with: « id est dans [] », which no row holds.
   const holdsNoRow =
@@ -2243,13 +2248,12 @@ function WhereEditor({
       addButton.current.focus();
     }
   });
-  /** Where a condition goes: among the others, in the group `group`, or in a group of its own. */
-  const placeOf = (into: Adding["into"]): { group?: number; index: number } => {
-    if (into === undefined) return { index: items.length };
-    if (into === "new") return { group: items.length, index: 0 };
-    const group = items[into];
-    return { group: into, index: group && "conditions" in group ? group.conditions.length : 0 };
-  };
+  /** Where a condition goes: at the end of its level, or first in a group of its own there. */
+  const placeOf = ({ into = [], newGroup }: Adding) => ({
+    ...(into.length === 0 ? {} : { path: into }),
+    ...(newGroup ? { newGroup: true } : {}),
+    index: newGroup ? 0 : (levelAt(root, into)?.conditions.length ?? 0),
+  });
   // One edit of the conditions at a time, in the order they are asked. A change of one writes it
   // whole, from what it is by then: started from what the drawer shows, it would undo the change
   // before it, whose code is not read again yet.
@@ -2271,43 +2275,49 @@ function WhereEditor({
     }
     return written.current.conditions;
   };
-  const edit = (index: number, condition: DbConditionInput | undefined, group?: number) =>
-    onEdit({ kind: "where", ...part, ...(group === undefined ? {} : { group }), index, condition });
+  const edit = (index: number, condition: DbConditionInput | undefined, path: number[] = []) =>
+    onEdit({
+      kind: "where",
+      ...part,
+      ...(path.length === 0 ? {} : { path }),
+      index,
+      condition,
+    });
   /** Changes a condition, from what the code holds of it when its turn comes. */
   const change = (
     shown: DbCondition,
     index: number,
-    group: number | undefined,
+    path: number[],
     next: (now: DbConditionInput) => DbConditionInput | undefined,
   ) =>
     inTurn(async () => {
-      const place = `${group ?? ""}:${index}`;
-      const level = group === undefined ? { conditions: latest.current } : latest.current[group];
-      const read = level && "conditions" in level ? level.conditions[index] : undefined;
+      const place = `${path.join(".")}:${index}`;
+      const level = levelAt({ connective: "and", conditions: latest.current }, path);
+      const read = level?.conditions[index];
       const condition = next(
         unread().get(place) ?? inputOfCondition(read && !("conditions" in read) ? read : shown),
       );
       if (!condition) return undefined;
-      const why = await edit(index, condition, group);
+      const why = await edit(index, condition, path);
       if (why === undefined) unread().set(place, condition);
       return why;
     });
-  const link = (next: DbConnective, group?: number) =>
+  const link = (next: DbConnective, path: number[]) =>
     inTurn(() =>
       onEdit({
         kind: "connective",
         ...part,
-        ...(group === undefined ? {} : { group }),
+        ...(path.length === 0 ? {} : { path }),
         connective: next,
       }),
     );
-  const takeOff = async (index: number, group?: number) => {
+  const takeOff = async (index: number, path: number[] = []) => {
     // The places of the conditions after it change: one on its way would be another's.
     setChoosing(undefined);
     setWriting(true);
     setError(undefined);
     try {
-      const why = await inTurn(() => edit(index, undefined, group));
+      const why = await inTurn(() => edit(index, undefined, path));
       setError(why);
       if (why === undefined) refocus.current = true;
     } catch (failure) {
@@ -2317,125 +2327,231 @@ function WhereEditor({
       setWriting(false);
     }
   };
-  const start = (into?: number | "new") => {
+  const start = (into: number[] = [], newGroup = false) => {
     setChoosing(undefined);
     setAdding({
       column: columns[0] ?? "",
       operator: "eq",
-      ...(into === undefined ? {} : { into }),
+      ...(into.length === 0 ? {} : { into }),
+      ...(newGroup ? { newGroup } : {}),
     });
     setError(undefined);
   };
-  const joiner = (label: string, held: DbConnective, group?: number) => (
-    <ChoiceSelect
-      label={label}
-      hideLabel
-      value={DB_CONNECTIVES[held]}
-      options={CONNECTIVES.map((connective) => DB_CONNECTIVES[connective])}
-      disabled={disabled || busy}
-      className="w-20"
-      title={t("filter.linkHint")}
-      onChoose={(word) => link(connectiveOf(word) ?? held, group)}
-    />
+  /** Writes the conditions with the dragged item at its new place, as the drop says. */
+  const drop = async (to: number[], index: number) => {
+    const from = dragged;
+    setDragged(undefined);
+    setOver(undefined);
+    if (!from) return;
+    const layout = moved(root, from, to, index);
+    if (!layout) return;
+    setWriting(true);
+    setError(undefined);
+    setChoosing(undefined);
+    try {
+      setError(await inTurn(() => onEdit({ kind: "arrange", ...part, layout })));
+    } catch (failure) {
+      console.error(failure);
+      setError(writeFailed());
+    } finally {
+      setWriting(false);
+    }
+  };
+  const joiner = (level: Level, path: number[]) => (
+    <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+      <span aria-hidden>{t("filter.connective")}</span>
+      <ChoiceSelect
+        label={t("filter.connective")}
+        hideLabel
+        value={DB_CONNECTIVES[level.connective]}
+        options={CONNECTIVES.map((connective) => DB_CONNECTIVES[connective])}
+        disabled={disabled || busy}
+        className="w-20"
+        title={t("filter.linkHint")}
+        onChoose={(word) => link(connectiveOf(word) ?? level.connective, path)}
+      />
+    </div>
   );
+  /** The grip a condition or a group is dragged by; the item it belongs to follows the pointer. */
+  const grip = (here: number[]) =>
+    !readOnly && (
+      <span
+        draggable={!(disabled || busy)}
+        aria-label={t("filter.drag")}
+        className="mt-1.5 inline-flex shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+        onPointerDown={press.onPointerDown}
+        onDragStart={(event) => {
+          event.stopPropagation();
+          // A click that slips is no drag: it starts after a short press (interface guide).
+          if (!press.allows(event)) return;
+          event.dataTransfer.effectAllowed = "move";
+          const item = event.currentTarget.closest("[data-where-item]");
+          if (item) event.dataTransfer.setDragImage(item, 12, 12);
+          setDragged(here);
+        }}
+        onDragEnd={() => {
+          setDragged(undefined);
+          setOver(undefined);
+        }}
+      >
+        <GripVertical aria-hidden className="size-4" />
+      </span>
+    );
+  /**
+   * What a place of the conditions does with a dragged item over it: an item takes it before or
+   * after itself, by the half the pointer is over; the body of a group, at its end.
+   */
+  const target = (to: number[], index: (half: "before" | "after") => number) => ({
+    onDragOver: (event: DragEvent) => {
+      if (!dragged) return;
+      const box = event.currentTarget.getBoundingClientRect();
+      const at = index(event.clientY < box.top + box.height / 2 ? "before" : "after");
+      event.stopPropagation();
+      if (!moved(root, dragged, to, at)) {
+        setOver(undefined);
+        return;
+      }
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      setOver(`${to.join(".")}:${at}`);
+    },
+    onDrop: (event: DragEvent) => {
+      if (!dragged) return;
+      const box = event.currentTarget.getBoundingClientRect();
+      const at = index(event.clientY < box.top + box.height / 2 ? "before" : "after");
+      event.preventDefault();
+      event.stopPropagation();
+      void drop(to, at);
+    },
+  });
+  /** The place an item takes among those of its level, by the half it is dropped on. */
+  const itemTarget = (path: number[], index: number) =>
+    target(path, (half) => (half === "before" ? index : index + 1));
+  /** The line that says where the dragged item would land: above this item, or below the last. */
+  const marks = (path: number[], index: number) => {
+    const last = (levelAt(root, path)?.conditions.length ?? 0) - 1;
+    const line = (key: string, edge: string) =>
+      over === `${path.join(".")}:${key}` && (
+        <span
+          aria-hidden
+          data-where-line
+          className={cn("pointer-events-none absolute inset-x-0 h-0.5 rounded bg-primary", edge)}
+        />
+      );
+    return (
+      <>
+        {line(String(index), "-top-1.5")}
+        {index === last && line(String(index + 1), "-bottom-1.5")}
+      </>
+    );
+  };
   const conditionRow = (
     condition: DbCondition,
     index: number,
-    group: number | undefined,
+    path: number[],
     removable: boolean,
   ) => {
     const { column } = condition;
     const here =
-      choosing?.index === index && choosing.group === group ? choosing.operator : undefined;
+      choosing?.index === index && samePath(choosing.path, path) ? choosing.operator : undefined;
     const operator = here ?? condition.operator;
     const symbol = DB_SYMBOLS[operator];
     const expected = OF_THE_COLUMN.has(operator) ? columnType?.(column) : undefined;
     const list = operator === "inArray" ? listOfColumn(columnType?.(column)) : undefined;
     /** Another comparison: with no value, or the value kept; « est vide » waits for one. */
     const compare = (next: DbOperator) =>
-      change(condition, index, group, (now) => {
+      change(condition, index, path, (now) => {
         setChoosing(undefined);
         if (next === now.operator) return undefined;
         if (NO_VALUE.has(next)) return { column: now.column, operator: next };
         if (!now.value) {
-          setChoosing({ index, operator: next, ...(group === undefined ? {} : { group }) });
+          setChoosing({ index, operator: next, path });
           return undefined;
         }
         return { ...now, operator: next, value: valueAcross(now.operator, next, now.value) };
       });
     return (
-      <div data-condition={index} className="flex flex-col gap-2 rounded-md border p-2">
-        <div className="flex items-start gap-2">
-          <ChoiceSelect
-            label={t("column")}
-            hideLabel
-            value={column}
-            options={columns}
-            disabled={disabled || busy}
-            // The column takes the room the comparison and the trash can leave.
-            rootClassName="min-w-0 flex-1"
-            className="w-full"
-            onChoose={(next) =>
-              change(condition, index, group, (now) => ({ ...now, column: next }))
-            }
-          />
-          <ChoiceSelect
-            label={t("comparison")}
-            hideLabel
-            value={symbol}
-            options={symbols()}
-            disabled={disabled || busy}
-            rootClassName="shrink-0"
-            className="w-28"
-            onChoose={(next) => compare(operatorOf(next) ?? condition.operator)}
-          />
-          {!readOnly && removable && (
-            <RemoveButton
-              label={t("filter.remove", { column })}
+      <div
+        data-condition={index}
+        data-where-item
+        className="relative flex items-start gap-2 rounded-md border p-2"
+        {...itemTarget(path, index)}
+      >
+        {marks(path, index)}
+        {grip([...path, index])}
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex items-start gap-2">
+            <ChoiceSelect
+              label={t("column")}
+              hideLabel
+              value={column}
+              options={columns}
               disabled={disabled || busy}
-              onClick={() => void takeOff(index, group)}
+              // The column takes the room the comparison and the trash can leave.
+              rootClassName="min-w-0 flex-1"
+              className="w-full"
+              onChoose={(next) =>
+                change(condition, index, path, (now) => ({ ...now, column: next }))
+              }
+            />
+            <ChoiceSelect
+              label={t("comparison")}
+              hideLabel
+              value={symbol}
+              options={symbols()}
+              disabled={disabled || busy}
+              rootClassName="shrink-0"
+              className="w-28"
+              onChoose={(next) => compare(operatorOf(next) ?? condition.operator)}
+            />
+            {!readOnly && removable && (
+              <RemoveButton
+                label={t("filter.remove", { column })}
+                disabled={disabled || busy}
+                onClick={() => void takeOff(index, path)}
+              />
+            )}
+          </div>
+          {!NO_VALUE.has(operator) && (
+            <ValueEditor
+              // Another column, another control: a yes or no, a list, a moment.
+              key={keyOfControl(expected, list)}
+              label={`${column} ${symbol}`}
+              value={here ? undefined : condition.value}
+              expected={expected}
+              list={list}
+              names={names}
+              inputFields={inputFields}
+              hint={VALUE_HINTS[operator]}
+              disabled={disabled || busy}
+              {...placed(places, (typed) => ({
+                kind: "where",
+                ...part,
+                ...(path.length === 0 ? {} : { path }),
+                index,
+                condition: { column, operator, value: typed },
+              }))}
+              onCommit={async (typed) => {
+                const why = await change(condition, index, path, (now) => {
+                  // Typed for the comparison shown; another chosen just before takes it as its own.
+                  const to = here || NO_VALUE.has(now.operator) ? operator : now.operator;
+                  return {
+                    column: now.column,
+                    operator: to,
+                    value: valueAcross(operator, to, typed),
+                  };
+                });
+                if (why === undefined && here) setChoosing(undefined);
+                return why;
+              }}
             />
           )}
         </div>
-        {!NO_VALUE.has(operator) && (
-          <ValueEditor
-            // Another column, another control: a yes or no, a list, a moment.
-            key={keyOfControl(expected, list)}
-            label={`${column} ${symbol}`}
-            value={here ? undefined : condition.value}
-            expected={expected}
-            list={list}
-            names={names}
-            inputFields={inputFields}
-            hint={VALUE_HINTS[operator]}
-            disabled={disabled || busy}
-            {...placed(places, (typed) => ({
-              kind: "where",
-              ...part,
-              ...(group === undefined ? {} : { group }),
-              index,
-              condition: { column, operator, value: typed },
-            }))}
-            onCommit={async (typed) => {
-              const why = await change(condition, index, group, (now) => {
-                // Typed for the comparison shown; another chosen just before takes it as its own.
-                const to = here || NO_VALUE.has(now.operator) ? operator : now.operator;
-                return {
-                  column: now.column,
-                  operator: to,
-                  value: valueAcross(operator, to, typed),
-                };
-              });
-              if (why === undefined && here) setChoosing(undefined);
-              return why;
-            }}
-          />
-        )}
       </div>
     );
   };
   const addForm = (state: Adding) => {
-    const place = placeOf(state.into);
+    const place = placeOf(state);
     const expected = OF_THE_COLUMN.has(state.operator)
       ? columnType?.(state.column.trim())
       : undefined;
@@ -2475,9 +2591,11 @@ function WhereEditor({
     };
     return (
       <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
-        {state.into === "new" && (
+        {state.newGroup && (
           <p className="text-xs text-muted-foreground">
-            {t("filter.newGroup", { word: DB_CONNECTIVES[OTHER[connective]] })}
+            {t("filter.newGroup", {
+              word: DB_CONNECTIVES[OTHER[levelAt(root, state.into ?? [])?.connective ?? "and"]],
+            })}
           </p>
         )}
         <div className="flex items-center gap-2">
@@ -2577,6 +2695,84 @@ function WhereEditor({
       </div>
     );
   };
+  // A border per level of group, so that a group in a group reads as one.
+  const BORDERS = ["border-sky-500/60", "border-amber-500/60", "border-emerald-500/60"];
+  const groupView = (group: DbConditionGroup, here: number[]) => (
+    <div
+      role="group"
+      aria-label={t("filter.group")}
+      data-where-item
+      data-where-group
+      className={cn(
+        "relative flex flex-col gap-2 rounded-md border-2 p-2",
+        BORDERS[(here.length - 1) % BORDERS.length],
+      )}
+      // Over its body, a dragged item goes last in it; over its top line, before or after it.
+      {...target(here, () => group.conditions.length)}
+    >
+      {marks(here.slice(0, -1), here.at(-1) as number)}
+      <div
+        className="flex items-center gap-2"
+        {...target(here.slice(0, -1), () => here.at(-1) as number)}
+      >
+        {grip(here)}
+        {/* Above its conditions, one switch for them all (« et » or « ou »). */}
+        <span className="mr-auto">{joiner(group, here)}</span>
+        {!readOnly && !(writes && flatConditions(group.conditions).length === count) && (
+          <RemoveButton
+            label={t("filter.removeGroup")}
+            disabled={disabled || busy}
+            onClick={() => void takeOff(here.at(-1) as number, here.slice(0, -1))}
+          />
+        )}
+      </div>
+      {levelView(group, here)}
+    </div>
+  );
+  /** The conditions and groups of a level, then what adds to it. */
+  const levelView = (level: Level, path: number[]): ReactNode => {
+    const adder = adding && samePath(adding.into, path) ? adding : undefined;
+    return (
+      <div className="flex flex-col gap-2">
+        {level.conditions.map((item, index) => {
+          const here = [...path, index];
+          return (
+            <Fragment key={index}>
+              {"connective" in item
+                ? groupView(item, here)
+                : conditionRow(item, index, path, !lastOne)}
+            </Fragment>
+          );
+        })}
+        {adder
+          ? addForm(adder)
+          : canAdd && (
+              <div className="flex flex-wrap gap-1">
+                <Button
+                  ref={path.length === 0 ? addButton : undefined}
+                  variant="ghost"
+                  size="sm"
+                  disabled={disabled || busy}
+                  onClick={() => start(path)}
+                >
+                  <Plus aria-hidden /> {t("filter.add")}
+                </Button>
+                {level.conditions.length > 0 && path.length < MAX_GROUP_DEPTH && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    title={t("filter.groupHint", { word: DB_CONNECTIVES[OTHER[level.connective]] })}
+                    disabled={disabled || busy}
+                    onClick={() => start(path, true)}
+                  >
+                    <Plus aria-hidden /> {t("filter.addGroup")}
+                  </Button>
+                )}
+              </div>
+            )}
+      </div>
+    );
+  };
   // One condition on its way at a time: the buttons to add come back once it is written.
   const canAdd = !readOnly && adding === undefined;
   const [open, toggle] = useGroupOpen("filter");
@@ -2596,7 +2792,6 @@ function WhereEditor({
                 : operation === "sum"
                   ? t("filter.sum")
                   : t("filter.read")}
-          {items.length > 1 && ` ${t("filter.levels")}`}
         </p>
         {/* An update added from the menu starts so: it changes no row before a column is given. */}
         {writes && items.length === 0 && "conditions" in where && (
@@ -2614,83 +2809,11 @@ function WhereEditor({
           <InCode code={where.code} then={t("inCode.them")} />
         ) : (
           <>
-            {items.map((item, at) => (
-              <Fragment key={at}>
-                {at > 0 && joiner(t("filter.link", { first: at, second: at + 1 }), connective)}
-                {"connective" in item ? (
-                  <div
-                    role="group"
-                    aria-label={t("filter.group", { number: groupNumbers[at] })}
-                    className="flex flex-col gap-2 rounded-md border border-l-4 border-l-primary/40 p-2"
-                  >
-                    <span aria-hidden className="text-xs font-medium text-muted-foreground">
-                      {t("filter.group", { number: groupNumbers[at] })}
-                    </span>
-                    {item.conditions.map((condition, index) => (
-                      <Fragment key={index}>
-                        {index > 0 &&
-                          joiner(
-                            t("filter.linkInGroup", {
-                              first: index,
-                              second: index + 1,
-                              group: groupNumbers[at],
-                            }),
-                            item.connective,
-                            at,
-                          )}
-                        {conditionRow(
-                          condition,
-                          index,
-                          at,
-                          !(lastOne && item.conditions.length === 1),
-                        )}
-                      </Fragment>
-                    ))}
-                    {adding?.into === at
-                      ? addForm(adding)
-                      : canAdd && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="self-start"
-                            disabled={disabled || busy}
-                            onClick={() => start(at)}
-                          >
-                            <Plus aria-hidden /> {t("filter.addToGroup")}
-                          </Button>
-                        )}
-                  </div>
-                ) : (
-                  conditionRow(item, at, undefined, !lastOne)
-                )}
-              </Fragment>
-            ))}
-            {adding && (adding.into === undefined || adding.into === "new")
-              ? addForm(adding)
-              : canAdd && (
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      ref={addButton}
-                      variant="ghost"
-                      size="sm"
-                      disabled={disabled || busy}
-                      onClick={() => start()}
-                    >
-                      <Plus aria-hidden /> {t("filter.add")}
-                    </Button>
-                    {items.length > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        title={t("filter.groupHint", { word: DB_CONNECTIVES[OTHER[connective]] })}
-                        disabled={disabled || busy}
-                        onClick={() => start("new")}
-                      >
-                        <Plus aria-hidden /> {t("filter.addGroup")}
-                      </Button>
-                    )}
-                  </div>
-                )}
+            {/* One « et » or « ou » at the top of the level, as one `and(…)` or `or(…)` holds it. */}
+            {items.length > 1 && <div>{joiner(root, [])}</div>}
+            <div className="flex flex-col gap-2" {...target([], () => root.conditions.length)}>
+              {levelView(root, [])}
+            </div>
           </>
         )}
         <FieldError className="text-xs">{error}</FieldError>

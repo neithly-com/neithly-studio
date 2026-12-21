@@ -153,12 +153,20 @@ describe("moving a condition in its tree (#517)", () => {
 
   it("refuses a group into itself, and a tree deeper than the form draws", () => {
     expect(moved("(a === 1 || b === 2) && c === 3", [0], [0, 1])).toBeUndefined();
-    expect(MAX_CONDITION_DEPTH).toBe(3);
+    expect(MAX_CONDITION_DEPTH).toBe(4);
     const deep = conditionTree("a === 1 && (b === 2 || (c === 3 && (d === 4 || e === 5)))")!;
     expect(conditionDepth(deep)).toBe(4);
     expect(
       moveCondition(conditionTree("x === 1 && (b === 2 || (c === 3 && d === 4))")!, [0], [1, 1, 0]),
     ).toBeDefined();
+    // A group put in the innermost one would be a fourth below the root: refused.
+    expect(
+      moveCondition(
+        conditionTree("(x === 1 && y === 2) || (a === 1 && (b === 2 || (c === 3 && d === 4)))")!,
+        [0],
+        [1, 1, 1, 0],
+      ),
+    ).toBeUndefined();
   });
 });
 

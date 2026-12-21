@@ -293,12 +293,20 @@ describe("the database steps the reader reads", () => {
   });
 
   it("gives the conditions as code when they are not each a comparison of a column", () => {
-    // Parentheses in parentheses, or an `or` that holds nothing.
+    // Parentheses in parentheses, in parentheses, in parentheses (three groups are read), or an `or`
+    // that holds nothing.
     expect(
       whereIn(
-        "and(eq(ordersTable.id, orderId), or(lt(ordersTable.total_cents, 5), and(gte(ordersTable.total_cents, 1))))",
+        "and(eq(ordersTable.id, orderId), or(lt(ordersTable.total_cents, 5), and(gte(ordersTable.total_cents, 1), or(eq(ordersTable.id, 1), and(eq(ordersTable.id, 2))))))",
       ),
     ).toHaveProperty("code");
+    expect(
+      whereIn(
+        "and(eq(ordersTable.id, orderId), or(lt(ordersTable.total_cents, 5), and(gte(ordersTable.total_cents, 1), or(eq(ordersTable.id, 1)))))",
+      ),
+    ).toMatchObject({
+      conditions: [{}, { conditions: [{}, { conditions: [{}, { connective: "or" }] }] }],
+    });
     expect(whereIn("or()")).toEqual({ code: "or()" });
     expect(whereIn('like(ordersTable.status, "%paid%")')).toEqual({
       code: 'like(ordersTable.status, "%paid%")',

@@ -283,6 +283,8 @@
     "conditionsInCode": "These conditions are not written one by one: change them in the Code view.",
     "groupOneByOne": "The conditions of a group are changed one by one.",
     "groupAmongOthers": "A group goes among other conditions: add one first.",
+    "groupTooDeep": "A group goes no deeper than {{depth}} levels.",
+    "arrangement": "The conditions do not match what the step has: change them again.",
     "noGroup": "This step does not have this group.",
     "connective": "{{connective}} does not join conditions: “and” and “or” do.",
     "aloneNotJoined": "A condition on its own is joined to nothing: add another one.",

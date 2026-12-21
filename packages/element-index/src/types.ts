@@ -147,15 +147,26 @@ export interface DbCondition {
 /** How conditions hold together: all of them (`and`), or one at least (`or`). */
 export type DbConnective = "and" | "or";
 
+/**
+ * How deep groups nest in a `where`: a group in a group in a group (#517). More would be code no
+ * one reads at a glance, and the console draws no further.
+ */
+export const MAX_GROUP_DEPTH = 3;
+
 /** `or(eq(…), eq(…))` among the conditions of a `where`: conditions in parentheses. */
 export interface DbConditionGroup {
   connective: DbConnective;
-  conditions: DbCondition[];
+  conditions: (DbCondition | DbConditionGroup)[];
+}
+
+/** Every condition among those of a `where`, groups opened, in their order. */
+export function flatConditions(items: readonly (DbCondition | DbConditionGroup)[]): DbCondition[] {
+  return items.flatMap((item) => ("conditions" in item ? flatConditions(item.conditions) : [item]));
 }
 
 /**
  * The conditions of a `where`: one alone, or those of the `and(…)` or `or(…)` it is, each a
- * condition or a group of conditions (one level of parentheses).
+ * condition or a group of conditions, groups nesting up to `MAX_GROUP_DEPTH` deep.
  */
 export interface DbWhere {
   connective: DbConnective;

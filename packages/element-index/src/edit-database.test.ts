@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { WhereLayout } from "./edit";
 import { applyChanges, type Edit, editWorkflow, methodCode, type NewPart, readFile } from "./index";
 import type { IndexedWorkflow, OutlineNode } from "./types";
 import { walkOutline } from "./workflow";
@@ -80,12 +81,20 @@ const applied = (key: string, edit: (at: number) => Edit, text = STOCK) => {
 const where =
   (index: number, condition?: Extract<Edit, { kind: "where" }>["condition"]) => (at: number) =>
     ({ kind: "where", at, index, condition }) as const;
+/** A condition of the group at `path` among the groups; `newGroup` starts a group in that level. */
 const inGroup =
-  (group: number, index: number, condition?: Extract<Edit, { kind: "where" }>["condition"]) =>
+  (
+    path: number[],
+    index: number,
+    condition?: Extract<Edit, { kind: "where" }>["condition"],
+    newGroup?: true,
+  ) =>
   (at: number) =>
-    ({ kind: "where", at, group, index, condition }) as const;
-const holding = (connective: "and" | "or", group?: number) => (at: number) =>
-  ({ kind: "connective", at, connective, ...(group === undefined ? {} : { group }) }) as const;
+    ({ kind: "where", at, path, index, condition, ...(newGroup && { newGroup }) }) as const;
+const holding = (connective: "and" | "or", path?: number[]) => (at: number) =>
+  ({ kind: "connective", at, connective, ...(path === undefined ? {} : { path }) }) as const;
+const arranged = (layout: WhereLayout) => (at: number) =>
+  ({ kind: "arrange", at, layout }) as const;
 const column = (name: string, value?: { reference: string } | { fixed: string }) => (at: number) =>
   ({ kind: "field", in: "values", at, name, value }) as const;
 const noRow = (fail?: { status?: number; message?: string }) => (at: number) =>
@@ -346,12 +355,12 @@ describe("the groups of conditions the writer writes", () => {
   );
 
   it("starts a group the other way, writes its conditions, and changes how each holds", () => {
-    const started = applied("order", inGroup(1, 0, paid));
+    const started = applied("order", inGroup([], 0, paid, true));
     expect(lineWith(started, ".where(")).toBe(
       '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"))))',
     );
     expect(lineWith(started, "drizzle-orm")).toBe('import { and, eq, or } from "drizzle-orm";');
-    const two = applied("order", inGroup(1, 1, few), started);
+    const two = applied("order", inGroup([1], 1, few), started);
     expect(lineWith(two, ".where(")).toBe(lineWith(GROUPED, ".where("));
     expect(lineWith(two, "drizzle-orm")).toBe('import { and, eq, lt, or } from "drizzle-orm";');
     expect(databaseOf(two, "order")?.where).toEqual({
@@ -368,12 +377,12 @@ describe("the groups of conditions the writer writes", () => {
       ],
     });
 
-    const set = applied("order", inGroup(1, 0, { ...paid, operator: "ne" }), GROUPED);
+    const set = applied("order", inGroup([1], 0, { ...paid, operator: "ne" }), GROUPED);
     expect(lineWith(set, ".where(")).toContain('or(ne(ordersTable.status, "paid"), lt(');
     // `eq` stays: the first condition and the update read it.
     expect(lineWith(set, "drizzle-orm")).toBe('import { and, eq, lt, ne, or } from "drizzle-orm";');
 
-    const both = applied("order", holding("and", 1), GROUPED);
+    const both = applied("order", holding("and", [1]), GROUPED);
     expect(lineWith(both, ".where(")).toContain(', and(eq(ordersTable.status, "paid"), lt(');
     expect(lineWith(both, "drizzle-orm")).toBe('import { and, eq, lt } from "drizzle-orm";');
     const either = applied("order", holding("or"), GROUPED);
@@ -387,11 +396,11 @@ describe("the groups of conditions the writer writes", () => {
   });
 
   it("takes a group's conditions off, and the group with its last", () => {
-    const one = applied("order", inGroup(1, 0), GROUPED);
+    const one = applied("order", inGroup([1], 0), GROUPED);
     expect(lineWith(one, ".where(")).toBe(
       ".where(and(eq(ordersTable.id, orderId), or(lt(ordersTable.total_cents, 3))))",
     );
-    const none = applied("order", inGroup(1, 0), one);
+    const none = applied("order", inGroup([1], 0), one);
     expect(lineWith(none, ".where(")).toBe(".where(eq(ordersTable.id, orderId))");
     expect(lineWith(none, "drizzle-orm")).toBe('import { eq } from "drizzle-orm";');
     // A whole group by its place among the conditions; the first, and the group holds them all.
@@ -410,16 +419,16 @@ describe("the groups of conditions the writer writes", () => {
 
   it("refuses a group alone, a group changed as one condition, and what is not there", () => {
     const bare = STOCK.replace("\n      .where(eq(ordersTable.id, orderId))", "");
-    expect(apply("order", inGroup(0, 0, paid), bare)).toEqual({
+    expect(apply("order", inGroup([], 0, paid, true), bare)).toEqual({
       refused: "A group goes among other conditions: add one first.",
     });
     expect(apply("order", where(1, paid), GROUPED)).toEqual({
       refused: "The conditions of a group are changed one by one.",
     });
-    expect(apply("order", inGroup(0, 0, paid), GROUPED)).toEqual({
+    expect(apply("order", inGroup([0], 0, paid), GROUPED)).toEqual({
       refused: "This step does not have this group.",
     });
-    expect(apply("order", inGroup(1, 3, paid), GROUPED)).toEqual({
+    expect(apply("order", inGroup([1], 3, paid), GROUPED)).toEqual({
       refused: "This step does not have this condition.",
     });
     expect(apply("order", holding("or"))).toEqual({
@@ -438,9 +447,130 @@ describe("the groups of conditions the writer writes", () => {
       ".where(eq(productsTable.id, orderId))",
       ".where(and(or(eq(productsTable.id, orderId))))",
     );
-    expect(apply("mark", inGroup(0, 0), kept)).toEqual({
+    expect(apply("mark", inGroup([0], 0), kept)).toEqual({
       refused:
         "An update keeps at least one condition: without it, it would change every row of its table.",
+    });
+  });
+});
+
+describe("the groups in groups, and the conditions moved among them", () => {
+  const few = { column: "total_cents", operator: "lt", value: { fixed: 3 } } as const;
+  const ABC = STOCK.replace(
+    'import { eq } from "drizzle-orm";',
+    'import { and, eq, lt, or } from "drizzle-orm";',
+  ).replace(
+    ".where(eq(ordersTable.id, orderId))",
+    '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3))))',
+  );
+  const id = { from: [0] };
+  const paid = { from: [1, 0] };
+  const total = { from: [1, 1] };
+
+  it("starts a group in a group, no deeper than three, and reads it again", () => {
+    const deeper = applied("order", inGroup([1], 0, few, true), ABC);
+    expect(lineWith(deeper, ".where(")).toBe(
+      '.where(and(eq(ordersTable.id, orderId), or(eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3), and(lt(ordersTable.total_cents, 3)))))',
+    );
+    expect(databaseOf(deeper, "order")?.where).toMatchObject({
+      conditions: [{}, { connective: "or", conditions: [{}, {}, { connective: "and" }] }],
+    });
+    const edited = applied("order", inGroup([1, 2], 0, { ...few, operator: "gt" }), deeper);
+    expect(lineWith(edited, ".where(")).toContain("and(gt(ordersTable.total_cents, 3))");
+    const flipped = applied("order", holding("or", [1, 2]), deeper);
+    expect(lineWith(flipped, ".where(")).toContain("or(lt(ordersTable.total_cents, 3))))");
+    const third = applied("order", inGroup([1, 2], 0, few, true), deeper);
+    expect(databaseOf(third, "order")?.where).toMatchObject({
+      conditions: [
+        {},
+        { conditions: [{}, {}, { connective: "and", conditions: [{}, { connective: "or" }] }] },
+      ],
+    });
+    expect(apply("order", inGroup([1, 2, 1], 0, few, true), third)).toEqual({
+      refused: "A group goes no deeper than 3 levels.",
+    });
+    // Taken off, the last condition of a nested group takes the group with it.
+    expect(lineWith(applied("order", inGroup([1, 2], 0), deeper), ".where(")).toBe(
+      lineWith(ABC, ".where("),
+    );
+  });
+
+  it("moves conditions among the groups as written, and drops the group left empty", () => {
+    const out = applied(
+      "order",
+      arranged({ connective: "and", items: [id, paid, { connective: "or", items: [total] }] }),
+      ABC,
+    );
+    expect(lineWith(out, ".where(")).toBe(
+      '.where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, "paid"), or(lt(ordersTable.total_cents, 3))))',
+    );
+    const emptied = applied(
+      "order",
+      arranged({
+        connective: "and",
+        items: [id, { connective: "or", items: [] }, { connective: "or", items: [paid, total] }],
+      }),
+      ABC,
+    );
+    expect(lineWith(emptied, ".where(")).toBe(lineWith(ABC, ".where("));
+    const nested = applied(
+      "order",
+      arranged({
+        connective: "or",
+        items: [{ connective: "and", items: [id, { connective: "or", items: [paid, total] }] }],
+      }),
+      ABC,
+    );
+    // A group alone is the `where`.
+    expect(lineWith(nested, ".where(")).toBe(lineWith(ABC, ".where("));
+    const single = applied(
+      "order",
+      arranged({ connective: "and", items: [{ connective: "or", items: [id, paid, total] }] }),
+      ABC,
+    );
+    expect(lineWith(single, ".where(")).toBe(
+      '.where(or(eq(ordersTable.id, orderId), eq(ordersTable.status, "paid"), lt(ordersTable.total_cents, 3)))',
+    );
+    expect(lineWith(single, "drizzle-orm")).toBe('import { eq, lt, or } from "drizzle-orm";');
+  });
+
+  it("writes a single condition as the where itself, whatever its level's connective", () => {
+    const one = applied(
+      "order",
+      arranged({ connective: "or", items: [id, { connective: "or", items: [] }] }),
+      applied("order", where(1), ABC),
+    );
+    expect(lineWith(one, ".where(")).toBe(".where(eq(ordersTable.id, orderId))");
+  });
+
+  it("refuses a layout that loses or repeats a condition, or nests too deep", () => {
+    const refusal = {
+      refused: "The conditions do not match what the step has: change them again.",
+    };
+    expect(apply("order", arranged({ connective: "and", items: [id, paid] }), ABC)).toEqual(
+      refusal,
+    );
+    expect(
+      apply("order", arranged({ connective: "and", items: [id, paid, paid, total] }), ABC),
+    ).toEqual(refusal);
+    const four: WhereLayout = {
+      connective: "and",
+      items: [
+        id,
+        {
+          connective: "or",
+          items: [
+            paid,
+            {
+              connective: "and",
+              items: [{ connective: "or", items: [{ connective: "and", items: [total] }] }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(apply("order", arranged(four), ABC)).toEqual({
+      refused: "A group goes no deeper than 3 levels.",
     });
   });
 });

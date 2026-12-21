@@ -424,8 +424,12 @@ way.
   condition and joins the next ones in the other way than the level around it (`or` among `and`s),
   which is what one wants when adding a group; a condition alone in a group keeps its own (`or(c)`),
   so that the next one still joins that way. A group only goes among other conditions, and leaves
-  with its last one. There is only one level of groups: conditions with a group in a group stay to
-  the Code view.
+  with its last one. There was only one level of groups at first; since #517 groups nest to three
+  deep (the `where` apart), each with one and/or switch at its top and no name, and a condition or a
+  group is dragged by its grip to another place. A move is one `arrange` edit that writes the whole
+  `where` again from a layout, each condition kept as it is written; the writer refuses a layout
+  that loses or repeats one, or goes deeper than three. Beyond three, the conditions stay to the
+  Code view.
 - **The comparisons in words** (batch 3 of the database steps): "contains" is `ilike`, whatever the
   case, with the pattern `%…%`. A text is written in it with its `%`, `_` and `\` escaped, so that
   it is searched as is; a name or an expression goes between the `%` of a template

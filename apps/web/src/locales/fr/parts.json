@@ -494,7 +494,7 @@
     "type": "Type <code>{{type}}</code>"
   },
   "filter": {
-    "linkHint": "Et : les deux conditions ; ou : l'une ou l'autre. Les liens d'un même niveau changent ensemble.",
+    "linkHint": "Et : toutes les conditions ; ou : l'une d'elles suffit.",
     "remove": "Retirer la condition sur {{column}}",
     "giveUp": "Ne pas ajouter cette condition",
     "title": "Où",
@@ -505,17 +505,16 @@
     "deletesAll": "Sans condition, elle supprime toutes les lignes de sa table : ajoutez-en une.",
     "updatesAll": "Sans condition, elle change toutes les lignes de sa table : ajoutez-en une.",
     "holdsNoRow": "Elle ne supprime encore aucune ligne : aucune n'a {{column}} dans une liste vide. Changez cette condition.",
-    "link": "Lien entre les conditions {{first}} et {{second}}",
-    "group": "Groupe {{number}}",
-    "linkInGroup": "Lien entre les conditions {{first}} et {{second}} du groupe {{group}}",
-    "addToGroup": "Ajouter une condition au groupe",
+    "group": "Groupe",
+    "connective": "Reliées par",
+    "drag": "Glisser pour déplacer",
+    "removeGroup": "Retirer le groupe",
     "add": "Ajouter une condition",
     "groupHint": "Un groupe de conditions, comme des parenthèses : (… {{word}} …)",
     "addGroup": "Ajouter un groupe",
     "newGroup": "Un groupe, comme des parenthèses : sa première condition, puis celles qui s'y lient par « {{word}} ».",
     "updates": "Les lignes qui remplissent ces conditions. Postgres les vérifie dans la requête : il départage deux écritures simultanées.",
-    "deletes": "Les lignes qui remplissent ces conditions, supprimées. Postgres les vérifie dans la requête : il départage deux écritures simultanées.",
-    "levels": "Celles d'un niveau se lient toutes par « et » ou toutes par « ou » ; un groupe, comme des parenthèses, lie les siennes à sa façon."
+    "deletes": "Les lignes qui remplissent ces conditions, supprimées. Postgres les vérifie dans la requête : il départage deux écritures simultanées."
   },
   "column": "Colonne",
   "comparison": "Comparaison",
@@ -615,6 +614,7 @@
     "remove": "Retirer la condition",
     "addGroup": "Ajouter un groupe",
     "group": "Groupe",
+    "drag": "Glisser pour déplacer",
     "removeGroup": "Retirer le groupe",
     "tests": {
       "truthy": "est vrai",

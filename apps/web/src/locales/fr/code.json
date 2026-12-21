@@ -279,6 +279,8 @@
     "conditionsInCode": "Ces conditions ne sont pas écrites une par une : modifiez-les dans la vue Code.",
     "groupOneByOne": "Les conditions d'un groupe se changent une par une.",
     "groupAmongOthers": "Un groupe se met parmi d'autres conditions : ajoutez-en une d'abord.",
+    "groupTooDeep": "Un groupe ne va pas plus loin que {{depth}} niveaux.",
+    "arrangement": "Les conditions ne correspondent plus à celles de l'étape : changez-les de nouveau.",
     "noGroup": "Cette étape n'a pas ce groupe.",
     "connective": "{{connective}} ne lie pas des conditions : ce sont « et » ou « ou ».",
     "aloneNotJoined": "Une condition seule n'est liée à rien : ajoutez-en une autre.",

@@ -1,6 +1,7 @@
 import {
   conditionInWords,
   type DbCondition,
+  type DbConditionGroup,
   type DbConnective,
   type DbOperation,
   type DbOperator,
@@ -205,6 +206,12 @@ export const tableOfStep = (database: DbOperation) => database.tableName ?? data
 const conditionWords = ({ column, operator, value }: DbCondition) =>
   [column, DB_SYMBOLS[operator], value?.code].filter(Boolean).join(" ");
 
+/** A level of conditions as it reads, its groups in parentheses, however deep they nest. */
+const conditionsInWords = ({ connective, conditions }: DbConditionGroup): string =>
+  conditions
+    .map((item) => ("connective" in item ? `(${conditionsInWords(item)})` : conditionWords(item)))
+    .join(` ${DB_CONNECTIVES[connective]} `);
+
 /**
  * What a database step says on its card: its table, then what a row must hold (`où id =
  * orderId et (status = "paid" ou total < 3)`) or how many columns an insert writes, and how many
@@ -215,13 +222,7 @@ export function databaseDetail(database: DbOperation) {
   const conditions =
     where && "conditions" in where && where.conditions.length > 0
       ? i18n.t("parts:where", {
-          conditions: where.conditions
-            .map((item) =>
-              "connective" in item
-                ? `(${item.conditions.map(conditionWords).join(` ${DB_CONNECTIVES[item.connective]} `)})`
-                : conditionWords(item),
-            )
-            .join(` ${DB_CONNECTIVES[where.connective]} `),
+          conditions: conditionsInWords(where),
         })
       : undefined;
   const count = values && "fields" in values ? values.fields.length : undefined;

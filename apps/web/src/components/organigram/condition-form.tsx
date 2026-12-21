@@ -19,6 +19,7 @@ import { Button } from "#src/components/ui/button";
 import { FieldError } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Select } from "#src/components/ui/select";
+import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
 // The condition of an If as a form (#518): comparisons of two pieces of code, or a name tested
@@ -85,6 +86,7 @@ export function ConditionForm({
   const [busy, setBusy] = useState(false);
   // What is being dragged, by its path: dropped on a row, it moves to sit before it.
   const [dragged, setDragged] = useState<number[]>();
+  const press = usePressToDrag();
   if (!tree) return null;
   /** Writes the tree; a side says its own refusal, under its field (`own`). */
   const write = async (next: ConditionGroup, own = false) => {
@@ -107,14 +109,11 @@ export function ConditionForm({
     const next = moveCondition(tree, from, to);
     if (next) void write(next);
   };
+  /**
+   * A row takes a dragged item dropped on it. Only its grip is draggable (`gripProps`): a row
+   * that was itself draggable dragged the whole panel along when its fields were grabbed.
+   */
   const dragProps = (here: number[]) => ({
-    draggable: !(disabled || busy),
-    onDragStart: (event: React.DragEvent) => {
-      event.stopPropagation();
-      event.dataTransfer.effectAllowed = "move";
-      setDragged(here);
-    },
-    onDragEnd: () => setDragged(undefined),
     onDragOver: (event: React.DragEvent) => {
       if (dragged) {
         event.preventDefault();
@@ -126,6 +125,21 @@ export function ConditionForm({
       event.stopPropagation();
       drop(here);
     },
+  });
+  /** The grip an item is dragged by; the row it belongs to is what follows the pointer. */
+  const gripProps = (here: number[]) => ({
+    draggable: !(disabled || busy),
+    onPointerDown: press.onPointerDown,
+    onDragStart: (event: React.DragEvent) => {
+      event.stopPropagation();
+      // A click that slips is no drag: it starts after a short press (interface guide).
+      if (!press.allows(event)) return;
+      event.dataTransfer.effectAllowed = "move";
+      const row = event.currentTarget.closest("[data-condition-row]");
+      if (row) event.dataTransfer.setDragImage(row, 12, 12);
+      setDragged(here);
+    },
+    onDragEnd: () => setDragged(undefined),
   });
   const connective = (level: ConditionGroup, here: number[]) =>
     level.items.length > 1 ? (
@@ -187,15 +201,19 @@ export function ConditionForm({
           <div
             key={index}
             role="group"
+            data-condition-row
             aria-label={t("conditionForm.group")}
             className={cn("flex flex-col gap-2 rounded-md border-2 p-2", BORDERS[depth % 3])}
             {...dragProps(here)}
           >
             <div className="flex items-center justify-between gap-2">
-              <GripVertical
-                aria-hidden
-                className="size-4 shrink-0 cursor-grab text-muted-foreground"
-              />
+              <span
+                {...gripProps(here)}
+                aria-label={t("conditionForm.drag")}
+                className="inline-flex shrink-0 cursor-grab touch-none text-muted-foreground"
+              >
+                <GripVertical aria-hidden className="size-4" />
+              </span>
               {/* Above its conditions, one switch for them all (and or or), as in the feedback. */}
               <span className="mr-auto">{connective(item, here)}</span>
               <RemoveButton
@@ -213,15 +231,19 @@ export function ConditionForm({
           <div
             key={index}
             data-condition={index}
+            data-condition-row
             role="group"
             aria-label={t("conditionForm.condition", { number: index + 1 })}
             className="flex items-start gap-2 rounded-lg border bg-muted/20 p-2"
             {...dragProps(here)}
           >
-            <GripVertical
-              aria-hidden
-              className="mt-1 size-4 shrink-0 cursor-grab text-muted-foreground"
-            />
+            <span
+              {...gripProps(here)}
+              aria-label={t("conditionForm.drag")}
+              className="mt-1 inline-flex shrink-0 cursor-grab touch-none text-muted-foreground"
+            >
+              <GripVertical aria-hidden className="size-4" />
+            </span>
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               {side({
                 label: t("conditionForm.left"),
