@@ -45,6 +45,7 @@ import { compareText } from "./names";
 // Here, what surrounds it: the files, the versions and the documents.
 
 // The documents are edited as loose JSON, to break them.
+// oxlint-disable-next-line typescript/no-explicit-any -- the tests reach deep into documents they break
 type Json = any;
 
 const BOUTIQUE = join(import.meta.dirname, "../../definition/src/fixtures/boutique");
