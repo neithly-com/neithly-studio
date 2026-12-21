@@ -19,11 +19,15 @@ import type {
   Project,
   VersionHistory,
 } from "#src/api/generated/api.schemas";
+import { useBucketLabels } from "#src/components/charts/buckets";
+import { MiniBars } from "#src/components/charts/mini-bars";
+import { CodeTokens } from "#src/components/code-text";
 import { type FluxRow, fluxGraph } from "#src/components/flux/graph";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
 import { Organigram } from "#src/components/organigram/organigram";
 import { Pile } from "#src/components/organigram/pile";
+import { REQUESTS_REVISION } from "#src/components/overview/run-charts";
 import { PageHeading } from "#src/components/page-heading";
 import { RouteDoc, routeOf } from "#src/components/routes";
 import { RestoreVersion } from "#src/components/run/restore-version";
@@ -44,6 +48,7 @@ import { Shown } from "#src/components/ui/shown";
 import { Switch } from "#src/components/ui/switch";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
+import { languageOf } from "#src/lib/editor/files";
 import {
   connectedDeployments,
   lastUpOf,
@@ -60,6 +65,7 @@ import {
   workflowLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import { useHiddenStats, useToggleHiddenStats } from "#src/lib/runs/hidden-stats";
 import { problemOf } from "#src/lib/runs/runs";
 import { testable } from "#src/lib/runs/test-mode";
@@ -169,6 +175,93 @@ function Kpi({ term, children }: { term: string; children: ReactNode }) {
       <dt className="text-xs text-muted-foreground">{term}</dt>
       <dd className="min-w-0 text-base [&_time]:whitespace-normal">{children}</dd>
     </div>
+  );
+}
+
+/**
+ * What a workflow run in the request did in the last 24 hours (#540): it leaves no run, but from
+ * revision 22 its app counts its calls by the hour (ADR 0048), so its page draws them as the list
+ * of the workflows does, with how many failed. A project before that revision says which one it
+ * needs: nothing else can count its calls.
+ */
+function RequestActivity({
+  slug,
+  place,
+  health,
+  environment,
+}: {
+  slug: string;
+  place: EnvironmentPlace;
+  health: HealthCheck;
+  environment: Environment;
+}) {
+  const { t } = useTranslation(["workflow", "workflows", "common", "dashboard"]);
+  const up = lastUpOf(health.data);
+  const counted = up !== undefined && up.revision >= REQUESTS_REVISION;
+  const { day } = useRunsOfTheDay(place, counted);
+  const labels = useBucketLabels(day.data);
+  let body: ReactNode;
+  if (!up) {
+    body = <Unreachable health={health} environment={environment} />;
+  } else if (!counted) {
+    body = (
+      <p className="text-sm text-muted-foreground">
+        {t("activity.callsNotCounted", { revision: up.revision, needed: REQUESTS_REVISION })}
+      </p>
+    );
+  } else if (!day.data) {
+    body = day.isError ? (
+      <LoadError onRetry={day.refetch}>{t("activity.unread")}</LoadError>
+    ) : (
+      <Loading>{t("activity.callsLoading")}</Loading>
+    );
+  } else {
+    const series = day.data.workflows.find((workflow) => workflow.slug === slug);
+    const zeros = labels.map(() => 0);
+    const completed = series?.completed ?? zeros;
+    const failed = series?.failed ?? zeros;
+    const ended = completed.reduce((sum, n) => sum + n, 0);
+    const lost = failed.reduce((sum, n) => sum + n, 0);
+    body = (
+      <>
+        <StaleNotice query={day}>{t("activity.stale")}</StaleNotice>
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md">
+          <Kpi term={t("activity.calledIn", { hours: 24 })}>
+            <span className="font-mono">{formatCount(ended + lost)}</span>
+          </Kpi>
+          <Kpi term={t("dashboard:tiles.failedIn", { hours: 24 })}>
+            <span className={cn("font-mono", lost > 0 && STATUS_TEXT.failed)}>
+              {formatCount(lost)}
+            </span>
+          </Kpi>
+        </dl>
+        <div className="rounded-lg border bg-card px-3 py-2">
+          <MiniBars
+            completed={completed}
+            failed={failed}
+            buckets={labels}
+            label={t("activity.callsByHour", {
+              workflow: slug,
+              completed: t("activity.endedCalls", { count: ended }),
+              failed: t("common:runCounts.failed", { count: lost }),
+            })}
+            className="h-16"
+          />
+          <div className="flex justify-between font-mono text-xs text-muted-foreground">
+            <span>{labels[0]}</span>
+            <span>{labels.at(-1)}</span>
+          </div>
+        </div>
+      </>
+    );
+  }
+  return (
+    <section aria-labelledby="activity" className="flex flex-col gap-2">
+      <h2 id="activity" className="text-base font-semibold">
+        {t("activity.title")}
+      </h2>
+      {body}
+    </section>
   );
 }
 
@@ -331,6 +424,9 @@ export function WorkflowView({
             </dl>
             <WorkflowSteps project={project} environment={environment} slug={slug} />
           </section>
+          {!durable && (
+            <RequestActivity slug={slug} place={place} health={health} environment={environment} />
+          )}
           {durable && (
             <section aria-labelledby="activity" className="flex flex-col gap-2">
               <h2 id="activity" className="text-base font-semibold">
@@ -754,8 +850,38 @@ function StatisticsSetting({ projectId, slug }: { projectId: string; slug: strin
 }
 
 /**
+ * The file of a workflow as its code reads, in the colours of the editor, its lines numbered: the
+ * third view of its steps (#540). Read only; « Ouvrir dans l'éditeur », at the top of the page, is
+ * where it is changed. As tall as the organigramme, it scrolls inside.
+ */
+function ReadOnlyCode({ path, text, label }: { path: string; text: string; label: string }) {
+  const lines = text.endsWith("\n") ? text.slice(0, -1) : text;
+  const count = lines.split("\n").length;
+  return (
+    <figure
+      aria-label={label}
+      className="max-h-[28rem] overflow-auto rounded-lg border bg-card font-mono text-xs leading-5"
+    >
+      <div className="flex min-w-max py-2">
+        <pre
+          aria-hidden
+          className="sticky left-0 shrink-0 bg-card pr-3 pl-3 text-right text-muted-foreground select-none"
+        >
+          {Array.from({ length: count }, (_, index) => index + 1).join("\n")}
+        </pre>
+        <pre className="pr-4">
+          <code>
+            <CodeTokens code={lines} language={languageOf(path)} />
+          </code>
+        </pre>
+      </div>
+    </figure>
+  );
+}
+
+/**
  * The steps of a workflow, as the branch of the environment has its code, read only (ADR 0020):
- * its organigramme, or its pile on a phone, where a chart is too wide; each part opens the editor
+ * its organigramme, or its pile on a phone, where a chart is too wide, or its code; each part opens the editor
  * at its line (test of 2026-12-13, J19). What the environment runs
  * may be a commit behind its branch, while it deploys: the heading names the branch. Nothing
  * where the project has no repository, or where the branch has not its file; a read that fails
@@ -773,7 +899,7 @@ function WorkflowSteps({
   const { t } = useTranslation("workflow");
   const navigate = useNavigate();
   const phone = usePhone();
-  const [view, setView] = useState<"organigram" | "pile">();
+  const [view, setView] = useState<"organigram" | "pile" | "code">();
   const shown = view ?? (phone ? "pile" : "organigram");
   const repository = useGetRepository(project.id, { query: { retry: false, staleTime: 60_000 } });
   const branch = repository.data?.workspace
@@ -832,7 +958,7 @@ function WorkflowSteps({
   if (index.isPending || (path !== undefined && file.isPending)) {
     return <Loading>{t("steps.loading")}</Loading>;
   }
-  if (!workflow || path === undefined) return null;
+  if (!workflow || path === undefined || content === undefined) return null;
   const openAt = (node: OutlineNode) =>
     void navigate(projectEditorLink(project.slug, { branch, path, line: node.at.line }));
   return (
@@ -857,6 +983,7 @@ function WorkflowSteps({
           options={[
             { value: "organigram", label: t("steps.flowchart") },
             { value: "pile", label: t("steps.stack") },
+            { value: "code", label: t("steps.code") },
           ]}
           onChange={setView}
         />
@@ -868,6 +995,8 @@ function WorkflowSteps({
         <div className="h-[28rem] overflow-hidden rounded-lg border">
           <Organigram workflow={workflow} text={content} selected={undefined} onSelect={openAt} />
         </div>
+      ) : shown === "code" ? (
+        <ReadOnlyCode path={path} text={content} label={t("steps.codeOf", { workflow: slug })} />
       ) : (
         <Pile
           workflow={workflow}

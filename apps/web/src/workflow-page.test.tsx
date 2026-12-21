@@ -12,8 +12,9 @@ import {
   getListProjectsMockHandler,
   getReadEnvironmentHealthMockHandler,
   getReadEnvironmentPlanMockHandler,
+  getReadEnvironmentRunStatsMockHandler,
 } from "#src/api/generated/api.msw";
-import type { EnvironmentPlan, Project } from "#src/api/generated/api.schemas";
+import type { EnvironmentHealth, EnvironmentPlan, Project } from "#src/api/generated/api.schemas";
 import { POLL_MS } from "#src/lib/polling";
 import {
   apiRoutes,
@@ -450,6 +451,24 @@ export class ShipOrderWorkflow {
       });
     });
 
+    it("shows its code, coloured and numbered, read only, as a third view (#540)", async () => {
+      serve(withLocal({}));
+      const screen = await renderApp(`${local}/workflows/ship-order`);
+
+      const does = screen.getByRole("region", { name: "Ce qu'il fait" });
+      await does.getByRole("button", { name: "Code", exact: true }).click();
+      const view = does.getByRole("figure", { name: "Code de ship-order" });
+      await expect.element(view).toBeVisible();
+      const lines = code.trimEnd().split("\n");
+      expect(view.element().querySelector("code")?.textContent).toBe(lines.join("\n"));
+      // Numbered: one number a line.
+      expect(view.element().querySelector("pre")?.textContent).toBe(
+        lines.map((_, index) => index + 1).join("\n"),
+      );
+      // Read only: nothing to type in.
+      expect(view.element().querySelectorAll("[contenteditable], textarea, input")).toHaveLength(0);
+    });
+
     it("leads to its test in the editor where the environment has a test mode, and not elsewhere", async () => {
       serve(withLocal({ deployedByTool: true }));
       const screen = await renderApp(`${local}/workflows/ship-order`);
@@ -557,8 +576,61 @@ export class ShipOrderWorkflow {
       .element(does.getByRole("link", { name: "ship-order" }))
       .toHaveAttribute("href", `${local}/workflows/ship-order`);
     await expect.element(screen.getByText("Dans la requête qui l'appelle")).toBeVisible();
-    expect(screen.getByRole("region", { name: "Activité" }).elements()).toEqual([]);
+    // Before revision 22 its calls are not counted: the page says which revision counts them.
+    const activity = screen.getByRole("region", { name: "Activité" });
+    await expect
+      .element(activity.getByText(/Ses appels ne sont pas comptés.*révision 22/))
+      .toBeVisible();
+    expect(activity.getByText("Lancés en 24 h").elements()).toEqual([]);
     expect(screen.getByRole("tab", { name: "Derniers runs" }).elements()).toEqual([]);
+  });
+
+  it("draws the calls of a workflow in the request by the hour, from revision 22, with no link to runs (#540)", async () => {
+    const from = "2026-11-09T13:00:00.000Z";
+    const buckets = Array.from({ length: 24 }, (_, index) =>
+      new Date(Date.parse(from) + index * 3_600_000).toISOString(),
+    );
+    const hours = (values: Record<number, number> = {}) =>
+      buckets.map((_, index) => values[index] ?? 0);
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        environment: {
+          ...(health.environment as Extract<EnvironmentHealth["environment"], { state: "up" }>),
+          revision: 22,
+        },
+      }),
+      getReadEnvironmentRunStatsMockHandler({
+        from,
+        to: "2026-11-10T12:30:00.000Z",
+        bucket: "1h",
+        buckets,
+        workflows: [
+          {
+            slug: "pay-order",
+            completed: hours({ 3: 5, 20: 7 }),
+            failed: hours({ 20: 2 }),
+            cancelled: hours(),
+            unfinished: hours(),
+          },
+        ],
+      }),
+    );
+    const screen = await renderApp(`${local}/workflows/pay-order`);
+
+    const activity = screen.getByRole("region", { name: "Activité" });
+    await expect
+      .element(
+        activity.getByRole("img", {
+          name: "Appels de pay-order par heure sur 24 h : 12 réussis, 2 échoués.",
+        }),
+      )
+      .toBeVisible();
+    await expect.element(activity.getByText("Appels en 24 h")).toBeVisible();
+    expect((activity.element() as HTMLElement).innerText).toMatch(/Appels en 24\sh\s+14/);
+    expect((activity.element() as HTMLElement).innerText).toMatch(/Échoués en 24\sh\s+2/);
+    // No run of its own: nothing to open.
+    expect(activity.element().querySelectorAll("a")).toHaveLength(0);
   });
 
   it("shows the documentation of the definition, and how to call its route", async () => {

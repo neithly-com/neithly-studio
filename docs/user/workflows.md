@@ -12,7 +12,12 @@ A workflow is started by an **HTTP request** or by an **event**.
 For long work started by a request, let the request emit an event, and respond at once.
 
 A workflow that runs in the request leaves no run, so the Workflows page counts its calls instead:
-its bars show them by the hour, with the failures, from an API of revision 22. Nothing opens a call.
+its bars show them by the hour, with the failures, from an API of revision 22. The page of such a
+workflow draws them too, larger, with its calls and its failures of the last 24 hours. Nothing opens
+a call.
+
+The page of a workflow shows its steps as the branch of the environment has them, read only: as a
+flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the editor** changes it.
 
 ## Parts
 
