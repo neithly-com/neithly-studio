@@ -6,13 +6,14 @@ import { page as browser } from "vitest/browser";
 
 import { getListProjectsQueryKey } from "#src/api/generated/api";
 import {
+  getGetRepositoryMockHandler,
   getListProjectsMockHandler,
   getReadApplicationsMockHandler,
   getReadEnvironmentHealthMockHandler,
   getRenameProjectMockHandler,
 } from "#src/api/generated/api.msw";
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
-import { health, LOCAL, MAIN_API, project } from "#src/test-fixtures";
+import { health, LOCAL, linkedRepository, MAIN_API, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const SITE = "0198f0b2-0000-7000-8000-0000000000d1";
@@ -169,6 +170,56 @@ describe("the view of a project", () => {
     await expect.element(itsPage.getByRole("main").last().getByText(why)).toBeVisible();
   });
 
+  // VP-2: the branch an environment follows, a lock when protected, no PRODUCTION tag, and for an
+  // API the commit it runs, linked to its page at the host; its type, framework and folder.
+  it("shows the branch of each environment, its lock, the commit an API runs and where it lives", async () => {
+    const withBranches: Project = {
+      ...boutique,
+      environments: boutique.environments.map((environment) =>
+        environment.id === LOCAL
+          ? { ...environment, branch: "dev" }
+          : { ...environment, branch: "main", protected: true },
+      ),
+    };
+    const commit = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+    worker.use(
+      getListProjectsMockHandler({ projects: [withBranches] }),
+      getGetRepositoryMockHandler(linkedRepository),
+      getReadEnvironmentHealthMockHandler(({ params }) => {
+        const base = healthOf(params.environmentId as string);
+        return {
+          ...base,
+          applications: base.applications.map((application) =>
+            application.applicationId === MAIN_API && application.state === "up"
+              ? { ...application, commit }
+              : application,
+          ),
+        };
+      }),
+    );
+    const screen = await renderApp(page);
+    const main = screen.getByRole("main");
+    const local = main.getByRole("columnheader").nth(1);
+    const production = main.getByRole("columnheader").nth(2);
+
+    await expect.element(local.getByText("dev", { exact: true })).toBeVisible();
+    await expect.element(production.getByText("main", { exact: true })).toBeVisible();
+    await expect
+      .element(production.getByRole("img", { name: "Environnement protégé" }))
+      .toBeVisible();
+    expect(local.getByRole("img", { name: "Environnement protégé" }).elements()).toEqual([]);
+    expect(main.getByText("PRODUCTION", { exact: true }).elements()).toEqual([]);
+
+    // Its folder and its type, as the repository has them.
+    const first = main.getByRole("table").first().getByRole("row").nth(1).getByRole("rowheader");
+    await expect.element(first.getByText("apps/api")).toBeVisible();
+
+    const link = cellOf(screen, 1, 0).getByRole("link", { name: "1a2b3c4" });
+    await expect
+      .element(link)
+      .toHaveAttribute("href", `https://github.com/equipe/boutique/commit/${commit}`);
+  });
+
   it("heads each environment with how it does, its failures, its dashboard and its settings", async () => {
     const screen = await renderApp(page);
     const main = screen.getByRole("main");
@@ -177,8 +228,8 @@ describe("the view of a project", () => {
     await expect.element(head.getByText("Aucune application ne répond")).toBeVisible();
     await expect.element(main.getByRole("columnheader").nth(1).getByText("Répond")).toBeVisible();
     await expect
-      .element(main.getByRole("link", { name: "Tableau de bord de Local" }))
-      .toHaveAttribute("href", "/projects/boutique/environments/local");
+      .element(head.getByRole("link", { name: "Production", exact: true }))
+      .toHaveAttribute("href", "/projects/boutique/environments/production");
     await main.getByRole("link", { name: "Réglages de Production" }).click();
 
     await expect
