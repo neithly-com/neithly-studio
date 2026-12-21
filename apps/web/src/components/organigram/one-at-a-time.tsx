@@ -3,9 +3,6 @@ import { useTranslation } from "react-i18next";
 
 import { ChoiceSelect, InCode } from "#src/components/organigram/part-settings";
 
-/** The file of the engine that has its runs go one at a time: a project made before has none. */
-export const TURNS_FILE = "packages/workflow/src/turns.ts";
-
 /** Whether a workflow already has its runs go one at a time, in the code or by its setting. */
 export const usesOneAtATime = (workflow: IndexedWorkflow) =>
   workflow.asCode?.oneAtATime !== undefined ||
@@ -18,15 +15,12 @@ export const usesOneAtATime = (workflow: IndexedWorkflow) =>
 export function OneAtATime({
   workflow,
   eventSchema,
-  engineKnows,
   disabled,
   onChoose,
 }: {
   workflow: IndexedWorkflow;
   /** The schema of the event that starts it, its input then. */
   eventSchema: SchemaShape | undefined;
-  /** Whether the engine of the project has the setting; undefined while it is not known. */
-  engineKnows: boolean | undefined;
   disabled: boolean;
   onChoose: (oneAtATime: boolean | string) => Promise<string | undefined>;
 }) {
@@ -36,8 +30,6 @@ export function OneAtATime({
     return <InCode code={inCode} then={t("oneAtATime.inCode")} />;
   }
   const chosen = workflow.oneAtATime ?? false;
-  // What the code says stays, whatever the engine: it can be taken off.
-  const tooOld = engineKnows === false && chosen === false;
   const labelOf = (choice: boolean | string) =>
     choice === false
       ? t("oneAtATime.together")
@@ -61,16 +53,14 @@ export function OneAtATime({
         label={t("oneAtATime.label")}
         value={labelOf(chosen)}
         options={choices.map(labelOf)}
-        disabled={disabled || tooOld}
+        disabled={disabled}
         className="w-80 max-w-full"
         onChoose={async (label) => {
           const choice = choices.find((each) => labelOf(each) === label);
           return choice === undefined ? undefined : onChoose(choice);
         }}
       />
-      <p className="text-xs text-muted-foreground">
-        {t(tooOld ? "oneAtATime.engineTooOld" : "oneAtATime.hint")}
-      </p>
+      <p className="text-xs text-muted-foreground">{t("oneAtATime.hint")}</p>
     </div>
   );
 }

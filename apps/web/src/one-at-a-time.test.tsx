@@ -99,8 +99,6 @@ const ELEMENTS = [
 
 const repository: Repository = linkedRepository;
 
-/** The engine of the project, by its files: one made before it knew the setting has no turns. */
-let engineFiles: string[];
 /** The code as the formatter last gave it back. */
 let text: string;
 /** What each file holds when the editor opens it. */
@@ -109,7 +107,6 @@ let contentOf: (path: string) => string;
 beforeEach(() => {
   text = BOOK;
   contentOf = (path) => (path === PATH ? BOOK : BOOKED);
-  engineFiles = ["store.ts", "turns.ts"];
   setPreferences({ editorView: "pile" });
 });
 
@@ -158,10 +155,7 @@ mockApi(
     return HttpResponse.json({
       branch: "main",
       path,
-      entries:
-        path === "packages/workflow/src"
-          ? engineFiles.map((name) => ({ name, path: `${path}/${name}`, type: "file", size: 10 }))
-          : [],
+      entries: [],
     });
   }),
   http.get("*/projects/:projectId/repository/file", ({ request }) => {
@@ -221,17 +215,5 @@ describe("a workflow whose runs go one at a time", () => {
     await choice.selectOptions("Oui, par booking_id");
 
     await expect.poll(() => text, SOON).toContain('oneAtATime: "booking_id",');
-  });
-
-  it("is not offered by an engine that does not know it, which says what brings it", async () => {
-    engineFiles = ["store.ts"];
-    contentOf = (path) =>
-      path === PATH ? BOOK : BOOKED.replace("  input:", "  oneAtATime: true,\n  input:");
-    const screen = await open(ON_EVENT);
-    await screen.getByRole("tab", { name: "Réglages" }).click();
-
-    await expect
-      .element(screen.getByRole("combobox", { name: "Un seul à la fois" }))
-      .toBeDisabled();
   });
 });

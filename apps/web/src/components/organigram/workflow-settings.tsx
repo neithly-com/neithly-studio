@@ -295,7 +295,6 @@ export function WorkflowSettings({
   workflow,
   started,
   events,
-  engineKnowsTurns,
   locked,
   onEdit,
   onConstrain,
@@ -311,8 +310,6 @@ export function WorkflowSettings({
   started: StartedBy | undefined;
   /** The events of its application, with their fields. */
   events: readonly KnownEvent[];
-  /** Whether the engine of the project can have runs go one at a time; undefined until known. */
-  engineKnowsTurns?: boolean | undefined;
   /** Nothing is written here now: the file is read only, or a merge is on its way. */
   locked: boolean;
   onEdit: MakeWorkflowEdit;
@@ -428,7 +425,6 @@ export function WorkflowSettings({
           <OneAtATime
             workflow={workflow}
             eventSchema={started?.schema}
-            engineKnows={engineKnowsTurns}
             disabled={locked}
             onChoose={(oneAtATime) => onEdit({ kind: "workflow-one-at-a-time", oneAtATime })}
           />
