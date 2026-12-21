@@ -82,6 +82,11 @@
         "does": "Répète ses étapes pour chaque élément d'une liste, l'un après l'autre.",
         "when": "pour traiter les lignes d'une commande, ou chaque destinataire d'un message."
       },
+      "while": {
+        "label": "Tant que",
+        "does": "Répète ses étapes tant qu'une condition est vraie, vérifiée avant chaque tour. Elle commence par une condition fausse : changez-la, sinon la boucle ne tourne jamais.",
+        "when": "pour attendre un résultat qui n'est pas encore là, ou continuer jusqu'à un compte."
+      },
       "try": {
         "label": "Essayer",
         "does": "Essaie ses étapes ; si l'une échoue, le run passe à « En cas d'échec » au lieu de s'arrêter.",

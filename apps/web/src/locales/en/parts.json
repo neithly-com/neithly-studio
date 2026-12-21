@@ -82,6 +82,11 @@
         "does": "Repeats its steps for each item of a list, one after the other.",
         "when": "to process the rows of an order, or each recipient of a message."
       },
+      "while": {
+        "label": "While",
+        "does": "Repeats its steps as long as a condition is true, checked before each turn. It starts with a condition that is false: change it, or the loop never runs.",
+        "when": "to wait for a result that is not there yet, or go on until a count is reached."
+      },
       "try": {
         "label": "Try",
         "does": "Tries its steps; if one fails, the run goes to “On failure” instead of stopping.",

@@ -250,6 +250,7 @@ function checkPart(
       checkExpression(part.over, say("valueName.list"));
       break;
     case "if":
+    case "while":
       checkExpression(part.condition, say("valueName.condition"));
       break;
     case "fail":
@@ -299,6 +300,8 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
       return ["try {", "} catch {", "}"];
     case "for":
       return [`for (const ${part.item} of ${part.over}) {`, "}"];
+    case "while":
+      return [`while (${part.condition}) {`, "}"];
   }
 }
 

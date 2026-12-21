@@ -245,7 +245,9 @@ export function StepDrawer({
         {onEdit &&
           // Read only, an if has nothing here: its condition is the « Condition » row below.
           (SETTINGS.has(node.kind) ||
-            (values && hasValues(node) && !(node.kind === "if" && readOnly !== undefined))) && (
+            (values &&
+              hasValues(node) &&
+              !((node.kind === "if" || node.kind === "for") && readOnly !== undefined))) && (
             <section aria-label={t("drawer.settings")} className="flex flex-col gap-4">
               {query && (
                 <Segmented
@@ -349,6 +351,7 @@ export function StepDrawer({
               </Row>
             )}
           {node.kind === "for" &&
+            !(onEdit && values && hasValues(node) && readOnly === undefined) &&
             (node.while === undefined ? (
               <Row term={t("drawer.forEach")} mono>
                 {node.over}

@@ -3592,6 +3592,7 @@ const placeOfValues = (node: OutlineNode) =>
  */
 export const hasValues = (node: OutlineNode) =>
   (node.kind === "if" && node.test !== undefined && node.checks.length === 0 && !node.calls) ||
+  (node.kind === "for" && node.test !== undefined && !node.calls) ||
   node.kind === "emit" ||
   node.kind === "wait" ||
   (node.kind === "step" &&
@@ -3644,6 +3645,26 @@ export function PartValues({
           editor={
             <ValueEditor
               label={t("drawer.condition")}
+              value={node.test}
+              names={names}
+              inputFields={inputFields}
+              hint={t("conditionHint")}
+              disabled={disabled}
+              {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+              onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
+            />
+          }
+          onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
+        />
+      ) : null;
+    case "for":
+      return node.test ? (
+        <IfCondition
+          test={node.test}
+          disabled={disabled}
+          editor={
+            <ValueEditor
+              label={t("drawer.repeatWhile")}
               value={node.test}
               names={names}
               inputFields={inputFields}

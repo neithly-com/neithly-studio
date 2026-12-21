@@ -31,8 +31,14 @@ const CALLS_A_STEP = () => say("value.callsStep");
 export function editValue(writer: Writer, edit: ValueEdit) {
   switch (edit.kind) {
     case "condition": {
-      const { workflow } = writer.partOfKind(edit.at, edit.undo, "if", say("value.conditionOf"));
-      const test = writer.syntaxAt(edit.at, "IfStatement").getChild("ParenthesizedExpression");
+      // An `if`, or a `while`: the two hold their condition in parentheses.
+      const { node, workflow } = writer.part(edit.at, edit.undo);
+      if (node.kind !== "if" && !(node.kind === "for" && node.test !== undefined)) {
+        refuse(say("value.conditionOf"));
+      }
+      const test = writer
+        .syntaxAt(edit.at, "IfStatement", "WhileStatement")
+        .getChild("ParenthesizedExpression");
       if (!test) refuse(say("value.noCondition"));
       if (callsAPart(writer, workflow, test)) {
         refuse(say("value.conditionCallsStep"));

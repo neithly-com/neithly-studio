@@ -824,11 +824,22 @@ class OutlineReader {
     // condition holds, said by it. A `for` with no condition repeats until it is left: `true`.
     const condition =
       node.name === "ForStatement" ? forCondition(node.getChild("ForSpec")) : parenthesized(node);
+    // The editor writes only the condition of a `while`, whose parentheses hold it whole.
+    const written = node.name === "WhileStatement" && condition ? condition : undefined;
+    const calls = written
+      ? findAll(written, (candidate) => candidate.name === "CallExpression").some(
+          (call) =>
+            primitiveCall(call, this.source, this.imports) !== undefined ||
+            stepCall(call, this.source, this.klass) !== undefined,
+        )
+      : false;
     return {
       kind: "for",
       at,
       over: "",
       while: condition ? this.source.of(condition) : "true",
+      ...(written ? { test: valueOf(written, this.source) } : {}),
+      ...(calls ? { calls: true as const } : {}),
       body,
     };
   }
