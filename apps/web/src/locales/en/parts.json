@@ -472,7 +472,7 @@
   "filter": {
     "linkHint": "And: both conditions; or: one or the other. The links of one level change together.",
     "remove": "Remove the condition on {{column}}",
-    "addThis": "Add the condition",
+    "giveUp": "Do not add this condition",
     "title": "Where",
     "list": "The rows that meet these conditions; without a condition, all of them.",
     "count": "The rows counted meet these conditions; without a condition, all of them.",
