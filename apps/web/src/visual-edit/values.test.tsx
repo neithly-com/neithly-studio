@@ -63,6 +63,8 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     const condition = drawer.getByRole("group", { name: "Condition", exact: true });
     await expect
       .element(condition.getByRole("button", { name: "Expression" }))
@@ -91,27 +93,76 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
     await drawer.getByRole("button", { name: "Formulaire" }).click();
-    const left = drawer.getByRole("textbox", { name: "Côté gauche" });
-    await expect.element(left).toHaveValue("input.order_id");
-    await expect.element(drawer.getByRole("textbox", { name: "Côté droit" })).toHaveValue('""');
+    // Each side is a value as the filter of a read gives one: a reference, a fixed value, an
+    // expression.
+    const left = drawer.getByRole("group", { name: "Gauche" });
+    await expect
+      .element(left.getByRole("button", { name: "Référence" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect.element(left.getByRole("combobox")).toHaveValue("input.order_id");
+    const right = drawer.getByRole("group", { name: "Droite" });
+    await expect
+      .element(right.getByRole("button", { name: "Valeur fixe" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await right.getByRole("textbox").fill("A-12");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id === "A-12") {');
+    await expect.poll(() => saves.at(-1), SOON).toContain('if (input.order_id === "A-12") {');
+    // A name the code does not have there is refused under its field, nothing written.
+    const written = formats.length;
+    await left.getByRole("combobox").fill("order.paid");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .element(left.getByText("Gauche : order n'est pas un nom connu à cet endroit."), SOON)
+      .toBeVisible();
+    expect(formats).toHaveLength(written);
+    await userEvent.keyboard("{Escape}");
 
     await drawer.getByRole("combobox", { name: "Comparaison" }).selectOptions("!==");
-    await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id !== "") {');
+    await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id !== "A-12") {');
 
     // A second condition, joined by and, then by or.
     await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('if (input.order_id !== "" && value === null) {');
+      .toContain('if (input.order_id !== "A-12" && value === null) {');
     await drawer.getByRole("combobox", { name: "Reliées par" }).selectOptions("or");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('if (input.order_id !== "" || value === null) {');
+      .toContain('if (input.order_id !== "A-12" || value === null) {');
     // Back to the code.
     await drawer.getByRole("button", { name: "En code" }).click();
     await expect
       .element(drawer.getByRole("group", { name: "Condition", exact: true }))
       .toBeVisible();
+  });
+
+  it("(#518) shows the form first, says a name tested false, and leaves true once it is empty", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    await expect
+      .element(drawer.getByRole("button", { name: "Formulaire" }))
+      .toHaveAttribute("aria-pressed", "true");
+    // The right side, a value as the left one, until the comparison tests one side only.
+    const right = drawer.getByRole("group", { name: "Droite", exact: true });
+    await expect.element(right).toBeVisible();
+    await drawer.getByRole("combobox", { name: "Comparaison" }).selectOptions("falsy");
+    await expect.poll(() => formats.at(-1), SOON).toContain("if (!input.order_id) {");
+    await expect.poll(() => saves.at(-1), SOON).toContain("if (!input.order_id) {");
+    // A test has no right side; the form still says it once the code is read again.
+    await expect.element(right).not.toBeInTheDocument();
+    await expect
+      .element(drawer.getByRole("combobox", { name: "Comparaison" }))
+      .toHaveValue("falsy");
+
+    await drawer.getByRole("button", { name: "Retirer la condition" }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain("if (true) {");
+    await expect
+      .element(drawer.getByText("Toujours vrai : ajoutez une condition pour choisir la branche."))
+      .toBeVisible();
+    await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain("if (value === null) {");
   });
 
   it("(#517) adds a group in the condition, joined the other way, its own switch and border", async () => {
@@ -139,6 +190,8 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     await drawer
       .getByRole("group", { name: "Condition", exact: true })
       .getByRole("button", { name: "Ouvrir dans le code" })
@@ -161,6 +214,8 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     const field = drawer
       .getByRole("group", { name: "Condition", exact: true })
       .getByRole("textbox");
@@ -293,6 +348,8 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    // The form is shown first (#518): the code is one click away.
+    await drawer.getByRole("button", { name: "En code" }).click();
     const condition = drawer.getByRole("group", { name: "Condition", exact: true });
     await condition.getByRole("textbox").fill("input.order_id");
     await userEvent.keyboard("{Enter}");

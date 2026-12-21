@@ -1,4 +1,5 @@
 import {
+  comparesTwo,
   type Comparison,
   COMPARISONS,
   type ConditionGroup,
@@ -6,31 +7,43 @@ import {
   conditionTree,
   MAX_CONDITION_DEPTH,
   moveCondition,
+  type Test,
+  TESTS,
   writeCondition,
 } from "@repo/element-index";
 import { GripVertical, Plus } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#src/components/ui/button";
 import { FieldError } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
-import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { cn } from "#src/lib/utils";
 
-// The condition of an If as a form (#518): comparisons of two pieces of code, joined by and or
-// or. Each change writes the whole condition from its tree; what the form cannot say (a call, a
-// `!x`) stays in the Code view, where the switch is held.
+// The condition of an If as a form (#518): comparisons of two pieces of code, or a name tested
+// true or false, joined by and or or, as the filter of a read is built. Each change writes the
+// whole condition from its tree; what the form cannot say (a call) stays in the Code view, where
+// the switch is held.
 
-const SYMBOLS: Record<Comparison, string> = {
-  "===": "=",
-  "!==": "≠",
-  ">": ">",
-  ">=": "≥",
-  "<": "<",
-  "<=": "≤",
-};
+/** The key of each comparison in `conditionForm.comparisons`: said in words, as a filter's. */
+const COMPARISON_KEYS = {
+  "===": "eq",
+  "!==": "ne",
+  ">": "gt",
+  ">=": "gte",
+  "<": "lt",
+  "<=": "lte",
+} as const satisfies Record<Comparison, string>;
+
+/** A side of a condition, drawn by the drawer as any value (Référence, Valeur fixe, Expression). */
+export type ConditionSide = (props: {
+  label: string;
+  /** The side as the code writes it. */
+  code: string;
+  /** Writes the condition with this side; says why it could not be. */
+  onCode: (code: string) => Promise<string | undefined>;
+}) => ReactNode;
 
 /** Whether the form can say this condition: the Form side of the switch is then offered. */
 export const canBeAForm = (code: string) => conditionTree(code) !== undefined;
@@ -55,8 +68,11 @@ function replaced(group: ConditionGroup, path: number[], next: Item | undefined)
 export function ConditionForm({
   code,
   disabled,
+  side,
   onWrite,
 }: {
+  /** How a side is given: a value of the drawer, with the names it can refer to. */
+  side: ConditionSide;
   /** The condition, as written. */
   code: string;
   disabled: boolean;
@@ -68,13 +84,13 @@ export function ConditionForm({
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   if (!tree) return null;
-  const write = async (next: ConditionGroup) => {
-    // A group with nothing in it is no condition: the last one stays.
-    if (next.items.length === 0) return undefined;
+  /** Writes the tree; a side says its own refusal, under its field (`own`). */
+  const write = async (next: ConditionGroup, own = false) => {
+    // Taking off the last condition leaves `true`, the condition of a new If.
     setBusy(true);
     try {
       const why = await onWrite(writeCondition(next));
-      setError(why);
+      setError(own ? undefined : why);
       return why;
     } finally {
       setBusy(false);
@@ -113,22 +129,27 @@ export function ConditionForm({
   });
   const connective = (level: ConditionGroup, here: number[]) =>
     level.items.length > 1 ? (
-      <Select
-        aria-label={t("conditionForm.connective")}
-        value={level.connective}
-        disabled={disabled || busy}
-        wrapperClassName="w-24"
-        onChange={(event) =>
-          void write(
-            here.length === 0
-              ? { ...tree, connective: event.target.value as "and" | "or" }
-              : replaced(tree, here, { ...level, connective: event.target.value as "and" | "or" }),
-          )
-        }
-      >
-        <option value="and">{t("connectives.and")}</option>
-        <option value="or">{t("connectives.or")}</option>
-      </Select>
+      // Its words beside it: a lone « ou » above the conditions says nothing.
+      <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+        {t("conditionForm.connective")}
+        <Select
+          value={level.connective}
+          disabled={disabled || busy}
+          onChange={(event) =>
+            void write(
+              here.length === 0
+                ? { ...tree, connective: event.target.value as "and" | "or" }
+                : replaced(tree, here, {
+                    ...level,
+                    connective: event.target.value as "and" | "or",
+                  }),
+            )
+          }
+        >
+          <option value="and">{t("connectives.and")}</option>
+          <option value="or">{t("connectives.or")}</option>
+        </Select>
+      </label>
     ) : null;
   const adders = (level: ConditionGroup, here: number[], depth: number) => {
     const add = (item: Item) =>
@@ -139,8 +160,7 @@ export function ConditionForm({
       );
     const leaf: ConditionLeaf = { left: "value", operator: "===", right: "null" };
     return (
-      <div className="flex items-center gap-2">
-        {connective(level, here)}
+      <div className="flex flex-wrap items-center gap-1">
         <Button variant="ghost" size="sm" disabled={disabled || busy} onClick={() => add(leaf)}>
           <Plus aria-hidden /> {t("conditionForm.add")}
         </Button>
@@ -160,7 +180,7 @@ export function ConditionForm({
     );
   };
   const group = (level: ConditionGroup, path: number[], depth: number) => (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       {level.items.map((item, index) => {
         const here = [...path, index];
         return "items" in item ? (
@@ -176,6 +196,8 @@ export function ConditionForm({
                 aria-hidden
                 className="size-4 shrink-0 cursor-grab text-muted-foreground"
               />
+              {/* Above its conditions, one switch for them all (and or or), as in the feedback. */}
+              <span className="mr-auto">{connective(item, here)}</span>
               <RemoveButton
                 label={t("conditionForm.removeGroup")}
                 disabled={disabled || busy}
@@ -186,60 +208,68 @@ export function ConditionForm({
             {adders(item, here, depth + 1)}
           </div>
         ) : (
+          // A condition as a filter of a read lays one out (#518, page 15): what is compared,
+          // the comparison, then the value, each a field of the whole width.
           <div
             key={index}
             data-condition={index}
-            className="flex items-start gap-2"
+            role="group"
+            aria-label={t("conditionForm.condition", { number: index + 1 })}
+            className="flex items-start gap-2 rounded-lg border bg-muted/20 p-2"
             {...dragProps(here)}
           >
             <GripVertical
               aria-hidden
-              className="mt-2 size-4 shrink-0 cursor-grab text-muted-foreground"
+              className="mt-1 size-4 shrink-0 cursor-grab text-muted-foreground"
             />
-            <Input
-              aria-label={t("conditionForm.left")}
-              className="min-w-0 flex-1 font-mono"
-              defaultValue={item.left}
-              disabled={disabled || busy}
-              onBlur={(event) => {
-                const left = event.target.value.trim();
-                if (left !== item.left && left !== "") {
-                  void write(replaced(tree, here, { ...item, left }));
-                }
-              }}
-            />
-            <Select
-              aria-label={t("conditionForm.operator")}
-              value={item.operator}
-              disabled={disabled || busy}
-              wrapperClassName="shrink-0"
-              onChange={(event) =>
-                void write(
-                  replaced(tree, here, { ...item, operator: event.target.value as Comparison }),
-                )
-              }
-            >
-              {COMPARISONS.map((operator) => (
-                <option key={operator} value={operator}>
-                  {SYMBOLS[operator]}
-                </option>
-              ))}
-            </Select>
-            <Input
-              aria-label={t("conditionForm.right")}
-              className="min-w-0 flex-1 font-mono"
-              defaultValue={item.right}
-              disabled={disabled || busy}
-              onBlur={(event) => {
-                const right = event.target.value.trim();
-                if (right !== item.right && right !== "") {
-                  void write(replaced(tree, here, { ...item, right }));
-                }
-              }}
-            />
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              {side({
+                label: t("conditionForm.left"),
+                code: item.left,
+                onCode: (left) => write(replaced(tree, here, { ...item, left }), true),
+              })}
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("conditionForm.operator")}
+                </span>
+                <Select
+                  value={item.operator}
+                  disabled={disabled || busy}
+                  onChange={(event) => {
+                    const operator = event.target.value as Comparison | Test;
+                    // A test has one side; a comparison given to it starts against null.
+                    const next: ConditionLeaf = (TESTS as readonly string[]).includes(operator)
+                      ? { left: item.left, operator: operator as Test }
+                      : {
+                          left: item.left,
+                          operator: operator as Comparison,
+                          right: comparesTwo(item) ? item.right : "null",
+                        };
+                    void write(replaced(tree, here, next));
+                  }}
+                >
+                  {COMPARISONS.map((operator) => (
+                    <option key={operator} value={operator}>
+                      {t(`conditionForm.comparisons.${COMPARISON_KEYS[operator]}`)}
+                    </option>
+                  ))}
+                  {TESTS.map((test) => (
+                    <option key={test} value={test}>
+                      {t(`conditionForm.tests.${test}`)}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              {comparesTwo(item) &&
+                side({
+                  label: t("conditionForm.right"),
+                  code: item.right,
+                  onCode: (right) => write(replaced(tree, here, { ...item, right }), true),
+                })}
+            </div>
             <RemoveButton
               label={t("conditionForm.remove")}
-              disabled={disabled || busy || (level === tree && level.items.length === 1)}
+              disabled={disabled || busy}
               onClick={() => void write(replaced(tree, here, undefined))}
             />
           </div>
@@ -249,6 +279,10 @@ export function ConditionForm({
   );
   return (
     <div className="flex flex-col gap-2">
+      {tree.items.length === 0 && (
+        <span className="text-xs text-muted-foreground">{t("conditionForm.always")}</span>
+      )}
+      {tree.items.length > 1 && <span>{connective(tree, [])}</span>}
       {group(tree, [], 0)}
       {adders(tree, [], 0)}
       <FieldError className="text-xs">{error}</FieldError>
