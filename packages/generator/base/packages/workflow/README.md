@@ -207,7 +207,7 @@ async finish(id: string) {
 
 The 409 is a refusal the workflow decided, so it is kept with the key like any other decided refusal.
 
-To add a row that must exist only once (one account per email), make that column unique: the database refuses the second. Do not do it for a rule of quantity, such as a capacity: check it again in the step that writes.
+To add a row that must exist only once (one account per email), make that column unique: the database refuses the second. Do not do it for a rule of quantity, such as a capacity: read the row it depends on again with a lock (`.for("update")` on the select) in the step that writes, so that the second run waits.
 
 Settings of `@Workflow`, besides its trigger and its input:
 

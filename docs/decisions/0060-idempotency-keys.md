@@ -89,5 +89,5 @@ workflow run in the request has no run row, so it has nothing to hold a key.
    cleanup, with the eight conditions of the test plan (concurrency first).
 2. Generated API: the header on the routes that start a workflow, in the OpenAPI.
 3. Generated front: the client sends the key (kept per intent, disabled button).
-4. Conditional write helper, and the new text of the warning.
+4. Conditional write (plain Drizzle, no helper), and the new text of the warning.
 5. Console: stop offering « One at a time » for new workflows; guide and test plan.
