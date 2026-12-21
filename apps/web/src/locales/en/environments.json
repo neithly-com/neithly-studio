@@ -198,7 +198,7 @@
   },
   "local": {
     "title": "Start your local project",
-    "hint": "Local is the project that runs on your computer. The desktop app starts it and reads it directly on <code>localhost</code>: its data does not go through the tool's server.",
+    "hint": "Local is the project that runs on your computer. The desktop app starts it and reads it directly on localhost: its data does not go through the tool's server.",
     "yours": "Your local project",
     "readAtHint": "Local is read by this browser at {{addresses}}",
     "readAt": "On your machine · read by this browser at <addresses/>",

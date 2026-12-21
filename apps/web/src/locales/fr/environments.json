@@ -213,7 +213,7 @@
   },
   "local": {
     "title": "Démarrer votre projet local",
-    "hint": "Local est le projet qui tourne sur votre ordinateur. L'app de bureau le démarre et le lit directement sur <code>localhost</code> : ses données ne passent pas par le serveur de l'outil.",
+    "hint": "Local est le projet qui tourne sur votre ordinateur. L'app de bureau le démarre et le lit directement sur localhost : ses données ne passent pas par le serveur de l'outil.",
     "yours": "Votre projet local",
     "readAtHint": "Local est lu par ce navigateur sur {{addresses}}",
     "readAt": "Sur votre machine · lu par ce navigateur sur <addresses/>",
