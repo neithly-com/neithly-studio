@@ -704,9 +704,16 @@ function NamesField({
                           item.nested && "ml-4 border-l pl-2",
                         )}
                       >
-                        <span className="truncate">{item.value}</span>
+                        {/* The name comes first (feedback p. 15): whole, a long type giving way
+                            to it, said whole in its title. */}
+                        <span className="max-w-[80%] shrink-0 truncate">{item.value}</span>
                         {item.hint && (
-                          <span className="truncate text-muted-foreground">{item.hint}</span>
+                          <span
+                            title={item.hint}
+                            className="min-w-0 truncate text-right text-muted-foreground"
+                          >
+                            {item.hint}
+                          </span>
                         )}
                       </Autocomplete.Item>
                     )}

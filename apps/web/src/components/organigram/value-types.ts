@@ -94,21 +94,56 @@ export function parameterValueType(type: string | undefined): ValueType | undefi
   return { type: "enum", values: [...values] };
 }
 
+/** A member of a union that a field of `wanted` takes, as TypeScript writes it. */
+function memberFits(member: string, wanted: string, array: boolean): boolean {
+  if (array) {
+    const item =
+      /^(?:readonly\s+)?(.+)\[\]$/.exec(member)?.[1] ??
+      /^(?:Readonly)?Array<(.+)>$/.exec(member)?.[1];
+    return item !== undefined && memberFits(item.replace(/^\((.*)\)$/, "$1"), wanted, false);
+  }
+  if (member === wanted) return true;
+  if (wanted === "string") return /^(?:"[^"]*"|'[^']*'|`[^`]*`)$/.test(member);
+  if (wanted === "number") return /^-?\d+(?:\.\d+)?$/.test(member);
+  return wanted === "boolean" && (member === "true" || member === "false");
+}
+
 /**
- * Whether a name of the type TypeScript gives it (`string`, `number`, `boolean`) can be the value
- * of a field expecting `expected`: false only when both are known and differ. A name of any other
- * type, or a field with no expected type, is never held back.
+ * Whether a name of the type TypeScript gives it can be the value of a field expecting a text, a
+ * number or a yes or no (#516, feedback p. 21): its type, a literal of it, or a union holding one
+ * (`string | null`). Any other type is another (`Order`, `Input`, a step's row): the reference
+ * shows it greyed, after the others, and takes it all the same. A name whose type is not known
+ * (`any`, none given), or a field with no such type, is never held back.
  */
 export function fitsType(hint: string | undefined, expected: ValueType | undefined): boolean {
-  if (!hint || !expected) return true;
-  const known = ["string", "number", "boolean"];
-  if (!known.includes(hint.replace(/\[\]$/, ""))) return true;
+  const written = hint?.trim();
+  if (!written || !expected) return true;
   const wanted =
     expected.type === "text"
       ? "string"
       : expected.type === "number" || expected.type === "boolean"
         ? expected.type
         : undefined;
-  if (!wanted) return true;
-  return hint === (expected.array ? `${wanted}[]` : wanted);
+  if (!wanted || written === "any" || written === "unknown") return true;
+  // The members of a union at its top: a `|` inside brackets or quotes belongs to a member.
+  const members: string[] = [];
+  let depth = 0;
+  let quote: string | undefined;
+  let start = 0;
+  for (let at = 0; at < written.length; at++) {
+    const char = written[at]!;
+    if (quote) {
+      if (char === quote) quote = undefined;
+    } else if (char === '"' || char === "'" || char === "`") quote = char;
+    else if ("<([{".includes(char)) depth++;
+    else if (">)]}".includes(char)) depth--;
+    else if (char === "|" && depth === 0) {
+      members.push(written.slice(start, at).trim());
+      start = at + 1;
+    }
+  }
+  members.push(written.slice(start).trim());
+  return members
+    .filter((member) => member !== "" && member !== "null" && member !== "undefined")
+    .some((member) => memberFits(member, wanted, expected.array === true));
 }
