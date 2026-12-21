@@ -237,6 +237,20 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   of its pull request (`.github/workflows/project-status.yml`): never set a status by hand.
 - Never close an issue, merge, or change a priority yourself: the owner does.
 
+## Shared knowledge
+
+The owner keeps what is shared between projects in a second brain, outside this repository
+(`G:\Projets\second-brain` on the owner's machine). Where it is present, read it in addition to
+this file:
+
+- `resources/dev/pieges-bibliotheques.md`: library pitfalls met in any project;
+- `resources/dev/conventions-git.md`: commits, pull requests, branches and hooks;
+- `resources/dev/methode-plan-de-tests.md`: the test plan method, its eight conditions and
+  statuses;
+- `projects/nocode-platform/agents-config.md`: how the shared agents work on this project.
+
+This file wins where they differ.
+
 ## Library specifics
 
 When you upgrade one of these libraries, update or remove its entry.
