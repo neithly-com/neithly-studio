@@ -47,8 +47,9 @@ export function SplitPane({
                 "@2xl/split:w-(--split-end) @2xl/split:max-w-[calc(100%-18rem)] @2xl/split:flex-none",
             )}
           >
-            <DrawerEdge label={label} size={size} side="left" className="hidden @2xl/split:block" />
             {end}
+            {/* After the pane it sizes: Tab goes into the preview first, then to its bar. */}
+            <DrawerEdge label={label} size={size} side="left" className="hidden @2xl/split:block" />
           </div>
         )}
       </div>
