@@ -5,6 +5,7 @@ import {
   type CallHandler,
   type ExecutionContext,
   Injectable,
+  Logger,
   type NestInterceptor,
 } from "@nestjs/common";
 import type { OpenAPIObject } from "@nestjs/swagger";
@@ -98,7 +99,16 @@ export function addIdempotencyHeader(document: OpenAPIObject, catalog: WorkflowC
     // `/orders/:id` as OpenAPI writes it: `/orders/{id}`.
     const path = route.path.replaceAll(/:([A-Za-z_]\w*)/g, "{$1}");
     const operation = document.paths[path]?.[method as (typeof METHODS)[number]];
-    if (!operation) continue;
+    if (!operation) {
+      // The server takes the header anyway; the generated client would never send it.
+      new Logger("OpenAPI").warn(
+        `The route ${route.method} ${route.path} has no operation to declare the idempotency key on`,
+      );
+      continue;
+    }
+    if (operation.parameters?.some((p) => "name" in p && p.name === IDEMPOTENCY_KEY_HEADER)) {
+      continue;
+    }
     operation.parameters = [
       ...(operation.parameters ?? []),
       {
