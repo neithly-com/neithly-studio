@@ -219,6 +219,11 @@ function checkPart(
         }
         // What a read gives is kept under its name, for the steps after it.
         if (keepsWhatItGives(part)) checkVariable(writer, part.name, scope, run, imported);
+        if (part.does === "insert" && part.upsert?.key !== undefined) {
+          if (!IDENTIFIER.test(part.upsert.key)) {
+            refuse(say("database.notColumn", { name: part.upsert.key }));
+          }
+        }
         if (part.does === "delete") {
           if (part.key === undefined) {
             refuse(say("database.deleteNeedsCondition"));
@@ -576,7 +581,13 @@ function addStepMethod(
       break;
     }
     case "insert":
-      lines = body(`await ${db}.insert(${part.table.local}).values({});`);
+      lines = body(
+        part.upsert
+          ? // Drizzle refuses to set nothing: the row is inserted, and one in the way not updated,
+            // before its drawer gives the columns of `set`.
+            `await ${db}.insert(${part.table.local}).values({}).onConflictDoUpdate({ target: ${part.table.local}.${part.upsert.key ?? "id"}, set: {} });`
+          : `await ${db}.insert(${part.table.local}).values({});`,
+      );
       break;
     // A condition that holds no row, as an update starts with nothing to set: the step deletes no
     // row before its drawer changes the condition, and a delete keeps one (edit-database.ts).

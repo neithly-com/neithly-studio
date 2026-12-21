@@ -22,6 +22,7 @@ import {
 import { setProperty, writeFailure } from "./edit-options";
 import { type Values, valuesAt } from "./edit-pass";
 import {
+  checkExpression,
   checkStatus,
   IDENTIFIER,
   indentOf,
@@ -65,6 +66,9 @@ export function editDatabase(writer: Writer, edit: DatabaseEdit) {
       break;
     case "no-row":
       setNoRow(writer, edit);
+      break;
+    case "conflict":
+      setConflict(writer, edit);
       break;
     case "table":
       setTable(writer, edit);
@@ -669,6 +673,17 @@ function freeName(writer: Writer, syntax: DbSyntax, body: SyntaxNode) {
   let count = 2;
   while (taken.has(`rows${count}`)) count += 1;
   return `rows${count}`;
+}
+
+/** The argument of the `onConflictDoUpdate` of an insert, one expression, written as typed. */
+function setConflict(writer: Writer, edit: Extract<DatabaseEdit, { kind: "conflict" }>) {
+  const { syntax } = databaseStep(writer, edit.at, edit.undo, say("database.noConflict"));
+  const call = syntax.calls.get("onConflictDoUpdate");
+  const argument = call && argumentsOf(call)[0];
+  if (syntax.operation !== "insert" || !argument) refuse(say("database.noConflict"));
+  const code = edit.code.trim();
+  checkExpression(code, say("valueName.conflict"));
+  writer.change(argument.from, argument.to, code);
 }
 
 /**

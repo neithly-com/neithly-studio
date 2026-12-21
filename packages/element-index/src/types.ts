@@ -194,6 +194,12 @@ export interface DbOperation {
   /** Insert and update: the columns it writes, `.values({ … })` or `.set({ … })`. */
   values?: Fields;
   /**
+   * An insert that updates the row already there (an upsert, #921): what its
+   * `onConflictDoUpdate(…)` says, as code (`{ target: t.id, set: { … } }`): the code view and the
+   * drawer's field change it.
+   */
+  conflict?: { code: string };
+  /**
    * A read, of a row or of rows: the columns of each row it gives, each under its own name
    * (`select({ id: t.id })`); none for all of them (`select()`). Its code when written otherwise
    * (a column under another name, `sql`): the code view changes it.

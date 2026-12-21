@@ -61,7 +61,7 @@ const CHAINS: Record<DbOperation["operation"], [string, "optional"?][]> = {
   ],
   count: [["select"], ["from"], ["where", "optional"]],
   sum: [["select"], ["from"], ["where", "optional"]],
-  insert: [["insert"], ["values"], ["returning", "optional"]],
+  insert: [["insert"], ["values"], ["onConflictDoUpdate", "optional"], ["returning", "optional"]],
   update: [["update"], ["set"], ["where", "optional"], ["returning", "optional"]],
   delete: [["delete"], ["where", "optional"], ["returning", "optional"]],
 };
@@ -649,6 +649,13 @@ export function dbOperationOf(
       ? {}
       : { where: whereOf(where ? argumentsOf(where)[0] : undefined, local, source, imports) }),
     ...(values ? { values: fieldsOrCode(values, source) } : {}),
+    ...(operation === "insert" && calls.has("onConflictDoUpdate")
+      ? {
+          conflict: {
+            code: source.of(argumentsOf(calls.get("onConflictDoUpdate") as SyntaxNode)[0]).trim(),
+          },
+        }
+      : {}),
     ...(selected && !isAggregate(operation) ? keptOfSelect(selected, local, source) : {}),
     ...(returning
       ? {

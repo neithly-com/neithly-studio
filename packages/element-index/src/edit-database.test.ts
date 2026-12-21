@@ -1565,3 +1565,74 @@ describe("rows counted, and a column totalled, as the writer writes them (test o
     });
   });
 });
+
+describe("an insert that updates the row already there (#921)", () => {
+  const UPSERT = STOCK.replace(
+    "await this.db.insert(ordersTable).values({ customer_email: email, total_cents: total });",
+    "await this.db\n      .insert(ordersTable)\n      .values({ customer_email: email, total_cents: total })\n      .onConflictDoUpdate({ target: ordersTable.customer_email, set: { total_cents: total } });",
+  );
+
+  it("is read as an insert with its conflict clause as code", () => {
+    expect(databaseOf(UPSERT, "save")).toMatchObject({
+      operation: "insert",
+      values: { fields: [{ name: "customer_email" }, { name: "total_cents" }] },
+      conflict: { code: "{ target: ordersTable.customer_email, set: { total_cents: total } }" },
+    });
+    expect(databaseOf(STOCK, "save")).not.toHaveProperty("conflict");
+  });
+
+  it("changes the clause as typed, and refuses it on a step that does not update", () => {
+    const text = applied(
+      "save",
+      (at) => ({
+        kind: "conflict",
+        at,
+        code: "{ target: ordersTable.id, set: { total_cents: total } }",
+      }),
+      UPSERT,
+    );
+    expect(text).toContain(
+      "onConflictDoUpdate({ target: ordersTable.id, set: { total_cents: total } })",
+    );
+    expect(databaseOf(text, "save")?.operation).toBe("insert");
+    expect(apply("save", (at) => ({ kind: "conflict", at, code: "{ a: 1 }" }), STOCK)).toEqual({
+      refused: "This step does not update a row that exists.",
+    });
+    expect(apply("save", (at) => ({ kind: "conflict", at, code: "a, b" }), UPSERT)).toMatchObject({
+      refused: expect.stringContaining("What to do when the row exists"),
+    });
+  });
+
+  it("keeps its clause when its columns change", () => {
+    const columns = applied("save", column("status", { reference: "email" }), UPSERT);
+    expect(columns).toContain("onConflictDoUpdate(");
+    expect(databaseOf(columns, "save")?.conflict).toBeDefined();
+  });
+
+  it("is added as a step with a clause that sets nothing yet, on the key given", () => {
+    const part = (key?: string): NewPart => ({
+      kind: "step",
+      name: "saveOrder",
+      does: "insert",
+      table: { local: "ordersTable", from: "@repo/db" },
+      upsert: key === undefined ? {} : { key },
+    });
+    const place = { first: "run" } as const;
+    const result = editWorkflow(PATH, STOCK, { kind: "insert", place, part: part() });
+    if ("refused" in result) throw new Error(result.refused);
+    const text = applyChanges(STOCK, result.changes);
+    expect(text).toContain(
+      "await this.db.insert(ordersTable).values({}).onConflictDoUpdate({ target: ordersTable.id, set: {} });",
+    );
+    expect(databaseOf(text, "saveOrder")).toMatchObject({
+      operation: "insert",
+      conflict: { code: "{ target: ordersTable.id, set: {} }" },
+    });
+    const keyed = editWorkflow(PATH, STOCK, { kind: "insert", place, part: part("email") });
+    if ("refused" in keyed) throw new Error(keyed.refused);
+    expect(applyChanges(STOCK, keyed.changes)).toContain("target: ordersTable.email");
+    expect(editWorkflow(PATH, STOCK, { kind: "insert", place, part: part("a b") })).toMatchObject({
+      refused: expect.stringContaining("a b"),
+    });
+  });
+});

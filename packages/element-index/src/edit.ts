@@ -52,7 +52,13 @@ export type NewPart =
    * generator writes it: a read takes the first row, kept in a variable of the step's name; an
    * insert takes the defaults; an update changes nothing yet. Its drawer gives the rest.
    */
-  | { kind: "step"; name: string; does: "read" | "insert" | "update"; table: Imported }
+  | { kind: "step"; name: string; does: "read" | "update"; table: Imported }
+  /**
+   * An insert, or with `upsert` (#921) one that updates the row with the same `key` (`id` by
+   * default) instead of failing: `onConflictDoUpdate({ target, set: {} })`, its `set` given by the
+   * drawer, as code.
+   */
+  | { kind: "step"; name: string; does: "insert"; table: Imported; upsert?: { key?: string } }
   /**
    * A step that reads rows of `table`, a hundred at most, kept in a variable of the step's name;
    * or one that deletes rows (J16), starting with a condition on the column `key` that holds no
@@ -344,6 +350,8 @@ export type DatabaseEdit =
    * fails with this status and message, only what is given written (a status is needed to add
    * it); or it goes on (`fail` undefined).
    */
+  /** The `onConflictDoUpdate(…)` of an insert that updates (#921): its one argument, as code. */
+  | ({ kind: "conflict"; code: string } & PartAt)
   | ({ kind: "no-row"; fail: { status?: number; message?: string } | undefined } & PartAt)
   /**
    * The columns a read keeps of its row (F-tiroirs-donnees), in their order, each under its own
@@ -441,6 +449,7 @@ function make(writer: Writer, edit: Edit) {
     case "connective":
     case "arrange":
     case "no-row":
+    case "conflict":
     case "table":
     case "kept":
     case "virtual-add":
