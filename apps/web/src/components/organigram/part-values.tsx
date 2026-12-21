@@ -3709,6 +3709,8 @@ export function PartValues({
               onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
             />
           }
+          names={names}
+          inputFields={inputFields}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
         />
       ) : null;
