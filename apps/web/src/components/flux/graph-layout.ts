@@ -58,7 +58,9 @@ function widthOf(node: GraphNode): number {
     // The arrow in of an event from outside, before its icon.
     width = (node.event.emitters.length === 0 ? 76 : 56) + mono(node.event.name, 7.8);
   } else if (node.kind === "workflow") {
-    width = 44 + Math.max(mono(node.row.name, 7.4), mono(node.row.slug, 7.6) + 40);
+    // Under the name, the slug, after the « suspended » badge of a workflow turned off.
+    const badge = node.row.disabled ? 84 : 0;
+    width = 44 + Math.max(mono(node.row.name, 7.4), mono(node.row.slug, 7.6) + 40 + badge);
   } else {
     const origin = node.row.origin;
     width =
