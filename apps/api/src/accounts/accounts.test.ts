@@ -549,6 +549,38 @@ describe("the passkeys", () => {
       .expect(400);
   });
 
+  it("makes a passkey for a page over https that the proxy hands over as http", async () => {
+    // A tunnel or a load balancer ends TLS: Caddy sees http, the browser's origin is https (R6).
+    const HTTPS = `https://${HOST}`;
+    const device = new PasskeyDevice();
+    const { body } = await api()
+      .post("/account/passkeys/options")
+      .set("Host", HOST)
+      .set("Origin", HTTPS)
+      .set("Cookie", admin)
+      .expect(200);
+    await api()
+      .post("/account/passkeys")
+      .set("Host", HOST)
+      .set("Origin", HTTPS)
+      .set("Cookie", admin)
+      .send({
+        challengeId: body.challengeId,
+        name: "Phone",
+        response: device.create(body.options, HTTPS),
+      })
+      .expect(201);
+  });
+
+  it("says why it refuses a page that is not the tool's, with a code the console translates", async () => {
+    const refused = await api()
+      .post("/account/passkeys/options")
+      .set("Host", HOST)
+      .set("Cookie", admin)
+      .expect(400);
+    expect(refused.body).toMatchObject({ problem: "origin_mismatch", statusCode: 400 });
+  });
+
   it("refuses a passkey made for another address", async () => {
     const device = new PasskeyDevice();
     const { body } = await asBrowser(api().post("/account/passkeys/options"), admin).expect(200);
@@ -572,7 +604,10 @@ describe("the passkeys", () => {
   it("says a passkey it does not know as it says a wrong password", async () => {
     const stranger = new PasskeyDevice();
     const answer = await signInWith(401, stranger);
-    expect(answer.body.message).toBe("Wrong email or password");
+    expect(answer.body).toMatchObject({
+      message: "Wrong email or password",
+      problem: "wrong_credentials",
+    });
     expect(answer.headers["set-cookie"]).toBeUndefined();
   });
 
