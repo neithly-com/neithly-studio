@@ -106,12 +106,6 @@
       }
     }
   },
-  "commits": {
-    "title": "Commits",
-    "name": "Your name",
-    "nameHint": "Commits made in the editor carry this name and email. They stay in this browser until the tool has accounts.",
-    "email": "Your email"
-  },
   "keyboard": {
     "title": "Keyboard",
     "shortcuts": "Single-key shortcuts",

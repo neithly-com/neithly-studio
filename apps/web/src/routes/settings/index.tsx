@@ -9,7 +9,6 @@ import { PageHeading } from "#src/components/page-heading";
 import { Section, Setting } from "#src/components/settings-rows";
 import { VersionSection } from "#src/components/tool-version/version-section";
 import { Button } from "#src/components/ui/button";
-import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { type Language, LANGUAGE_CODES, LANGUAGES } from "#src/i18n/languages";
@@ -246,32 +245,6 @@ function SettingsPage() {
               />
             </Setting>
           ))}
-        </Section>
-
-        <Section title={t("commits.title")}>
-          <Setting label={t("commits.name")} hint={t("commits.nameHint")}>
-            <Input
-              aria-label={t("commits.name")}
-              value={preferences.author.name}
-              autoComplete="name"
-              className="w-64"
-              onChange={(event) =>
-                setPreferences({ author: { ...preferences.author, name: event.target.value } })
-              }
-            />
-          </Setting>
-          <Setting label={t("commits.email")}>
-            <Input
-              aria-label={t("commits.email")}
-              type="email"
-              value={preferences.author.email}
-              autoComplete="email"
-              className="w-64"
-              onChange={(event) =>
-                setPreferences({ author: { ...preferences.author, email: event.target.value } })
-              }
-            />
-          </Setting>
         </Section>
 
         <VersionSection />

@@ -1,7 +1,5 @@
 {
   "createRepository": "Create the repository",
-  "author": "Author",
-  "email": "Author's email",
   "merge": {
     "action": "Merge",
     "merging": "Merging…",

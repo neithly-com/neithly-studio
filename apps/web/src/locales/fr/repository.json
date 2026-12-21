@@ -161,8 +161,6 @@
     "elsewhere_one": "{{files}} ne se règle pas ici : un dossier a pris la place d'un fichier, ou le fichier a été renommé des deux côtés. Changez-le sur l'une des deux branches, puis revenez.",
     "elsewhere_many": "{{files}} ne se règlent pas ici : un dossier a pris la place d'un fichier, ou le fichier a été renommé des deux côtés. Changez-les sur l'une des deux branches, puis revenez.",
     "elsewhere_other": "{{files}} ne se règlent pas ici : un dossier a pris la place d'un fichier, ou le fichier a été renommé des deux côtés. Changez-les sur l'une des deux branches, puis revenez.",
-    "author": "Auteur",
-    "email": "E-mail de l'auteur",
     "progress": "Réglés : {{done, number}} sur {{total, number}}",
     "save": "Enregistrer sur {{source}}",
     "saving": "Enregistrement…",

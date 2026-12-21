@@ -555,14 +555,21 @@ export function DevStatus({
         </p>
         {blocking !== undefined && (
           <>
-            <p className="text-muted-foreground">
-              <Trans
-                t={t}
-                i18nKey="blocking.why"
-                values={{ name: blocking, environment: environment.name }}
-                components={{ code: <code className="font-mono break-all" /> }}
-              />
-            </p>
+            <div className="flex flex-col gap-1 text-muted-foreground">
+              <p>
+                <Trans
+                  t={t}
+                  i18nKey="blocking.why"
+                  values={{ name: blocking, environment: environment.name }}
+                  components={{ code: <code className="font-mono break-all" /> }}
+                />
+              </p>
+              <ul className="list-disc ps-5">
+                <li>{t("blocking.whyData")}</li>
+                <li>{t("blocking.whySql")}</li>
+                <li>{t("blocking.whyRemove")}</li>
+              </ul>
+            </div>
             <div>
               <Button
                 variant="outline"

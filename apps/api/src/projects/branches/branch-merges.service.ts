@@ -9,6 +9,7 @@ import type { z } from "zod";
 import { bestEffort, inBackground } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DevService } from "#src/projects/dev/dev.service";
+import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
@@ -76,6 +77,7 @@ export class BranchMergesService {
     source: string,
     target: string,
     body: z.output<typeof resolveConflictsSchema>,
+    author: CommitAuthor,
   ) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, source);
@@ -97,7 +99,7 @@ export class BranchMergesService {
         target,
         expected: body.expected,
         message: `Merge branch '${target}' into ${source}\n`,
-        author: body.author,
+        author,
         files: body.files,
       });
     } catch (error) {
@@ -123,6 +125,7 @@ export class BranchMergesService {
     source: string,
     target: string,
     body: z.output<typeof mergeMergeRequestSchema>,
+    author: CommitAuthor,
   ) {
     await this.repositories.existing(projectId);
     const unwritten = await this.branchCommits.refuseUnwritten(
@@ -137,7 +140,7 @@ export class BranchMergesService {
         expected: body.expected,
         // As git names a merge: conventions of commit titles leave such a title alone.
         message: `Merge branch '${source}' into ${target}\n`,
-        author: body.author,
+        author,
       });
     } catch (error) {
       await this.refetchAfter(projectId, error);
