@@ -8,6 +8,7 @@ import {
   type Location,
   type OutlineNode,
   type StepAction,
+  type SwitchCase,
   type Trigger,
   type Words,
 } from "@repo/element-index";
@@ -16,6 +17,7 @@ import {
   CornerDownLeft,
   Database,
   Globe,
+  GitFork,
   Group,
   Hourglass,
   Layers,
@@ -53,6 +55,8 @@ function partsIn(node: OutlineNode): OutlineNode[] {
       return [...node.try, ...node.catch, ...node.finally];
     case "if":
       return [...node.checks, ...node.whenTrue, ...node.whenFalse];
+    case "switch":
+      return node.cases.flatMap((one) => one.body);
     case "step":
       return node.undo;
     default:
@@ -359,6 +363,13 @@ export function describe(node: OutlineNode): {
             detail: i18n.t("parts:ifSentence", { sentence }),
           };
     }
+    case "switch":
+      return {
+        icon: GitFork,
+        type: i18n.t("parts:kinds.switch"),
+        title: i18n.t("parts:kinds.switch"),
+        detail: node.subject,
+      };
     case "for":
       return node.while === undefined
         ? {
@@ -445,6 +456,12 @@ export function keyOfCondition(node: Extract<OutlineNode, { kind: "if" }>) {
   return node.checks.length === 1 && check && "key" in check ? check.key : undefined;
 }
 
+/** What a case of a switch is called: its labels as written, or « default » when it has no other. */
+export function caseName(one: SwitchCase) {
+  const labels = one.isDefault ? [...one.labels, i18n.t("parts:branch.default")] : one.labels;
+  return labels.join(", ");
+}
+
 /** How many keyed parts a list holds, at any depth: « 6 étapes ». */
 export function stepsIn(nodes: OutlineNode[]): number {
   return nodes.reduce((count, node) => {
@@ -456,6 +473,8 @@ export function stepsIn(nodes: OutlineNode[]): number {
         return count + stepsIn(node.checks) + stepsIn(node.whenTrue) + stepsIn(node.whenFalse);
       case "for":
         return count + stepsIn(node.body);
+      case "switch":
+        return count + node.cases.reduce((sum, one) => sum + stepsIn(one.body), 0);
       case "group":
         return count + stepsIn(node.body);
       default:
@@ -490,6 +509,13 @@ export function stops(nodes: OutlineNode[]): boolean {
   const last = nodes.at(-1);
   if (!last) return false;
   if (last.kind === "fail" || last.kind === "return") return true;
+  // Each branch of the last Si stops it; so does each case of a switch that has a default.
+  if (last.kind === "switch") {
+    return (
+      last.cases.some((one) => one.isDefault) &&
+      last.cases.every((one) => one.body.length > 0 && stops(one.body))
+    );
+  }
   return (
     last.kind === "if" &&
     last.whenTrue.length > 0 &&

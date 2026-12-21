@@ -21,21 +21,21 @@ flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the 
 
 ## Parts
 
-| Part                             | What it does                                                       |
-| -------------------------------- | ------------------------------------------------------------------ |
-| **Code step**                    | Runs your code, and records its result                             |
-| **HTTP call**                    | Calls another service                                              |
-| Database steps                   | Read, insert, update or delete rows                                |
-| **Function**                     | Uses a function shared by several workflows                        |
-| **Extension** nodes              | Run a node of a module added to the project, grouped by category   |
-| **If**, **For each**, **Repeat** | Choose and loop                                                    |
-| **Sleep**                        | Pauses the run, for minutes or for months, without using a process |
-| **Wait**                         | Waits for an event, for a limited time                             |
-| **Emit**                         | Emits an event, which its drawer can change for another one        |
-| **Launch a workflow**            | Starts another workflow of the application, without waiting for it |
-| **Try**, **Fail**, **Return**    | Handle a failure, refuse, or end with a value                      |
-| **Transaction**                  | Several writes to the database: all of them, or none               |
-| **Group**, **Undo**              | Undo the completed steps of a group, or of the whole run           |
+| Part                                                    | What it does                                                                                                                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Code step**                                           | Runs your code, and records its result                                                                                                         |
+| **HTTP call**                                           | Calls another service                                                                                                                          |
+| Database steps                                          | Read, insert, update or delete rows                                                                                                            |
+| **Function**                                            | Uses a function shared by several workflows                                                                                                    |
+| **Extension** nodes                                     | Run a node of a module added to the project, grouped by category                                                                               |
+| **If**, **Switch**, **For each**, **While**, **Repeat** | Choose and loop; **Switch** goes to the case that matches a value, **While** repeats as long as a condition holds (it starts false: change it) |
+| **Sleep**                                               | Pauses the run, for minutes or for months, without using a process                                                                             |
+| **Wait**                                                | Waits for an event, for a limited time                                                                                                         |
+| **Emit**                                                | Emits an event, which its drawer can change for another one                                                                                    |
+| **Launch a workflow**                                   | Starts another workflow of the application, without waiting for it                                                                             |
+| **Try**, **Fail**, **Return**                           | Handle a failure, refuse, or end with a value                                                                                                  |
+| **Transaction**                                         | Several writes to the database: all of them, or none                                                                                           |
+| **Group**, **Undo**                                     | Undo the completed steps of a group, or of the whole run                                                                                       |
 
 ### Launching another workflow
 

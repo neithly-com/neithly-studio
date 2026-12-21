@@ -28,9 +28,7 @@ export async function run(
     return 0;
   }
   const url = env.NOCODE_URL?.trim() || "http://localhost:3000";
-  try {
-    new URL(url);
-  } catch {
+  if (!URL.canParse(url)) {
     err(`NOCODE_URL is not an address: ${url}\n`);
     return 2;
   }

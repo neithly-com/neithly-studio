@@ -187,7 +187,7 @@ export const adminRunSummarySchema = z.object({
 });
 
 /** Several values of a query parameter, with commas: `status=failed,running`. */
-const commaList = <Item extends z.ZodType>(item: Item) =>
+const commaList = (item: z.ZodType) =>
   z
     .string()
     .refine(

@@ -96,7 +96,11 @@ export type NewPart =
   | { kind: "if"; condition: string }
   | { kind: "try" }
   /** `over` is code: one expression, refused otherwise. */
-  | { kind: "for"; item: string; over: string };
+  | { kind: "for"; item: string; over: string }
+  /** `condition` is code: one expression, refused otherwise. The loop repeats while it holds. */
+  | { kind: "while"; condition: string }
+  /** `subject` is code: one expression, refused otherwise. It starts with a `default:` only. */
+  | { kind: "switch"; subject: string };
 
 /**
  * Where a new part goes: after a part, first in a block (`run`, or a part that holds others), or
@@ -109,7 +113,11 @@ export type PartPlace =
   | { after: number; undo?: true }
   | { first: "run" }
   | { last: "run" }
-  | { first: number; branch?: "try" | "catch" | "finally" | "then" | "else" };
+  | {
+      first: number;
+      /** `case:2` is the third case of a switch. */
+      branch?: "try" | "catch" | "finally" | "then" | "else" | `case:${number}`;
+    };
 
 /**
  * A part, named by where it starts (`at.from` in its outline). With `undo`, the step that undoes

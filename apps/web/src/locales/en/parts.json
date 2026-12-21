@@ -82,6 +82,16 @@
         "does": "Repeats its steps for each item of a list, one after the other.",
         "when": "to process the rows of an order, or each recipient of a message."
       },
+      "while": {
+        "label": "While",
+        "does": "Repeats its steps as long as a condition is true, checked before each turn. It starts with a condition that is false: change it, or the loop never runs.",
+        "when": "to go on until a count is reached, or a value read in the loop changes."
+      },
+      "switch": {
+        "label": "Switch",
+        "does": "Looks at a value and goes to the case that matches it, as several If would. The case “default” takes what no other case takes. It starts with a default case only.",
+        "when": "to treat each kind of order, each status, each country on its own."
+      },
       "try": {
         "label": "Try",
         "does": "Tries its steps; if one fails, the run goes to “On failure” instead of stopping.",
@@ -192,6 +202,7 @@
     "undoRun": "Undo the whole run",
     "undoBlock": "Undo this block",
     "if": "If",
+    "switch": "Switch",
     "for": "For each",
     "repeat": "Repeat",
     "fail": "Fail",
@@ -243,12 +254,14 @@
     "else": "Otherwise",
     "catch": "On failure",
     "finally": "Always",
+    "default": "default",
     "empty": "{{branch}}: nothing"
   },
   "in": {
     "then": "in Then",
     "else": "in Otherwise",
     "loop": "in the loop",
+    "case": "in {{name}}",
     "group": "in the group",
     "try": "in Try",
     "catch": "in On failure",
@@ -284,6 +297,7 @@
     "condition": "Condition",
     "forEach": "For each item of",
     "repeatWhile": "Repeat while",
+    "switchOn": "Switch on",
     "inCode": "In the code",
     "method": "Its method",
     "showCode": "See in the code",
@@ -300,6 +314,7 @@
     "in": {
       "group": "In the group",
       "loop": "In the loop",
+      "case": "In {{name}}",
       "try": "In Try",
       "catch": "In On failure",
       "finally": "In Always",
@@ -360,6 +375,7 @@
   "nothing": "nothing",
   "ifCondition": "If <condition/>",
   "whileCondition": "while <condition/>",
+  "switchSubject": "on <subject/>",
   "repeatWhile": "Repeat while <condition/>",
   "forEachOf": "For each item of <items/>",
   "itemOf": "item of <items/>",
@@ -474,7 +490,7 @@
   "filter": {
     "linkHint": "And: both conditions; or: one or the other. The links of one level change together.",
     "remove": "Remove the condition on {{column}}",
-    "addThis": "Add the condition",
+    "giveUp": "Do not add this condition",
     "title": "Where",
     "list": "The rows that meet these conditions; without a condition, all of them.",
     "count": "The rows counted meet these conditions; without a condition, all of them.",
@@ -584,15 +600,29 @@
     "view": "View of the condition",
     "form": "Form",
     "code": "As code",
-    "left": "Left side",
+    "left": "Left",
     "operator": "Comparison",
-    "right": "Right side",
+    "right": "Right",
     "connective": "Joined by",
     "add": "Add a condition",
     "remove": "Remove the condition",
     "addGroup": "Add a group",
     "group": "Group",
-    "removeGroup": "Remove the group"
+    "removeGroup": "Remove the group",
+    "tests": {
+      "truthy": "is true",
+      "falsy": "is false"
+    },
+    "always": "Always true: add a condition to choose the branch.",
+    "comparisons": {
+      "eq": "is equal to",
+      "ne": "is not equal to",
+      "gt": "is greater than",
+      "gte": "is greater than or equal to",
+      "lt": "is less than",
+      "lte": "is less than or equal to"
+    },
+    "condition": "Condition {{number}}"
   },
   "conditionHint": "True: Then; false: Otherwise.",
   "settings": {

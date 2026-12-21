@@ -487,13 +487,20 @@ function NodeView({ node, chain }: { node: ChainNode; chain: Chain }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-start">
-        <Card
-          row={node.row}
-          repeat={node.repeat}
-          elsewhere={
-            node.row.application.id === chain.application.id ? undefined : node.row.application.name
-          }
-        />
+        {/* The card, and the line of its branches down to the first: its main line may be taller
+            than the card, when a workflow after it has branches of its own. */}
+        <div className="flex flex-col self-stretch">
+          <Card
+            row={node.row}
+            repeat={node.repeat}
+            elsewhere={
+              node.row.application.id === chain.application.id
+                ? undefined
+                : node.row.application.name
+            }
+          />
+          {branches.length > 0 && <span aria-hidden className="ml-5 flex-1 border-l" />}
+        </div>
         {main && <LinkView link={main} chain={chain} />}
       </div>
       {branches.length > 0 && (
@@ -666,25 +673,27 @@ function Card({
         data-flux-card={row.key}
         data-lit={lit || undefined}
         aria-pressed={chosen}
-        // The name and the slug whole, which a narrow card cuts.
-        title={named ? `${row.name} · ${row.slug}` : row.slug}
         onClick={() => view.onSelect(row.key)}
         onMouseEnter={() => view.onHover(row.key)}
         onMouseLeave={() => view.onHover(undefined)}
         onFocus={() => view.onHover(row.key)}
         onBlur={() => view.onHover(undefined)}
         className={cn(
-          "flex w-44 flex-col gap-0.5 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11",
+          "flex w-max max-w-72 min-w-48 flex-col gap-1 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11",
           lit && "ring-2 ring-primary/60",
           // A ring, not a tint: the grey of the name would fall under 4.5:1 on a tinted card.
           chosen && "border-primary ring-1 ring-primary",
         )}
       >
         <span className="flex min-w-0 items-center gap-1.5">
-          <Workflow aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <Workflow
+            aria-hidden
+            className="mt-0.5 size-3.5 shrink-0 self-start text-muted-foreground"
+          />
           {/* Its name first, as the list of the workflows and the editor show it; its slug, what
-              the code and the runs call it, under it. */}
-          <span className="truncate text-[0.8rem] font-semibold">{row.name}</span>{" "}
+              the code and the runs call it, under it. Both whole: they wrap, the card stops at
+              18 rem. */}
+          <span className="min-w-0 text-sm font-semibold wrap-break-word">{row.name}</span>{" "}
           {count > 1 && (
             <span className="ml-auto shrink-0 rounded border px-1 font-mono text-[0.7rem] text-muted-foreground">
               ×{count}
@@ -693,13 +702,13 @@ function Card({
           )}
         </span>
         {(named || row.disabled || row.failed > 0 || row.late) && (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 pl-5.5 text-xs text-muted-foreground">
             {row.disabled && (
               <span className="inline-flex shrink-0 items-center gap-1 rounded border px-1 text-[0.7rem]">
                 <Ban aria-hidden className="size-3" /> {t("card.disabled")}
               </span>
             )}
-            {named && <span className="min-w-0 truncate font-mono">{row.slug}</span>}{" "}
+            {named && <span className="min-w-0 font-mono wrap-break-word">{row.slug}</span>}{" "}
             {row.failed > 0 && (
               <span
                 className={cn(

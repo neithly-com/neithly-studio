@@ -351,7 +351,7 @@ export function NewApplicationDialog({
         <RadioGroup
           aria-labelledby={`${id}-type`}
           value={chosen.id}
-          onValueChange={(value) => setKind(String(value))}
+          onValueChange={(value) => setKind(value)}
           className="flex flex-col gap-2"
         >
           <span id={`${id}-type`} className="text-sm font-medium">

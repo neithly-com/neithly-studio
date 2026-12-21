@@ -282,6 +282,8 @@ function stepsOf(outline: readonly OutlineNode[]): Extract<OutlineNode, { kind: 
       case "for":
       case "group":
         return stepsOf(node.body);
+      case "switch":
+        return stepsOf(node.cases.flatMap((one) => one.body));
       default:
         return [];
     }

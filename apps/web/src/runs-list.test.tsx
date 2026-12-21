@@ -61,7 +61,7 @@ function hold() {
 /** The pane reads each run as itself: its id, and the workflow of its row. */
 const eachRun = getReadEnvironmentRunMockHandler(({ params }) => ({
   ...run,
-  id: String(params.runId),
+  id: params.runId,
   workflow: params.runId === OTHER_RUN ? "ship-order" : run.workflow,
 }));
 

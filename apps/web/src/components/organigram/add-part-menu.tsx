@@ -2,6 +2,7 @@ import type { FieldType, Imported, NewPart, OutlineNode, SchemaShape } from "@re
 import {
   Code,
   Database,
+  GitFork,
   Globe,
   Group,
   Hourglass,
@@ -13,6 +14,7 @@ import {
   Plus,
   Puzzle,
   Repeat,
+  RotateCw,
   Search,
   Send,
   Shield,
@@ -127,6 +129,8 @@ type Kind =
   | "delete"
   | "if"
   | "for"
+  | "while"
+  | "switch"
   | "try"
   | "group"
   | "sleep"
@@ -245,7 +249,7 @@ const namedOf = (kind: Kind) => {
  */
 const CATALOGUE: readonly { id: Section; kinds: readonly Kind[] }[] = [
   { id: "data", kinds: ["read", "list", "count", "sum", "insert", "update", "delete"] },
-  { id: "control", kinds: ["if", "for", "try", "group", "sleep"] },
+  { id: "control", kinds: ["if", "switch", "for", "while", "try", "group", "sleep"] },
   { id: "calls", kinds: ["http", "code", "launch", "call"] },
   { id: "events", kinds: ["emit", "wait"] },
   { id: "end", kinds: ["fail"] },
@@ -261,6 +265,8 @@ const ICONS: Record<Kind, LucideIcon> = {
   delete: Database,
   if: Split,
   for: Repeat,
+  while: RotateCw,
+  switch: GitFork,
   try: Shield,
   group: Group,
   sleep: Moon,
@@ -343,6 +349,13 @@ function partOf(
       return { kind: "if", condition: "true" };
     case "for":
       return { kind: "for", item: "item", over: "[]" };
+    // Never true to start with: a loop that holds from the first turn would never end, and the
+    // run with it, before its condition is changed.
+    case "while":
+      return { kind: "while", condition: "false" };
+    // `switch (true)`, as `if (true)`: what it looks at is the first thing changed.
+    case "switch":
+      return { kind: "switch", subject: "true" };
     case "try":
       return { kind: "try" };
     case "group":

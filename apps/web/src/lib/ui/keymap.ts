@@ -243,7 +243,7 @@ function onKeyDown(event: KeyboardEvent) {
   const sequence = pending && pending.until > now ? [pending.chord, chord] : null;
   // A sequence started goes first: « g r » is not « r », whichever was bound last. Then the
   // latest binding of a single key.
-  const newest = [...bindings].reverse();
+  const newest = [...bindings].toReversed();
   const single = (wanted: string) =>
     newest.find(({ chords }) => chords.length === 1 && chords[0] === wanted);
   // A key with Ctrl and Maj that has no binding of its own is the one without Maj, as before

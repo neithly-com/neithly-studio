@@ -16,7 +16,7 @@ export type NodeProblem = Parameters<typeof saidText>[0] & {
 export const ProblemsContext = createContext<readonly NodeProblem[]>([]);
 
 /** A part that holds other parts is not marked for what is in them: its parts are. */
-const HOLDS = new Set(["if", "try", "group", "loop"]);
+const HOLDS = new Set(["if", "switch", "try", "group", "loop"]);
 
 /**
  * An icon on a part of the views for what is wrong in its code, named for a screen reader, its

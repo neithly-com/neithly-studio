@@ -893,9 +893,11 @@ describe("a workspace with a remote", () => {
     await server.asked();
     await look();
     await server.answer("refused");
-    let over = false;
-    void settled.then(() => (over = true));
-    while (!over) await look();
+    // Read until the three actions settle. The flag lives in an object because
+    // no-unmodified-loop-condition cannot see the .then callback set a local.
+    const state = { over: false };
+    void settled.then(() => (state.over = true));
+    while (!state.over) await look();
     expect((await settled).map((result) => result.status)).toEqual(Array(3).fill("rejected"));
     await look();
     expect([...seen]).toEqual([`main ${start}`]);

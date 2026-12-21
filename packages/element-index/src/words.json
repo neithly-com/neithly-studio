@@ -224,6 +224,7 @@
     "skip": "The value the run continues with",
     "list": "The list",
     "condition": "The condition",
+    "subject": "What the switch looks at",
     "ofColumn": "The value of {{column}}",
     "column": "The column {{name}}",
     "rule": "This rule",
@@ -361,7 +362,7 @@
   },
   "value": {
     "callsStep": "This value calls a step: change it in the Code view.",
-    "conditionOf": "A condition is that of an If.",
+    "conditionOf": "A condition is that of an If, a While or a Switch.",
     "noCondition": "This If has no condition to change.",
     "conditionCallsStep": "This condition calls a step: change it in the Code view.",
     "requestOne": "Give this request a method, an address or a body.",
@@ -520,6 +521,13 @@
       "addedInBlock": "a loop added in a block",
       "changed": "items of a loop changed ({{list}})",
       "whileChanged": "condition of a loop changed ({{condition}})"
+    },
+    "switch": {
+      "removed": "a switch removed",
+      "moved": "a switch moved to another block",
+      "addedBefore": "a switch added before the end",
+      "addedInBlock": "a switch added in a block",
+      "changed": "what a switch looks at changed ({{subject}})"
     },
     "trigger": "trigger changed",
     "reordered": "steps reordered"

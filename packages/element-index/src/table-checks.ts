@@ -238,7 +238,8 @@ export function constraintsRefusal(
       return say("check.patternFlag");
     }
     try {
-      new RegExp(parts.source, parts.flags);
+      // Built only for the error it throws on a pattern that does not read.
+      void new RegExp(parts.source, parts.flags);
     } catch {
       return say("check.patternUnreadable", { pattern });
     }

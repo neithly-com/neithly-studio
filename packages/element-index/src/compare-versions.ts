@@ -21,7 +21,7 @@ interface Entry {
   id: string;
   block: string;
   /** How the reasons name it: « step label », « an If ». */
-  kind: "step" | "sleep" | "wait" | "group" | "emit" | "launch" | "if" | "for";
+  kind: "step" | "sleep" | "wait" | "group" | "emit" | "launch" | "if" | "for" | "switch";
   name?: string;
   /** What it does that a run already journaled: another value breaks the replay. */
   does: string;
@@ -139,6 +139,18 @@ function entriesOf(nodes: OutlineNode[], block: string, out: Entry[]) {
               : said("change.for.whileChanged", { condition: node.while }),
         });
         entriesOf(node.body, `${id}/body`, out);
+        break;
+      }
+      case "switch": {
+        const id = placeOf("switch");
+        out.push({
+          id,
+          block,
+          kind: "switch",
+          does: `switch|${node.subject}`,
+          changed: said("change.switch.changed", { subject: node.subject }),
+        });
+        node.cases.forEach((one, index) => entriesOf(one.body, `${id}/case${index}`, out));
         break;
       }
       case "try": {

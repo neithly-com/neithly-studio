@@ -287,7 +287,7 @@ describe("the code Dev runs", () => {
 
   it("keeps the logs where the reader scrolled while a deploy runs and Dev is read again", async () => {
     const clock = pollingClock();
-    const lines = `${'{"level":30,"msg":"Mapped a route"}\n'.repeat(200)}`;
+    const lines = '{"level":30,"msg":"Mapped a route"}\n'.repeat(200);
     let state: DevState = {
       ...failed,
       job: deploy("running", [

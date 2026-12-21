@@ -40,9 +40,9 @@ export function isReserved(name: string) {
  * and a constructor, and its steps are methods named by their ids (ADR 0023).
  */
 const USED_BY_GENERATED_CODE = new Set(
-  (
-    "and eq gt gte lt lte ne sql z undefined " + "step sleep emit group rollback run db constructor"
-  ).split(" "),
+  "and eq gt gte lt lte ne sql z undefined step sleep emit group rollback run db constructor".split(
+    " ",
+  ),
 );
 
 /** Steps and loop variables become variables of the generated code. */

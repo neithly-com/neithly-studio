@@ -24,7 +24,7 @@ mockApi(
   // Each run as itself: its id, and the workflow of its row.
   getReadEnvironmentRunMockHandler(({ params }) => ({
     ...run,
-    id: String(params.runId),
+    id: params.runId,
     workflow: params.runId === OTHER_RUN ? "ship-order" : run.workflow,
   })),
   getReadEnvironmentStepMockHandler(step),

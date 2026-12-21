@@ -16,6 +16,7 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
+import { codeOf, Refusal, valueOfCode } from "@repo/element-index";
 import { Braces, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
@@ -1140,23 +1141,29 @@ export function ValueEditor({
 const AGGREGATES = ["sum", "avg", "min", "max"] as const;
 
 /**
- * The condition of an If: a form of comparisons when the code is one the form can say, with a
- * switch to the code; the code alone else (#518).
+ * The condition of an If: a form of comparisons when the code is one the form can say, shown
+ * first, with a switch to the code; the code alone else (#518).
  */
 function IfCondition({
   test,
   disabled,
   editor,
+  names,
+  inputFields,
   onWrite,
 }: {
   test: Value;
   disabled: boolean;
   editor: ReactNode;
+  /** The names a side of a comparison can refer to, as the value of the code side. */
+  names: readonly OfferedName[];
+  inputFields: readonly string[];
   onWrite: (code: string) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("parts");
-  const [view, setView] = useState<"form" | "code">("code");
   const form = canBeAForm(test.code);
+  // The form first, as the filter of a read (#518); the code when the form cannot say it.
+  const [view, setView] = useState<"form" | "code">("form");
   if (!form || view === "code") {
     return (
       <div className="flex flex-col gap-2">
@@ -1169,7 +1176,31 @@ function IfCondition({
     <div className="flex flex-col gap-2">
       <ViewSwitch view={view} onChange={setView} />
       <span className="text-xs text-muted-foreground">{t("conditionHint")}</span>
-      <ConditionForm code={test.code} disabled={disabled} onWrite={onWrite} />
+      <ConditionForm
+        code={test.code}
+        disabled={disabled}
+        onWrite={onWrite}
+        side={({ label, code, onCode }) => (
+          <ValueEditor
+            label={label}
+            value={valueOfCode(code)}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            onCommit={async (input) => {
+              // Checked as the writer checks a value: a name known there, an expression.
+              let written: string;
+              try {
+                written = codeOf(input, names, label);
+              } catch (refusal) {
+                if (refusal instanceof Refusal) return refusal.message;
+                throw refusal;
+              }
+              return onCode(written);
+            }}
+          />
+        )}
+      />
     </div>
   );
 }
@@ -2400,17 +2431,6 @@ function WhereEditor({
             }}
           />
         )}
-        {here && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start"
-            disabled={busy}
-            onClick={() => setChoosing(undefined)}
-          >
-            {t("common:actions.cancel")}
-          </Button>
-        )}
       </div>
     );
   };
@@ -2421,18 +2441,19 @@ function WhereEditor({
       : undefined;
     const list =
       state.operator === "inArray" ? listOfColumn(columnType?.(state.column.trim())) : undefined;
-    const condition = (typed?: ValueInput): DbConditionInput => ({
-      column: state.column.trim(),
-      operator: state.operator,
+    // `at` is the condition as chosen by the change that writes it, before the state shows it.
+    const condition = (typed?: ValueInput, at: Adding = state): DbConditionInput => ({
+      column: at.column.trim(),
+      operator: at.operator,
       ...(typed === undefined ? {} : { value: typed }),
     });
     /** Writes the condition, with its value or none; says why it could not be. */
-    const write = async (typed?: ValueInput) => {
-      if (state.column.trim() === "") return t("chooseColumn");
+    const write = async (typed?: ValueInput, at: Adding = state) => {
+      if (at.column.trim() === "") return t("chooseColumn");
       setWriting(true);
       try {
         const why = await inTurn(() =>
-          onEdit({ kind: "where", ...part, ...place, condition: condition(typed) }),
+          onEdit({ kind: "where", ...part, ...place, condition: condition(typed, at) }),
         );
         if (why === undefined) {
           setAdded(count);
@@ -2441,6 +2462,15 @@ function WhereEditor({
         return why;
       } finally {
         setWriting(false);
+      }
+    };
+    const writeNoValue = async (at: Adding) => {
+      setError(undefined);
+      try {
+        setError(await write(undefined, at));
+      } catch (failure) {
+        console.error(failure);
+        setError(writeFailed());
       }
     };
     return (
@@ -2455,9 +2485,15 @@ function WhereEditor({
             <Select
               aria-label={t("column")}
               value={state.column}
-              disabled={busy}
-              wrapperClassName="w-full"
-              onChange={(event) => setAdding({ ...state, column: event.target.value })}
+              disabled={disabled || busy}
+              // The column takes the room the comparison and the trash leave, as in a written one.
+              wrapperClassName="min-w-0 flex-1"
+              onChange={(event) => {
+                const next = { ...state, column: event.target.value };
+                setAdding(next);
+                // Another column for a whole condition writes it too, or tries it again.
+                if (NO_VALUE.has(next.operator)) void writeNoValue(next);
+              }}
             >
               {columns.map((column) => (
                 <option key={column}>{column}</option>
@@ -2469,46 +2505,55 @@ function WhereEditor({
               placeholder={t("column")}
               value={state.column}
               readOnly={busy}
-              className="font-mono"
+              disabled={disabled}
+              className="min-w-0 flex-1 font-mono"
               onChange={(event) => setAdding({ ...state, column: event.target.value })}
+              // A column typed after a comparison with no value makes the condition whole: written
+              // when the field is left, or on Enter, not at each letter.
+              // While the condition is written, and until its code is read again, the field stays
+              // with the focus: another Enter or leaving it would write it twice.
+              onBlur={() => {
+                if (busy) return;
+                if (NO_VALUE.has(state.operator) && state.column.trim() !== "") {
+                  void writeNoValue(state);
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && NO_VALUE.has(state.operator)) {
+                  event.preventDefault();
+                  if (busy) return;
+                  void writeNoValue(state);
+                }
+              }}
             />
           )}
           <Select
             aria-label={t("comparison")}
             value={DB_SYMBOLS[state.operator]}
-            disabled={busy}
-            wrapperClassName="w-36"
-            onChange={(event) =>
-              setAdding({
-                ...state,
-                operator: operatorOf(event.target.value) ?? state.operator,
-              })
-            }
+            disabled={disabled || busy}
+            wrapperClassName="w-28 shrink-0"
+            onChange={(event) => {
+              const operator = operatorOf(event.target.value) ?? state.operator;
+              setAdding({ ...state, operator });
+              // A comparison with no value to give is a whole condition: written at once, with no
+              // button to confirm it (feedback p. 13).
+              if (NO_VALUE.has(operator)) void writeNoValue({ ...state, operator });
+            }}
           >
             {symbols().map((symbol) => (
               <option key={symbol}>{symbol}</option>
             ))}
           </Select>
-        </div>
-        {NO_VALUE.has(state.operator) ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            disabled={disabled || busy}
-            onClick={async () => {
-              setError(undefined);
-              try {
-                setError(await write());
-              } catch (failure) {
-                console.error(failure);
-                setError(writeFailed());
-              }
+          <RemoveButton
+            label={t("filter.giveUp")}
+            disabled={busy}
+            onClick={() => {
+              setAdding(undefined);
+              refocus.current = true;
             }}
-          >
-            {t("filter.addThis")}
-          </Button>
-        ) : (
+          />
+        </div>
+        {!NO_VALUE.has(state.operator) && (
           <ValueEditor
             // It opens on the control of the column chosen, whatever was typed for another.
             key={keyOfControl(expected, list)}
@@ -2526,21 +2571,9 @@ function WhereEditor({
               ...place,
               condition: condition(typed),
             }))}
-            onCommit={write}
+            onCommit={(typed) => write(typed)}
           />
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          disabled={busy}
-          onClick={() => {
-            setAdding(undefined);
-            refocus.current = true;
-          }}
-        >
-          {t("common:actions.cancel")}
-        </Button>
       </div>
     );
   };
@@ -3212,9 +3245,11 @@ function KeptFields({
     }
     void write(next);
   };
-  const kept_ = shown.filter((column) => checked.has(column));
+  const keptColumns = shown.filter((column) => checked.has(column));
   const unchecked = shown.filter((column) => !checked.has(column));
-  const shape = kept_.map((column) => (types[column] ? `${column}: ${types[column]}` : column));
+  const shape = keptColumns.map((column) =>
+    types[column] ? `${column}: ${types[column]}` : column,
+  );
   return (
     <div
       role="group"
@@ -3270,9 +3305,9 @@ function KeptFields({
                 />
               )}
             </div>
-            {kept_.length > 0 && (
+            {keptColumns.length > 0 && (
               <ul className="flex flex-col border-l pl-3">
-                {kept_.map((column) => (
+                {keptColumns.map((column) => (
                   <li key={column}>
                     <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
                       <Checkbox
@@ -3594,6 +3629,8 @@ const placeOfValues = (node: OutlineNode) =>
  */
 export const hasValues = (node: OutlineNode) =>
   (node.kind === "if" && node.test !== undefined && node.checks.length === 0 && !node.calls) ||
+  (node.kind === "for" && node.test !== undefined && !node.calls) ||
+  (node.kind === "switch" && node.test !== undefined && !node.calls) ||
   node.kind === "emit" ||
   node.kind === "launch" ||
   node.kind === "wait" ||
@@ -3656,7 +3693,45 @@ export function PartValues({
               onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
             />
           }
+          names={names}
+          inputFields={inputFields}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
+        />
+      ) : null;
+    case "for":
+      return node.test ? (
+        <IfCondition
+          test={node.test}
+          disabled={disabled}
+          editor={
+            <ValueEditor
+              label={t("drawer.repeatWhile")}
+              value={node.test}
+              names={names}
+              inputFields={inputFields}
+              hint={t("conditionHint")}
+              disabled={disabled}
+              {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+              onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
+            />
+          }
+          names={names}
+          inputFields={inputFields}
+          onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
+        />
+      ) : null;
+    // What a switch looks at is a value, not a condition: the form that builds a condition does
+    // not fit it.
+    case "switch":
+      return node.test ? (
+        <ValueEditor
+          label={t("drawer.switchOn")}
+          value={node.test}
+          names={names}
+          inputFields={inputFields}
+          disabled={disabled}
+          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+          onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
         />
       ) : null;
     case "emit":
