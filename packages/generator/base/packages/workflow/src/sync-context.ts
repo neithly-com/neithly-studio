@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { sql } from "drizzle-orm";
 
+import { encode } from "./codec";
 import type {
   Duration,
   RollbackOptions,
@@ -66,6 +67,8 @@ class SynchronousContext implements EngineContext {
   private readonly store: Store;
   private readonly prefix: string;
   private readonly scopes = new Map<string, SynchronousContext>();
+  /** How many times each workflow was launched from here, outside a step: what numbers the keys. */
+  private readonly launches = new Map<string, number>();
 
   constructor(call: Call, prefix: string) {
     this.call = call;
@@ -226,8 +229,23 @@ class SynchronousContext implements EngineContext {
     }
   }
 
-  launch(_workflow: string, _input: unknown): Promise<void> {
-    return this.refuse("launch");
+  async launch(workflow: string, input: unknown): Promise<void> {
+    this.assertFine();
+    // Refused here, in the request that launches: a bad input fails it, nothing starts.
+    this.call.deps.registry.latest(workflow).input.parse(input);
+    const step = runningStep.getStore();
+    if (step?.tx) throw new Error("launch() is not for a transactional step: emit an event");
+    const name = `launch:${workflow}`;
+    const ranks = step?.emissions ?? this.launches;
+    const rank = ranks.get(name) ?? 0;
+    ranks.set(name, rank + 1);
+    const key = `${step?.key ?? this.key(name)}.${name}#${rank}`;
+    // A step retried in the same request does not start it twice. The run is due at once: the
+    // catch-up task wakes it, a request holding no wake-up queue to do it itself.
+    if (!this.call.emitted.has(key)) {
+      await this.store.createRun(workflow, encode(input));
+      this.call.emitted.add(key);
+    }
   }
 
   async try<T>(id: string, block: TryBlock<T>): Promise<T> {

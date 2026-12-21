@@ -32,6 +32,7 @@ flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the 
 | **Sleep**                        | Pauses the run, for minutes or for months, without using a process |
 | **Wait**                         | Waits for an event, for a limited time                             |
 | **Emit**                         | Emits an event, which its drawer can change for another one        |
+| **Launch a workflow**            | Starts another workflow of the application, without waiting for it |
 | **Try**, **Fail**, **Return**    | Handle a failure, refuse, or end with a value                      |
 | **Transaction**                  | Several writes to the database: all of them, or none               |
 | **Group**, **Undo**              | Undo the completed steps of a group, or of the whole run           |

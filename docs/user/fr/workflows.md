@@ -34,6 +34,7 @@ modifie.
 | **Dormir**                           | Met le run en pause, des minutes ou des mois, sans occuper de processus |
 | **Attendre**                         | Attend un événement, pendant un temps limité                            |
 | **Émettre**                          | Émet un événement, que son tiroir peut changer pour un autre            |
+| **Lancer un workflow**               | Démarre un autre workflow de l'application, sans attendre sa fin        |
 | **Essayer**, **Échouer**, **Rendre** | Gérer un échec, refuser, ou finir avec une valeur                       |
 | **Transaction**                      | Plusieurs écritures dans la base : toutes, ou aucune                    |
 | **Groupe**, **Défaire**              | Défaire les étapes faites d'un groupe, ou de tout le run                |

@@ -23,6 +23,10 @@ describe("a workflow that launches another", () => {
     expect((await t.waitForRun(runId, "completed")).output).toBe("done");
     const step = await t.stepOf(runId, "launch:shipping#0");
     expect(step.status).toBe("completed");
+    // The run it started, with the input it was given.
+    const started = (await t.allRuns()).find((run) => run.id !== runId);
+    expect(started?.input).toEqual({ orderId: 7 });
+    await t.waitForRun(started?.id ?? "", "completed");
   });
 
   it("starts the other run once, when the run that launches it is replayed", async () => {
@@ -64,5 +68,21 @@ describe("a workflow that launches another", () => {
 
     expect((await t.waitForRun(runId, "failed")).status).toBe("failed");
     expect(await t.allRuns()).toHaveLength(1);
+  });
+
+  it("starts it from a workflow run in the request, once per call", async () => {
+    const launcher = testWorkflow("launcher", async (ctx) => {
+      await ctx.launch("shipping", { orderId: 1 });
+      await ctx.launch("shipping", { orderId: 2 });
+      return "done";
+    });
+    const engine = await t.engine({ workflows: [launcher, shipping], events: [] });
+
+    expect(await engine.runSync(launcher, {})).toBe("done");
+
+    // The request leaves no run of its own; the two it started are due, and the catch-up runs them.
+    const inputs = (await t.allRuns()).map((run) => run.input);
+    expect(inputs).toHaveLength(2);
+    expect(inputs).toEqual(expect.arrayContaining([{ orderId: 1 }, { orderId: 2 }]));
   });
 });

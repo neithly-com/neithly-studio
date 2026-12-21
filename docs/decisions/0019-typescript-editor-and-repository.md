@@ -2,7 +2,8 @@
 
 Date: 13 November 2026. Status: accepted, completed and partly replaced by ADR 0020 (environments,
 executor, file suffixes, functions in place of the blocks). "Docker without the key of the house" is
-dropped.
+dropped. The point « start without waiting amounts to emitting an event » is replaced by ADR 0059
+(`launch`).
 
 ## Context
 
@@ -470,7 +471,8 @@ way.
   another name, computed, spread) stay to the Code view. A write that returns its rows
   (`returning()`) likewise has its "Returned fields": all by default, each under its name
   (`returning({ id: ordersTable.id })`) once unticked; a write that returns nothing has none.
-- **Starting a workflow from the add menu** (V3-ajouter-etape): "Calls" offers "Start a workflow",
+- **Starting a workflow from the add menu** (V3-ajouter-etape; replaced by ADR 0059, which launches
+  the workflow directly): "Calls" offers "Start a workflow",
   and "Workflows of the project" each workflow of the application that starts on one of its events,
   in one click. "Start without waiting" amounts to emitting an event: the element writes the
   emission of the one the workflow starts on, and its drawer is that of an emission, whose payload

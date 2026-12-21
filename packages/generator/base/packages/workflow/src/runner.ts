@@ -928,6 +928,9 @@ class DurableContext implements EngineContext {
     // starts.
     this.execution.deps.registry.latest(workflow).input.parse(input);
     const step = runningStep.getStore();
+    // The run it starts would outlive a rollback of the step: an event, which commits with it, is
+    // what a transactional step sends.
+    if (step?.tx) throw new Error("launch() is not for a transactional step: emit an event");
     const ranks = step?.emissions ?? this.emissions;
     const name = `launch:${workflow}`;
     const rank = ranks.get(name) ?? 0;

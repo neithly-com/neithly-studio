@@ -949,7 +949,7 @@ The final mock-up (60 screens) comes before the development.
       Drizzle), an HTTP call, and a "Code" action for the rest; no steps, because a route is not
       durable and nothing is replayed in it;
     - it can call a function, as ordinary code outside a run;
-    - it can call a workflow: start one without waiting, through the event that triggers it, or
+    - it can call a workflow: start one without waiting (`launch`, ADR 0059), or
       execute an HTTP workflow and return its result (`this.workflows.run`), since a durable
       workflow is not waited for in a request (ADR 0019).
 

@@ -1,6 +1,8 @@
 # 0059. Launching a workflow directly
 
-Date: 21 December 2026. Status: accepted (ST-13, built with `launch`).
+Date: 21 December 2026. Status: accepted (ST-13, built with `launch`). Replaces the point of ADR
+0019 that says « start without waiting » amounts to emitting an event (its « call of a workflow »
+item, and « Starting a workflow from the add menu »).
 
 ## Context
 
@@ -22,8 +24,12 @@ calls can be changed, and the inputs it asks are shown as for a function.
 - It is journaled as a step of its own, under the key `launch:<slug>#<rank>`, and the run it starts
   carries the idempotency key `<run id>:<key>`: a replay after a crash between the two writes finds
   the run already started instead of starting a second one.
-- A run in a request (`runSync`) cannot launch: nothing would resume it, as for `sleep` and
-  `waitFor`.
+- A workflow run in a request (`runSync`, the route workflows) can launch too: it waits for nothing,
+  so the run it starts is only created, due at once, and the catch-up task wakes it within a
+  second.
+- A transactional step cannot launch: the run would outlive a rollback of the step. It emits an
+  event, which commits with it. (The reader already refuses an engine primitive inside a `@Step`
+  method; this covers a step written in place.)
 - The index reads `launch("slug", { … })` as an outline node of its own (`launch`), and the
   workflow lists the slugs it launches (`launches`). The writer adds the node, changes the slug it
   names, and edits the fields of the input as it does for an emission's payload.
