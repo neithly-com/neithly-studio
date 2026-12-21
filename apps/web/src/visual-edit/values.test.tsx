@@ -144,11 +144,14 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await expect
       .element(drawer.getByRole("button", { name: "Formulaire" }))
       .toHaveAttribute("aria-pressed", "true");
+    // The right side, a value as the left one, until the comparison tests one side only.
+    const right = drawer.getByRole("group", { name: "Droite", exact: true });
+    await expect.element(right).toBeVisible();
     await drawer.getByRole("combobox", { name: "Comparaison" }).selectOptions("falsy");
     await expect.poll(() => formats.at(-1), SOON).toContain("if (!input.order_id) {");
     await expect.poll(() => saves.at(-1), SOON).toContain("if (!input.order_id) {");
     // A test has no right side; the form still says it once the code is read again.
-    await expect.element(drawer.getByRole("textbox", { name: "Droite" })).not.toBeInTheDocument();
+    await expect.element(right).not.toBeInTheDocument();
     await expect
       .element(drawer.getByRole("combobox", { name: "Comparaison" }))
       .toHaveValue("falsy");

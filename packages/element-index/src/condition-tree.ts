@@ -140,8 +140,47 @@ export function writeCondition(group: ConditionGroup): string {
 }
 
 function writeLeaf(leaf: ConditionLeaf): string {
-  if (!comparesTwo(leaf)) return leaf.operator === "truthy" ? leaf.left : `!${leaf.left}`;
-  return `${leaf.left} ${leaf.operator} ${leaf.right}`;
+  const left = operand(leaf.left);
+  if (!comparesTwo(leaf)) return leaf.operator === "truthy" ? left : `!${left}`;
+  return `${left} ${leaf.operator} ${operand(leaf.right)}`;
+}
+
+/**
+ * A side as an operand: in parentheses when it holds an operator of its own (an expression typed
+ * in the form), which would otherwise bind with the comparison around it: « is false » on
+ * `a === b` would write `!a === b`, and `a || b` compared with 1 `a || b === 1`.
+ */
+function operand(side: string): string {
+  return binds(side) ? `(${side})` : side;
+}
+
+/** Whether a side has an operator outside its brackets and strings: `a + 1`, `a ?? b`, `x in y`. */
+function binds(side: string): boolean {
+  const code = side.trim();
+  let depth = 0;
+  let quote: string | undefined;
+  // What is outside every bracket and string, a space in place of each.
+  let plain = "";
+  for (let index = 0; index < code.length; index += 1) {
+    const char = code[index]!;
+    if (quote) {
+      if (char === "\\") index += 1;
+      else if (char === quote) quote = undefined;
+    } else if (char === '"' || char === "'" || char === "`") {
+      quote = char;
+      if (depth === 0) plain += " ";
+    } else if ("([{".includes(char)) {
+      if (depth === 0) plain += " ";
+      depth += 1;
+    } else if (")]}".includes(char)) {
+      depth -= 1;
+    } else if (depth === 0) {
+      plain += char;
+    }
+  }
+  // A sign or a ! before the first operand binds tighter than any comparison; `?.` is no operator.
+  const rest = plain.replace(/^[\s!+-]+/, "").replaceAll("?.", ".");
+  return /[-+*/%<>=!&|?:,]/.test(rest) || /\s(?:in|instanceof)\s/.test(` ${rest} `);
 }
 
 /** The deepest a group may sit in the form: more is written in the Code view (#517). */

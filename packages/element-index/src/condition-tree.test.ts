@@ -82,6 +82,50 @@ describe("a condition as a form says it (#518)", () => {
     }
   });
 
+  // A side typed as an expression bound with the comparison around it: « is false » on
+  // `a === b` wrote `!a === b` (review of PR 871).
+  it("writes in parentheses a side that holds an operator of its own", () => {
+    expect(
+      writeCondition({ connective: "and", items: [{ left: "a === b", operator: "falsy" }] }),
+    ).toBe("!(a === b)");
+    expect(
+      writeCondition({
+        connective: "and",
+        items: [{ left: "a || b", operator: "===", right: "1" }],
+      }),
+    ).toBe("(a || b) === 1");
+    expect(
+      writeCondition({
+        connective: "and",
+        items: [{ left: "order.total", operator: ">", right: "limit * 2" }],
+      }),
+    ).toBe("order.total > (limit * 2)");
+    expect(
+      writeCondition({
+        connective: "and",
+        items: [{ left: "a ?? b", operator: "truthy" }],
+      }),
+    ).toBe("(a ?? b)");
+    // What needs none is written as it is: names, calls, strings, negative numbers, `?.`.
+    for (const side of [
+      'count(items, "a + b")',
+      "-1",
+      "order?.total",
+      "items[i + 1]",
+      '"x || y"',
+    ]) {
+      expect(
+        writeCondition({ connective: "and", items: [{ left: side, operator: "===", right: "0" }] }),
+      ).toBe(`${side} === 0`);
+    }
+  });
+
+  it("writes back a side it read in parentheses, without more of them", () => {
+    for (const code of ["(a || b) === 1", "c > 0 && x > (limit * 2)"]) {
+      expect(writeCondition(conditionTree(code)!)).toBe(code);
+    }
+  });
+
   it("reads == as ===, as the writer writes it", () => {
     expect(writeCondition(conditionTree("a == 1")!)).toBe("a === 1");
   });
