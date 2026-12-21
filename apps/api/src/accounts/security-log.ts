@@ -4,6 +4,7 @@ import type { SecurityEvent } from "@repo/schemas";
 import { desc, eq, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
+import { avatarUrlOf } from "#src/accounts/account-row";
 import { DB } from "#src/database";
 
 /** How long the log is kept: long enough to look back at a suspicion, not for ever. */
@@ -51,16 +52,19 @@ export class SecurityLog {
   async read(accountId?: string) {
     const actor = alias(accountsTable, "actor");
     const rows = await this.db
-      .select({ event: securityEventsTable, actorName: actor.name })
+      .select({ event: securityEventsTable, actorName: actor.name, subject: accountsTable })
       .from(securityEventsTable)
       .leftJoin(actor, eq(actor.id, securityEventsTable.actorId))
+      .leftJoin(accountsTable, eq(accountsTable.id, securityEventsTable.accountId))
       .where(accountId === undefined ? undefined : eq(securityEventsTable.accountId, accountId))
       .orderBy(desc(securityEventsTable.createdAt), desc(securityEventsTable.id))
       .limit(PAGE);
-    return rows.map(({ event, actorName }): SecurityEvent => ({
+    return rows.map(({ event, actorName, subject }): SecurityEvent => ({
       id: event.id,
       kind: event.kind as SecurityEvent["kind"],
       email: event.email,
+      accountName: subject?.name ?? null,
+      avatarUrl: subject ? avatarUrlOf(subject) : null,
       actorName,
       detail: event.detail,
       userAgent: event.userAgent,

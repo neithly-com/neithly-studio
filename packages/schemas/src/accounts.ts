@@ -179,6 +179,9 @@ export const securityEventSchema = z.object({
   kind: z.enum(SECURITY_EVENTS),
   /** The address of the account it happened to, as it was then. */
   email: z.string(),
+  /** Their name and image now; null once the account is gone. */
+  accountName: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
   /** Their name, when an admin did it to someone else. */
   actorName: z.string().nullable(),
   /** The new role, the new address: what the sentence holds. */
@@ -195,7 +198,10 @@ export const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const avatarSchema = z.object({
   contentType: z.enum(AVATAR_TYPES),
   /** The bytes, in base64. */
-  data: z.base64().max(Math.ceil((AVATAR_MAX_BYTES * 4) / 3) + 4),
+  data: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/)
+    .max(Math.ceil((AVATAR_MAX_BYTES * 4) / 3) + 4),
 });
 export const avatarParams = z.object({ accountId: z.uuid() });
 
