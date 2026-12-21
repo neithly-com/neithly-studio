@@ -103,8 +103,12 @@ export function plan(event: string, payload: unknown, repository: string): Plan 
       ? undefined
       : { kind: "issues", issues: [issue], status: STATUS.inProgress };
   }
+  // By hand, to make up a long stretch of missed events.
+  if (event === "workflow_dispatch") return { kind: "reconcile" };
   if (event === "issues") {
     const { action, issue } = payload as { action: string; issue: { number: number } };
+    // An issue closed by hand is read again with the rest: its parent may now be finished.
+    if (action === "closed") return { kind: "reconcile" };
     return ["opened", "reopened", "transferred", "labeled", "unlabeled"].includes(action)
       ? { kind: "triage", issue: issue.number }
       : undefined;
@@ -496,7 +500,14 @@ export function issuesPartOf(text: string, repository: string) {
   return issues;
 }
 
-type Item = { id: string; status?: string; state: string; type?: string };
+type Item = {
+  id: string;
+  status?: string;
+  state: string;
+  /** Why the issue is closed: `NOT_PLANNED` is an issue given up, not one that is done. */
+  reason?: string;
+  type?: string;
+};
 
 /** The items of the project, by issue number. */
 async function loadItems(context: Context, owner: string, number: number) {
@@ -510,7 +521,12 @@ async function loadItems(context: Context, owner: string, number: number) {
             pageInfo: { hasNextPage: boolean; endCursor: string };
             nodes: {
               id: string;
-              content: { number?: number; state?: string; issueType?: { name: string } } | null;
+              content: {
+                number?: number;
+                state?: string;
+                stateReason?: string | null;
+                issueType?: { name: string };
+              } | null;
               fieldValueByName: { name: string } | null;
             }[];
           };
@@ -533,6 +549,7 @@ async function loadItems(context: Context, owner: string, number: number) {
                     ... on Issue {
                       number
                       state
+                      stateReason
                       issueType {
                         name
                       }
@@ -557,6 +574,7 @@ async function loadItems(context: Context, owner: string, number: number) {
         id: node.id,
         status: node.fieldValueByName?.name,
         state: node.content.state ?? "",
+        reason: node.content.stateReason ?? undefined,
         type: node.content.issueType?.name,
       });
     }
@@ -638,8 +656,12 @@ async function reconcile(context: Context) {
       );
       const closes = issuesClosedBy(body, context.repository);
       for (const issue of issues) {
-        // A pull request that only takes part in an issue does not finish it: it is In progress.
-        const finishes = closes.has(issue) || !partOf.has(issue);
+        // A pull request that only takes part in an issue does not finish it: it is In progress,
+        // unless the issue has been closed as done (a series of "Part of" pull requests has no
+        // last one that closes it, so it is closed by hand).
+        const item = items.get(issue);
+        const done = item?.state === "CLOSED" && item.reason !== "NOT_PLANNED";
+        const finishes = closes.has(issue) || !partOf.has(issue) || done;
         const status = finishes ? level : STATUS.inProgress;
         const known = wanted.get(issue);
         // The lowest of the pull requests of an issue: a later one may not be on staging yet.
@@ -679,6 +701,14 @@ async function reconcile(context: Context) {
     if (!items.has(number)) continue;
     await set(number, status);
     if (done) await close(number);
+  }
+
+  // An issue closed as done with no pull request that names it (closed by hand, or by a pull
+  // request that did not name it) is at least On dev: its parent waits for it otherwise.
+  for (const [number, item] of items) {
+    if (item.state === "CLOSED" && item.reason !== "NOT_PLANNED" && !wanted.has(number)) {
+      await set(number, STATUS.onDev);
+    }
   }
 
   // Features before epics, so that an epic reads the features' new statuses.

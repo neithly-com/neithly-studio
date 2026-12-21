@@ -121,7 +121,13 @@ describe("plan", () => {
       });
     }
     expect(plan("issues", { action: "edited", issue: { number: 5 } }, repository)).toBeUndefined();
-    expect(plan("issues", { action: "closed", issue: { number: 5 } }, repository)).toBeUndefined();
+  });
+
+  it("reads the project again when an issue is closed by hand, or when asked to", () => {
+    expect(plan("issues", { action: "closed", issue: { number: 5 } }, repository)).toEqual({
+      kind: "reconcile",
+    });
+    expect(plan("workflow_dispatch", {}, repository)).toEqual({ kind: "reconcile" });
   });
 
   it("does nothing for a promotion still open, or a pull request to another branch", () => {
