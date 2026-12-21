@@ -48,7 +48,7 @@ export function TablesHome({
       ) : (
         <ul
           aria-label={t("home.tables")}
-          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
         >
           {shown.map((table) => (
             <li key={table.name}>
@@ -82,22 +82,26 @@ function TableCard({ table, onOpen }: { table: AdminTablesTablesItem; onOpen: ()
     <button
       type="button"
       onClick={onOpen}
-      className="hit-area flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="hit-area flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <span className="flex items-center gap-2 px-3 py-2.5">
         <Table2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate font-mono text-sm font-medium">{table.name}</span>
+        <span className="min-w-0 flex-1 font-mono text-sm font-medium break-all">{table.name}</span>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {t("home.columns", { count: table.columns.length })}
         </span>
       </span>
       <span className="flex flex-1 flex-col border-t bg-muted/40 px-3 py-2 font-mono text-xs leading-5">
         <span className="text-code-punctuation">{"{"}</span>
+        {/* A long name wraps rather than being cut: a card has no room to tell it whole elsewhere. */}
         {shown.map((column) => {
           const target = pointsTo.get(column.name);
           return (
-            <span key={column.name} className="flex min-w-0 items-baseline gap-1.5 pl-3">
-              <span className="truncate text-code-key">
+            <span
+              key={column.name}
+              className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 pl-3"
+            >
+              <span className="min-w-0 break-all text-code-key">
                 {column.name}
                 {!column.notNull && <span className="text-code-punctuation">?</span>}
                 <span className="text-code-punctuation">:</span>
@@ -109,9 +113,9 @@ function TableCard({ table, onOpen }: { table: AdminTablesTablesItem; onOpen: ()
                 </span>
               )}
               {target !== undefined && (
-                <span className="flex min-w-0 items-center gap-0.5 text-muted-foreground">
-                  <ArrowRight aria-hidden className="size-3 shrink-0" />
-                  <span className="truncate">{target}</span>
+                <span className="flex min-w-0 items-baseline gap-0.5 text-muted-foreground">
+                  <ArrowRight aria-hidden className="size-3 shrink-0 self-center" />
+                  <span className="break-all">{target}</span>
                 </span>
               )}
             </span>
