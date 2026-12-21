@@ -250,6 +250,29 @@ const about = {
   banner: placeColorSchema.nullable().optional(),
 };
 
+/** The images a project carries: the band at the top of its page, and its icon. */
+export const PROJECT_IMAGE_KINDS = ["banner", "icon"] as const;
+export type ProjectImageKind = (typeof PROJECT_IMAGE_KINDS)[number];
+
+/** What is accepted: no SVG, which may carry a script and is served from the console's origin. */
+export const PROJECT_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
+
+/** The most bytes of each, once decoded: a band is wide, an icon is drawn at 40 px. */
+export const PROJECT_IMAGE_MAX_BYTES: Record<ProjectImageKind, number> = {
+  banner: 2 * 1024 * 1024,
+  icon: 256 * 1024,
+};
+
+/** An image as the form sends it: its type, and its bytes in base64. */
+export const projectImageSchema = z.object({
+  contentType: z.enum(PROJECT_IMAGE_TYPES, { error: () => say("image.type") }),
+  // A string and a pattern, not `z.base64()`: its `contentEncoding` is not OpenAPI 3.0.
+  data: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, { error: () => say("common.base64") })
+    .max(Math.ceil((PROJECT_IMAGE_MAX_BYTES.banner * 4) / 3) + 4),
+});
+
 export const renameProjectSchema = newProjectSchema.extend({ ...appearance, ...about });
 
 /**
@@ -542,6 +565,9 @@ export const projectSchema = z.object({
   group: z.string().nullable(),
   /** The band at the top of its page, a colour of the console; none by default. */
   banner: placeColorSchema.nullable(),
+  /** When its banner image or its icon image was set, which is also their version in the address. */
+  bannerImageAt: z.iso.datetime({ offset: true }).nullable(),
+  iconImageAt: z.iso.datetime({ offset: true }).nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   /** In the order they were found, or declared at its creation. */
   applications: z.array(applicationSchema),

@@ -21,6 +21,11 @@
     "empty": "An empty tag",
     "twice": "Two identical tags"
   },
+  "image": {
+    "type": "A PNG, JPEG, WebP or GIF image",
+    "notAnImage": "This file is not the image it says it is",
+    "tooLarge": "{{max}} at most"
+  },
   "applications": {
     "tooMany": "{{max}} applications at most",
     "once": "One application at a time",
