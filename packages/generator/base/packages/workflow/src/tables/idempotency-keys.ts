@@ -1,4 +1,4 @@
-import { jsonb, primaryKey, text, uuid } from "drizzle-orm/pg-core";
+import { index, jsonb, primaryKey, text, uuid } from "drizzle-orm/pg-core";
 
 import { createdAt, instant } from "./columns";
 import { wf } from "./schema";
@@ -18,6 +18,8 @@ export const wfIdempotencyKeys = wf.table(
   {
     /** Not a reference: a workflow run in the requests of its route is not in `wf.workflows`. */
     slug: text().notNull(),
+    /** Who sends it: a key means something for one caller only. Empty when nothing says who. */
+    scope: text().notNull().default(""),
     key: text().notNull(),
     /** Of the input, so that a key used for another request is told from a repeat. */
     requestHash: text().notNull(),
@@ -30,5 +32,9 @@ export const wfIdempotencyKeys = wf.table(
     createdAt: createdAt(),
     expiresAt: instant().notNull(),
   },
-  (table) => [primaryKey({ columns: [table.slug, table.key] })],
+  (table) => [
+    primaryKey({ columns: [table.slug, table.scope, table.key] }),
+    // What the cleanup of the expired keys reads.
+    index().on(table.expiresAt),
+  ],
 );

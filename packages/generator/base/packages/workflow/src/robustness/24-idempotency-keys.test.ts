@@ -28,6 +28,30 @@ const invoicing = (gate?: { hold(): Promise<void> }, fail?: () => boolean) =>
     },
   });
 
+/** A date and a number too large for JSON: what an output keeps when it is stored and given back. */
+const dated = () =>
+  defineWorkflow({
+    slug: "dated",
+    trigger: { type: "http" },
+    input: z.object({}),
+    run: async () => ({ at: new Date(0), big: 10n ** 20n }),
+  });
+
+/** Says « not now » the first time, then answers. */
+const busy = (status: number, attempts: { count: number }) =>
+  defineWorkflow({
+    slug: "busy",
+    trigger: { type: "http" },
+    input: z.object({}),
+    run: async () => {
+      attempts.count += 1;
+      if (attempts.count === 1) {
+        throw new WorkflowError(status, "Not now");
+      }
+      return "done";
+    },
+  });
+
 const keysOf = async () =>
   (
     await t.db.execute<{ key: string; state: string }>(
@@ -99,6 +123,44 @@ describe("an idempotency key on a workflow run in a request", () => {
     expect(await flaky()).toEqual({ invoiced: "o3" });
   });
 
+  it("gives back what an output holds that JSON does not: a date, a large integer (N)", async () => {
+    const engine = await t.engine({ workflows: [], roles: false });
+    const options = { idempotencyKey: "dated" };
+    const first = await engine.runSync(dated(), {}, options);
+    const again = await engine.runSync(dated(), {}, options);
+
+    expect(again).toEqual({ at: new Date(0), big: 10n ** 20n });
+    expect(again).toEqual(first);
+  });
+
+  it("does not keep a key for the sender of another: the same key is another key (I)", async () => {
+    const engine = await t.engine({ workflows: [], roles: false });
+    await engine.runSync(invoicing(), { order: "o1" }, { idempotencyKey: "k", scope: "ada" });
+    let replayed = false;
+    await engine.runSync(
+      invoicing(),
+      { order: "o1" },
+      { idempotencyKey: "k", scope: "grace", onReplay: () => void (replayed = true) },
+    );
+
+    expect(replayed).toBe(false);
+    expect(await t.effectsOf("o1")).toHaveLength(2);
+  });
+
+  it.each([408, 425, 429])(
+    "frees the key after a refusal that says not now: %i (X)",
+    async (status) => {
+      const engine = await t.engine({ workflows: [], roles: false });
+      const attempts = { count: 0 };
+      const options = { idempotencyKey: `busy-${status}` };
+
+      await expect(engine.runSync(busy(status, attempts), {}, options)).rejects.toMatchObject({
+        status,
+      });
+      expect(await engine.runSync(busy(status, attempts), {}, options)).toBe("done");
+    },
+  );
+
   it("lets one of twenty requests with the same key run, from two processes (C)", async () => {
     const engines = await Promise.all([1, 2].map(() => t.engine({ workflows: [], roles: false })));
     const answers = await Promise.all(
@@ -147,5 +209,17 @@ describe("an idempotency key on a workflow run in a request", () => {
     await engine.catchUpOnce();
 
     expect(await keysOf()).toEqual([{ key: "fresh", state: "done" }]);
+
+    // An expired key not yet deleted is taken again: the call runs, it is not a replay.
+    await t.db.execute(
+      sql`update wf.idempotency_keys set expires_at = clock_timestamp() - interval '1 second'`,
+    );
+    let replayed = false;
+    await engine.runSync(
+      invoicing(),
+      { order: "o1" },
+      { idempotencyKey: "fresh", onReplay: () => void (replayed = true) },
+    );
+    expect(replayed).toBe(false);
   });
 });
