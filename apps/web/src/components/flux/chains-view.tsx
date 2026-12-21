@@ -7,7 +7,6 @@ import {
   Clock,
   Hourglass,
   LogIn,
-  Search,
   Server,
   Workflow,
   Zap,
@@ -15,11 +14,11 @@ import {
 import { createContext, type ReactNode, use, useMemo, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { ListHead, SearchField } from "#src/components/list-head";
 import { MethodPill } from "#src/components/routes";
 import { STATUS_TEXT } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { Shown } from "#src/components/ui/shown";
 import { formatCount, listOfNodes } from "#src/lib/format";
@@ -81,6 +80,8 @@ export function FluxChainsView({
   onWords,
   onApplication,
   onSelect,
+  title,
+  summary,
 }: {
   model: FluxChains;
   /** The project whose folded chains this browser keeps. */
@@ -92,6 +93,9 @@ export function FluxChainsView({
   onWords: (words: string) => void;
   onApplication: (slug: string | undefined) => void;
   onSelect: (key: string) => void;
+  /** The heading of the page, and what it holds in a few words: its head is drawn here. */
+  title: string;
+  summary: string;
 }) {
   const { t } = useTranslation(["flow", "common"]);
   const [hovered, setHovered] = useState<string | undefined>();
@@ -151,63 +155,62 @@ export function FluxChainsView({
   return (
     <ViewContext value={view}>
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="relative flex w-full min-w-48 flex-1 items-center">
-            <span className="sr-only">{t("filter.label")}</span>
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
-            />
-            <Input
-              type="search"
-              value={words}
-              onChange={(event) => onWords(event.target.value)}
+        <ListHead
+          title={title}
+          search={
+            <SearchField
+              label={t("filter.label")}
               placeholder={t("filter.hint")}
-              className="pl-8"
+              value={words}
+              onChange={onWords}
             />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">{t("common:words.application")}</span>
-            <Select
-              value={application ?? ""}
-              onChange={(event) => onApplication(event.target.value || undefined)}
-            >
-              <option value="">{t("filter.allApplications")}</option>
-              {model.groups.map((group) => (
-                <option key={group.application.id} value={group.application.slug}>
-                  {group.application.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {model.chains.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="sm:ml-auto"
-              // Every chain folded, a group folded staying so; or everything open again.
-              onClick={() =>
-                setFluxFolded(
-                  projectId,
-                  allFolded
-                    ? []
-                    : [...new Set([...folded, ...model.chains.map((chain) => chain.key)])],
-                )
-              }
-            >
-              {allFolded ? (
-                <>
-                  <ChevronsUpDown aria-hidden /> {t("unfoldAll")}
-                </>
-              ) : (
-                <>
-                  <ChevronsDownUp aria-hidden /> {t("foldAll")}
-                </>
-              )}
-            </Button>
-          )}
-        </div>
+          }
+          aside={
+            model.chains.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                // Every chain folded, a group folded staying so; or everything open again.
+                onClick={() =>
+                  setFluxFolded(
+                    projectId,
+                    allFolded
+                      ? []
+                      : [...new Set([...folded, ...model.chains.map((chain) => chain.key)])],
+                  )
+                }
+              >
+                {allFolded ? (
+                  <>
+                    <ChevronsUpDown aria-hidden /> {t("unfoldAll")}
+                  </>
+                ) : (
+                  <>
+                    <ChevronsDownUp aria-hidden /> {t("foldAll")}
+                  </>
+                )}
+              </Button>
+            )
+          }
+          filters={
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">{t("common:words.application")}</span>
+              <Select
+                value={application ?? ""}
+                onChange={(event) => onApplication(event.target.value || undefined)}
+              >
+                <option value="">{t("filter.allApplications")}</option>
+                {model.groups.map((group) => (
+                  <option key={group.application.id} value={group.application.slug}>
+                    {group.application.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          }
+          note={summary}
+        />
         <Legend />
         {filtering && (
           <p role="status" className="text-sm text-muted-foreground">

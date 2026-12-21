@@ -110,6 +110,14 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   `*.node.ts` (`defineNode`), and the `*.workflow.ts`, `*.function.ts`, `*.event.ts` the element
   index already reads. Any other file is free code, copied as is.
 - Routes and providers do not depend on a framework: an adapter of the base mounts them.
+- **A node runs as a step of a workflow.** The element index reads each `*.node.ts` of a module's
+  package (`export default defineNode({ … })`: its name in both languages, its category, its icon,
+  the fields of its input), and the add menu of the visual editor offers it in a group of its
+  category. It writes a step `return runExtensionNode("<owner>--<name>", "<file>", { … })`, each
+  field of the input given an empty value of its type. `src/extensions.ts` of the app lists the
+  nodes by the name of their file and exports `runExtensionNode`, which checks the input, and the
+  output when the node declares one, so that the journal keeps what the step says it gives; the
+  services the module lends to the routes are lent to the nodes as it starts.
 - **A route says its contract**, and the adapter enforces it: `input` (`body`, `query`, `params`,
   `headers` in Zod, validated before the handler, a 400 otherwise), `output` by HTTP status,
   `summary` (shown in the OpenAPI document and the console), `access` (`public`, `key`, `user` or
@@ -127,8 +135,23 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   releases (versions, commit SHA, SHA-256 of the archive, targets, permissions, badges, revoked
   versions), served by GitHub Pages. Actions cost nothing on a public repository.
 - "Verified" is given by hand, for a range of versions. Import by URL stays, marked "not listed".
+- The API reads `index.json` (`MARKETPLACE_URL`) at most every quarter of an hour and keeps the
+  last good one while the registry is down (`GET /marketplace`, marked `stale`). Each extension
+  says the version this tool should install: the newest not revoked whose `engines.nocode` it
+  accepts. The console installs it as an import would, from the tag of that release. The README
+  and changelog of a version are read through the API (`GET /marketplace/{key}/docs`), only from
+  the files of its release on raw.githubusercontent.com. An installed extension the registry does
+  not list is marked "not listed"; one whose version it revoked is flagged on its card and panel.
+  `installs` stays empty: the tool counts nothing.
 - `nocode extension check`, for every kind: level 1 static (schemas, paths, prefixes, permissions
   against the code), level 2 a build in a witness project, level 3 the extension's own tests.
+- `nocode extension init | build | check` is in the CLI. `build` runs `extension.ts` in a sandbox
+  with the SDK of the CLI, its types stripped by Node: it may import the SDK only, so that it runs
+  without the extension's packages installed. The other files are read, not run: a route's method
+  and path, a table's name, a provider's kind and name, a node's category are written as strings,
+  or `build` says it cannot read them. Level 1 compares the plans written with those `build`
+  writes, and every table, route and variable of a plan with the permissions. Levels 2 and 3, and
+  the move of the app kinds' `contract.py` to level 2, come later.
 
 ### Security
 

@@ -1,16 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Settings2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useProjectOf } from "#src/components/environment-state";
 import { MissingProject, StaleNotice, toolFailed } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
-import { HeaderAction, PageHeader, projectCrumb } from "#src/components/page-header";
+import { PageHeader, projectCrumb } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { ProjectMark } from "#src/components/place-mark";
 import { ProjectBannerBand, ProjectBannerMenu } from "#src/components/project-banner";
 import { ProjectMatrix } from "#src/components/project-matrix";
-import { homeLink, projectSettingsLink } from "#src/lib/links";
+import { homeLink } from "#src/lib/links";
 
 export const Route = createFileRoute("/projects/$project/")({
   component: ProjectPage,
@@ -41,16 +40,7 @@ function ProjectPage() {
   return (
     <>
       <PageTitle parts={[project.name]} />
-      <PageHeader
-        crumbs={crumbs}
-        actions={
-          <HeaderAction
-            icon={<Settings2 aria-hidden />}
-            label={t("common:nav.projectSettings")}
-            link={projectSettingsLink(project.slug)}
-          />
-        }
-      />
+      <PageHeader crumbs={crumbs} />
       <PageBody className="gap-6">
         <ProjectBannerBand project={project} />
         <div className="flex flex-col gap-1">

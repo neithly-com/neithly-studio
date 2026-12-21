@@ -17,7 +17,7 @@ import { Refusal, Writer } from "./edit-writer";
 import type { KnownElement } from "./resolve";
 import { say } from "./say";
 import { parseErrors, sourceOf } from "./syntax";
-import type { DbConnective, DbOperator, Reference } from "./types";
+import type { DbConnective, DbOperator, FieldType, Reference } from "./types";
 
 // What the editor changes in a workflow, written as small changes of its text where the index
 // says each part is (ADR 0019, revised 2026-11-25): the rest of the file stays as it is written.
@@ -64,6 +64,19 @@ export type NewPart =
    * variable of the step's name: 0 when no row is there. Its drawer gives the conditions.
    */
   | { kind: "step"; name: string; does: "count"; table: Imported }
+  /**
+   * A step that runs the node `node` of the module `extension` (ADR 0051), through what
+   * `src/extensions.ts` of the app exports, its input given each field with an empty value of its
+   * type: its drawer gives the rest. What it gives is kept under the step's name.
+   */
+  | {
+      kind: "step";
+      name: string;
+      does: "node";
+      extension: string;
+      node: string;
+      fields: readonly { name: string; type: FieldType }[];
+    }
   | { kind: "step"; name: string; does: "sum"; table: Imported; column: string }
   /**
    * A call to a step of a function of the project (`await this.invoices.send();`, ADR 0023): the
@@ -186,6 +199,11 @@ export type WorkflowEdit =
   | { kind: "workflow-one-at-a-time"; workflow: number; oneAtATime: boolean | string }
   | { kind: "workflow-event"; workflow: number; event: Imported }
   /**
+   * The kind of start of a workflow written as `trigger: { type: "…" }`, among those that carry
+   * nothing else: its `type` is rewritten. From or to an event is the event's own edit.
+   */
+  | { kind: "workflow-trigger"; workflow: number; trigger: "http" | "cron" | "table" | "discord" }
+  /**
    * An event its code emits or waits for, added to what its decorator declares (K21), after those
    * there. Refused when the list is written otherwise than as one of events.
    */
@@ -299,6 +317,19 @@ export type DatabaseEdit =
    * one at least.
    */
   | ({ kind: "kept"; columns: readonly string[] | undefined } & PartAt)
+  /**
+   * A column a read computes (#519): `name: sql<…>\`…\`` in its `select`, from an expression over
+   * the columns of the table (`first || ' ' || last`). `columns` are those of the table: a read of
+   * all of them lists them to add one.
+   */
+  | ({
+      kind: "virtual-add";
+      name: string;
+      expression: string;
+      columns: readonly string[];
+    } & PartAt)
+  /** One of them taken off, by its name. */
+  | ({ kind: "virtual-remove"; name: string } & PartAt)
   /** How many rows a read of rows gives at most (`limit(…)`, J16): all of them when undefined. */
   | ({ kind: "limit"; limit: number | undefined } & PartAt)
   /** How many rows a read of rows skips (`offset(…)`, #522), for the next page: none when undefined. */
@@ -364,6 +395,8 @@ function make(writer: Writer, edit: Edit) {
     case "no-row":
     case "table":
     case "kept":
+    case "virtual-add":
+    case "virtual-remove":
     case "limit":
     case "offset":
     case "summed":
@@ -375,6 +408,7 @@ function make(writer: Writer, edit: Edit) {
     case "workflow-rollback":
     case "workflow-one-at-a-time":
     case "workflow-event":
+    case "workflow-trigger":
     case "workflow-declares":
       editWorkflowSetting(writer, edit);
       break;

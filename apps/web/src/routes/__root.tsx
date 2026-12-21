@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { SessionGate } from "#src/components/accounts/session-gate";
 import { AppSidebar, NavigationDrawer, type Opens } from "#src/components/app-sidebar";
+import { Toasts } from "#src/components/ui/toasts";
 import { showLanguage } from "#src/i18n/i18n";
 import { announce, prepareAnnouncements } from "#src/lib/announce";
 import { deferred, whenIdle } from "#src/lib/deferred";
@@ -62,12 +63,20 @@ function Root() {
     select: (state) => state.location.pathname.startsWith("/invitations/"),
   });
   if (invitation) {
-    return <Outlet />;
+    return (
+      <>
+        <Outlet />
+        <Toasts />
+      </>
+    );
   }
   return (
-    <SessionGate>
-      <Layout />
-    </SessionGate>
+    <>
+      <SessionGate>
+        <Layout />
+      </SessionGate>
+      <Toasts />
+    </>
   );
 }
 

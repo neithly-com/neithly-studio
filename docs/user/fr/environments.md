@@ -9,13 +9,11 @@
 
 ## Local
 
-Tant que Local n'est pas relié, son tableau de bord ne montre que **Relier votre projet local**,
-centré, et ses trois étapes numérotées : lancer le projet sur votre machine, autoriser ce site à le
-lire, coller la clé. Ses autres pages disent qu'il n'est pas encore relié, avec le chemin vers son
-tableau de bord. Récupérez le code (clonez le remote, ou téléchargez-le), puis suivez
-[votre code](your-code.md#run-it). Sur la page de Local, collez l'`ADMIN_API_KEY` de
-`apps/api/.env`. Votre navigateur lit directement votre machine : ni la clé ni les données ne
-passent par le serveur de l'outil. Le navigateur demande une fois l'accès au réseau local.
+Local est le projet sur votre ordinateur. Il tourne dans l'[application de bureau](installation.md#the-desktop-application) uniquement : dans un navigateur, son environnement est grisé, et ses pages le disent.
+
+Dans l'application, ouvrez l'éditeur du projet : la première fois, elle demande le dossier du clone du projet sur votre ordinateur (clonez le remote, ou téléchargez le code, et choisissez ce dossier). Puis, sur le tableau de bord de Local, **Démarrer Local** : l'application lance `pnpm install` et `pnpm bootstrap` dans un clone neuf, démarre la base si le projet en a une (Docker doit tourner), puis `pnpm dev`, et relie la console avec la clé qu'elle trouve dans `apps/api/.env`. Rien n'est collé. L'état s'y affiche (préparation, en marche, échec, avec ce que les commandes ont écrit), **Arrêter Local** l'arrête, et quitter l'application aussi. Les conteneurs de la base restent actifs.
+
+La console lit Local directement : ni la clé ni les données ne passent par le serveur de l'outil.
 
 Local est votre propre machine. Chaque personne d'un projet relie son propre Local, avec sa propre
 clé gardée dans son navigateur : ce que l'une y fait ne touche pas les autres, et relier le vôtre ne

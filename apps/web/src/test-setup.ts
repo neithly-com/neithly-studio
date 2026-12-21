@@ -5,3 +5,16 @@ import { resetTestPreferences, TEST_LANGUAGE } from "#src/test-language";
 // browser: what the one before chose, its language too, is not kept.
 resetTestPreferences();
 await showLanguage(TEST_LANGUAGE);
+
+// The tests run as in the desktop application, where Local is (ADR 0054); a test of the browser
+// removes the door (`delete window.desktop`).
+(window as { desktop?: unknown }).desktop = {
+  local: {
+    folder: async () => "/home/me/boutique",
+    choose: async () => "/home/me/boutique",
+    status: async () => undefined,
+    start: async () => undefined,
+    stop: async () => undefined,
+    onStatus: () => () => {},
+  },
+};

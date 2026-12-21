@@ -9,7 +9,6 @@ import {
   getListProjectsMockHandler,
   getReadApplicationsMockHandler,
   getReadEnvironmentHealthMockHandler,
-  getReadEnvironmentPlanMockHandler,
   getRenameProjectMockHandler,
 } from "#src/api/generated/api.msw";
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
@@ -202,100 +201,7 @@ describe("the view of a project", () => {
     expect(head.getByText(/Aucune application ne répond/).elements()).toEqual([]);
   });
 
-  it("lists the applications of the repository, with their folder, what each API serves and its port", async () => {
-    worker.use(
-      getReadEnvironmentPlanMockHandler(({ params }) => ({
-        applications:
-          params.environmentId === LOCAL
-            ? [
-                {
-                  applicationId: MAIN_API,
-                  source: "live",
-                  readAt: "2026-11-12T09:00:00.000Z",
-                  plan: {
-                    id: "api",
-                    port: 3000,
-                    serves: { root: true, modules: ["orders"] },
-                    workflows: [],
-                    events: [],
-                  },
-                },
-              ]
-            : [],
-      })),
-    );
-    const screen = await renderApp(page);
-    const declared = screen.getByRole("region", { name: "Applications du dépôt" });
-    const api = declared.getByRole("row").nth(1);
-
-    await expect.element(api.getByText("apps/api")).toBeVisible();
-    await expect.element(api.getByText("la racine et orders")).toBeVisible();
-    await expect.element(api.getByText("3000")).toBeVisible();
-    await expect
-      .element(declared.getByRole("link", { name: "Modifier les applications" }))
-      .toHaveAttribute("href", "/projects/boutique/settings#applications");
-    await expect
-      .element(declared.getByText(/^Ce projet n'a pas encore de dépôt : ses applications/))
-      .toBeVisible();
-  });
-
-  it("says the branch the applications are read in, and one whose folder is gone", async () => {
-    const applications = boutique.applications.map((application) =>
-      application.id === SITE
-        ? { ...application, missingSince: "2026-12-07T10:00:00.000Z" }
-        : application,
-    );
-    worker.use(
-      getListProjectsMockHandler({ projects: [{ ...boutique, applications }] }),
-      getReadApplicationsMockHandler({
-        branch: "main",
-        devBranch: null,
-        problem: null,
-        changed: false,
-        applications,
-        kinds: {},
-        unrecognised: [],
-      }),
-    );
-    const screen = await renderApp(page);
-    const declared = screen.getByRole("region", { name: "Applications du dépôt" });
-
-    await expect
-      .element(declared.getByText("Lues dans les dossiers apps/* de la branche main du dépôt."))
-      .toBeVisible();
-    await expect
-      .element(declared.getByRole("row").nth(2).getByText("Pas de dossier dans le dépôt"))
-      .toBeVisible();
-    expect(declared.getByRole("row").nth(1).getByText("Pas de dossier").elements()).toEqual([]);
-  });
-
-  // Its folder is there, without its package.json (test of 2026-12-16).
-  it("says why the folder of an application is no longer one", async () => {
-    const applications = boutique.applications.map((application, index) =>
-      index === 1 ? { ...application, missingSince: "2026-12-07T10:00:00.000Z" } : application,
-    );
-    worker.use(
-      getListProjectsMockHandler({ projects: [{ ...boutique, applications }] }),
-      getReadApplicationsMockHandler({
-        branch: "main",
-        devBranch: null,
-        problem: null,
-        changed: false,
-        applications,
-        kinds: {},
-        unrecognised: [{ folder: applications[1]!.slug, reason: "no_package" }],
-      }),
-    );
-    const screen = await renderApp(page);
-    const declared = screen.getByRole("region", { name: "Applications du dépôt" });
-    await expect
-      .element(
-        declared.getByRole("row").nth(2).getByText("Dossier non reconnu : pas de package.json"),
-      )
-      .toBeVisible();
-  });
-
-  it("says an application to come, in the view and in the sidebar", async () => {
+  it("says an application to come, in the sidebar", async () => {
     const billing = {
       id: "0198f0b2-0000-7000-8000-0000000000d1",
       slug: "billing",
@@ -318,18 +224,6 @@ describe("the view of a project", () => {
         unrecognised: [],
       }),
     );
-    const screen = await renderApp(page);
-    const row = screen
-      .getByRole("region", { name: "Applications du dépôt" })
-      .getByRole("row")
-      .filter({ hasText: "apps/billing" });
-
-    await expect
-      .element(row.getByText("À venir : son code attend un commit ou une fusion"))
-      .toBeVisible();
-    // Not a folder gone: one still to come.
-    expect(row.getByText("Pas de dossier dans le dépôt").elements()).toEqual([]);
-
     const local = await renderApp("/projects/boutique/environments/local");
     const link = local
       .getByRole("list", { name: "Applications dans Local" })
@@ -341,7 +235,7 @@ describe("the view of a project", () => {
   });
 
   // Removed, its folder deleted and committed, it stayed greyed out in the menu (#460).
-  it("leaves out of the sidebar an application whose folder is gone, kept in the settings", async () => {
+  it("leaves out of the sidebar an application whose folder is gone", async () => {
     const applications = boutique.applications.map((application) =>
       application.id === SITE
         ? { ...application, missingSince: "2026-12-07T10:00:00.000Z" }
@@ -363,16 +257,6 @@ describe("the view of a project", () => {
     const menu = screen.getByRole("list", { name: "Applications dans Local" });
     await expect.element(menu.getByRole("link", { name: /^API principale/ })).toBeVisible();
     expect(menu.getByRole("link", { name: /^Site/ }).elements()).toEqual([]);
-
-    const settings = await renderApp(page);
-    await expect
-      .element(
-        settings
-          .getByRole("region", { name: "Applications du dépôt" })
-          .getByRole("row")
-          .filter({ hasText: "apps/site" }),
-      )
-      .toBeVisible();
   });
 
   it("files the applications of a group under its name, in the view and in the sidebar", async () => {
@@ -392,13 +276,6 @@ describe("the view of a project", () => {
     const matrix = screen.getByRole("region", { name: "Applications et environnements" });
 
     await expect.element(matrix.getByText("Vitrine", { exact: true }).first()).toBeVisible();
-    await expect
-      .element(
-        screen
-          .getByRole("region", { name: "Applications du dépôt" })
-          .getByRole("cell", { name: "Vitrine" }),
-      )
-      .toBeVisible();
 
     const local = await renderApp("/projects/boutique/environments/local");
     await expect
@@ -489,8 +366,11 @@ describe("the view of a project", () => {
     const screen = await renderApp(page);
 
     const main = screen.getByRole("main");
-    await expect.element(main.getByRole("link", { name: "Réglages du projet" })).toBeVisible();
+    await expect.element(main.getByRole("heading", { name: "Boutique", level: 1 })).toBeVisible();
     expect(main.getByRole("link", { name: "Nouvel environnement" }).elements()).toEqual([]);
+    // The settings are one click away in the sidebar, not a button of this page (VP-1).
+    expect(main.getByRole("link", { name: "Réglages du projet" }).elements()).toEqual([]);
+    expect(main.getByRole("region", { name: "Applications du dépôt" }).elements()).toEqual([]);
   });
 
   it("sets, changes and takes away a banner from the page itself (VP-3)", async () => {

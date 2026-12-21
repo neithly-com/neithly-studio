@@ -38,5 +38,12 @@ extension (ADR 0036):
   `planOverrides` writes the overrides of its routes, in the lock file and the lists of the apps
   only.
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
+- `@repo/extensions/build`: the plans of a module (`buildPlans`), one per combination of its
+  boolean and choice settings, from what its `extension.ts` gives and its files: copied all but its
+  manifest, plans, docs and assets, and what `exclude` or a false `include` condition leaves out;
+  each `*.table.ts`, `*.route.ts`, `*.provider.ts`, `*.node.ts` read for what its operation needs.
+- `@repo/extensions/check`: the first level of `nocode extension check` (`checkExtension`): the
+  manifest, what presents it (description, license, README, a 256 × 256 icon, a 1280 × 320
+  banner), and for a module its plans against those `buildPlans` gives and its permissions.
 
 The official extensions live in `neithly-com/nocode-platform-extensions`, not here.

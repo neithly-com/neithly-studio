@@ -1,0 +1,33 @@
+{
+  "name": "@repo/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The desktop application of the tool: the console in a window of its own",
+  "homepage": "https://github.com/neithly-com/nocode-platform",
+  "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
+  "author": "neithly-com",
+  "repository": "github:neithly-com/nocode-platform",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "node build.ts",
+    "dev": "pnpm build && electron .",
+    "dist": "pnpm build && electron-builder",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "test:launch": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@repo/tsconfig": "workspace:*",
+    "@rspack/core": "catalog:",
+    "@types/node": "catalog:",
+    "electron": "catalog:",
+    "electron-builder": "catalog:",
+    "vitest": "catalog:"
+  }
+}

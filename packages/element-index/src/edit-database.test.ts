@@ -617,6 +617,59 @@ describe("the failure the writer writes when no row comes back", () => {
   });
 });
 
+describe("a column a read computes (#519)", () => {
+  const added =
+    (name: string, expression: string, columns = ["id", "total_cents", "status"]) =>
+    (at: number) =>
+      ({ kind: "virtual-add", at, name, expression, columns }) as const;
+
+  it("adds one to a read of all the columns, listing them, with its import, and reads it back", () => {
+    const text = applied("order", added("label", "status || ' #' || id"));
+    expect(text).toContain(
+      `      .select({
+        id: ordersTable.id,
+        total_cents: ordersTable.total_cents,
+        status: ordersTable.status,
+        label: sql<string>\`\${ordersTable.status} || ' #' || \${ordersTable.id}\`,
+      })
+      .from(ordersTable)
+`,
+    );
+    expect(text).toContain('import { eq, sql } from "drizzle-orm";');
+    expect(databaseOf(text, "order")).toMatchObject({
+      kept: ["id", "total_cents", "status"],
+      virtual: [{ name: "label", expression: "status || ' #' || id" }],
+    });
+  });
+
+  it("keeps the computed columns when the plain ones change, and takes one off", () => {
+    const text = applied("order", added("double", "total_cents * 2"));
+    const fewer = applied("order", (at) => ({ kind: "kept", at, columns: ["id"] }) as const, text);
+    expect(databaseOf(fewer, "order")).toMatchObject({
+      kept: ["id"],
+      virtual: [{ name: "double" }],
+    });
+    const gone = applied(
+      "order",
+      (at) => ({ kind: "virtual-remove", at, name: "double" }) as const,
+      fewer,
+    );
+    expect(lineWith(gone, ".select(")).toBe(".select({ id: ordersTable.id })");
+  });
+
+  it("refuses a column it does not know, a name taken and what SQL would not read the same", () => {
+    expect(apply("order", added("x", "price * 2"))).toEqual({
+      refused: expect.stringContaining("« price »"),
+    });
+    expect(apply("order", added("id", "total_cents * 2"))).toEqual({
+      refused: "A column of this read is already named id.",
+    });
+    expect(apply("order", added("x", "total_cents * Math.PI"))).toEqual({
+      refused: expect.stringContaining("« Math »"),
+    });
+  });
+});
+
 describe("the columns a read keeps (« Champs gardés »)", () => {
   const kept = (columns: readonly string[] | undefined) => (at: number) =>
     ({ kind: "kept", at, columns }) as const;
