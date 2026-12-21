@@ -793,7 +793,6 @@ describe("the projects of the platform and their environments", () => {
     const projectId = await project();
     const environmentId = await environment(projectId, { url: `${adminUrl}/admin/v1/` });
     const unsaved = {
-      icon: null,
       createdAt: expect.any(String),
       deployments: [],
     };
@@ -830,6 +829,7 @@ describe("the projects of the platform and their environments", () => {
             id: fixedOf(projectId, "local"),
             slug: "local",
             name: "Local",
+            icon: "laptop",
             color: "green",
             branch: "dev",
             protected: false,
@@ -841,7 +841,8 @@ describe("the projects of the platform and their environments", () => {
             id: fixedOf(projectId, "dev"),
             slug: "dev",
             name: "Dev",
-            color: "teal",
+            icon: "code",
+            color: "blue",
             branch: "dev",
             protected: false,
             deployedByTool: true,
@@ -851,8 +852,8 @@ describe("the projects of the platform and their environments", () => {
             id: environmentId,
             slug: "staging",
             name: "Staging",
-            icon: null,
-            color: "slate",
+            icon: "flask-conical",
+            color: "amber",
             branch: "staging",
             protected: true,
             deployedByTool: false,
@@ -872,7 +873,8 @@ describe("the projects of the platform and their environments", () => {
             id: fixedOf(projectId, "production"),
             slug: "production",
             name: "Production",
-            color: null,
+            icon: "rocket",
+            color: "pink",
             branch: "main",
             protected: true,
             deployedByTool: false,
@@ -1928,7 +1930,7 @@ describe("the projects of the platform and their environments", () => {
       expect(cleared).toMatchObject({ icon: null, color: "violet" });
       expect(kept).toMatchObject({ icon: "shield", color: "pink" });
       expect(changed).toMatchObject({ icon: "rocket", color: null });
-      expect(added).toMatchObject({ icon: null, color: "amber" });
+      expect(added).toMatchObject({ icon: "rocket", color: "amber" });
     });
 
     it("refuses an icon or a colour the console does not have", async () => {
