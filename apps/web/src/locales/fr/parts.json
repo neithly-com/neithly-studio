@@ -749,5 +749,10 @@
       "days_between": "Jours entre deux dates",
       "add_days": "Une date quelques jours plus tard"
     }
+  },
+  "groups": {
+    "noRow": "Aucune ligne",
+    "retries": "Échecs et nouveaux essais",
+    "naming": "Nom et documentation"
   }
 }

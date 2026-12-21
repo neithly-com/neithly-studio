@@ -742,5 +742,10 @@
       "days_between": "Days between two dates",
       "add_days": "A date some days later"
     }
+  },
+  "groups": {
+    "noRow": "No row",
+    "retries": "Failures and retries",
+    "naming": "Name and documentation"
   }
 }
