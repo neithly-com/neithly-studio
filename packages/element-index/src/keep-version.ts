@@ -276,7 +276,7 @@ export function versionStarts(
     newest: string;
     oldest: { commit: string; at: string; text: string };
   }[] = [];
-  let complete = bounded ? false : true;
+  let complete = !bounded;
   for (const entry of history) {
     const workflow = entry.text === null ? undefined : workflowIn(path, entry.text);
     if (entry.text === null || workflow?.version === undefined) {

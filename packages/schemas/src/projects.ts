@@ -270,7 +270,7 @@ const deploymentInput = <Ref extends z.ZodType>(ref: Ref) =>
   ]);
 
 /** Each application named once in what an environment deploys. */
-const onePerApplication = <Item extends { application: string }>(list: Item[]) =>
+const onePerApplication = (list: { application: string }[]) =>
   new Set(list.map((item) => item.application)).size === list.length;
 
 /** Each application of the project once, by its id: the form says what it knew. */

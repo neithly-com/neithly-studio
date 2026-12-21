@@ -791,7 +791,7 @@ describe("GitHub", () => {
       state: location.includes("github.com")
         ? new URL(location).searchParams.get("state")!
         : undefined,
-      cookie: String(response.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "",
+      cookie: (response.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "",
     };
   }
 

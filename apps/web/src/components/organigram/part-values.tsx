@@ -3241,9 +3241,11 @@ function KeptFields({
     }
     void write(next);
   };
-  const kept_ = shown.filter((column) => checked.has(column));
+  const keptColumns = shown.filter((column) => checked.has(column));
   const unchecked = shown.filter((column) => !checked.has(column));
-  const shape = kept_.map((column) => (types[column] ? `${column}: ${types[column]}` : column));
+  const shape = keptColumns.map((column) =>
+    types[column] ? `${column}: ${types[column]}` : column,
+  );
   return (
     <div
       role="group"
@@ -3299,9 +3301,9 @@ function KeptFields({
                 />
               )}
             </div>
-            {kept_.length > 0 && (
+            {keptColumns.length > 0 && (
               <ul className="flex flex-col border-l pl-3">
-                {kept_.map((column) => (
+                {keptColumns.map((column) => (
                   <li key={column}>
                     <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
                       <Checkbox
