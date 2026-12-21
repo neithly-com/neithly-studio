@@ -243,7 +243,8 @@
       "sum": "Aggregate",
       "insert": "Insert",
       "update": "Update",
-      "delete": "Delete"
+      "delete": "Delete",
+      "upsert": "Insert or update"
     },
     "failWith": "Fail {{failure}}"
   },
@@ -342,7 +343,8 @@
     "sum": "Aggregate a column",
     "insert": "Insert a row",
     "update": "Update",
-    "delete": "Delete rows"
+    "delete": "Delete rows",
+    "upsert": "Insert or update a row"
   },
   "operators": {
     "ilike": "contains",
