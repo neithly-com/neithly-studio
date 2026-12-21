@@ -14,27 +14,27 @@ export type GraphNode =
  * A line of the graph: a start or an event that starts a workflow, a workflow that emits an event,
  * or an event that unblocks a workflow waiting for it (dashed).
  */
-export interface GraphEdge {
+export type GraphEdge = {
   key: string;
   from: string;
   to: string;
   kind: "starts" | "emits" | "unblocks";
-}
+};
 
-export interface PlacedNode {
+export type PlacedNode = {
   node: GraphNode;
   x: number;
   y: number;
   width: number;
   height: number;
-}
+};
 
-export interface GraphLayout {
+export type GraphLayout = {
   nodes: PlacedNode[];
   edges: GraphEdge[];
   width: number;
   height: number;
-}
+};
 
 /** The height of each kind of box, the room between two columns and between two boxes. */
 export const HEIGHT = { start: 32, workflow: 52, event: 32 } as const;
