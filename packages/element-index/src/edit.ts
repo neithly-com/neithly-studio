@@ -54,11 +54,11 @@ export type NewPart =
    */
   | { kind: "step"; name: string; does: "read" | "update"; table: Imported }
   /**
-   * An insert, or with `upsert` (#921) one that updates the row with the same `key` (`id` by
-   * default) instead of failing: `onConflictDoUpdate({ target, set: {} })`, its `set` given by the
-   * drawer, as code.
+   * An insert, or with `upsert` (#921) one that updates the row with the same `id` instead of
+   * failing: `onConflictDoUpdate({ target: t.id, set: { id: t.id } })`. Its `set` changes nothing
+   * yet, which is valid and runs; the drawer gives the key and the columns to update.
    */
-  | { kind: "step"; name: string; does: "insert"; table: Imported; upsert?: { key?: string } }
+  | { kind: "step"; name: string; does: "insert"; table: Imported; upsert?: true }
   /**
    * A step that reads rows of `table`, a hundred at most, kept in a variable of the step's name;
    * or one that deletes rows (J16), starting with a condition on the column `key` that holds no
@@ -354,6 +354,18 @@ export type DatabaseEdit =
   /** The `onConflictDoUpdate(…)` of an insert that updates (#921): its one argument, as code. */
   | ({ kind: "conflict"; code: string } & PartAt)
   /**
+   * The same clause from the drawer's form (#921): `{ target: t.key, set: { … } }`, its `set`
+   * the `columns` to update, each given what the insert's `values` gives it (the key mapped to
+   * itself when there is none, which is valid and changes nothing). `known` are the columns of the
+   * table, when the index knows them: `key` must be one.
+   */
+  | ({
+      kind: "conflict-form";
+      key: string;
+      columns: readonly string[];
+      known?: readonly string[];
+    } & PartAt)
+  /**
    * The columns a read keeps of its row (F-tiroirs-donnees), in their order, each under its own
    * name: `select({ id: ordersTable.id })`; all of them (`select()`) when undefined. A read keeps
    * one at least.
@@ -450,6 +462,7 @@ function make(writer: Writer, edit: Edit) {
     case "arrange":
     case "no-row":
     case "conflict":
+    case "conflict-form":
     case "table":
     case "kept":
     case "virtual-add":

@@ -7,12 +7,13 @@ import {
   type DbConnective,
   type DbOperation,
   type DbOperator,
+  type Fields,
   MAX_GROUP_DEPTH,
   type Reference,
   type Value,
   type VirtualColumn,
 } from "./types";
-import { fieldsOrCode, valueOf } from "./values";
+import { fieldsOf, fieldsOrCode, valueOf } from "./values";
 import { isVirtualExpression, virtualExpression } from "./virtual-column";
 import { asCodeOf, type ClassInfo, calleeOf, primitiveCall, thisMember } from "./workflow";
 
@@ -612,6 +613,35 @@ function keptOfSelect(selected: SyntaxNode, table: string, source: Source) {
   return { kept: read.kept, ...(read.virtual.length > 0 ? { virtual: read.virtual } : {}) };
 }
 
+/**
+ * The key and the columns of a clause written as the drawer's form writes it: `{ target: t.key,
+ * set: { a: <what values gives a>, … } }`, or `set: { key: t.key }` for none. Nothing for another
+ * shape, which stays code.
+ */
+function conflictForm(
+  clause: SyntaxNode,
+  table: string,
+  values: Fields | undefined,
+  source: Source,
+): { key: string; columns: string[] } | { key?: undefined } {
+  const properties = source.properties(clause);
+  const path = source.path(properties.get("target"));
+  const set = properties.get("set");
+  if (properties.size !== 2 || path?.length !== 2 || path[0] !== table || !set) return {};
+  const key = path[1] as string;
+  const written = fieldsOf(set, source);
+  if (!written) return {};
+  const given = values && "fields" in values ? values.fields : [];
+  const columns: string[] = [];
+  for (const field of written) {
+    const same = given.find((one) => one.name === field.name)?.value.code === field.value.code;
+    if (same) columns.push(field.name);
+    else if (!(field.name === key && field.value.code === `${table}.${key}`)) return {};
+  }
+  // The key alone, mapped to itself, is the form with no column to update.
+  return written.length > 0 ? { key, columns } : {};
+}
+
 /** What a database step does, read from its syntax. */
 export function dbOperationOf(
   syntax: DbSyntax,
@@ -651,7 +681,19 @@ export function dbOperationOf(
       ? {}
       : { where: whereOf(where ? argumentsOf(where)[0] : undefined, local, source, imports) }),
     ...(values ? { values: fieldsOrCode(values, source) } : {}),
-    ...(conflict ? { conflict: { code: source.of(conflict).trim() } } : {}),
+    ...(conflict
+      ? {
+          conflict: {
+            code: source.of(conflict).trim(),
+            ...conflictForm(
+              conflict,
+              local,
+              values ? fieldsOrCode(values, source) : undefined,
+              source,
+            ),
+          },
+        }
+      : {}),
     ...(selected && !isAggregate(operation) ? keptOfSelect(selected, local, source) : {}),
     ...(returning
       ? {

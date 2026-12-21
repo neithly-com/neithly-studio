@@ -1232,6 +1232,88 @@ function ViewSwitch({
   );
 }
 
+/**
+ * What an insert that updates does when the row is there (#921): the column that finds it, and the
+ * columns it updates, each with the value the insert gives it. A clause written otherwise is
+ * shown as code by the caller.
+ */
+function ConflictForm({
+  keyColumn: key,
+  updated,
+  written,
+  known,
+  part,
+  disabled,
+  onEdit,
+}: {
+  keyColumn: string;
+  updated: readonly string[];
+  /** The columns the step writes: those it can update. */
+  written: readonly string[];
+  /** The columns of the table, when the index knows them. */
+  known: readonly string[];
+  part: PartAt;
+  disabled: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation("parts");
+  const choices = known.length > 0 ? known : [key];
+  const [error, setError] = useState<string>();
+  const send = async (nextKey: string, columns: string[]) => {
+    const refusal = await onEdit({
+      kind: "conflict-form",
+      ...part,
+      key: nextKey,
+      columns,
+      ...(known.length > 0 ? { known } : {}),
+    });
+    setError(refusal);
+    return refusal;
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <ChoiceSelect
+        label={t("conflict.key")}
+        value={key}
+        options={choices}
+        disabled={disabled}
+        className="w-48"
+        tone={() => "font-mono"}
+        onChoose={(next) => send(next, [...updated])}
+      />
+      <fieldset className="flex flex-col gap-1" disabled={disabled}>
+        <legend className="text-xs text-muted-foreground">{t("conflict.columns")}</legend>
+        {written.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t("conflict.noColumn")}</p>
+        ) : (
+          <ul className="flex flex-col">
+            {written.map((column) => (
+              <li key={column}>
+                <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
+                  <Checkbox
+                    checked={updated.includes(column)}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      void send(
+                        key,
+                        written.filter((one) =>
+                          one === column ? event.target.checked : updated.includes(one),
+                        ),
+                      )
+                    }
+                  />
+                  {column}
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+      </fieldset>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
+
 /** The red trash can that takes a field off, or gives up the one being added. */
 function TrashButton({
   label,
@@ -3702,7 +3784,19 @@ function DatabaseValues({
           {database.operation === "count" ? t("givesCount") : t("givesTotal")}
         </p>
       )}
-      {database.conflict && (
+      {database.conflict?.key !== undefined && database.conflict.columns && (
+        <ConflictForm
+          key={part.at}
+          keyColumn={database.conflict.key}
+          updated={database.conflict.columns}
+          written={written}
+          known={columns}
+          part={part}
+          disabled={disabled || readOnly}
+          onEdit={onEdit}
+        />
+      )}
+      {database.conflict && database.conflict.key === undefined && (
         <SettingField
           label={t("conflict.label")}
           value={database.conflict.code}

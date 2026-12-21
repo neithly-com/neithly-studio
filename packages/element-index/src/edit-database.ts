@@ -68,6 +68,7 @@ export function editDatabase(writer: Writer, edit: DatabaseEdit) {
       setNoRow(writer, edit);
       break;
     case "conflict":
+    case "conflict-form":
       setConflict(writer, edit);
       break;
     case "table":
@@ -675,15 +676,42 @@ function freeName(writer: Writer, syntax: DbSyntax, body: SyntaxNode) {
   return `rows${count}`;
 }
 
-/** The argument of the `onConflictDoUpdate` of an insert, one expression, written as typed. */
-function setConflict(writer: Writer, edit: Extract<DatabaseEdit, { kind: "conflict" }>) {
-  const { syntax } = databaseStep(writer, edit.at, edit.undo, say("database.noConflict"));
+/**
+ * The argument of the `onConflictDoUpdate` of an insert: as typed, or made from the key and the
+ * columns of the form, each column given what the insert's `values` gives it.
+ */
+function setConflict(
+  writer: Writer,
+  edit: Extract<DatabaseEdit, { kind: "conflict" | "conflict-form" }>,
+) {
+  const { database, syntax } = databaseStep(writer, edit.at, edit.undo, say("database.noConflict"));
   const call = syntax.calls.get("onConflictDoUpdate");
   const argument = call && argumentsOf(call)[0];
   if (syntax.operation !== "insert" || !argument) refuse(say("database.noConflict"));
-  const code = edit.code.trim();
-  checkExpression(code, say("valueName.conflict"));
-  writer.change(argument.from, argument.to, code);
+  if (edit.kind === "conflict") {
+    const code = edit.code.trim();
+    checkExpression(code, say("valueName.conflict"));
+    writer.change(argument.from, argument.to, code);
+    return;
+  }
+  const table = database.table.local;
+  if (!IDENTIFIER.test(edit.key)) refuse(say("database.notColumn", { name: edit.key }));
+  if (edit.known && !edit.known.includes(edit.key)) {
+    refuse(say("database.notColumn", { name: edit.key }));
+  }
+  const given = database.values && "fields" in database.values ? database.values.fields : [];
+  const set = edit.columns.map((column) => {
+    const field = given.find((one) => one.name === column);
+    if (!field) refuse(say("database.conflictColumn", { name: column }));
+    return `${column}: ${field.value.code}`;
+  });
+  // Nothing to update: the key mapped to itself, which Drizzle takes where it refuses an empty set.
+  const written = set.length > 0 ? set.join(", ") : `${edit.key}: ${table}.${edit.key}`;
+  writer.change(
+    argument.from,
+    argument.to,
+    `{ target: ${table}.${edit.key}, set: { ${written} } }`,
+  );
 }
 
 /**

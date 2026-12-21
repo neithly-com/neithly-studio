@@ -816,6 +816,9 @@
   },
   "conflict": {
     "label": "Quand la ligne existe",
-    "hint": "Du code : la colonne qui la trouve (target) et ce qu'on y écrit (set), comme { target: t.id, set: { total: 0 } }."
+    "hint": "Du code : la colonne qui retrouve la ligne (target) et ce qu'on y écrit (set), comme { target: t.id, set: { total: 0 } }. Cette clause n'a pas la forme du formulaire.",
+    "key": "Colonne qui retrouve la ligne",
+    "columns": "Colonnes à mettre à jour",
+    "noColumn": "Les colonnes que cette étape écrit sont listées ici : donnez-en une valeur plus haut pour la mettre à jour."
   }
 }
