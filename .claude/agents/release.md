@@ -30,7 +30,7 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
    - Anything red or uncertain: stop and report, whatever the target.
 
 ## 3. Merge (automatic for intermediate branches, after approval for production)
-7. Check CI is still green, then merge with **profile: promotion merge method** (otherwise the one used for previous promotions).
+7. Check CI is still green (if it is still running, wait once with `gh pr checks <n> --watch`; never poll in a loop), then merge with **profile: promotion merge method** (otherwise the one used for previous promotions).
 
 ## 4. Tag and GitHub Release (production branch only)
 Skip this part if **profile: tags and releases** says a workflow does it; just check that the workflow ran and link its release.
