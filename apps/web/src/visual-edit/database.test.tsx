@@ -732,7 +732,6 @@ type Input = z.output<typeof chargeInput>;
   });
 
   it("drags a group before a condition, its conditions with it (#517)", async () => {
-    pressToDrag.delay = 0;
     served.chargeOrder = GROUPED;
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();

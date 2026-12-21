@@ -2375,7 +2375,6 @@ function WhereEditor({
     !readOnly && (
       <span
         draggable={!(disabled || busy)}
-        role="presentation"
         aria-label={t("filter.drag")}
         className="mt-1.5 inline-flex shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
         onPointerDown={press.onPointerDown}

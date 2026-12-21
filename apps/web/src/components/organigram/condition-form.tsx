@@ -209,7 +209,6 @@ export function ConditionForm({
             <div className="flex items-center justify-between gap-2">
               <span
                 {...gripProps(here)}
-                role="presentation"
                 aria-label={t("conditionForm.drag")}
                 className="inline-flex shrink-0 cursor-grab touch-none text-muted-foreground"
               >
@@ -240,7 +239,6 @@ export function ConditionForm({
           >
             <span
               {...gripProps(here)}
-              role="presentation"
               aria-label={t("conditionForm.drag")}
               className="mt-1 inline-flex shrink-0 cursor-grab touch-none text-muted-foreground"
             >

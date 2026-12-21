@@ -538,8 +538,8 @@ function setConnective(writer: Writer, edit: Extract<DatabaseEdit, { kind: "conn
 /**
  * The conditions put in another order or other groups: the `where` is written again from the
  * layout, each condition as it stands in the code (its value and its names, as written; a comment
- * between two conditions is not kept) and each level `and(…)` or `or(…)` of its own. Every condition must be given once, and a group
- * may not nest deeper than `MAX_GROUP_DEPTH`.
+ * between two conditions is not kept) and each level `and(…)` or `or(…)` of its own. Every
+ * condition must be given once, and a group may not nest deeper than `MAX_GROUP_DEPTH`.
  */
 function setArrangement(writer: Writer, edit: Extract<DatabaseEdit, { kind: "arrange" }>) {
   const { where, call, given, top, items } = whereOf(writer, edit);
