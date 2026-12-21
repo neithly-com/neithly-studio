@@ -146,8 +146,10 @@ export function FluxGraphView({
     }
     return keys;
   }, [application, layout]);
+  // A start goes with its workflow: found, or greyed, with it.
   const dim = (key: string) =>
-    (kept !== undefined && !kept.has(key)) || (searching && !found.has(key));
+    (kept !== undefined && !kept.has(key)) ||
+    (searching && !found.has(key.startsWith("start:") ? key.slice("start:".length) : key));
 
   // What the pointer or the choice is on: its lines, and the boxes at their other end.
   const focus = hovered ?? selected;
@@ -181,7 +183,7 @@ export function FluxGraphView({
         title={title}
         search={
           <SearchField
-            label={t("filter.label")}
+            label={t("graph.filter")}
             placeholder={t("filter.hint")}
             value={words}
             onChange={onWords}
@@ -248,7 +250,9 @@ export function FluxGraphView({
           >
             <Minus aria-hidden />
           </IconButton>
-          <span className="w-12 text-center font-mono text-xs">{Math.round(zoom * 100)} %</span>
+          <span className="w-12 text-center font-mono text-xs">
+            {t("common:units.percent", { value: Math.round(zoom * 100) })}
+          </span>
           <IconButton
             size="icon-sm"
             label={t("graph.zoomIn")}

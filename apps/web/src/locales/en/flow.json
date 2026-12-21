@@ -103,6 +103,7 @@
     "found_other": "{{count, number}} workflows or events match.",
     "legendStarts": "starts or emits",
     "legendUnblocks": "unblocks a wait",
-    "hint": "Drag the background to move around, + and − to zoom. A click on a workflow or an event opens its detail."
+    "hint": "Drag the background to move around, + and − to zoom. A click on a workflow or an event opens its detail.",
+    "filter": "Filter the graph"
   }
 }

@@ -115,6 +115,7 @@
     "found_other": "{{count, number}} workflows ou événements correspondent.",
     "legendStarts": "lance ou émet",
     "legendUnblocks": "débloque une attente",
-    "hint": "Glissez le fond pour vous déplacer, + et − pour zoomer. Un clic sur un workflow ou un événement ouvre son détail."
+    "hint": "Glissez le fond pour vous déplacer, + et − pour zoomer. Un clic sur un workflow ou un événement ouvre son détail.",
+    "filter": "Filtrer le graphe"
   }
 }

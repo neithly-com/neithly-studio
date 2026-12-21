@@ -653,7 +653,7 @@ describe("the Flux as a graph (#539)", () => {
     const canvas = screen.getByRole("group", { name: /^Graphe du flux/ });
     await expect.element(canvas).toBeVisible();
 
-    await screen.getByRole("searchbox", { name: "Filtrer les chaînes" }).fill("refund");
+    await screen.getByRole("searchbox", { name: "Filtrer le graphe" }).fill("refund");
     await expect.element(screen.getByText("1 workflow ou événement correspond.")).toBeVisible();
     await expect
       .element(canvas.getByRole("button", { name: /^Rembourser/ }))
