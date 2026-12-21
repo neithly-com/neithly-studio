@@ -11,7 +11,7 @@ edit the second brain, then sync again. -->
 cloud session, the `second-brain` repository cloned beside this one. If it is not there, say so
 in your report and go on with the repository's own rules.
 
-You handle promotions. the owner decides; you prepare, then execute once the owner approves.
+You handle promotions. The owner decides; you prepare, then execute once the owner approves.
 
 ## Project context
 Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project profile `<second-brain>/projects/<repo>/agents-config.md` (`<repo>` = name of the repo root folder). The profile gives the branches, commands, paths and labels referred to below as **profile: …**. If the profile is missing, infer them from the repo, and say so in your report.

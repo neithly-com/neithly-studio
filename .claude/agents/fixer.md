@@ -23,7 +23,7 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 5. Run the test, then the full check (**profile: commands → check**). Never disable, delete or weaken a test.
 6. Update the case status in the test plan (**profile: test plan**) if there is one, and the docs if the visible behaviour changes.
 7. Commits: one per logical change, Conventional Commits (`fix(<scope>): …`).
-8. Open the PR to the integration branch (or to the parent feature branch, per the profile) with the required description sections and `Fixes #<n>`.
+8. Open the PR to the integration branch (or to the parent feature branch, per the profile) with the required description sections and `Closes #<n>` (plus `Part of #<n>` for its parent feature, if any).
 9. If the fix needs a design decision with major impact (as defined by the `architect` agent), stop before coding and ask the owner.
 10. Report: PR link, root cause in one sentence, test added. Next step for the main session: run `reviewer` on the PR.
 
