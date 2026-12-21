@@ -813,7 +813,12 @@ describe("the settings of a project", () => {
     it("says a folder taken, by an application or on the branch, and a name the server refuses", async () => {
       serveRepository(() =>
         HttpResponse.json(
-          { statusCode: 409, message: "The project has an application named Facturation" },
+          {
+            statusCode: 409,
+            problem: "application_name_taken",
+            message: "The project has an application named Facturation",
+            values: { name: "Facturation" },
+          },
           { status: 409 },
         ),
       );

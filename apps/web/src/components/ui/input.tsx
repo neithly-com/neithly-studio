@@ -16,6 +16,16 @@ export type FieldVariant = "default" | "inline";
 export const INLINE_FIELD =
   "rounded-none border-transparent border-b-input px-1.5 hover:border-input disabled:bg-transparent dark:bg-transparent dark:hover:bg-input/14 dark:disabled:bg-transparent";
 
+/**
+ * A field says no to the autofill of the browser unless it says what it holds: without a hint, a
+ * browser fills a field it takes for a name or a phone with the person's own (the name of a
+ * passkey got a mobile number, R6). Fields of an email or a password keep the browser's help.
+ */
+function autofillOf(type: string | undefined, given: string | undefined) {
+  if (given !== undefined) return given;
+  return type === "email" || type === "password" ? undefined : "off";
+}
+
 function Input({
   className,
   type,
@@ -25,6 +35,7 @@ function Input({
   return (
     <InputPrimitive
       type={type}
+      autoComplete={autofillOf(type, props.autoComplete)}
       data-slot="input"
       data-variant={variant}
       className={cn(

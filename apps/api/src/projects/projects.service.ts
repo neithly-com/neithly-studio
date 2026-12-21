@@ -1,13 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import {
   applicationsTable,
   type Db,
@@ -46,6 +39,7 @@ import {
   urlsOf,
 } from "#src/projects/environments/environment-key";
 import { KeyVault } from "#src/projects/repository/key-vault";
+import { refuse } from "#src/refusals";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type DeploymentRow = typeof deploymentsTable.$inferSelect;
@@ -91,7 +85,9 @@ async function withSlug<T>(
         throw error;
       }
       if (given !== undefined) {
-        throw new ConflictException(`The identifier ${given} is taken`);
+        throw refuse.conflict("identifier_taken", `The identifier ${given} is taken`, {
+          identifier: given,
+        });
       }
       if (attempt >= SLUG_TRIES) {
         throw error;
@@ -103,13 +99,25 @@ async function withSlug<T>(
 /** The 409 of a name or an identifier a unique index of the project already has. */
 function conflictOf(error: unknown, what: string) {
   if (isUniqueViolation(error, ENVIRONMENT_NAME)) {
-    return new ConflictException(`The project has an environment named ${what}`);
+    return refuse.conflict(
+      "environment_name_taken",
+      `The project has an environment named ${what}`,
+      { name: what },
+    );
   }
   if (isUniqueViolation(error, APPLICATION_SLUG)) {
-    return new ConflictException(`The project has an application whose identifier is ${what}`);
+    return refuse.conflict(
+      "application_slug_taken",
+      `The project has an application whose identifier is ${what}`,
+      { slug: what },
+    );
   }
   if (isUniqueViolation(error, APPLICATION_NAME)) {
-    return new ConflictException(`The project has an application named ${what}`);
+    return refuse.conflict(
+      "application_name_taken",
+      `The project has an application named ${what}`,
+      { name: what },
+    );
   }
   return undefined;
 }
@@ -127,12 +135,14 @@ function noManualDeployment(
     environment.deployedByTool &&
     (key !== undefined || deployments.some((input) => input.deployed))
   ) {
-    throw new BadRequestException(
+    throw refuse.badRequest(
+      "deployed_by_tool_takes_no_address",
       "An environment the tool deploys takes no address or key: the tool gives them",
     );
   }
   if (environment.readByBrowser && key !== undefined) {
-    throw new BadRequestException(
+    throw refuse.badRequest(
+      "read_by_browser_takes_no_key",
       "An environment the browser reads takes no key: it stays in the browser",
     );
   }
@@ -227,7 +237,7 @@ export class ProjectsService {
   private async project(projectId: string) {
     const [project] = await this.read([projectId]);
     if (!project) {
-      throw new NotFoundException("No such project");
+      throw refuse.notFound("no_such_project", "No such project");
     }
     return project;
   }
@@ -237,7 +247,7 @@ export class ProjectsService {
       (item) => item.id === environmentId,
     );
     if (!environment) {
-      throw new NotFoundException("No such environment in this project");
+      throw refuse.notFound("no_such_environment", "No such environment in this project");
     }
     return environment;
   }
@@ -303,7 +313,7 @@ export class ProjectsService {
       .where(eq(projectsTable.id, projectId))
       .returning({ id: projectsTable.id });
     if (renamed.length === 0) {
-      throw new NotFoundException("No such project");
+      throw refuse.notFound("no_such_project", "No such project");
     }
     return this.project(projectId);
   }
@@ -314,7 +324,7 @@ export class ProjectsService {
       .where(eq(projectsTable.id, projectId))
       .returning({ id: projectsTable.id });
     if (deleted.length === 0) {
-      throw new NotFoundException("No such project");
+      throw refuse.notFound("no_such_project", "No such project");
     }
   }
 
@@ -326,7 +336,7 @@ export class ProjectsService {
       .where(eq(projectsTable.id, projectId))
       .for("update");
     if (!project) {
-      throw new NotFoundException("No such project");
+      throw refuse.notFound("no_such_project", "No such project");
     }
   }
 
@@ -345,7 +355,7 @@ export class ProjectsService {
         )
         .returning();
       if (!row) {
-        throw new NotFoundException("No such application in this project");
+        throw refuse.notFound("no_such_application", "No such application in this project");
       }
       return applicationOf(row);
     } catch (error) {
@@ -380,7 +390,7 @@ export class ProjectsService {
         .where(where)
         .returning();
       if (!environment) {
-        throw new NotFoundException("No such environment in this project");
+        throw refuse.notFound("no_such_environment", "No such environment in this project");
       }
       return environment;
     };
@@ -396,7 +406,7 @@ export class ProjectsService {
           .from(environmentsTable)
           .where(where);
         if (!before) {
-          throw new NotFoundException("No such environment in this project");
+          throw refuse.notFound("no_such_environment", "No such environment in this project");
         }
         noManualDeployment(before, body.deployments, body.key);
         // Dev deploys again when it runs another branch now: a new name, icon or protection
@@ -537,11 +547,12 @@ export class ProjectsService {
     }
     const away = urls.filter((url) => !kept?.urls.includes(url));
     if (away.length > 0) {
-      throw new BadRequestException(
-        kept
-          ? "A new address needs the key again: a kept key never goes to another address"
-          : "An API needs its ADMIN_API_KEY",
-      );
+      throw kept
+        ? refuse.badRequest(
+            "new_address_needs_key",
+            "A new address needs the key again: a kept key never goes to another address",
+          )
+        : refuse.badRequest("api_needs_admin_key", "An API needs its ADMIN_API_KEY");
     }
     // Fewer addresses (an API no longer deployed, or one that left): sealed again for those left.
     if (kept && urlsOf(urls).join(" ") !== urlsOf(kept.urls).join(" ")) {
@@ -574,10 +585,10 @@ export class ProjectsService {
         and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
       );
     if (!environment) {
-      throw new NotFoundException("No such environment in this project");
+      throw refuse.notFound("no_such_environment", "No such environment in this project");
     }
     if (environment.protected) {
-      throw new ForbiddenException(why);
+      throw refuse.forbidden("environment_protected", why);
     }
   }
 
@@ -599,10 +610,11 @@ export class ProjectsService {
         and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
       );
     if (!environment) {
-      throw new NotFoundException("No such environment in this project");
+      throw refuse.notFound("no_such_environment", "No such environment in this project");
     }
     if (environment.readByBrowser) {
-      throw new ConflictException(
+      throw refuse.conflict(
+        "read_by_browser",
         "This environment is read by the browser, on the machine of its developer: the platform never calls it",
       );
     }
@@ -660,7 +672,7 @@ export class ProjectsService {
   private async open(environmentId: string, url: string, dev = false) {
     const kept = await environmentKey(this.db, this.vault, environmentId);
     if (!kept) {
-      throw new NotFoundException("No key is kept for this API");
+      throw refuse.notFound("no_key_kept", "No key is kept for this API");
     }
     // An address the platform did not seal the key for: the row changed outside it.
     if (!kept.urls.includes(url)) {
@@ -716,10 +728,14 @@ export class ProjectsService {
       );
     const kept = row ? await environmentKey(this.db, this.vault, environmentId) : null;
     if (!kept) {
-      throw new BadRequestException("The platform keeps no key for this application here: give it");
+      throw refuse.badRequest(
+        "no_key_here",
+        "The platform keeps no key for this application here: give it",
+      );
     }
     if (!kept.urls.includes(url)) {
-      throw new BadRequestException(
+      throw refuse.badRequest(
+        "kept_key_elsewhere",
         "The kept key goes to its own addresses only: give the key for this one",
       );
     }
@@ -740,7 +756,8 @@ function covering<Input extends { application: string }>(
     byApplication.size !== applications.length ||
     applications.some((application) => !byApplication.has(application.id))
   ) {
-    throw new ConflictException(
+    throw refuse.conflict(
+      "form_out_of_date",
       "The form is out of date: the applications of the project changed meanwhile",
     );
   }

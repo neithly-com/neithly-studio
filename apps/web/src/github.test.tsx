@@ -57,7 +57,7 @@ describe("signing in with GitHub", () => {
     await expect
       .element(screen.getByRole("status").filter({ hasText: /\S/ }))
       .toHaveTextContent(
-        "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans les préférences.",
+        "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans votre compte.",
       );
   });
 
@@ -78,7 +78,7 @@ describe("signing in with GitHub", () => {
   });
 });
 
-describe("GitHub in the preferences", () => {
+describe("GitHub in the account", () => {
   it("shows the linked account, and unlinks it", async () => {
     let login: string | null = "ada-l";
     let unlinked = 0;
@@ -91,7 +91,7 @@ describe("GitHub in the preferences", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const screen = await renderApp("/settings");
+    const screen = await renderApp("/account");
 
     await expect.element(screen.getByText("Relié à ada-l")).toBeVisible();
     await screen.getByRole("button", { name: "Détacher GitHub" }).click();
@@ -108,7 +108,7 @@ describe("GitHub in the preferences", () => {
         HttpResponse.json({ message: "make a passkey first" }, { status: 409 }),
       ),
     );
-    const screen = await renderApp("/settings");
+    const screen = await renderApp("/account");
 
     await expect
       .element(screen.getByRole("link", { name: "Relier un autre compte GitHub" }))
@@ -118,11 +118,9 @@ describe("GitHub in the preferences", () => {
   });
 
   it("has no section without an OAuth App", async () => {
-    const screen = await renderApp("/settings");
+    const screen = await renderApp("/account");
 
-    await expect
-      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
     await expect
       .element(screen.getByRole("heading", { name: "GitHub", level: 2 }))
       .not.toBeInTheDocument();

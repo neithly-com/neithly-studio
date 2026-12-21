@@ -148,7 +148,7 @@ dans les projets reste.
 
 ## 6. Se connecter avec une clé d'accès
 
-Dans **Préférences**, **Clés d'accès** liste les clés d'accès de votre compte. Donnez un nom à l'une
+Dans **Compte**, **Clés d'accès** liste les clés d'accès de votre compte. Donnez un nom à l'une
 (l'appareil, par exemple) et choisissez **Faire une clé d'accès** : le navigateur demande votre
 empreinte, votre visage, un code ou votre gestionnaire de mots de passe. Sur l'écran de connexion,
 **Se connecter avec une clé d'accès** vous connecte ensuite sans mot de passe à taper. Une clé d'accès
@@ -165,7 +165,7 @@ client, et donnez les deux à l'outil sous les noms `GITHUB_CLIENT_ID` et `GITHU
 redémarrez-le.
 
 L'écran de connexion propose alors **Se connecter avec GitHub**. Un compte GitHub est relié à un
-compte par son propriétaire, jamais par déduction : connecté, ouvrez **Préférences**, **GitHub**, et
+compte par son propriétaire, jamais par déduction : connecté, ouvrez **Compte**, **GitHub**, et
 choisissez **Relier GitHub** ; ou choisissez **Rejoindre avec GitHub** sur une invitation, qui fait le
 compte à partir de votre nom GitHub et de votre adresse e-mail vérifiée, sans mot de passe. Un compte
 GitHub que personne n'a relié ne connecte rien. Un compte fait avec GitHub n'a pas de mot de passe :
@@ -225,8 +225,10 @@ vous êtes parti : `staging`, `dev` ou une version. Une image construite vous-m�
 
 ### Depuis la console
 
-Avec le fichier Compose de l'étape 2, l'updater est déjà là. Sans lui, le bouton n'apparaît pas et
-vous mettez à jour à la main, comme plus haut. Un conteneur **updater** à côté de l'outil le
+Avec le fichier Compose de l'étape 2, l'updater est déjà là. Sans lui, il n'y a pas de bouton, et la
+section le dit : vous mettez à jour à la main, comme plus haut. Un outil lancé depuis ses sources ne
+connaît pas sa version et n'a pas de bouton non plus : mettez-le à jour avec `git pull`, puis
+relancez-le. Un conteneur **updater** à côté de l'outil le
 remplace pour vous, quand un admin choisit **Mettre à jour l'outil** dans **Préférences → Version
 de l'outil**. L'outil ne tient jamais le socket Docker : seul l'updater le tient, gardez-le donc sur
 un réseau privé et ne publiez jamais son port.

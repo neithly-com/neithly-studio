@@ -2,16 +2,13 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   Inject,
-  NotFoundException,
   Param,
   Post,
   Req,
   SerializeOptions,
-  UnauthorizedException,
 } from "@nestjs/common";
 import {
   ApiCreatedResponse,
@@ -31,11 +28,13 @@ import type { z } from "zod";
 
 import { ApiKeysService } from "#src/accounts/api-keys.service";
 import { ForReaders, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { refuse } from "#src/refusals";
 
 /** The account of the browser session: a key never makes or lists keys, which would let a leak spread. */
 function ownerOf(request: SignedInRequest): Account {
-  if (!request.account) throw new UnauthorizedException("Sign in first");
-  if (request.viaKey) throw new ForbiddenException("An API key cannot manage API keys");
+  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
+  if (request.viaKey)
+    throw refuse.forbidden("api_key_cannot_manage_keys", "An API key cannot manage API keys");
   return request.account;
 }
 
@@ -80,7 +79,7 @@ export class ApiKeysController {
     @Req() request: SignedInRequest,
   ) {
     if (!(await this.keys.revoke(ownerOf(request), apiKeyId))) {
-      throw new NotFoundException("No such API key");
+      throw refuse.notFound("no_such_api_key", "No such API key");
     }
   }
 }

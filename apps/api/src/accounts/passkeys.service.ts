@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 
-import { BadRequestException, HttpException, Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type Db, passkeysTable } from "@repo/db";
 import type { Account, Passkey } from "@repo/schemas";
 import {
@@ -16,6 +16,7 @@ import { AccountsService, WrongSignIn } from "#src/accounts/accounts.service";
 import { PasskeyChallenges } from "#src/accounts/passkey-challenges";
 import { whereIs } from "#src/accounts/where-is";
 import { DB } from "#src/database";
+import { refuse } from "#src/refusals";
 
 /** What a passkey is shown with by the browser and the manager that keeps it. */
 const RP_NAME = "No:Code";
@@ -80,7 +81,10 @@ export class PasskeysService {
     const where = whereIs(request);
     const challenge = this.challenges.take(body.challengeId, account.id);
     if (challenge === undefined) {
-      throw new BadRequestException("The request to make a passkey ended: ask again");
+      throw refuse.badRequest(
+        "passkey_request_ended",
+        "The request to make a passkey ended: ask again",
+      );
     }
     const verified = await verifyRegistrationResponse({
       response: body.response as never,
@@ -90,7 +94,7 @@ export class PasskeysService {
       requireUserVerification: false,
     }).catch(() => undefined);
     if (!verified?.verified) {
-      throw new BadRequestException("The passkey could not be verified");
+      throw refuse.badRequest("passkey_unverified", "The passkey could not be verified");
     }
     const { credential } = verified.registrationInfo;
     const [row] = await this.db
@@ -105,7 +109,7 @@ export class PasskeysService {
       })
       .onConflictDoNothing()
       .returning();
-    if (!row) throw new BadRequestException("This passkey is already made");
+    if (!row) throw refuse.conflict("passkey_exists", "This passkey is already made");
     return toRow(row);
   }
 
@@ -159,7 +163,7 @@ export class PasskeysService {
       .set({ counter: verified.authenticationInfo.newCounter, lastUsedAt: new Date() })
       .where(eq(passkeysTable.id, row.id));
     const account = await this.accounts.accountById(row.accountId);
-    if (!account) throw new HttpException("Wrong email or password", 401);
+    if (!account) throw new WrongSignIn();
     return { account, token: await this.accounts.openSession(account.id) };
   }
 }

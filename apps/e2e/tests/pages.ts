@@ -8,6 +8,7 @@ export const PAGES = {
   home: (paths) => paths.home,
   "new project": (paths) => paths.newProject,
   settings: (paths) => paths.settings,
+  account: (paths) => paths.account,
   project: (paths) => paths.shop,
   "project with long names": (paths) => paths.long,
   "project settings": (paths) => paths.projectSettings,

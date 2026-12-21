@@ -96,5 +96,10 @@ and come with stage 10 of the roadmap.
   value is withheld by the API, which stays a read of the data under its admin key. The drawer of a
   related row leaves private columns out. The element index reads `privateColumn(…)` as the column
   it wraps, and the edits of the form work inside the call.
+- **Grouped filters (revision 24, `rows.groups`).** An item of the `filter` list is a filter or a
+  group, `{ "any": [...] }` (a row meets one) or `{ "all": [...] }` (all), as the condition of an If
+  is built; the list itself is an `all`. At most 4 levels, 20 items a group. Additive: a list of
+  plain filters is read as ever, and the platform asks for `rows.groups` only when a request holds a
+  group (an older project is said to need regenerating, as for `in`).
 - A value that points at a row opens it in a drawer (read only, stackable, with "back"), where it
   used to jump to the rows of the other table; "Open the table" keeps that way.

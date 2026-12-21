@@ -16,13 +16,12 @@ import {
   useSetPersonRole,
 } from "#src/api/generated/api";
 import type { Person } from "#src/api/generated/api.schemas";
-import { CopyButton } from "#src/components/copy-button";
 import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
+import { SecretOnce } from "#src/components/secret-once";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
-import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { usePreference } from "#src/lib/preferences";
 import { absolute } from "#src/lib/time";
@@ -250,15 +249,13 @@ function Invite() {
       <p className="text-xs text-muted-foreground">{t(`roleHints.${role}`)}</p>
       <FormError message={failure} />
       {link && (
-        <div className="flex items-center gap-2">
-          <Input
-            readOnly
-            aria-label={t("invite.link")}
-            value={link}
-            className="font-mono text-xs"
-          />
-          <CopyButton value={link} label={t("invite.copy")} />
-        </div>
+        <SecretOnce
+          title={t("invite.shownOnce")}
+          value={link}
+          valueLabel={t("invite.link")}
+          copyLabel={t("invite.copy")}
+          onClose={() => setLink(undefined)}
+        />
       )}
     </section>
   );

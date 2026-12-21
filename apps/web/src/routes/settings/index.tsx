@@ -2,9 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { ApiKeysSection } from "#src/components/accounts/api-keys-section";
-import { GithubSection } from "#src/components/accounts/github-section";
-import { PasskeysSection } from "#src/components/accounts/passkeys-section";
 import { DesktopDownload } from "#src/components/desktop-download";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
@@ -277,9 +274,6 @@ function SettingsPage() {
           </Setting>
         </Section>
 
-        <PasskeysSection />
-        <ApiKeysSection />
-        <GithubSection />
         <VersionSection />
         <DesktopDownload />
 

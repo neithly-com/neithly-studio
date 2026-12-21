@@ -475,7 +475,7 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   if (revision2 && path === "/admin/v1/meta") {
     // Before revision 15: the data without a filter `in`, rows added by the hundred, nor what
     // deleting a row does to those that point at it.
-    const newer = ["rows.in", "rows.batch", "tables.onDelete"];
+    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups"];
     return answer(200, {
       ...meta,
       revision: 2,
@@ -3132,6 +3132,28 @@ describe("the projects of the platform and their environments", () => {
       expect(new URLSearchParams(asked!.query).get("filter")).toBe(filter);
     });
 
+    it("relays grouped filters (revision 24) as they are", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      const filter = JSON.stringify([
+        {
+          any: [
+            { column: "status", op: "eq", value: "paid" },
+            { all: [{ column: "id", op: "notNull" }] },
+          ],
+        },
+      ]);
+
+      const { body } = await api()
+        .get(`${orders}?filter=${encodeURIComponent(filter)}`)
+        .expect(200);
+      expect(body).toEqual(rows);
+      const asked = received.find((call) => call.path === "/r2/api/admin/v1/tables/orders/rows");
+      expect(new URLSearchParams(asked!.query).get("filter")).toBe(filter);
+    });
+
     it("says to regenerate a project before revision 15 asked rows by the hundred or a filter by a list, and asks it neither", async () => {
       const { projectId, environmentId } = await deployedAt([
         { slug: "api", url: `${adminUrl}/r2/api` },
@@ -3152,8 +3174,14 @@ describe("the projects of the platform and their environments", () => {
         .get(`${orders}?filter=${encodeURIComponent('[{"column":"id","op":"notNull"}]')}`)
         .expect(200);
 
+      // Grouped filters need revision 24: before it, the same answer.
+      const grouped = await api()
+        .get(`${orders}?filter=${encodeURIComponent('[{"any":[{"column":"id","op":"notNull"}]}]')}`)
+        .expect(424);
+
       expect(batch.body).toMatchObject({ problem: "outdated" });
       expect(page.body).toMatchObject({ problem: "outdated" });
+      expect(grouped.body).toMatchObject({ problem: "outdated" });
       expect(written).toEqual([]);
       expect(
         received.filter((call) => call.path.endsWith("/rows")).map((call) => call.query),

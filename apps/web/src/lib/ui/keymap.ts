@@ -23,6 +23,7 @@ export const KEYMAP = {
   workflows: { keys: "g w" },
   runs: { keys: "g r" },
   settings: { keys: "g s" },
+  account: { keys: "g a" },
   next: { keys: "j" },
   previous: { keys: "k" },
   open: { keys: "enter" },
@@ -62,6 +63,7 @@ export const KEYMAP_GROUPS: {
       "workflows",
       "runs",
       "settings",
+      "account",
     ],
   },
   {

@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { accountsTable, type Db, invitationsTable } from "@repo/db";
 import type { Account, acceptInvitationSchema, Invitation, Person, Role } from "@repo/schemas";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
@@ -9,6 +9,7 @@ import { invitationEnd, invitationHashOf, newInvitationToken } from "#src/accoun
 import { hashPassword } from "#src/accounts/passwords";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
+import { refuse } from "#src/refusals";
 
 function personOf(row: typeof accountsTable.$inferSelect): Person {
   return {
@@ -59,7 +60,7 @@ export class PeopleService {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`lock table ${accountsTable} in exclusive mode`);
       const [row] = await tx.select().from(accountsTable).where(eq(accountsTable.id, accountId));
-      if (!row) throw new NotFoundException("No such person");
+      if (!row) throw refuse.notFound("no_such_person", "No such person");
       const [count] = await tx
         .select({ admins: sql<number>`count(*)::int` })
         .from(accountsTable)
@@ -71,7 +72,7 @@ export class PeopleService {
   async setRole(accountId: string, role: Role) {
     return this.changing(accountId, async (tx, row, admins) => {
       if (row.role === "admin" && role !== "admin" && admins <= 1) {
-        throw new ConflictException("The tool needs one admin at least");
+        throw refuse.conflict("last_admin", "The tool needs one admin at least");
       }
       const [updated] = await tx
         .update(accountsTable)
@@ -86,7 +87,7 @@ export class PeopleService {
   async remove(accountId: string) {
     await this.changing(accountId, async (tx, row, admins) => {
       if (row.role === "admin" && admins <= 1) {
-        throw new ConflictException("The tool needs one admin at least");
+        throw refuse.conflict("last_admin", "The tool needs one admin at least");
       }
       await tx.delete(accountsTable).where(eq(accountsTable.id, accountId));
     });
@@ -120,7 +121,7 @@ export class PeopleService {
       .delete(invitationsTable)
       .where(eq(invitationsTable.id, invitationId))
       .returning({ id: invitationsTable.id });
-    if (gone.length === 0) throw new NotFoundException("No such invitation");
+    if (gone.length === 0) throw refuse.notFound("no_such_invitation", "No such invitation");
   }
 
   /** The role a link gives, for its page: one answer for a token that is unknown, used or ended. */
@@ -134,7 +135,7 @@ export class PeopleService {
           gt(invitationsTable.expiresAt, sql`now()`),
         ),
       );
-    if (!row) throw new NotFoundException("This invitation is no longer valid");
+    if (!row) throw refuse.notFound("invitation_invalid", "This invitation is no longer valid");
     return { role: row.role as Role };
   }
 
@@ -155,7 +156,8 @@ export class PeopleService {
             ),
           )
           .returning();
-        if (!used) throw new NotFoundException("This invitation is no longer valid");
+        if (!used)
+          throw refuse.notFound("invitation_invalid", "This invitation is no longer valid");
         const [row] = await tx
           .insert(accountsTable)
           .values({ email: body.email, name: body.name, passwordHash, role: used.role })
@@ -174,7 +176,7 @@ export class PeopleService {
     } catch (error) {
       if (isUniqueViolation(error, EMAIL_INDEX)) {
         // The transaction rolled back: the invitation is still good for another address.
-        throw new ConflictException("An account has this email address already");
+        throw refuse.conflict("email_taken", "An account has this email address already");
       }
       throw error;
     }

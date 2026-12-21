@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { applicationsTable, type Db, projectsTable, repositoriesTable } from "@repo/db";
 import { ExtensionStore } from "@repo/extensions/store";
 import {
@@ -21,6 +21,7 @@ import { DevService } from "#src/projects/dev/dev.service";
 import { type FolderRead, readFolder } from "#src/projects/repository/application-folders";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
+import { refuse } from "#src/refusals";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Row = typeof applicationsTable.$inferSelect;
@@ -242,7 +243,7 @@ export class ApplicationsService {
       .from(projectsTable)
       .leftJoin(repositoriesTable, eq(repositoriesTable.projectId, projectsTable.id))
       .where(eq(projectsTable.id, projectId));
-    if (!project) throw new NotFoundException("No such project");
+    if (!project) throw refuse.notFound("no_such_project", "No such project");
     const asLastRead = async (problem: ApplicationsRead["problem"]): Promise<ApplicationsRead> => ({
       branch: null,
       devBranch: null,
@@ -312,14 +313,24 @@ export class ApplicationsService {
       await lockProject(tx, projectId);
       const rows = await this.rows(tx, projectId);
       if (rows.length >= MAX_APPLICATIONS) {
-        throw new ConflictException(`The project has ${MAX_APPLICATIONS} applications already`);
+        throw refuse.conflict(
+          "applications_limit",
+          `The project has ${MAX_APPLICATIONS} applications already`,
+          { max: MAX_APPLICATIONS },
+        );
       }
       if (rows.some((candidate) => candidate.name === body.name)) {
-        throw new ConflictException(`The project has an application named ${body.name}`);
+        throw refuse.conflict(
+          "application_name_taken",
+          `The project has an application named ${body.name}`,
+          { name: body.name },
+        );
       }
       if (rows.some((candidate) => candidate.slug === body.slug)) {
-        throw new ConflictException(
+        throw refuse.conflict(
+          "application_slug_taken",
           `The project has an application whose identifier is ${body.slug}`,
+          { slug: body.slug },
         );
       }
       try {
@@ -338,7 +349,11 @@ export class ApplicationsService {
       } catch (error) {
         // A rename, which takes no lock, gave the name meanwhile.
         if (isUniqueViolation(error, "applications_project_id_name_index")) {
-          throw new ConflictException(`The project has an application named ${body.name}`);
+          throw refuse.conflict(
+            "application_name_taken",
+            `The project has an application named ${body.name}`,
+            { name: body.name },
+          );
         }
         throw error;
       }
@@ -369,10 +384,13 @@ export class ApplicationsService {
   async remove(projectId: string, applicationId: string) {
     const read = await this.read(projectId);
     const application = read.applications.find((candidate) => candidate.id === applicationId);
-    if (!application) throw new NotFoundException("No such application in this project");
+    if (!application)
+      throw refuse.notFound("no_such_application", "No such application in this project");
     if (application.missingSince === null && read.problem !== "no_repository") {
-      throw new ConflictException(
+      throw refuse.conflict(
+        "application_folder_exists",
         `The repository has its folder apps/${application.slug}: delete the folder first`,
+        { slug: application.slug },
       );
     }
     // Dev no longer runs it since its folder went, and has nothing to deploy again.
@@ -385,7 +403,8 @@ export class ApplicationsService {
         )
         .returning({ id: applicationsTable.id });
     });
-    if (!deleted) throw new NotFoundException("No such application in this project");
+    if (!deleted)
+      throw refuse.notFound("no_such_application", "No such application in this project");
   }
 }
 
@@ -395,5 +414,5 @@ async function lockProject(tx: Tx, projectId: string) {
     .from(projectsTable)
     .where(eq(projectsTable.id, projectId))
     .for("update");
-  if (!project) throw new NotFoundException("No such project");
+  if (!project) throw refuse.notFound("no_such_project", "No such project");
 }

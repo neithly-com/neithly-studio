@@ -10,7 +10,6 @@ import {
   Req,
   Res,
   SerializeOptions,
-  UnauthorizedException,
 } from "@nestjs/common";
 import {
   ApiConflictResponse,
@@ -30,6 +29,7 @@ import type { z } from "zod";
 import { GithubService } from "#src/accounts/github.service";
 import { sessionCookie } from "#src/accounts/session-cookie";
 import { ForReaders, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { refuse } from "#src/refusals";
 
 /** The cookie that holds the state of the trip to GitHub, in the browser that started it. */
 const STATE_COOKIE = "nocode_github";
@@ -54,7 +54,7 @@ const stateCookie = (request: Pick<IncomingMessage, "headers">, value: string, s
   ].join("; ");
 
 function accountOf(request: SignedInRequest): Account {
-  if (!request.account) throw new UnauthorizedException("Sign in first");
+  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
   return request.account;
 }
 

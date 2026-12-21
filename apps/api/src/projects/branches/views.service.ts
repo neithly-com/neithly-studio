@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type Db, projectsTable, savedViewsTable } from "@repo/db";
 import {
   MAX_SAVED_VIEWS,
@@ -17,6 +11,7 @@ import type { z } from "zod";
 
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
+import { refuse } from "#src/refusals";
 
 /** The unique index of the names of the views of a project, which drizzle-kit names. */
 const VIEW_NAME = "saved_views_project_id_name_index";
@@ -33,7 +28,9 @@ function viewOf(row: typeof savedViewsTable.$inferSelect): SavedView {
 /** A name another view of the project has: 409. */
 function conflictOf(error: unknown, name: string | undefined) {
   return isUniqueViolation(error, VIEW_NAME)
-    ? new ConflictException(`The project has a view named ${name ?? "so"}`)
+    ? refuse.conflict("view_name_taken", `The project has a view named ${name ?? "so"}`, {
+        name: name ?? "",
+      })
     : undefined;
 }
 
@@ -51,7 +48,7 @@ export class ViewsService {
       .from(projectsTable)
       .where(eq(projectsTable.id, projectId));
     if (!project) {
-      throw new NotFoundException("No such project");
+      throw refuse.notFound("no_such_project", "No such project");
     }
   }
 
@@ -75,14 +72,18 @@ export class ViewsService {
           .where(eq(projectsTable.id, projectId))
           .for("update");
         if (!project) {
-          throw new NotFoundException("No such project");
+          throw refuse.notFound("no_such_project", "No such project");
         }
         const [{ views } = { views: 0 }] = await tx
           .select({ views: count() })
           .from(savedViewsTable)
           .where(eq(savedViewsTable.projectId, projectId));
         if (views >= MAX_SAVED_VIEWS) {
-          throw new BadRequestException(`A project keeps ${MAX_SAVED_VIEWS} views at most`);
+          throw refuse.badRequest(
+            "views_limit",
+            `A project keeps ${MAX_SAVED_VIEWS} views at most`,
+            { max: MAX_SAVED_VIEWS },
+          );
         }
         const [row] = await tx
           .insert(savedViewsTable)
@@ -106,7 +107,7 @@ export class ViewsService {
         .where(and(eq(savedViewsTable.id, viewId), eq(savedViewsTable.projectId, projectId)))
         .returning();
       if (!row) {
-        throw new NotFoundException("No such view in this project");
+        throw refuse.notFound("no_such_view", "No such view in this project");
       }
       return viewOf(row);
     } catch (error) {
@@ -120,7 +121,7 @@ export class ViewsService {
       .where(and(eq(savedViewsTable.id, viewId), eq(savedViewsTable.projectId, projectId)))
       .returning({ id: savedViewsTable.id });
     if (removed.length === 0) {
-      throw new NotFoundException("No such view in this project");
+      throw refuse.notFound("no_such_view", "No such view in this project");
     }
   }
 }

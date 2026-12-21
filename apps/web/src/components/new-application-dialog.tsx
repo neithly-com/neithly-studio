@@ -15,7 +15,7 @@ import {
 } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
-import { errorMessage, FormError } from "#src/components/form";
+import { FormError } from "#src/components/form";
 import type { WriteProject } from "#src/components/project-writes";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
@@ -52,19 +52,13 @@ type FieldName = "name" | "slug" | "port";
 /** Why the server refused, said on the field it is about when it is about one. */
 function refusalOf(error: unknown, folder: string, branch: string) {
   const failed = error as Error & { status?: number; info?: { problem?: string } };
-  const message = errorMessage(failed);
-  if (failed.status === 409 && failed.info?.problem === undefined) {
-    if (/application named/.test(message)) {
+  switch (failed.info?.problem) {
+    case "application_name_taken":
       return { field: "name" as const, text: i18n.t("projects:newApplication.nameTaken") };
-    }
-    if (/identifier is/.test(message)) {
+    case "application_slug_taken":
       return { field: "slug" as const, text: i18n.t("projects:newApplication.folderOwned") };
-    }
-    if (/applications already/.test(message)) {
-      return {
-        text: i18n.t("projects:newApplication.full", { max: MAX_APPLICATIONS }),
-      };
-    }
+    case "applications_limit":
+      return { text: i18n.t("projects:newApplication.full", { max: MAX_APPLICATIONS }) };
   }
   if (failed.info?.problem === "file_exists") {
     return {
