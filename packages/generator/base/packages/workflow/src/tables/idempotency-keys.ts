@@ -9,7 +9,7 @@ export type StoredResponse =
   | { ok: false; status: number; message: string };
 
 /**
- * The idempotency keys of the workflows run in a request (ADR 0060): a request that comes back with
+ * The idempotency keys of the workflows run in a request: a request that comes back with
  * the same key is not run again, it gets the answer of the first. A durable run keeps its key on
  * `wf.runs` instead.
  */
