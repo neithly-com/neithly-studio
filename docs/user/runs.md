@@ -56,7 +56,7 @@ On the page of a workflow, **Disable** stops new runs from starting. The runs in
 ## Monitoring
 
 **Monitoring** shows the runs over time, their durations, the slowest steps and the most frequent
-errors. For each API, it adds the requests, the response times, the memory and the last logs. These
+errors. For each API, it adds the requests, the response times, the memory and the last logs; the page of an API has the same two blocks in its **Monitoring** tab. These
 measurements are kept in memory by the application and start again with it. For a longer history,
 [send them to an OpenTelemetry collector](your-code.md#logs-and-traces).
 

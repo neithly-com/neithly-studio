@@ -9,8 +9,7 @@ import {
   useReadEnvironmentPlan,
 } from "#src/api/generated/api";
 import type { Application, Environment, Project } from "#src/api/generated/api.schemas";
-import { LogsTab } from "#src/components/app-logs";
-import { PerformanceTab } from "#src/components/app-performance";
+import { MonitoringTab } from "#src/components/app-monitoring";
 import { ApplicationSettings } from "#src/components/application-settings";
 import { CopyButton } from "#src/components/copy-button";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
@@ -93,8 +92,7 @@ export const APPLICATION_TABS = [
   "overview",
   "workflows",
   "routes",
-  "performance",
-  "logs",
+  "monitoring",
   "settings",
 ] as const;
 export type ApplicationTab = (typeof APPLICATION_TABS)[number];
@@ -116,7 +114,7 @@ export function ApplicationView({
   environment: Environment;
   application: Application;
   place: EnvironmentPlace;
-  /** The part of an API shown: its overview, its workflows, its routes, its measures or its log. */
+  /** The part of an API shown: its overview, its workflows, its routes, its monitoring (measures and log). */
   tab?: ApplicationTab;
   onTab: (tab: ApplicationTab) => void;
 }) {
@@ -462,23 +460,10 @@ export function ApplicationView({
             ),
           },
           {
-            value: "performance",
-            label: t("tabs.performance"),
+            value: "monitoring",
+            label: t("tabs.monitoring"),
             content: (
-              <PerformanceTab
-                place={place}
-                name={application.name}
-                applicationId={application.id}
-                revision={mine?.revision ?? null}
-                features={mine?.features}
-              />
-            ),
-          },
-          {
-            value: "logs",
-            label: t("tabs.logs"),
-            content: (
-              <LogsTab
+              <MonitoringTab
                 place={place}
                 name={application.name}
                 applicationId={application.id}

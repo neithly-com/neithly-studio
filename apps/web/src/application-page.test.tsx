@@ -662,6 +662,16 @@ describe("the page of an application", () => {
       .toHaveTextContent(
         `curl -X POST 'http://localhost:3000/orders/00000000-0000-0000-0000-000000000000/pay' \\ -H 'content-type: application/json' \\ -d '{"method":"card"}'`,
       );
+    // In colours, as the editor draws a command (R63), not as plain text.
+    await expect
+      .poll(
+        () =>
+          section
+            .getByLabelText("Appel de POST /orders/{id}/pay avec curl")
+            .element()
+            .querySelectorAll("span[style]").length,
+      )
+      .toBeGreaterThan(0);
   });
 
   it("lists the routes of the admin API apart, last, marked « système », and counts only the project's (ADR 0022)", async () => {
@@ -1027,13 +1037,13 @@ describe("the measures and the log of an API on its page", () => {
     );
   };
 
-  it("measures it in its tab « Performances », its address saying so", async () => {
+  it("measures it in its tab « Monitoring », its address saying so", async () => {
     measuring();
-    const screen = await renderApp(`${api}?tab=performance`);
+    const screen = await renderApp(`${api}?tab=monitoring`);
     const section = screen.getByRole("region", { name: "Performances" });
 
     await expect
-      .element(screen.getByRole("tab", { name: "Performances" }))
+      .element(screen.getByRole("tab", { name: "Monitoring" }))
       .toHaveAttribute("aria-selected", "true");
     await expect
       .element(section.getByRole("img", { name: /^Mémoire, maintenant : Totale \(RSS\) 180 Mo/ }))
@@ -1043,17 +1053,29 @@ describe("the measures and the log of an API on its page", () => {
     expect(screen.getByRole("region", { name: "Ressources" }).elements()).toEqual([]);
   });
 
-  it("keeps the end of its log in its tab « Journaux »", async () => {
+  it("keeps the end of its log under its measures, in the same tab", async () => {
     measuring();
-    const screen = await renderApp(`${api}?tab=logs`);
+    const screen = await renderApp(`${api}?tab=monitoring`);
     const section = screen.getByRole("region", { name: "Journaux" });
 
     await expect.element(section.getByText("slow label printer", { exact: true })).toBeVisible();
     await expect.element(section.getByRole("cell", { name: "warn" })).toBeVisible();
   });
 
+  it.each(["performance", "logs"])(
+    "reads an address kept from the tab « %s » as the tab « Monitoring »",
+    async (old) => {
+      measuring();
+      const screen = await renderApp(`${api}?tab=${old}`);
+
+      await expect
+        .element(screen.getByRole("tab", { name: "Monitoring" }))
+        .toHaveAttribute("aria-selected", "true");
+    },
+  );
+
   it("says an API before revision 9 gives neither", async () => {
-    const screen = await renderApp(`${api}?tab=performance`);
+    const screen = await renderApp(`${api}?tab=monitoring`);
 
     await expect
       .element(
@@ -1062,7 +1084,6 @@ describe("the measures and the log of an API on its page", () => {
           .getByText(/^API principale ne donne pas ses mesures : elle sert la révision \d+ de/),
       )
       .toBeVisible();
-    await screen.getByRole("tab", { name: "Journaux" }).click();
     await expect
       .element(
         screen
