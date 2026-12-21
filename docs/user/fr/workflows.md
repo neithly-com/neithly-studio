@@ -34,9 +34,18 @@ modifie.
 | **Dormir**                                                    | Met le run en pause, des minutes ou des mois, sans occuper de processus                                                                                       |
 | **Attendre**                                                  | Attend un événement, pendant un temps limité                                                                                                                  |
 | **Émettre**                                                   | Émet un événement, que son tiroir peut changer pour un autre                                                                                                  |
+| **Lancer un workflow**                                        | Démarre un autre workflow de l'application, sans attendre sa fin                                                                                              |
 | **Essayer**, **Échouer**, **Rendre**                          | Gérer un échec, refuser, ou finir avec une valeur                                                                                                             |
 | **Transaction**                                               | Plusieurs écritures dans la base : toutes, ou aucune                                                                                                          |
 | **Groupe**, **Défaire**                                       | Défaire les étapes faites d'un groupe, ou de tout le run                                                                                                      |
+
+### Lancer un autre workflow
+
+**Lancer un workflow** démarre n'importe quel autre workflow de l'application, quelle que soit la
+façon dont celui-ci démarre (un événement, une route, à la main). Son tiroir propose la liste des
+workflows et donne, champ par champ, l'entrée que ce workflow demande. Le run lancé est un run à
+part : celui-ci ne l'attend pas, et son échec ne fait pas échouer celui-ci. Un workflow qui
+reviendrait à celui-ci n'est pas proposé.
 
 ## Les règles qui comptent
 

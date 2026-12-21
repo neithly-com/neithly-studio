@@ -9,6 +9,7 @@
     "functionNeedsClass": "A function is called from a workflow written as a class, not from defineWorkflow.",
     "httpSleep": "An HTTP workflow runs inside the request: it does not pause. Do it in a workflow started by an event.",
     "httpWait": "An HTTP workflow runs inside the request: it does not wait for an event. Wait for it in a workflow started by an event.",
+    "notWorkflow": "“{{name}}” is not the slug of a workflow.",
     "notFunctionStep": "“{{function}}.{{method}}” is not a step of a function.",
     "afterEnd": "Nothing runs after a return, a failure, a break or a continue: add the node before it.",
     "holdsNone": "This node holds no other nodes.",
@@ -246,6 +247,10 @@
     "notEvent": "“{{name}}” is not the name of an event.",
     "eventInCode": "This Emit gives its event in code: change it in the Code view."
   },
+  "launch": {
+    "workflowOf": "A workflow to launch is that of a Launch.",
+    "workflowInCode": "This Launch gives its workflow in code: change it in the Code view."
+  },
   "database": {
     "notTable": "“{{name}}” is not the name of a table.",
     "deleteNeedsCondition": "A deletion starts with a condition on a column of its table.",
@@ -367,8 +372,8 @@
     "inputMissing": "This step does not have this input.",
     "inputsBefore": "First give the inputs before it.",
     "fieldName": "A field has a name, on one line.",
-    "payloadOf": "This payload is that of an Emit.",
-    "emitNoEvent": "This Emit has no event.",
+    "payloadOf": "This payload is that of an Emit or a Launch.",
+    "emitNoEvent": "This part has no event or workflow to send to.",
     "matchOf": "A match is that of a Wait.",
     "payloadInCode": "This payload is not written field by field: change it in the Code view.",
     "matchInCode": "This match is not written field by field: change it in the Code view.",
@@ -494,6 +499,13 @@
       "addedBefore": "emission of {{name}} added before the end",
       "addedInBlock": "emission of {{name}} added in a block",
       "changed": "event emitted changed ({{name}})"
+    },
+    "launch": {
+      "removed": "launch of {{name}} removed",
+      "moved": "launch of {{name}} moved to another block",
+      "addedBefore": "launch of {{name}} added before the end",
+      "addedInBlock": "launch of {{name}} added in a block",
+      "changed": "workflow launched changed ({{name}})"
     },
     "if": {
       "removed": "an If removed",

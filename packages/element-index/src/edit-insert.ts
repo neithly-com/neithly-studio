@@ -261,6 +261,11 @@ function checkPart(
     case "fail":
       checkStatus(part.status);
       break;
+    case "launch":
+      if (part.workflow.trim() === "" || /[\n\r]/.test(part.workflow)) {
+        refuse(say("part.notWorkflow", { name: part.workflow }));
+      }
+      break;
     case "call":
       if (!IDENTIFIER.test(part.function.local) || !IDENTIFIER.test(part.method)) {
         refuse(say("part.notFunctionStep", { function: part.function.local, method: part.method }));
@@ -295,6 +300,8 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
     }
     case "emit":
       return [`await emit(${part.event.local}, {});`];
+    case "launch":
+      return [`await launch(${quoted(part.workflow)}, {});`];
     case "fail":
       return [`throw new WorkflowError(${part.status}, ${quoted(part.message)});`];
     case "group":

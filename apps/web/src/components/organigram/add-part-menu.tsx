@@ -72,13 +72,11 @@ export interface KnownEvent extends Imported {
 }
 
 /**
- * A workflow of the application another one launches (V3-ajouter-etape): one that starts on an
- * event, launched by emitting it, as ADR 0019 says of « lancer sans attendre ».
+ * A workflow of the application another one launches (V3-ajouter-etape, ST-13): any other, however
+ * it starts, launched directly by its slug and without waiting for its end.
  */
 export interface KnownWorkflow {
   slug: string;
-  /** The event it starts on. */
-  event: KnownEvent;
 }
 
 /**
@@ -186,7 +184,7 @@ const launching = (workflow: KnownWorkflow): Item => ({
   workflow,
   label: workflow.slug,
   icon: Workflow,
-  does: i18n.t("parts:add.launches", { workflow: workflow.slug, event: workflow.event.name }),
+  does: i18n.t("parts:add.launches", { workflow: workflow.slug }),
   when: i18n.t("parts:add.kinds.launch.when"),
 });
 
@@ -374,10 +372,10 @@ function partOf(
       return typeof imported === "string"
         ? imported
         : { kind: "wait", key: "waitForEvent", event: imported };
-    // The event it starts on, emitted: what the emission sends is its input.
+    // Its input is what the part sends: its drawer gives it field by field.
     case "launch":
       return workflow
-        ? { kind: "emit", event: { local: workflow.event.local, from: workflow.event.from } }
+        ? { kind: "launch", workflow: workflow.slug }
         : i18n.t("parts:add.no.workflow");
     case "call":
       return step

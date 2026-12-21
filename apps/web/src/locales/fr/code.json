@@ -19,7 +19,8 @@
     "ifNoBlock": "Ce Si n'a pas de bloc : modifiez-le dans le code.",
     "otherwiseIsIf": "Son Sinon est un autre Si : ajoutez le nœud dans celui-là.",
     "removeUndo": "Cette étape en défait une autre : retirez-la dans la vue Code.",
-    "usedLater": "{{name}} sert plus loin : retirez d'abord ce qui s'en sert."
+    "usedLater": "{{name}} sert plus loin : retirez d'abord ce qui s'en sert.",
+    "notWorkflow": "« {{name}} » n'est pas le slug d'un workflow."
   },
   "undo": {
     "none": "Aucune étape ne défait celle-ci.",
@@ -367,8 +368,8 @@
     "inputMissing": "Cette étape n'a pas cette entrée.",
     "inputsBefore": "Donnez d'abord les entrées d'avant.",
     "fieldName": "Un champ a un nom, sur une ligne.",
-    "payloadOf": "Ces données sont celles d'un Émettre.",
-    "emitNoEvent": "Cet Émettre n'a pas d'événement.",
+    "payloadOf": "Ces données sont celles d'un Émettre ou d'un Lancer.",
+    "emitNoEvent": "Cette étape n'a ni événement ni workflow à qui envoyer.",
     "matchOf": "Une correspondance est celle d'un Attendre.",
     "payloadInCode": "Ces données ne sont pas écrites champ par champ : modifiez-les dans la vue Code.",
     "matchInCode": "Cette correspondance n'est pas écrite champ par champ : modifiez-la dans la vue Code.",
@@ -518,7 +519,14 @@
       "changed": "ce qu'un Selon examine a changé ({{subject}})"
     },
     "trigger": "déclencheur changé",
-    "reordered": "étapes réordonnées"
+    "reordered": "étapes réordonnées",
+    "launch": {
+      "removed": "lancement de {{name}} supprimé",
+      "moved": "lancement de {{name}} déplacé dans un autre bloc",
+      "addedBefore": "lancement de {{name}} ajouté avant la fin",
+      "addedInBlock": "lancement de {{name}} ajouté dans un bloc",
+      "changed": "workflow lancé changé ({{name}})"
+    }
   },
   "version": {
     "noDecorator": "Le décorateur @Workflow est introuvable : changez la version à la main.",
@@ -531,5 +539,9 @@
     "item": "{{name}} de ses {{key}}",
     "event": "{{name}} de ses événements",
     "route": "la route {{name}}"
+  },
+  "launch": {
+    "workflowOf": "Un workflow à lancer est celui d'un Lancer.",
+    "workflowInCode": "Ce Lancer donne son workflow en code : changez-le dans la vue Code."
   }
 }

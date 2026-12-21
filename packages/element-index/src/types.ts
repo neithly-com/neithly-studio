@@ -255,6 +255,11 @@ export type OutlineNode =
       /** What it sends: `emit(event, { order_id: input.order_id })`. */
       payload?: Fields;
     }
+  /**
+   * `launch("ship-order", { order_id: input.order_id })`: a run of another workflow, started
+   * directly. `payload` is the input it is given.
+   */
+  | { kind: "launch"; at: Location; workflow?: string; payload?: Fields }
   | { kind: "rollback"; at: Location; scope: "block" | "run" }
   /**
    * An ordinary `try` has no key: the keys of its steps are those of the place it is in, and a
@@ -471,6 +476,8 @@ export interface IndexedWorkflow {
   };
   /** What its code emits and waits for. */
   emits: string[];
+  /** The slugs of the workflows its code launches directly; absent, none. */
+  launches?: string[];
   waits: string[];
   outline: OutlineNode[];
   /**

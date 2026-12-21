@@ -76,11 +76,15 @@ export class Writer {
   partOfKind<K extends OutlineNode["kind"]>(
     at: number,
     undo: boolean | undefined,
-    kind: K,
+    kind: K | readonly K[],
     refusal: string,
   ): { node: Extract<OutlineNode, { kind: K }>; workflow: WorkflowIn } {
     const { node, workflow } = this.part(at, undo);
-    if (node.kind !== kind) refuse(refusal);
+    // `kind` is a `K`, so `node.kind` (an `OutlineNode` kind) compares with it as a string.
+    const kinds: readonly string[] = Array.isArray(kind) ? kind : [kind];
+    if (!kinds.includes(node.kind)) {
+      refuse(refusal);
+    }
     return { node: node as Extract<OutlineNode, { kind: K }>, workflow };
   }
 

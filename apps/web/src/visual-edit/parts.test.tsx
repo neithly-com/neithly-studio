@@ -181,7 +181,13 @@ describe("adding, removing and renaming parts", () => {
       "Groupe",
       "Dormir",
     ]);
-    expect(offered("Appels")).toEqual(["Appel HTTP", "Étape de code", "Appeler une fonction"]);
+    // « Lancer un workflow » is there: charge-order, which a route starts, can be launched.
+    expect(offered("Appels")).toEqual([
+      "Appel HTTP",
+      "Étape de code",
+      "Lancer un workflow",
+      "Appeler une fonction",
+    ]);
     expect(offered("Événements")).toEqual(["Émettre", "Attendre un événement"]);
     expect(offered("Fin")).toEqual(["Échouer"]);
     // At its button: under it, or over it when the page has no room below.
@@ -369,14 +375,15 @@ describe("adding, removing and renaming parts", () => {
     waits: [],
   });
 
-  it("launches another workflow of its application by emitting the event it starts on (V3-ajouter-etape)", async () => {
+  it("launches another workflow of its application directly, whatever starts it (V3-ajouter-etape, ST-13)", async () => {
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>
         indexOf([
           ...INDEXED,
           startedOn("notify-carrier", "order.shipped"),
           startedOn("invoice-order", "order.paid"),
-          // Started by an event of a package, by hand, or written in a package: not offered.
+          // Started by an event nobody here declares, or by hand: offered all the same, a launch
+          // starts it directly. Written in a package: not offered.
           startedOn("remind", "invoice.sent"),
           { ...startedOn("by-hand", "order.paid"), trigger: { type: "manual" } },
           startedOn("bill", "order.paid", [], "packages/billing/src/bill.workflow.ts"),
@@ -397,29 +404,26 @@ describe("adding, removing and renaming parts", () => {
     const chosen = menu.getByRole("combobox", { name: "Workflow" });
     expect(
       [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["invoice-order", "notify-carrier"]);
+    ).toEqual(["by-hand", "charge-order", "invoice-order", "notify-carrier", "remind"]);
     await chosen.selectOptions("notify-carrier");
     await expect
       .poll(() => codeIn(menu.getByRole("region", { name: "Aperçu : Lancer un workflow" })))
-      .toBe("await emit(orderShippedEvent, {});");
+      .toBe('await launch("notify-carrier", {});');
 
-    // Each one of the project in one click once its name is typed, its event said.
+    // Each one of the project in one click once its name is typed.
     await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("invoice");
     await expect.element(project).toBeVisible();
     expect(project.getByRole("option").elements().map(label)).toEqual(["invoice-order"]);
     const invoice = project.getByRole("option", { name: "invoice-order", exact: true });
     await invoice.hover();
     const preview = menu.getByRole("region", { name: "Aperçu : invoice-order" });
-    await expect.element(preview).toMatchTextContent("en émettant order.paid,");
-    await expect.poll(() => codeIn(preview)).toBe("await emit(orderPaidEvent, {});");
+    await expect.poll(() => codeIn(preview)).toBe('await launch("invoice-order", {});');
     await invoice.click();
-    await expect.poll(code, SOON).toContain("await emit(orderPaidEvent, {});\n  }");
-    expect(code()).toContain(
-      'import { orderPaidEvent } from "#src/orders/events/order-paid.event";',
-    );
+    await expect.poll(code, SOON).toContain('await launch("invoice-order", {});\n  }');
+    expect(code()).toMatch(/import \{[^}]*\blaunch\b[^}]*\} from "@repo\/workflow";/);
   });
 
-  it("leaves out a workflow whose event would start this one again, at any depth", async () => {
+  it("leaves out a workflow that would launch this one again, at any depth, by an event or by a launch", async () => {
     worker.use(
       http.get("*/projects/:projectId/repository/index", () =>
         indexOf([
@@ -434,10 +438,17 @@ describe("adding, removing and renaming parts", () => {
           },
           // This one, as the index knows it: order.shipped starts it.
           startedOn("ship-order", "order.shipped", [], SHIP_ORDER),
+          // Launched directly, it does not start this one: offered, though order.shipped would.
           startedOn("notify-carrier", "order.shipped"),
           // order.paid starts it, which emits order.shipped: back to this one.
           startedOn("invoice-order", "order.paid", ["order.shipped"]),
           startedOn("archive-order", "order.archived"),
+          // Launches this one directly: back to it, as an event would.
+          {
+            ...startedOn("by-hand", "order.paid"),
+            trigger: { type: "manual" },
+            launches: ["ship-order"],
+          },
           // A loop of its own, which never comes back here: offered, and the search ends.
           startedOn("sweep", "order.archived", ["order.archived"]),
         ]),
@@ -453,10 +464,15 @@ describe("adding, removing and renaming parts", () => {
     await expect.element(chosen).toBeVisible();
     expect(
       [...(chosen.element() as HTMLSelectElement).options].map((option) => option.value),
-    ).toEqual(["archive-order", "sweep"]);
+    ).toEqual(["archive-order", "charge-order", "notify-carrier", "sweep"]);
   });
 
-  it("leaves out launching a workflow when none starts on an event of its application, without a word", async () => {
+  it("leaves out launching a workflow when the application has no other, without a word", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf(INDEXED.filter((element) => element.kind !== "workflow")),
+      ),
+    );
     const screen = await open();
     await screen
       .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })

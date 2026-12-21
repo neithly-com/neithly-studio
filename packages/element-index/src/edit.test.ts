@@ -793,6 +793,31 @@ describe("adding a part", () => {
     );
   });
 
+  it("adds a launch of another workflow by its slug, reads it back and takes it off", () => {
+    const added = edited(SHIP_ORDER, {
+      kind: "insert",
+      place: { last: "run" },
+      part: { kind: "launch", workflow: "send-invoice" },
+    });
+    expect(added).toContain('    await launch("send-invoice", {});\n  }\n');
+    expect(added).toMatch(/import \{[^}]*\blaunch\b[^}]*\} from "@repo\/workflow";/);
+    const launched = workflowOf(added).outline.find((node) => node.kind === "launch");
+    expect(launched).toMatchObject({ kind: "launch", workflow: "send-invoice" });
+    expect(workflowOf(added).launches).toEqual(["send-invoice"]);
+
+    const removed = edited(added, { kind: "remove", at: launched!.at.from });
+    expect(removed).not.toContain("launch(");
+  });
+
+  it("refuses a launch with no workflow to name", () => {
+    const result = editWorkflow(PATH, SHIP_ORDER, {
+      kind: "insert",
+      place: { last: "run" },
+      part: { kind: "launch", workflow: " " },
+    });
+    expect(result).toEqual({ refused: "“ ” is not the slug of a workflow." });
+  });
+
   it("adds a part first in a loop that repeats while a condition holds, and removes the loop (J36)", () => {
     const text = SHIP_ORDER.replace(
       '    await step("report", () => ({ done: true }));\n',

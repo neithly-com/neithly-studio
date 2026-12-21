@@ -8,6 +8,7 @@ export { WorkflowUnavailable } from "./store";
 export {
   emit,
   group,
+  launch,
   MASK,
   masked,
   rollback,

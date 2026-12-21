@@ -32,9 +32,17 @@ flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the 
 | **Sleep**                                               | Pauses the run, for minutes or for months, without using a process                                                                             |
 | **Wait**                                                | Waits for an event, for a limited time                                                                                                         |
 | **Emit**                                                | Emits an event, which its drawer can change for another one                                                                                    |
+| **Launch a workflow**                                   | Starts another workflow of the application, without waiting for it                                                                             |
 | **Try**, **Fail**, **Return**                           | Handle a failure, refuse, or end with a value                                                                                                  |
 | **Transaction**                                         | Several writes to the database: all of them, or none                                                                                           |
 | **Group**, **Undo**                                     | Undo the completed steps of a group, or of the whole run                                                                                       |
+
+### Launching another workflow
+
+**Launch a workflow** starts any other workflow of the application, however that one starts (an
+event, a route, by hand). Its drawer has a select of the workflows, and gives the input that workflow
+asks for, field by field. The launched run is a run of its own: this one does not wait for it, and
+its failure does not fail this one. A workflow that would lead back to this one is not offered.
 
 ## Rules that matter
 

@@ -268,9 +268,11 @@ function workflowFrom(
   const version = source.literal(settings.get("version"));
   const outline = found.run ? outlineOf(found.run, source, found.klass, imports) : [];
   const emits = new Set<string>();
+  const launches = new Set<string>();
   const waits = new Set<string>();
   walkOutline(outline, (node) => {
     if (node.kind === "emit" && node.event) emits.add(node.event);
+    if (node.kind === "launch" && node.workflow) launches.add(node.workflow);
     if (node.kind === "step") for (const event of node.emits ?? []) emits.add(event);
     if (node.kind === "wait" && node.event) waits.add(node.event);
   });
@@ -357,6 +359,7 @@ function workflowFrom(
     ...(ownInput ? { input: ownInput } : {}),
     declared: declaredIn(settings, source, imports),
     emits: [...emits],
+    launches: [...launches],
     waits: [...waits],
     outline,
   };
