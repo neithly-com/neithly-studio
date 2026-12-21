@@ -108,7 +108,7 @@ export class Workflows {
     // whole (« Contrainte sur l'ensemble ») in none: broken, it is a 400 here, not a 500 of the
     // engine, which parses the input itself.
     await WHOLE_INPUT.transform(input, { type: "body", schema: definition.input });
-    // The key of the request, when it brings one (ADR 0060): a repeat gets the first answer.
+    // The key of the request, when it brings one: a repeat gets the first answer.
     return this.engine.runSync(definition as WorkflowDefinition<Output>, input, requestKey());
   }
 }

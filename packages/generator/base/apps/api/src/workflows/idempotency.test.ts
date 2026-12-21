@@ -46,7 +46,7 @@ class InvoiceController {
 })
 class ProbeModule {}
 
-describe("the Idempotency-Key header of a route that runs a workflow (ADR 0060)", () => {
+describe("the Idempotency-Key header of a route that runs a workflow", () => {
   let app: INestApplication;
 
   beforeAll(async () => {

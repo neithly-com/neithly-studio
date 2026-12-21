@@ -4,7 +4,7 @@ import type { OpenAPIObject } from "@nestjs/swagger";
 
 import type { WorkflowCatalog } from "#src/workflows/workflows.module";
 
-/** The header a client sends to make a request safe to repeat (ADR 0060). */
+/** The header a client sends to make a request safe to repeat. */
 export const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 
 /** Set on an answer that is the one of an earlier request with the same key. */

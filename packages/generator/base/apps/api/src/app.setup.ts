@@ -53,7 +53,7 @@ export function configureApp(app: INestApplication) {
   // the app (revision 9).
   app.use(recordRequests());
   // piece:engine
-  // The key of a request that may be repeated, for the workflows it runs (ADR 0060).
+  // The key of a request that may be repeated, for the workflows it runs.
   app.use(idempotencyHeader());
   // end piece:engine
   app.useSecurityHeaders();
@@ -93,7 +93,7 @@ export function createOpenApiDocument(app: INestApplication) {
       createSchema(schema as z.ZodType, { io: schemaType, openapiVersion: "3.0.0" }),
   });
   // piece:engine
-  // The routes that run a workflow take an idempotency key (ADR 0060).
+  // The routes that run a workflow take an idempotency key.
   addIdempotencyHeader(document, app.get<WorkflowCatalog>(WORKFLOW_CATALOG, { strict: false }));
   // end piece:engine
   return document;
