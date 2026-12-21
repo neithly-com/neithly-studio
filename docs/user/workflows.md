@@ -56,8 +56,8 @@ its failure does not fail this one. A workflow that would lead back to this one 
 4. **Two requests at once.** A double click, a client that retries, or two people can start the
    same workflow together. A client that sends the same `Idempotency-Key` header with a request gets
    the answer of the first one and starts nothing again. For two people who change the same row, make
-   the write conditional (update the row only if it is still as the workflow read it) or the column it
-   looks for unique. The Problems panel warns you when it recognises the case.
+   the write conditional (update the row only if it is still as the workflow read it). A row that
+   must exist only once, such as one account per email, takes a unique column. The Problems panel warns you when it recognises the case.
 
 ## Undo
 

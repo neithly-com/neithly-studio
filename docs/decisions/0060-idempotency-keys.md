@@ -60,9 +60,10 @@ workflow run in the request has no run row, so it has nothing to hold a key.
    settles, so that two clicks share it: it is held per (route, input) for the duration of the call
    and a few seconds after its answer, and the button is disabled while the call runs. Network
    retries of the client reuse the same key. Other clients (curl, another service) send their own.
-9. **Two people.** The key does not cover them, a conditional write does. The engine's database
-   handle gets a helper that updates only while the row is still in the state the workflow read, and
-   says whether it changed a row (`ctx.db` + `updateWhere`, returning the count). The Problems panel
+9. **Two people.** The key does not cover them, a conditional write does. The workflow writes
+   with a plain Drizzle `update … where` that carries the state it was read in, and `returning` tells
+   whether a row changed (the README shows it). No helper on the engine's handle: it would only wrap
+   what Drizzle already does, and the engine would then need to know every table. The Problems panel
    keeps its read-then-write warning, but it now points to the conditional write, in plain words:
    « If this workflow is started twice at the same time, both can change the same row. Update the row
    only if it is still as it was read. » It is not shown once the write is conditional.

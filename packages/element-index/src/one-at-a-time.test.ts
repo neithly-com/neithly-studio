@@ -170,7 +170,7 @@ describe("a workflow that reads a table, decides, then writes it", () => {
       {
         code: "read-then-write",
         message:
-          "If book is started twice at the same time, both can add a row to bookings. Make the column it looks for unique, so that the database refuses the second.",
+          "If book is started twice at the same time, both can add a row to bookings. Check again in the step that adds it, or add a condition to the write, so that the second one is refused.",
       },
     ]);
     // The place is the query that writes.

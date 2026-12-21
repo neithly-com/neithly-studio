@@ -191,7 +191,7 @@ A key does not cover two people who act on the same row, each with a key of thei
 make the write itself conditional, so that the second one changes nothing:
 
 ```ts
-const changed = await db
+const changed = await this.db
   .update(sites)
   .set({ status: "done" })
   .where(and(eq(sites.id, id), eq(sites.status, "in-progress")))
@@ -199,7 +199,7 @@ const changed = await db
 if (changed.length === 0) throw new WorkflowError(409, "Already done");
 ```
 
-To add a row only once, make the column it looks for unique: the database refuses the second.
+To add a row that must exist only once (one account per email), make that column unique: the database refuses the second. Do not do it for a rule of quantity, such as a capacity: check it again in the step that writes.
 
 Settings of `@Workflow`, besides its trigger and its input:
 

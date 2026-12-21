@@ -103,9 +103,12 @@ const repository: Repository = linkedRepository;
 let engineFiles: string[];
 /** The code as the formatter last gave it back. */
 let text: string;
+/** What each file holds when the editor opens it. */
+let contentOf: (path: string) => string;
 
 beforeEach(() => {
   text = BOOK;
+  contentOf = (path) => (path === PATH ? BOOK : BOOKED);
   engineFiles = ["store.ts", "turns.ts"];
   setPreferences({ editorView: "pile" });
 });
@@ -163,7 +166,7 @@ mockApi(
   }),
   http.get("*/projects/:projectId/repository/file", ({ request }) => {
     const path = new URL(request.url).searchParams.get("path")!;
-    const content = path === PATH ? BOOK : BOOKED;
+    const content = contentOf(path);
     return HttpResponse.json({
       branch: "main",
       path,
@@ -217,6 +220,20 @@ describe("a workflow whose runs go one at a time", () => {
     await choice.selectOptions("Non, ils vont ensemble");
     await expect.poll(() => text, SOON).not.toContain("oneAtATime");
     await expect.element(warning).toBeVisible();
+  });
+
+  it("offers its settings for a setting that names no field", async () => {
+    contentOf = (path) =>
+      path === PATH
+        ? BOOK.replace("  input: bookInput,", '  oneAtATime: "ghost",\n  input: bookInput,')
+        : BOOKED;
+    const screen = await open();
+
+    await expect
+      .element(screen.getByText(/^book fait passer ses runs un par un par ghost/))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Ouvrir ses réglages" }).click();
+    await expect.element(screen.getByRole("combobox", { name: "Un seul à la fois" })).toBeVisible();
   });
 
   it("goes by a field of the event that starts it", async () => {

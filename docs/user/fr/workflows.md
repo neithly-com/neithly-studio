@@ -61,7 +61,8 @@ reviendrait à celui-ci n'est pas proposé.
    lancer le même workflow ensemble. Un client qui envoie le même en-tête `Idempotency-Key` avec une
    demande reçoit la réponse de la première et ne relance rien. Pour deux personnes qui changent la
    même ligne, rendez l'écriture conditionnelle (modifier la ligne seulement si elle est encore comme
-   le workflow l'a lue) ou la colonne qu'il cherche unique. Le panneau Problèmes vous prévient quand
+   le workflow l'a lue). Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
+   prend une colonne unique. Le panneau Problèmes vous prévient quand
    il reconnaît ce cas.
 
 ## Défaire
