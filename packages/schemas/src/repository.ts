@@ -252,6 +252,17 @@ export const repositorySchema = z.object({
     .nullable(),
 });
 
+/**
+ * Whether the remote answers with the token kept: `auth`, it refuses it; `unreachable`, it does
+ * not answer; `failed`, another refusal. Asked of the remote when the page asks it, never kept.
+ */
+export const repositoryConnectionSchema = z.object({
+  state: z.enum(["connected", "auth", "unreachable", "failed"]),
+  checkedAt: datetime,
+});
+
+export type RepositoryConnection = z.infer<typeof repositoryConnectionSchema>;
+
 /** A folder or a file on a branch: the root is the empty path. */
 export const repositoryPathQuerySchema = z.object({
   branch: branchNameSchema,

@@ -46,6 +46,7 @@ import {
   newBranchSchema,
   remoteSchema,
   replaceTokenSchema,
+  repositoryConnectionSchema,
   repositoryArchiveQuerySchema,
   repositoryErrorSchema,
   repositoryFileQuerySchema,
@@ -232,6 +233,20 @@ export class RepositoryController {
     @Body({ schema: commitConventionSchema }) body: z.output<typeof commitConventionSchema>,
   ) {
     return this.repositories.setCommitConvention(projectId, body);
+  }
+
+  /** Whether the remote answers with the token kept, asked now. */
+  @Get("connection")
+  @OnTheRepository()
+  @SerializeOptions({ schema: repositoryConnectionSchema })
+  @ApiOkResponse({
+    standardSchema: repositoryConnectionSchema.meta({ id: "RepositoryConnection" }),
+  })
+  @ApiConflictResponse({ description: "The project has no remote", standardSchema: error })
+  readRepositoryConnection(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+  ) {
+    return this.repositories.connection(projectId);
   }
 
   @Post("fetch")

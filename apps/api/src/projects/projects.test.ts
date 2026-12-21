@@ -3868,6 +3868,31 @@ describe("the repository of a project", () => {
     expect(executor.calls.at(-1)).toMatchObject({ action: "fetch", token: "ghp_new-token-9876" });
   });
 
+  it("says whether the remote answers with the token it keeps, and changes nothing", async () => {
+    emptyRemote(TOKEN);
+    const id = await newProject();
+    await api()
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: REMOTE, token: TOKEN } })
+      .expect(201);
+    const connected = await api().get(`/projects/${id}/repository/connection`).expect(200);
+    expect(connected.body).toEqual({ state: "connected", checkedAt: expect.any(String) });
+    expect(executor.calls.at(-1)).toMatchObject({ action: "checkRemote", token: TOKEN });
+
+    // The owner of the remote replaced the token: a state to show, not a failed request.
+    executor.remotes.get(REMOTE)!.token = "ghp_new-token-9876";
+    const refused = await api().get(`/projects/${id}/repository/connection`).expect(200);
+    expect(refused.body.state).toBe("auth");
+    executor.remotes.delete(REMOTE);
+    const gone = await api().get(`/projects/${id}/repository/connection`).expect(200);
+    expect(gone.body.state).toBe("unreachable");
+
+    const none = await newProject();
+    await api().put(`/projects/${none}/repository`).send({ start: "empty" }).expect(201);
+    const { body } = await api().get(`/projects/${none}/repository/connection`).expect(409);
+    expect(body.problem).toBe("no_remote");
+  });
+
   it("has nothing to fetch without a remote", async () => {
     const id = await newProject();
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);

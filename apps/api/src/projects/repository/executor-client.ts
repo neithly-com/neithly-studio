@@ -664,6 +664,13 @@ export class ExecutorClient {
     });
   }
 
+  /** Resolves when the remote answers with the token; a remote failure otherwise. */
+  async checkRemote(projectId: string, token: string | undefined) {
+    await this.call<undefined>("POST", projectId, "remote/check", {
+      body: token === undefined ? {} : { token },
+    });
+  }
+
   linkRemote(projectId: string, remote: { url: string; token?: string | undefined }) {
     return this.call<ExecutorWorkspace>("PUT", projectId, "remote", { body: remote });
   }

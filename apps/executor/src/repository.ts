@@ -1214,6 +1214,18 @@ export class Repository {
   }
 
   /** Takes the branches of the remote as they are: the remote is the reference. */
+  /**
+   * Asks the remote for its branches and keeps nothing: whether it answers with this token. A read,
+   * so a token that may read but not push passes it; a push says the rest.
+   */
+  async checkRemote(auth: RemoteAuth) {
+    try {
+      await this.git(["ls-remote", "--heads", "origin"], { env: authEnv(auth) });
+    } catch (error) {
+      remoteFailure(error);
+    }
+  }
+
   async fetch(auth: RemoteAuth) {
     try {
       await this.git(["fetch", "--prune", "--no-tags", "origin", "+refs/heads/*:refs/heads/*"], {
