@@ -1,4 +1,7 @@
 export { conditionInWords, type ConditionWords, type Words } from "./condition";
+export { codeOf } from "./edit-values";
+export { Refusal } from "./edit-writer";
+export { valueOfCode } from "./values";
 export {
   COMPARISONS,
   comparesTwo,

@@ -16,6 +16,7 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
+import { codeOf, Refusal, valueOfCode } from "@repo/element-index";
 import { Braces, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
@@ -1112,11 +1113,16 @@ function IfCondition({
   test,
   disabled,
   editor,
+  names,
+  inputFields,
   onWrite,
 }: {
   test: Value;
   disabled: boolean;
   editor: ReactNode;
+  /** The names a side of a comparison can refer to, as the value of the code side. */
+  names: readonly OfferedName[];
+  inputFields: readonly string[];
   onWrite: (code: string) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("parts");
@@ -1135,7 +1141,31 @@ function IfCondition({
     <div className="flex flex-col gap-2">
       <ViewSwitch view={view} onChange={setView} />
       <span className="text-xs text-muted-foreground">{t("conditionHint")}</span>
-      <ConditionForm code={test.code} disabled={disabled} onWrite={onWrite} />
+      <ConditionForm
+        code={test.code}
+        disabled={disabled}
+        onWrite={onWrite}
+        side={({ label, code, onCode }) => (
+          <ValueEditor
+            label={label}
+            value={valueOfCode(code)}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            onCommit={async (input) => {
+              // Checked as the writer checks a value: a name known there, an expression.
+              let written: string;
+              try {
+                written = codeOf(input, names, label);
+              } catch (refusal) {
+                if (refusal instanceof Refusal) return refusal.message;
+                throw refusal;
+              }
+              return onCode(written);
+            }}
+          />
+        )}
+      />
     </div>
   );
 }
@@ -3479,6 +3509,8 @@ export function PartValues({
               onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
             />
           }
+          names={names}
+          inputFields={inputFields}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
         />
       ) : null;

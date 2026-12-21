@@ -7,6 +7,7 @@ import {
   moveCondition,
   writeCondition,
 } from "./condition-tree";
+import { valueOfCode } from "./values";
 
 describe("a condition as a form says it (#518)", () => {
   it("reads one comparison as a group of one", () => {
@@ -114,5 +115,15 @@ describe("moving a condition in its tree (#517)", () => {
     expect(
       moveCondition(conditionTree("x === 1 && (b === 2 || (c === 3 && d === 4))")!, [0], [1, 1, 0]),
     ).toBeDefined();
+  });
+});
+
+describe("a side of a condition, read as a value (#518)", () => {
+  it("is a reference, a fixed value or an expression, as in the code", () => {
+    expect(valueOfCode("input.order_id")).toEqual({ kind: "reference", code: "input.order_id" });
+    expect(valueOfCode('"A-12"')).toEqual({ kind: "fixed", code: '"A-12"', fixed: "A-12" });
+    expect(valueOfCode("null")).toEqual({ kind: "fixed", code: "null", fixed: null });
+    expect(valueOfCode("total * 2")).toEqual({ kind: "expression", code: "total * 2" });
+    expect(valueOfCode("a +")).toEqual({ kind: "expression", code: "a +" });
   });
 });

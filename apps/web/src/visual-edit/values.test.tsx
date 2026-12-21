@@ -93,22 +93,43 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
     const drawer = screen.getByRole("complementary", { name: /· Si$/ });
     await drawer.getByRole("button", { name: "Formulaire" }).click();
-    const left = drawer.getByRole("textbox", { name: "Côté gauche" });
-    await expect.element(left).toHaveValue("input.order_id");
-    await expect.element(drawer.getByRole("textbox", { name: "Côté droit" })).toHaveValue('""');
+    // Each side is a value as the filter of a read gives one: a reference, a fixed value, an
+    // expression.
+    const left = drawer.getByRole("group", { name: "Gauche" });
+    await expect
+      .element(left.getByRole("button", { name: "Référence" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect.element(left.getByRole("combobox")).toHaveValue("input.order_id");
+    const right = drawer.getByRole("group", { name: "Droite" });
+    await expect
+      .element(right.getByRole("button", { name: "Valeur fixe" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await right.getByRole("textbox").fill("A-12");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id === "A-12") {');
+    await expect.poll(() => saves.at(-1), SOON).toContain('if (input.order_id === "A-12") {');
+    // A name the code does not have there is refused under its field, nothing written.
+    const written = formats.length;
+    await left.getByRole("combobox").fill("order.paid");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .element(left.getByText("Gauche : order n'est pas un nom connu à cet endroit."), SOON)
+      .toBeVisible();
+    expect(formats).toHaveLength(written);
+    await userEvent.keyboard("{Escape}");
 
     await drawer.getByRole("combobox", { name: "Comparaison" }).selectOptions("!==");
-    await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id !== "") {');
+    await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id !== "A-12") {');
 
     // A second condition, joined by and, then by or.
     await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('if (input.order_id !== "" && value === null) {');
+      .toContain('if (input.order_id !== "A-12" && value === null) {');
     await drawer.getByRole("combobox", { name: "Reliées par" }).selectOptions("or");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('if (input.order_id !== "" || value === null) {');
+      .toContain('if (input.order_id !== "A-12" || value === null) {');
     // Back to the code.
     await drawer.getByRole("button", { name: "En code" }).click();
     await expect
@@ -127,9 +148,7 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await expect.poll(() => formats.at(-1), SOON).toContain("if (!input.order_id) {");
     await expect.poll(() => saves.at(-1), SOON).toContain("if (!input.order_id) {");
     // A test has no right side; the form still says it once the code is read again.
-    await expect
-      .element(drawer.getByRole("textbox", { name: "Côté droit" }))
-      .not.toBeInTheDocument();
+    await expect.element(drawer.getByRole("textbox", { name: "Droite" })).not.toBeInTheDocument();
     await expect
       .element(drawer.getByRole("combobox", { name: "Comparaison" }))
       .toHaveValue("falsy");

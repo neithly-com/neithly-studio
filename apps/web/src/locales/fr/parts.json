@@ -584,9 +584,9 @@
     "view": "Vue de la condition",
     "form": "Formulaire",
     "code": "En code",
-    "left": "Côté gauche",
+    "left": "Gauche",
     "operator": "Comparaison",
-    "right": "Côté droit",
+    "right": "Droite",
     "connective": "Reliées par",
     "add": "Ajouter une condition",
     "remove": "Retirer la condition",
@@ -597,7 +597,16 @@
       "truthy": "est vrai",
       "falsy": "est faux"
     },
-    "always": "Toujours vrai : ajoutez une condition pour choisir la branche."
+    "always": "Toujours vrai : ajoutez une condition pour choisir la branche.",
+    "comparisons": {
+      "eq": "est égal à",
+      "ne": "est différent de",
+      "gt": "est supérieur à",
+      "gte": "est supérieur ou égal à",
+      "lt": "est inférieur à",
+      "lte": "est inférieur ou égal à"
+    },
+    "condition": "Condition {{number}}"
   },
   "conditionHint": "Vraie : Alors ; fausse : Sinon.",
   "settings": {
