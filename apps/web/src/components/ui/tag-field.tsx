@@ -92,10 +92,12 @@ export function TagField({
   return (
     <div className="relative">
       {/* The box looks as a field: a click anywhere in it types in it. */}
+      {/* Its box draws the border of the field, as the query bar's does around its chips. */}
       <div
+        data-slot="query-field"
         data-invalid={invalid || undefined}
         className={cn(
-          "flex min-h-8 w-full flex-wrap items-center gap-1 rounded-lg border border-input bg-transparent px-1.5 py-1 transition-[border-color,box-shadow] duration-base focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 hover:border-muted-foreground data-invalid:border-destructive dark:bg-input/14",
+          "flex min-h-8 w-full flex-wrap items-center gap-1 rounded-lg border border-input bg-transparent px-1.5 py-0.5 transition-[border-color,box-shadow] duration-base focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 hover:border-muted-foreground data-invalid:border-destructive dark:bg-input/14 pointer-coarse:min-h-11 pointer-coarse:py-0",
           disabled && "pointer-events-none opacity-50",
         )}
         onClick={() => input.current?.focus()}
@@ -110,7 +112,7 @@ export function TagField({
               type="button"
               aria-label={words.remove(tag)}
               disabled={disabled}
-              className="inline-flex size-5 items-center justify-center rounded text-destructive hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="hit-area inline-flex size-5 items-center justify-center rounded text-destructive hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={(event) => {
                 event.stopPropagation();
                 remove(tag);
@@ -134,7 +136,7 @@ export function TagField({
           value={typed}
           disabled={disabled || full}
           placeholder={value.length === 0 ? placeholder : undefined}
-          className="h-6 min-w-24 flex-1 bg-transparent px-1 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed md:text-sm"
+          className="h-[max(1.5rem,24px)] min-w-24 flex-1 bg-transparent px-1 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed md:text-sm pointer-coarse:h-11"
           onChange={(event) => {
             setTyped(event.target.value);
             setActive(0);
