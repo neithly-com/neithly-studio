@@ -306,3 +306,50 @@ export function takeRegistrations(
     controllers: [...written, { path: place.path, text, added: !own }],
   };
 }
+
+/**
+ * A file moved from a folder of one module to a folder of another (R20, the case beside « En faire
+ * un module »): what `from`, the module that lists it, lists of it goes to `to`, the module nearest
+ * its new folder, with the routes other controllers serve for it. The texts are read once the
+ * imports that name the file at its new path are written: `file` is that new path. Nothing when
+ * `from` lists nothing of it, or a module cannot be read as a module.
+ */
+export function reregisterMovedFile(
+  file: string,
+  from: { path: string; text: string },
+  to: { path: string; text: string },
+  controllers: readonly { path: string; text: string }[],
+): { files: WrittenFile[] } | undefined {
+  const owns = (path: string) => path === file;
+  const found = registeredIn(from, owns);
+  if (
+    found.modules.length +
+      found.providers.length +
+      found.controllers.length +
+      found.events.length ===
+    0
+  ) {
+    return undefined;
+  }
+  let className: string | undefined;
+  try {
+    className = moduleIn(new Writer(to.path, to.text)).className;
+  } catch (error) {
+    if (error instanceof Refusal) return undefined;
+    throw error;
+  }
+  if (className === undefined) return undefined;
+  try {
+    const taken = takeRegistrations(from, { ...to, className }, owns, controllers);
+    return {
+      files: [
+        { path: from.path, text: taken.from, added: false },
+        { path: to.path, text: taken.to, added: false },
+        ...taken.controllers,
+      ],
+    };
+  } catch (error) {
+    if (error instanceof Refusal) return undefined;
+    throw error;
+  }
+}

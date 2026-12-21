@@ -123,7 +123,9 @@ nom et la documentation du workflow qu'elle lance.
 module NestJS et l'ajoute au module au-dessus. Ce que ce module liste des fichiers du dossier (ses
 workflows, fonctions, événements, contrôleurs) passe au nouveau, ainsi que les routes que ses
 contrôleurs servent pour ces workflows, dans un contrôleur du dossier créé s'il n'en a pas. Une route
-qui utilise autre chose que les workflows reste où elle est.
+qui utilise autre chose que les workflows reste où elle est. Il en va de même quand vous déplacez un
+fichier vers le dossier d'un autre module : le module de son nouveau dossier le liste, et celui qui le
+listait ne le liste plus.
 
 ## Documentation
 
