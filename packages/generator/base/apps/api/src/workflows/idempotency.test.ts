@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { Body, Controller, Inject, type INestApplication, Module, Post } from "@nestjs/common";
 import { WorkflowError } from "@repo/workflow";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -9,6 +11,15 @@ import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
 import { Workflows, WorkflowsModule } from "#src/workflows/workflows.module";
 
 const input = z.object({ order: z.string() });
+
+/** A key no earlier run of the tests used: the keys outlive the tests, in the database. */
+const fresh = (name: string) => `${name}-${randomUUID()}`;
+const [doubleClick, otherInput, refusal, shared] = ["dbl", "k", "ref", "shared"].map(fresh) as [
+  string,
+  string,
+  string,
+  string,
+];
 
 /** How many times each order was invoiced: a repeated request must not add one. */
 const invoiced = new Map<string, number>();
@@ -62,7 +73,7 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
     const send = () =>
       client
         .post("/idempotency-probe/invoices")
-        .set("Idempotency-Key", "dbl-1")
+        .set("Idempotency-Key", doubleClick)
         .send({ order: "a" });
 
     const first = await send().expect(201);
@@ -86,8 +97,8 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
     const post = (key: string, order: string) =>
       client.post("/idempotency-probe/invoices").set("Idempotency-Key", key).send({ order });
 
-    await post("k-1", "c").expect(201);
-    await post("k-1", "d").expect(422);
+    await post(otherInput, "c").expect(201);
+    await post(otherInput, "d").expect(422);
     await post("with space", "c").expect(400);
     expect(invoiced.get("d")).toBeUndefined();
   });
@@ -97,7 +108,7 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
     const send = () =>
       client
         .post("/idempotency-probe/invoices")
-        .set("Idempotency-Key", "ref-1")
+        .set("Idempotency-Key", refusal)
         .send({ order: "refused" });
 
     expect((await send().expect(409)).body).toMatchObject({ message: "Already invoiced" });
@@ -111,7 +122,7 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
     const post = (token: string) =>
       client
         .post("/idempotency-probe/invoices")
-        .set("Idempotency-Key", "shared-1")
+        .set("Idempotency-Key", shared)
         .set("Authorization", `Bearer ${token}`)
         .send({ order: "e" });
 
@@ -122,7 +133,7 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
     expect(invoiced.get("e")).toBe(2);
   });
 
-  it("declares the header, optional, on the route of the workflow only", () => {
+  it("declares the header, optional, on the route of a workflow and not on the other routes", () => {
     const { paths } = createOpenApiDocument(app);
 
     const parameters = paths["/idempotency-probe/invoices"]?.post?.parameters ?? [];
@@ -130,7 +141,8 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
       expect.objectContaining({ name: "Idempotency-Key", in: "header", required: false }),
     );
     const others = Object.entries(paths)
-      .filter(([path]) => path !== "/idempotency-probe/invoices")
+      // The routes the tool serves itself: they run no workflow of the project.
+      .filter(([path]) => path === "/health" || path.startsWith("/admin/"))
       .flatMap(([, operations]) => Object.values(operations ?? {}))
       .flatMap((operation) => (operation as { parameters?: { name: string }[] }).parameters ?? []);
     expect(others.some((parameter) => parameter.name === "Idempotency-Key")).toBe(false);
