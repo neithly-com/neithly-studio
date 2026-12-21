@@ -2452,10 +2452,15 @@ function WhereEditor({
             <Select
               aria-label={t("column")}
               value={state.column}
-              disabled={busy}
+              disabled={disabled || busy}
               // The column takes the room the comparison and the trash leave, as in a written one.
               wrapperClassName="min-w-0 flex-1"
-              onChange={(event) => setAdding({ ...state, column: event.target.value })}
+              onChange={(event) => {
+                const next = { ...state, column: event.target.value };
+                setAdding(next);
+                // Another column for a whole condition writes it too, or tries it again.
+                if (NO_VALUE.has(next.operator)) void writeNoValue(next);
+              }}
             >
               {columns.map((column) => (
                 <option key={column}>{column}</option>
@@ -2467,14 +2472,28 @@ function WhereEditor({
               placeholder={t("column")}
               value={state.column}
               readOnly={busy}
+              disabled={disabled}
               className="min-w-0 flex-1 font-mono"
               onChange={(event) => setAdding({ ...state, column: event.target.value })}
+              // A column typed after a comparison with no value makes the condition whole: written
+              // when the field is left, or on Enter, not at each letter.
+              onBlur={() => {
+                if (NO_VALUE.has(state.operator) && state.column.trim() !== "") {
+                  void writeNoValue(state);
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && NO_VALUE.has(state.operator)) {
+                  event.preventDefault();
+                  void writeNoValue(state);
+                }
+              }}
             />
           )}
           <Select
             aria-label={t("comparison")}
             value={DB_SYMBOLS[state.operator]}
-            disabled={busy}
+            disabled={disabled || busy}
             wrapperClassName="w-28 shrink-0"
             onChange={(event) => {
               const operator = operatorOf(event.target.value) ?? state.operator;

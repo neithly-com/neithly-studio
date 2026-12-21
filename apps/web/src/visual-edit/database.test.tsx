@@ -736,6 +736,31 @@ type Input = z.output<typeof chargeInput>;
     expect(formats).toHaveLength(0);
   });
 
+  it("writes a condition with no value once its column is typed, when the table's columns are unknown (feedback p. 13)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([...INDEXED, { ...ORDERS, columns: [] }]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    const card = screen.getByRole("button", { name: /^order Lire une ligne/ });
+    await card.click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    await where.getByRole("button", { name: "Ajouter une condition" }).click();
+    const column = where.getByRole("textbox", { name: "Colonne" });
+    await column.fill("");
+    // The comparison first: with no column yet, the condition waits for one.
+    await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("est vide");
+    await expect.element(where.getByText("Choisissez d'abord une colonne.")).toBeVisible();
+    expect(formats).toHaveLength(0);
+    await column.fill("status");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(".where(and(eq(ordersTable.id, orderId), isNull(ordersTable.status)))");
+  });
+
   it("keeps no Cancel on a written condition waiting for the value of another comparison (feedback p. 13)", async () => {
     const screen = await open(CHARGE_ORDER);
     const card = screen.getByRole("button", { name: /^order Lire une ligne/ });
