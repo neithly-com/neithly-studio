@@ -24,7 +24,7 @@ modèle qu'apporte une extension, comme **FastAPI**, en Python (importez-la d'ab
 d'administration et ses journaux, qui lit les tables du projet avec SQLAlchemy. Les workflows et les
 événements restent dans les API NestJS.
 La page de chaque application nomme son framework, tel que son code le dit ; une application FastAPI
-n'a pas d'onglet Workflows.
+n'a pas d'onglet Workflows. Son onglet **Réglages**, ouvert par l'engrenage de l'application sur la page du projet, change son nom et son groupe ; son dossier et son type sont lus dans le code.
 Commitée sur la branche de Dev, elle y tourne aussitôt, avant toute fusion. Supprimée sur cette
 branche, elle s'y arrête, et reste dans le projet tant que la branche par défaut l'a.
 

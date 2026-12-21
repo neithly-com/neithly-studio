@@ -213,6 +213,10 @@ describe("the view of a project", () => {
     // Its folder and its type, as the repository has them.
     const first = main.getByRole("table").first().getByRole("row").nth(1).getByRole("rowheader");
     await expect.element(first.getByText("apps/api")).toBeVisible();
+    // The gear opens its settings, on its own page (VP-4).
+    await expect
+      .element(first.getByRole("link", { name: "Réglages de API principale" }))
+      .toHaveAttribute("href", "/projects/boutique/environments/local/apps/api?tab=settings");
 
     const link = cellOf(screen, 1, 0).getByRole("link", { name: "1a2b3c4" });
     await expect

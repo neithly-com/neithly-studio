@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { setProperty } from "./edit-options";
-import { constrainField, constraintsOf, fieldAt, leadOf } from "./edit-schema";
+import { constrainField, constraintsOf, documentedAt, fieldAt, leadOf } from "./edit-schema";
 import { IDENTIFIER, quoted, refuse, same, type Writer, written } from "./edit-writer";
 import { constants, settingOf } from "./read-file";
 import { say } from "./say";
@@ -302,9 +302,9 @@ interface Anatomy {
   end: number;
 }
 
-function anatomyOf(writer: Writer, field: FieldAt): Anatomy {
+function anatomyOf(writer: Writer, field: FieldAt, rewrites = false): Anatomy {
   const { source } = writer;
-  const node = fieldAt(source, field.at, field.code);
+  const node = rewrites ? documentedAt(source, field) : fieldAt(source, field.at, field.code);
   const read = readOf(node, source);
   const chain = chainOf(node, source);
   if (!read || !chain || read.type === "code") return refuse(IN_CODE());
@@ -513,7 +513,7 @@ function setOptional(writer: Writer, field: FieldAt, optional: boolean) {
  */
 function describeField(writer: Writer, field: FieldAt, description: string) {
   const { source } = writer;
-  const { read, chain, value, list } = anatomyOf(writer, field);
+  const { read, chain, value, list } = anatomyOf(writer, field, true);
   const text = description.replace(/\r\n?/g, "\n").trim();
   if (text === (read.description ?? "") && read.descriptionCode === undefined) return;
   // In the order zod reads them: what a list written `z.array(…)` holds first.

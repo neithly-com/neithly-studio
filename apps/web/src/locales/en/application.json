@@ -22,7 +22,12 @@
     "overview": "Overview",
     "routes": "Routes",
     "performance": "Performance",
-    "logs": "Logs"
+    "logs": "Logs",
+    "settings": "Settings"
+  },
+  "settings": {
+    "title": "Application settings",
+    "groupHint": "The group files the application in the tables and the sidebar. Groups are made and renamed in the settings of the project."
   },
   "missing": "Application not found",
   "missingHint": "This project does not have this application, or no longer does.",

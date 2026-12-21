@@ -485,6 +485,9 @@ describe("the form of an event", () => {
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('amount: z.int().positive().describe("Le montant, en centimes"),');
+    // The field is read only while it is written, and the request is seen before the write ends:
+    // keys typed now would be lost.
+    await expect.element(text).not.toHaveAttribute("readonly");
     // Maj+Entrée goes to the line: a text on two lines is written as a template, in place.
     await userEvent.keyboard("{Shift>}{Enter}{/Shift}TTC{Enter}");
     await expect
