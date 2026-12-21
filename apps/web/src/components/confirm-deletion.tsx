@@ -2,7 +2,12 @@ import { Dialog } from "@base-ui/react/dialog";
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { ConfirmHeading, Consequence, Consequences } from "#src/components/confirmation";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { errorMessage } from "#src/components/form";
 import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
@@ -148,14 +153,14 @@ export function ConfirmDeletion({
                 </Consequence>
                 {again !== undefined && <Consequence tone="note">{again}</Consequence>}
               </Consequences>
-              <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+              <ConfirmActions>
                 <Dialog.Close render={<Button variant="ghost" />}>
                   {t("common:actions.cancel")}
                 </Dialog.Close>
                 <Button variant="destructive" className={onDialog} onClick={() => setStep(2)}>
                   {t("confirmDeletion.want", { name })}
                 </Button>
-              </div>
+              </ConfirmActions>
             </>
           ) : (
             <form
@@ -197,7 +202,7 @@ export function ConfirmDeletion({
                   {failure}
                 </p>
               )}
-              <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+              <ConfirmActions>
                 <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
                   {t("common:actions.cancel")}
                 </Dialog.Close>
@@ -209,7 +214,7 @@ export function ConfirmDeletion({
                 >
                   {t("confirmDeletion.delete", { name })}
                 </Button>
-              </div>
+              </ConfirmActions>
               <TypeAllHint done={exact}>{t("confirmDeletion.typeAll")}</TypeAllHint>
             </form>
           )}
