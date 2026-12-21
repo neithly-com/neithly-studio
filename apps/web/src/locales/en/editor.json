@@ -763,6 +763,10 @@
     "choose": "Choose the folder"
   },
   "flows": {
-    "pick": "Method shown"
+    "pick": "Method shown",
+    "width": "Width of the list of routes",
+    "runs": "Runs the workflow",
+    "undocumented": "This workflow has no documentation yet.",
+    "noWorkflow": "This route does not run a workflow of the project."
   }
 }

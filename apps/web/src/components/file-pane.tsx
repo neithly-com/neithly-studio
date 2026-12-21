@@ -478,6 +478,14 @@ export function FilePane({
   const pile = workflow !== undefined && view === "pile";
   // The methods of a function or of a controller are drawn as a workflow is, read only (#510).
   const flows = workflow || event ? [] : (elementFile?.flows ?? []);
+  // What documents a route of a controller: the workflow it runs.
+  const allWorkflows = useMemo(
+    () =>
+      (index.data?.elements ?? []).filter(
+        (element): element is IndexedWorkflow => element.kind === "workflow",
+      ),
+    [index.data],
+  );
   const flowView =
     flows.length > 0 && (view === "organigram" || view === "pile") ? view : undefined;
   const eventView = usePreference((preferences) => preferences.eventView);
@@ -1825,7 +1833,9 @@ export function FilePane({
             text={elementFile.text}
             flows={flows}
             view={flowView}
+            workflows={allWorkflows}
             onShowCode={showCode}
+            onOpen={(other) => onOpen?.(other)}
           />
         </div>
       )}
