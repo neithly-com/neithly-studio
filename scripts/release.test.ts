@@ -119,6 +119,7 @@ describe("the summary", () => {
       "Intro\r\n\r\n## Summary\r\n\r\n<!-- For the users. -->\r\nTwo\r\nlines.\r\n\r\n## Why\r\n\r\nBecause.";
     expect(summaryOf(description)).toBe("Two\nlines.");
     expect(summaryOf("## Why\n\nBecause.\n\n## Summary\n\nThe last one.")).toBe("The last one.");
+    expect(summaryOf("## Summary\n\nIn short.\n\n---\n_Generated_")).toBe("In short.");
   });
 
   it("is nothing without that section, or when it is empty", () => {

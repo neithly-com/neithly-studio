@@ -16,8 +16,8 @@ const SECTIONS = [
 /** What the scopes of the commits are called for the people who use the tool, in the order shown. */
 const AREAS: readonly (readonly [name: string, scopes: readonly string[]])[] = [
   ["Console", ["web"]],
-  ["API", ["api", "db", "schemas"]],
-  ["Generated projects", ["generator"]],
+  ["API", ["api", "db", "schemas", "environment-reader"]],
+  ["Generated projects", ["generator", "workflow"]],
   ["Reading of the code", ["element-index", "definition"]],
   ["Extensions", ["extensions", "extension-sdk", "app-kinds"]],
   ["Execution and updates", ["executor", "supervisor", "updater", "queue"]],
@@ -102,7 +102,8 @@ function listed(areas: ReadonlyMap<string, ReadonlySet<string>>) {
   return named
     .map(({ name, lines }) => {
       const list = lines.map((line) => `- ${line}`).join("\n");
-      // GitHub reads the Markdown inside only after a blank line.
+      // GitHub reads the Markdown inside only after a blank line. The API unfolds this very form
+      // for the console, which reads no HTML (apps/api/src/tool/release-notes.ts).
       return `<details>\n<summary><b>${name}</b> (${lines.length})</summary>\n\n${list}\n\n</details>`;
     })
     .join("\n\n");
@@ -145,13 +146,16 @@ export function releaseNotes(changes: readonly Change[], repository: string, sum
   return [...(summary ? [summary] : []), ...sections].join("\n\n");
 }
 
-/** The section `## Summary` of the pull request of a promotion, which opens the notes. */
+/**
+ * The section `## Summary` of the pull request of a promotion, which opens the notes. It ends at the
+ * next section, or at the line that comes before the footer of a tool.
+ */
 export function summaryOf(description: string | null) {
   const [, after] = (description ?? "")
     .replaceAll("\r\n", "\n")
     .replaceAll(/<!--.*?-->/gs, "")
     .split(/^## Summary *$/m);
-  return after?.split(/^## /m)[0]!.trim() || undefined;
+  return after?.split(/^(?:## |---$)/m)[0]!.trim() || undefined;
 }
 
 const INTRO =
