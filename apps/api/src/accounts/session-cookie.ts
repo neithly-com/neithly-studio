@@ -49,3 +49,9 @@ export function clearedSessionCookie(request: Pick<IncomingMessage, "headers">) 
     ...(secure(request) ? ["Secure"] : []),
   ].join("; ");
 }
+
+/** The browser, as it calls itself: kept beside a session and a log entry to tell devices apart. */
+export function agentOf(request: Pick<IncomingMessage, "headers">) {
+  const agent = request.headers["user-agent"];
+  return typeof agent === "string" && agent !== "" ? agent.slice(0, 300) : null;
+}

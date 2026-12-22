@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   index,
+  integer,
   snakeCase,
   text,
   timestamp,
@@ -27,6 +28,12 @@ export const accountsTable = snakeCase.table(
     passwordHash: text().notNull(),
     /** `admin`, `developer` or `reader`; the first account is an admin. */
     role: text().notNull().default("admin"),
+    /** Set by an admin (ADR 0061): the account signs in nowhere until it is cleared. */
+    disabledAt: timestamp({ withTimezone: true }),
+    /** Whose image shows for it: `upload` (a table of its own), `github`, or none (initials). */
+    avatarSource: text(),
+    /** Counted up at each change, so that the address of the image changes and caches let go. */
+    avatarVersion: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex().on(table.email)],
@@ -46,6 +53,10 @@ export const sessionsTable = snakeCase.table(
       .references(() => accountsTable.id, { onDelete: "cascade" }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
+    /** The browser that opened it, as it called itself, to tell one's devices apart (ADR 0061). */
+    userAgent: text(),
+    /** Written at most once a minute, as for the API keys. */
+    lastUsedAt: timestamp({ withTimezone: true }),
   },
   (table) => [index().on(table.accountId)],
 );

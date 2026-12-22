@@ -16,6 +16,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useReadSession } from "#src/api/generated/api";
+import { Avatar } from "#src/components/accounts/avatar";
 import { SignOutButton } from "#src/components/accounts/sign-out-button";
 import { guideLink } from "#src/components/guide/guide";
 import {
@@ -284,7 +285,13 @@ function SidebarContent({
         {signedIn && (
           <PlaceLink
             link={accountLink()}
-            icon={<UserRound aria-hidden />}
+            icon={
+              account ? (
+                <Avatar name={account.name} url={account.avatarUrl} size="sm" />
+              ) : (
+                <UserRound aria-hidden />
+              )
+            }
             label={t("common:nav.account")}
             rail={rail}
           />

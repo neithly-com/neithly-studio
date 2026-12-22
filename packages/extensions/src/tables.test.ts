@@ -86,4 +86,20 @@ describe("the table of a module file", () => {
       problems: [expect.stringContaining("cannot be renamed")],
     });
   });
+
+  it("sees through privateColumn(…): the column keeps its name, and a rename goes inside it (R52)", () => {
+    const hidden = users.replace(
+      'passwordHash: text("pwd").notNull(),',
+      'passwordHash: privateColumn(text("pwd").notNull()),',
+    );
+    expect(columnsOf(hidden).map((column) => column.name)).toEqual([
+      "id",
+      "email",
+      "pwd",
+      "created_at",
+    ]);
+    const renamed = renameTable(hidden, { columns: { passwordHash: "secret" } });
+    if (!("content" in renamed)) throw new Error(renamed.problems.join());
+    expect(renamed.content).toContain('passwordHash: privateColumn(text("secret").notNull()),');
+  });
 });

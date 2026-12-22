@@ -41,7 +41,8 @@ qu'il crée, et le panneau Problèmes signale ce qui manque.
 ### Une colonne privée
 
 Une colonne qui garde un secret (un hash de mot de passe, un jeton) s'enveloppe dans
-`privateColumn`, importé de `@repo/db` (`../private-column` dans `packages/db`) :
+`privateColumn`, importé de `@repo/db` (`../private-column` dans `packages/db` ; un module le prend dans
+`@repo/extension-sdk`) :
 
 ```ts
 password_hash: privateColumn(text().notNull()),
@@ -49,7 +50,9 @@ password_hash: privateColumn(text().notNull()),
 
 La page Base de données la masque par défaut ; le panneau Colonnes la montre, et le choix est gardé
 dans le navigateur. C'est un réglage d'affichage, pas une protection : la colonne reste lue, écrite
-et exportée comme les autres (une route de l'API décide qui la voit).
+et exportée comme les autres (une route de l'API décide qui la voit). Dans la vue formulaire d'une
+table, les contraintes d'une colonne (le bouton à curseurs) proposent **Colonne privée**, qui écrit
+ou retire le `privateColumn(…)` à votre place.
 
 ## Un workflow en code
 

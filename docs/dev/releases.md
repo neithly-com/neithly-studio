@@ -8,6 +8,12 @@
 
 A promotion is a pull request between two of these branches. It contains no change of its own.
 
+The rules of the repository (Settings > Rules, [ADR 0063](../decisions/0063-required-review-and-protected-branches.md))
+refuse a forced push to `staging` and `main`, and their deletion. `staging` moves forward by a push of
+`dev`, a fast-forward. `main` refuses any direct push: its promotion is merged on GitHub, with "Create a
+merge commit" (a squash or a rebase would rewrite the commits, and the next promotion would show them
+all again).
+
 ## Before a promotion
 
 The release agent goes through this list before each promotion. To `staging`, it promotes as soon
@@ -24,8 +30,8 @@ as every point holds; to `main`, it reports and waits for the owner. Anything re
 Merging a promotion into `main` makes a release by itself (`.github/workflows/release.yml`): a tag
 named by the day (`v2026.12.19`, then `v2026.12.19.2`), a GitHub Release whose notes list the
 features, fixes, performance and documentation commits it brings, and the same section on top of
-[CHANGELOG.md](../../CHANGELOG.md). Promotions are fast-forwards, so the changelog is committed to
-`dev` and reaches `main` with the next promotion. The subject of each commit is a line of the
+[CHANGELOG.md](../../CHANGELOG.md). A promotion carries no commit of its own, so the changelog is
+committed to `dev` and reaches `main` with the next promotion. The subject of each commit is a line of the
 notes: write it for the people who use the tool.
 
 ## The image

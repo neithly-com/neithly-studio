@@ -196,6 +196,7 @@ function SignIn() {
           <form.SubmitButton>{t("account.signIn.submit")}</form.SubmitButton>
         </form.Form>
       </form.AppForm>
+      <p className="text-center text-xs text-muted-foreground">{t("account.signIn.forgot")}</p>
       {passkeysAvailable() && <PasskeySignIn onSignedIn={signedIn} />}
       {github && <GithubButton intent="signin">{t("account.signIn.github")}</GithubButton>}
       <GithubNotice result={githubResult} keys="shell:account.githubResults" />

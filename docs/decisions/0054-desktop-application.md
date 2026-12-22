@@ -69,6 +69,26 @@ The owner: the main purpose of the application is to develop on Local from it.
   folder. Bringing Node, pnpm and Docker inside the application, or cloning the repository for
   the user into a default folder, were not done.
 
+## Installers before a release (revision of 21 December 2026)
+
+No release existed yet, so `releases/latest/download/…` was a 404 for the owner who wanted to try
+the application. A release is made by a promotion to `main`, which is rare.
+
+- **A rolling pre-release per branch.** A push to `dev` or `staging` runs `desktop.yml`, which builds
+  the three installers and, once all three have, deletes and makes again the pre-release
+  `desktop-<branch>` at the pushed commit, with the installers under the same names. A pre-release is
+  never `releases/latest`, so the stable link keeps meaning the last version.
+- **The console links the release of the branch the instance follows** (`channel` of the tool
+  version): `dev` and `staging` their own pre-release, any other the last release.
+- **When nothing is published, the settings say so**: the console asks GitHub for the release (from
+  the browser, without a token) and offers only the installers that are in it; a 404 shows a
+  sentence instead of links that fail. If GitHub cannot be reached, the links stay.
+- **Nothing to sign or keep secret.** The installers are unsigned (no certificate is held) and built
+  with the `GITHUB_TOKEN` of the run, so publishing from a public repository needs no secret.
+- Rejected: moving a tag by force without deleting the release (the old installers would stay under
+  the new commit); a stable release made by hand (it would give a version number to a build that
+  is not a promotion).
+
 ## Rejected
 
 - **Tauri.** Lighter, but it uses the web view of each system: three engines to test the console

@@ -153,6 +153,9 @@ const fallbacks = [
   // The preferences list the passkeys of the account: none, unless a test says otherwise.
   http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/account/api-keys", () => HttpResponse.json({ apiKeys: [] })),
+  http.get("*/account/sessions", () => HttpResponse.json({ sessions: [] })),
+  http.get("*/account/security-log", () => HttpResponse.json({ events: [] })),
+  http.get("*/people-security-log", () => HttpResponse.json({ events: [] })),
   // No updater beside the tool: no update button, unless a test says otherwise.
   http.get("*/tool/update", () =>
     HttpResponse.json({
@@ -214,6 +217,16 @@ const fallbacks = [
       check: "source",
       checkedAt: null,
       latest: null,
+    }),
+  ),
+  // The installers of the desktop application, as GitHub lists them (read from the browser).
+  http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () =>
+    HttpResponse.json({
+      assets: [
+        { name: "nocode-windows.exe" },
+        { name: "nocode-macos.dmg" },
+        { name: "nocode-linux.AppImage" },
+      ],
     }),
   ),
   // No description of any API: what they serve is not told.
