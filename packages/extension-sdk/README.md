@@ -46,6 +46,21 @@ of the extension, so an update keeps them.
 A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
 process: an application on several instances counts on each.
 
+## Calling a node
+
+The list the tool writes in an application, `src/extensions.ts`, exports the nodes of each extension
+as functions (`nodeCalls`), typed by their `defineNode` (ADR 0068). A step of a workflow calls one:
+
+```ts
+import { BasicAuth } from "#src/extensions";
+
+const { hash } = await BasicAuth.hashPassword({ password: input.password });
+```
+
+The object is the name of the extension, the function that of the file of the node
+(`hash-password.node.ts`). `runExtensionNode(extension, node, input)` runs the same by their names,
+for the code written before.
+
 ## Testing an extension
 
 `@repo/extension-sdk/testing` calls a route or a provider as an application would, with no server:

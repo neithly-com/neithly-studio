@@ -62,5 +62,5 @@ reviews made on the owner's machine can come from another account, `eunbi-the-fe
   last `Review` run of `dev` again gives it at once.
   If it is refused while it is in the queue, it must be taken out by hand: its run cannot write there.
 - The rules live in the settings of GitHub, not in the repository: changing them leaves no commit.
-- `scripts/release.ts` writes the changelog straight to `dev`, which the merge queue already refused
-  before this decision. If it goes through a pull request, that one needs an approval as any other.
+- The changelog of a release reaches `dev` through a pull request
+  ([ADR 0065](0065-changelog-by-pull-request.md)), which needs an approval as any other.

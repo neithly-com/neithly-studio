@@ -3800,6 +3800,16 @@ describe("the repository of a project", () => {
     expect(executor.migrations).toEqual([]);
   });
 
+  it("offers to update a project with its core alone no piece it lacks", async () => {
+    const id = await newProject([]);
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const { body } = await api()
+      .get(`/projects/${id}/repository/tool-code`)
+      .query({ branch: "main" })
+      .expect(200);
+    expect(body).toMatchObject({ state: "up_to_date", files: { total: 0 } });
+  });
+
   it("pushes the new monorepo to an empty remote, and keeps the token sealed", async () => {
     emptyRemote(TOKEN);
     const id = await newProject();
@@ -4986,6 +4996,34 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(
         drafts.map((draft) => draft.path).filter((path) => path.startsWith("packages/db/")),
       ).toEqual([]);
+    });
+
+    it("gives a second application nothing of a piece the project lacks", async () => {
+      const id = await started([]);
+      const post = (body: object) =>
+        api()
+          .post(`/projects/${id}/applications`)
+          .send({ ...body, branch: "main" })
+          .expect(201);
+      await post(billing);
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: billing",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: (await draftsOf(id, "main")).map(({ path, content }) => ({ path, content })),
+      });
+      const { body } = await post({ name: "Envois", slug: "shipping", type: "api", port: 3002 });
+      const manifest = await api()
+        .get(`/projects/${id}/repository/drafts/file`)
+        .query({ branch: "main", path: "apps/shipping/package.json" })
+        .expect(200);
+
+      expect(body.files).not.toContain("apps/shipping/src/database.ts");
+      expect(body.files).not.toContain("apps/shipping/src/workflows/workflows.module.ts");
+      expect((manifest.body as { content: string }).content).not.toMatch(
+        /@repo\/(db|workflow|queue)|drizzle-orm|bullmq/,
+      );
     });
 
     it("refuses to add the API piece to a shared file changed since the project was made", async () => {

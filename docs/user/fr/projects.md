@@ -88,6 +88,10 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 - Un **module** est une extension d'une autre sorte : au lieu d'un type d'application, il ajoute du
   code aux applications d'un type (NestJS), comme des routes, des tables ou une façon de se
   connecter. Sa carte nomme les types auxquels il s'ajoute.
+- Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions
+  typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec
+  `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et
+  `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas.
 - Avec un projet ouvert, la page d'un module propose **Ajouter aux applications de** ce projet :
   choisissez la branche (celle où s'ouvre l'éditeur, par défaut), les applications (celles d'un
   autre type sont grisées) et ses réglages, et la fenêtre montre ce qu'il écrirait : fichiers,
