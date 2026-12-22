@@ -433,6 +433,21 @@ describe("what an admin does to a person", () => {
     ]);
   });
 
+  it("starts again when it is opened again for the same person", async () => {
+    people();
+    const screen = await renderApp("/people");
+    await act(screen, "Réinitialiser le mot de passe");
+    await screen.getByLabelText(/Arrêter le mot de passe actuel/).click();
+    await screen.getByRole("button", { name: "Faire un lien" }).click();
+    await expect.element(screen.getByLabelText("Le lien, montré cette seule fois")).toBeVisible();
+    await screen.getByRole("button", { name: "Fermer" }).click();
+    await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+
+    await act(screen, "Réinitialiser le mot de passe");
+    await expect.element(screen.getByRole("button", { name: "Faire un lien" })).toBeVisible();
+    await expect.element(screen.getByLabelText(/Arrêter le mot de passe actuel/)).not.toBeChecked();
+  });
+
   it("disables a person after a confirmation, and enables them again", async () => {
     const sent = people();
     const screen = await renderApp("/people");
