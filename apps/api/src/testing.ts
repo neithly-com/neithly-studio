@@ -54,6 +54,8 @@ export const TEST_ACCOUNT = {
   email: "tester@example.com",
   name: "Tester",
   role: "admin",
+  avatarUrl: null,
+  hasPassword: true,
 } as const;
 
 const SIGNED_IN: Pick<SessionReader, "read"> = {

@@ -27,6 +27,27 @@ import {
 // The writer as it is, each of its functions a spy: a test makes it throw once.
 vi.mock("@repo/element-index", { spy: true });
 
+/** A field of a « Champs gardés » block is picked, or taken off again, in the list of its field. */
+const pickKept = async (kept: Locator, column: string) => {
+  await kept.getByRole("combobox").click();
+  await page.getByRole("option", { name: new RegExp(`^${column}`) }).click();
+  // The list of a multiple pick stays open (and hides the rest from role queries): close it, by
+  // the Escape the list takes for itself, so that the drawer stays.
+  await closeList();
+  await expect.element(keptChip(kept, column), SOON).toBeVisible();
+};
+/** Closes the list of a field if it opens (it may open a moment after a chip was taken off). */
+const closeList = async () => {
+  await expect
+    .poll(() => page.getByRole("listbox").query() !== null, { timeout: 1500 })
+    .toBe(true)
+    .catch(() => undefined);
+  if (page.getByRole("listbox").query()) await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+};
+const keptChip = (kept: Locator, column: string) =>
+  kept.getByRole("button", { name: `Retirer ${column}`, exact: true });
+
 describe("the drawer of a database step (F-tiroirs-donnees)", () => {
   // Playwright presses and moves at once: a drag starts with no delay, as the explorer tests do.
   beforeEach(() => {
@@ -1208,13 +1229,13 @@ return orderRow;`);
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
     const kept = drawer.getByRole("group", { name: "Champs gardés" });
     const title = kept.getByRole("button", { name: "Champs gardés", expanded: true });
-    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).toBeVisible();
+    await expect.element(kept.getByRole("combobox")).toBeVisible();
 
     await title.click();
     await expect
       .element(kept.getByRole("button", { name: "Champs gardés", expanded: false }))
       .toBeVisible();
-    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).not.toBeInTheDocument();
+    await expect.element(kept.getByRole("combobox")).not.toBeInTheDocument();
     expect(getPreferences().closedGroups).toEqual(["kept"]);
 
     // Opened again, it is as it was left; one click, and it is open.
@@ -1223,9 +1244,9 @@ return orderRow;`);
     const again = screen
       .getByRole("complementary", { name: "order · Lire une ligne" })
       .getByRole("group", { name: "Champs gardés" });
-    await expect.element(again.getByRole("checkbox", { name: /^status/ })).not.toBeInTheDocument();
+    await expect.element(again.getByRole("combobox")).not.toBeInTheDocument();
     await again.getByRole("button", { name: "Champs gardés" }).click();
-    await expect.element(again.getByRole("checkbox", { name: /^status/ })).toBeVisible();
+    await expect.element(again.getByRole("combobox")).toBeVisible();
     expect(getPreferences().closedGroups).toEqual([]);
   });
 
@@ -1288,39 +1309,43 @@ return orderRow;`);
     const kept = drawer.getByRole("group", { name: "Champs gardés" });
     // All of them, as `select()` reads.
     for (const column of Object.keys(types)) {
-      await expect
-        .element(kept.getByRole("checkbox", { name: new RegExp(`^${column}`) }))
-        .toBeChecked();
+      await expect.element(keptChip(kept, column)).toBeVisible();
     }
     await expect
       .element(kept)
       .toHaveAccessibleDescription("Une ligne : { id: uuid, status: text, total_cents: integer }");
     await expect.element(kept.getByRole("button", { name: "Tout" })).toBeDisabled();
 
-    await kept.getByRole("checkbox", { name: /^status/ }).click();
+    await keptChip(kept, "status").click();
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ id: ordersTable.id, total_cents: ordersTable.total_cents })");
     await expect
       .element(kept, SOON)
       .toHaveAccessibleDescription("Une ligne : { id: uuid, total_cents: integer }");
-    // (feedback p. 16) Only the fields kept are in the block: the others wait in the small list
-    // at its entry.
-    await expect.element(kept.getByRole("checkbox", { name: /^status/ })).not.toBeInTheDocument();
-    const add = kept.getByRole("combobox", { name: "Ajouter un champ à garder" });
-    await expect.element(add).toHaveDisplayValue("+ 1 autre champ");
-    await add.selectOptions("status");
+    // Only the fields kept are chips: the others wait in the list of the field.
+    await expect.element(keptChip(kept, "status")).not.toBeInTheDocument();
+    await pickKept(kept, "status");
     await expect.poll(() => formats.at(-1), SOON).toContain("      .select()\n");
-    await expect.element(kept.getByRole("checkbox", { name: /^status/ }), SOON).toBeChecked();
-    await expect.element(add).not.toBeInTheDocument();
+    await expect.element(keptChip(kept, "status"), SOON).toBeVisible();
+    // The write has landed once every field is kept again, and the chips are those of the file.
+    await expect
+      .element(kept, SOON)
+      .toHaveAccessibleDescription("Une ligne : { id: uuid, status: text, total_cents: integer }");
+    await expect.element(keptChip(kept, "id"), SOON).toBeVisible();
 
-    await kept.getByRole("checkbox", { name: /^id/ }).click();
+    await keptChip(kept, "id").click();
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ status: ordersTable.status, total_cents: ordersTable.total_cents })");
+    // « Tout » is locked while a write is pending: wait until the file has answered.
+    await expect.element(keptChip(kept, "id"), SOON).not.toBeInTheDocument();
+    // Taking a chip off puts the focus back in the search, which opens the list a moment later.
+    await closeList();
+    await expect.element(kept.getByRole("button", { name: "Tout" }), SOON).toBeEnabled();
     await kept.getByRole("button", { name: "Tout" }).click();
     await expect.poll(() => formats.at(-1), SOON).toContain("      .select()\n");
-    await expect.element(kept.getByRole("checkbox", { name: /^id/ }), SOON).toBeChecked();
+    await expect.element(keptChip(kept, "id"), SOON).toBeVisible();
     expect(formats).toHaveLength(4);
   });
 
@@ -1423,11 +1448,9 @@ return orderRow;`);
     const returned = drawer.getByRole("group", { name: "Champs rendus" });
     // All of them, as `returning()` gives back.
     for (const column of ["id", "status", "total_cents"]) {
-      await expect
-        .element(returned.getByRole("checkbox", { name: new RegExp(`^${column}`) }))
-        .toBeChecked();
+      await expect.element(keptChip(returned, column)).toBeVisible();
     }
-    await returned.getByRole("checkbox", { name: /^total_cents/ }).click();
+    await keptChip(returned, "total_cents").click();
     await expect
       .poll(() => formats.at(-1), SOON)
       .toMatch(/\.returning\(\{\s*id: ordersTable\.id,\s*status: ordersTable\.status,?\s*\}\)/);
@@ -1453,28 +1476,26 @@ return orderRow;`);
     const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
     const kept = drawer.getByRole("group", { name: "Champs gardés" });
     await kept.getByRole("button", { name: "Aucun" }).click();
-    // Nothing kept: an empty object, every field in the small list at its entry.
-    expect(kept.getByRole("checkbox").elements()).toHaveLength(0);
-    const add = kept.getByRole("combobox", { name: "Ajouter un champ à garder" });
-    await expect.element(add).toHaveDisplayValue("+ 3 autres champs");
+    // Nothing kept: no chip, and the read is not changed before one is picked.
+    expect(kept.getByRole("button", { name: /^Retirer / }).elements()).toHaveLength(0);
     await expect
       .element(kept)
       .toHaveAccessibleDescription(
-        "Aucun champ coché : cochez ceux à garder. La lecture ne change pas avant.",
+        "Aucun champ choisi : choisissez ceux à garder. La lecture ne change pas avant.",
       );
     expect(served.formatRequests).toBe(0);
 
-    await add.selectOptions("status");
+    await pickKept(kept, "status");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ status: ordersTable.status })");
     await expect.element(kept, SOON).toHaveAccessibleDescription("Une ligne : { status: text }");
-    await expect.element(kept.getByRole("checkbox", { name: /^id/ })).not.toBeInTheDocument();
+    await expect.element(keptChip(kept, "id")).not.toBeInTheDocument();
     // Kept again as the code keeps it: nothing to write, the list free at once.
     await kept.getByRole("button", { name: "Aucun" }).click();
-    await add.selectOptions("status");
+    await pickKept(kept, "status");
     await expect.element(kept).toHaveAccessibleDescription("Une ligne : { status: text }");
-    await expect.element(add).toBeEnabled();
+    await expect.element(kept.getByRole("combobox")).toBeEnabled();
     expect(formats).toHaveLength(1);
   });
 

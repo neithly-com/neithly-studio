@@ -1,7 +1,8 @@
 # 0039. Accounts, sessions and roles
 
 Date: 20 December 2026. Status: accepted, built in steps (#569: #654 sessions of the API, #655
-the console, #656 roles and invitations, #657 passkeys, #658 GitHub).
+the console, #656 roles and invitations, #657 passkeys, #658 GitHub). Completed by 0061 (reset links,
+sessions, security log, avatar).
 
 ## Context
 

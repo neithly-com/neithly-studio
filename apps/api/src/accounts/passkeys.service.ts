@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 
 import { Inject, Injectable } from "@nestjs/common";
-import { type Db, passkeysTable } from "@repo/db";
+import { accountsTable, type Db, githubIdentitiesTable, passkeysTable } from "@repo/db";
 import type { Account, Passkey } from "@repo/schemas";
 import {
   type AuthenticatorTransport,
@@ -14,6 +14,9 @@ import { and, eq } from "drizzle-orm";
 
 import { AccountsService, WrongSignIn } from "#src/accounts/accounts.service";
 import { PasskeyChallenges } from "#src/accounts/passkey-challenges";
+import { NO_PASSWORD } from "#src/accounts/passwords";
+import { SecurityLog } from "#src/accounts/security-log";
+import { agentOf } from "#src/accounts/session-cookie";
 import { whereIs } from "#src/accounts/where-is";
 import { DB } from "#src/database";
 import { refuse } from "#src/refusals";
@@ -38,6 +41,7 @@ export class PasskeysService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(AccountsService) private readonly accounts: AccountsService,
+    @Inject(SecurityLog) private readonly log: SecurityLog,
   ) {}
 
   async list(account: Account) {
@@ -110,15 +114,52 @@ export class PasskeysService {
       .onConflictDoNothing()
       .returning();
     if (!row) throw refuse.conflict("passkey_exists", "This passkey is already made");
+    await this.log.note({
+      accountId: account.id,
+      email: account.email,
+      kind: "passkey_added",
+      userAgent: agentOf(request),
+    });
     return toRow(row);
   }
 
-  async remove(account: Account, passkeyId: string) {
+  /**
+   * Removes one of the account's passkeys. The last way in stays: an account with no password
+   * (GitHub made it) and no GitHub account left cannot lose its last passkey (ADR 0061).
+   */
+  async remove(account: Account, passkeyId: string, userAgent: string | null = null) {
+    const [owner] = await this.db
+      .select({ passwordHash: accountsTable.passwordHash })
+      .from(accountsTable)
+      .where(eq(accountsTable.id, account.id));
+    if (owner?.passwordHash === NO_PASSWORD) {
+      const [github] = await this.db
+        .select({ id: githubIdentitiesTable.id })
+        .from(githubIdentitiesTable)
+        .where(eq(githubIdentitiesTable.accountId, account.id));
+      const mine = await this.db
+        .select({ id: passkeysTable.id })
+        .from(passkeysTable)
+        .where(eq(passkeysTable.accountId, account.id));
+      if (!github && mine.length === 1 && mine[0]!.id === passkeyId) {
+        throw refuse.conflict(
+          "last_sign_in_method",
+          "This is the only way this account signs in: set a password first",
+        );
+      }
+    }
     const deleted = await this.db
       .delete(passkeysTable)
       .where(and(eq(passkeysTable.id, passkeyId), eq(passkeysTable.accountId, account.id)))
       .returning({ id: passkeysTable.id });
-    return deleted.length > 0;
+    if (deleted.length === 0) return false;
+    await this.log.note({
+      accountId: account.id,
+      email: account.email,
+      kind: "passkey_removed",
+      userAgent,
+    });
+    return true;
   }
 
   /** What the authenticator needs to sign in; no address is asked, it offers its passkeys. */
@@ -164,6 +205,6 @@ export class PasskeysService {
       .where(eq(passkeysTable.id, row.id));
     const account = await this.accounts.accountById(row.accountId);
     if (!account) throw new WrongSignIn();
-    return { account, token: await this.accounts.openSession(account.id) };
+    return { account, token: await this.accounts.openSession(account.id, agentOf(request)) };
   }
 }
