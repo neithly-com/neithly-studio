@@ -555,8 +555,7 @@
     "noneReturned": "Aucun champ choisi : choisissez ceux à rendre. L'écriture ne change pas avant.",
     "noneKept": "Aucun champ choisi : choisissez ceux à garder. La lecture ne change pas avant.",
     "eachRow": "Chaque ligne : <code>{{shape}}</code>",
-    "oneRow": "Une ligne : <code>{{shape}}</code>",
-    "addPrompt_many": "+ {{count, number}} autres champs"
+    "oneRow": "Une ligne : <code>{{shape}}</code>"
   },
   "table": "Table",
   "transactionHint": "En transaction : ses écritures et ses émissions partent ensemble.",
