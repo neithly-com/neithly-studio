@@ -33,6 +33,16 @@ describe("the line that says why a step failed", () => {
     );
   });
 
+  it("goes past the loader that only says it failed, to what it found", () => {
+    const output = [
+      "billing:build: ERROR in ./src/main.ts",
+      "billing:build:   × Module build failed (from builtin:swc-loader):",
+      "billing:build:   ╰─▶   × Syntax Error: Unexpected token `=`.",
+      "billing:build:          ╭─[1:6]",
+    ].join("\n");
+    expect(failureCause(output)).toBe("./src/main.ts: Syntax Error: Unexpected token `=`.");
+  });
+
   it("is the first error of the compiler, or of the install", () => {
     expect(
       failureCause(
