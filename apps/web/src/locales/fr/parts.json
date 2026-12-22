@@ -410,6 +410,7 @@
   "fold": "Replier {{part}}",
   "unfold": "Déplier {{part}}",
   "value": {
+    "afterField": "Sa valeur, une fois le champ choisi",
     "chooseSome": "Choisir les valeurs",
     "hints": {
       "listName": "Un nom qui tient une liste.",
@@ -545,13 +546,14 @@
     "message": "Message"
   },
   "kept": {
+    "pick": "Choisir les colonnes",
     "returned": "Champs rendus",
     "kept": "Champs gardés",
     "all": "Tout",
     "none": "Aucun",
     "unknown": "Toutes les colonnes : le projet ne dit pas celles de sa table.",
-    "noneReturned": "Aucun champ coché : cochez ceux à rendre. L'écriture ne change pas avant.",
-    "noneKept": "Aucun champ coché : cochez ceux à garder. La lecture ne change pas avant.",
+    "noneReturned": "Aucun champ choisi : choisissez ceux à rendre. L'écriture ne change pas avant.",
+    "noneKept": "Aucun champ choisi : choisissez ceux à garder. La lecture ne change pas avant.",
     "eachRow": "Chaque ligne : <code>{{shape}}</code>",
     "oneRow": "Une ligne : <code>{{shape}}</code>",
     "add": "Ajouter un champ à garder",

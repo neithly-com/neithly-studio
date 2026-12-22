@@ -405,6 +405,7 @@
   "fold": "Collapse {{part}}",
   "unfold": "Expand {{part}}",
   "value": {
+    "afterField": "Its value, once the field is chosen",
     "chooseSome": "Pick the values",
     "hints": {
       "listName": "A name that holds a list.",
@@ -539,13 +540,14 @@
     "message": "Message"
   },
   "kept": {
+    "pick": "Pick the columns",
     "returned": "Fields returned",
     "kept": "Fields kept",
     "all": "All",
     "none": "None",
     "unknown": "All the columns: the project does not say which its table has.",
-    "noneReturned": "No field ticked: tick the ones to return. The write does not change before that.",
-    "noneKept": "No field ticked: tick the ones to keep. The read does not change before that.",
+    "noneReturned": "No field picked: pick the ones to return. The write does not change before that.",
+    "noneKept": "No field picked: pick the ones to keep. The read does not change before that.",
     "eachRow": "Each row: <code>{{shape}}</code>",
     "oneRow": "One row: <code>{{shape}}</code>",
     "add": "Add a field to keep",
