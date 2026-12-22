@@ -402,7 +402,7 @@ function Tested({
                     ? "runs.noneOfInRequest"
                     : "runs.noneOf"
                 }
-                values={{ workflow: only }}
+                values={{ workflow: workflows.find((one) => one.slug === only)?.name ?? only }}
                 components={{ code: <code className="font-mono" /> }}
               />
             </p>

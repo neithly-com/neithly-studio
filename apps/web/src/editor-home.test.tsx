@@ -377,7 +377,9 @@ describe("the home of the editor", () => {
       .getByRole("button", { name: "Nouveau workflow" })
       .click();
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
-    await expect.element(dialog.getByText("Dans apps/api/src/")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/");
     await expect.element(dialog.getByRole("textbox", { name: "Nom" })).toBeVisible();
     await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
   });

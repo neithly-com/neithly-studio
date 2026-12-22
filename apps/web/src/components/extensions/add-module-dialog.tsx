@@ -302,7 +302,6 @@ function Choices({
     >
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
         <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
-          <p className="text-xs text-muted-foreground">{t("add.appsHint")}</p>
           {read.applications.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
           ) : (
