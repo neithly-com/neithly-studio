@@ -15,6 +15,7 @@ import {
   WindowChoice,
 } from "#src/components/app-performance";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
+import { NoApiState } from "#src/components/no-api-state";
 import {
   LaunchesChart,
   NO_RUN_STATS,
@@ -72,6 +73,17 @@ export function Monitoring({
   // Only a check that answers now: a failed one keeps figures that no longer hold.
   const up = upOf(health);
   const none = !health.isError && health.data?.environment.state === "none";
+  if (none) {
+    return (
+      <NoApiState
+        tab="monitoring"
+        environment={environment.name}
+        place={place}
+        deployedByTool={environment.deployedByTool}
+        applications={project.applications.length}
+      />
+    );
+  }
   return (
     <>
       <Applications project={project} environment={environment} place={place} health={health} />

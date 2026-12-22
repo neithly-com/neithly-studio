@@ -158,8 +158,7 @@ import {
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { partAtLine } from "#src/lib/editor/part-at";
-import { projectEditorLink } from "#src/lib/links";
-import { versionsHelpLink } from "#src/lib/links";
+import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useNow } from "#src/lib/time";
 import { useToast } from "#src/lib/toasts";

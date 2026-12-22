@@ -2,17 +2,12 @@ import { Download } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useInstallers } from "#src/components/desktop-installers";
 import { Section, Setting } from "#src/components/settings-rows";
 import { buttonVariants } from "#src/components/ui/button";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
-import {
-  DESKTOP_APP_URL,
-  inDesktop,
-  installerUrl,
-  type InstallerSystem,
-  systemOf,
-} from "#src/lib/desktop";
+import { inDesktop, type InstallerSystem, systemOf } from "#src/lib/desktop";
 import { cn } from "#src/lib/utils";
 
 const SYSTEMS: InstallerSystem[] = ["windows", "macos", "linux"];
@@ -23,8 +18,12 @@ const SYSTEMS: InstallerSystem[] = ["windows", "macos", "linux"];
  */
 export function DesktopDownload() {
   const { t } = useTranslation("settings");
+  const installers = useInstallers();
   if (inDesktop()) return null;
   const mine = systemOf(navigator.userAgent);
+  const offered = (mine ? [mine, ...SYSTEMS.filter((system) => system !== mine)] : SYSTEMS).filter(
+    (system) => installers.systems?.includes(system) ?? true,
+  );
   return (
     <Section title={t("desktop.title")}>
       <Setting
@@ -32,26 +31,33 @@ export function DesktopDownload() {
         hint={
           <>
             {t("desktop.hint")}{" "}
-            <a href={DESKTOP_APP_URL} target="_blank" rel="noreferrer" className={sentenceLink}>
+            <a
+              href={installers.releasesUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={sentenceLink}
+            >
               {t("desktop.releases")}
             </a>
           </>
         }
       >
-        <div className="flex flex-wrap gap-2">
-          {(mine ? [mine, ...SYSTEMS.filter((system) => system !== mine)] : SYSTEMS).map(
-            (system) => (
+        {offered.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("desktop.none")}</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {offered.map((system) => (
               <a
                 key={system}
-                href={installerUrl(system)}
+                href={installers.urlOf(system)}
                 className={cn(buttonVariants({ variant: system === mine ? "default" : "outline" }))}
               >
                 {system === mine && <Download aria-hidden />}
                 {t(`desktop.systems.${system}`)}
               </a>
-            ),
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </Setting>
     </Section>
   );
@@ -99,12 +105,21 @@ export function DesktopDownloadButton() {
     downloadListeners.add(listener);
     return () => downloadListeners.delete(listener);
   }, downloaded);
+  const installers = useInstallers();
   const system = systemOf(navigator.userAgent);
-  if (done || inDesktop() || system === undefined) return null;
+  // Nothing published for this system (a 404 of GitHub): no button rather than a link that fails.
+  if (
+    done ||
+    inDesktop() ||
+    system === undefined ||
+    installers.systems?.includes(system) === false
+  ) {
+    return null;
+  }
   return (
     <Tooltip content={t("desktop.download")}>
       <a
-        href={installerUrl(system)}
+        href={installers.urlOf(system)}
         aria-label={t("desktop.download")}
         onClick={keepDownloaded}
         className={cn(

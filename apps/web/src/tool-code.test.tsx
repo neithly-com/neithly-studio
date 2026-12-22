@@ -168,6 +168,29 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
       .toMatchTextContent(/1 fichier a été changé par vous et par l'outil, et une migration/);
   });
 
+  it("puts the risk first, folds each kind of impact, and counts the conflicts settled", async () => {
+    serve(() =>
+      outdated({
+        files: { total: 1, items: [{ path: "packages/workflow/src/wake.ts", status: "added" }] },
+        conflicts: [conflict(ENGINE), conflict(ADMIN)],
+      }),
+    );
+    const { tab } = await openTab();
+    const stakes = tab.getByRole("region", { name: "Ce que cette mise à jour touche" });
+
+    await expect.element(stakes.getByRole("note")).toMatchTextContent(/Risque plus élevé/);
+    // A card is closed until it is opened: its files are not read before.
+    const card = stakes.getByText(/Le moteur des workflows/).first();
+    expect(card.element().closest("details")?.open).toBe(false);
+    await card.click();
+    expect(card.element().closest("details")?.open).toBe(true);
+
+    const progress = tab.getByRole("status").filter({ hasText: "Réglés" });
+    await expect.element(progress).toHaveTextContent("Réglés : 0 sur 2");
+    await tab.getByRole("button", { name: "Garder la version de l'outil" }).click();
+    await expect.element(progress).toHaveTextContent("Réglés : 1 sur 2");
+  });
+
   it("shows no risk note for an update with neither conflict nor migration", async () => {
     serve(() => outdated());
     const { tab } = await openTab();

@@ -7,7 +7,8 @@
   },
   "search": "Search extensions",
   "filters": {
-    "label": "Filter extensions",
+    "type": "Type",
+    "tier": "Origin",
     "appKinds": "Application types",
     "official": "Official",
     "community": "Community"
@@ -208,6 +209,7 @@
     "failed": "The marketplace could not be read. An extension can still be imported from its GitHub repository.",
     "stale": "The marketplace does not answer: this is the list it gave",
     "search": "Search the marketplace",
+    "shelf": "Shelf",
     "importUnlisted": "Import from GitHub",
     "none": "The marketplace lists no extension yet.",
     "noMatch": "No extension of the marketplace matches.",

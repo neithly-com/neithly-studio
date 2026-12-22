@@ -43,7 +43,7 @@
   "stale": "Les workflows n'ont pas pu être relus : ils sont montrés tels qu'ils étaient.",
   "descriptionsUnread": "Les descriptions des API n'ont pas pu se lire : les workflows de la base sont montrés sans leur application, et leur déclencheur sans son détail.",
   "allApplications": "Toutes les applications",
-  "which": "Quels workflows",
+  "facetState": "État",
   "noMatch": "Aucun workflow ne répond à ces filtres.",
   "hoursUnread": "Les runs par heure n'ont pas pu se lire : chaque workflow montre ses comptes sans eux.",
   "inRequest": "dans la requête",

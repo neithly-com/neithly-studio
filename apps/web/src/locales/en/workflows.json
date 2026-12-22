@@ -38,7 +38,7 @@
   "stale": "The workflows could not be refreshed: they are shown as they were.",
   "descriptionsUnread": "The descriptions of the APIs could not be read: the workflows of the database are shown without their application, and their trigger without its detail.",
   "allApplications": "All applications",
-  "which": "Which workflows",
+  "facetState": "State",
   "noMatch": "No workflow matches these filters.",
   "hoursUnread": "The runs per hour could not be read: each workflow shows its counts without them.",
   "inRequest": "in the request",

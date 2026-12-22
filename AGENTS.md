@@ -175,6 +175,16 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   Moving files is a refactor: a commit of its own, with no other change.
 - The console follows `docs/dev/interface.md`. A pattern it does not cover is asked before it is
   built, then added there.
+- Before a change to what a user sees (screen, component, layout, style, text, state), fixes
+  included: show the owner a visual mockup and write no UI code until they approve it. No reply is
+  not approval. The `designer` agent makes it for a heavy design (a new screen, a journey across
+  several screens, or the redesign of a whole screen); otherwise whoever codes the change does. The
+  approved mockup stays on the pull request as a record of the decision: its "UI mockup" section
+  gives the approval date, the image, what it shows and the reason if one was given. A minor change
+  needs none: a touch-up of an existing element that changes neither the layout, the journey nor
+  what the user can do (a reworded text, a color, an icon, a spacing, a display bug put back to the
+  intended look). The pull request then says "Minor UI change, no mockup" and what changes. In
+  doubt, make the mockup.
 
 ## Communication
 
@@ -213,6 +223,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
     contract (routes, schemas, `operationId`s), dependencies, environment variables or features;
   - tests added or changed, and the use cases of `docs/test-plan/` they cover;
   - the checks that ran and their result, and how to try the change by hand.
+- Once CI has finished, one comment on the pull request reports the tests, with a screenshot or a
+  short GIF when the UI changes: `resources/dev/visuels-pr.md` of the second brain (see Shared
+  knowledge) says how. The figures come from the CI logs; no test runs again for them.
 - Then comment your own diff where the reviewer should look: a non-obvious choice, a trade-off,
   a test you changed and why, a part you are unsure of. One comment per point, on the line
   concerned; no comment that only repeats the code.
