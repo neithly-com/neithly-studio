@@ -198,6 +198,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
     the pull request of its mockup) and a screenshot: one more field, column or action on an existing
     screen, made as those already there, the journey unchanged. Anything the pattern does not settle
     needs a mockup.
+
+  In doubt, make the mockup.
+
 - Before a major technical decision (data model, API contract, structural dependency, infrastructure
   or deployment, anything hard to undo, or a new system), show the owner a diagram and write no code
   that depends on it until they approve it: before / after when it changes what exists, process when
@@ -227,7 +230,8 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   commit pushed after it, a merge of `dev` included, needs a second pass of the reviewer agent.
   Never write that verdict without the review, nor set the status by hand.
 - Merge `dev` into a pull request only to settle a conflict: the merge queue tests each one with the
-  latest `dev` anyway, and a merge costs a run of the CI and a review.
+  latest `dev` anyway, and a merge costs a run of the CI and a review. The queue leaves out the e2e:
+  they run on `staging`, after each promotion. It merges with a merge commit, whatever `--rebase` asks.
 - A pull request brings, with its code, what the code changes: the record of a decision it
   makes or changes (`docs/decisions`, see its README), the guides (`docs/user`, `docs/dev`) and
   the tests with their row of `docs/test-plan/`. None of them waits for a later pull request.
