@@ -16,8 +16,9 @@ la base :
 
 ```bash
 tool=$(docker ps -a --format '{{.Names}}' | grep -xE 'neithly-studio|nocode' | head -n 1)
-docker exec -u postgres "$tool" pg_dump -Fc neithly_studio > before.dump
-docker pull ghcr.io/neithly-com/nocode-platform:latest
+db=$(docker exec -u postgres "$tool" psql -d postgres -Atc "select datname from pg_database where datname in ('neithly_studio', 'nocode') and datallowconn")
+docker exec -u postgres "$tool" pg_dump -Fc "$db" > before.dump &&
+docker pull ghcr.io/neithly-com/nocode-platform:latest &&
 docker rm -f "$tool"
 ```
 
@@ -88,14 +89,23 @@ simple : l'ancien conteneur sur l'ancien volume. Supprimez `nocode-data` quand t
 Une fois que la nouvelle version a tourné sur un volume, la précédente n'y démarre plus : la base a
 son nouveau nom, et la version précédente échoue plutôt que de démarrer vide. C'est aussi ce que
 vous voyez si la nouvelle version ne répond pas et que le programme de mise à jour remet la
-précédente. Restaurez la sauvegarde faite avant la mise à jour, ou rendez leurs noms, la version
-précédente démarrée :
+précédente. Rendez leurs noms, la version précédente
+démarrée :
 
 ```bash
 docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 \
   -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' \
   -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' \
   -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
+docker restart nocode
+```
+
+Les changements que la nouvelle version a faits à la base restent. Pour remettre les données comme
+avant la mise à jour, ensuite :
+
+```bash
+docker exec -u postgres nocode psql -d postgres -c 'DROP DATABASE nocode WITH (FORCE)'
+docker exec -i -u postgres nocode pg_restore --create --exit-on-error -d postgres < before.dump
 docker restart nocode
 ```
 

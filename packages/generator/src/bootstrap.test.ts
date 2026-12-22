@@ -62,6 +62,28 @@ describe("pnpm bootstrap of a generated project", () => {
     expect(valueOf("api", "BASIC_AUTH_SECRET")).toBe(secret);
   });
 
+  it("reads the lock of a project made before the rename to Neithly Studio", () => {
+    const folder = join(root, "made-before");
+    for (const file of files) {
+      mkdirSync(dirname(join(folder, file.path)), { recursive: true });
+      writeFileSync(join(folder, file.path), file.content);
+    }
+    const example = join(folder, "apps/api/.env.example");
+    writeFileSync(example, `${readFileSync(example, "utf8")}BASIC_AUTH_SECRET=\n`);
+    const env = [{ name: "BASIC_AUTH_SECRET", secret: true, generate: 32 }];
+    const OLD_lock = "nocode.extensions.json";
+    writeFileSync(
+      join(folder, OLD_lock),
+      JSON.stringify({ version: 1, extensions: { auth: { apps: ["api"], env } } }),
+    );
+
+    execFileSync(process.execPath, ["scripts/bootstrap.ts"], { cwd: folder, stdio: "pipe" });
+
+    expect(readFileSync(join(folder, "apps/api/.env"), "utf8")).toMatch(
+      /^BASIC_AUTH_SECRET=[0-9a-f]{64}$/m,
+    );
+  });
+
   it("says to start Docker, without a stack trace, when it does not answer", async () => {
     const withDatabase = await projectFiles("Boutique", {
       pieces: ["database"],
