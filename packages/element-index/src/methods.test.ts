@@ -157,7 +157,7 @@ describe("a workflow written as plain code", () => {
       "pick[*].log",
       "pick[*].log#2",
       "sleep",
-      "wait:order.delivered",
+      "wait:order_delivered",
       "invoices.send",
     ]);
     expect(problems).toEqual([]);

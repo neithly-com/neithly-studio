@@ -8,12 +8,18 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { CodeTokens } from "#src/components/code-text";
 import { CopyButton } from "#src/components/copy-button";
+import {
+  ExtensionTag,
+  routeKey,
+  useExtensionRoutes,
+} from "#src/components/extensions/extension-tag";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
 import { CutText } from "#src/components/ui/cut-text";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
+import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { filedBy } from "#src/lib/application-groups";
@@ -160,7 +166,9 @@ function Fields({ fields, label }: { fields: SchemaField[]; label: string }) {
                   </Tooltip>
                 )}
               </td>
-              <td className="px-3 py-1.5 text-xs whitespace-nowrap">{field.type}</td>
+              <td className="px-3 py-1.5 text-xs whitespace-nowrap">
+                <TypeBadge type={field.type} />
+              </td>
               <td className="px-3 py-1.5 text-xs text-muted-foreground">
                 {[field.description, ...field.rules].filter(Boolean).join(" · ") || "—"}
               </td>
@@ -325,14 +333,18 @@ export function RoutesSection({
   base,
   workflowOf,
   place,
+  branch,
 }: {
   routes: RoutesRead;
   base: string;
+  /** The branch the environment follows: where the extensions that brought routes are read. */
+  branch?: string | null | undefined;
   /** The workflow a route starts, by its method and path. */
   workflowOf: (route: Route) => string | undefined;
   place: EnvironmentPlace;
 }) {
   const { t } = useTranslation("routes");
+  const fromExtensions = useExtensionRoutes(place.projectId, branch);
   return (
     <section aria-labelledby="its-routes" className="flex flex-col gap-2">
       {/* The tab says it: the heading is for a screen reader, which lists them. */}
@@ -347,6 +359,7 @@ export function RoutesSection({
             base={base}
             workflowOf={workflowOf}
             place={place}
+            fromExtensions={fromExtensions}
           />
         </>
       ) : routes.isError ? (
@@ -374,17 +387,26 @@ function RouteList({
   base,
   workflowOf,
   place,
+  fromExtensions,
 }: {
   routes: Route[];
   base: string;
   workflowOf: (route: Route) => string | undefined;
   place: EnvironmentPlace;
+  fromExtensions: ReadonlyMap<string, string>;
 }) {
   const { t } = useTranslation("routes");
   const own = routes.filter((route) => !route.system);
   const system = routes.filter((route) => route.system);
   const items = (filed: Route[], label?: string) => (
-    <RouteItems routes={filed} label={label} base={base} workflowOf={workflowOf} place={place} />
+    <RouteItems
+      routes={filed}
+      label={label}
+      base={base}
+      workflowOf={workflowOf}
+      place={place}
+      fromExtensions={fromExtensions}
+    />
   );
   return (
     <div className="flex flex-col gap-4">
@@ -419,13 +441,16 @@ function RouteItems({
   base,
   workflowOf,
   place,
+  fromExtensions,
 }: {
   routes: Route[];
   label?: string | undefined;
   base: string;
   workflowOf: (route: Route) => string | undefined;
   place: EnvironmentPlace;
+  fromExtensions: ReadonlyMap<string, string>;
 }) {
+  const extensionOf = (route: Route) => fromExtensions.get(routeKey(route.method, route.path));
   return (
     <ul aria-label={label} className="flex flex-col divide-y rounded-xl border">
       {routes.map((route) => (
@@ -438,6 +463,7 @@ function RouteItems({
               />
               <MethodBadge method={route.method} />
               <span className="min-w-0 font-mono text-[0.8rem] wrap-anywhere">{route.path}</span>
+              {extensionOf(route) !== undefined && <ExtensionTag id={extensionOf(route)!} />}
               {route.summary && (
                 <CutText
                   className="ml-auto truncate text-xs text-muted-foreground"

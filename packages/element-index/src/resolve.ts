@@ -7,7 +7,7 @@ import type {
   StepInputs,
   StepParameter,
 } from "./types";
-import { walkOutline } from "./workflow";
+import { waitKey, walkOutline } from "./workflow";
 
 /** What resolving needs of an element: the index of a branch, or what the API gives of it. */
 export interface KnownElement {
@@ -107,12 +107,12 @@ export function resolveWorkflow<Workflow extends IndexedWorkflow>(
           const event = node.event ?? eventOf(node.reference);
           if (event === undefined || node.reference === undefined) return node;
           // Its key was the name of the variable until now: `wait:orderDelivered`.
-          const guessed = `wait:${node.reference.local}`;
+          const guessed = waitKey(node.reference.local);
           return {
             ...node,
             event,
-            key: node.key.replace(guessed, `wait:${event}`),
-            fullKey: node.fullKey.replace(guessed, `wait:${event}`),
+            key: node.key.replace(guessed, waitKey(event)),
+            fullKey: node.fullKey.replace(guessed, waitKey(event)),
           };
         }
         case "step": {

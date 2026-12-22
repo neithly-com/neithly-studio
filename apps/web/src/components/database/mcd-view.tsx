@@ -10,6 +10,7 @@ import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Tooltip } from "#src/components/ui/tooltip";
+import { TypeIcon } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import {
   BOX_WIDTH,
@@ -197,8 +198,9 @@ function TableBox({
                   the name gives any (`created_at` was cut to « c » by its type). The row's title
                   says both in full. */}
               <span className="min-w-0 truncate font-mono">{column.name}</span>
-              <span className="ml-auto min-w-[4ch] shrink-[100] truncate font-mono text-muted-foreground">
-                {short}
+              <span className="ml-auto flex min-w-[4ch] shrink-[100] items-center gap-1 font-mono text-muted-foreground">
+                <TypeIcon type={column.type} />
+                <span className="truncate">{short}</span>
               </span>
             </CutText>
           );

@@ -46,11 +46,11 @@ export function ExtensionTag({ id, className }: { id: string; className?: string
 }
 
 /**
- * The tables the extensions of a branch of a project brought, by table name: the id of the
- * extension. Empty while it is read, or when it cannot be: a table then reads as the project's own,
- * which a tag, decoration only, accepts.
+ * The extensions of a branch of a project, as its lock files say. Empty while they are read, or
+ * when they cannot be: what an extension brought then reads as the project's own, which a tag,
+ * decoration only, accepts.
  */
-export function useExtensionTables(projectId: string, branch: string | null | undefined) {
+function useBranchExtensions(projectId: string, branch: string | null | undefined) {
   // An environment that follows no branch reads the default branch of the project, as the editor does.
   const fallback = useApplicationsRead(branch ? undefined : projectId || undefined);
   const named = branch ?? fallback.data?.branch ?? undefined;
@@ -59,9 +59,33 @@ export function useExtensionTables(projectId: string, branch: string | null | un
     { branch: named ?? "" },
     { query: { enabled: named !== undefined, retry: false } },
   );
+  return read.data?.extensions ?? [];
+}
+
+/** The tables the extensions of a branch of a project brought, by table name: the extension id. */
+export function useExtensionTables(projectId: string, branch: string | null | undefined) {
   return new Map(
-    (read.data?.extensions ?? []).flatMap((extension) =>
+    useBranchExtensions(projectId, branch).flatMap((extension) =>
       extension.tables.map((table) => [table, extension.id] as const),
+    ),
+  );
+}
+
+/** A route as a key, the same whether its path says `:id` (the code) or `{id}` (OpenAPI). */
+export const routeKey = (method: string, path: string) =>
+  `${method.toUpperCase()} ${path.replace(/\{([^}]+)\}/g, ":$1")}`;
+
+/**
+ * The routes the extensions of a branch brought, by `routeKey`: the extension id. A route the
+ * person moved (an override of its path) is found at the path it has now.
+ */
+export function useExtensionRoutes(projectId: string, branch: string | null | undefined) {
+  return new Map(
+    useBranchExtensions(projectId, branch).flatMap((extension) =>
+      extension.routes.map((route) => {
+        const moved = extension.overrides[`${route.method} ${route.path}`]?.path;
+        return [routeKey(route.method, moved ?? route.path), extension.id] as const;
+      }),
     ),
   );
 }
