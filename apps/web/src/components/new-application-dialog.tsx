@@ -65,8 +65,7 @@ function refusalOf(error: unknown, folder: string, branch: string) {
     // A file out of the folder, such as one of the API piece: the folder is not what stops it.
     const { said } = failed.info;
     if (said !== undefined && !said.startsWith(`apps/${folder}/`)) {
-      const reason = i18n.t("creating:fileExists", { file: said });
-      return { text: i18n.t("projects:newApplication.refused", { reason }) };
+      return { text: i18n.t("projects:newApplication.fileInTheWay", { file: said }) };
     }
     return {
       field: "slug" as const,

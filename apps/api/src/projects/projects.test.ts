@@ -5111,6 +5111,24 @@ export const parcelsTable = snakeCase.table("parcels", {
       await commitDrafts(id);
     });
 
+    it("names the file the branch already has, out of the folder of the application", async () => {
+      const id = await started([]);
+      const path = "packages/logger/package.json";
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content: "{}\n" }],
+      });
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: path });
+    });
+
     it("adds the database a project lacks, as drafts, and nothing when it has it", async () => {
       const id = await withAnApi();
       const { body } = await addPiece(id, "database").expect(201);
@@ -5253,6 +5271,39 @@ export const parcelsTable = snakeCase.table("parcels", {
         merged.indexOf('"#src/database"'),
       );
       expect(merged).not.toContain("<<<<<<<");
+    });
+
+    // Sorting keeps them where they are: moved, they would run in another order.
+    it("leaves an import that only runs its module where it is, and names the file", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      await byHand(
+        id,
+        module,
+        written.replace("import { type ApiEnv,", 'import "./instrument";\nimport { type ApiEnv,'),
+      );
+      mergeAsGit();
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: module });
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
+    it("names the file it cannot format once merged, instead of a formatting error", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      const added = written.replace(
+        "import { type ApiEnv,",
+        'import { Half } from "#src/half";\nimport { type ApiEnv,',
+      );
+      await byHand(id, module, `${added}\nconst = ;\n`);
+      mergeAsGit();
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: module });
+      expect(await draftsOf(id, "main")).toEqual([]);
     });
 
     it("refuses a piece that conflicts with a change by hand, naming the file, and writes no draft", async () => {

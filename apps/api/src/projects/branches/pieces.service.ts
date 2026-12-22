@@ -155,7 +155,13 @@ export class PiecesService {
     });
     if (merge.conflicts > 0) return undefined;
     const content = withImports(merge.content, added);
-    return (await this.repositories.format(projectId, { branch, path, content })).content;
+    try {
+      return (await this.repositories.format(projectId, { branch, path, content })).content;
+    } catch (error) {
+      // A file written by hand that does not parse: the refusal is the one that names it.
+      if (error instanceof ExecutorError && error.problem === "unformatted") return undefined;
+      throw error;
+    }
   }
 
   /** The APIs the tool wrote on the branch, committed or not, the first declared first. */

@@ -204,7 +204,11 @@ describe("the home of the editor", () => {
     await screen.getByRole("button", { name: "Créer l'application" }).click();
 
     await expect
-      .element(screen.getByText("Rien n'est créé : packages/env/README.md existe déjà."))
+      .element(
+        screen.getByText(
+          "Rien n'est créé : packages/env/README.md existe déjà, ou a été modifié à la main.",
+        ),
+      )
       .toBeVisible();
   });
 

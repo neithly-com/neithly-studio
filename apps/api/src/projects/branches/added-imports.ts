@@ -5,6 +5,9 @@
 /** An `import` statement, over several lines or not, and the module it names. */
 const IMPORT = /^import\s[^;]*?["']([^"']+)["'];\n/gm;
 
+/** One that only runs its module: the formatter keeps it in place, since the order counts. */
+const SIDE_EFFECT = /^import\s*["']/;
+
 /**
  * `current` without its imports of modules the tool's two versions of the file do not import,
  * and those statements.
@@ -15,7 +18,7 @@ export function withoutAddedImports(current: string, before: string, after: stri
   );
   const added: string[] = [];
   const rest = current.replace(IMPORT, (statement: string, module: string) => {
-    if (known.has(module)) return statement;
+    if (known.has(module) || SIDE_EFFECT.test(statement)) return statement;
     added.push(statement);
     return "";
   });

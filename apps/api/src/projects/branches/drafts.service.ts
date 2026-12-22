@@ -420,6 +420,9 @@ export class DraftsService {
           409,
           "file_exists",
           `${onBranch.path} is on ${body.branch} already`,
+          undefined,
+          // The console names it.
+          onBranch.path,
         );
       }
     }
