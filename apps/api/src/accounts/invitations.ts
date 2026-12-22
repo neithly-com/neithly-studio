@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { type Db, invitationProjectsTable, invitationsTable } from "@repo/db";
+import { type Db, invitationProjectsTable, invitationsTable, projectsTable } from "@repo/db";
 import { INVITATION_DAYS, type Role } from "@repo/schemas";
 import { and, eq, gt, sql } from "drizzle-orm";
 
@@ -23,6 +23,10 @@ export function invitationEnd(now = Date.now()) {
  * undefined for a token that is unknown, used or ended. The row is locked first: of two who open
  * the link together, the second finds nothing. Its projects are read before it is deleted, as they
  * go with it.
+ *
+ * What is locked of them is the projects, never their rows of the invitation: a deletion holds the
+ * project, then takes those rows, and the account would wait for the project while holding them. A
+ * project whose deletion ends first is no longer read.
  */
 export async function takeInvitation(tx: Db, token: string) {
   const [row] = await tx
@@ -39,8 +43,9 @@ export async function takeInvitation(tx: Db, token: string) {
   const projects = await tx
     .select({ id: invitationProjectsTable.projectId })
     .from(invitationProjectsTable)
+    .innerJoin(projectsTable, eq(projectsTable.id, invitationProjectsTable.projectId))
     .where(eq(invitationProjectsTable.invitationId, row.id))
-    .for("update");
+    .for("key share", { of: projectsTable });
   await tx.delete(invitationsTable).where(eq(invitationsTable.id, row.id));
   return { role: row.role as Role, projectIds: projects.map(({ id }) => id) };
 }

@@ -11,7 +11,7 @@ import {
   projectsTable,
   repositoriesTable,
 } from "@repo/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
@@ -472,6 +472,31 @@ describe("the invitations and their projects", () => {
       .post("/session/invitations")
       .send({ token, ...NEW })
       .expect(201);
+    expect(await seenBy({ Cookie: cookieOf(joined) })).toEqual(["secret"]);
+  });
+
+  it("makes the account while one of its projects is being deleted", async () => {
+    const { token } = await invite({ role: "developer", projectIds: [shop, secret] });
+    const waiting = async () =>
+      (
+        await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from pg_stat_activity
+              where datname = current_database() and wait_event_type = 'Lock'`,
+        )
+      ).rows[0]!.n;
+    let joining: Promise<request.Response> | undefined;
+    await db.transaction(async (tx) => {
+      // The deletion holds the project; the invitation waits for it, holding nothing it needs.
+      await tx.select().from(projectsTable).where(eq(projectsTable.id, shop)).for("update");
+      joining = api()
+        .post("/session/invitations")
+        .send({ token, ...NEW })
+        .then((response) => response);
+      await expect.poll(waiting, { timeout: 5000 }).toBe(1);
+      await tx.delete(projectsTable).where(eq(projectsTable.id, shop));
+    });
+    const joined = await joining!;
+    expect(joined.status).toBe(201);
     expect(await seenBy({ Cookie: cookieOf(joined) })).toEqual(["secret"]);
   });
 
