@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { defineWorkflow } from "../registry";
@@ -418,6 +418,9 @@ describe("a retry of a failed run", () => {
     expect(await engine.execute(runId)).toBe("failed");
     await engine.actions.retry(runId);
     expect(await engine.execute(runId)).toBe("failed");
+    // On a fast machine both retries fall in the same millisecond, the precision of `at`.
+    const first = (await t.runOf(runId)).retries![0]!.at;
+    await vi.waitUntil(() => Date.now() > Date.parse(first), { interval: 1 });
     await engine.actions.retry(runId);
     expect(await engine.execute(runId)).toBe("completed");
 
