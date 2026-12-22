@@ -8,13 +8,14 @@ const BAR = 3;
 const HEIGHT = 32;
 
 /**
- * The runs of each bucket of a window, drawn small: the finished ones at the bottom, the failed
- * ones over them, for P6 A and P13 A of the big test. Drawn in SVG, not ECharts: a page holds one a
+ * The runs of each bucket of a window, drawn small: the finished ones at the bottom, the calls
+ * refused over them where the app counts them, the failed ones at the top, for P6 A and P13 A of the big test. Drawn in SVG, not ECharts: a page holds one a
  * row. It takes the width of its box. Each bar tells its bucket and its counts on hover; the whole
  * of it is read as `label`.
  */
 export function MiniBars({
   completed,
+  refused,
   failed,
   buckets,
   max: top,
@@ -22,6 +23,8 @@ export function MiniBars({
   className,
 }: {
   completed: number[];
+  /** The calls refused (4xx), from revision 25. */
+  refused?: number[] | undefined;
   failed: number[];
   /** How each bucket is named on hover: « 14 h ». */
   buckets: string[];
@@ -31,7 +34,7 @@ export function MiniBars({
   className?: string;
 }) {
   const { t } = useTranslation("common");
-  const totals = completed.map((n, index) => n + (failed[index] ?? 0));
+  const totals = completed.map((n, index) => n + (refused?.[index] ?? 0) + (failed[index] ?? 0));
   const max = Math.max(1, top ?? 0, ...totals);
   const scale = (n: number) => (n / max) * HEIGHT;
   return (
@@ -44,8 +47,10 @@ export function MiniBars({
     >
       {completed.map((done, index) => {
         const lost = failed[index] ?? 0;
+        const turned = refused?.[index] ?? 0;
         const x = index * STEP;
         const bottom = scale(done);
+        const middle = scale(turned);
         const over = scale(lost);
         return (
           // oxlint-disable-next-line react/no-array-index-key -- the buckets are fixed and ordered
@@ -53,7 +58,11 @@ export function MiniBars({
             <title>
               {t("labelled", {
                 label: buckets[index] ?? "",
-                text: `${t("runCounts.completed", { count: done })}, ${t("runCounts.failed", { count: lost })}`,
+                text: [
+                  t("runCounts.completed", { count: done }),
+                  ...(refused ? [t("runCounts.refused", { count: turned })] : []),
+                  t("runCounts.failed", { count: lost }),
+                ].join(", "),
               })}
             </title>
             {/* A bucket with no run keeps a hairline: the hours are counted, not missing. */}
@@ -67,10 +76,19 @@ export function MiniBars({
                 className="fill-status-completed"
               />
             )}
+            {turned > 0 && (
+              <rect
+                x={x}
+                y={HEIGHT - bottom - middle}
+                width={BAR}
+                height={middle}
+                className="fill-status-waiting"
+              />
+            )}
             {lost > 0 && (
               <rect
                 x={x}
-                y={HEIGHT - bottom - over}
+                y={HEIGHT - bottom - middle - over}
                 width={BAR}
                 height={over}
                 className="fill-status-failed"

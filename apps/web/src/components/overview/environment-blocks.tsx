@@ -27,10 +27,10 @@ import {
   applicationLink,
   type EnvironmentPlace,
   environmentSettingsLink,
-  runsLink,
   workflowsLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { failuresLink, failuresOf, startedOf, useCalls } from "#src/lib/runs/calls";
 import { isOutboxLate } from "#src/lib/runs/engine";
 import { useNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
@@ -122,6 +122,7 @@ function FailuresCell({
   const workflows = useListEnvironmentWorkflows(ids.projectId, ids.environmentId, {
     query: { ...environmentQuery, enabled: up !== undefined && (up.recent?.failed ?? 0) > 0 },
   });
+  const calls = useCalls(ids, up?.revision);
   if (!up) {
     return (
       <HealthCell label={t("health.failures")} value="—">
@@ -136,19 +137,27 @@ function FailuresCell({
       </HealthCell>
     );
   }
-  const failing = (workflows.data?.workflows ?? [])
-    .filter((workflow) => (workflow.recent?.failed ?? 0) > 0)
-    .map((workflow) => workflow.slug);
+  const failed = failuresOf(up.recent);
+  const failing = [
+    ...new Set([
+      ...(workflows.data?.workflows ?? [])
+        .filter((workflow) => (workflow.recent?.failed ?? 0) > 0)
+        .map((workflow) => workflow.slug),
+      ...(calls.data?.workflows ?? [])
+        .filter((workflow) => workflow.failed > 0)
+        .map((workflow) => workflow.slug),
+    ]),
+  ];
   return (
     <HealthCell
       label={t("health.failures")}
       value={t("health.failedIn", {
-        failed: formatCount(up.recent.failed),
+        failed: formatCount(failed),
         hours: up.recent.hours,
       })}
-      tone={up.recent.failed > 0 ? "text-status-failed" : undefined}
+      tone={failed > 0 ? "text-status-failed" : undefined}
       link={
-        up.recent.failed > 0 && (
+        failed > 0 && (
           // Room between the lines when they wrap: two targets of 24 px at least.
           <span className="flex flex-wrap gap-x-3 gap-y-2">
             <Link
@@ -158,7 +167,7 @@ function FailuresCell({
               {t("health.failingWorkflows")}
             </Link>
             <Link
-              {...runsLink(ids, { status: "failed" })}
+              {...failuresLink(ids, up.recent)}
               className={cn("hit-area text-xs", sentenceLink)}
             >
               {t("health.allFailures")}
@@ -167,7 +176,7 @@ function FailuresCell({
         )
       }
     >
-      {up.recent.failed === 0 ? (
+      {failed === 0 ? (
         t("health.noFailure")
       ) : (
         <>
@@ -308,10 +317,10 @@ export function RunsByApplication({
                     {figures ? formatCount(figures.active) : "—"}
                   </td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {figures?.recent ? formatCount(figures.recent.runs) : "—"}
+                    {figures?.recent ? formatCount(startedOf(figures.recent)) : "—"}
                   </td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {figures?.recent ? formatCount(figures.recent.failed) : "—"}
+                    {figures?.recent ? formatCount(failuresOf(figures.recent)) : "—"}
                   </td>
                 </tr>
               );

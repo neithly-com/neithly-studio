@@ -57,6 +57,7 @@ import {
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
+import { failuresOf } from "#src/lib/runs/calls";
 import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { rememberPlace } from "#src/lib/runs/test-mode";
 import { useNow } from "#src/lib/time";
@@ -679,7 +680,7 @@ function ApplicationRow({
   );
   const mine = health?.applications.find((item) => item.applicationId === application.id);
   const look = lookOf(deployed, mine, failed);
-  const failures = failed ? 0 : (mine?.figures?.recent?.failed ?? 0);
+  const failures = failed ? 0 : failuresOf(mine?.figures?.recent);
   const now = useNow();
   const last = mine?.figures?.lastFailedAt;
   // An incident is under way for an hour after the last failure: then its badge is filled.

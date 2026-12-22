@@ -62,7 +62,10 @@
     "noRun": "No runs started in 24 h.",
     "launched": "Started",
     "failed": "Failed",
-    "rate": "Failure rate"
+    "rate": "Failure rate",
+    "refused": "Refused",
+    "refusedOf_one": "{{count, number}} call of {{workflow}} refused in 24 h",
+    "refusedOf_other": "{{count, number}} calls of {{workflow}} refused in 24 h"
   },
   "performance": {
     "instance": "Instance <code>{{id}}</code>, started <date/>. The API keeps the measurements in memory: they start again from zero at each start.",

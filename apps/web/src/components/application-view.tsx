@@ -36,6 +36,13 @@ import {
 import { formatCount, listOf } from "#src/lib/format";
 import { type EnvironmentPlace, environmentSettingsLink, runsLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import {
+  failuresOf,
+  runsAndCalls,
+  startedOf,
+  useCalls,
+  workflowFailuresLink,
+} from "#src/lib/runs/calls";
 import { currentVersionOf, httpTriggerOf, workflowGroups } from "#src/lib/runs/workflow-rows";
 import { cn } from "#src/lib/utils";
 
@@ -108,6 +115,7 @@ export function ApplicationView({
   application,
   place,
   tab = "overview",
+  trace,
   onTab,
 }: {
   project: Project;
@@ -116,6 +124,8 @@ export function ApplicationView({
   place: EnvironmentPlace;
   /** The part of an API shown: its overview, its workflows, its routes, its monitoring (measures and log). */
   tab?: ApplicationTab;
+  /** The request whose lines its log shows, by its trace: a link of a call gives it. */
+  trace?: string | undefined;
   onTab: (tab: ApplicationTab) => void;
 }) {
   const { t } = useTranslation(["application", "dashboard", "common", "workflows"]);
@@ -129,6 +139,7 @@ export function ApplicationView({
       enabled: upOf(health) !== undefined && servesAdmin(application),
     },
   });
+  const calls = useCalls(place, servesAdmin(application) ? upOf(health)?.revision : undefined);
   // Its workflows by the hour, as on the Workflows page; a site runs none.
   const days = useWorkflowDays(place, servesAdmin(application) ? health.data : undefined);
   const deployment = connectedDeployments(environment).find(
@@ -304,6 +315,7 @@ export function ApplicationView({
     applications: project.applications,
     plan: plan.data,
     workflows: workflows.data,
+    calls: calls.data,
     health: health.data,
   }).filter((group) => group.application?.id === application.id);
   // In the order the tables draw them: the root first, then each module.
@@ -313,7 +325,8 @@ export function ApplicationView({
   // A tile leads to the runs of a workflow only when the application has just one that runs apart.
   const durable = rows.filter((row) => !row.inRequest);
   const only = durable.length === 1 ? durable[0]!.slug : undefined;
-  const failing = rows.filter((row) => (row.recent?.failed ?? 0) > 0);
+  const failing = rows.filter((row) => failuresOf(row.recent) > 0);
+  const recent = figures?.recent ?? null;
   const workflowOf = (route: Route) =>
     described?.workflows.find((workflow) => {
       const http = httpTriggerOf(currentVersionOf(workflow));
@@ -322,27 +335,54 @@ export function ApplicationView({
   const overview = (
     <>
       {figures ? (
-        <dl className="grid grid-cols-2 gap-3 @2xl/page:grid-cols-4">
+        <dl
+          className={cn(
+            "grid grid-cols-2 gap-3",
+            recent?.calls ? "@2xl/page:grid-cols-5" : "@2xl/page:grid-cols-4",
+          )}
+        >
           <Figure
             label={t("dashboard:tiles.startedIn", { hours: figures.recent?.hours ?? 24 })}
-            value={figures.recent ? formatCount(figures.recent.runs) : "—"}
+            value={recent ? formatCount(startedOf(recent)) : "—"}
+            hint={recent?.calls && runsAndCalls(recent.runs, recent.calls.total)}
             link={only ? runsLink(place, { workflow: only }) : undefined}
           />
           <Figure
             label={t("dashboard:tiles.failedIn", { hours: figures.recent?.hours ?? 24 })}
-            value={figures.recent ? formatCount(figures.recent.failed) : "—"}
-            tone={(figures.recent?.failed ?? 0) > 0 ? STATUS_TEXT.failed : undefined}
+            value={recent ? formatCount(failuresOf(recent)) : "—"}
+            tone={failuresOf(recent) > 0 ? STATUS_TEXT.failed : undefined}
             hint={
-              figures.lastFailedAt && (
-                <Trans
-                  t={t}
-                  i18nKey="dashboard:health.last"
-                  components={{ when: <Time value={figures.lastFailedAt} /> }}
-                />
-              )
+              <>
+                {recent?.calls && runsAndCalls(recent.failed, recent.calls.failed)}
+                {recent?.calls && figures.lastFailedAt && " · "}
+                {figures.lastFailedAt && (
+                  <Trans
+                    t={t}
+                    i18nKey="dashboard:health.last"
+                    components={{ when: <Time value={figures.lastFailedAt} /> }}
+                  />
+                )}
+              </>
             }
-            link={only ? runsLink(place, { workflow: only, status: "failed" }) : undefined}
+            link={
+              recent?.failed === 0 && recent.calls
+                ? recent.calls.failed > 0
+                  ? runsLink(place, { tab: "calls" })
+                  : undefined
+                : only
+                  ? runsLink(place, { workflow: only, status: "failed" })
+                  : undefined
+            }
           />
+          {recent?.calls && (
+            <Figure
+              label={t("dashboard:tiles.refusedIn", { hours: recent.hours })}
+              value={formatCount(recent.calls.refused)}
+              tone={recent.calls.refused > 0 ? STATUS_TEXT.waiting : undefined}
+              hint={t("dashboard:tiles.refusedHint")}
+              link={recent.calls.refused > 0 ? runsLink(place, { tab: "calls" }) : undefined}
+            />
+          )}
           <Figure label={t("activeRuns")} value={formatCount(figures.active)} />
           <Figure
             label={t("late")}
@@ -364,12 +404,12 @@ export function ApplicationView({
             {failing.map((row) => (
               <li key={row.slug}>
                 <Link
-                  {...runsLink(place, { workflow: row.slug, status: "failed" })}
+                  {...workflowFailuresLink(place, row.slug, row.recent)}
                   className={cn("hit-area inline-flex flex-wrap items-baseline gap-x-2", textLink)}
                 >
                   <span className="font-mono">{row.slug}</span>
                   <span className={STATUS_TEXT.failed}>
-                    {t("failuresIn", { count: row.recent!.failed, hours: row.recent!.hours })}
+                    {t("failuresIn", { count: failuresOf(row.recent), hours: row.recent!.hours })}
                   </span>
                   {row.lastFailedAt && (
                     <span className="text-xs text-muted-foreground">
@@ -470,6 +510,7 @@ export function ApplicationView({
                 applicationId={application.id}
                 revision={mine?.revision ?? null}
                 features={mine?.features}
+                trace={trace}
               />
             ),
           },

@@ -66,7 +66,11 @@
     "noRun": "Aucun run lancé en 24 h.",
     "launched": "Lancés",
     "failed": "Échoués",
-    "rate": "Taux d'échec"
+    "rate": "Taux d'échec",
+    "refused": "Refusés",
+    "refusedOf_one": "{{count, number}} appel de {{workflow}} refusé en 24 h",
+    "refusedOf_many": "{{count, number}} appels de {{workflow}} refusés en 24 h",
+    "refusedOf_other": "{{count, number}} appels de {{workflow}} refusés en 24 h"
   },
   "performance": {
     "instance": "Instance <code>{{id}}</code>, démarrée <date/>. Les mesures sont gardées en mémoire par l'API : elles repartent de zéro à chaque démarrage.",

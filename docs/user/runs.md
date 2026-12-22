@@ -19,6 +19,30 @@ menu: open it, copy its id or link, show only its workflow, or act on it.
 | **Failed**                    | Ended on an error                                  |
 | **Cancelled**                 | Stopped by someone                                 |
 
+## Route calls
+
+A route answers at once, so it creates no run. **Runs › Route calls** counts the calls of the last 24
+hours by workflow: succeeded, refused, failed, and the last problem.
+
+| Result        | Meaning                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| **Succeeded** | The caller got its answer                                                                   |
+| **Refused**   | The workflow said no, with a 4xx: a slot already taken, a wrong password. Nothing is broken |
+| **Failed**    | Something broke, with a 5xx: a variable missing, a database that does not answer            |
+
+A refusal is never counted as a failure: it has its own amber count on the dashboard, in the charts
+and in **Monitoring**, and is left out of the failure rate. The failures you read everywhere are the
+runs and the calls together: "0 runs · 2 calls" under the count says which.
+
+Choose a workflow to read, in its **Runs** tab, its last 20 calls refused or failed, with their
+cause. **See the logs** opens the log of the API on the lines of that request. What the call was sent
+is not kept, since it may hold personal data. A request stopped before the workflow starts (a missing
+key, a body its schema refuses) is not counted here: read it in **Monitoring**.
+
+These counts need an API of revision 25:
+[update the code of the tool](projects.md#updating-the-code-of-the-tool). Before it, the refusals are
+counted with the failures, in the charts only.
+
 ## Read a run
 
 Its page gives a timeline of the steps, what each one worked on, its result, its attempts and its
@@ -60,9 +84,12 @@ errors. For each API, it adds the requests, the response times, the memory and t
 measurements are kept in memory by the application and start again with it. For a longer history,
 [send them to an OpenTelemetry collector](your-code.md#logs-and-traces).
 
+The console also calls each API, to read it. Its own calls are hidden from the routes and the logs;
+**Show the console's calls** brings them back.
+
 ## The database
 
-**Database** opens on a card per table under a search, showing its row as an object: each column with its type, `?` when it may be null, its key and the table it points to; a card opens the rows of the table, and "All tables" goes back to choose another: the table is not chosen from a list over its rows. A table an extension brought wears a tag with the name of that extension, on its card, over its rows and in the Schema tab; the others are the project's own. A column the code marks private (`privateColumn(…)`, see Your code) starts hidden; the Columns panel shows it. The values of an enum are chips. Choosing a related value (a key that points at a row) opens that row in a drawer, read only, where its own related values open the next one; the arrow goes back one row, and "Open the table" leads to the rows of its table. **Filter** works as the condition of an If: filters (a column, a comparison, a value) are blocks that you add, drag and remove, joined by "and" or "or", in groups that nest; a filter with no value yet asks nothing of the rows. A project older than revision 24 must be regenerated for groups. A sort and filters can be kept as a **view** of the table, under a name, and applied again with a click (kept in this browser). Its **Schema** tab draws the tables as a canvas, which zooms and drags, and lights the relations of the table or the column under the pointer. Rows can be added, changed and deleted, one by one, or imported together from a file (CSV, TXT, JSON or the `INSERT` of a SQL file) or from pasted cells. A row opens in a panel, as a form or as JSON. There is no undo.
+**Database** opens on a card per table under a search, showing its row as an object: each column with its type, `?` when it may be null, its key and the table it points to; a card opens the rows of the table, and "All tables" goes back to choose another: the table is not chosen from a list over its rows. A table an extension brought wears a tag with the name of that extension, on its card, over its rows and in the Schema tab; the others are the project's own. A column the code marks private (`privateColumn(…)`, see Your code) starts hidden; the Columns panel shows it. A date with a time zone is shown at the hour of the other pages, and in UTC on hover. The values of an enum are chips. Choosing a related value (a key that points at a row) opens that row in a drawer, read only, where its own related values open the next one; the arrow goes back one row, and "Open the table" leads to the rows of its table. **Filter** works as the condition of an If: filters (a column, a comparison, a value) are blocks that you add, drag and remove, joined by "and" or "or", in groups that nest; a filter with no value yet asks nothing of the rows. A project older than revision 24 must be regenerated for groups. A sort and filters can be kept as a **view** of the table, under a name, and applied again with a click (kept in this browser). Its **Schema** tab draws the tables as a canvas, which zooms and drags, and lights the relations of the table or the column under the pointer. Rows can be added, changed and deleted, one by one, or imported together from a file (CSV, TXT, JSON or the `INSERT` of a SQL file) or from pasted cells. A row opens in a panel, as a form or as JSON. There is no undo.
 
 A protected environment is read-only here. Elsewhere, an API running in production only accepts
 writes with `ADMIN_DATA_WRITES=on` in its environment.

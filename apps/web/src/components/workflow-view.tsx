@@ -19,6 +19,7 @@ import type {
   Project,
   VersionHistory,
 } from "#src/api/generated/api.schemas";
+import { CallProblems } from "#src/components/calls/call-problems";
 import { useBucketLabels } from "#src/components/charts/buckets";
 import { MiniBars } from "#src/components/charts/mini-bars";
 import { CodeTokens } from "#src/components/code-text";
@@ -67,6 +68,7 @@ import {
   workflowLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { CALLS_REVISION, recentOf, useCalls } from "#src/lib/runs/calls";
 import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import { useHiddenStats, useToggleHiddenStats } from "#src/lib/runs/hidden-stats";
 import { problemOf } from "#src/lib/runs/runs";
@@ -125,7 +127,7 @@ function Heard({
 }
 
 /** The parts of the page of a workflow. */
-export const WORKFLOW_TABS = ["overview", "documentation", "versions", "options"] as const;
+export const WORKFLOW_TABS = ["overview", "runs", "documentation", "versions", "options"] as const;
 export type WorkflowTab = (typeof WORKFLOW_TABS)[number];
 
 /** The check of the environment, as the page reads it. */
@@ -198,6 +200,7 @@ function RequestActivity({
   const up = lastUpOf(health.data);
   const counted = up !== undefined && up.revision >= REQUESTS_REVISION;
   const { day } = useRunsOfTheDay(place, counted);
+  const calls = useCalls(place, up?.revision);
   const labels = useBucketLabels(day.data);
   let body: ReactNode;
   if (!up) {
@@ -220,27 +223,46 @@ function RequestActivity({
     const completed = series?.completed ?? zeros;
     const failed = series?.failed ?? zeros;
     const ended = completed.reduce((sum, n) => sum + n, 0);
+    const refused = series?.refused;
+    const turned = refused?.reduce((sum, n) => sum + n, 0) ?? 0;
     const lost = failed.reduce((sum, n) => sum + n, 0);
+    // The figures every other screen gives once the app counts its calls apart; the bars start on
+    // the hour, so their sum may hold a few more.
+    const recent = recentOf(slug, null, calls.data, true)?.calls;
     body = (
       <>
         <StaleNotice query={day}>{t("activity.stale")}</StaleNotice>
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md">
+        <dl
+          className={cn(
+            "grid grid-cols-2 gap-3 text-sm",
+            recent ? "sm:max-w-2xl sm:grid-cols-3" : "sm:max-w-md",
+          )}
+        >
           <Kpi term={t("activity.calledIn", { hours: 24 })}>
-            <span className="font-mono">{formatCount(ended + lost)}</span>
+            <span className="font-mono">{formatCount(recent?.total ?? ended + turned + lost)}</span>
           </Kpi>
           <Kpi term={t("dashboard:tiles.failedIn", { hours: 24 })}>
-            <span className={cn("font-mono", lost > 0 && STATUS_TEXT.failed)}>
-              {formatCount(lost)}
+            <span className={cn("font-mono", (recent?.failed ?? lost) > 0 && STATUS_TEXT.failed)}>
+              {formatCount(recent?.failed ?? lost)}
             </span>
           </Kpi>
+          {recent && (
+            <Kpi term={t("dashboard:tiles.refusedIn", { hours: 24 })}>
+              <span className={cn("font-mono", recent.refused > 0 && STATUS_TEXT.waiting)}>
+                {formatCount(recent.refused)}
+              </span>
+            </Kpi>
+          )}
         </dl>
         <div className="rounded-lg border bg-card px-3 py-2">
           <MiniBars
             completed={completed}
+            refused={refused}
             failed={failed}
             buckets={labels}
-            label={t("activity.callsByHour", {
+            label={t(refused ? "activity.callsByHourWithRefusals" : "activity.callsByHour", {
               workflow: slug,
+              refused: t("common:runCounts.refused", { count: turned }),
               completed: t("activity.endedCalls", { count: ended }),
               failed: t("common:runCounts.failed", { count: lost }),
             })}
@@ -317,6 +339,7 @@ export function WorkflowView({
   });
   // What the page draws: the last check that answered, kept when the next one fails.
   const up = lastUpOf(health.data);
+  const calls = useCalls(place, up?.revision);
   const graph = fluxGraph({
     applications: project.applications,
     environment,
@@ -504,6 +527,25 @@ export function WorkflowView({
       ),
     },
   ];
+  // One that runs in the request leaves no run: its tab says why its last calls went wrong, once
+  // the app keeps it.
+  if (!durable && up !== undefined && up.revision >= CALLS_REVISION) {
+    const route = described && httpTriggerOf(currentVersionOf(described));
+    tabs.push({
+      value: "runs",
+      label: t("common:nav.runs"),
+      content: (
+        <CallProblems
+          place={place}
+          slug={slug}
+          name={name}
+          route={route && `${route.method} ${route.path}`}
+          recent={recentOf(slug, null, calls.data, true)}
+          application={row?.application.slug}
+        />
+      ),
+    });
+  }
   // Only a workflow that has some: a written description, or a route to call.
   const documented =
     described?.description || httpTriggerOf(described && currentVersionOf(described));

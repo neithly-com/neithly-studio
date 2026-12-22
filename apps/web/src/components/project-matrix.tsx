@@ -33,6 +33,7 @@ import {
   placeOf,
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
+import { failuresOf } from "#src/lib/runs/calls";
 import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
@@ -376,8 +377,8 @@ function EnvironmentHead({
             {detail !== look.short && <span className="sr-only">{` : ${detail}`}</span>}
           </span>
         </Tooltip>
-        {recent && recent.failed > 0 && (
-          <FailureCount failed={recent.failed} hours={recent.hours} />
+        {recent && failuresOf(recent) > 0 && (
+          <FailureCount failed={failuresOf(recent)} hours={recent.hours} />
         )}
         <Link
           {...environmentSettingsLink(place)}
@@ -499,12 +500,12 @@ function Cell({
           application.type === "web" ? (
             state.http && `HTTP ${state.http.status}`
           ) : figures?.recent ? (
-            figures.recent.failed === 0 ? (
+            failuresOf(figures.recent) === 0 ? (
               t("matrix.noFailure", { hours: figures.recent.hours })
             ) : (
               <>
                 {t("matrix.failures", {
-                  count: figures.recent.failed,
+                  count: failuresOf(figures.recent),
                   hours: figures.recent.hours,
                 })}
                 {figures.lastFailedAt && (

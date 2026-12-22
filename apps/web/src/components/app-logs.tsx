@@ -115,12 +115,21 @@ function laidOut(text: string) {
  * or by run. A line opens on all it wrote. Keyed by the API in its parent: its filters are not
  * kept for another API.
  */
-export function Logs({ place, applicationId }: { place: EnvironmentPlace; applicationId: string }) {
+export function Logs({
+  place,
+  applicationId,
+  trace,
+}: {
+  place: EnvironmentPlace;
+  applicationId: string;
+  /** The request it is filtered on at first, by its trace. */
+  trace?: string | undefined;
+}) {
   const { t } = useTranslation("monitoring");
   const [level, setLevel] = useState<ReadApplicationLogsLevel | "">("");
   const [typed, setTyped] = useState("");
   const [words, setWords] = useState("");
-  const [traceId, setTraceId] = useState<string>();
+  const [traceId, setTraceId] = useState(trace);
   const [runId, setRunId] = useState<string>();
   const pace = usePreference((preferences) => preferences.live);
   const consoleCalls = usePreference((preferences) => preferences.consoleCalls);
