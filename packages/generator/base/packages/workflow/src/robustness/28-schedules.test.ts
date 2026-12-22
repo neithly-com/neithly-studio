@@ -108,14 +108,26 @@ describe("a workflow that starts on a schedule", () => {
     expect(times.filter((time) => time < restarted)).toHaveLength(1);
   });
 
-  it("starts nothing while it is disabled, without a failed job", async () => {
-    const engine = await engineOf(nightly({ type: "cron", schedule: EACH_SECOND }));
+  it("starts nothing while it is disabled, and takes its times without an error", async () => {
+    const warnings: string[] = [];
+    const engine = await harness.engine({
+      workflows: [nightly({ type: "cron", schedule: EACH_SECOND })],
+      logger: { warn: (_context, message) => warnings.push(message) },
+    });
     await engine.actions.setEnabled("nightly", false);
     const ran = (await harness.allRuns()).length;
     await new Promise((resolve) => setTimeout(resolve, 2500));
     expect((await harness.allRuns()).length).toBe(ran);
+    // A job that threw would be reported here at its first attempt, long before it is failed.
+    expect(warnings).not.toContain("A scheduled start failed");
+  });
+
+  it("tries a start that fails again for longer than a restart of the database", async () => {
+    await engineOf(nightly(DAILY));
+    await waitUntil("the scheduler", async () => (await schedulers()).length === 1);
     const { queue } = scheduleJobOf().createQueue(harness.redis);
-    expect(await queue.getFailedCount()).toBe(0);
+    const [occurrence] = await queue.getDelayed();
+    expect(occurrence?.opts.attempts).toBe(11);
     await queue.close();
   });
 
@@ -133,6 +145,14 @@ describe("a workflow that starts on a schedule", () => {
     );
     await waitUntil("the good one", async () => (await schedulers()).length === 1);
     expect((await schedulers())[0]?.key).toBe("nightly");
+  });
+
+  it("drops the former time of a schedule changed to one BullMQ cannot read", async () => {
+    const before = await engineOf(nightly(DAILY));
+    await waitUntil("the scheduler", async () => (await schedulers()).length === 1);
+    await before.stop();
+    await engineOf(nightly({ type: "cron", schedule: "not a schedule" }, 2));
+    await waitUntil("no scheduler", async () => (await schedulers()).length === 0);
   });
 
   it("starts nothing by itself without a schedule", async () => {

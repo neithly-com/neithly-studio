@@ -23,7 +23,8 @@ developers: what the code says must be what happens.
 3. **One occurrence, one run.** A worker that takes an occurrence calls `engine.trigger` with the id
    of the job as idempotency key, so a job taken twice gives one run. The run is a durable run like
    any other: recorded in Postgres, resumed, retried, shown in the console.
-4. **Behaviour.** Times missed while nothing ran give one run, not one each. A run does not wait for
+4. **Behaviour.** A start that fails is tried 11 times over about a quarter of an hour, then
+   dropped. A schedule BullMQ cannot read removes the former one. Times missed while nothing ran give one run, not one each. A run does not wait for
    the one before (`oneAtATime` still can). A disabled workflow starts nothing. The input is `{}`:
    the engine refuses a scheduled workflow whose input does not accept it.
 5. **Admin API.** The trigger of a scheduled version gains `schedule` and `timezone`.

@@ -403,7 +403,10 @@ against the code every 30 s, and each occurrence starts one durable run.
 - **The run before is not over**: the next starts all the same, unless the workflow runs one at a
   time.
 - **The workflow is disabled**: its times pass without a run.
-- **An expression BullMQ cannot read**: a warning names the workflow; the others are scheduled.
+- **A start that fails** (Postgres away): tried 11 times over about a quarter of an hour, then
+  dropped.
+- **An expression BullMQ cannot read**: a warning names the workflow, which is no longer
+  scheduled; the others are.
 
 ## Handle failures
 

@@ -9,6 +9,12 @@ import { answersInTime } from "./wake";
 
 const occurrenceSchema = z.object({ slug: z.string() });
 
+/**
+ * A start that fails (Postgres away) is tried again for about a quarter of an hour, where the
+ * other jobs have fifteen seconds: nothing else would start this occurrence.
+ */
+const OCCURRENCE_RETRIES = { attempts: 11, backoff: { type: "exponential", delay: 1000 } };
+
 /** The job of the occurrences of the schedules. Each app has its queue, as for its wake-ups. */
 export function scheduleJobOf(app?: string) {
   return defineJob(app === undefined ? "wf-schedule" : `wf-schedule-${app}`, occurrenceSchema);
@@ -80,11 +86,13 @@ export function createSchedules(options: SchedulesOptions) {
         queue.upsertJobScheduler(
           slug,
           { pattern: schedule, tz: timezone },
-          { name: queue.name, data: { slug } },
+          { name: queue.name, data: { slug }, opts: OCCURRENCE_RETRIES },
         ),
       );
     } catch (error) {
       logger.warn({ err: error, slug, schedule, timezone }, "A schedule could not be registered");
+      // Not left at its former time, which the code and the admin API no longer say.
+      await answersInTime(queue.removeJobScheduler(slug));
     }
   }
 
