@@ -60,7 +60,8 @@ the block. To validate an invoice and close its site together, put both steps in
 - The database waits while the block runs. So it holds no **Sleep**, no **Wait**, no **Launch a
   workflow** and no other transaction: the menu does not offer them there, and the editor reports one
   written in the code. To start something once the writes are kept, **Emit** an event in the block.
-- An HTTP call in it gets a warning: undoing the block does not undo the call. Make it before or after.
+- An HTTP call in it gets a warning, also one made by a step of a function or by a node of an extension:
+  undoing the block does not undo the call. Make it before or after.
 - It holds no **Undo** either: a step that fails already undoes the whole block.
 - A step in it is tried once, whatever its number of attempts.
 - In the code, do not change in it a variable declared outside: a run that resumes after the block
@@ -71,7 +72,8 @@ A step written with `transactional: true` works as before.
 ## Rules that matter
 
 1. **Put every effect in a step.** After a crash, the code outside the steps runs again. Reading the
-   clock, drawing a random number and calling a service belong in a step.
+   clock, drawing a random number and calling a service belong in a step. The editor warns of them in
+   `run`, also when a function of the file, or of a file it imports, does it.
 2. **A step may run twice.** If the process stops after the effect and before the record, the step
    starts again. Give the service the idempotency key of the step (`stepInfo().idempotencyKey`), or
    make the step transactional when it only writes to your database.
@@ -83,7 +85,8 @@ A step written with `transactional: true` works as before.
    the write conditional (update the row only if it is still as the workflow read it). To add a row that depends on a
    total, such as a booking against a capacity, read the row it depends on again with a lock
    (`select … for update`) in the step that adds it. A row that must exist only once, such as one
-   account per email, takes a unique column. The Problems panel warns you when it recognises the case.
+   account per email, takes a unique column. The Problems panel warns you when it recognises the case,
+   and stops once the step locks the row, checks it again and then writes, all in one transaction.
 
 ## What a route refuses
 

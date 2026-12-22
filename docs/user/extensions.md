@@ -42,7 +42,7 @@ The nodes a module brings are called from the code of a workflow as typed functi
 
 - **Update or new settings**: open the module again, on the branch that has it. A file you changed keeps your change; where both changed the same lines, it is written with conflict markers for you to settle before merging.
 - **Routes**: change the path, who may call (anyone, the key of the API, a signed-in user) and the rate limit, on a branch `ext/<owner>--<name>-routes`. A blank field keeps what the module says. These changes live in `nocode.extensions.json`, and an update keeps them, but for a route the new version no longer has.
-- **Remove from** the project: a branch `ext/<owner>--<name>-removal` takes its package away. Its tables stay with their rows; to delete them too, tick the box and type its name.
+- **Remove from** the project: a branch `ext/<owner>--<name>-removal` takes its package away. Its tables stay with their rows; to delete them too, tick the box and type its name. Before that, the box lists the steps that still call it, with their files: change them, or the branch no longer passes its checks.
 
 ## Update or uninstall an extension
 
