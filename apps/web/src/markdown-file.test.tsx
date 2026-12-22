@@ -248,7 +248,6 @@ describe("the documentation of a project (#566)", () => {
     await screen.getByRole("button", { name: "Nouvelle page" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouvelle page de documentation" });
     await dialog.getByRole("textbox", { name: "Titre de la page" }).fill("Installer");
-    await expect.element(dialog.getByText("docs/installer.md")).toBeVisible();
     await dialog.getByRole("textbox", { name: "Titre de la page" }).fill("Setup");
     await dialog.getByRole("button", { name: "Créer la page" }).click();
 

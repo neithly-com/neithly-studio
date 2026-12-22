@@ -102,7 +102,7 @@ export type NewPart =
   | { kind: "launch"; workflow: string }
   | { kind: "fail"; status: number; message: string }
   /** A bare `return {};`: its drawer gives what it returns. */
-  | { kind: "return" }
+  | { kind: "return"; value?: string }
   | { kind: "group"; key: string }
   | { kind: "transaction"; key: string }
   /** `condition` is code: one expression, refused otherwise. */
@@ -265,6 +265,8 @@ export type FieldsIn = "payload" | "match" | "headers" | "body" | "values" | "in
 export type ValueEdit =
   /** The condition of an if. */
   | ({ kind: "condition"; value: ValueInput } & PartAt)
+  /** The list a « Pour chaque » goes over, written after the `of` of its `for`. */
+  | ({ kind: "over"; value: ValueInput } & PartAt)
   /**
    * A field of what an emission sends, of what a wait matches, of the headers or the body of an
    * HTTP step: set, added when it is not there (with its object), or taken off (`value`
@@ -466,6 +468,7 @@ function make(writer: Writer, edit: Edit) {
       else editValue(writer, edit);
       break;
     case "condition":
+    case "over":
     case "whole":
     case "request":
     case "argument":

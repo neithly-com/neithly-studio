@@ -97,7 +97,8 @@
     "branch": "Branche",
     "state": "État",
     "address": "Adresse",
-    "detail": "Détail"
+    "detail": "Détail",
+    "required": "Obligatoire"
   },
   "groupNamed": "Groupe {{name}}",
   "noGroup": "Sans groupe",

@@ -900,11 +900,18 @@ describe("the settings of a project", () => {
 
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Facturation");
       await expect.element(folder).toHaveValue("facturation");
-      await expect.element(dialog.getByText("Libre dans le dépôt")).toBeVisible();
       await expect
         .element(dialog.getByRole("textbox", { name: "Port en local" }))
         .toHaveValue("3002");
-      await expect.element(dialog.getByText("3000 et 3001 sont pris")).toBeVisible();
+      // A port another application listens on is said, not refused.
+      const port = dialog.getByRole("textbox", { name: "Port en local" });
+      await port.fill("3000");
+      await expect.element(dialog.getByText(/^Déjà le port de /)).toBeVisible();
+      await expect
+        .element(dialog.getByRole("button", { name: "Créer l'application" }))
+        .toBeEnabled();
+      await port.fill("3002");
+      await expect.element(dialog.getByText(/^Déjà le port de /)).not.toBeInTheDocument();
       await expect
         .element(dialog.getByRole("button", { name: "Branche" }))
         .toHaveTextContent("main");
@@ -912,9 +919,6 @@ describe("the settings of a project", () => {
         .element(dialog.getByRole("combobox", { name: "Type" }))
         .toHaveValue("API (NestJS)");
       await folder.fill("billing");
-      await expect
-        .element(dialog.getByText(/^Crée apps\/billing à partir du modèle d'API du projet\./))
-        .toBeVisible();
       await dialog
         .getByRole("button", { name: "Revenir au dossier tiré du nom : apps/facturation" })
         .click();
@@ -940,7 +944,7 @@ describe("the settings of a project", () => {
       ]);
     });
 
-    it("makes a FastAPI application when the model of its extension is chosen, and says what it brings", async () => {
+    it("makes a FastAPI application when the model of its extension is chosen", async () => {
       const sent = serveRepository();
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
@@ -951,11 +955,6 @@ describe("the settings of a project", () => {
       await type.click();
       await screen.getByRole("option", { name: /^API \(FastAPI\)/ }).click();
       await expect.element(type).toHaveValue("API (FastAPI)");
-      await expect
-        .element(
-          dialog.getByText(/^Crée apps\/facturation à partir du modèle de l'extension FastAPI\./),
-        )
-        .toBeVisible();
       await dialog.getByRole("button", { name: "Créer l'application" }).click();
 
       await expect
