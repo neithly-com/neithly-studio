@@ -4,6 +4,7 @@ import {
   MAX_VARIABLES,
   variableNameSchema,
 } from "@repo/schemas";
+import { z } from "zod";
 
 import type { AdminReader, AdminTarget } from "./admin-reader";
 import { EnvironmentError } from "./errors";
@@ -36,6 +37,69 @@ export function declaredVariables(example: string): string[] {
   }
   return [...names];
 }
+
+/** What of `nocode.extensions.json` says which variables the modules of an application read. */
+const lockVariablesSchema = z.object({
+  extensions: z.record(
+    z.string(),
+    z.object({
+      apps: z.array(z.string()),
+      env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
+    }),
+  ),
+});
+
+function lockedVariables(lock: string | null, slug: string) {
+  if (lock === null) return [];
+  let json: unknown;
+  try {
+    json = JSON.parse(lock);
+  } catch {
+    // A file half written or broken by hand: the example still says what it says.
+    return [];
+  }
+  const parsed = lockVariablesSchema.safeParse(json);
+  if (!parsed.success) return [];
+  return Object.values(parsed.data.extensions)
+    .filter((extension) => extension.apps.includes(slug))
+    .flatMap((extension) => extension.env);
+}
+
+/**
+ * All the variables the application `slug` needs its environment to set (ADR 0043). Beyond those
+ * of its `.env.example` that have a value:
+ *
+ * - the secrets of its modules, and their variables with no default, whose lines are empty;
+ * - `API_KEY` when a route asks the key (`asksKey`).
+ *
+ * A variable of a module written with a value has that value as its default in the module: the
+ * environment may leave it out.
+ */
+export function expectedVariables({
+  example,
+  lock,
+  slug,
+  asksKey,
+}: {
+  example: string;
+  /** The text of `nocode.extensions.json`, null when the project has none. */
+  lock: string | null;
+  slug: string;
+  asksKey: boolean;
+}): string[] {
+  const names = new Set(declaredVariables(example));
+  const emptyLine = (name: string) => new RegExp(`^${name}=[ \\t]*\r?$`, "m").test(example);
+  for (const { name, secret } of lockedVariables(lock, slug)) {
+    if (!variableNameSchema.safeParse(name).success) continue;
+    if (secret || emptyLine(name)) names.add(name);
+    else names.delete(name);
+  }
+  if (asksKey) names.add("API_KEY");
+  return [...names];
+}
+
+/** Whether a controller of an application has a route that asks its key (`@ForKey()`, ADR 0041). */
+export const asksApiKey = (controller: string) => /^\s*@ForKey\(\)/m.test(controller);
 
 /** What an application of an environment says is missing of what its code expects. */
 export type VariablesCheck =

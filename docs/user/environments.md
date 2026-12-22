@@ -108,6 +108,10 @@ per chain, grouped by the API it begins in, each chain folded on its own.
 Each API lists the variables it expects in its `.env.example`. A line with a value (`STRIPE_KEY=sk_test_…`) is
 a variable the environment must set; a line with no value (`ADMIN_API_KEY=`) is optional.
 
+Some are expected although their line has no value: the secrets of a module (`BASIC_AUTH_SECRET`), the
+variables of a module that have no default, and `API_KEY` once a route of the application asks the key.
+A variable of a module written with its default is optional.
+
 When an API of an environment has no value for some of them, its dashboard says which, by name, in a
 **Variables** section. The tool reads the `.env.example` of the branch the environment runs, and each API
 answers with the names it lacks. **The tool never reads, keeps or shows a value**: set them where the

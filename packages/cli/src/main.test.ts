@@ -301,7 +301,12 @@ describe("readCode", () => {
   it("reads a project with no apps/ as one that expects nothing", async () => {
     await rm(join(root, "apps"), { recursive: true });
 
-    expect(await readCode(root)).toEqual({ examples: new Map(), versions: new Set() });
+    expect(await readCode(root)).toEqual({
+      examples: new Map(),
+      lock: null,
+      keyed: new Set(),
+      versions: new Set(),
+    });
   });
 });
 

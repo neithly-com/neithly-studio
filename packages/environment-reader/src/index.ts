@@ -24,4 +24,10 @@ export { type Deployed, type EnvironmentParams, EnvironmentReader } from "./envi
 export { EnvironmentError, RelayRefusal } from "./errors";
 export { routesOf } from "./routes";
 export { asQuery, needsRevision3 } from "./runs-query";
-export { checkVariables, declaredVariables, type VariablesCheck } from "./variables";
+export {
+  asksApiKey,
+  checkVariables,
+  declaredVariables,
+  expectedVariables,
+  type VariablesCheck,
+} from "./variables";

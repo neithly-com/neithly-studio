@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AdminReader, type AdminTarget } from "./admin-reader";
-import { checkVariables, declaredVariables } from "./variables";
+import { checkVariables, declaredVariables, expectedVariables } from "./variables";
 
 describe("declaredVariables", () => {
   it("keeps the names with a value, once, in the order of the file", () => {
@@ -112,5 +112,52 @@ describe("checkVariables", () => {
       state: "refused",
     });
     expect(await checkVariables(failing.reader, target, ["A"])).toMatchObject({ state: "failed" });
+  });
+});
+
+const lock = JSON.stringify({
+  version: 1,
+  extensions: {
+    "basic-auth": {
+      apps: ["api"],
+      env: [
+        { name: "BASIC_AUTH_SECRET", secret: true },
+        { name: "BASIC_AUTH_TOKEN_TTL", secret: false },
+      ],
+    },
+    "github-auth": { apps: ["admin"], env: [{ name: "GITHUB_AUTH_CLIENT_ID", secret: false }] },
+  },
+});
+
+describe("expectedVariables", () => {
+  const example = "BASIC_AUTH_SECRET=\nBASIC_AUTH_TOKEN_TTL=3600\nAPI_KEY=\n";
+  const none = { example, lock: null, slug: "api", asksKey: false };
+
+  it("expects the secrets of the modules of the application, though their line is empty", () => {
+    expect(expectedVariables({ ...none, lock })).toEqual(["BASIC_AUTH_SECRET"]);
+  });
+
+  // The value the install wrote is the default of the module: without it, the module still works.
+  it("leaves out a variable of a module that has a default", () => {
+    expect(expectedVariables({ ...none, lock })).not.toContain("BASIC_AUTH_TOKEN_TTL");
+  });
+
+  it("expects a variable of a module written with no default, only for its applications", () => {
+    const input = { ...none, lock, example: "GITHUB_AUTH_CLIENT_ID=\n" };
+
+    expect(expectedVariables({ ...input, slug: "admin" })).toEqual(["GITHUB_AUTH_CLIENT_ID"]);
+    expect(expectedVariables(input)).not.toContain("GITHUB_AUTH_CLIENT_ID");
+  });
+
+  it("expects API_KEY when a route of the application asks the key", () => {
+    expect(expectedVariables({ ...none, asksKey: true })).toEqual([
+      "BASIC_AUTH_TOKEN_TTL",
+      "API_KEY",
+    ]);
+  });
+
+  it("reads the example alone when the file of the modules is absent or unreadable", () => {
+    expect(expectedVariables(none)).toEqual(["BASIC_AUTH_TOKEN_TTL"]);
+    expect(expectedVariables({ ...none, lock: "{" })).toEqual(["BASIC_AUTH_TOKEN_TTL"]);
   });
 });

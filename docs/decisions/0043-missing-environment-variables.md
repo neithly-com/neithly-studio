@@ -42,7 +42,12 @@ it needs the variable.
 - A variable that has a default in the code and a value in `.env.example` (`PORT=3000`,
   `LOG_LEVEL=info`) is reported when the environment does not set it. The way to avoid it is the
   one the file already has: write it with no value.
-- A variable declared in no `.env.example` is not seen. The file is the declaration.
+- A variable declared in no `.env.example`, by no module and by no route is not seen.
+- Added on 22 December 2026 (test of the demo apps): the file alone missed what blocks an
+  application, since a secret has an empty line, and asked for a default a module wrote there. The
+  tool now also reads `nocode.extensions.json` (the secrets of the modules and their variables with
+  an empty line are expected; those written with their default are not) and the controllers of the
+  application (`API_KEY` is expected once a route asks the key).
 - Rejected: storing the values in the tool, hidden, and applying them at deploy (the original wording
   of the item). The tool does not deploy Staging and Production (ADR 0019), and a store of secrets
   would make the tool the most valuable target of the installation. Rejected too: an admin route
