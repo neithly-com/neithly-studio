@@ -12,8 +12,10 @@ import {
   withExtensionsModule,
 } from "./apply";
 import { extensionSchema } from "./extension";
+import { APP_KINDS } from "./index";
 import { nodeFunction, nodesObject } from "./node-names";
 import { planSchema } from "./plan";
+import { SOCKETS } from "./sockets";
 
 const APP_MODULE = `import { Module } from "@nestjs/common";
 import { APP_PIPE } from "@nestjs/core";
@@ -363,6 +365,45 @@ describe("installing a module", () => {
     expect(install(pinned).warnings).toEqual([
       "@node-rs/argon2: the project's ^2.0.0 is kept, the extension asks ^2.0.2",
     ]);
+  });
+});
+
+describe("the hook points of an application (ADR 0076)", () => {
+  it("refuses what no point of the application takes, and writes nothing", () => {
+    const { operations } = plan(true);
+    const file = "src/password.ts";
+    const more = planSchema.parse({
+      plan: 1,
+      settings: { registration: true },
+      operations: [
+        ...operations,
+        { op: "workflow", file },
+        { op: "hook", at: "api.imports@1", import: "X", from: "@repo/neithly-com--basic-auth/x" },
+        { op: "provider", kind: "mail", name: "smtp", file },
+      ],
+    });
+    const result = install(PROJECT, { plan: more });
+    expect(result.problems).toEqual([
+      "apps/api has no hook point for the workflow src/password.ts",
+      "apps/api has no hook point for the hook api.imports@1",
+      "apps/api has no hook point for a provider of the kind mail",
+    ]);
+    expect(result.changes).toEqual([]);
+  });
+
+  it("refuses a kind that declares no point, though the extension names it as a target", () => {
+    const extension = extensionSchema.parse({ ...basicAuth, targets: ["nestjs", "vite"] });
+    const result = install(PROJECT, { extension, apps: [{ folder: "site", kind: "vite" }] });
+    expect(result.problems).toContain(
+      "apps/site has no hook point for the route src/login.route.ts",
+    );
+    expect(result.changes).toEqual([]);
+  });
+
+  it("links every kind that declares points, and only those", () => {
+    expect(Object.keys(SOCKETS)).toEqual(
+      APP_KINDS.filter((kind) => kind.hookPoints).map((kind) => kind.id),
+    );
   });
 });
 

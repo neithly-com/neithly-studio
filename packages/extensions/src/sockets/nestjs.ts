@@ -115,7 +115,7 @@ export const nestjsSocket: Socket = (lock, folder, read) => {
   if (module === undefined) {
     return {
       files: [list],
-      problem: `apps/${folder} has no src/app.module.ts: only a NestJS API takes a module`,
+      problem: `apps/${folder} has no src/app.module.ts, which lists its extensions`,
     };
   }
   const content = withExtensionsModule(module);

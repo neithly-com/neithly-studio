@@ -1,4 +1,5 @@
 import type { Extension } from "./extension";
+import { missingHookPoints } from "./hook-points";
 import {
   type Lock,
   LOCK_FILE,
@@ -301,7 +302,7 @@ export function planInstall(input: InstallInput): InstallResult {
       problems.push(
         `apps/${app.folder} is a ${app.kind} application: ${extension.name} is for ${(extension.targets ?? []).join(", ")}`,
       );
-    }
+    } else problems.push(...missingHookPoints(plan, app.kind, `apps/${app.folder}`));
   }
 
   // Nothing more to say of a module that cannot go where it is asked.
