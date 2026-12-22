@@ -450,6 +450,8 @@ export class DraftsService {
             409,
             "file_exists",
             `${draft.path} has a draft on ${body.branch} already`,
+            undefined,
+            draft.path,
           );
         }
         saved.push(draftOf(row));

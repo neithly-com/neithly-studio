@@ -9,16 +9,9 @@ import { DB } from "#src/database";
 import { withImports, withoutAddedImports } from "#src/projects/branches/added-imports";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { PIECE_MARKS, RepositoryService } from "#src/projects/repository/repository.service";
-
-/** What the editor shows of a file: its draft, or the file of the branch. */
-interface Shown {
-  content: string;
-  base: string;
-  baseSha: string | null;
-  previous: string | null;
-}
 
 const SCHEMA = "packages/db/src/schema.ts";
 const ENGINE_EXPORT = 'export * from "@repo/workflow/tables";';
@@ -62,7 +55,7 @@ export class PiecesService {
     if (head === undefined) {
       throw new ExecutorError(404, "not_found", `No branch ${branch} with a commit`);
     }
-    const read = await this.reader(projectId, branch, head);
+    const read = await shownFiles(this.db, this.executor, { projectId, branch, head });
     const present: Piece[] = [];
     for (const [known, path] of PIECE_MARKS) {
       if (await read(path)) present.push(known);
@@ -165,42 +158,8 @@ export class PiecesService {
     return (await this.repositories.format(projectId, { branch, path, content })).content;
   }
 
-  private async reader(projectId: string, branch: string, head: string) {
-    const rows = await this.db
-      .select()
-      .from(draftsTable)
-      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
-    const byPath = new Map(rows.map((row) => [row.path, row]));
-    return async (path: string): Promise<Shown | undefined> => {
-      const draft = byPath.get(path);
-      if (draft) {
-        // A draft that deletes the file: it is not there.
-        if (draft.content === null) return undefined;
-        return {
-          content: draft.content,
-          base: draft.base,
-          baseSha: draft.baseSha,
-          previous: draft.updatedAt.toISOString(),
-        };
-      }
-      try {
-        const file = await this.executor.file(projectId, branch, path, head);
-        return file.content === null
-          ? undefined
-          : { content: file.content, base: head, baseSha: file.sha, previous: null };
-      } catch (error) {
-        if (isMissing(error)) return undefined;
-        throw error;
-      }
-    };
-  }
-
   /** The APIs the tool wrote on the branch, committed or not, the first declared first. */
-  private async apps(
-    projectId: string,
-    branch: string,
-    read: (path: string) => Promise<Shown | undefined>,
-  ) {
+  private async apps(projectId: string, branch: string, read: ReadShown) {
     let committed: string[] = [];
     try {
       const { entries } = await this.executor.tree(projectId, branch, "apps");
@@ -238,7 +197,7 @@ export class PiecesService {
   }
 
   /** The name the tool gave the monorepo, which the volumes of its databases take. */
-  private async title(projectId: string, read: (path: string) => Promise<Shown | undefined>) {
+  private async title(projectId: string, read: ReadShown) {
     const manifest = await read("package.json");
     const { name } = JSON.parse(manifest?.content ?? "{}") as { name?: string };
     const readme = await read("README.md");

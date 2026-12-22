@@ -43,6 +43,7 @@ import type { z } from "zod";
 import { DB } from "#src/database";
 import { isForeignKeyViolation, isUniqueViolation } from "#src/postgres-errors";
 import { bestEffort, messageOf } from "#src/projects/background";
+import type { ReadShown } from "#src/projects/branches/shown-files";
 import { OneAtATime } from "#src/projects/one-at-a-time";
 import {
   ExecutorClient,
@@ -101,6 +102,29 @@ const hostOf = (row: Row) =>
  * token, sealed. Every action goes through the executor's closed list; the token goes with the
  * one request that needs it.
  */
+/** A file a new application writes, as a draft holds it: on the head unless said otherwise. */
+interface ApplicationFile {
+  path: string;
+  content: string;
+  base?: string;
+  baseSha: string | null;
+  previous?: string | null;
+}
+
+const created = ({ path, content }: { path: string; content: string }): ApplicationFile => ({
+  path,
+  content,
+  baseSha: null,
+});
+
+async function piecesShown(read: ReadShown) {
+  const found: Piece[] = [];
+  for (const [piece, path] of PIECE_MARKS) {
+    if (await read(path)) found.push(piece);
+  }
+  return found;
+}
+
 @Injectable()
 export class RepositoryService {
   private readonly logger = new Logger(RepositoryService.name);
@@ -260,7 +284,7 @@ export class RepositoryService {
     projectId: string,
     app: { id: string; port: number; kind: string },
     others: readonly string[],
-    branch?: string,
+    read?: ReadShown,
   ) {
     try {
       // As the starter names the monorepo: the project's name, or its identifier when that gives none.
@@ -271,15 +295,15 @@ export class RepositoryService {
         if (model === undefined) {
           throw new ExecutorError(400, "invalid", `No kind ${app.kind} to make an application of`);
         }
-        return guestApplicationFiles(title, model, app).map((file) => ({ ...file, baseSha: null }));
+        return guestApplicationFiles(title, model, app).map((file) => created(file));
       }
-      const pieces = branch === undefined ? undefined : await this.piecesOn(projectId, branch);
-      if (branch !== undefined && pieces !== undefined && !pieces.includes("api")) {
-        return await this.apiPieceFiles(projectId, branch, title, app, pieces);
+      // As the branch is shown: a piece still in drafts is there.
+      const pieces = read === undefined ? undefined : await piecesShown(read);
+      if (read !== undefined && pieces !== undefined && !pieces.includes("api")) {
+        return await this.apiPieceFiles(read, title, app, pieces);
       }
-      return (await applicationFiles(title, app, others, { base: this.base }, pieces)).map(
-        (file) => ({ ...file, baseSha: null }),
-      );
+      const files = await applicationFiles(title, app, others, { base: this.base }, pieces);
+      return files.map((file) => created(file));
     } catch (error) {
       if (error instanceof DefinitionError) {
         throw new ExecutorError(400, "invalid", error.message);
@@ -310,28 +334,29 @@ export class RepositoryService {
    * changed. One changed by hand is not merged yet: a 409 names it.
    */
   private async apiPieceFiles(
-    projectId: string,
-    branch: string,
+    read: ReadShown,
     title: string,
     app: { id: string; port: number },
     pieces: readonly Piece[],
-  ) {
+  ): Promise<ApplicationFile[]> {
     const files = await pieceFiles(title, "api", { pieces }, [app], { base: this.base });
-    const written: { path: string; content: string; baseSha: string | null }[] = [];
-    for (const file of files) {
-      let baseSha: string | null = null;
-      if (file.before !== undefined) {
-        const now = await this.executor.file(projectId, branch, file.path);
-        baseSha = now.sha;
-        if (now.content !== file.before) {
-          throw new ExecutorError(
-            409,
-            "file_exists",
-            `${file.path} was changed since the project was made: the API piece cannot be added to it`,
-          );
-        }
+    const written: ApplicationFile[] = [];
+    for (const { path, content, before } of files) {
+      if (before === undefined) {
+        written.push(created({ path, content }));
+        continue;
       }
-      written.push({ path: file.path, content: file.content, baseSha });
+      const now = await read(path);
+      if (now?.content !== before) {
+        throw new ExecutorError(
+          409,
+          "file_exists",
+          `${path} was changed since the project was made: the API piece cannot be added to it`,
+          undefined,
+          path,
+        );
+      }
+      written.push({ ...now, path, content });
     }
     return written;
   }

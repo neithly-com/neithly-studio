@@ -5091,6 +5091,26 @@ export const parcelsTable = snakeCase.table("parcels", {
     const addPiece = (id: string, piece: string) =>
       api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
 
+    // « New table » in a project with no application, then « New application » (test-nocode).
+    it("takes a first application on a database still in drafts", async () => {
+      const id = await started([]);
+      await addPiece(id, "database").expect(201);
+
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+
+      const drafts = await draftsOf(id, "main");
+      const paths = drafts.map((draft) => draft.path);
+      expect(body.files).toContain("apps/billing/src/database.ts");
+      expect(paths).toContain("packages/db/src/schema.ts");
+      // Shared by both pieces: what each brings is in it.
+      const manifest = drafts.find((draft) => draft.path === "apps/billing/package.json")!.content;
+      expect(manifest).toContain("@repo/db");
+      await commitDrafts(id);
+    });
+
     it("adds the database a project lacks, as drafts, and nothing when it has it", async () => {
       const id = await withAnApi();
       const { body } = await addPiece(id, "database").expect(201);
