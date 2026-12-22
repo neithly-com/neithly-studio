@@ -31,6 +31,11 @@ code précédent continue de tourner.
 Une API de Dev peut prendre 1 Go de mémoire au plus. Au-delà, l'outil arrête l'API et la relance, et
 la page le dit. Une étape qui remplit la mémoire trois fois de suite échoue.
 
+Une API de Dev n’a pas d’adresse à elle : elle s’appelle depuis l’outil seulement, avec le mode test de
+l’éditeur. **Documentation**, sur la page de l’API, ouvre ses routes dans une page de l’outil, pour les
+personnes connectées. Pour qu’un autre programme ou un site appelle votre API, déployez-la en
+[Staging](#staging-et-production).
+
 Dev contient des données de test : le mode test peut les remettre à zéro.
 
 Un projet n'a qu'un seul Dev, partagé par toutes les personnes qui le modifient : le serveur fait
