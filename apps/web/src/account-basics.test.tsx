@@ -257,6 +257,52 @@ describe("the sessions, the activity and leaving", () => {
       .toEqual([{ method: "DELETE", path: "account", body: { password: "correct horse" } }]);
   });
 
+  const person = (id: string, name: string, role: string) => ({
+    id,
+    name,
+    email: `${id}@example.com`,
+    role,
+    avatarUrl: null,
+    createdAt: at,
+    disabledAt: null,
+    projects: [],
+  });
+
+  it("explains to the only admin why they cannot leave, in place of the button", async () => {
+    account();
+    worker.use(
+      http.get("*/people", () =>
+        HttpResponse.json({
+          people: [person(ADA.id, "Ada", "admin"), person("grace", "Grace", "developer")],
+        }),
+      ),
+    );
+    const screen = await renderApp("/account");
+    await expect.element(screen.getByText(/Vous êtes le seul admin/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Supprimer mon compte" }).elements()).toEqual([]);
+    await screen
+      .getByText(/Vous êtes le seul admin/)
+      .getByRole("link", { name: "Personnes" })
+      .click();
+    await expect.poll(() => screen.router.state.location.pathname).toBe("/people");
+  });
+
+  it("lets an admin leave while another one stays", async () => {
+    account();
+    worker.use(
+      http.get("*/people", () =>
+        HttpResponse.json({
+          people: [person(ADA.id, "Ada", "admin"), person("grace", "Grace", "admin")],
+        }),
+      ),
+    );
+    const screen = await renderApp("/account");
+    await expect
+      .element(screen.getByRole("button", { name: "Supprimer mon compte" }))
+      .toBeEnabled();
+    expect(screen.getByText(/Vous êtes le seul admin/).elements()).toEqual([]);
+  });
+
   it("says why the last admin cannot leave, and keeps the account", async () => {
     account();
     worker.use(
@@ -385,6 +431,21 @@ describe("what an admin does to a person", () => {
     expect(sent).toEqual([
       { method: "POST", path: `${GRACE.id}/password-reset`, body: { force: true } },
     ]);
+  });
+
+  it("starts again when it is opened again for the same person", async () => {
+    people();
+    const screen = await renderApp("/people");
+    await act(screen, "Réinitialiser le mot de passe");
+    await screen.getByLabelText(/Arrêter le mot de passe actuel/).click();
+    await screen.getByRole("button", { name: "Faire un lien" }).click();
+    await expect.element(screen.getByLabelText("Le lien, montré cette seule fois")).toBeVisible();
+    await screen.getByRole("button", { name: "Fermer" }).click();
+    await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+
+    await act(screen, "Réinitialiser le mot de passe");
+    await expect.element(screen.getByRole("button", { name: "Faire un lien" })).toBeVisible();
+    await expect.element(screen.getByLabelText(/Arrêter le mot de passe actuel/)).not.toBeChecked();
   });
 
   it("disables a person after a confirmation, and enables them again", async () => {

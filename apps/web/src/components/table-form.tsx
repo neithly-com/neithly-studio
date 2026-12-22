@@ -24,9 +24,11 @@ import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { ValueChip } from "#src/components/ui/value-chip";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/lib/data/type-words";
 import { listOf } from "#src/lib/format";
+import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 // The form of a table (gardening test of 2026-12-14, J3): its columns, each renamed, made optional
@@ -146,6 +148,7 @@ export function TableForm({
   oldVersionColumns?: readonly OldVersionColumn[] | undefined;
 }) {
   const { t } = useTranslation(["fields", "common"]);
+  const canWrite = useCanWrite();
   const titleId = useId();
   const rulesId = useId();
   const [narrow, sizeRef] = useNarrow();
@@ -204,7 +207,7 @@ export function TableForm({
           </p>
         )}
       </div>
-      {(edits || table.label !== undefined || table.doc !== undefined) && (
+      {((edits && canWrite) || table.label !== undefined || table.doc !== undefined) && (
         <TableDocumentation
           subject={table.name ?? table.declaredAs ?? "table"}
           label={table.label}
@@ -318,6 +321,7 @@ export function TableForm({
                 // Read by what the form cannot write now: its button stays, its field does not.
                 defaultDisabled={!edits || locked}
                 constraints={
+                  canWrite &&
                   columnConstrainable(column) && (
                     // Its fields say their own refusal, as a drawer's settings do.
                     <ColumnConstraintsButton
@@ -356,15 +360,17 @@ export function TableForm({
           </tbody>
         </table>
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        disabled={disabled}
-        onClick={addAtOnce}
-      >
-        <Plus aria-hidden /> {t("column.add")}
-      </Button>
+      <WritersOnly>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={disabled}
+          onClick={addAtOnce}
+        >
+          <Plus aria-hidden /> {t("column.add")}
+        </Button>
+      </WritersOnly>
       {table.checks && table.checks.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <h3 id={rulesId} className="text-xs font-medium text-muted-foreground">
@@ -377,7 +383,7 @@ export function TableForm({
                 className="flex items-start justify-between gap-2 rounded-md border bg-muted/40 px-2 py-1 font-mono text-[11px] break-all"
               >
                 <span>{check.code}</span>
-                {edits && (
+                {edits && canWrite && (
                   <RemoveButton
                     type="button"
                     label={t("rowCheck.remove", { name: check.name ?? check.code })}
@@ -392,14 +398,18 @@ export function TableForm({
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">{t("table.rulesHint")}</p>
+          <WritersOnly>
+            <p className="text-xs text-muted-foreground">{t("table.rulesHint")}</p>
+          </WritersOnly>
         </div>
       )}
-      <TableRowChecks
-        columns={table.columns}
-        disabled={disabled}
-        onAdd={(check) => write(() => edits!.edit({ kind: "check-add", table: place, ...check }))}
-      />
+      <WritersOnly>
+        <TableRowChecks
+          columns={table.columns}
+          disabled={disabled}
+          onAdd={(check) => write(() => edits!.edit({ kind: "check-add", table: place, ...check }))}
+        />
+      </WritersOnly>
       <TableIndexes
         indexes={table.indexes ?? []}
         columns={table.columns}
@@ -449,6 +459,7 @@ function ColumnLine({
   constraints: ReactNode;
 }) {
   const { t } = useTranslation("fields");
+  const canWrite = useCanWrite();
   const [name, setName] = useState(column.name);
   const [wasName, setWasName] = useState(column.name);
   if (column.name !== wasName) {
@@ -480,7 +491,10 @@ function ColumnLine({
   const pad = narrow ? "px-2" : "px-3";
   const fill = defaultOf(column);
   const [documenting, setDocumenting] = useState(false);
-  const documentationButton = (
+  // What it says of itself: a reader has nothing to open when it says nothing.
+  const documentationButton = (canWrite ||
+    column.label !== undefined ||
+    column.doc !== undefined) && (
     <IconButton
       type="button"
       label={t("tableDoc.open", { name: column.name })}
@@ -490,7 +504,7 @@ function ColumnLine({
       <BookText aria-hidden />
     </IconButton>
   );
-  const removeButton = !key && (
+  const removeButton = canWrite && !key && (
     <RemoveButton
       type="button"
       label={t("column.remove", { name: column.name })}
@@ -538,7 +552,7 @@ function ColumnLine({
               )}
             </span>
             {/* The key, and a list of values of Postgres, stay the code's. */}
-            {!key && !column.array && (
+            {canWrite && !key && !column.array && (
               <ColumnTypeButton
                 column={column}
                 tables={tables}
@@ -578,7 +592,7 @@ function ColumnLine({
           </td>
         )}
         <td className="px-1 py-1">
-          {narrow ? (
+          {narrow && (constraints || documentationButton || removeButton) ? (
             // A narrow card holds no row of buttons: they are one menu, which keeps their names.
             <PopoverRoot>
               <Popover.Trigger

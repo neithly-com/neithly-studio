@@ -1,4 +1,6 @@
 {
+  "readOnly": "Lecture seule",
+  "readOnlyHint": "Votre rôle, Lecteur, voit tout de ce projet et n'y change rien.",
   "productHome": "{{name}}, accueil",
   "nav": {
     "label": "Navigation",
@@ -128,7 +130,8 @@
       "rename": "Renommer le symbole",
       "cut": "Couper",
       "copyCode": "Copier",
-      "paste": "Coller"
+      "paste": "Coller",
+      "guideSearch": "Chercher dans le guide, sur une de ses pages"
     }
   },
   "keys": {
@@ -171,10 +174,26 @@
   "help": {
     "title": "Aide",
     "versions": {
-      "name": "Versions",
       "title": "Comment marchent les versions"
     },
-    "open": "Ouvrir l'aide de cette page"
+    "open": "Ouvrir l'aide de cette page",
+    "home": "Accueil",
+    "contents": "Sommaire du guide",
+    "onThisPage": "Sur cette page",
+    "previous": "← Précédent",
+    "next": "Suivant →",
+    "groups": {
+      "start": "Démarrer",
+      "build": "Construire",
+      "run": "Faire tourner",
+      "more": "Aller plus loin"
+    },
+    "search": {
+      "button": "Rechercher…",
+      "label": "Rechercher dans le guide",
+      "placeholder": "Rechercher dans le guide…",
+      "none": "Aucune section du guide ne contient ces mots."
+    }
   },
   "account": {
     "unreadable": "L'outil ne parvient pas à dire si vous êtes connecté.",

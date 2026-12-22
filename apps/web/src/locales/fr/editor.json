@@ -26,6 +26,7 @@
     },
     "checks": {
       "none": "Pas encore lancées : « Vérifier » les lance, sous « Non vérifiée » en haut de la page.",
+      "noneRead": "Pas encore lancées.",
       "running": "En cours",
       "passed": "Réussies",
       "failed": "En échec",
@@ -211,6 +212,7 @@
     "panes": "Volets de l'explorateur",
     "collapseAll": "Tout replier",
     "protectedBranch": "branche protégée",
+    "reader": "votre rôle ne fait que lire",
     "sides": {
       "files": "Fichiers",
       "search": "Rechercher"

@@ -36,6 +36,24 @@ describe("the key of a request that runs several workflows", () => {
     expect(await keysOf(key)).toEqual(keys);
   });
 
+  it("belongs to the person who is signed in, whatever their token of the day (S)", async () => {
+    const scope = async (currentUser: { id: string } | undefined, authorization: string) => {
+      const context = {
+        getType: () => "http",
+        switchToHttp: () => ({
+          getRequest: () => ({ headers: { "idempotency-key": "k", authorization }, currentUser }),
+          getResponse: () => ({ setHeader: () => undefined }),
+        }),
+      } as unknown as ExecutionContext;
+      const handler: CallHandler = { handle: () => of(null).pipe(map(() => requestKey()?.scope)) };
+      return firstValueFrom(new IdempotencyInterceptor().intercept(context, handler));
+    };
+    const ada = await scope({ id: "ada" }, "Bearer monday");
+    expect(await scope({ id: "ada" }, "Bearer tuesday")).toBe(ada);
+    expect(await scope({ id: "bob" }, "Bearer monday")).not.toBe(ada);
+    expect(await scope(undefined, "Bearer monday")).not.toBe(ada);
+  });
+
   it("has no key outside a request that carries one", () => {
     expect(requestKey()).toBeUndefined();
   });

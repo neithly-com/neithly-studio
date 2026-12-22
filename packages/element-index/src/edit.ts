@@ -5,6 +5,7 @@ import { syncDeclared } from "./edit-declared";
 import { setStepDoc } from "./edit-doc";
 import { editField, type FieldEdit } from "./edit-fields";
 import { insertPart } from "./edit-insert";
+import { movePart, unwrapPart, wrapParts } from "./edit-move";
 import { editSetting } from "./edit-options";
 import { writePasses } from "./edit-pass";
 import { removePart } from "./edit-remove";
@@ -26,7 +27,7 @@ import type { DbConnective, DbOperator, Reference, SchemaField } from "./types";
 // The code a change writes is already formatted, with the indentation of the place it goes.
 // The writer (edit-writer.ts) reads the file once; each kind of edit has its file: the settings
 // (edit-options.ts), the values (edit-values.ts), renaming (edit-rename.ts), removal
-// (edit-remove.ts), insertion (edit-insert.ts), the settings of the workflow itself
+// (edit-remove.ts), insertion (edit-insert.ts), moving parts (edit-move.ts), the settings of the workflow itself
 // (edit-workflow.ts), the code of a block of code (edit-code.ts), the steps that read or write the
 // database (edit-database.ts), with the names (edit-names.ts) and the imports (edit-imports.ts)
 // they check.
@@ -198,6 +199,7 @@ export type Edit =
    */
   | ({ kind: "method"; code: string } & PartAt)
   | { kind: "insert"; place: PartPlace; part: NewPart }
+  | MoveEdit
   /** The constraints of a field of a zod schema, as the popover « Contraintes · champ » sets them. */
   | ({ kind: "constraints" } & FieldConstraintsEdit)
   /** A field of a zod schema added, renamed, retyped, made a list or optional, or taken off. */
@@ -210,6 +212,19 @@ export type Edit =
   | DatabaseEdit
   | CaseEdit
   | WorkflowEdit;
+
+/**
+ * Parts that follow each other in one block, from the one at `at` to the one at `last` (that one
+ * alone without it), put somewhere else or in a new block; or a block taken off, what it holds
+ * staying in its place (#1106, edit-move.ts). Refused when a name would no longer be known where
+ * it is read, or when a return would leave something else.
+ */
+export type MoveEdit =
+  | { kind: "move"; at: number; last?: number; place: PartPlace }
+  /** `key` is numbered when the block has it already; a try has none. */
+  | { kind: "wrap"; at: number; last?: number; in: "group" | "transaction"; key: string }
+  | { kind: "wrap"; at: number; last?: number; in: "try" }
+  | { kind: "unwrap"; at: number };
 
 /**
  * An edit of the settings of a workflow (V2-workflow-reglages), the workflow named by its place
@@ -425,6 +440,7 @@ export type CaseEdit =
 export type SettingEdit = Exclude<
   Edit,
   | { kind: "remove" | "rename" | "code" | "method" | "insert" }
+  | MoveEdit
   | ValueEdit
   | DatabaseEdit
   | CaseEdit
@@ -462,6 +478,15 @@ function make(writer: Writer, edit: Edit) {
       break;
     case "insert":
       insertPart(writer, edit.place, edit.part);
+      break;
+    case "move":
+      movePart(writer, edit);
+      break;
+    case "wrap":
+      wrapParts(writer, edit);
+      break;
+    case "unwrap":
+      unwrapPart(writer, edit.at);
       break;
     case "field":
       if (edit.in === "values") setColumn(writer, edit);

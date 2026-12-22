@@ -105,6 +105,20 @@ class BookWorkflow implements WorkflowRun<z.output<typeof bookInput>, string> {
   }
 }
 
+/** Who calls comes beside the input: `Workflows.run` gives it, nothing else can. */
+@Workflow({
+  slug: "probe-mine",
+  trigger: { type: "http" },
+  input: z.object({ word: z.string() }),
+})
+class MineWorkflow implements WorkflowRun<{ word: string }, string, { id: string }> {
+  constructor(@Inject(Greeter) private readonly greeter: Greeter) {}
+
+  async run(input: { word: string }, currentUser: { id: string }) {
+    return `${this.greeter.greet(currentUser.id)}: ${JSON.stringify(input)}`;
+  }
+}
+
 /** The requests of `RentWorkflow` under way, for each van and at most at once. */
 const renting = { now: new Map<string, number>(), most: 0 };
 
@@ -153,6 +167,7 @@ class BookController {
     Greeter,
     BookWorkflow,
     GreetWorkflow,
+    MineWorkflow,
     QuoteWorkflow,
     RentWorkflow,
     OnPingWorkflow,
@@ -205,6 +220,30 @@ describe("the workflows of the modules of the app", () => {
   it("runs a workflow whose step is a method, with what its class injects", async () => {
     await expect(app.get(Workflows).run(QuoteWorkflow, { quantity: 3 })).resolves.toBe(
       "hello buyer: 15",
+    );
+  });
+
+  it("gives a workflow its caller, which the input cannot replace", async () => {
+    const workflows = app.get(Workflows);
+    const forged = { word: "hi", currentUser: { id: "eve" } };
+
+    await expect(workflows.run(MineWorkflow, forged, { id: "ada" })).resolves.toBe(
+      'hello ada: {"word":"hi"}',
+    );
+    // Two at once: each keeps its own.
+    await expect(
+      Promise.all(["ada", "bob"].map((id) => workflows.run(MineWorkflow, { word: id }, { id }))),
+    ).resolves.toEqual(['hello ada: {"word":"ada"}', 'hello bob: {"word":"bob"}']);
+  });
+
+  it("refuses a workflow that asks for a caller and gets none", async () => {
+    // @ts-expect-error A route that does not give the caller fails the type check.
+    const forgotten = app.get(Workflows).run(MineWorkflow, { word: "hi" });
+    await expect(forgotten).rejects.toMatchObject({ status: 401 });
+    // As the engine runs it, for an event or a launch.
+    const definition = app.get<WorkflowCatalog>(WORKFLOW_CATALOG).definitions.get(MineWorkflow)!;
+    await expect(app.get<Engine>(ENGINE).runSync(definition, { word: "hi" })).rejects.toMatchObject(
+      { status: 401 },
     );
   });
 

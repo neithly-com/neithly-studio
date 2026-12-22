@@ -1,6 +1,9 @@
 # 0069. A route can ask for a signed-in user, with roles
 
-Date: 22 December 2026. Status: accepted, not built yet (#1130). Adds a third access to the two of
+Date: 22 December 2026. Status: accepted, built in part (#1130): the code of
+the generated projects is. The editor, the errors the check of a project reports and the runtime of
+the extensions written with the piece come with #1134, the roles in the console with #1135, the test
+mode with #1136. Adds a third access to the two of
 ADR 0041, gives ADR 0060 the identity it lacked to scope a key, makes one exception to the read-only
 environments of ADR 0024, and changes who answers for a user in ADR 0051 and ADR 0068.
 

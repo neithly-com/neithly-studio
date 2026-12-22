@@ -18,10 +18,13 @@ export function ColumnsPanel<TData extends RowData>({
   table,
   save,
   reset,
+  size = "icon-xs",
 }: {
   table: ReactTable<typeof layoutFeatures, TData>;
   save: (change: Partial<ColumnPreferences>) => void;
   reset: () => void;
+  /** `icon-xs` in the header of a table (24 px), `icon` in the toolbar of a list (30 px). */
+  size?: "icon-xs" | "icon";
 }) {
   const { t } = useTranslation("common");
   const columns = new Map(table.getAllLeafColumns().map((column) => [column.id, column]));
@@ -38,10 +41,10 @@ export function ColumnsPanel<TData extends RowData>({
     <PopoverRoot>
       <Popover.Trigger
         render={
-          <IconButton size="icon-sm" label={t("table.columnsHint")} title={t("table.columns")} />
+          <IconButton size={size} label={t("table.columnsHint")} title={t("table.columns")} />
         }
       >
-        <Columns3 aria-hidden />
+        <Columns3 aria-hidden className="size-4" />
       </Popover.Trigger>
       {/* Within the room the screen leaves: a phone held sideways has less than its height. */}
       <PopoverPopup

@@ -19,13 +19,14 @@ function gate(results: string) {
   return spawnSync("bash", ["-e", "-c", script], { env: { RESULTS: results } }).status;
 }
 
-describe("the runs of dev", () => {
-  it("wait for each other instead of being cancelled, in one group", () => {
+describe("the runs of dev and of staging", () => {
+  it("wait for each other instead of being cancelled, in one group each", () => {
     expect(workflow).toContain(
       "github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dev'",
     );
+    expect(workflow).toContain("github.ref == 'refs/heads/staging' && 'staging'");
     expect(workflow).toContain(
-      "cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/dev' }}",
+      "cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/staging' }}",
     );
   });
 
