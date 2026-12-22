@@ -16,7 +16,15 @@ import { environmentSettingsLink, type EnvironmentPlace, homeLink } from "#src/l
 export const Route = createFileRoute("/projects/$project/environments/$environment/apps/$app/")({
   // The part of an API shown; none: its overview.
   validateSearch: z.object({
-    tab: z.enum(APPLICATION_TABS).optional().catch(undefined),
+    // « performance » and « logs » were tabs of their own: an address kept from then lands on
+    // the tab that holds both.
+    tab: z
+      .preprocess(
+        (value) => (value === "performance" || value === "logs" ? "monitoring" : value),
+        z.enum(APPLICATION_TABS),
+      )
+      .optional()
+      .catch(undefined),
   }),
   component: GatedApplicationPage,
 });

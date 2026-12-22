@@ -60,3 +60,36 @@ describe("the desktop application, in the settings", () => {
     expect(screen.getByRole("heading", { name: "Application de bureau" }).query()).toBeNull();
   });
 });
+
+describe("the desktop application, in the header of a browser (R10)", () => {
+  const header = (screen: Awaited<ReturnType<typeof renderApp>>) =>
+    screen.getByRole("link", { name: "Télécharger l'application bureau" });
+
+  beforeEach(() => localStorage.removeItem("nocode.desktop-downloaded"));
+
+  it("offers the installer of this system on every page, and leaves it once pressed", async () => {
+    delete (window as { desktop?: unknown }).desktop;
+    const screen = await renderApp("/settings");
+    const button = header(screen);
+    await expect
+      .element(button)
+      .toHaveAttribute("href", expect.stringContaining("/releases/latest/download/nocode-"));
+    // Discreet: no button of its own colour, and it ends the bar.
+    const bar = button.element().closest("header")!.getBoundingClientRect();
+    expect(button.element().getBoundingClientRect().right).toBeGreaterThan(bar.right - 200);
+
+    // The download itself is the browser's: only the click is kept.
+    button.element().addEventListener("click", (event) => event.preventDefault());
+    await button.click();
+    // Still there as the click ends, so that the browser can follow the link; gone a moment later.
+    expect(header(screen).query()).not.toBeNull();
+    await expect.poll(() => header(screen).query(), { timeout: 4000 }).toBeNull();
+    expect(localStorage.getItem("nocode.desktop-downloaded")).toBe("1");
+  });
+
+  it("is not there in the application, which is the one downloaded", async () => {
+    const screen = await renderApp("/settings");
+    await expect.element(screen.getByRole("heading", { name: "Version de l'outil" })).toBeVisible();
+    expect(header(screen).query()).toBeNull();
+  });
+});

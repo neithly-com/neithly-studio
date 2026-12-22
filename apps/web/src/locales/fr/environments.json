@@ -109,7 +109,11 @@
     "byBrowser": "Ce navigateur lit chaque application sur votre machine, avec la clé qu'il garde.",
     "noneDeployed": "Aucune application déployée.",
     "allUp": "Chaque application répond.",
-    "slugHint": "L'identifiant ne change pas : il est dans les adresses.",
+    "sections": {
+      "identity": "Identité",
+      "appearance": "Apparence",
+      "branch": "Branche"
+    },
     "branch": "Branche du dépôt",
     "branchHint": "Celle qu'il fait tourner : dev pour Local et Dev, staging, la branche principale pour la Production.",
     "branchNone": "Aucune branche",

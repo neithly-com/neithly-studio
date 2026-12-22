@@ -58,7 +58,12 @@ const compiler = rspack([
     entry: { main: "./src/main.ts" },
     plugins: [
       new rspack.CopyRspackPlugin({
-        patterns: [{ from: "src/connect", to: "connect" }],
+        patterns: [
+          { from: "src/connect", to: "connect" },
+          // The icon of the window (Linux and Windows read it from there; the installers take
+          // `build/icon.png`, which is the same picture).
+          { from: "build/icon.png", to: "icon.png" },
+        ],
       }),
     ],
   },

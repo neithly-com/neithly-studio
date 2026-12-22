@@ -1,7 +1,7 @@
 import { servesFeature } from "@repo/schemas";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Cpu, Gauge, type LucideIcon, MemoryStick, Waypoints } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { useReadApplicationMetrics } from "#src/api/generated/api";
@@ -88,46 +88,6 @@ export function NotMeasured({
         ? t(`unserved.${what}`, { name })
         : t(`outdated.${what}`, { name, revision: revision ?? "?", needed: MEASURES_REVISION })}
     </p>
-  );
-}
-
-/**
- * The tab « Performances » of the page of an API: its measures, over the window it picks. Its
- * heading is for a screen reader: the tab says it.
- */
-export function PerformanceTab({
-  place,
-  name,
-  applicationId,
-  revision,
-  features,
-}: {
-  place: EnvironmentPlace;
-  name: string;
-  applicationId: string;
-  revision: number | null;
-  /** The features its meta lists, when the platform gives them. */
-  features?: readonly string[] | undefined;
-}) {
-  const { t } = useTranslation("monitoring");
-  const [span, setSpan] = useState<MeasureWindow>("1h");
-  const headingId = useId();
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="sr-only">
-        {t("performance.title")}
-      </h2>
-      {measures(revision, features) ? (
-        <>
-          <div className="flex justify-end">
-            <WindowChoice value={span} onChange={setSpan} />
-          </div>
-          <Performance place={place} applicationId={applicationId} span={span} />
-        </>
-      ) : (
-        <NotMeasured name={name} revision={revision} what="measures" />
-      )}
-    </section>
   );
 }
 

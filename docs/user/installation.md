@@ -171,7 +171,9 @@ made with GitHub keeps no password: make a passkey before unlinking GitHub from 
 If you prefer a window of its own to a tab of your browser, install the desktop application. It is
 the same console, in a window: it holds no server, so the tool must run first (steps 1 to 4).
 
-1. Download the installer of your system: in the tool, **Preferences**, **Desktop application**, or
+1. Download the installer of your system: the discreet **Desktop app** button at the right of the
+   top bar (it goes once pressed; a browser cannot tell that the application is installed), in the
+   tool, **Preferences**, **Desktop application**, or
    the [last release](https://github.com/neithly-com/nocode-platform/releases/latest): `.exe` for
    Windows, `.dmg` for macOS, `.AppImage` for Linux (`chmod +x` it, then run it).
 2. Open it. The installers are not signed yet, so the system warns the first time: on Windows,

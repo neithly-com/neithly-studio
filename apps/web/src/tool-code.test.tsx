@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { ToolCode } from "#src/api/generated/api.schemas";
-import { setPreferences } from "#src/lib/preferences";
 import { localRepository, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -13,7 +12,6 @@ import { mockApi, renderApp } from "#src/testing";
 const worker = mockApi();
 
 const PAGE = `/projects/${project.slug}/settings?tab=update`;
-const ADA = { name: "Ada", email: "ada@example.com" };
 const [HEAD, BASE, UPDATE] = ["a", "b", "c"].map((letter) => letter.repeat(40)) as [
   string,
   string,
@@ -91,8 +89,7 @@ function serve(of: (branch: string) => ToolCode, answer?: () => Response) {
 
 /** The tab « Mise à jour » of the settings, where the update is read as it opens. */
 async function openTab() {
-  setPreferences({ author: ADA });
-  const screen = await renderApp(PAGE, { keepPreferences: true });
+  const screen = await renderApp(PAGE);
   const tab = screen.getByRole("region", { name: "Code de l'outil" });
   return {
     screen,
@@ -134,7 +131,6 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
         head: HEAD,
         base: BASE,
         update: UPDATE,
-        author: ADA,
         files: [],
       },
     ]);

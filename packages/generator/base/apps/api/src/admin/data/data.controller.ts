@@ -60,7 +60,7 @@ const row = z.record(z.string(), z.unknown());
 /** The values of the columns of a primary key: the row they name. */
 const key = z.record(z.string(), z.unknown());
 
-const tablesResponse = z
+export const tablesResponse = z
   .object({
     /** Whether the rows may be written here: in development, or where ADMIN_DATA_WRITES opens it. */
     writes: z.boolean(),
@@ -75,6 +75,9 @@ const tablesResponse = z
             hasDefault: z.boolean(),
             primaryKey: z.boolean(),
             values: z.array(z.string()).optional(),
+            // Revision 23. The response is serialized through this schema: a key it does not name is
+            // dropped, so the mark has to be listed here too.
+            private: z.literal(true).optional(),
           }),
         ),
         primaryKey: z.array(z.string()),

@@ -202,6 +202,7 @@ describe("adding a module to a project", () => {
     expect(preview).toMatchObject({
       plan: "loud=true",
       problems: [],
+      renamable: [],
       routes: [
         { method: "GET", path: "/hello" },
         { method: "GET", path: "/shout" },

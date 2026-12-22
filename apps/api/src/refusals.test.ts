@@ -19,7 +19,8 @@ function sources(folder: string): string[] {
 function thrown() {
   const codes = new Map<string, string>();
   const pattern = /refuse\s*\.\s*\w+\(\s*"([a-z_]+)"/g;
-  const classes = /problem:\s*"(wrong_credentials)"/g;
+  // Codes written by hand, where Nest is not reached yet or a class owns its body.
+  const classes = /problem:\s*"(wrong_credentials|host_not_allowed)"/g;
   for (const path of sources(join(import.meta.dirname))) {
     const text = readFileSync(path, "utf8");
     for (const match of text.matchAll(pattern)) codes.set(match[1]!, path);

@@ -10,6 +10,12 @@ import type { Environment, Project, Projects } from "#src/api/generated/api.sche
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { BranchSelect } from "#src/components/branch-select";
 import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
+import {
   type DeploymentApplication,
   type DeploymentDraft,
   DeploymentFields,
@@ -369,9 +375,9 @@ export function EnvironmentForm({
             className="flex flex-col gap-4 rounded-xl border bg-card p-4"
           >
             <h2 id={`${id}-name`} className="text-base font-semibold">
-              {t("common:fields.name")}
+              {t("form.sections.identity")}
             </h2>
-            <div className="grid gap-4 @lg/page:grid-cols-2">
+            <div className="grid gap-4 @lg/page:grid-cols-[1fr_auto]">
               <Field data-invalid={errors.name !== undefined}>
                 <FieldLabel htmlFor={`${id}-env-name`}>{t("common:fields.name")}</FieldLabel>
                 <Input
@@ -387,26 +393,44 @@ export function EnvironmentForm({
                 />
                 {errors.name !== undefined && <FieldError errors={[{ message: errors.name }]} />}
               </Field>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5 @lg/page:min-w-32">
                 <span className="text-sm font-medium">{t("projects:settings.slug")}</span>
-                <code className="py-1 font-mono text-sm">{environment.slug}</code>
-                <p className="text-sm text-muted-foreground">{t("form.slugHint")}</p>
+                <code className="py-1.5 font-mono text-sm">{environment.slug}</code>
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
               <span className="font-medium text-foreground">{kind.label}</span> {kind.text}
             </p>
+          </section>
+
+          <section
+            aria-labelledby={`${id}-look`}
+            className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+          >
+            <h2 id={`${id}-look`} className="text-base font-semibold">
+              {t("form.sections.appearance")}
+            </h2>
             {/* Its colour is the accent of its pages: where one is, at a glance. */}
             <AppearanceFields
               of="environment"
               icon={look.icon}
               color={look.color}
+              name={name}
               onChange={(value) => {
                 setLook(value);
                 setSaved(false);
               }}
             />
-            <div className="grid gap-4 @lg/page:grid-cols-2">
+          </section>
+
+          <section
+            aria-labelledby={`${id}-branch-section`}
+            className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+          >
+            <h2 id={`${id}-branch-section`} className="text-base font-semibold">
+              {t("form.sections.branch")}
+            </h2>
+            <div className="flex flex-col gap-5">
               <Field data-invalid={errors.branch !== undefined}>
                 <FieldLabel htmlFor={`${id}-branch`}>{t("form.branch")}</FieldLabel>
                 {knownBranches.length > 0 ? (
@@ -456,23 +480,33 @@ export function EnvironmentForm({
                   <FieldError errors={[{ message: errors.branch }]} />
                 )}
               </Field>
-              <div className="flex flex-col gap-1.5">
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <Switch
-                    checked={protectedBranch}
-                    disabled={sending}
-                    aria-describedby={`${id}-protected-description`}
-                    onCheckedChange={(checked) => {
-                      setProtectedBranch(checked);
-                      setSaved(false);
-                    }}
-                  />
-                  {t("form.protected")}
-                </label>
-                <p id={`${id}-protected-description`} className="text-sm text-muted-foreground">
-                  {t("form.protectedHint")}
-                </p>
-              </div>
+              <label
+                htmlFor={`${id}-protected`}
+                className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border p-3"
+              >
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span id={`${id}-protected-label`} className="text-sm font-medium">
+                    {t("form.protected")}
+                  </span>
+                  <span
+                    id={`${id}-protected-description`}
+                    className="text-sm text-muted-foreground"
+                  >
+                    {t("form.protectedHint")}
+                  </span>
+                </span>
+                <Switch
+                  id={`${id}-protected`}
+                  aria-labelledby={`${id}-protected-label`}
+                  checked={protectedBranch}
+                  disabled={sending}
+                  aria-describedby={`${id}-protected-description`}
+                  onCheckedChange={(checked) => {
+                    setProtectedBranch(checked);
+                    setSaved(false);
+                  }}
+                />
+              </label>
             </div>
           </section>
 
@@ -625,28 +659,27 @@ export function EnvironmentForm({
         className="max-w-[27.5rem] p-5"
       >
         <div className="flex flex-col gap-4">
-          <Dialog.Title className="text-base font-semibold">
-            {t("form.saveAnywayTitle")}
-          </Dialog.Title>
-          <Dialog.Description render={<div />} className="flex flex-col gap-3 text-sm">
-            <p>{t("form.unexpected", { count: failures?.length ?? 0 })}</p>
-            <ul className="flex list-disc flex-col gap-1 pl-5">
-              {failures?.map(({ application, text }) => (
-                <li key={application.slug}>
-                  <Trans
-                    t={t}
-                    i18nKey="form.failureOf"
-                    values={{ name: application.name, text }}
-                    components={{ name: <span className="font-medium" /> }}
-                  />
-                </li>
+          <ConfirmHeading title={t("form.saveAnywayTitle")} risk="warning" />
+          <Consequences>
+            <Consequence
+              tone="warning"
+              title={t("form.unexpected", { count: failures?.length ?? 0 })}
+            >
+              {(failures ?? []).map(({ application, text }) => (
+                <Trans
+                  key={application.slug}
+                  t={t}
+                  i18nKey="form.failureOf"
+                  values={{ name: application.name, text }}
+                  components={{ name: <span className="font-medium" /> }}
+                />
               ))}
-            </ul>
-            <p className="text-muted-foreground">
+            </Consequence>
+            <Consequence tone="note">
               {t("form.savedAllTheSame", { count: failures?.length ?? 0 })}
-            </p>
-          </Dialog.Description>
-          <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+            </Consequence>
+          </Consequences>
+          <ConfirmActions>
             <Dialog.Close render={<Button variant="ghost" />}>{t("form.backToForm")}</Dialog.Close>
             <Button
               onClick={() => {
@@ -656,7 +689,7 @@ export function EnvironmentForm({
             >
               {t("form.saveAnyway")}
             </Button>
-          </div>
+          </ConfirmActions>
         </div>
       </DialogShell>
     </>

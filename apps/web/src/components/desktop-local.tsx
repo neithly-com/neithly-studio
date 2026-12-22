@@ -2,6 +2,7 @@ import { Play, Square } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AnsiText } from "#src/components/ansi-text";
 import { Button } from "#src/components/ui/button";
 import { type DesktopLocal, type DesktopLocalStatus } from "#src/lib/desktop";
 
@@ -88,7 +89,7 @@ export function DesktopLocalControl({
             {t("local.desktop.output")}
           </summary>
           <pre className="mt-2 max-h-60 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">
-            {status.log.slice(-40).join("\n")}
+            <AnsiText text={status.log.slice(-40).join("\n")} />
           </pre>
         </details>
       )}

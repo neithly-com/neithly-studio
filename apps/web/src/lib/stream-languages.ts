@@ -1,6 +1,7 @@
 import { StreamLanguage, type StreamParser } from "@codemirror/language";
 import { dockerFile } from "@codemirror/legacy-modes/mode/dockerfile";
 import { python } from "@codemirror/legacy-modes/mode/python";
+import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { pgSQL } from "@codemirror/legacy-modes/mode/sql";
 
 // The files that no Lezer grammar of the console reads: an environment file, a Dockerfile, the code
@@ -60,3 +61,6 @@ export const sqlLanguage = StreamLanguage.define(pgSQL);
  * reads it for the errors and the completion.
  */
 export const pythonLanguage = StreamLanguage.define(python);
+
+/** A shell command, such as the `curl` call an example gives: its words, strings and flags. */
+export const shellLanguage = StreamLanguage.define(shell);

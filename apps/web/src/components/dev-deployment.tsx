@@ -14,6 +14,7 @@ import {
   useReadDev,
 } from "#src/api/generated/api";
 import type { DevStateApplicationsItem as DevApplication } from "#src/api/generated/api.schemas";
+import { AnsiText } from "#src/components/ansi-text";
 import { JobDialog, running, STEP_NAMES } from "#src/components/checks-status";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
@@ -24,7 +25,6 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { withoutAnsi } from "#src/lib/ansi";
 import { projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -84,7 +84,7 @@ function Logs({ application }: { application: DevApplication }) {
             ref={scrollToEnd}
             className="min-h-0 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap"
           >
-            {withoutAnsi(application.output)}
+            <AnsiText text={application.output} />
           </pre>
         )}
         <div className="flex justify-end">
