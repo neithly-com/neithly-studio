@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -1376,6 +1376,160 @@ describe("the checks of a branch", () => {
     expect(existsSync(join(work, "check.mjs"))).toBe(true);
     expect(existsSync(join(work, "node_modules"))).toBe(true);
   }, 120_000);
+
+  describe("for the editor", () => {
+    const ask = (id: string, install?: "auto" | "retry") =>
+      checks
+        .get(WorkspacesService)
+        .startLanguageServer(id, "main", undefined, "typescript", install)
+        .then(
+          () => undefined,
+          (error: unknown) => error as { code: number; reason: string },
+        );
+    const installs = async (id: string) =>
+      (await call("get", `/v1/projects/${id}/jobs?kind=install`).expect(200)).body.jobs as {
+        id: string;
+        status: string;
+        steps: { name: string; status: string }[];
+      }[];
+
+    /** Waits for the latest install of a project: a test must not end under a job that runs. */
+    const settle = async (id: string) => {
+      const [latest] = await installs(id);
+      if (latest) await ended(id, latest.id);
+    };
+
+    it("installs a branch that has no dependencies when the editor asks, and only once", async () => {
+      const { id } = await project();
+      // A reader, or an editor that does not ask: nothing is installed.
+      expect(await ask(id)).toMatchObject({ code: CLOSE.notInstalled });
+      expect(await installs(id)).toHaveLength(0);
+
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing, reason: "installing" });
+      // The editor connects again while it runs: the same job, not another.
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+      const [job] = await installs(id);
+      expect(await installs(id)).toHaveLength(1);
+      const ran = await ended(id, job!.id);
+      expect(ran.status).toBe("passed");
+      expect(ran.steps.map((step: { name: string }) => step.name)).toEqual(["checkout", "install"]);
+      expect(existsSync(join(root, "checks", id, "work", "main", "node_modules"))).toBe(true);
+
+      // Installed, and the project has no TypeScript: another install would change nothing.
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.notInstalled });
+      expect(await installs(id)).toHaveLength(1);
+    }, 120_000);
+
+    it("does not install again a branch whose install failed, until the editor retries", async () => {
+      const { id } = await project({
+        "package.json": JSON.stringify({
+          name: "essai",
+          private: true,
+          dependencies: { missing: "file:./nowhere" },
+        }),
+      });
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+      const [first] = await installs(id);
+      expect((await ended(id, first!.id)).status).toBe("failed");
+
+      // Asked again and again, by every tab: it says so, and starts nothing.
+      expect(await ask(id, "auto")).toMatchObject({
+        code: CLOSE.installFailed,
+        reason: "install_failed",
+      });
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installFailed });
+      expect(await installs(id)).toHaveLength(1);
+
+      // The person asks: one more try.
+      expect(await ask(id, "retry")).toMatchObject({ code: CLOSE.installing });
+      expect(await installs(id)).toHaveLength(2);
+      await settle(id);
+    }, 120_000);
+
+    it("does not start an install again when its checkout failed, until the editor retries", async () => {
+      const { id } = await project();
+      const service = checks.get(WorkspacesService);
+      // The checkout fails (the repository does not answer): the install step is skipped.
+      const checkout = vi
+        .spyOn(
+          service as unknown as { checkout: (...args: unknown[]) => Promise<unknown> },
+          "checkout",
+        )
+        .mockRejectedValue(new Error("the remote does not answer"));
+      try {
+        expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+        const [first] = await installs(id);
+        const ran = await ended(id, first!.id);
+        expect(ran.status).toBe("failed");
+        expect(ran.steps.map((step: { status: string }) => step.status)).toEqual([
+          "failed",
+          "skipped",
+        ]);
+        // Every connection says it failed, and none starts a job.
+        expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installFailed });
+        expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installFailed });
+        expect(await installs(id)).toHaveLength(1);
+        expect(await ask(id, "retry")).toMatchObject({ code: CLOSE.installing });
+        expect(await installs(id)).toHaveLength(2);
+        await settle(id);
+      } finally {
+        checkout.mockRestore();
+      }
+    }, 120_000);
+
+    it("leaves the dependencies of a project that has an editor open", async () => {
+      const { id } = await project();
+      await ask(id, "auto");
+      const [job] = await installs(id);
+      await ended(id, job!.id);
+      const service = checks.get(WorkspacesService);
+      const slots = (service as unknown as { languageServers: Map<string, Set<object>> })
+        .languageServers;
+      slots.set(id, new Set([{ server: undefined }]));
+      try {
+        const { removed } = await service.sweepInactive(Date.now() + 15 * 24 * 60 * 60_000);
+        expect(removed).not.toContain(`${id}/work/main`);
+        expect(existsSync(join(root, "checks", id, "work", "main", "node_modules"))).toBe(true);
+      } finally {
+        slots.delete(id);
+      }
+    }, 120_000);
+
+    it("does not install while a job of the branch runs, and installs a branch that is gone no more", async () => {
+      const { id } = await project();
+      const { body: started } = await call("post", `/v1/projects/${id}/jobs`)
+        .send({ kind: "checks", branch: "main" })
+        .expect(202);
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+      expect(await installs(id)).toHaveLength(0);
+      await ended(id, started.id);
+      expect(await ask(randomUUID(), "auto")).toMatchObject({ code: CLOSE.notFound });
+    }, 120_000);
+
+    it("removes the dependencies of the branches nobody used for two weeks, and keeps the others", async () => {
+      const used = await project();
+      const old = await project();
+      for (const { id } of [used, old]) {
+        await ask(id, "auto");
+        const [job] = await installs(id);
+        await ended(id, job!.id);
+      }
+      const folder = (id: string) => join(root, "checks", id, "work", "main");
+      // Fifteen days later for the one nobody opened: the other was used a day before.
+      const later = Date.now() + 15 * 24 * 60 * 60_000;
+      const day = new Date(later - 24 * 60 * 60_000);
+      await utimes(join(folder(used.id), "node_modules"), day, day);
+      const { removed } = await checks.get(WorkspacesService).sweepInactive(later);
+      expect(removed).toContain(`${old.id}/work/main`);
+      expect(removed).not.toContain(`${used.id}/work/main`);
+      expect(existsSync(folder(old.id))).toBe(false);
+      expect(existsSync(join(folder(used.id), "node_modules"))).toBe(true);
+
+      // Opened again: installed again, as the first time.
+      expect(await ask(old.id, "auto")).toMatchObject({ code: CLOSE.installing });
+      await settle(old.id);
+    }, 120_000);
+  });
 
   it("runs the tests of a branch as a job of its own, and keeps what they wrote", async () => {
     const files = {

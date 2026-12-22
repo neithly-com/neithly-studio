@@ -9123,6 +9123,23 @@ describe("the language server of the editor", () => {
     await editor.closed;
   });
 
+  it("tells the executor to install the branch when the editor asks, and drops what it does not know", async () => {
+    const id = await withRepository();
+    for (const value of ["1", "retry", "yes"]) {
+      const editor = open(`/projects/${id}/repository/lsp?branch=main&install=${value}`);
+      await once(editor.socket, "open");
+      editor.socket.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }));
+      await vi.waitFor(() => expect(editor.messages).toHaveLength(1));
+      editor.socket.close();
+      await editor.closed;
+    }
+    expect(seen.map((each) => each.url)).toEqual([
+      `/v1/projects/${id}/lsp?branch=main&install=1`,
+      `/v1/projects/${id}/lsp?branch=main&install=retry`,
+      `/v1/projects/${id}/lsp?branch=main`,
+    ]);
+  });
+
   it("passes the closes of the executor on, and says a project without repository", async () => {
     const id = await withRepository();
     expect(await open(`/projects/${id}/repository/lsp?branch=dev`).closed).toEqual({

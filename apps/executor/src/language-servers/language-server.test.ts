@@ -40,6 +40,8 @@ describe("the closes and the root of the editor", () => {
       notFound: 4404,
       idle: 4408,
       notInstalled: 4409,
+      installing: 4410,
+      installFailed: 4411,
       busy: 4429,
       failed: 4500,
     });

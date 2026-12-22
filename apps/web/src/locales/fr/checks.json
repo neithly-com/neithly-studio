@@ -113,6 +113,9 @@
     "runAgain": "Relancer la mise à jour des paquets",
     "ofCode": "Paquets de <code>{{branch}}</code>"
   },
+  "install": {
+    "ofCode": "Installation de <code>{{branch}}</code>"
+  },
   "answers": {
     "missing": "Choisissez pour chacun : renommage ou ajout.",
     "notStarted": "Rien n'est lancé : {{why}}",
