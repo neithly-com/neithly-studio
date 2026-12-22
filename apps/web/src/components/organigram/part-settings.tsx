@@ -127,6 +127,8 @@ export function useCommit<T>({
     setError(undefined);
     setSent(undefined);
     onSync(true, typedSince);
+    // That write is read: a later change comes from elsewhere. Not while another is on its way.
+    if (flying.current === undefined) setLastKey(undefined);
   }
   const write = async (first: Write<T>) => {
     flying.current = first.key;

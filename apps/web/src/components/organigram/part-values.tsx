@@ -900,7 +900,10 @@ export function ValueEditor({
         throw failure;
       }
     },
-    onSync: () => {
+    onSync: (reading, typedSince) => {
+      // Typed since the write the code now reads: kept, to be written in turn.
+      const input = inputFrom(mode, drafts);
+      if (reading && touched && typedSince(typeof input === "object" ? keyOf(input) : "")) return;
       const read = draftsOf(value, expected, list);
       const waiting = checked !== undefined && keyOf(listInput(checked)) !== current;
       setMode(modeOf(value, expected, list));
