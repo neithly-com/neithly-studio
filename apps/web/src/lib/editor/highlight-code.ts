@@ -15,6 +15,7 @@ import {
   dockerfileLanguage,
   envLanguage,
   pythonLanguage,
+  shellLanguage,
   sqlLanguage,
 } from "#src/lib/stream-languages";
 
@@ -39,6 +40,7 @@ const PARSERS = {
   dockerfile: dockerfileLanguage.parser,
   sql: sqlLanguage.parser,
   python: pythonLanguage.parser,
+  shell: shellLanguage.parser,
 };
 
 /**
@@ -75,5 +77,6 @@ export function languageOfFence(fence: string): FileLanguage {
   if (name === "env" || name === "dotenv") return "env";
   if (name === "sql" || name === "postgresql") return "sql";
   if (name === "python" || name === "py") return "python";
+  if (["bash", "sh", "shell", "zsh", "console", "curl"].includes(name)) return "shell";
   return "text";
 }

@@ -12,6 +12,7 @@ import type { z } from "zod";
 
 import { bestEffort } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
+import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import {
   PLATFORM_AUTHOR,
@@ -136,7 +137,11 @@ export class ToolCodeService {
    * Makes the branch of the update, every conflict as chosen. The merge into the branch asked for is
    * the person's, from the editor.
    */
-  async update(projectId: string, body: z.output<typeof updateToolCodeSchema>) {
+  async update(
+    projectId: string,
+    body: z.output<typeof updateToolCodeSchema>,
+    author: CommitAuthor,
+  ) {
     await this.repositories.existing(projectId);
     const marked = body.files.filter(
       (file) => "content" in file && hasConflictMarks(file.content, body.branch, TOOL_SIDE),
@@ -149,7 +154,7 @@ export class ToolCodeService {
         marked.map((file) => file.path),
       );
     }
-    const made = await this.makeBranch(projectId, body);
+    const made = await this.makeBranch(projectId, body, author);
     await this.branchCommits.follow(projectId, {
       branch: made.name,
       commit: made.commit,
@@ -158,7 +163,11 @@ export class ToolCodeService {
     return { branch: made.name, commit: made.commit };
   }
 
-  private async makeBranch(projectId: string, body: z.output<typeof updateToolCodeSchema>) {
+  private async makeBranch(
+    projectId: string,
+    body: z.output<typeof updateToolCodeSchema>,
+    author: CommitAuthor,
+  ) {
     for (let attempt = 1; ; attempt++) {
       const { branches } = await this.executor.describeWorkspace(projectId);
       const taken = new Set(branches.map((branch) => branch.name));
@@ -167,6 +176,7 @@ export class ToolCodeService {
       try {
         return await this.repositories.updateToolCode(projectId, {
           ...body,
+          author,
           name,
           label: TOOL_SIDE,
           message: UPDATE_MESSAGE,

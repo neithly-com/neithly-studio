@@ -8,6 +8,13 @@ La page d'un projet peut porter une bannière : une bande de couleur en haut. Su
 **Ajouter une bannière** (ou **Changer la bannière**) puis une couleur de la palette ; **Retirer la bannière**
 l'enlève.
 
+## Les réglages
+
+Les réglages d'un projet, d'un environnement et d'une application sont découpés en cartes, une par
+sujet (identité, apparence, branche…), dans une seule colonne centrée. La couleur et l'icône
+montrent leur résultat pendant que vous choisissez. Tout ce qui supprime ou abandonne demande
+d'abord, et dit ce qui est perdu (rouge), ce qu'il faut vérifier (orange) et ce qui reste (vert).
+
 ## La page des projets
 
 La page d'accueil liste les projets en **Cartes** ou en **Liste**, une ligne chacun avec ses étiquettes, ce à quoi il sert, ses environnements et la date de son ouverture ici. Les environnements tiennent sur une ligne : ceux que le projet déploie, trois au plus (Local, propre à chacun, est laissé de côté), puis **+N** vers la page du projet, qui les montre tous ; chaque marque tourne pendant que son état est demandé, puis le montre. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux affichages.
@@ -83,7 +90,9 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   choisissez la branche (celle où s'ouvre l'éditeur, par défaut), les applications (celles d'un
   autre type sont grisées) et ses réglages, et la fenêtre montre ce qu'il écrirait : fichiers,
   tables, routes, variables. Le code du module va dans `packages/` ; les applications sont celles
-  auxquelles il est relié. Il s'ajoute sur une nouvelle branche faite depuis celle choisie,
+  auxquelles il est relié. Avant le premier ajout, les tables qu'il apporte et chacune de leurs
+  colonnes peuvent être renommées : seuls les noms dans la base changent, le code du module continue
+  de fonctionner, et une mise à jour garde vos noms. Il s'ajoute sur une nouvelle branche faite depuis celle choisie,
   `ext/<propriétaire>--<nom>`, que vous relisez et fusionnez depuis l'éditeur comme toute branche :
   ses routes et ses variables ne sont sur la vôtre qu'une fois fusionnée.
 - Un module déjà sur la branche choisie s'ouvre avec ses applications et ses réglages : la même

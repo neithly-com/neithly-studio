@@ -8,8 +8,10 @@ import type { Application } from "#src/api/generated/api.schemas";
 import type { AddRule, EditRule } from "#src/components/code-rules";
 import type { Constrain } from "#src/components/field-constraints";
 import { type AddField, type EditField, FieldTable } from "#src/components/field-table";
+import { pageColumn } from "#src/components/page-frame";
 import { TabList } from "#src/components/ui/page-tabs";
 import { i18n } from "#src/i18n/i18n";
+import { cn } from "#src/lib/utils";
 
 // The form of an event (maquette V3-evenement-table): its description, its payload in the field
 // table of G3, whose constraints change in their popover, and the workflows of the branch that emit
@@ -204,7 +206,7 @@ export function EventForm({
         }));
   return (
     // A column in the middle of the pane, as the settings of a workflow.
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+    <div className={cn(pageColumn.form, "flex flex-col gap-4 p-4")}>
       <div className="flex flex-col gap-4 rounded-xl border bg-card p-4">
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted-foreground">

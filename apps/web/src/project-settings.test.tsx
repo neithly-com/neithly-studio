@@ -169,9 +169,10 @@ describe("the settings of a project", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Réglages du projet", level: 1 }))
       .toBeVisible();
-    await expect
-      .element(screen.getByText("L'identifiant ne change plus : il est dans les adresses."))
-      .toBeVisible();
+    // The identifier is said, not explained: everyone knows what an identifier is (R41).
+    expect(
+      screen.getByText("L'identifiant ne change plus : il est dans les adresses.").elements(),
+    ).toEqual([]);
 
     const name = screen.getByRole("textbox", { name: "Nom" }).first();
     await name.fill("Boutique en ligne");

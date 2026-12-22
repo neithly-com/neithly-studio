@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   SerializeOptions,
   UseFilters,
 } from "@nestjs/common";
@@ -38,7 +39,9 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { BranchMergesService } from "#src/projects/branches/branch-merges.service";
+import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 
 const projectParams = z.object({ projectId: z.uuid() });
@@ -142,8 +145,9 @@ export class BranchMergesController {
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
     @Body({ schema: resolveConflictsSchema }) body: z.output<typeof resolveConflictsSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.merges.resolve(projectId, source, target, body);
+    return this.merges.resolve(projectId, source, target, body, commitAuthorOf(request));
   }
 
   /** A fast-forward, else a merge commit; then the target pushed when there is a remote. */
@@ -156,7 +160,8 @@ export class BranchMergesController {
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
     @Body({ schema: mergeMergeRequestSchema }) body: z.output<typeof mergeMergeRequestSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.merges.merge(projectId, source, target, body);
+    return this.merges.merge(projectId, source, target, body, commitAuthorOf(request));
   }
 }

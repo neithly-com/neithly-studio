@@ -28,6 +28,7 @@ import { inBackground } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
 import { DevService } from "#src/projects/dev/dev.service";
+import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
@@ -857,7 +858,7 @@ export class DraftsService {
    * Commits drafts of a branch on its head, if none is behind the branch nor holds conflict
    * markers; then they go, unless one was saved again meanwhile.
    */
-  async commit(projectId: string, body: z.output<typeof commitDraftsSchema>) {
+  async commit(projectId: string, body: z.output<typeof commitDraftsSchema>, author: CommitAuthor) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const convention = await this.repositories.commitConvention(projectId);
@@ -914,7 +915,7 @@ export class DraftsService {
       branch: body.branch,
       parent: status.head,
       message: body.message,
-      author: body.author,
+      author,
       // A text goes as it always did; the executor reads a text when nothing says otherwise.
       changes: [
         ...kept.map((row) => ({

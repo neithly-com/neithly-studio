@@ -512,22 +512,22 @@
       "moved": "un Si déplacé dans un autre bloc",
       "addedBefore": "un Si ajouté avant la fin",
       "addedInBlock": "un Si ajouté dans un bloc",
-      "changed": "condition d'un Si changée ({{condition}})"
+      "changed": "condition d'un Si changée"
     },
     "for": {
       "removed": "une boucle supprimée",
       "moved": "une boucle déplacée dans un autre bloc",
       "addedBefore": "une boucle ajoutée avant la fin",
       "addedInBlock": "une boucle ajoutée dans un bloc",
-      "changed": "éléments d'une boucle changés ({{list}})",
-      "whileChanged": "condition d'une boucle changée ({{condition}})"
+      "changed": "éléments d'une boucle changés",
+      "whileChanged": "condition d'une boucle changée"
     },
     "switch": {
       "removed": "un Selon supprimé",
       "moved": "un Selon déplacé dans un autre bloc",
       "addedBefore": "un Selon ajouté avant la fin",
       "addedInBlock": "un Selon ajouté dans un bloc",
-      "changed": "ce qu'un Selon examine a changé ({{subject}})"
+      "changed": "ce qu'un Selon examine a changé"
     },
     "trigger": "déclencheur changé",
     "reordered": "étapes réordonnées",

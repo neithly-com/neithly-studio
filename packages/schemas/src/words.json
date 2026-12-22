@@ -13,7 +13,6 @@
     "maxSize": "2 MB at most",
     "base64": "Bytes in base64",
     "email": "An e-mail address",
-    "author": "Your name, for the author",
     "maxRows": "{{max}} rows at most"
   },
   "tags": {
@@ -49,7 +48,6 @@
     "pattern": "A regular expression",
     "patternUnreadable": "This regular expression cannot be read",
     "message": "Write a commit message",
-    "author": "Your name, for the author of the commit",
     "files": "Tick at least one file"
   },
   "url": {

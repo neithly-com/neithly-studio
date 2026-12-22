@@ -42,6 +42,7 @@ import {
   useReadDev,
 } from "#src/api/generated/api";
 import type { Job, Project } from "#src/api/generated/api.schemas";
+import { AnsiText } from "#src/components/ansi-text";
 import { blockingMigration, RemoveMigrationsDialog } from "#src/components/blocking-migrations";
 import { Loading } from "#src/components/load-state";
 import { badgeClassName, type Tone } from "#src/components/project-status";
@@ -54,9 +55,9 @@ import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { withoutAnsi } from "#src/lib/ansi";
 import { withValueForRows } from "#src/lib/data/migration-values";
 import { overviewLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
@@ -197,7 +198,7 @@ export function JobDialog({
             </span>
             {step.output !== "" && (
               <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap">
-                {withoutAnsi(step.output)}
+                <AnsiText text={step.output} />
               </pre>
             )}
           </li>
@@ -243,15 +244,16 @@ export function JobBadge({
 }) {
   return (
     <PopoverRoot open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger
-        ref={trigger}
-        title={message}
-        aria-label={message}
-        className={badgeClassName(tone, word !== undefined)}
-      >
-        {icon}
-        {word !== undefined && <span>{word}</span>}
-      </Popover.Trigger>
+      <Tooltip content={message}>
+        <Popover.Trigger
+          ref={trigger}
+          aria-label={message}
+          className={badgeClassName(tone, word !== undefined)}
+        >
+          {icon}
+          {word !== undefined && <span>{word}</span>}
+        </Popover.Trigger>
+      </Tooltip>
       <PopoverPopup
         label={label}
         align="end"
@@ -555,14 +557,21 @@ export function DevStatus({
         </p>
         {blocking !== undefined && (
           <>
-            <p className="text-muted-foreground">
-              <Trans
-                t={t}
-                i18nKey="blocking.why"
-                values={{ name: blocking, environment: environment.name }}
-                components={{ code: <code className="font-mono break-all" /> }}
-              />
-            </p>
+            <div className="flex flex-col gap-1 text-muted-foreground">
+              <p>
+                <Trans
+                  t={t}
+                  i18nKey="blocking.why"
+                  values={{ name: blocking, environment: environment.name }}
+                  components={{ code: <code className="font-mono break-all" /> }}
+                />
+              </p>
+              <ul className="list-disc ps-5">
+                <li>{t("blocking.whyData")}</li>
+                <li>{t("blocking.whySql")}</li>
+                <li>{t("blocking.whyRemove")}</li>
+              </ul>
+            </div>
             <div>
               <Button
                 variant="outline"

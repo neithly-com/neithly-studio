@@ -156,21 +156,18 @@
     "copyEmission": "Copier l'identifiant de l'émission reçue",
     "timedOut": "aucune : délai dépassé",
     "match": "Ce que l'événement doit contenir",
-    "errorTab": "Erreur",
     "itsError": "Son erreur",
     "nothingElse": "Le journal n'a rien gardé d'autre de cette étape."
   },
   "values": {
     "input": "Entrée",
     "output": "Sortie",
-    "sameError": "Erreur du run : la même que celle de l'étape <code>{{step}}</code>, montrée plus haut.",
     "title": "Valeurs du run",
     "view": "Vue des valeurs",
     "parts": "Entrée, sortie, erreur",
     "raw": "Réponse brute de l'API",
     "noInput": "Ce run n'a pas reçu d'entrée.",
-    "error": "Erreur du run",
-    "showAgain": "L'afficher ici aussi"
+    "error": "Erreur du run"
   },
   "facts": {
     "atLeast": "au moins {{count, number}}",

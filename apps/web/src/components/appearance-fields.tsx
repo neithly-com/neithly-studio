@@ -1,5 +1,5 @@
 import { PLACE_COLORS, PLACE_ICONS, type PlaceColor, type PlaceIcon } from "@repo/schemas";
-import { Ban } from "lucide-react";
+import { Ban, Box } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,7 +14,7 @@ const radio = "absolute inset-0 cursor-pointer opacity-0";
 
 /** An option of a picker: its radio, and what it looks like; the ring of the focus on it. */
 const option =
-  "hit-area relative grid size-8 cursor-pointer place-items-center rounded-md border has-checked:border-foreground has-checked:inset-ring-1 has-checked:inset-ring-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring pointer-coarse:size-11";
+  "hit-area relative grid size-7 cursor-pointer place-items-center rounded-md border has-checked:border-foreground has-checked:inset-ring-1 has-checked:inset-ring-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring pointer-coarse:size-11";
 
 /** A group of radios: « Aucune », then `options`, each with its name said, never only drawn. */
 function Picker<Key extends string>({
@@ -40,7 +40,7 @@ function Picker<Key extends string>({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1">
         {[none, ...options].map(({ key, label, look }) => (
           <label key={key ?? ""} className={option} title={label}>
             <input
@@ -60,51 +60,70 @@ function Picker<Key extends string>({
 }
 
 /**
- * The icon and the colour of a project or an environment: two groups of radios, each with
- * « Aucune » first. Their names are said, never only drawn.
+ * The icon and the colour of a project or an environment: its look as it will show on a card or
+ * in the navigation, beside two compact groups of radios, each with « Aucune » first. Their names
+ * are said, never only drawn.
  */
 export function AppearanceFields({
   icon,
   color,
   onChange,
   of,
+  name,
 }: {
   icon: PlaceIcon | null;
   color: PlaceColor | null;
   onChange: (value: { icon: PlaceIcon | null; color: PlaceColor | null }) => void;
   /** What they are of: in the names of the groups, « Couleur du projet ». */
   of: "project" | "environment";
+  /** Its name, shown beside the look it is given. */
+  name: string;
 }) {
   const { t } = useTranslation("projects");
   const id = useId();
   const tone = color ? PLACE_COLOR[color].text : "text-foreground";
+  const Chosen = icon ? PLACE_ICON[icon] : Box;
   return (
-    <div className="flex flex-col gap-4">
-      <Picker
-        legend={t(`appearance.color.${of}`)}
-        name={`${id}-color`}
-        value={color}
-        options={PLACE_COLORS.map((key) => ({
-          key,
-          label: t(`appearance.colors.${key}`),
-          look: <span aria-hidden className={cn("size-4 rounded-full", PLACE_COLOR[key].swatch)} />,
-        }))}
-        onChange={(value) => onChange({ icon, color: value })}
-      />
-      <Picker
-        legend={t(`appearance.icon.${of}`)}
-        name={`${id}-icon`}
-        value={icon}
-        options={PLACE_ICONS.map((key) => {
-          const Icon = PLACE_ICON[key];
-          return {
+    <div className="grid gap-5 @lg/page:grid-cols-[auto_1fr]">
+      <div
+        aria-hidden
+        className={cn(
+          "flex h-fit items-center gap-3 rounded-lg border px-3 py-2.5 @lg/page:flex-col @lg/page:px-6 @lg/page:py-4",
+          color ? PLACE_COLOR[color].tint : "bg-muted/40",
+        )}
+      >
+        <Chosen className={cn("size-6", tone)} />
+        <span className={cn("max-w-32 truncate text-sm font-medium", tone)}>{name}</span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        <Picker
+          legend={t(`appearance.color.${of}`)}
+          name={`${id}-color`}
+          value={color}
+          options={PLACE_COLORS.map((key) => ({
             key,
-            label: t(`appearance.icons.${key}`),
-            look: <Icon aria-hidden className={cn("size-4", tone)} />,
-          };
-        })}
-        onChange={(value) => onChange({ icon: value, color })}
-      />
+            label: t(`appearance.colors.${key}`),
+            look: (
+              <span aria-hidden className={cn("size-3.5 rounded-full", PLACE_COLOR[key].swatch)} />
+            ),
+          }))}
+          onChange={(value) => onChange({ icon, color: value })}
+        />
+        <Picker
+          legend={t(`appearance.icon.${of}`)}
+          name={`${id}-icon`}
+          value={icon}
+          options={PLACE_ICONS.map((key) => {
+            const Icon = PLACE_ICON[key];
+            return {
+              key,
+              label: t(`appearance.icons.${key}`),
+              look: <Icon aria-hidden className={cn("size-4", tone)} />,
+            };
+          })}
+          onChange={(value) => onChange({ icon: value, color })}
+        />
+      </div>
     </div>
   );
 }

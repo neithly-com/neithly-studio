@@ -157,8 +157,6 @@
     },
     "elsewhere_one": "{{files}} cannot be resolved here: a folder took the place of a file, or the file was renamed on both sides. Change it on one of the two branches, then come back.",
     "elsewhere_other": "{{files}} cannot be resolved here: a folder took the place of a file, or the file was renamed on both sides. Change them on one of the two branches, then come back.",
-    "author": "Author",
-    "email": "Author's email",
     "progress": "Resolved: {{done, number}} of {{total, number}}",
     "save": "Save on {{source}}",
     "saving": "Saving…",

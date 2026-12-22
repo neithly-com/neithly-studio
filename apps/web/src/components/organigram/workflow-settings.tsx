@@ -14,6 +14,7 @@ import {
   SettingField,
   usePendingChoice,
 } from "#src/components/organigram/part-settings";
+import { pageColumn } from "#src/components/page-frame";
 import { MethodPill } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { FieldError } from "#src/components/ui/field";
@@ -23,6 +24,7 @@ import { Switch } from "#src/components/ui/switch";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { fileName } from "#src/lib/editor/files";
+import { cn } from "#src/lib/utils";
 
 // The settings of a workflow (maquette V2-workflow-reglages), written in its `@Workflow({ … })`
 // or the object `defineWorkflow` is given, as the settings of a part are: the writer changes the
@@ -333,7 +335,7 @@ export function WorkflowSettings({
   const fromEvent = workflow.inputOf === "event";
   return (
     // A column in the middle of the pane, however wide: a form is read there, not against an edge.
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+    <div className={cn(pageColumn.form, "flex flex-col gap-4 p-4")}>
       <p className="text-xs text-muted-foreground">
         <Code aria-hidden className="mr-1.5 inline size-3.5 align-[-2px]" />
         <Trans
