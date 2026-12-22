@@ -32,7 +32,9 @@ const isMissing = (error: unknown) =>
  */
 function withEngineTables(current: string, after: string) {
   if (current.includes(ENGINE_EXPORT)) return current;
-  const comment = after.split("\n").at(-3);
+  const lines = after.split("\n");
+  // The line the generator writes above it, which says whose tables these are.
+  const comment = lines[lines.indexOf(ENGINE_EXPORT) - 1];
   const kept = current.replace(/^export \{\};\n?/m, "").trimEnd();
   return `${kept}\n${comment}\n${ENGINE_EXPORT}\n`;
 }
@@ -93,12 +95,19 @@ export class PiecesService {
       if (merged !== now.content) drafts.push({ ...now, path, content: merged });
     }
     // What only a project without the piece holds, such as the admin API with no engine.
+    const givenUp: string[] = [];
     for (const [path, then] of before) {
       if (after.has(path)) continue;
       const now = await read(path);
-      if (now?.content === then) drafts.push({ ...now, path, content: null });
+      if (now?.content !== then) continue;
+      // One only a draft adds is given up: the branch has no file to delete.
+      if (now.baseSha === null) givenUp.push(path);
+      else drafts.push({ ...now, path, content: null });
     }
     await this.drafts.saveMany(projectId, { branch, drafts });
+    for (const path of givenUp) {
+      await this.drafts.discard(projectId, branch, path);
+    }
     return { files: drafts.map((draft) => draft.path).toSorted() };
   }
 

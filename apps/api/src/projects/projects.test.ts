@@ -5089,6 +5089,69 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(body.files).toContain("apps/billing/src/admin/process/lean-admin.ts");
     });
 
+    /** A commit made outside the tool's drafts, on main. */
+    const byHand = (id: string, path: string, content: string) =>
+      executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content }],
+      });
+    const textOn = async (id: string, path: string) =>
+      (await executor.file(id, "main", path)).content!;
+
+    it("deletes nothing the branch never had, for an application not committed yet", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await addPiece(id, "engine").expect(201);
+      const drafts = await draftsOf(id, "main");
+
+      expect(drafts.filter((draft) => draft.content === null)).toEqual([]);
+      expect(drafts.map((draft) => draft.path)).not.toContain(
+        "apps/billing/src/admin/process/lean-admin.ts",
+      );
+      await commitDrafts(id);
+    });
+
+    it("merges what was changed by hand in a shared file, and keeps a README in conflict", async () => {
+      const id = await withAnApi();
+      const manifest = await textOn(id, "package.json");
+      await byHand(id, "package.json", manifest.replace("{", '{\n  "description": "mine",'));
+      await byHand(id, "README.md", "# Mine\n");
+      // The fake executor merges no lines, as git does in the real one (executor tests): here,
+      // what the platform asks it to merge, and what it does with the answer.
+      const fake = executor.mergeTexts.bind(executor);
+      const merges = vi.spyOn(executor, "mergeTexts").mockImplementation((project, input) =>
+        input.ours.includes('"description": "mine"')
+          ? Promise.resolve({
+              content: input.theirs.replace("{", '{\n  "description": "mine",'),
+              conflicts: 0,
+            })
+          : fake(project, input),
+      );
+      onTestFinished(() => merges.mockRestore());
+      await addPiece(id, "database").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const merged = drafts.find((draft) => draft.path === "package.json")!.content;
+
+      expect(merged).toContain('"description": "mine"');
+      expect(merged).toContain('"infra:up"');
+      expect(drafts.map((draft) => draft.path)).not.toContain("README.md");
+    });
+
+    it("refuses a piece that conflicts with a change by hand, naming the file, and writes no draft", async () => {
+      const id = await withAnApi();
+      await byHand(id, "turbo.json", "{}\n");
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: "turbo.json" });
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
     it("refuses the engine to a project with no API, and writes no draft", async () => {
       const id = await started([]);
       await addPiece(id, "engine").expect(409);

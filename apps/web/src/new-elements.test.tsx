@@ -635,6 +635,29 @@ describe("a project that lacks a piece", () => {
     expect(batches[0]!.map((draft) => draft.path)).toContain(SCHEMA);
   });
 
+  it.each([
+    [
+      { problem: "file_exists", said: "turbo.json" },
+      "turbo.json a été modifié à la main : la base ou le moteur ne peut pas y être ajouté.",
+    ],
+    [{ problem: "invalid" }, "Le moteur de workflows a besoin d'une API : ajoutez-en une d'abord."],
+  ])("says why a piece is refused, and writes nothing (%o)", async (refusal, said) => {
+    api.use(
+      http.post("*/projects/:projectId/repository/pieces", () =>
+        HttpResponse.json({ statusCode: 409, message: "refused", ...refusal }, { status: 409 }),
+      ),
+    );
+    const screen = await renderApp(editor);
+    await fromMenu(screen, "Nouvel événement…");
+    const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await expect.element(dialog.getByRole("note").getByText(/Ajoute aussi/), SOON).toBeVisible();
+    await dialog.getByRole("textbox", { name: "Libellé" }).fill("Colis parti");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    await expect.element(dialog.getByText(said, { exact: false }), SOON).toBeVisible();
+    expect(batches).toEqual([]);
+  });
+
   it("says a new event brings the database and the engine, and adds them first", async () => {
     addsPieces();
     const screen = await renderApp(editor);

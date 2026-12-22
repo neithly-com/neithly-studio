@@ -16,9 +16,11 @@ export type Need = "database" | "engine";
 const DATABASE = "packages/db/package.json";
 const ENGINE = "packages/workflow/package.json";
 
-/** Why a piece was not added: a file changed by hand is named. */
+/** Why a piece was not added: a file changed by hand is named, an engine with no API said. */
 export function pieceRefusal(error: unknown) {
   const info = (error as { info?: { problem?: string; said?: string } }).info;
+  // The one thing this route finds invalid: the engine with no API to run in.
+  if (info?.problem === "invalid") return i18n.t("creating:pieces.noApi");
   return info?.problem === "file_exists" && info.said !== undefined
     ? i18n.t("creating:pieces.changed", { file: info.said })
     : repositoryRefusal(error);
