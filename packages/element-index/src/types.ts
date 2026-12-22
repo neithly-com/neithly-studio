@@ -279,6 +279,8 @@ export type StepAction = {
     | { kind: "emit"; event?: string; reference?: Reference }
     /** What the step returns, when the value only reads names. */
     | { kind: "return"; value: string }
+    /** A refusal: `throw new ConflictException("…")`, alone or behind an `if`. */
+    | { kind: "fail"; status?: number; message?: string; when?: string }
     /** Statements one after the other that the reader does not know. */
     | { kind: "code" }
   );

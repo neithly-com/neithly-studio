@@ -1,4 +1,5 @@
 import { Link, type LinkOptions } from "@tanstack/react-router";
+import { Info } from "lucide-react";
 import { memo, type ReactNode } from "react";
 
 import { CodeTokens } from "#src/components/code-text";
@@ -21,6 +22,7 @@ type Block =
   | { kind: "paragraph"; text: string }
   | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "code"; text: string; fence?: string }
+  | { kind: "quote"; text: string }
   | { kind: "table"; head: string[]; align: Align[]; rows: string[][] };
 
 type Align = "left" | "center" | "right" | undefined;
@@ -112,6 +114,18 @@ export function blocksOf(source: string): Block[] {
         continue;
       }
     }
+    // A quote is a note: what to know beside the steps.
+    if (trimmed.startsWith(">")) {
+      flush();
+      const text = trimmed.slice(1).trim();
+      const last = blocks.at(-1);
+      if (last?.kind === "quote" && lines[index - 1]!.trim().startsWith(">")) {
+        last.text = `${last.text} ${text}`.trim();
+      } else {
+        blocks.push({ kind: "quote", text });
+      }
+      continue;
+    }
     const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
     if (heading) {
       flush();
@@ -171,6 +185,19 @@ const MARKS =
  * pages, `runs.md#read-a-run`); undefined for a link that is not one of them.
  */
 export type InternalLinks = (href: string) => LinkOptions | undefined;
+
+/**
+ * A list of the guide whose every item is a page and what it is about, « [Title](page.md): text »,
+ * is drawn as cards; undefined for any other list.
+ */
+function cardsOf(items: string[], links: InternalLinks) {
+  const cards = items.flatMap((item) => {
+    const match = /^\[([^[\]]+)\]\(([^)\s]+)\)\s*:\s*(.+)$/.exec(item);
+    const link = match ? links(match[2]!) : undefined;
+    return match && link ? [{ title: match[1]!, link, text: match[3]! }] : [];
+  });
+  return cards.length === items.length ? cards : undefined;
+}
 
 /** The marks of a line, as React nodes. */
 export function inline(text: string, key = "i", links?: InternalLinks): ReactNode[] {
@@ -251,6 +278,7 @@ export const Markdown = memo(function Markdown({
   level = 3,
   links,
   ids,
+  guide = false,
 }: {
   source: string;
   /** The level of a # in the page. */
@@ -259,10 +287,12 @@ export const Markdown = memo(function Markdown({
   links?: InternalLinks | undefined;
   /** The id of each heading, in order: where a link to a section of the guide lands. */
   ids?: readonly string[] | undefined;
+  /** A page of the user guide: larger headings, its first paragraph as its summary. */
+  guide?: boolean;
 }) {
   let heading = 0;
   return (
-    <div className="flex max-w-prose flex-col gap-3 text-sm leading-relaxed">
+    <div className={cn("flex flex-col gap-3 text-sm leading-relaxed", !guide && "max-w-prose")}>
       {blocksOf(source).map((block, index) => {
         const key = `b${index}`;
         switch (block.kind) {
@@ -280,6 +310,7 @@ export const Markdown = memo(function Markdown({
                 className={cn(
                   "font-semibold",
                   block.level === 1 && rank <= 3 && "text-base",
+                  guide && (block.level === 2 ? "mt-4 text-lg" : "mt-2 text-base"),
                   id && "scroll-mt-16",
                 )}
               >
@@ -288,8 +319,46 @@ export const Markdown = memo(function Markdown({
             );
           }
           case "paragraph":
-            return <p key={key}>{inline(block.text, key, links)}</p>;
+            return (
+              <p
+                key={key}
+                className={cn(guide && index === 0 && "text-base text-muted-foreground")}
+              >
+                {inline(block.text, key, links)}
+              </p>
+            );
+          case "quote":
+            return (
+              <div
+                key={key}
+                role="note"
+                className="flex gap-2.5 rounded-lg border bg-card px-3.5 py-2.5"
+              >
+                <Info aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
+                <p>{inline(block.text, key, links)}</p>
+              </div>
+            );
           case "list": {
+            const cards = guide && links ? cardsOf(block.items, links) : undefined;
+            if (cards) {
+              return (
+                <ul key={key} className="grid grid-cols-1 gap-3 @lg/page:grid-cols-2">
+                  {cards.map((card) => (
+                    <li key={card.title} className="flex">
+                      <Link
+                        {...card.link}
+                        className="flex-1 rounded-lg border bg-card p-3.5 hover:bg-accent"
+                      >
+                        <span className="block font-semibold">{card.title}</span>
+                        <span className="block text-muted-foreground first-letter:uppercase">
+                          {card.text}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              );
+            }
             const List = block.ordered ? "ol" : "ul";
             return (
               <List
