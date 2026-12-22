@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { exampleOf, fieldsOf, matching, typeOf } from "#src/lib/data/json-schema";
+import { exampleOf, fieldsOf, matching, rulesOf, typeOf } from "#src/lib/data/json-schema";
 
 const order = {
   type: "object",
@@ -120,5 +120,19 @@ describe("matching", () => {
     expect(matching({ customer: "texte" }, { customer: { id: 1 } })).toEqual({
       customer: { id: 1 },
     });
+  });
+});
+
+describe("an integer with no bound of its own", () => {
+  // As `z.int()` writes it in the OpenAPI document.
+  const integer = {
+    type: "integer",
+    minimum: Number.MIN_SAFE_INTEGER,
+    maximum: Number.MAX_SAFE_INTEGER,
+  };
+
+  it("starts its example at 1, and names no bound", () => {
+    expect(exampleOf(integer)).toBe(1);
+    expect(rulesOf(integer)).toEqual([]);
   });
 });

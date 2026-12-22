@@ -83,6 +83,15 @@ export function typeOf(schema: JsonSchema): string {
   return orOf(words);
 }
 
+/**
+ * A bound a schema asks for. `z.int()` writes those of a safe integer in the document, which say
+ * nothing of the value: an example started at -9007199254740991.
+ */
+function boundOf(schema: JsonSchema, key: string) {
+  const value = schema[key];
+  return typeof value === "number" && Math.abs(value) < Number.MAX_SAFE_INTEGER ? value : undefined;
+}
+
 /** What a schema asks of a value besides its type. */
 export function rulesOf(schema: JsonSchema): string[] {
   const rules: string[] = [];
@@ -94,8 +103,8 @@ export function rulesOf(schema: JsonSchema): string[] {
     );
   }
   const bound = (key: string, words: (value: number) => string) => {
-    const value = schema[key];
-    if (typeof value === "number") {
+    const value = boundOf(schema, key);
+    if (value !== undefined) {
       rules.push(words(value));
     }
   };
@@ -259,7 +268,7 @@ export function exampleOf(schema: JsonSchema, depth = 0): unknown {
       }
     case "integer":
     case "number":
-      return typeof schema.minimum === "number" ? schema.minimum : 1;
+      return boundOf(schema, "minimum") ?? 1;
     case "boolean":
       return true;
     case "array":
