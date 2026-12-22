@@ -47,11 +47,9 @@ export const RUN_COLUMNS = helper.columns([
     meta: named("status"),
     // Its word, whole in its tooltip when the column cuts it.
     cell: (info) => (
-      <Tooltip content={runStatus(info.getValue()).label}>
-        <span>
-          <RunStatusLabel status={info.getValue()} />
-        </span>
-      </Tooltip>
+      <CutText title={runStatus(info.getValue()).label}>
+        <RunStatusLabel status={info.getValue()} />
+      </CutText>
     ),
   }),
   helper.accessor("workflow", {

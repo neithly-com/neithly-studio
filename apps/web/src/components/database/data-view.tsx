@@ -60,7 +60,6 @@ import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
 import { textLink } from "#src/components/ui/text-link";
-import { Tooltip } from "#src/components/ui/tooltip";
 import { TypeBadge } from "#src/components/ui/type-badge";
 import { ValueChip } from "#src/components/ui/value-chip";
 import { i18n } from "#src/i18n/i18n";
@@ -684,13 +683,14 @@ function TableRows({
                                 editor={editor(column.name)}
                               />
                             </span>
-                            <Tooltip content={under}>
-                              <span className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground">
-                                {/* Its icon and its colour say the family; the words stay one text. */}
-                                <TypeBadge type={column.type} iconOnly className="shrink-0" />
-                                <span className="truncate">{under}</span>
-                              </span>
-                            </Tooltip>
+                            <CutText
+                              title={under}
+                              className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground"
+                            >
+                              {/* Its icon and its colour say the family; the words stay one text. */}
+                              <TypeBadge type={column.type} iconOnly className="shrink-0" />
+                              <span className="truncate">{under}</span>
+                            </CutText>
                           </span>
                           <ResizeHandle
                             label={column.name}

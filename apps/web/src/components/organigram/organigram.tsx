@@ -562,48 +562,48 @@ function ReturnNode({
   const chosen = selection.selected === nodeId(node);
   const verb = node.leaves === undefined ? t("kinds.return") : t("kinds.leave");
   return (
-    <Tooltip content={node.value ? `${verb} ${node.value}` : undefined}>
-      <button
-        type="button"
-        aria-pressed={chosen}
-        data-node={nodeId(node)}
-        onClick={() => selection.onSelect(node)}
-        className={cn(
-          PILL_BUTTON,
-          "border-node-border bg-card hover:bg-accent",
-          chosen && "border-primary bg-selected ring-1 ring-primary",
-        )}
-      >
-        <CornerDownLeft aria-hidden className="size-3.5 flex-none text-muted-foreground" />
-        {node.leaves === undefined ? (
-          <span className="truncate">
+    <CutText
+      as="button"
+      title={node.value ? `${verb} ${node.value}` : undefined}
+      type="button"
+      aria-pressed={chosen}
+      data-node={nodeId(node)}
+      onClick={() => selection.onSelect(node)}
+      className={cn(
+        PILL_BUTTON,
+        "border-node-border bg-card hover:bg-accent",
+        chosen && "border-primary bg-selected ring-1 ring-primary",
+      )}
+    >
+      <CornerDownLeft aria-hidden className="size-3.5 flex-none text-muted-foreground" />
+      {node.leaves === undefined ? (
+        <span className="truncate">
+          <Trans
+            t={t}
+            i18nKey="returnValue"
+            components={{
+              value: node.value ? (
+                <CodeChip code={node.value} />
+              ) : (
+                <span className="text-muted-foreground">{t("nothing")}</span>
+              ),
+            }}
+          />
+        </span>
+      ) : (
+        <span className="truncate">
+          {node.value ? (
             <Trans
               t={t}
-              i18nKey="returnValue"
-              components={{
-                value: node.value ? (
-                  <CodeChip code={node.value} />
-                ) : (
-                  <span className="text-muted-foreground">{t("nothing")}</span>
-                ),
-              }}
+              i18nKey="leaveWith"
+              components={{ value: <CodeChip code={node.value} /> }}
             />
-          </span>
-        ) : (
-          <span className="truncate">
-            {node.value ? (
-              <Trans
-                t={t}
-                i18nKey="leaveWith"
-                components={{ value: <CodeChip code={node.value} /> }}
-              />
-            ) : (
-              t("kinds.leave")
-            )}
-          </span>
-        )}
-      </button>
-    </Tooltip>
+          ) : (
+            t("kinds.leave")
+          )}
+        </span>
+      )}
+    </CutText>
   );
 }
 

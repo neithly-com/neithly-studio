@@ -18,6 +18,7 @@ import type {
 import { FailureCount, overallOf } from "#src/components/environment-switch";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
+import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { byGroup } from "#src/lib/application-groups";
@@ -459,24 +460,22 @@ function Cell({
   const figures = state?.figures;
   return (
     <div className="flex flex-col gap-1">
-      <Tooltip content={state?.message}>
-        <span className="flex items-center gap-2">
-          <span aria-hidden className="relative flex shrink-0">
-            <Icon className={cn("size-4", look.tone)} />
-            <StateDisc disc={look.disc} />
-          </span>
-          <Link
-            {...applicationLink(place, application.slug)}
-            className={cn("hit-area font-medium underline-offset-4 hover:underline", look.tone)}
-          >
-            {/* Its visible word first in its name, as a voice control reads it. */}
-            {look.short}{" "}
-            <span className="sr-only">
-              {t("matrix.where", { application: application.name, environment: environment.name })}
-            </span>
-          </Link>
+      <CutText title={state?.message} className="flex items-center gap-2">
+        <span aria-hidden className="relative flex shrink-0">
+          <Icon className={cn("size-4", look.tone)} />
+          <StateDisc disc={look.disc} />
         </span>
-      </Tooltip>
+        <Link
+          {...applicationLink(place, application.slug)}
+          className={cn("hit-area font-medium underline-offset-4 hover:underline", look.tone)}
+        >
+          {/* Its visible word first in its name, as a voice control reads it. */}
+          {look.short}{" "}
+          <span className="sr-only">
+            {t("matrix.where", { application: application.name, environment: environment.name })}
+          </span>
+        </Link>
+      </CutText>
       <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
         {deployment.url}
       </code>

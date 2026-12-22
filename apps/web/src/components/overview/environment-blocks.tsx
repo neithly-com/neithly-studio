@@ -16,9 +16,9 @@ import { STATS_REVISION } from "#src/components/overview/run-charts";
 import type { UpState } from "#src/components/overview/tiles";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
+import { CutText } from "#src/components/ui/cut-text";
 import { Summary } from "#src/components/ui/disclosure";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
-import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { awaitsTheTool } from "#src/lib/applications-read";
 import { connectedDeployments, problemSaid, uncountedOf } from "#src/lib/environment";
@@ -375,16 +375,14 @@ export function ApplicationCards({
                   <StateDisc disc={look.disc} />
                 </span>
                 {/* Cut in its own box, not in the heading's: the target of its link stays whole. */}
-                <Tooltip content={application.name}>
-                  <h3 className="flex min-w-0 font-medium">
-                    <Link
-                      {...applicationLink(ids, application.slug)}
-                      className={cn("hit-area flex min-w-0", textLink)}
-                    >
-                      <span className="truncate">{application.name}</span>
-                    </Link>
-                  </h3>
-                </Tooltip>
+                <CutText as="h3" title={application.name} className="flex min-w-0 font-medium">
+                  <Link
+                    {...applicationLink(ids, application.slug)}
+                    className={cn("hit-area flex min-w-0", textLink)}
+                  >
+                    <span className="truncate">{application.name}</span>
+                  </Link>
+                </CutText>
                 <span className="font-mono text-xs text-muted-foreground">{application.slug}</span>
               </div>
               {!deployment ? (

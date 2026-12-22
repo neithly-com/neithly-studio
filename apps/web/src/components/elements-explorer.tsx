@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { ElementIndex } from "#src/api/generated/api.schemas";
 import { ExtensionTag, extensionOfPath } from "#src/components/extensions/extension-tag";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { CutText } from "#src/components/ui/cut-text";
 import { useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
@@ -145,20 +146,20 @@ export function ElementsExplorer({
                   <ul>
                     {ofKind.map((element) => (
                       <li key={`${element.path}:${element.at.from}`}>
-                        <Tooltip content={element.path}>
-                          <button
-                            type="button"
-                            aria-current={element.path === selected || undefined}
-                            onClick={() => onOpen(element.path)}
-                            className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent"
-                          >
-                            <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                            <span className="min-w-0 flex-1 truncate">{nameOf(element)}</span>
-                            {extensionOfPath(element.path) !== undefined && (
-                              <ExtensionTag id={extensionOfPath(element.path)!} />
-                            )}
-                          </button>
-                        </Tooltip>
+                        <CutText
+                          as="button"
+                          title={element.path}
+                          type="button"
+                          aria-current={element.path === selected || undefined}
+                          onClick={() => onOpen(element.path)}
+                          className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent"
+                        >
+                          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 flex-1 truncate">{nameOf(element)}</span>
+                          {extensionOfPath(element.path) !== undefined && (
+                            <ExtensionTag id={extensionOfPath(element.path)!} />
+                          )}
+                        </CutText>
                       </li>
                     ))}
                   </ul>

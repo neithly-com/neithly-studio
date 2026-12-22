@@ -7,9 +7,9 @@ import { searchRepository } from "#src/api/generated/api";
 import type { RepositorySearchResult } from "#src/api/generated/api.schemas";
 import { fileIconOf } from "#src/components/file-explorer";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
-import { Tooltip } from "#src/components/ui/tooltip";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import { i18n } from "#src/i18n/i18n";
 import { styleOf } from "#src/lib/editor/code-tokens";
@@ -291,31 +291,31 @@ function FileResult({
   const folder = folderOf(file.path);
   return (
     <li>
-      <Tooltip content={file.path}>
-        <button
-          type="button"
-          aria-expanded={open}
-          className="flex w-full items-center gap-1.5 py-0.5 pr-2 pl-1.5 text-left text-sm outline-none select-none hover:bg-row-hover focus-visible:bg-row-focus focus-visible:inset-ring-2 focus-visible:inset-ring-ring pointer-coarse:min-h-11"
-          onClick={onToggle}
-        >
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base",
-              open && "rotate-90",
-            )}
-          />
-          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <span className="shrink-0">{fileName(file.path)}</span>
-          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{folder}</span>
-          {file.draft && (
-            <span className="shrink-0 text-xs text-status-waiting">{t("drafts.one")}</span>
+      <CutText
+        as="button"
+        title={file.path}
+        type="button"
+        aria-expanded={open}
+        className="flex w-full items-center gap-1.5 py-0.5 pr-2 pl-1.5 text-left text-sm outline-none select-none hover:bg-row-hover focus-visible:bg-row-focus focus-visible:inset-ring-2 focus-visible:inset-ring-ring pointer-coarse:min-h-11"
+        onClick={onToggle}
+      >
+        <ChevronRight
+          aria-hidden
+          className={cn(
+            "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base",
+            open && "rotate-90",
           )}
-          <span className="shrink-0 rounded bg-muted px-1.5 font-mono text-xs text-muted-foreground">
-            {file.lines.length}
-          </span>
-        </button>
-      </Tooltip>
+        />
+        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="shrink-0">{fileName(file.path)}</span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{folder}</span>
+        {file.draft && (
+          <span className="shrink-0 text-xs text-status-waiting">{t("drafts.one")}</span>
+        )}
+        <span className="shrink-0 rounded bg-muted px-1.5 font-mono text-xs text-muted-foreground">
+          {file.lines.length}
+        </span>
+      </CutText>
       {open && (
         <ul>
           {file.lines.map((line) => (
