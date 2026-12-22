@@ -48,6 +48,7 @@ describe("the profile and the password", () => {
   it("changes the name", async () => {
     const sent = account();
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Modifier Nom" }).click();
     await screen.getByLabelText("Nom", { exact: true }).fill("Ada L.");
     await screen.getByRole("button", { name: "Enregistrer le nom" }).click();
     await expect
@@ -58,6 +59,7 @@ describe("the profile and the password", () => {
   it("changes the address with the current password", async () => {
     const sent = account();
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Modifier Adresse e-mail" }).click();
     await screen.getByLabelText("Adresse e-mail").fill("ada@new.example");
     await screen
       .getByLabelText("Mot de passe actuel, pour confirmer le changement")
@@ -77,6 +79,7 @@ describe("the profile and the password", () => {
   it("changes the password with the current one, and says why a weak one is refused", async () => {
     const sent = account();
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Modifier Mot de passe" }).click();
     await screen.getByLabelText("Mot de passe actuel", { exact: true }).fill("correct horse");
     await screen.getByLabelText("Nouveau mot de passe").fill("short");
     await screen.getByRole("button", { name: "Changer le mot de passe" }).click();
@@ -101,6 +104,7 @@ describe("the profile and the password", () => {
   it("sends the new password and the current one", async () => {
     const sent = account();
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Modifier Mot de passe" }).click();
     await screen.getByLabelText("Mot de passe actuel", { exact: true }).fill("correct horse");
     await screen.getByLabelText("Nouveau mot de passe").fill("a brand new secret");
     await screen.getByRole("button", { name: "Changer le mot de passe" }).click();
@@ -115,9 +119,24 @@ describe("the profile and the password", () => {
       ]);
   });
 
+  it("shows the lines as text, opens a form on Edit and closes it on Cancel", async () => {
+    account();
+    const screen = await renderApp("/account");
+    await expect.element(screen.getByText("ada@example.com").first()).toBeVisible();
+    await expect.element(screen.getByLabelText("Adresse e-mail")).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Modifier Adresse e-mail" }).click();
+    await expect.element(screen.getByLabelText("Adresse e-mail")).toBeVisible();
+    await screen.getByRole("button", { name: "Annuler" }).click();
+    await expect.element(screen.getByLabelText("Adresse e-mail")).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Modifier Adresse e-mail" }))
+      .toBeVisible();
+  });
+
   it("asks no current password of an account that has none, and offers to set one", async () => {
     const sent = account({ ...signedIn, account: { ...ADA, hasPassword: false } });
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Définir un mot de passe" }).click();
     await expect.element(screen.getByText(/Ce compte n'a pas de mot de passe/)).toBeVisible();
     await expect
       .element(screen.getByLabelText("Mot de passe actuel", { exact: true }))
