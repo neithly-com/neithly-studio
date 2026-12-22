@@ -93,6 +93,7 @@ export const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
   ["api", "tooling/rspack-config/package.json"],
   ["database", "packages/db/package.json"],
   ["engine", "packages/workflow/package.json"],
+  ["users", "packages/db/src/roles.ts"],
 ];
 
 /** What a row keeps, read back; a pattern lost meanwhile reads as no convention. */

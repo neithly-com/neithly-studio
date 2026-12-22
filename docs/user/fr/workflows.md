@@ -1,5 +1,7 @@
 # Workflows
 
+Un workflow est une suite d'étapes qui survit aux échecs et sait attendre.
+
 Un workflow est lancé par une **requête HTTP** ou par un **événement**.
 
 |                         | Requête HTTP                | Événement                            |
@@ -38,6 +40,13 @@ modifie.
 | **Essayer**, **Échouer**, **Rendre**                          | Gérer un échec, refuser, ou finir avec une valeur (ajouté depuis le menu « + », groupe Fin ; le tiroir d'un Rendre est un formulaire : un champ par entrée de ce qu'il rend)                                 |
 | **Transaction**                                               | Un bloc d'étapes qui écrivent dans la base : toutes leurs écritures sont gardées, ou aucune                                                                                                                  |
 | **Groupe**, **Défaire**                                       | Défaire les étapes faites d'un groupe, ou de tout le run                                                                                                                                                     |
+
+Une étape de code qui fait plusieurs choses les liste sous sa carte, dans l'ordre de son code : ses
+requêtes, ses appels, ses émissions et ses refus, chacun en ligne rouge (« Si `input.endDate <
+input.startDate` · Échouer 400 » ; le message s'affiche quand le pointeur reste sur la ligne). Un refus
+levé avec `WorkflowError` ou avec une exception de Nest (`BadRequestException`, `NotFoundException`,
+`ConflictException`…) est lu de la même façon, ainsi que celui écrit directement dans le `run` du
+workflow. Ce que la console ne reconnaît pas reste une ligne « Code ».
 
 ### Lancer un autre workflow
 

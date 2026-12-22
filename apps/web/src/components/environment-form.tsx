@@ -124,7 +124,7 @@ export function EnvironmentForm({
   project: Project;
   environment: Environment;
 }) {
-  const { t } = useTranslation(["environments", "common", "projects"]);
+  const { t } = useTranslation(["environments", "common", "projects", "application"]);
   const queryClient = useQueryClient();
   const { here, stays } = useStaysOn();
   const id = useId();
@@ -524,8 +524,9 @@ export function EnvironmentForm({
                 {t("common:nav.applications")}
               </h2>
               <p className="text-sm text-muted-foreground">
-                {t("common:counts.application", { count: project.applications.length })} ·{" "}
-                {byBrowser ? t("form.addressesLocal") : t("form.addressesIn", { where })}
+                {t("common:counts.application", { count: project.applications.length })}
+                {!byTool &&
+                  ` · ${byBrowser ? t("form.addressesLocal") : t("form.addressesIn", { where })}`}
               </p>
             </div>
             {takesKey && apis.length > 0 && (
@@ -550,7 +551,8 @@ export function EnvironmentForm({
                         {application.type === "web"
                           ? t("form.notDeployedByTool")
                           : kept
-                            ? kept.url
+                            ? // Its address is one of the server of the tool (ADR 0020).
+                              t("application:fromTheToolOnly")
                             : t("form.givenOnSave")}
                       </span>
                     </li>

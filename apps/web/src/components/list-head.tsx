@@ -34,9 +34,10 @@ export function ListHead({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-start gap-2">
-        {/* At the top of the line, as the heading of every page. */}
+        {/* As tall as the controls of the line (30 px), its heading centred in it: at the top, so
+            that a search bar that grows (chips, what it could not read) leaves it in place. */}
         {title !== undefined && (
-          <div className="flex items-center gap-2 self-start max-md:basis-full">
+          <div className="flex min-h-8 items-center gap-2 self-start max-md:basis-full pointer-coarse:min-h-11">
             <PageHeading className="mr-2">{title}</PageHeading>
             {beside && <div className="ml-auto">{beside}</div>}
           </div>
