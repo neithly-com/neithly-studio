@@ -54,6 +54,11 @@ The fields of an object follow it, flat, with their path (`items[]`). A field of
 literal, a record) has the type `code` and keeps its zod. An object with a `...` or made again
 (`.extend(…)`) has no schema: not all its fields could be read.
 
+**The nodes of the extensions** (`*.node.ts`, ADR 0051), and how each application calls them: its
+`src/extensions.ts` exports them as functions (`BasicAuth.hashPassword`, ADR 0068), listed in `calledAs`.
+A step that calls one has a `node`, in this form or by `runExtensionNode("…", "…", { … })`, with the fields
+it gives. `withTypedNodeCalls` turns the second form into the first, for the calls it can check.
+
 **What two runs would both do** (`decidedWrites`, ADR 0031): the writes to a table that the workflow
 decides from what it read there, in one step or from one to another. It says nothing of what it does not
 read: a query written as code, a step of a function in another file. `turnProblems` makes a warning of it

@@ -639,6 +639,50 @@ describe("adding, removing and renaming parts", () => {
     expect(code()).toContain('import { runExtensionNode } from "#src/extensions";');
   });
 
+  it("adds a node by its function in an application that has it", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            kind: "node" as const,
+            path: "packages/neithly-com--basic-auth/src/hash-password.node.ts",
+            at: AT,
+            extension: "neithly-com--basic-auth",
+            slug: "hash-password",
+            label: { en: "Hash a password", fr: "Chiffrer un mot de passe" },
+            calledAs: [
+              { app: "other", object: "Other", function: "hash" },
+              { app: "api", object: "BasicAuth", function: "hashPassword" },
+            ],
+            schema: {
+              fields: [
+                { name: "password", type: "text", code: "z.string()", at: AT },
+                {
+                  name: "cost",
+                  type: "number",
+                  optional: true,
+                  code: "z.number().optional()",
+                  at: AT,
+                },
+              ],
+            },
+          },
+        ]),
+      ),
+    );
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    await screen
+      .getByRole("dialog", { name: "Ajouter à la fin du workflow" })
+      .getByRole("option", { name: "Chiffrer un mot de passe", exact: true })
+      .click();
+    await expect.poll(code, SOON).toContain('return BasicAuth.hashPassword({ password: "" });');
+    expect(code()).toContain('import { BasicAuth } from "#src/extensions";');
+  });
+
   /** A function of the index, its steps by method and parameters, provided by `modules`. */
   const provided = (
     slug: string,

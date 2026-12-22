@@ -12,6 +12,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   SerializeOptions,
   UseFilters,
 } from "@nestjs/common";
@@ -46,6 +47,8 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
+import { ProjectAccess } from "#src/accounts/project-access";
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ExtensionsService } from "#src/extensions/extensions.service";
 import { GitHubError } from "#src/extensions/github";
 import { MarketplaceService, MarketplaceUnavailable } from "#src/extensions/marketplace.service";
@@ -109,6 +112,7 @@ export class ExtensionsController {
     @Inject(ExtensionsService) private readonly extensions: ExtensionsService,
     @Inject(ProjectExtensionsService) private readonly projectExtensions: ProjectExtensionsService,
     @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
+    @Inject(ProjectAccess) private readonly access: ProjectAccess,
   ) {}
 
   /**
@@ -164,8 +168,8 @@ export class ExtensionsController {
   @Get("extensions")
   @SerializeOptions({ schema: extensionsSchema })
   @ApiOkResponse({ standardSchema: extensionsSchema.meta({ id: "Extensions" }) })
-  listExtensions() {
-    return this.extensions.list();
+  async listExtensions(@Req() request: SignedInRequest) {
+    return this.extensions.list(await this.access.reachOf(request.account));
   }
 
   /** What a public GitHub repository offers at a tag or a branch, before it is imported. */
@@ -188,10 +192,11 @@ export class ExtensionsController {
     description: "Invalid, a kind of the tool's own, or an id installed from another repository",
   })
   @HttpCode(200)
-  installExtension(
+  async installExtension(
     @Body({ schema: installExtensionSchema }) body: z.output<typeof installExtensionSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.extensions.install(body);
+    return this.extensions.install(body, await this.access.reachOf(request.account));
   }
 
   @Delete("extensions/:extensionId")
@@ -200,8 +205,9 @@ export class ExtensionsController {
   @ApiConflictResponse({ description: "Shipped with the tool, or an application is of its kind" })
   async removeExtension(
     @Param({ schema: extensionParams }) { extensionId }: z.output<typeof extensionParams>,
+    @Req() request: SignedInRequest,
   ) {
-    await this.extensions.remove(extensionId);
+    await this.extensions.remove(extensionId, await this.access.reachOf(request.account));
   }
 
   /** The modules added to a branch of a project (ADR 0051), from its lock file. */

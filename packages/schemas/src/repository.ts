@@ -578,6 +578,15 @@ export const saveDraftSchema = z
  */
 export const MAX_DRAFTS_TOGETHER = 3;
 
+/** A piece of a project (ADR 0025) to add to a branch: the database, or the workflow engine. */
+export const addPieceSchema = z.object({
+  branch: branchNameSchema,
+  piece: z.enum(["database", "engine"]),
+});
+
+/** The files whose drafts add it; none where the branch has it. */
+export const addedPieceSchema = z.object({ files: z.array(z.string()) });
+
 /**
  * Drafts saved together, all or none: a new element and the files that list it. A draft with no
  * `baseSha` creates its file, which neither the branch nor another draft may have, unless it says

@@ -186,8 +186,9 @@ progress. The fixes of the base, such as a change of the engine, arrive the same
 ## Update the tool's code in a project
 
 A project made in the tool has no JSON definition: its repository is the reference (ADR 0019).
-`toolFiles(title, applications, options)` gives all the files the tool writes for it today, its starter
-monorepo and each of its applications with its port. The API compares them with the last commit of the tool
+`toolFiles(title, applications, options, pieces)` gives all the files the tool writes for it today, its
+starter monorepo and each of its applications with its port, for the pieces the project has: an update
+brings no other. The API compares them with the last commit of the tool
 in the repository, and opens a merge request (ADR 0030). What changes in `base/` therefore reaches existing
 projects: a file moved or renamed here is a file deleted and another added there, where what the developer
 had changed in it becomes a conflict.

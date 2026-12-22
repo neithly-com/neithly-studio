@@ -206,6 +206,10 @@
     "none": "Aucun test lancé sur cette branche.",
     "takes": "Les tests portent sur ce qui est commité, pas sur les brouillons.",
     "run": "Lancer les tests",
-    "ofCode": "Tests de <code>{{branch}}</code>"
+    "ofCode": "Tests de <code>{{branch}}</code>",
+    "noDatabase": {
+      "word": "Tests sans base",
+      "message": "Non lancés : l'outil ne donne pas de base aux tests."
+    }
   }
 }

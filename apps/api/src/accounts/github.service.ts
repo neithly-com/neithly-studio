@@ -1,21 +1,15 @@
 import type { IncomingMessage } from "node:http";
 
 import { HttpException, Inject, Injectable } from "@nestjs/common";
-import {
-  accountsTable,
-  type Db,
-  githubIdentitiesTable,
-  invitationsTable,
-  passkeysTable,
-} from "@repo/db";
-import type { Role } from "@repo/schemas";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { accountsTable, type Db, githubIdentitiesTable, passkeysTable } from "@repo/db";
+import { eq, sql } from "drizzle-orm";
 
 import { AccountsService } from "#src/accounts/accounts.service";
 import { GithubClient, type GithubIdentity } from "#src/accounts/github-client";
 import { GithubStates } from "#src/accounts/github-states";
-import { invitationHashOf } from "#src/accounts/invitations";
+import { takeInvitation } from "#src/accounts/invitations";
 import { NO_PASSWORD } from "#src/accounts/passwords";
+import { addProjects } from "#src/accounts/project-access";
 import { SecurityLog } from "#src/accounts/security-log";
 import { agentOf, sessionTokenOf } from "#src/accounts/session-cookie";
 import { addressOf } from "#src/accounts/where-is";
@@ -202,15 +196,7 @@ export class GithubService {
     if (!who.email) return back("no-email");
     try {
       const account = await this.db.transaction(async (tx) => {
-        const [used] = await tx
-          .delete(invitationsTable)
-          .where(
-            and(
-              eq(invitationsTable.tokenHash, invitationHashOf(token)),
-              gt(invitationsTable.expiresAt, sql`now()`),
-            ),
-          )
-          .returning();
+        const used = await takeInvitation(tx as unknown as Db, token);
         if (!used) return undefined;
         const [row] = await tx
           .insert(accountsTable)
@@ -218,13 +204,14 @@ export class GithubService {
             email: who.email!,
             name: who.name,
             passwordHash: NO_PASSWORD,
-            role: used.role as Role,
+            role: used.role,
             avatarSource: "github",
           })
           .returning();
         await tx
           .insert(githubIdentitiesTable)
           .values({ accountId: row!.id, githubId: who.id, login: who.login });
+        await addProjects(tx as unknown as Db, row!.id, used.projectIds);
         return row!;
       });
       if (!account) return back("gone");
