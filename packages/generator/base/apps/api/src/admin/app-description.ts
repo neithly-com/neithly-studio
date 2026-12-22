@@ -25,6 +25,7 @@ export interface Identity {
 export type DescribedTrigger =
   | { type: "http"; method?: string; path?: string }
   | { type: "event"; event: string }
+  | { type: "cron"; schedule?: string; timezone?: string }
   | { type: string };
 
 function triggerOf(trigger: WorkflowTrigger, route: WorkflowRoute | undefined): DescribedTrigger {
@@ -33,6 +34,9 @@ function triggerOf(trigger: WorkflowTrigger, route: WorkflowRoute | undefined): 
   }
   if (trigger.type === "http" && route) {
     return { type: "http", method: route.method, path: route.path };
+  }
+  if (trigger.type === "cron" && trigger.schedule !== undefined) {
+    return { type: "cron", schedule: trigger.schedule, timezone: trigger.timezone ?? "UTC" };
   }
   return { type: trigger.type };
 }
