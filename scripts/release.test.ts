@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { nextTag, releaseNotes, withRelease } from "#scripts/release";
+import {
+  changesOf,
+  type Commit,
+  nextTag,
+  pullRequestsByCommit,
+  releaseNotes,
+  summaryOf,
+  withRelease,
+} from "#scripts/release";
 
 describe("nextTag", () => {
   const day = new Date("2026-12-19T15:00:00Z");
@@ -13,32 +21,41 @@ describe("nextTag", () => {
   });
 });
 
+const REPOSITORY = "owner/tool";
+
+function link(number: number) {
+  return `[#${number}](https://github.com/owner/tool/pull/${number})`;
+}
+
 describe("releaseNotes", () => {
   it("groups the changes by kind, with their scope and pull request, each once", () => {
-    const notes = releaseNotes([
-      { message: "fix(web): keep the page when a refetch fails\n\nWhy.", pullRequest: 12 },
-      { message: "feat: run an application in Python", pullRequest: 10 },
-      { message: "feat(api): name the runs", pullRequest: 11 },
-      { message: "fix(web): keep the page when a refetch fails", pullRequest: 12 },
-      { message: "docs: add v2026.12.18 to the changelog" },
-      { message: "perf(executor): index a branch once" },
-    ]);
+    const notes = releaseNotes(
+      [
+        { message: "fix(web): keep the page when a refetch fails\n\nWhy.", pullRequest: 12 },
+        { message: "feat: run an application in Python", pullRequest: 10 },
+        { message: "feat(api): name the runs", pullRequest: 11 },
+        { message: "fix(web): keep the page when a refetch fails", pullRequest: 12 },
+        { message: "docs: add v2026.12.18 to the changelog" },
+        { message: "perf(executor): index a branch once" },
+      ],
+      REPOSITORY,
+    );
     expect(notes).toBe(
       [
-        "### Features",
+        "### ✨ Features",
         "",
-        "- run an application in Python (#10)",
-        "- **api**: name the runs (#11)",
+        `- **API**: name the runs (${link(11)})`,
+        `- run an application in Python (${link(10)})`,
         "",
-        "### Fixes",
+        "### 🐛 Fixes",
         "",
-        "- **web**: keep the page when a refetch fails (#12)",
+        `- **Console**: keep the page when a refetch fails (${link(12)})`,
         "",
-        "### Performance",
+        "### ⚡ Performance",
         "",
-        "- **executor**: index a branch once",
+        "- **Execution and updates**: index a branch once",
         "",
-        "### Documentation",
+        "### 📚 Documentation",
         "",
         "- add v2026.12.18 to the changelog",
       ].join("\n"),
@@ -46,25 +63,178 @@ describe("releaseNotes", () => {
   });
 
   it("puts breaking changes first, and leaves what concerns no user", () => {
-    const notes = releaseNotes([
-      { message: "feat(api)!: rename the routes of the runs" },
-      { message: "fix(db): drop a column\n\nBREAKING CHANGE: the column goes." },
-      { message: "test(web): steady a test" },
-      { message: "refactor(web): move a file" },
-      { message: "Merge dev into feat/12" },
-    ]);
+    const notes = releaseNotes(
+      [
+        { message: "feat(api)!: rename the routes of the runs" },
+        { message: "fix(db): drop a column\n\nBREAKING CHANGE: the column goes." },
+        { message: "test(web): steady a test" },
+        { message: "refactor(web): move a file" },
+        { message: "Merge dev into feat/12" },
+      ],
+      REPOSITORY,
+    );
     expect(notes.split("\n\n").slice(0, 2)).toEqual([
-      "### Breaking changes",
-      "- **api**: rename the routes of the runs\n- **db**: drop a column",
+      "### ⚠️ Breaking changes",
+      "- **API**: rename the routes of the runs\n- **API**: drop a column",
     ]);
     expect(notes).not.toContain("steady");
     expect(notes).not.toContain("move a file");
   });
 
   it("says when a release changes nothing for the users", () => {
-    expect(releaseNotes([{ message: "ci: cache the store" }])).toBe(
+    expect(releaseNotes([{ message: "ci: cache the store" }], REPOSITORY)).toBe(
       "No change for the users of the tool.",
     );
+  });
+});
+
+describe("the lines of a section", () => {
+  const many = Array.from({ length: 9 }, (_, index) => ({ message: `feat(web): page ${index}` }));
+
+  it("stay in view up to ten, and fold by area past them", () => {
+    const ten = [{ message: "feat(cli): check" }, ...many];
+    expect(releaseNotes(ten, REPOSITORY)).not.toContain("<details>");
+
+    const notes = releaseNotes([{ message: "feat(mcp): read the logs" }, ...ten], REPOSITORY);
+    expect(notes).toContain(
+      "<details>\n<summary><b>Console</b> (9)</summary>\n\n- page 0\n- page 1\n",
+    );
+    expect(notes).toMatch(
+      /<b>Command line and MCP<\/b> \(2\)<\/summary>\n\n- read the logs\n- check\n\n<\/details>$/,
+    );
+  });
+
+  it("go under General when no area holds their scope, and under the first of two scopes", () => {
+    const notes = releaseNotes(
+      [{ message: "fix(novelty): settle a point" }, { message: "fix(api,web): sort the runs" }],
+      REPOSITORY,
+    );
+    expect(notes).toBe("### 🐛 Fixes\n\n- **API**: sort the runs\n- settle a point");
+  });
+});
+
+describe("the summary", () => {
+  it("is the section of that name in the pull request of the promotion", () => {
+    const description =
+      "Intro\r\n\r\n## Summary\r\n\r\n<!-- For the users. -->\r\nTwo\r\nlines.\r\n\r\n## Why\r\n\r\nBecause.";
+    expect(summaryOf(description)).toBe("Two\nlines.");
+    expect(summaryOf("## Why\n\nBecause.\n\n## Summary\n\nThe last one.")).toBe("The last one.");
+    expect(summaryOf("## Summary\n\nIn short.\n\n---\n_Generated_")).toBe("In short.");
+  });
+
+  it("is nothing without that section, or when it is empty", () => {
+    expect(summaryOf(null)).toBeUndefined();
+    expect(summaryOf("## Summary of the work\n\nNo.")).toBeUndefined();
+    expect(summaryOf("## Summary\n\n<!-- To write. -->\n\n## Why")).toBeUndefined();
+  });
+
+  it("opens the notes, which are made without it too", () => {
+    const changes = [{ message: "fix: a fix" }];
+    const without = "### 🐛 Fixes\n\n- a fix";
+    expect(releaseNotes(changes, REPOSITORY, "In short.")).toBe(`In short.\n\n${without}`);
+    expect(releaseNotes(changes, REPOSITORY)).toBe(without);
+  });
+});
+
+describe("the number of a pull request", () => {
+  it("is not repeated when the subject ends with it", () => {
+    const notes = releaseNotes(
+      [
+        { message: "fix(web): name the settings (#601)", pullRequest: 601 },
+        { message: "fix(web): undo a change (#601)", pullRequest: 602 },
+      ],
+      REPOSITORY,
+    );
+    expect(notes).toContain(`- **Console**: name the settings (${link(601)})\n`);
+    expect(notes).toContain(`- **Console**: undo a change (${link(601)}) (${link(602)})`);
+  });
+});
+
+function made(sha: string, message: string, ...parents: string[]): Commit {
+  return { sha, commit: { message }, parents: parents.map((parent) => ({ sha: parent })) };
+}
+
+describe("pullRequestsByCommit", () => {
+  it("gives each commit the pull request whose merge brought it", () => {
+    const commits = [
+      made("a1", "feat: a, first", "old"),
+      made("rebased", "fix: rebased onto dev", "old"),
+      made("a2", "feat: a, second", "a1"),
+      made("m10", "Merge pull request #10 from owner/a", "rebased", "a2"),
+      made("b1", "feat: b", "rebased"),
+      // The branch of 11 took dev in: what 10 brought stays its own.
+      made("b2", "Merge dev into b", "b1", "m10"),
+      made("m11", "Merge pull request #11 from owner/b\n\nfeat: b", "m10", "b2"),
+      made("squashed", "feat: c (#12)", "m11"),
+    ];
+    const found = pullRequestsByCommit(commits, "squashed");
+    expect(Object.fromEntries(found)).toEqual({
+      a1: 10,
+      a2: 10,
+      m10: 10,
+      b1: 11,
+      b2: 11,
+      m11: 11,
+      squashed: 12,
+    });
+  });
+});
+
+describe("changesOf", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A GitHub that holds the commits of a promotion, given by pages of 100. */
+  function hold(commits: readonly Commit[], total = commits.length) {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const { pathname, searchParams } = new URL(url);
+      const path = pathname.replace("/repos/owner/tool/", "");
+      asked.push(path);
+      if (path === "commits/promotion") {
+        return Response.json(made("promotion", "Merge", "main", commits.at(-1)!.sha));
+      }
+      if (path.startsWith("compare/main...")) {
+        const from = (Number(searchParams.get("page")) - 1) * 100;
+        return Response.json({ total_commits: total, commits: commits.slice(from, from + 100) });
+      }
+      return Response.json([
+        { number: 7, merged_at: null, base: { ref: "dev" } },
+        { number: 8, merged_at: "2026-12-20T10:00:00Z", base: { ref: "main" } },
+        { number: 9, merged_at: "2026-12-20T10:00:00Z", base: { ref: "dev" } },
+      ]);
+    });
+    return asked;
+  }
+
+  it("reads every commit of a promotion larger than the 250 of its pull request", async () => {
+    const commits = Array.from({ length: 320 }, (_, index) =>
+      made(`c${index}`, `feat: change ${index}`, index === 0 ? "old" : `c${index - 1}`),
+    );
+    const asked = hold([...commits, made("merge", "Merge pull request #10 from a", "old", "c319")]);
+    const changes = await changesOf("owner/tool", "promotion");
+    expect(changes).toHaveLength(321);
+    expect(changes[0]).toEqual({ message: "feat: change 0", pullRequest: 10 });
+    expect(changes[319]).toEqual({ message: "feat: change 319", pullRequest: 10 });
+    // One for the promotion and four pages: none for each commit.
+    expect(asked).toHaveLength(5);
+  });
+
+  it("asks GitHub for a commit that no merge brought, and takes the merged pull request", async () => {
+    const asked = hold([
+      made("rebased", "fix: rebased onto dev", "old"),
+      made("build", "0.1.0", "rebased"),
+    ]);
+    expect(await changesOf("owner/tool", "promotion")).toEqual([
+      { message: "fix: rebased onto dev", pullRequest: 9 },
+      { message: "0.1.0" },
+    ]);
+    // Not for the commit that the notes leave out.
+    expect(asked).not.toContain("commits/build/pulls");
+  });
+
+  it("stops when GitHub holds commits back, rather than release with notes that miss them", async () => {
+    hold([made("one", "feat: one", "old")], 2);
+    await expect(changesOf("owner/tool", "promotion")).rejects.toThrow("1 of 2 commits");
   });
 });
 

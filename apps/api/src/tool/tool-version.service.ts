@@ -3,6 +3,7 @@ import type { ToolVersion } from "@repo/schemas";
 
 import { type ApiEnv, ENV } from "#src/env";
 import { byVersion, type Fetch } from "#src/extensions/github";
+import { unfolded } from "#src/tool/release-notes";
 
 /** The repository the tool is released from, and the image it publishes (ADR 0040). */
 export const TOOL_REPOSITORY = "neithly-com/nocode-platform";
@@ -108,7 +109,7 @@ export class ToolVersionService {
         version: tag,
         url: release.html_url,
         publishedAt: release.published_at,
-        notes: release.body?.trim() || null,
+        notes: unfolded(release.body ?? "").trim() || null,
         commits: [],
         ahead: null,
       },

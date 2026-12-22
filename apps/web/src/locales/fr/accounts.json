@@ -87,7 +87,10 @@
       "save": "Changer l'adresse",
       "saved": "Adresse changée.",
       "same": "C'est déjà votre adresse."
-    }
+    },
+    "edit": "Modifier",
+    "cancel": "Annuler",
+    "editField": "Modifier {{field}}"
   },
   "password": {
     "title": "Mot de passe",
@@ -99,7 +102,8 @@
     "save": "Changer le mot de passe",
     "saveNew": "Définir un mot de passe",
     "saved": "Mot de passe changé. Les autres appareils sont déconnectés.",
-    "savedNew": "Mot de passe défini."
+    "savedNew": "Mot de passe défini.",
+    "none": "Aucun"
   },
   "sessions": {
     "title": "Sessions ouvertes",
