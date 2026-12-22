@@ -53,13 +53,16 @@ describe("the tools", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual([
       "compare_branches",
+      "get_dev",
       "get_guide",
+      "get_job",
       "get_run",
       "list_applications",
       "list_branches",
       "list_directory",
       "list_drafts",
       "list_files",
+      "list_jobs",
       "list_projects",
       "list_routes",
       "list_runs",
@@ -67,6 +70,7 @@ describe("the tools", () => {
       "read_file",
       "read_index",
       "read_logs",
+      "read_rows",
     ]);
     expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
   });

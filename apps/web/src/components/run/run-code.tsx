@@ -1,13 +1,15 @@
-import { type IndexedWorkflow, type OutlineNode, readFile } from "@repo/element-index";
+import { type IndexedWorkflow, type OutlineNode, readFile, walkOutline } from "@repo/element-index";
 import { type ReactNode, useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
   useGetRepository,
+  useReadElementIndex,
   useReadRepositoryFile,
   useReadVersionSource,
 } from "#src/api/generated/api";
 import type { AdminRun, Project } from "#src/api/generated/api.schemas";
+import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import { LoadError, Loading } from "#src/components/load-state";
 import { Organigram } from "#src/components/organigram/organigram";
 import { nodeId } from "#src/components/organigram/outline-words";
@@ -98,6 +100,21 @@ export function RunCode({
     [workflow, run.steps],
   );
 
+  // What a step that runs a node of an extension is called: only the index of the branch says it.
+  const runsNodes = useMemo(() => {
+    let found = false;
+    walkOutline(workflow?.outline ?? [], (node) => {
+      if (node.kind === "step" && node.node) found = true;
+    });
+    return found;
+  }, [workflow]);
+  const index = useReadElementIndex(
+    project.id,
+    { branch: branch ?? "" },
+    { query: { enabled: runsNodes && branch !== undefined, retry: false, staleTime: 60_000 } },
+  );
+  const nodes = useNodesOf(index.data?.elements, path);
+
   const values = { version: run.version, branch: branch ?? "" };
   const code = {
     code: <InlineCode />,
@@ -161,28 +178,30 @@ export function RunCode({
   return (
     <Frame heading={heading}>
       <p className="mb-2 text-sm text-muted-foreground">{t("code.hint")}</p>
-      {view === "organigram" ? (
-        // As tall as a chart reads well in a page; it scrolls inside, as in the editor.
-        <div className="h-[32rem] overflow-hidden rounded-lg border">
-          <Organigram
+      <KnownNodes nodes={nodes}>
+        {view === "organigram" ? (
+          // As tall as a chart reads well in a page; it scrolls inside, as in the editor.
+          <div className="h-[32rem] overflow-hidden rounded-lg border">
+            <Organigram
+              workflow={workflow}
+              text={text}
+              selected={chosen}
+              onSelect={choose}
+              marks={marks}
+            />
+          </div>
+        ) : (
+          <Pile
             workflow={workflow}
             text={text}
+            label={t("code.stackOf", { workflow: run.workflow, version: run.version })}
+            inPage
             selected={chosen}
             onSelect={choose}
             marks={marks}
           />
-        </div>
-      ) : (
-        <Pile
-          workflow={workflow}
-          text={text}
-          label={t("code.stackOf", { workflow: run.workflow, version: run.version })}
-          inPage
-          selected={chosen}
-          onSelect={choose}
-          marks={marks}
-        />
-      )}
+        )}
+      </KnownNodes>
     </Frame>
   );
 }

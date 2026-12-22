@@ -178,8 +178,13 @@ export class DevService {
   ) {
     const plan = { ...asked, apis: await this.onItsBranch(asked) };
     const { projectId } = plan.environment;
+    const branch = plan.environment.branch ?? DEV_BRANCH;
+    // Queued before the deploy, whose build then finds what it writes.
+    await bestEffort(this.logger, `First migration of ${projectId} not started again`, () =>
+      this.repositories.retryFirstMigration(projectId, branch),
+    );
     const { apps, job } = await this.executor.deployDev(projectId, {
-      branch: plan.environment.branch ?? DEV_BRANCH,
+      branch,
       apps: plan.apis.map((app) => ({ id: app.slug, adminKey: plan.key })),
       token: await this.repositories.remoteToken(projectId),
       anyway,

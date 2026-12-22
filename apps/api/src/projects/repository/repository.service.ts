@@ -473,13 +473,7 @@ export class RepositoryService {
         // after the starter, in the background. Dev needs it to build. Answered once the job
         // is started, not done: the page that made the project follows its install at once.
         await bestEffort(this.logger, `First migration of ${projectId} not started`, () =>
-          this.executor.startMigrations(projectId, {
-            branch: body.defaultBranch,
-            name: "init",
-            message: MIGRATION_MESSAGE,
-            author: PLATFORM_AUTHOR,
-            token: body.remote?.token,
-          }),
+          this.startFirstMigration(projectId, body.defaultBranch, body.remote?.token),
         );
       }
       return this.view(await this.recognizeQuietly(row), workspace);
@@ -717,6 +711,37 @@ export class RepositoryService {
       ...(hints.length > 0 ? { hints } : {}),
       ...(repair ? { repair } : {}),
       ...(remove ? { remove } : {}),
+    });
+  }
+
+  /**
+   * Writes the first migration of a project again when the tool tried and failed, before Dev
+   * deploys `devBranch`: its build needs one, and no commit of a table may come to write it
+   * (#1154). Nothing while a job runs, once one passed, or once the branch has a migration.
+   */
+  async retryFirstMigration(projectId: string, devBranch: string) {
+    const { branches, defaultBranch } = await this.executor.describeWorkspace(projectId);
+    // Dev's own branch is made from the default one by its first deploy, built or not.
+    const branch = branches.some((known) => known.name === devBranch) ? devBranch : defaultBranch;
+    const { jobs } = await this.executor.jobs(projectId, undefined, "migrations");
+    const tried = jobs.filter((job) => job.branch === branch || job.branch === defaultBranch);
+    if (tried.length === 0 || tried.some((job) => job.status !== "failed")) return;
+    try {
+      await this.executor.tree(projectId, branch, "packages/db/migrations");
+      return;
+    } catch (error) {
+      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
+    }
+    await this.startFirstMigration(projectId, branch, this.token(await this.existing(projectId)));
+  }
+
+  private startFirstMigration(projectId: string, branch: string, token: string | undefined) {
+    return this.executor.startMigrations(projectId, {
+      branch,
+      name: "init",
+      message: MIGRATION_MESSAGE,
+      author: PLATFORM_AUTHOR,
+      token,
     });
   }
 

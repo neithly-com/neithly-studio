@@ -1840,6 +1840,51 @@ export class FulfillOrderWorkflowV1 {
     expect(screen.router.state.location.search).toEqual({ step: "reserve", view: "organigram" });
   });
 
+  it("names a step by the node of the extension it runs, as the index of the branch does", async () => {
+    const at = { from: 0, to: 10, line: 1, endLine: 1 };
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: OLD,
+          elements: [
+            {
+              kind: "node",
+              path: "packages/neithly-com--basic-auth/src/hash-password.node.ts",
+              at,
+              extension: "neithly-com--basic-auth",
+              slug: "hash-password",
+              label: { en: "Hash a password", fr: "Chiffrer un mot de passe" },
+              calledAs: [{ app: "api", object: "BasicAuth", function: "hashPassword" }],
+            },
+          ],
+          problems: [],
+        }),
+      ),
+      http.get("*/projects/:projectId/repository/version-source", () =>
+        HttpResponse.json({
+          branch: "main",
+          inHead: false,
+          path: keptPath,
+          commit: OLD,
+          content: code
+            .replace("\n@Workflow", 'import { BasicAuth } from "#src/extensions";\n\n@Workflow')
+            .replace(
+              "async reserve() {}",
+              'async reserve() {\n    return BasicAuth.hashPassword({ password: "" });\n  }',
+            ),
+        }),
+      ),
+      ...sourceOf("commit"),
+    );
+    const screen = await renderApp(`${page}?view=pile`);
+    const stack = screen.getByRole("list", { name: "Pile de fulfill-order v1" });
+    await expect
+      .element(stack.getByRole("button", { name: /reserve.*Chiffrer un mot de passe/ }))
+      .toBeVisible();
+    await expect.element(stack.getByRole("button", { name: /label.*Étape de code/ })).toBeVisible();
+  });
+
   it("goes from the timeline to the stack and back with the switch of the page", async () => {
     worker.use(...sourceOf("commit"));
     const screen = await renderApp(page);

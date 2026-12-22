@@ -17,9 +17,11 @@
   "remove": {
     "label": "Remove from the tool",
     "title": "Remove {{name}}?",
-    "body": "{{name}} is signed out at once and can no longer sign in. What they made in the projects stays.",
     "confirm": "Remove",
-    "failed": "{{name}} could not be removed: {{reason}}"
+    "failed": "{{name}} could not be removed: {{reason}}",
+    "lostSignedOut": "{{name}} is signed out at once.",
+    "lostSignIn": "{{name}} can no longer sign in.",
+    "kept": "What was done in the projects."
   },
   "access": {
     "edit": "Change the access of {{name}}",
