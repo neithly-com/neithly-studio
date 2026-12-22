@@ -131,6 +131,8 @@ describe("projectFiles", () => {
       if (pathsOf(files).includes(test)) {
         expect(contentOf(files, test)).toBe(contentOf(without, test));
       }
+      // And only a project with the people says it has them.
+      expect(contentOf(without, "apps/api/src/admin/admin.module.ts")).not.toContain("PEOPLE");
     }
   });
 

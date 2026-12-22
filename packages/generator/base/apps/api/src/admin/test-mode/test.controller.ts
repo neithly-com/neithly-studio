@@ -41,6 +41,9 @@ import { z } from "zod";
 import { ADMIN } from "#src/admin/admin.controller";
 import { AdminKeyGuard } from "#src/admin/admin.guard";
 import { API_KEY_HEADER } from "#src/apps/api-key.guard";
+// piece:users
+import { People } from "#src/apps/user.guard";
+// end piece:users
 import { DB } from "#src/database";
 import { type ApiEnv, ENV, testModeOpen } from "#src/env";
 import { ENGINE, WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
@@ -167,6 +170,10 @@ const requestBody = z.object({
     .optional(),
   /** Sent as JSON. */
   body: z.unknown().optional(),
+  // piece:users
+  /** The id of the person who calls (`auth_users`), without their token: none, no one is signed in. */
+  as: z.string().min(1).optional(),
+  // end piece:users
 });
 const answerResponse = z
   .object({
@@ -214,6 +221,9 @@ export class AdminTestController {
     @Inject(WORKFLOW_CATALOG) private readonly catalog: WorkflowCatalog,
     @Inject(HttpAdapterHost) private readonly adapter: HttpAdapterHost,
     @Inject(ENV) private readonly env: ApiEnv,
+    // piece:users
+    @Inject(People) private readonly people: People,
+    // end piece:users
   ) {}
 
   private get tools() {
@@ -356,6 +366,14 @@ export class AdminTestController {
     if (this.env.API_KEY !== undefined && !own) {
       headers[API_KEY_HEADER] = this.env.API_KEY;
     }
+    // piece:users
+    const caller = request.as === undefined ? undefined : await this.people.lend(request.as);
+    if (caller === null) {
+      throw new NotFoundException("No such person signed in to this project");
+    }
+    // Last: a header typed in the request never takes its place.
+    Object.assign(headers, caller?.headers);
+    // end piece:users
     const hasBody = request.body !== undefined && request.method !== "GET";
     const started = performance.now();
     let response: Response;
@@ -375,6 +393,11 @@ export class AdminTestController {
       }
       // Another failure, as a connection closed before the answer: what the transport says of it.
       throw new ConflictException(`The route did not answer: ${reasonOf(error)}`);
+      // piece:users
+    } finally {
+      // A route that asks for no one leaves it unused.
+      caller?.end();
+      // end piece:users
     }
     const { text, truncated } = await startOf(response, MAX_ANSWER_BYTES);
     return {

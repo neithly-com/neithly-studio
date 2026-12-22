@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 
 import {
@@ -56,9 +57,15 @@ interface ExtensionUsers {
  */
 const EXTENSION_USERS = Symbol.for("nocode.extension-users");
 
+/** Says on whose behalf the test mode calls a route: by a word of `People.lend`, never by an id. */
+export const TEST_CALLER_HEADER = "x-test-caller";
+
 /** What the project knows of the people who sign in: their role, and whether they are blocked. */
 @Injectable()
 export class People implements OnModuleInit {
+  /** The people the test mode calls a route as, by the word each request carries. */
+  private readonly lent = new Map<string, string>();
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Optional() @Inject(EXTENSION_USERS) private readonly extensions?: ExtensionUsers,
@@ -69,8 +76,27 @@ export class People implements OnModuleInit {
     this.extensions?.checkPeople((signedIn) => this.check(signedIn));
   }
 
+  /**
+   * The headers of one request made as a person, without their token, and what ends them. Only the
+   * test mode asks for them, behind its key. The word cannot be guessed, stays in this process and
+   * serves once: a client that sends the header is no one.
+   */
+  async lend(id: string) {
+    if (!(await this.find(id))) return null;
+    const word = randomUUID();
+    this.lent.set(word, id);
+    return { headers: { [TEST_CALLER_HEADER]: word }, end: () => this.lent.delete(word) };
+  }
+
   /** Who a request comes from, or why it is refused. */
   async callerOf(request: IncomingMessage): Promise<CurrentUser | Refused> {
+    const word = String(request.headers[TEST_CALLER_HEADER]);
+    const lent = this.lent.get(word);
+    if (lent !== undefined) {
+      this.lent.delete(word);
+      const person = await this.find(lent);
+      return person ? accessOf(person) : refuse(401, "This route needs a signed-in user");
+    }
     const signedIn = await this.extensions?.signedInOf(request);
     return signedIn ? this.check(signedIn) : refuse(401, "This route needs a signed-in user");
   }
@@ -83,11 +109,10 @@ export class People implements OnModuleInit {
     if (person?.provider !== extension) {
       return refuse(401, "This account comes from another sign-in method");
     }
-    if (person.blocked) return refuse(403, "This account is blocked");
-    if (name !== null && name !== person.name) {
+    if (name !== null && name !== person.name && !person.blocked) {
       await this.db.update(authUsersTable).set({ name }).where(eq(authUsersTable.id, user.id));
     }
-    return { id: person.id, name: name ?? person.name, role: known(person.role) };
+    return accessOf({ ...person, name: name ?? person.name });
   }
 
   private async find(id: string) {
@@ -107,6 +132,12 @@ const refuse = (status: 401 | 403, message: string): Refused => ({ refused: { st
 /** A role taken off the list of the project is none, whoever still has it in the table. */
 const known = (role: RoleOrNone) =>
   role !== null && (ROLES as readonly string[]).includes(role) ? role : null;
+
+/** A person as a workflow gets them, unless they are blocked. */
+const accessOf = (person: typeof authUsersTable.$inferSelect): CurrentUser | Refused =>
+  person.blocked
+    ? refuse(403, "This account is blocked")
+    : { id: person.id, name: person.name, role: known(person.role) };
 
 type RequestOfUser = IncomingMessage & { currentUser?: CurrentUser };
 

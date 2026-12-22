@@ -1,7 +1,6 @@
 # 0069. A route can ask for a signed-in user, with roles
 
-Date: 22 December 2026. Status: accepted, built in part (#1130): the test mode (#1136) does not say
-yet who calls. Adds a third access to the two of
+Date: 22 December 2026. Status: accepted (#1130). Adds a third access to the two of
 ADR 0041, gives ADR 0060 the identity it lacked to scope a key, makes one exception to the read-only
 environments of ADR 0024, and changes who answers for a user in ADR 0051 and ADR 0068.
 
@@ -84,6 +83,19 @@ one person at once undo nothing of each other. The tool keeps the line of its lo
 change: a refusal takes the line back, an answer that got lost leaves it, as the change may have been
 made. The line says the id of the person, not their name: it stays 180 days in
 the tool, which has no other copy of the people of a project. An API key of the tool cannot do it.
+
+### Trying a route as someone
+
+The test mode calls a route as a person who already signed in to the environment, chosen by name,
+without their password. The request goes through the test mode of the admin API (`as`, revision 27),
+so it needs its key, and exists only where the test mode is open: never in Staging or Production.
+The application gives that one request a word it alone knows, kept in its memory, which serves once.
+Sending the header by hand, even with the id of a person, signs no one in. The role and the block are
+those of the table, as for any call. The routes of the extensions do not follow it: they still ask
+for the token.
+
+A project older than that revision would leave the person out and answer 401: the tool says to
+update its code instead.
 
 ### Who does what
 
