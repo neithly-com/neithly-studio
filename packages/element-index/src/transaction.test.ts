@@ -185,6 +185,11 @@ describe("checking a transaction", () => {
       ["warning", "assigned-in-transaction", "{ last } = ids"],
     ]);
     expect(changed("const ids = [];\n ids.push(input.site_id);")).toEqual([]);
+    for (const call of ["ids.list.push(1)", "ids.set(1, 2)", "ids.delete(1)"]) {
+      expect(changed(`${call};`)).toEqual([["warning", "assigned-in-transaction", call]]);
+    }
+    // Neither a service of the file, nor a query.
+    expect(changed("cart.add(1);\n this.cart.add(1);\n db.delete(sitesTable);")).toEqual([]);
     expect(changed("if (ids) {\n let last = 1;\n last = 2;\n }\n last = 3;")).toEqual([
       ["warning", "assigned-in-transaction", "last = 3"],
     ]);

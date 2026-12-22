@@ -267,8 +267,21 @@ const CHANGES = new Set([
   "CallExpression",
 ]);
 
-/** The methods that change a list, a set or a map in place. No `delete`: a query has one too. */
-const CHANGING = new Set(["push", "unshift", "splice", "pop", "shift", "add"]);
+/** The methods that change a list, a set or a map in place. */
+const CHANGING = new Set([
+  "push",
+  "unshift",
+  "splice",
+  "pop",
+  "shift",
+  "fill",
+  "sort",
+  "reverse",
+  "add",
+  "set",
+  "delete",
+  "clear",
+]);
 
 const PATTERNS = new Set(["ArrayPattern", "ObjectPattern"]);
 
@@ -282,16 +295,22 @@ function declares(definition: SyntaxNode) {
   return pattern.parent?.name !== "AssignmentExpression";
 }
 
-/** The variables an expression changes: assigned, destructured into, counted, or a list added to. */
-function changedBy(node: SyntaxNode, source: Source): string[] {
+/**
+ * The variables an expression changes: assigned, destructured into, counted, or a list added to.
+ * `ofRun` are those `run` declares: a method of anything else, `cart.add(…)` of a service that is
+ * imported, says nothing of a variable.
+ */
+function changedBy(node: SyntaxNode, source: Source, ofRun: ReadonlySet<string>): string[] {
   const nameOf = (target: SyntaxNode | null) => pathOf(target, source)?.slice(0, 1) ?? [];
   switch (node.name) {
     case "UnaryExpression":
       return /^(\+\+|--)/.test(source.of(node)) ? nameOf(node.lastChild) : [];
     case "CallExpression": {
-      const path = pathOf(calleeOf(node), source);
-      // One dot only: `ids.push(…)`, not the method of a service, `this.basket.add(…)`.
-      return path?.length === 2 && CHANGING.has(path[1] as string) ? path.slice(0, 1) : [];
+      const path = pathOf(calleeOf(node), source) ?? [];
+      const [name = ""] = path;
+      // `db.delete(…)` is a query, whatever `run` calls `db`.
+      const changes = name !== "db" && ofRun.has(name) && CHANGING.has(path.at(-1) ?? "");
+      return changes ? [name] : [];
     }
     default: {
       const target = node.firstChild;
@@ -320,6 +339,11 @@ function checkTransactions(body: SyntaxNode, checked: Checked) {
     const fn = argumentsOf(call)[1];
     return fn && functionParts(fn, source) ? [fn] : [];
   });
+  const ofRun = new Set(
+    definitionsIn(body)
+      .filter(declares)
+      .map((node) => source.of(node)),
+  );
   for (const block of blocks) {
     // A block in a block is refused itself: what it holds is said once, of the inner one.
     const inner = blocks.filter((other) => other !== block && within(other, block));
@@ -357,7 +381,7 @@ function checkTransactions(body: SyntaxNode, checked: Checked) {
         scope: scopeOf(node),
       }));
     for (const node of findAll(block, (candidate) => CHANGES.has(candidate.name)).filter(ofBlock)) {
-      for (const name of changedBy(node, source)) {
+      for (const name of changedBy(node, source, ofRun)) {
         if (name === "this") continue;
         if (own.some((one) => one.name === name && within(node, one.scope))) continue;
         const words = said("problem.assignedInTransaction", { name });
