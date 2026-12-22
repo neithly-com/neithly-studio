@@ -1,18 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import { getListPasskeysQueryKey, useListPasskeys, useRemovePasskey } from "#src/api/generated/api";
 import { failureOf, makeAPasskey, passkeysAvailable } from "#src/components/accounts/passkeys";
 import { errorMessage } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { Section } from "#src/components/settings-rows";
+import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Label } from "#src/components/ui/label";
 import { usePreference } from "#src/lib/preferences";
-import { absolute } from "#src/lib/time";
 import { announce } from "#src/lib/ui/announce";
 
 /**
@@ -24,7 +24,7 @@ export function PasskeysSection() {
   const queryClient = useQueryClient();
   const query = useListPasskeys();
   const remove = useRemovePasskey();
-  const timeZone = usePreference((preferences) => preferences.timeZone);
+  const dates = usePreference((preferences) => preferences.dates);
   const nameId = useId();
   const [name, setName] = useState("");
   const [making, setMaking] = useState(false);
@@ -64,10 +64,23 @@ export function PasskeysSection() {
                   <div className="flex min-w-0 grow flex-col">
                     <span className="truncate text-sm font-medium">{passkey.name}</span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {t("passkeys.created", { date: absolute(passkey.createdAt, timeZone) })} ·{" "}
-                      {passkey.lastUsedAt
-                        ? t("passkeys.used", { date: absolute(passkey.lastUsedAt, timeZone) })
-                        : t("passkeys.neverUsed")}
+                      <Trans
+                        t={t}
+                        i18nKey="passkeys.created"
+                        context={dates}
+                        components={{ date: <Time value={passkey.createdAt} /> }}
+                      />{" "}
+                      ·{" "}
+                      {passkey.lastUsedAt ? (
+                        <Trans
+                          t={t}
+                          i18nKey="passkeys.used"
+                          context={dates}
+                          components={{ date: <Time value={passkey.lastUsedAt} /> }}
+                        />
+                      ) : (
+                        t("passkeys.neverUsed")
+                      )}
                     </span>
                   </div>
                   <RemoveButton

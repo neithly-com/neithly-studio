@@ -125,11 +125,19 @@ export const overviewLink = ({ project, environment }: EnvironmentSlugs) =>
     params: { project, environment },
   });
 
-/** An application in an environment: how it answers, what its workflows did. */
-export const applicationLink = ({ project, environment }: EnvironmentSlugs, app: string) =>
+/**
+ * An application in an environment: how it answers, what its workflows did; or its log, on the
+ * lines of one request, by its trace.
+ */
+export const applicationLink = (
+  { project, environment }: EnvironmentSlugs,
+  app: string,
+  search: { tab?: "monitoring"; trace?: string } = {},
+) =>
   linkOptions({
     to: "/projects/$project/environments/$environment/apps/$app",
     params: { project, environment, app },
+    search,
   });
 
 /**
@@ -171,11 +179,19 @@ export const eventsLink = ({ project, environment }: EnvironmentSlugs) =>
     params: { project, environment },
   });
 
-/** A workflow of an environment, by its slug: what it does, what it did, its versions. */
-export const workflowLink = ({ project, environment }: EnvironmentSlugs, workflow: string) =>
+/**
+ * A workflow of an environment, by its slug: what it does, what it did, its versions; or, on its
+ * Runs tab, why its last calls were refused or failed.
+ */
+export const workflowLink = (
+  { project, environment }: EnvironmentSlugs,
+  workflow: string,
+  tab?: "runs",
+) =>
   linkOptions({
     to: "/projects/$project/environments/$environment/workflows/$workflow",
     params: { project, environment, workflow },
+    search: tab === undefined ? {} : { tab },
   });
 
 /**
@@ -196,6 +212,8 @@ export const runsLink = (
     step?: string;
     /** Words of their error. */
     error?: string;
+    /** The calls of the routes, which leave no run, in place of the runs. */
+    tab?: "calls";
   } = {},
 ) =>
   linkOptions({

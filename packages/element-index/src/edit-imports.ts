@@ -57,6 +57,8 @@ export function importsFor(part: NewPart): [string, string][] {
       ];
     case "launch":
       return [["launch", ENGINE_MODULE]];
+    case "lock":
+      return [["lock", ENGINE_MODULE]];
     case "fail":
       return [["WorkflowError", ENGINE_MODULE]];
     case "group":

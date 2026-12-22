@@ -12,6 +12,7 @@ import type { Faults } from "./faults";
 import { Idempotency } from "./idempotency";
 import { createRegistry, type EventDefinition, type WorkflowDefinition } from "./registry";
 import { executeRun, type RunnerDeps } from "./runner";
+import { createSchedules, scheduledOf, unscheduledOf } from "./schedules";
 import { type RunRow, Store } from "./store";
 import { runSync } from "./sync-context";
 import type { TestTools } from "./test-tools";
@@ -46,9 +47,16 @@ export interface EngineOptions {
   catchUpIntervalMs?: number;
   /** How often the dispatcher looks for emissions, without being notified. 5 s by default. */
   sweepIntervalMs?: number;
+  /** How often the schedules in Valkey are checked against the code. 30 s by default. */
+  scheduleSyncIntervalMs?: number;
   /** The largest output of a step, encoded, in bytes. 256 KiB by default. */
   maxOutputBytes?: number;
   logger?: EngineLogger;
+  /**
+   * The trace of the request under way, as its telemetry names it: kept with a call that was
+   * refused or that failed, so that its lines of the log are found. None by default.
+   */
+  traceId?: () => string | undefined;
   /** Interruptions injected by the tests. */
   faults?: Faults;
   /** The tools of the test mode: where it is open, in development by default. */
@@ -297,6 +305,7 @@ export function createEngine(options: EngineOptions): Engine {
   );
 
   let worker: ReturnType<typeof wakeJob.createWorker> | undefined;
+  let schedules: ReturnType<typeof createSchedules> | undefined;
 
   async function owns(runId: string) {
     const identity = await store.workflowOf(runId);
@@ -487,6 +496,23 @@ export function createEngine(options: EngineOptions): Engine {
         worker.on("failed", (job, error) => {
           logger.warn({ err: error, runId: job?.data.runId }, "A wake-up failed");
         });
+        schedules = createSchedules({
+          connection,
+          app: options.app,
+          scheduled: scheduledOf(workflows),
+          trigger: (slug, idempotencyKey) => trigger(slug, {}, idempotencyKey),
+          logger,
+          onQueueError: outages.failure("The schedule queue failed"),
+          intervalMs: options.scheduleSyncIntervalMs ?? 30_000,
+        });
+        schedules.start();
+        const unscheduled = unscheduledOf(workflows);
+        if (unscheduled.length > 0) {
+          logger.warn(
+            { workflows: unscheduled },
+            "A cron trigger without a schedule: nothing starts these workflows",
+          );
+        }
       }
       if (roles.dispatcher ?? true) {
         await dispatcher.start();
@@ -504,6 +530,7 @@ export function createEngine(options: EngineOptions): Engine {
           .catch((error: unknown) => logger.warn({ err: error }, "The stop could not be recorded")),
         catchUp.stop(),
         dispatcher.stop(),
+        schedules?.stop(),
       ]);
       // Without Valkey, the loop of the worker is waiting for it, and would never end.
       await worker?.close(connection.status !== "ready");
@@ -521,7 +548,12 @@ export function createEngine(options: EngineOptions): Engine {
 
     execute: (runId) => executeRun(runnerDeps, runId),
     runSync: (workflow, input, { idempotencyKey, scope, onReplay } = {}) => {
-      const run = () => runSync({ store, registry, logger, requestTurns }, workflow, input);
+      const run = () =>
+        runSync(
+          { store, registry, logger, requestTurns, traceId: options.traceId },
+          workflow,
+          input,
+        );
       return idempotencyKey === undefined
         ? run()
         : idempotency.run(workflow.slug, idempotencyKey, input, run, {

@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
+import { setPreferences } from "#src/lib/preferences";
+import { absolute, ago } from "#src/lib/time";
 import { project, signedIn } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -20,6 +22,70 @@ function account() {
     http.get("*/account/github", () => HttpResponse.json({ login: null })),
   );
 }
+
+const made = "2026-12-01T08:00:00.000Z";
+const used = "2026-12-02T09:30:00.000Z";
+
+/** One of each thing the account page dates: a session, a passkey, an API key, an event. */
+function datedAccount() {
+  account();
+  const one = { id: "1", createdAt: made, lastUsedAt: used };
+  worker.use(
+    http.get("*/account/sessions", () =>
+      HttpResponse.json({ sessions: [{ ...one, current: true, userAgent: null }] }),
+    ),
+    http.get("*/account/passkeys", () =>
+      HttpResponse.json({ passkeys: [{ ...one, name: "Portable" }] }),
+    ),
+    http.get("*/account/api-keys", () =>
+      HttpResponse.json({ apiKeys: [{ ...one, name: "CI", prefix: "nck_ab", readOnly: false }] }),
+    ),
+    http.get("*/account/security-log", () =>
+      HttpResponse.json({
+        events: [
+          {
+            id: "1",
+            kind: "sign_in",
+            detail: null,
+            actorName: null,
+            accountName: "Ada Lovelace",
+            email: "ada@example.com",
+            avatarUrl: null,
+            userAgent: null,
+            createdAt: made,
+          },
+        ],
+      }),
+    ),
+  );
+}
+
+describe("the dates of the account page", () => {
+  it.each(["relative", "absolute"] as const)("read as the preferences say (%s)", async (dates) => {
+    setPreferences({ dates });
+    datedAccount();
+    const screen = await renderApp("/account", { keepPreferences: true });
+    const linesOf = (title: string) =>
+      screen
+        .getByRole("region", { name: title })
+        .getByRole("listitem")
+        .elements()
+        .map((line) => line.textContent);
+    const said = (iso: string) => (dates === "relative" ? ago(iso) : absolute(iso, "local"));
+    const le = dates === "relative" ? "" : "le ";
+
+    await expect
+      .poll(() => linesOf("Sessions ouvertes").join())
+      .toContain(`Ouverte ${le}${said(made)} · Dernier usage ${le}${said(used)}`);
+    await expect
+      .poll(() => linesOf("Clés d'accès").join())
+      .toContain(`Faite ${le}${said(made)} · utilisée pour la dernière fois ${le}${said(used)}`);
+    await expect
+      .poll(() => linesOf("Clés d'API").join())
+      .toContain(`Faite ${le}${said(made)} · utilisée pour la dernière fois ${le}${said(used)}`);
+    await expect.poll(() => linesOf("Activité").join()).toContain(said(made));
+  });
+});
 
 describe("the account page", () => {
   it("says who is signed in, and holds the passkeys and the API keys, not the preferences", async () => {

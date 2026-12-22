@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   getListApiKeysQueryKey,
@@ -12,12 +12,12 @@ import { errorMessage } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { SecretOnce } from "#src/components/secret-once";
 import { Section } from "#src/components/settings-rows";
+import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { usePreference } from "#src/lib/preferences";
-import { absolute } from "#src/lib/time";
 import { announce } from "#src/lib/ui/announce";
 
 /** What a key may do: read and write as the account does, or read only. */
@@ -34,7 +34,7 @@ export function ApiKeysSection() {
   const query = useListApiKeys();
   const create = useCreateApiKey();
   const revoke = useRevokeApiKey();
-  const timeZone = usePreference((preferences) => preferences.timeZone);
+  const dates = usePreference((preferences) => preferences.dates);
   const [name, setName] = useState("");
   const [access, setAccess] = useState<Access>("write");
   const [made, setMade] = useState<{ name: string; key: string }>();
@@ -63,10 +63,23 @@ export function ApiKeysSection() {
                     </span>
                     <span className="truncate text-xs text-muted-foreground">
                       <code>{apiKey.prefix}…</code> ·{" "}
-                      {t("apiKeys.created", { date: absolute(apiKey.createdAt, timeZone) })} ·{" "}
-                      {apiKey.lastUsedAt
-                        ? t("apiKeys.used", { date: absolute(apiKey.lastUsedAt, timeZone) })
-                        : t("apiKeys.neverUsed")}
+                      <Trans
+                        t={t}
+                        i18nKey="apiKeys.created"
+                        context={dates}
+                        components={{ date: <Time value={apiKey.createdAt} /> }}
+                      />{" "}
+                      ·{" "}
+                      {apiKey.lastUsedAt ? (
+                        <Trans
+                          t={t}
+                          i18nKey="apiKeys.used"
+                          context={dates}
+                          components={{ date: <Time value={apiKey.lastUsedAt} /> }}
+                        />
+                      ) : (
+                        t("apiKeys.neverUsed")
+                      )}
                     </span>
                   </div>
                   <RemoveButton

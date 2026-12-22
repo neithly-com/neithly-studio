@@ -344,6 +344,21 @@ function checkTransactions(body: SyntaxNode, checked: Checked) {
       .filter(declares)
       .map((node) => source.of(node)),
   );
+  // A lock lasts until the end of its transaction: outside of one it would be let go at once.
+  for (const call of calls) {
+    if (
+      primitiveCall(call, source, checked.imports) === "lock" &&
+      !blocks.some((block) => within(call, block))
+    ) {
+      report(
+        checked,
+        "error",
+        "lock-outside-transaction",
+        said("problem.lockOutsideTransaction"),
+        call,
+      );
+    }
+  }
   for (const block of blocks) {
     // A block in a block is refused itself: what it holds is said once, of the inner one.
     const inner = blocks.filter((other) => other !== block && within(other, block));

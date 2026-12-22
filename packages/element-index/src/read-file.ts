@@ -829,6 +829,14 @@ function readTables(path: string, source: Source, problems: Problem[]) {
       const constraints = constraintsOfColumn(checks.read, column.name);
       if (Object.keys(constraints).length > 0) column.constraints = constraints;
     }
+    // A column unique whatever its letter case says it itself, as `.unique()` does; its index
+    // stays listed, where the list says that case is ignored.
+    const overOne = indexes.filter((index) => index.ignoreCase && index.columns.length === 1);
+    for (const index of overOne) {
+      const column = columns.find((each) => each.name === index.columns[0])!;
+      column.unique = true;
+      column.ignoreCase = true;
+    }
     tables.push({
       kind: "table",
       path,

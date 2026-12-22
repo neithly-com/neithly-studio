@@ -626,6 +626,7 @@
     "merge": "Merge",
     "merging": "Merging…",
     "addTo": "Add to {{field}}",
+    "protectBy": "Protect by {{value}}",
     "keptVersion": "Version {{version}}, kept for the runs that started with it: new runs take the code of the current version.",
     "mergeOn": "a merge is in progress",
     "columnInCode": "The name of this column can only be changed in the Code view.",

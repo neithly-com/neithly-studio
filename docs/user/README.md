@@ -16,7 +16,7 @@ For people who build applications with the tool. No knowledge of its own code is
 | **Project**     | One repository, with its applications and its environments                           |
 | **Application** | A folder of `apps/`: an API, or a website                                            |
 | **Environment** | A place where the project runs: Local, Dev, Staging, Production                      |
-| **Workflow**    | A sequence of steps, started by an HTTP request or an event                          |
+| **Workflow**    | A sequence of steps, started by an HTTP request, an event or a schedule              |
 | **Run**         | One execution of a workflow                                                          |
 | **Step**        | A part of a run that is recorded: once completed, it is never run again              |
 | **Event**       | A fact with a name and a payload, such as `order.shipped`. It starts or resumes runs |

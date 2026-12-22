@@ -7,6 +7,7 @@ import {
   Group,
   Hourglass,
   Layers,
+  Lock,
   type LucideIcon,
   Moon,
   OctagonX,
@@ -112,6 +113,7 @@ type Kind =
   | "transaction"
   | "group"
   | "sleep"
+  | "lock"
   | "http"
   | "code"
   | "emit"
@@ -231,7 +233,7 @@ const CATALOGUE: readonly { id: Section; kinds: readonly Kind[] }[] = [
   { id: "data", kinds: ["read", "list", "count", "sum", "insert", "upsert", "update", "delete"] },
   {
     id: "control",
-    kinds: ["if", "switch", "for", "while", "try", "transaction", "group", "sleep"],
+    kinds: ["if", "switch", "for", "while", "try", "transaction", "lock", "group", "sleep"],
   },
   { id: "calls", kinds: ["http", "code", "launch", "call"] },
   { id: "events", kinds: ["emit", "wait"] },
@@ -253,6 +255,7 @@ const ICONS: Record<Kind, LucideIcon> = {
   switch: GitFork,
   try: Shield,
   transaction: Layers,
+  lock: Lock,
   group: Group,
   sleep: Moon,
   http: Globe,
@@ -381,6 +384,9 @@ function partOf(
       return { kind: "try" };
     case "transaction":
       return { kind: "transaction", key: "save" };
+    // Its value is the first thing to change: the id of the input is the usual one to wait on.
+    case "lock":
+      return { kind: "lock", scope: "items", value: "input.id" };
     case "group":
       return { kind: "group", key: "group" };
     case "sleep":

@@ -17,7 +17,7 @@ son propre code.
 | **Projet**        | Un dépôt, avec ses applications et ses environnements                                        |
 | **Application**   | Un dossier de `apps/` : une API, ou un site web                                              |
 | **Environnement** | Un endroit où le projet tourne : Local, Dev, Staging, Production                             |
-| **Workflow**      | Une suite d'étapes, lancée par une requête HTTP ou un événement                              |
+| **Workflow**      | Une suite d'étapes, lancée par une requête HTTP, un événement ou un horaire                  |
 | **Run**           | Une exécution d'un workflow                                                                  |
 | **Étape**         | Une partie d'un run qui est enregistrée : une fois faite, elle ne tourne plus jamais         |
 | **Événement**     | Un fait avec un nom et une charge utile, comme `order.shipped`. Il lance ou reprend des runs |
