@@ -134,7 +134,12 @@ export function lock(scope: string, value: unknown): Promise<void> {
   if (value === undefined || value === null || value === "") {
     throw new Error(`lock("${scope}") needs a value to lock: it got ${String(value)}`);
   }
-  const name = `${scope}:${typeof value === "object" ? JSON.stringify(value) : String(value)}`;
+  // A text or a number is its own name; anything else (an object) by its JSON.
+  const written =
+    typeof value === "string" || typeof value === "number" || typeof value === "bigint"
+      ? String(value)
+      : JSON.stringify(value);
+  const name = `${scope}:${written}`;
   return place.ctx.step(numbered(place, `lock:${scope}`), async () => {
     const tx = currentStep.getStore()?.tx;
     if (!tx) {
