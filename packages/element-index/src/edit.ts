@@ -512,6 +512,7 @@ function make(writer: Writer, edit: Edit) {
     case "documentation":
     case "column-constraints":
     case "column-unique":
+    case "column-private":
     case "column-default":
     case "column-type":
     case "index-add":

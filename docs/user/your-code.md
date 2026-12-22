@@ -49,7 +49,9 @@ password_hash: privateColumn(text().notNull()),
 
 The Database page hides it by default; the Columns panel shows it, and the choice is kept in the
 browser. It is a way of display, not of protection: the column is still read, written and exported
-as any other (an API route decides who sees it).
+as any other (an API route decides who sees it). In the form view of a table, the constraints
+of a column (the sliders button) offer **Private column**, which writes or takes off the
+`privateColumn(…)` for you.
 
 ## A workflow in code
 

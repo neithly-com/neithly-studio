@@ -444,3 +444,41 @@ export const tagsTable = snakeCase.table("tags", { id: integer().primaryKey(), n
     expect(without).toContain("import { pgEnum, snakeCase, text, timestamp, uuid }");
   });
 });
+
+describe("a private column (#953, R52)", () => {
+  const privateEdit = (text: string, privateColumn: boolean) =>
+    edited(text, { kind: "column-private", table: 0, column: "adresse", private: privateColumn });
+
+  it("wraps the column in privateColumn(…) and imports it beside the tables", () => {
+    const text = privateEdit(chantiers, true);
+
+    expect(text).toContain("  adresse: privateColumn(text()),");
+    expect(text).toContain('import { privateColumn } from "../private-column";');
+    const column = (readFile(PATH, text).elements[0] as IndexedTable).columns.find(
+      (each) => each.name === "adresse",
+    );
+    expect(column?.private).toBe(true);
+  });
+
+  it("takes it off, and its import with it", () => {
+    const text = privateEdit(privateEdit(chantiers, true), false);
+
+    expect(text).not.toContain("privateColumn");
+    expect(text).toContain("  adresse: text(),");
+  });
+
+  it("keeps the other edits of the column working under it", () => {
+    const wrapped = privateEdit(chantiers, true);
+    const text = edited(wrapped, {
+      kind: "column-optional",
+      at: at(wrapped, "adresse"),
+      optional: false,
+    });
+
+    expect(text).toContain("adresse: privateColumn(text().notNull()),");
+  });
+
+  it("asks nothing of a column already as wanted", () => {
+    expect(privateEdit(chantiers, false)).toBe(chantiers);
+  });
+});

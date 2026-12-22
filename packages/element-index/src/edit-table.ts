@@ -17,7 +17,7 @@ import { ensureImport, syncImports } from "./edit-imports";
 import { rebased } from "./edit-schema";
 import { indentOf, quoted, refuse, type Writer } from "./edit-writer";
 import { relativeTo, SCRIPT } from "./move-imports";
-import { constants, readFile, unwrapPrivate } from "./read-file";
+import { constants, PRIVATE_COLUMN, readFile, unwrapPrivate } from "./read-file";
 import { rowCheckSql } from "./row-check";
 import { say } from "./say";
 import { argumentsOf, children, nextCode } from "./syntax";
@@ -83,6 +83,8 @@ export type TableEdit =
   | { kind: "check-remove"; table: number; at: number }
   /** Whether no two rows may hold the same value: `.unique()` written or taken off. */
   | { kind: "column-unique"; table: number; column: string; unique: boolean }
+  /** Whether the console hides it by default: `privateColumn(…)` written around it or taken off. */
+  | { kind: "column-private"; table: number; column: string; private: boolean }
   /** What a row takes when it gives none (K9), as typed; left out, none any more. */
   | { kind: "column-default"; table: number; column: string; default?: string | boolean }
   /**
@@ -315,6 +317,33 @@ function setUnique(writer: Writer, place: number, name: string, unique: boolean)
     return;
   }
   if (calls.length === 0) writer.change(definition.to, definition.to, ".unique()");
+}
+
+/** Where `privateColumn` is imported from, by the file that uses it: the tables of `@repo/db` read it beside them. */
+function privateColumnModule(path: string) {
+  return path.startsWith("packages/db/src/")
+    ? relativeTo(path.slice(0, path.lastIndexOf("/")), "packages/db/src/private-column")
+    : "@repo/db";
+}
+
+function setPrivate(writer: Writer, place: number, name: string, wanted: boolean) {
+  const { property } = columnNamed(writer, place, name);
+  const value = writer.source.entry(property)?.value;
+  if (!value) refuse(say("table.columnGone", { name }));
+  const wrapped = unwrapPrivate(value, writer.source);
+  if (wrapped.private === wanted) return;
+  const module = privateColumnModule(writer.path);
+  if (wanted) {
+    writer.change(value.from, value.from, `${PRIVATE_COLUMN}(`);
+    writer.change(value.to, value.to, ")");
+    ensureImport(writer, PRIVATE_COLUMN, module);
+    return;
+  }
+  // The call and its parenthesis go; its import too, when nothing else reads it.
+  const opening = { from: value.from, to: wrapped.node.from };
+  writer.change(opening.from, opening.to, "");
+  writer.change(wrapped.node.to, value.to, "");
+  syncImports(writer, [opening], [], module);
 }
 
 function setDefault(writer: Writer, edit: Extract<TableEdit, { kind: "column-default" }>) {
@@ -649,6 +678,9 @@ export function editTable(writer: Writer, edit: TableEdit) {
       break;
     case "column-unique":
       setUnique(writer, edit.table, edit.column, edit.unique);
+      break;
+    case "column-private":
+      setPrivate(writer, edit.table, edit.column, edit.private);
       break;
     case "column-default":
       setDefault(writer, edit);

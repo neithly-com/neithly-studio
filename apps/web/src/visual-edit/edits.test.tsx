@@ -331,6 +331,8 @@ describe("how an edit made meanwhile moves the offsets of the next", () => {
     expect(moveEdit(constraints, map)).toEqual(constraints);
     const unique = { kind: "column-unique", table: 1, column: "code", unique: true } as const;
     expect(moveEdit(unique, map)).toEqual(unique);
+    const hidden = { kind: "column-private", table: 1, column: "code", private: true } as const;
+    expect(moveEdit(hidden, map)).toEqual(hidden);
     // So is what it takes by default (K9).
     const fallback = { kind: "column-default", table: 1, column: "code", default: "A" } as const;
     expect(moveEdit(fallback, map)).toEqual(fallback);

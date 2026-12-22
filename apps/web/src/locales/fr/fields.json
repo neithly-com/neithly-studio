@@ -66,6 +66,8 @@
     "code": "Dans le code : {{code}}",
     "datesIncluded": "Dates incluses.",
     "uniqueRows": "Deux lignes n'ont jamais la même valeur.",
+    "private": "Colonne privée",
+    "privateHint": "La console la masque par défaut ; le panneau Colonnes la montre. L'API n'en retient rien.",
     "byDatabase": "La base les vérifie à chaque écriture : une étape, l'onglet Données ou l'API ne peuvent pas écrire une ligne qui ne les respecte pas.",
     "formats": {
       "email": "Email",
@@ -219,6 +221,7 @@
     "multipleOf": "multiple de {{value, number}}",
     "pattern": "motif",
     "unique": "sans doublon",
+    "private": "privée",
     "default": "défaut : {{code}}",
     "code": "code : {{name}}"
   },
