@@ -16,10 +16,13 @@ import { PasskeysService } from "#src/accounts/passkeys.service";
 import { PasswordResetsService } from "#src/accounts/password-resets.service";
 import { PeopleController } from "#src/accounts/people.controller";
 import { PeopleService } from "#src/accounts/people.service";
+import { ProjectAccess } from "#src/accounts/project-access";
 import { SecurityLog } from "#src/accounts/security-log";
 import { SessionReader, SignedInGuard } from "#src/accounts/signed-in.guard";
+import { KeyVault } from "#src/projects/repository/key-vault";
 
-/** Global: the relay of the language server asks the session of its WebSocket too. */
+/** Global: the relay of the language server asks the session of its WebSocket too, and
+ * whoever lists projects asks which ones the account reaches. */
 @Global()
 @Module({
   controllers: [
@@ -37,13 +40,15 @@ import { SessionReader, SignedInGuard } from "#src/accounts/signed-in.guard";
     ApiKeysService,
     GithubClient,
     GithubService,
+    KeyVault,
     PasskeysService,
     PasswordResetsService,
     PeopleService,
+    ProjectAccess,
     SecurityLog,
     SessionReader,
     { provide: APP_GUARD, useClass: SignedInGuard },
   ],
-  exports: [SessionReader],
+  exports: [ProjectAccess, SessionReader],
 })
 export class AccountsModule {}

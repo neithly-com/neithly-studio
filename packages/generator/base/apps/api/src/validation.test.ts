@@ -12,8 +12,15 @@ const booking = z.object({
   note: z.string().max(3, "Trois lettres au plus"),
 });
 
+const open = z.looseObject({ note: z.string() });
+
 @Controller("validation-probe")
 class ValidationProbeController {
+  @Post("open")
+  probeOpen(@Body({ schema: open }) body: z.output<typeof open>) {
+    return body;
+  }
+
   @Post(":id")
   probeValidation(
     @Param({ schema: z.object({ id: z.uuid() }) }) { id }: { id: string },
@@ -42,6 +49,20 @@ describe("an input its schema refuses", () => {
     ]);
     const wrongId = await post("12", { quantite: 1, note: "" });
     expect(wrongId.body.message).toEqual(["id: UUID invalide"]);
+  });
+
+  it("refuses a field its body does not have, rather than drop it", async () => {
+    const ID = "01900000-0000-7000-8000-0000000000a1";
+    const { body } = await post(ID, { quantite: 1, note: "", telephone: "0600000000" });
+    expect(body.message).toEqual([expect.stringContaining("telephone")]);
+  });
+
+  it("keeps the fields a `z.looseObject` does not name", async () => {
+    const { body } = await request(app.getHttpServer())
+      .post("/validation-probe/open")
+      .send({ note: "a", more: 1 })
+      .expect(201);
+    expect(body).toEqual({ note: "a", more: 1 });
   });
 
   // A field left out said "Entrée invalide : nombre attendu, undefined reçu" (#458).

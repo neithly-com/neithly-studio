@@ -92,8 +92,13 @@ test("an admin invites a developer and a reader by a link each; the three work a
   await forget([who.developer.email, who.reader.email]);
   const contexts: BrowserContext[] = [];
   try {
-    // The links, made by the admin: each works once.
-    const developerLink = await call<Invitation>("POST", "/invitations", { role: "developer" });
+    // The links, made by the admin: each works once. The developer's gives one project (ADR 0066).
+    const all = await call<{ projects: { id: string }[] }>("GET", "/projects");
+    const [given, other] = all.projects;
+    const developerLink = await call<Invitation>("POST", "/invitations", {
+      role: "developer",
+      projectIds: [given!.id],
+    });
     const readerLink = await call<Invitation>("POST", "/invitations", { role: "reader" });
 
     // The developer joins through the screen of the link, in a browser that has no session.
@@ -156,6 +161,18 @@ test("an admin invites a developer and a reader by a link each; the three work a
       readerPage.getByRole("button", { name: `Sign out ${who.reader.name}` }),
     ).toBeVisible();
     await expect(readerPage.getByRole("link", { name: "People" })).toHaveCount(0);
+
+    // Each sees their projects, and only the admin is offered to create one.
+    await expect(page.getByRole("link", { name: "New project" })).toBeVisible();
+    await expect(readerPage.getByRole("heading", { name: "No project yet" })).toBeVisible();
+    await expect(developerPage.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
+    await expect(developerPage.getByRole("link", { name: "New project" })).toHaveCount(0);
+    const seen = (await (await ask(developerCookie, "GET", "/projects")).json()) as typeof all;
+    expect(seen.projects.map(({ id }) => id)).toEqual([given!.id]);
+    expect(other).toBeDefined();
+    expect((await ask(developerCookie, "GET", `/projects/${other!.id}/repository`)).status).toBe(
+      404,
+    );
 
     // The admin sees the three, with their roles.
     const { people } = await call<{ people: Person[] }>("GET", "/people");

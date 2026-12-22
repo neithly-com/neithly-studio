@@ -2,14 +2,19 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   checkNewEvent,
   checkNewFunction,
+  checkNewModule,
   checkNewTable,
   checkNewWorkflow,
   controllerOf,
   createEvent,
+  applyChanges,
+  controllerFilesOf,
   createFunction,
+  createModule,
   createTable,
   createWorkflow,
   decoratorPathOf,
+  editWorkflow,
   guardPathOf,
   isEngineModule,
   kindOfPath,
@@ -255,22 +260,37 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
               .optional()
               .describe("For a relation: the name of the table pointed at"),
             array: z.boolean().optional(),
+            unique: z.boolean().optional().describe("No two rows hold the same value"),
           }),
         )
         .max(100),
+      indexes: z
+        .array(
+          z.object({
+            kind: z.enum(["unique", "index"]),
+            columns: z.array(z.string()).min(1).max(32),
+            name: z.string().max(63).optional(),
+          }),
+        )
+        .max(20)
+        .optional()
+        .describe("Uniqueness or indexes over columns of the table"),
     },
     async ({
       projectId: project,
       branch: name,
       name: table,
       columns,
+      indexes = [],
     }: {
       projectId: string;
       branch: string;
       name: string;
+      indexes?: { kind: "unique" | "index"; columns: string[]; name?: string }[];
       columns: (Omit<NewColumn, "references" | "default"> & {
         references?: string;
         default?: boolean | string | number;
+        unique?: boolean;
       })[];
     }) => {
       const known = await elements(project, name);
@@ -286,7 +306,9 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       });
       const spec: NewTable = {
         name: table,
-        columns: columns.map(({ references, default: given, ...rest }) => {
+        columns: columns.map(({ references, default: given, ...asked }) => {
+          const rest = { ...asked };
+          delete rest.unique;
           // The generator takes a number as it is typed, in a text.
           const column: NewColumn = {
             ...rest,
@@ -312,6 +334,21 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
           `${SCHEMA_PATH} is missing: the project has no schema file to list the table in`,
         );
       const files = refused(createTable(spec, { path: SCHEMA_PATH, text: schema.text }));
+      // The constraints are added to the file as the table editor of the console adds them.
+      const written = files.find((file) => file.path.endsWith(".table.ts"))!;
+      const edits = [
+        ...columns.flatMap((column) =>
+          column.unique
+            ? [{ kind: "column-unique" as const, table: 0, column: column.name, unique: true }]
+            : [],
+        ),
+        ...indexes.map((index) => ({ kind: "index-add" as const, table: 0, index })),
+      ];
+      for (const edit of edits) {
+        const result = editWorkflow(written.path, written.text, edit);
+        if ("refused" in result) throw new ApiError(result.refused);
+        written.text = applyChanges(written.text, result.changes);
+      }
       return save(project, name, files, new Map([[SCHEMA_PATH, schema]]));
     },
   );
@@ -369,6 +406,36 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       const module = await nearestModule(project, name, at);
       const files = refused(createEvent(event, { path: module.path, text: module.shown.text }));
       return save(project, name, files, new Map([[module.path, module.shown]]));
+    },
+  );
+
+  define(
+    "create_module",
+    'Makes a folder of an application a NestJS module, listed in the imports of the nearest module above it: the elements then created in the folder go in it. Example: {projectId, branch, folder: "apps/api/src/billing"}.',
+    { projectId, branch, folder },
+    async ({
+      projectId: project,
+      branch: name,
+      folder: at,
+    }: {
+      projectId: string;
+      branch: string;
+      folder: string;
+    }) => {
+      const refusal = checkNewModule(at);
+      if (refusal) throw new ApiError(refusal);
+      const above = await nearestModule(project, name, parent(at));
+      const listed = { path: above.path, text: above.shown.text };
+      const read = new Map<string, Shown>([[above.path, above.shown]]);
+      const controllers = [];
+      for (const path of controllerFilesOf(listed)) {
+        const shown = await readShown(api, project, name, path);
+        if (!shown) continue;
+        read.set(path, shown);
+        controllers.push({ path, text: shown.text });
+      }
+      const files = refused(createModule(at, listed, controllers));
+      return save(project, name, files, read);
     },
   );
 

@@ -393,7 +393,16 @@ export class DraftsService {
    * over (`previous`) writes that draft again, refused when it was saved since: a module that only
    * a draft adds lists the new element too.
    */
-  async saveMany(projectId: string, body: z.output<typeof saveDraftsSchema>) {
+  async saveMany(
+    projectId: string,
+    body: {
+      branch: string;
+      /** A null content deletes its file. */
+      drafts: (Omit<z.output<typeof saveDraftsSchema>["drafts"][number], "content"> & {
+        content: string | null;
+      })[];
+    },
+  ) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
     // A draft written over another one adds no file: its draft has it already.

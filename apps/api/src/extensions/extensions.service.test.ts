@@ -454,6 +454,11 @@ describe("the extensions of the instance", () => {
     await used.install({ repository: "alice/extensions", folder: "", ref: "main" });
 
     await expect(used.remove("alice--django")).rejects.toMatchObject({ problem: "in_use" });
+    // A project the person does not reach holds it too, and is not named to them.
+    const refused = await used.remove("alice--django", new Set()).catch((error: Error) => error);
+    expect(refused).toMatchObject({ problem: "in_use" });
+    expect((refused as Error).message).toMatch(/not assigned to/);
+    expect((refused as Error).message).not.toContain(use.projectName);
     await expect(used.remove("nestjs")).rejects.toThrow(/No extension nestjs/);
     await expect(used.remove("nestjs")).rejects.toMatchObject({
       response: { problem: "no_such_extension", values: { slug: "nestjs" } },
