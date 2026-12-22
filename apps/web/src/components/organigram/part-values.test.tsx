@@ -1,5 +1,5 @@
 import "../../styles.css";
-import type { SchemaField, ScopeName, Value, ValueInput } from "@repo/element-index";
+import type { OutlineNode, SchemaField, ScopeName, Value, ValueInput } from "@repo/element-index";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
@@ -11,7 +11,11 @@ import {
   type Question,
   wordStart,
 } from "#src/components/organigram/expression-completion";
-import { ValueEditor } from "#src/components/organigram/part-values";
+import {
+  PartValues,
+  type ValuesContext,
+  ValueEditor,
+} from "#src/components/organigram/part-values";
 import type { LanguageServerStatus } from "#src/lib/editor/language-server";
 
 const fixed = (text: string): Value => ({ kind: "fixed", fixed: text, code: JSON.stringify(text) });
@@ -1278,5 +1282,48 @@ describe("the fields of a result in the list of references", () => {
     await screen.getByRole("combobox").click();
     await pause(50);
     expect(ts.asked).toHaveLength(0);
+  });
+});
+
+describe("the condition of an If, as a form", () => {
+  const withCompletion = (complete: Complete) => {
+    const node: OutlineNode = {
+      kind: "if",
+      at: { from: 10, to: 40 },
+      condition: "input.amount > 100",
+      test: expression("input.amount > 100"),
+      checks: [],
+    } as unknown as OutlineNode;
+    const context: ValuesContext = {
+      namesAt: () => [{ name: "input", origin: "input", whole: true }],
+      inputFields: ["amount"],
+      eventFields: () => [],
+      tableColumns: () => [],
+      completeAt: () => complete,
+    };
+    return (
+      <PartValues
+        node={node}
+        part={{ at: 10 }}
+        context={context}
+        readOnly={false}
+        disabled={false}
+        onEdit={async () => ({ ok: true }) as never}
+      />
+    );
+  };
+
+  it("proposes what TypeScript knows in each side of a comparison, as in the code (R3)", async () => {
+    const ts = typescript();
+    const screen = await render(withCompletion(ts.complete));
+    // The form first: the left side is an expression, `input.amount`.
+    const left = screen.getByRole("group", { name: "Gauche", exact: true });
+    await left.getByRole("button", { name: "Expression" }).click();
+    const field = left.getByRole("textbox");
+    await field.click();
+    await userEvent.keyboard("{Control>}{End}{/Control}.");
+    await expect.poll(() => ts.asked.length).toBeGreaterThan(0);
+    ts.answer(["amount", "status"]);
+    await expect.poll(options).toEqual(["amount", "status"]);
   });
 });

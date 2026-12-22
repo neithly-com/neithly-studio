@@ -1204,11 +1204,16 @@ function IfCondition({
   editor,
   names,
   inputFields,
+  complete,
+  onShowCode,
   onWrite,
 }: {
   test: Value;
   disabled: boolean;
   editor: ReactNode;
+  /** What TypeScript proposes in a side of a comparison: the same as in the code side. */
+  complete?: Complete | undefined;
+  onShowCode?: (() => void) | undefined;
   /** The names a side of a comparison can refer to, as the value of the code side. */
   names: readonly OfferedName[];
   inputFields: readonly string[];
@@ -1241,6 +1246,8 @@ function IfCondition({
             names={names}
             inputFields={inputFields}
             disabled={disabled}
+            complete={complete}
+            onShowCode={onShowCode}
             onCommit={async (input) => {
               // Checked as the writer checks a value: a name known there, an expression.
               let written: string;
@@ -3962,6 +3969,7 @@ export function PartValues({
           }
           names={names}
           inputFields={inputFields}
+          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
         />
       ) : null;
@@ -3984,6 +3992,7 @@ export function PartValues({
           }
           names={names}
           inputFields={inputFields}
+          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
         />
       ) : null;
