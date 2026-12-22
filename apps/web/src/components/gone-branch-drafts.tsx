@@ -22,7 +22,7 @@ import {
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { i18n } from "#src/i18n/i18n";
 
@@ -114,7 +114,7 @@ function MoveDialog({
           </FieldDescription>
         )}
       </Field>
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
         <Dialog.Close render={<Button variant="ghost" />}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -136,7 +136,7 @@ function MoveDialog({
         >
           <ArrowRight aria-hidden /> {moving ? t("move.moving") : t("move.action")}
         </Button>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }

@@ -38,7 +38,7 @@ import { saveCreation, settledFile } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { StrandedRuns, useStranded } from "#src/components/stranded-runs";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { textLink } from "#src/components/ui/text-link";
 import { Textarea } from "#src/components/ui/textarea";
@@ -793,7 +793,7 @@ export function ChangesDialog({
           </div>
         )}
         <FormError message={failure} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.close")}
           </Dialog.Close>
@@ -813,7 +813,7 @@ export function ChangesDialog({
                   { count: checked.length },
                 )}
           </Button>
-        </div>
+        </DialogActions>
       </form>
       {givingUp !== undefined && (
         <GiveUpDraftDialog

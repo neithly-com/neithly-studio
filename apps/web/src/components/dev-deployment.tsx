@@ -21,7 +21,7 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
@@ -87,11 +87,11 @@ function Logs({ application }: { application: DevApplication }) {
             <AnsiText text={application.output} />
           </pre>
         )}
-        <div className="flex justify-end">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />}>
             {t("common:actions.close")}
           </Dialog.Close>
-        </div>
+        </DialogActions>
       </DialogShell>
     </>
   );

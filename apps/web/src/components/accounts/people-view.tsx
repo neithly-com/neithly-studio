@@ -20,7 +20,7 @@ import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { SecretOnce } from "#src/components/secret-once";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Select } from "#src/components/ui/select";
 import { usePreference } from "#src/lib/preferences";
@@ -175,7 +175,7 @@ function RemoveDialog({
       <Dialog.Description className="text-sm text-muted-foreground">
         {t("accounts:remove.body", { name: shown?.name })}
       </Dialog.Description>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={remove.isPending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -203,7 +203,7 @@ function RemoveDialog({
         >
           {t("accounts:remove.confirm")}
         </Button>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }
