@@ -1377,6 +1377,32 @@ describe("the checks of a branch", () => {
     expect(existsSync(join(work, "node_modules"))).toBe(true);
   }, 120_000);
 
+  it("fails the checks of a project whose CI would fail on its format, and still runs the others", async () => {
+    // The project's own CI runs `format:check` first: "Checks passed" must not hide it (G15).
+    const { id } = await project({
+      ...PROJECT,
+      "package.json": JSON.stringify({
+        name: "essai",
+        private: true,
+        scripts: {
+          check: "node check.mjs",
+          "format:check":
+            "node -e \"console.error('Format issues found in: flow.ts');process.exit(1)\"",
+        },
+      }),
+    });
+    const { body: started } = await call("post", `/v1/projects/${id}/jobs`)
+      .send({ kind: "checks", branch: "main" })
+      .expect(202);
+    const job = await ended(id, started.id);
+    expect(job.status).toBe("failed");
+    const step = job.steps.find((one: { name: string }) => one.name === "checks");
+    expect(step.status).toBe("failed");
+    // The format says which file, and the other checks ran all the same.
+    expect(step.output).toContain("flow.ts");
+    expect(step.output).toContain("Tout va bien");
+  }, 120_000);
+
   describe("for the editor", () => {
     const ask = (id: string, install?: "auto" | "retry") =>
       checks
