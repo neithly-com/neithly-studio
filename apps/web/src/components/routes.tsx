@@ -443,6 +443,7 @@ function RouteItems({
   place: EnvironmentPlace;
   fromExtensions: ReadonlyMap<string, string>;
 }) {
+  const extensionOf = (route: Route) => fromExtensions.get(routeKey(route.method, route.path));
   return (
     <ul aria-label={label} className="flex flex-col divide-y rounded-xl border">
       {routes.map((route) => (
@@ -455,9 +456,7 @@ function RouteItems({
               />
               <MethodBadge method={route.method} />
               <span className="min-w-0 font-mono text-[0.8rem] wrap-anywhere">{route.path}</span>
-              {fromExtensions.has(routeKey(route.method, route.path)) && (
-                <ExtensionTag id={fromExtensions.get(routeKey(route.method, route.path))!} />
-              )}
+              {extensionOf(route) !== undefined && <ExtensionTag id={extensionOf(route)!} />}
               {route.summary && (
                 <span
                   className="ml-auto truncate text-xs text-muted-foreground"
