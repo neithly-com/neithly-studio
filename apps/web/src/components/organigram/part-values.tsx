@@ -2140,7 +2140,8 @@ function WholeCode({
     current,
     disabled,
     onCommit: onWrite,
-    onSync: () => setDraft(current),
+    onSync: (reading, typedSince) =>
+      setDraft((now) => (reading && typedSince(now) ? now : current)),
   });
   const field = fieldProps(id, !disabled);
   // The key of a write is the code itself, as `current` is.
