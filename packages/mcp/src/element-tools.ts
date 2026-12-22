@@ -15,6 +15,7 @@ import {
   createWorkflow,
   decoratorPathOf,
   editWorkflow,
+  ENGINE_REGISTRY_PATH,
   guardPathOf,
   isEngineModule,
   kindOfPath,
@@ -32,11 +33,13 @@ import {
   SCHEMA_PATH,
   servesKey,
   servesOperations,
+  servesSchedules,
   slugOf,
   userGuardPathOf,
   tableReferenceOf,
   type WrittenFile,
 } from "@repo/element-index";
+import { CronExpressionParser } from "cron-parser";
 import { z } from "zod";
 
 import { ApiError, type Api } from "#src/api";
@@ -86,7 +89,26 @@ const triggerSchema = z.discriminatedUnion("type", [
       .min(1)
       .describe("The name of an event of the application, e.g. order.shipped"),
   }),
+  z.object({
+    type: z.literal("cron"),
+    schedule: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe("A cron expression of five fields, e.g. 0 6 * * * for each day at 6"),
+    timezone: z.string().min(1).max(100).describe("e.g. Europe/Paris or UTC"),
+  }),
 ]);
+
+/** Whether a time of the expression ever comes: not an hour 25, nor a 31st of February. */
+function comes(schedule: string, timezone: string) {
+  try {
+    CronExpressionParser.parse(schedule.trim(), { tz: timezone }).next();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 type TableChange =
   | {
@@ -542,6 +564,8 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
         status: trigger.status,
         access: trigger.access,
       };
+    } else if (trigger.type === "cron") {
+      newTrigger = trigger;
     } else {
       const app = root.slice(0, -"/src".length);
       const events = (await elements(project, name)).filter(
@@ -570,7 +594,16 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
     };
     const refusal = checkNewWorkflow(workflow);
     if (refusal) throw new ApiError(refusal);
+    if (trigger.type === "cron" && !comes(trigger.schedule, trigger.timezone)) {
+      throw new ApiError(
+        `The schedule ${trigger.schedule} never starts: check the range of each field (minute, hour, day of the month, month, day of the week)`,
+      );
+    }
     const module = await nearestModule(project, name, at);
+    const registry =
+      trigger.type === "cron"
+        ? await readShown(api, project, name, ENGINE_REGISTRY_PATH)
+        : undefined;
     const place =
       workflow.trigger.type === "http"
         ? controllerOf({ path: module.path, text: module.shown.text })
@@ -591,6 +624,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
           documented: decorator !== undefined && servesOperations(decorator.text),
           keyed: guard !== undefined && servesKey(guard.text),
           users: users !== undefined,
+          scheduled: registry !== undefined && servesSchedules(registry.text),
         },
       ),
     );
@@ -601,7 +635,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
 
   define(
     "create_workflow",
-    'Creates a workflow in `folder`: its file, its class in the providers of the nearest module and, for an HTTP trigger, its route in the controller of that module. The trigger is a request (`http`: method, path, optional status and access `key`|`user`|`public`) or an event of the same application (`event`: its name, from read_index). Example: {projectId, branch, folder: "apps/api/src/orders", name: "Ship order", trigger: {type: "http", method: "POST", path: "/orders/:id/ship"}}. Then fill its steps with write_file, following the conventions of the guide.',
+    'Creates a workflow in `folder`: its file, its class in the providers of the nearest module and, for an HTTP trigger, its route in the controller of that module. The trigger is a request (`http`: method, path, optional status and access `key`|`user`|`public`) an event of the same application (`event`: its name, from read_index) or the clock (`cron`: a `schedule` of five fields and a `timezone`; it takes no input). Example: {projectId, branch, folder: "apps/api/src/orders", name: "Ship order", trigger: {type: "http", method: "POST", path: "/orders/:id/ship"}}. Then fill its steps with write_file, following the conventions of the guide.',
     {
       projectId,
       branch,

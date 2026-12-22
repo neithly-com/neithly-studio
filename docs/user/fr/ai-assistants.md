@@ -92,7 +92,7 @@ l'éditeur, s'il y en a.
 | `create_table`    | Une table, ses colonnes et ses relations (par le nom de l'autre table) |
 | `create_event`    | Un événement et sa charge                                              |
 | `create_function` | Une fonction, pour des étapes que plusieurs workflows partagent        |
-| `create_workflow` | Un workflow lancé par une requête (avec sa route) ou par un événement  |
+| `create_workflow` | Un workflow lancé par une requête (route), un événement ou l'horaire   |
 
 Ensuite l'assistant remplit les étapes d'un workflow avec `write_file`, puis commite.
 
