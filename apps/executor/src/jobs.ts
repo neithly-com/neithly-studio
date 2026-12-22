@@ -118,7 +118,8 @@ export function holdDeploy(job: Job, commit: string, at = new Date().toISOString
 }
 
 /**
- * The jobs of each project, in memory: a restart forgets them, and the next commit runs one. The
+ * The jobs of each project, in memory: a restart forgets them, and the next commit runs one, but
+ * for the deploy of Dev it interrupted, made again (`DevConfig.owed`). The
  * last migration of a branch that could not be written outlives the jobs after it: Dev is held
  * while it is so (test of 2026-12-15, M4). So does the deploy it holds, until the next one: without
  * it, nothing says that Dev waits (test of 2026-12-16, N5).
