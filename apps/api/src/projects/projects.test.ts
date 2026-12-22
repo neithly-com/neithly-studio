@@ -5223,6 +5223,16 @@ export const parcelsTable = snakeCase.table("parcels", {
     const addPiece = (id: string, piece: string) =>
       api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
 
+    // No workflow nor table: its manifest has no engine, and was read as that of a site.
+    it("reads the first API of a project with no engine as an API once committed", async () => {
+      const id = await withAnApi();
+
+      const { applications, kinds } = await read(id);
+
+      expect(applications).toEqual([expect.objectContaining({ slug: "billing", type: "api" })]);
+      expect(Object.values(kinds)).toEqual(["nestjs"]);
+    });
+
     // « New table » in a project with no application, then « New application » (test-nocode).
     it("takes a first application on a database still in drafts", async () => {
       const id = await started([]);
@@ -5426,6 +5436,18 @@ export const parcelsTable = snakeCase.table("parcels", {
         merged.indexOf('"#src/database"'),
       );
       expect(merged).not.toContain("<<<<<<<");
+    });
+
+    // A workflow written before #1147 came with no engine.
+    it("adds the engine with the database to a project that already has a workflow", async () => {
+      const id = await withAnApi();
+      await byHand(id, "apps/billing/src/check-loan.workflow.ts", "export class CheckLoan {}\n");
+
+      const { body } = await addPiece(id, "database").expect(201);
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["packages/db/src/schema.ts", "packages/workflow/package.json"]),
+      );
     });
 
     // Sorting keeps them where they are: moved, they would run in another order.

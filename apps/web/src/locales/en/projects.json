@@ -241,7 +241,7 @@
       "name": "Its name cannot be an identifier: lowercase letters, digits and hyphens, a letter first, 50 characters at most.",
       "no_package": "No package.json: this folder is not an application.",
       "not_json": "Its package.json is not a JSON object.",
-      "neither": "Neither an API (@nestjs/core and @repo/workflow in its dependencies) nor a site (vite).",
+      "neither": "Neither an API (@nestjs/core with @repo/env or @repo/workflow in its dependencies) nor a site (vite).",
       "submodule": "A submodule: the tool does not read its code.",
       "symlink": "A link, not a folder.",
       "full": "The project already has 12 applications, the most the tool holds: delete one that no longer has a folder."
