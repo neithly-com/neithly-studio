@@ -9,8 +9,6 @@ name: Project status
 on:
   workflow_dispatch:
   create:
-  # GitHub reads this event, and a run by hand, from the file of the default branch: they start
-  # nothing until this file is on main. A push below makes up for them.
   issues:
     types: [opened, reopened, transferred, labeled, unlabeled, closed]
   # Every push to a long-lived branch (a promotion is a fast-forward, with no pull request) reads
@@ -18,7 +16,7 @@ on:
   push:
     branches: [dev, staging, main]
   pull_request:
-    types: [opened, edited, reopened, ready_for_review, closed]
+    types: [opened, reopened, ready_for_review, closed]
     branches: [dev, staging, main]
 
 permissions:
@@ -34,11 +32,8 @@ concurrency:
 
 jobs:
   status:
-    # A repository made from the template moves nothing. The merge queue makes a branch for each
-    # group it tests: none is for an issue, and their runs would hold back the others.
-    if: >-
-      github.repository == 'neithly-com/nocode-platform' &&
-      !(github.event_name == 'create' && startsWith(github.event.ref, 'gh-readonly-queue/'))
+    # A repository made from the template moves nothing.
+    if: github.repository == 'neithly-com/nocode-platform'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

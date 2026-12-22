@@ -8,10 +8,6 @@
  * A new issue gets a status by its type (`defaultStatus`) until its work starts, and its Area and
  * Priority fields follow its labels.
  *
- * GitHub runs the `issues` events, and a run by hand, only from the workflow file of the default
- * branch, and it can lose or delay any other event. So no event is needed for the project to be
- * right: every push to `dev`, `staging` or `main` places each open issue again (`reconcile`).
- *
  * GitHub links an issue to a pull request, and closes it, only when the pull request targets the
  * default branch, `main`: a pull request to `dev` links nothing. So the issues are read from the
  * name of the branch and from the closing keywords of the description, as GitHub would.
@@ -39,19 +35,6 @@ export function defaultStatus(type: string | null | undefined): Status {
   if (type === "Bug" || type === "Task") return STATUS.ready;
   if (type === "Feature" || type === "Epic") return STATUS.planned;
   return STATUS.idea;
-}
-
-/**
- * The status to give an issue whose work has not started, or none to leave it. The project puts
- * every issue it receives in Idea by itself (its workflow "Item added to project"), so Idea on an
- * issue with a type is not a choice: an idea to discuss is an issue with no type.
- */
-export function startingStatus(
-  current: string | undefined,
-  type: string | null | undefined,
-): Status | undefined {
-  const status = defaultStatus(type);
-  return (!current || current === STATUS.idea) && status !== current ? status : undefined;
 }
 
 /**
@@ -104,7 +87,6 @@ type PullRequestEvent = {
   action: string;
   pull_request: {
     number: number;
-    state?: string;
     draft: boolean;
     merged: boolean;
     body: string | null;
@@ -147,10 +129,7 @@ export function plan(event: string, payload: unknown, repository: string): Plan 
     if (issues.size === 0) return undefined;
     // A merge is a push to dev: the reconciliation that follows it says On dev.
     if (merged) return undefined;
-    // Edited: `Closes #n` is often added once the pull request is open.
-    const opened =
-      ["opened", "reopened", "ready_for_review", "edited"].includes(action) &&
-      pr.state !== "closed";
+    const opened = ["opened", "reopened", "ready_for_review"].includes(action);
     // A draft is still in progress; a pull request closed without a merge changes nothing.
     if (opened && !pr.draft)
       return { kind: "issues", issues: [...issues], status: STATUS.inReview };
@@ -427,16 +406,16 @@ async function setValue(context: Context, item: string, field: string, value: Va
 }
 
 /**
- * A new or relabelled issue: into the project, the status of its type if its work has not started
- * (`startingStatus`), and its Area and Priority from its labels (Priority
+ * A new or relabelled issue: into the project, the status of its type if it has none yet (a
+ * status set by hand or by its branch stays), and its Area and Priority from its labels (Priority
  * also in the issue field of the organization): the text
  * of the label in a text field, the option of the same name in a single select. A label with no
  * such option leaves the field as it is.
  */
 async function triage(context: Context, issue: Issue) {
   const item = await addItem(context, issue);
-  const status = startingStatus(item.status, issue.issueType?.name);
-  if (status) {
+  if (!item.status) {
+    const status = defaultStatus(issue.issueType?.name);
     const option = context.project.options.get(status);
     if (option) {
       await setValue(context, item.id, context.project.field, { singleSelectOptionId: option });
@@ -535,96 +514,13 @@ export function issuesPartOf(text: string, repository: string) {
   return issues;
 }
 
-/** A pull request to `dev`, open or merged, with where its code is once merged. */
-export type Pull = {
-  body: string;
-  branch: string;
-  draft: boolean;
-  mergedAt?: string;
-  level?: Status;
-};
-
-/** What the pull requests say of an issue: its status, and whether they finish it. */
-export type Claim = { status: Status; close: boolean; partial: boolean };
-
-/**
- * What the pull requests to `dev` say of each issue they name, the lowest of them if there are
- * several. One that finishes the issue (`Closes #n`, or the branch of the issue) puts it In review
- * while it is open, then where its code is once merged, and closes it. One that only takes part in
- * it (`Part of #n`), a draft, or one merged before the issue was reopened, says it is In progress.
- */
-export function claimsOf(
-  pulls: Pull[],
-  issues: ReadonlyMap<number, { state: string; reason?: string; reopenedAt?: string }>,
-  repository: string,
-) {
-  const claims = new Map<number, Claim>();
-  for (const pull of pulls) {
-    const closes = issuesClosedBy(pull.body, repository);
-    const partOf = issuesPartOf(pull.body, repository);
-    const ofBranch = issueOfBranch(pull.branch);
-    const named = new Set([...closes, ...(ofBranch === undefined ? [] : [ofBranch])]);
-    // A closed issue is placed by the pull requests that finished it, not by those around it.
-    for (const number of partOf) if (issues.get(number)?.state === "OPEN") named.add(number);
-    for (const number of named) {
-      const issue = issues.get(number);
-      if (!issue) continue;
-      const closed = issue.state === "CLOSED";
-      // An open pull request says nothing of an issue that is closed already.
-      if (closed && !pull.mergedAt) continue;
-      const done = closed && issue.reason !== "NOT_PLANNED";
-      const outdated =
-        pull.mergedAt !== undefined &&
-        issue.reopenedAt !== undefined &&
-        Date.parse(pull.mergedAt) < Date.parse(issue.reopenedAt);
-      // A series of "Part of" pull requests has no last one that closes the issue, so it is closed
-      // by hand: it is done then, and each of them says where its code is.
-      const finishes =
-        !pull.draft &&
-        !outdated &&
-        (closes.has(number) || (number === ofBranch && !partOf.has(number)) || done);
-      const status = finishes ? (pull.level ?? STATUS.inReview) : STATUS.inProgress;
-      const known = claims.get(number);
-      claims.set(number, {
-        status: known && rankOf(known.status) < rankOf(status) ? known.status : status,
-        close: finishes && pull.mergedAt !== undefined && (known?.close ?? true),
-        partial: !finishes || (known?.partial ?? false),
-      });
-    }
-  }
-  return claims;
-}
-
-/**
- * Where an open issue belongs, or none to leave it. Its status follows what is true now, down as
- * well as up: a pull request closed without a merge, or an issue reopened, puts it back. A parent
- * follows its sub-issues, or its own pull request if that one is further.
- */
-export function statusOfOpen(
-  issue: { status?: string; type?: string },
-  claim: Claim | undefined,
-  ofChildren: Status | undefined,
-  isParent: boolean,
-): Status | undefined {
-  const own = isParent && claim?.partial ? undefined : claim?.status;
-  const known = rankOf(own) > rankOf(ofChildren) ? own : ofChildren;
-  if (known) return known;
-  // Nothing backs a status past In progress any more, but the work did start.
-  if (rankOf(issue.status) > rankOf(STATUS.inProgress)) return STATUS.inProgress;
-  return startingStatus(issue.status, issue.type);
-}
-
 type Item = {
   id: string;
   status?: string;
   state: string;
   /** Why the issue is closed: `NOT_PLANNED` is an issue given up, not one that is done. */
   reason?: string;
-  /** When an open issue was last reopened. */
-  reopenedAt?: string;
   type?: string;
-  labels: string[];
-  area?: string;
 };
 
 /** The items of the project, by issue number. */
@@ -644,10 +540,8 @@ async function loadItems(context: Context, owner: string, number: number) {
                 state?: string;
                 stateReason?: string | null;
                 issueType?: { name: string };
-                labels?: { nodes: { name: string }[] };
               } | null;
               fieldValueByName: { name: string } | null;
-              area: { text?: string; name?: string } | null;
             }[];
           };
         };
@@ -673,22 +567,9 @@ async function loadItems(context: Context, owner: string, number: number) {
                       issueType {
                         name
                       }
-                      labels(first: 50) {
-                        nodes {
-                          name
-                        }
-                      }
                     }
                   }
                   fieldValueByName(name: "Status") {
-                    ... on ProjectV2ItemFieldSingleSelectValue {
-                      name
-                    }
-                  }
-                  area: fieldValueByName(name: "Area") {
-                    ... on ProjectV2ItemFieldTextValue {
-                      text
-                    }
                     ... on ProjectV2ItemFieldSingleSelectValue {
                       name
                     }
@@ -709,8 +590,6 @@ async function loadItems(context: Context, owner: string, number: number) {
         state: node.content.state ?? "",
         reason: node.content.stateReason ?? undefined,
         type: node.content.issueType?.name,
-        labels: node.content.labels?.nodes.map((label) => label.name) ?? [],
-        area: node.area?.text ?? node.area?.name,
       });
     }
     if (!page.organization.projectV2.items.pageInfo.hasNextPage) return items;
@@ -730,85 +609,25 @@ function reaches(sha: string, branch: string) {
   }
 }
 
-/** When an issue was last reopened: a pull request merged before that no longer finishes it. */
-async function reopenedAt(context: Context, number: number) {
-  let last: string | undefined;
-  for (let page = 1; ; page++) {
-    const events = await rest<{ event: string; created_at: string }[]>(
-      context.token,
-      `repos/${context.repository}/issues/${number}/events?per_page=100&page=${page}`,
-    );
-    for (const { event, created_at } of events) if (event === "reopened") last = created_at;
-    if (events.length < 100) return last;
-  }
-}
-
-/** Every pull request to dev that is open or merged. */
-async function loadPulls(context: Context) {
-  const pulls: Pull[] = [];
-  for (let page = 1; ; page++) {
-    const found = await rest<
-      {
-        state: string;
-        draft?: boolean;
-        merged_at: string | null;
-        merge_commit_sha: string | null;
-        body: string | null;
-        head: { ref: string };
-      }[]
-    >(
-      context.token,
-      `repos/${context.repository}/pulls?state=all&base=dev&per_page=100&page=${page}`,
-    );
-    for (const pr of found) {
-      const merged = pr.merged_at !== null && pr.merge_commit_sha !== null;
-      if (!merged && pr.state !== "open") continue;
-      pulls.push({
-        body: pr.body ?? "",
-        branch: pr.head.ref,
-        draft: !merged && (pr.draft ?? false),
-        ...(merged && {
-          mergedAt: pr.merged_at!,
-          level: levelOf(
-            reaches(pr.merge_commit_sha!, "staging"),
-            reaches(pr.merge_commit_sha!, "main"),
-          ),
-        }),
-      });
-    }
-    if (found.length < 100) return pulls;
-  }
-}
-
-/** Whether the Area of an item is not the one its labels give, and can be written. */
-function areaIsBehind(context: Context, item: Item) {
-  const area = fieldsOfLabels(item.labels).Area;
-  const field = context.project.fields.get("Area");
-  if (!area || !field || (field.options && !field.options.has(simple(area)))) return false;
-  return simple(area) !== simple(item.area ?? "");
-}
-
 /**
  * Reads the project again from where the code is, so that a missed event (a promotion is a
- * fast-forward, with no pull request) is made up: every open issue is in the project, with the
- * Area and Priority of its labels; an issue that a pull request merged in dev finishes is closed;
- * each open issue takes the status of `statusOfOpen`; an epic or a feature follows its sub-issues
- * and is closed with the last of them. The status of a closed issue only goes up.
+ * fast-forward, with no pull request) is made up: every open issue is in the project; an issue
+ * that a pull request merged in dev finishes is closed and takes the status of the furthest branch
+ * its pull requests all reached (the lowest, if it has several); an epic or a feature follows its
+ * sub-issues. A status only goes up, and a closed parent is a parent whose sub-issues are closed.
  */
 async function reconcile(context: Context) {
   const [owner] = context.repository.split("/");
   const items = await loadItems(context, owner!, context.project.number);
 
-  // Every open issue is in the project, its fields filled: GitHub adds most of them by itself,
-  // with no Area nor Priority.
+  // Every open issue is in the project.
   for (let page = 1; ; page++) {
     const found = await rest<{ number: number; pull_request?: unknown }[]>(
       context.token,
       `repos/${context.repository}/issues?state=open&per_page=100&page=${page}`,
     );
     for (const { number, pull_request } of found) {
-      const known = items.get(number);
-      if (pull_request || (known && !areaIsBehind(context, known))) continue;
+      if (pull_request || items.has(number)) continue;
       const issue = await readIssue(context, number);
       if (!issue) continue;
       await triage(context, issue);
@@ -817,31 +636,64 @@ async function reconcile(context: Context) {
         id: item.id,
         status: item.status,
         state: "OPEN",
-        reason: known?.reason,
         type: issue.issueType?.name,
-        labels: issue.labels.nodes.map((label) => label.name),
       });
-      console.log(`#${number}: ${known ? "its fields follow its labels" : "in the project"}`);
+      console.log(`#${number}: in the project`);
     }
     if (found.length < 100) break;
   }
 
-  for (const [number, item] of items) {
-    if (item.state === "OPEN" && item.reason === "REOPENED") {
-      item.reopenedAt = await reopenedAt(context, number);
+  // What the merged pull requests of dev give each issue.
+  const wanted = new Map<number, { status: Status; close: boolean }>();
+  for (let page = 1; ; page++) {
+    const pulls = await rest<
+      {
+        merged_at: string | null;
+        merge_commit_sha: string | null;
+        body: string | null;
+        head: { ref: string };
+      }[]
+    >(
+      context.token,
+      `repos/${context.repository}/pulls?state=closed&base=dev&per_page=100&page=${page}`,
+    );
+    for (const pr of pulls) {
+      if (!pr.merged_at || !pr.merge_commit_sha) continue;
+      const body = pr.body ?? "";
+      const partOf = issuesPartOf(body, context.repository);
+      const issues = new Set(issuesClosedBy(body, context.repository));
+      const ofBranch = issueOfBranch(pr.head.ref);
+      if (ofBranch !== undefined) issues.add(ofBranch);
+      const level = levelOf(
+        reaches(pr.merge_commit_sha, "staging"),
+        reaches(pr.merge_commit_sha, "main"),
+      );
+      const closes = issuesClosedBy(body, context.repository);
+      for (const issue of issues) {
+        // A pull request that only takes part in an issue does not finish it: it is In progress,
+        // unless the issue has been closed as done (a series of "Part of" pull requests has no
+        // last one that closes it, so it is closed by hand).
+        const item = items.get(issue);
+        const done = item?.state === "CLOSED" && item.reason !== "NOT_PLANNED";
+        const finishes = closes.has(issue) || !partOf.has(issue) || done;
+        const status = finishes ? level : STATUS.inProgress;
+        const known = wanted.get(issue);
+        // The lowest of the pull requests of an issue: a later one may not be on staging yet.
+        wanted.set(issue, {
+          status: known && rankOf(known.status) < rankOf(status) ? known.status : status,
+          close: finishes && (known?.close ?? true),
+        });
+      }
     }
+    if (pulls.length < 100) break;
   }
-
-  const claims = claimsOf(await loadPulls(context), items, context.repository);
 
   const statusOf = new Map<number, string | undefined>();
   const set = async (number: number, status: string) => {
     const item = items.get(number);
     if (!item) return;
     const current = statusOf.get(number) ?? item.status;
-    if (current === status) return;
-    // An issue closed by this run was open: only one closed before keeps the furthest status.
-    if (item.state === "CLOSED" && rankOf(status) < rankOf(current)) return;
+    if (current === STATUS.released || rankOf(status) <= rankOf(current)) return;
     const option = context.project.options.get(status);
     if (!option) throw new Error(`The Status field has no option "${status}"`);
     await setValue(context, item.id, context.project.field, { singleSelectOptionId: option });
@@ -859,15 +711,10 @@ async function reconcile(context: Context) {
     console.log(`#${number}: closed`);
   };
 
-  type Child = { number: number; state: string; state_reason?: string | null };
-  const childrenOf = new Map<number, Child[]>();
-  for (const [number, item] of items) {
-    if (item.type !== "Feature" && item.type !== "Epic") continue;
-    const children = await rest<Child[]>(
-      context.token,
-      `repos/${context.repository}/issues/${number}/sub_issues?per_page=100`,
-    );
-    if (children.length > 0) childrenOf.set(number, children);
+  for (const [number, { status, close: done }] of wanted) {
+    if (!items.has(number)) continue;
+    await set(number, status);
+    if (done) await close(number);
   }
 
   // An issue closed as done with no pull request that names it (closed by hand, or by a pull
@@ -875,26 +722,21 @@ async function reconcile(context: Context) {
   // its parent does not wait for it below: it takes the status of its siblings instead.
   const byHand = new Set<number>();
   for (const [number, item] of items) {
-    const claim = claims.get(number);
-    if (item.state === "CLOSED") {
-      if (claim) await set(number, claim.status);
-      else if (item.reason !== "NOT_PLANNED") {
-        byHand.add(number);
-        await set(number, STATUS.onDev);
-      }
-    } else if (!childrenOf.has(number)) {
-      const status = statusOfOpen(item, claim, undefined, false);
-      if (status) await set(number, status);
-      if (claim?.close) await close(number);
+    if (item.state === "CLOSED" && item.reason !== "NOT_PLANNED" && !wanted.has(number)) {
+      byHand.add(number);
+      await set(number, STATUS.onDev);
     }
   }
 
   // Features before epics, so that an epic reads the features' new statuses.
   for (const type of ["Feature", "Epic"]) {
-    for (const [number, children] of childrenOf) {
-      const item = items.get(number)!;
+    for (const [number, item] of items) {
       if (item.type !== type) continue;
-      const ofChildren = parentStatusPlaced(
+      const children = await rest<
+        { number: number; state: string; state_reason?: string | null }[]
+      >(context.token, `repos/${context.repository}/issues/${number}/sub_issues?per_page=100`);
+      if (children.length === 0) continue;
+      const status = parentStatusPlaced(
         children.map((child) => ({
           status: statusOf.get(child.number) ?? items.get(child.number)?.status,
           byHand: byHand.has(child.number),
@@ -903,20 +745,16 @@ async function reconcile(context: Context) {
           givenUp: child.state === "closed" && child.state_reason === "not_planned",
         })),
       );
-      const status =
-        item.state === "OPEN"
-          ? statusOfOpen(item, claims.get(number), ofChildren, true)
-          : ofChildren;
-      if (status) await set(number, status);
-      if (ofChildren) {
+      if (status) {
+        await set(number, status);
         for (const child of children) {
-          if (byHand.has(child.number)) await set(child.number, ofChildren);
+          if (byHand.has(child.number)) await set(child.number, status);
         }
       }
       const open = children.some(
         (child) => (items.get(child.number)?.state ?? child.state.toUpperCase()) === "OPEN",
       );
-      if (!open || claims.get(number)?.close) await close(number);
+      if (!open) await close(number);
     }
   }
 }
