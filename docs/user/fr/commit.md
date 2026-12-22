@@ -25,7 +25,7 @@ Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur.
 
 Le badge des tests, à côté de celui des vérifications, lance ceux de la branche et montre leur sortie sous « Voir le détail ». Ils portent sur ce qui est commité, pas sur les brouillons.
 
-Des tests qui ont besoin d'une base disent « Tests sans base » : l'outil ne leur en donne pas, et cela ne dit rien de faux sur votre code.
+Des tests qui ont besoin d'une base disent « Tests sans base » : l'outil ne leur en donne pas, et cela ne met pas votre code en cause.
 
 ## Gérer les branches
 

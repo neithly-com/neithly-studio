@@ -25,7 +25,7 @@ If the branch changed under a draft, merge it in the editor first. A new version
 
 The tests badge, next to the checks badge, runs the tests of the branch and shows their output under "See the details". They run on what is committed, not on drafts.
 
-Tests that need a database say "Tests without database": the tool gives them none, and this says nothing wrong of your code.
+Tests that need a database say "Tests without database": the tool gives them none, and this does not mean your code is wrong.
 
 ## Manage branches
 
