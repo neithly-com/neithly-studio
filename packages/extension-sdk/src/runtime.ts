@@ -6,6 +6,7 @@ import type {
   Access,
   AuthUser,
   ExtensionContext,
+  ExtensionHook,
   ExtensionNode,
   ExtensionProvider,
   ExtensionRequest,
@@ -33,6 +34,8 @@ export type InstalledExtension = {
   providers?: readonly ExtensionProvider[];
   /** Its nodes of the visual editor, by the name of their file (`hash-password`). */
   nodes?: Record<string, ExtensionNode>;
+  /** What it plugs into the hook points of the application (ADR 0076). */
+  hooks?: readonly ExtensionHook[];
   /** What the person changed on a route after install, by `METHOD /path` as the extension says it. */
   overrides?: Record<string, RouteOverride>;
 };
@@ -54,6 +57,23 @@ export type MountedRoute = {
   access: Access;
   rateLimit: RateLimit | undefined;
 };
+
+const RANK = { first: 0, last: 2 };
+
+/**
+ * The hooks of the extensions at a point, in the order they run: those that ask to be first, those
+ * that ask nothing, those that ask to be last, and among them the order of the list.
+ */
+export function hooksAt<At extends ExtensionHook["at"]>(
+  extensions: readonly InstalledExtension[],
+  at: At,
+) {
+  const rank = (hook: ExtensionHook) => (hook.order ? RANK[hook.order] : 1);
+  return extensions
+    .flatMap((extension) => extension.hooks ?? [])
+    .filter((hook): hook is Extract<ExtensionHook, { at: At }> => hook.at === at)
+    .sort((a, b) => rank(a) - rank(b));
+}
 
 /** The routes to mount: those enabled by the settings, with the overrides of the person. */
 export function routesToMount(extensions: readonly InstalledExtension[]): MountedRoute[] {

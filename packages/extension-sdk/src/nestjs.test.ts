@@ -1,5 +1,13 @@
 import "reflect-metadata";
-import { Logger } from "@nestjs/common";
+import {
+  Controller,
+  type ExecutionContext,
+  Get,
+  Logger,
+  Module,
+  type OnModuleInit,
+} from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import {
@@ -14,7 +22,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 
-import { defineNode, defineProvider, defineRoute } from "./index";
+import { defineHook, defineNode, defineProvider, defineRoute } from "./index";
 import {
   EXTENSION_USERS,
   ExtensionsModule,
@@ -372,5 +380,72 @@ describe("the nodes of an extension in the workflows of a NestJS app", () => {
   it("refuses a node the list of the app no longer has", async () => {
     const Demo = nodeCalls([demo({ routes: [] })], "demo", { shout });
     await expect(Demo.shout({ text: "hi" })).rejects.toBeInstanceOf(NodeError);
+  });
+});
+
+describe("the modules of the hooks at nestjs.imports@1 (ADR 0076)", () => {
+  const started: string[] = [];
+  beforeEach(() => {
+    started.length = 0;
+  });
+
+  /** An extension whose module says when it starts. */
+  const starting = (name: string, order?: "first" | "last"): InstalledExtension => {
+    class Starting implements OnModuleInit {
+      onModuleInit() {
+        started.push(name);
+      }
+    }
+    Module({})(Starting);
+    return demo({
+      slug: name,
+      routes: [],
+      hooks: [defineHook({ at: "nestjs.imports@1", module: Starting, ...(order && { order }) })],
+    });
+  };
+
+  it("bring their guards and their start-up code to the application", async () => {
+    class Guard {
+      canActivate(context: ExecutionContext) {
+        return context.switchToHttp().getRequest().headers["x-stop"] === undefined;
+      }
+    }
+    class Guards {}
+    Module({ providers: [{ provide: APP_GUARD, useClass: Guard }] })(Guards);
+    class Ping {
+      ping() {
+        return "pong";
+      }
+    }
+    Get("ping")(Ping.prototype, "ping", Object.getOwnPropertyDescriptor(Ping.prototype, "ping")!);
+    Controller()(Ping);
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ExtensionsModule.forRoot([
+          demo({ hooks: [defineHook({ at: "nestjs.imports@1", module: { module: Guards } })] }),
+          starting("audit"),
+        ]),
+      ],
+      controllers: [Ping],
+    }).compile();
+    const nest = moduleRef.createNestApplication({ logger: false });
+    await nest.init();
+    onTestFinished(() => nest.close());
+
+    expect(started).toEqual(["audit"]);
+    // A route of the application, which the extension has never heard of.
+    await request(nest.getHttpServer()).get("/ping").expect(200, "pong");
+    await request(nest.getHttpServer()).get("/ping").set("x-stop", "1").expect(403);
+  });
+
+  it("are taken in the order they ask, then in that of the list", () => {
+    const { imports = [] } = ExtensionsModule.forRoot([
+      starting("a", "last"),
+      starting("b"),
+      starting("c", "first"),
+      starting("d"),
+    ]);
+    for (const each of imports) new (each as new () => OnModuleInit)().onModuleInit();
+    expect(started).toEqual(["c", "b", "d", "a"]);
   });
 });

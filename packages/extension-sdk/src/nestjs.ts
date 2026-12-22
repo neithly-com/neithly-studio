@@ -4,6 +4,7 @@ import { type DynamicModule, type InjectionToken, Logger, type OnModuleInit } fr
 import { HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
 import {
+  hooksAt,
   type InstalledExtension,
   lendToNodes,
   type PersonCheck,
@@ -27,7 +28,8 @@ export { NodeError, nodeCalls, nodeRunner } from "./runtime";
  * ```
  *
  * Their routes are mounted on the HTTP adapter of the app before its own "not found", whatever the
- * platform under it; `services` lends them providers of the app by their token.
+ * platform under it; `services` lends them providers of the app by their token. The modules of
+ * their hooks at `nestjs.imports@1` (ADR 0076) are imported with it.
  */
 
 type Request = IncomingMessage & {
@@ -168,6 +170,7 @@ export class ExtensionsModule {
     return {
       module: ExtensionsModule,
       global: true,
+      imports: hooksAt(extensions, "nestjs.imports@1").map((hook) => hook.module),
       providers: [
         {
           provide: EXTENSION_USERS,

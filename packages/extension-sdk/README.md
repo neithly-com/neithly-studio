@@ -5,7 +5,7 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk`: `defineExtension` (`extension.ts`, the only file required), `setting`,
   `target`, and one `define…()` per contribution, each in a file found by its suffix:
   `defineRoute` (`*.route.ts`), `defineProvider` (`*.provider.ts`), `defineNode` (`*.node.ts`),
-  `defineTable` (`*.table.ts`). Any other file is free code.
+  `defineTable` (`*.table.ts`), `defineHook` (`*.hook.ts`). Any other file is free code.
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
@@ -75,6 +75,30 @@ fields: { password: { label: { en: "Password", fr: "Mot de passe" } } },
 
 A tool older than `fields` refuses it at the type check of the project: an extension that uses it says in its
 `engines.nocode` the first version of the tool that has it.
+
+## Hooking into the application
+
+What no other contribution reaches goes through a hook point of the application, by its name and its
+version (ADR 0076). One exists: `nestjs.imports@1` imports a NestJS module, whose guards, interceptors,
+middleware and start-up code then work for the whole application.
+
+```ts
+// src/audit.hook.ts
+import { defineHook } from "@repo/extension-sdk";
+
+import { AuditModule } from "./audit.module";
+
+export default defineHook({ at: "nestjs.imports@1", module: AuditModule });
+```
+
+- `at` is written as a string: `nocode extension build` reads it without running the file.
+- Extensions at one point come in the order of their keys (`owner--name`); `order: "first"` or
+  `"last"` puts one before or after the others.
+- The manifest names the point in `permissions.hooks`, and asks in `engines.nocode` for a version of
+  the tool that has it: `nocode extension check` says which.
+- The module may import `@nestjs/common` and `@nestjs/core`, which the project gives it. It is not
+  given the settings nor the services of a route: it reads its variables in `process.env`, and
+  `include` picks another file by setting.
 
 ## Testing an extension
 
