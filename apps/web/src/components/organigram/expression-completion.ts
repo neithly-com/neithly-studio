@@ -9,6 +9,7 @@ import {
 } from "@repo/element-index";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { hasOwnFields } from "#src/components/organigram/value-types";
 import {
   type CompletionAnswer,
   type CompletionItem,
@@ -851,10 +852,10 @@ export function useFieldsOf(names: readonly ScopeName[]) {
     running.current = controller;
     const asked = new Set(fields.keys());
     try {
-      for (const { name, origin, passed } of names) {
+      for (const { name, origin, passed, type } of names) {
         // A name passed to a step is not in scope where the value goes: TypeScript knows nothing
-        // of it there.
-        if (origin === "module" || passed || asked.has(name)) continue;
+        // of it there. A text, a number or a list has no field to list (`id.length`).
+        if (origin === "module" || passed || asked.has(name) || !hasOwnFields(type)) continue;
         asked.add(name);
         const typed = `${name}.`;
         const answer = await complete(

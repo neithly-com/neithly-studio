@@ -328,24 +328,34 @@ export function StepDrawer({
               {node.fullKey}
             </Row>
           )}
-          {detail && node.kind !== "if" && !acted && (
-            <Row
-              term={
-                node.kind === "step" && node.does === "function"
-                  ? t("drawer.calledFunction")
-                  : t("drawer.detail")
-              }
-              mono={!(node.kind === "return" && node.value)}
-            >
-              {/* What it gives back is code: a block of its own in the colours of the editor (lot 8
+          {detail &&
+            node.kind !== "if" &&
+            !acted &&
+            // Written in its form above, where the drawer edits it: the code is no second copy.
+            !(
+              node.kind === "return" &&
+              onEdit &&
+              values &&
+              hasValues(node) &&
+              readOnly === undefined
+            ) && (
+              <Row
+                term={
+                  node.kind === "step" && node.does === "function"
+                    ? t("drawer.calledFunction")
+                    : t("drawer.detail")
+                }
+                mono={!(node.kind === "return" && node.value)}
+              >
+                {/* What it gives back is code: a block of its own in the colours of the editor (lot 8
                   of the big test; feedback PDF p. 18, #524). */}
-              {node.kind === "return" && node.value ? (
-                <CodeBlock code={node.value} expression />
-              ) : (
-                detail
-              )}
-            </Row>
-          )}
+                {node.kind === "return" && node.value ? (
+                  <CodeBlock code={node.value} expression />
+                ) : (
+                  detail
+                )}
+              </Row>
+            )}
           {!onEdit && node.kind === "step" && node.attempts !== undefined && (
             <Row term={t("drawer.attempts")}>{node.attempts}</Row>
           )}

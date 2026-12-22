@@ -80,7 +80,9 @@ What can change is the way a step is written.
 4. **A key that comes back in the same group is numbered**: `log#2`, `log#3`. This is the last
    resort, as for the emissions today.
 
-The keys of `sleep` and `waitFor` are `sleep` and `wait:<event>`, numbered likewise; a name is given
+The keys of `sleep` and `waitFor` are `sleep` and `wait:<event>` (the dots of the event written `_`), numbered likewise; a name is given
+
+Before 21 Dec 2026 the key kept the dots of the event (`wait:order.delivered`). A run that waits under that key when the tool is updated does not find its wait again under the new one and stays suspended: reading both forms would need the engine to look a key up twice, which the dev phase does not justify. Cancel such a run and start it again.
 with `key`. Two calls cannot have the same key, as today.
 
 ### Ordinary `try`, `catch` and `finally`

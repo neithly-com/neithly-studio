@@ -8,6 +8,7 @@ import type {
   AdminTablesTablesItem,
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
+import { shortType } from "#src/components/database/column-kinds";
 import { cellText } from "#src/components/database/column-kinds";
 import { usePointedLabels } from "#src/components/database/relation-field";
 import { type Relation, relationOf } from "#src/components/database/relations";
@@ -18,6 +19,7 @@ import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { IconButton } from "#src/components/ui/icon-button";
 import { textLink } from "#src/components/ui/text-link";
+import { TypeBadge } from "#src/components/ui/type-badge";
 import { ValueChip } from "#src/components/ui/value-chip";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { failureOf, retryUnlessEnvironment } from "#src/lib/runs/runs";
@@ -221,7 +223,7 @@ function ValueLine({
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="font-mono text-xs">
-        {column.name} <span className="font-normal text-muted-foreground">{column.type}</span>
+        {column.name} <TypeBadge type={shortType(column.type)} className="font-normal" />
       </dt>
       <dd className="font-mono text-xs">{shown}</dd>
     </div>

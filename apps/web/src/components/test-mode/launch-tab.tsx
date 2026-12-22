@@ -21,6 +21,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
+import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { exampleOf, exampleOfFields, type JsonSchema, typeOf } from "#src/lib/data/json-schema";
 import { rememberSent, type TestedApi, type TestedEnvironment } from "#src/lib/runs/test-mode";
@@ -309,7 +310,16 @@ function PathParameter({
         onChange={(event) => onChange(event.target.value)}
       />
       <FieldDescription id={`${id}-description`}>
-        {schema ? t("path.hintTyped", { name, type: typeOf(schema) }) : t("path.hint", { name })}
+        {schema ? (
+          <Trans
+            t={t}
+            i18nKey="path.hintTyped"
+            values={{ name }}
+            components={{ type: <TypeBadge inline type={typeOf(schema)} /> }}
+          />
+        ) : (
+          t("path.hint", { name })
+        )}
       </FieldDescription>
       {missing && <FieldError errors={[{ message: t("path.missing", { name }) }]} />}
     </Field>

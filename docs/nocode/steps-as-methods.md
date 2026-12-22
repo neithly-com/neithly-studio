@@ -122,7 +122,7 @@ export class ShipOrderWorkflow {
 
 - `waitFor` takes the definition of the event: the payload returned is typed, without a generic
   parameter.
-- The keys: `label`, `sleep`, `wait:order.delivered`; a second pause would be `sleep#2`. A name is
+- The keys: `label`, `sleep`, `wait:order_delivered`; a second pause would be `sleep#2`. A name is
   given if one wants it: `sleep("1h", { key: "cool_down" })`.
 
 Flowchart: `When order.paid is emitted` → `label · Step, 3 attempts, 1 s then doubled` → `Sleep 1 h`
