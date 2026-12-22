@@ -57,6 +57,9 @@ flowchart LR
 - One more statement for a call that does not succeed, none for one that does.
 - 20 refusals in a row push a failure out: its count stays, and when it last failed is known to 5
   minutes, from the counter.
-- A request refused before its workflow starts (a body the schema refuses, a key missing) is not a call
-  of the workflow, and is in the routes of Monitoring only. So are the routes of the modules
-  (extensions), which are not workflows.
+- A request answered before its workflow starts (a key missing, a body the schema refuses, no turn)
+  counts as a call of the workflow of its route (revised the same day, issue 1210, approved by the
+  owner): a middleware reads the answer of a route whose workflow did not start, and takes its status
+  and `message`. A caller without the key can therefore write to these two tables, two statements a
+  request, and 20 such refusals push a failure out of the kept causes.
+- The routes of the modules (extensions) are not workflows, and are in Monitoring and the logs only.

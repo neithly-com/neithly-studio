@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import type { Db } from "@repo/db";
 import { defineEvent, defineWorkflow, type Engine, Step, WorkflowError } from "@repo/workflow";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -98,7 +99,12 @@ const bookInput = z
   .object({ id: z.string(), from: z.iso.date(), to: z.iso.date() })
   .refine((v) => v.to >= v.from, "La fin vient avant le début.");
 
-@Workflow({ slug: "probe-book", trigger: { type: "http" }, input: bookInput })
+@Workflow({
+  slug: "probe-book",
+  trigger: { type: "http" },
+  route: { method: "POST", path: "/probe/sites/:id/bookings" },
+  input: bookInput,
+})
 class BookWorkflow implements WorkflowRun<z.output<typeof bookInput>, string> {
   async run(input: z.output<typeof bookInput>) {
     return `${input.id}: ${input.from} - ${input.to}`;
@@ -255,7 +261,10 @@ describe("the workflows of the modules of the app", () => {
     expect(renting.most).toBe(1);
   });
 
-  it("checks a rule on the whole input of a route with a parameter: 400, in the words of the rule (K10)", async () => {
+  it("checks a rule on the whole input of a route with a parameter: 400, in the words of the rule (K10), counted with their causes (1210)", async () => {
+    const db = app.get<Db>(DB);
+    await db.execute(sql`delete from wf.sync_counts where slug = 'probe-book'`);
+    await db.execute(sql`delete from wf.sync_failures where slug = 'probe-book'`);
     const client = await apiClient(app);
     const send = (body: object) => client.post("/probe/sites/s-1/bookings").send(body);
 
@@ -268,6 +277,26 @@ describe("the workflows of the modules of the app", () => {
     // A field of its own is refused by the route, before the rule.
     const { body: missing } = await send({ from: "2026-12-16" }).expect(400);
     expect(missing.message).toEqual([expect.stringMatching(/^to: /)]);
+
+    // The success once, each refusal once: by the engine before the workflow, or by its route.
+    await expect
+      .poll(async () => {
+        const { rows } = await db.execute<{
+          completed: number;
+          refused: number;
+          failed: number;
+        }>(sql`
+          select sum(completed)::int as completed, sum(refused)::int as refused,
+            sum(failed)::int as failed from wf.sync_counts where slug = 'probe-book'`);
+        return rows[0];
+      })
+      .toEqual({ completed: 1, refused: 2, failed: 0 });
+    const { rows } = await db.execute<{ status: number; message: string }>(sql`
+      select status, message from wf.sync_failures where slug = 'probe-book' order by at, status`);
+    expect(rows).toEqual([
+      { status: 400, message: "La fin vient avant le début." },
+      { status: 400, message: expect.stringMatching(/^to: /) },
+    ]);
   });
 
   it("finds the workflows and the events of the modules", () => {

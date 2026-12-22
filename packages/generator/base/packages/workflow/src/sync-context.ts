@@ -442,12 +442,16 @@ export async function runSync<Output>(
   deps: SyncDeps,
   workflow: WorkflowDefinition<Output>,
   input: unknown,
+  onRun?: () => void,
 ): Promise<Output> {
   const parsed = workflow.input.parse(input);
   const turn = turnOf(workflow, parsed);
-  return turn === undefined
-    ? runCall(deps, workflow, parsed)
-    : deps.requestTurns.run(turn, (held) => runCall(deps, workflow, parsed, held));
+  // From here the call is counted by its end: a refusal before is for `countStopped`.
+  const call = (held?: HeldTurn) => {
+    onRun?.();
+    return runCall(deps, workflow, parsed, held);
+  };
+  return turn === undefined ? call() : deps.requestTurns.run(turn, call);
 }
 
 async function runCall<Output>(
@@ -484,6 +488,15 @@ async function runCall<Output>(
     await keepProblem(deps, workflow.slug, problem);
     throw thrown;
   }
+}
+
+/**
+ * Counts a call of a route answered before its workflow ran (a key missing, a body its schema
+ * refuses, no turn), as the call that threw it would be.
+ */
+export async function countStoppedCall(deps: SyncDeps, slug: string, problem: CallProblem) {
+  await countEnd(deps, slug, problem);
+  await keepProblem(deps, slug, problem);
 }
 
 /**
