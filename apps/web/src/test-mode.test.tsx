@@ -1205,6 +1205,23 @@ describe("Local in the state of the project, in the header of the editor", () =>
       );
   });
 
+  it("says nothing of Local in a browser, where it cannot be read (R38)", async () => {
+    const door = (window as { desktop?: unknown }).desktop;
+    delete (window as { desktop?: unknown }).desktop;
+    onTestFinished(() => {
+      (window as { desktop?: unknown }).desktop = door;
+    });
+    const screen = await renderApp(editor);
+
+    await expect.element(screen.getByRole("button", { name: "Ouvrir le mode test" })).toBeVisible();
+    expect(statusOf(screen).getByText("Local non relié").query()).toBeNull();
+    expect(
+      statusOf(screen)
+        .getByRole("link", { name: /^Local / })
+        .query(),
+    ).toBeNull();
+  });
+
   it("lets « Ouvrir le mode test » open on Production's console, for the environment tested last", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     lastVisited("production", "local");

@@ -563,7 +563,7 @@ describe("the state on the home of the editor", () => {
       const said = screen.getByRole("dialog", { name: "Déploiement de Dev" });
       await expect
         .element(said.getByText(/tant qu'elle est dans la branche, aucun commit ne se déploie/))
-        .toMatchTextContent(`La migration ${RAYON} ne s'applique pas à la base de Dev.`);
+        .toMatchTextContent(`La migration ${RAYON} ne s'applique pas à la base de Dev :`);
       await said.getByRole("button", { name: "Retirer cette migration…" }).click();
       return {
         screen,

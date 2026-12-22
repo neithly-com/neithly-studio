@@ -46,6 +46,7 @@ function createWindow(): void {
     minHeight: 600,
     // The console is dark by default: no white flash before it paints.
     backgroundColor: "#0a0a0a",
+    icon: join(__dirname, "icon.png"),
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
       contextIsolation: true,

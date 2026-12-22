@@ -175,7 +175,11 @@
       "update": "Mise à jour"
     },
     "slug": "Identifiant",
-    "slugHint": "L'identifiant ne change plus : il est dans les adresses.",
+    "sections": {
+      "identity": "Identité",
+      "appearance": "Apparence",
+      "about": "Description et rangement"
+    },
     "descriptionPlaceholder": "À quoi sert ce projet, en une phrase.",
     "descriptionHint": "Sur la carte du projet, à l'accueil : deux lignes s'en lisent.",
     "tags": "Tags",

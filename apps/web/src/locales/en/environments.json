@@ -95,7 +95,11 @@
     "byBrowser": "This browser reads each application on your machine, with the key it keeps.",
     "noneDeployed": "No application deployed.",
     "allUp": "Every application responds.",
-    "slugHint": "The identifier does not change: it is part of the addresses.",
+    "sections": {
+      "identity": "Identity",
+      "appearance": "Appearance",
+      "branch": "Branch"
+    },
     "branch": "Repository branch",
     "branchHint": "The one it runs: dev for Local and Dev, staging, the main branch for Production.",
     "branchNone": "No branch",

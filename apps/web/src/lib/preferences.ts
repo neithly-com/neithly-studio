@@ -165,13 +165,6 @@ export const preferencesSchema = z.object({
       ),
     )
     .catch({}),
-  /**
-   * Who commits from the editor (ADR 0020): kept in this browser until the tool has accounts.
-   * Empty until the viewer gives them.
-   */
-  author: z
-    .object({ name: z.string().max(200), email: z.string().max(320) })
-    .catch({ name: "", email: "" }),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 

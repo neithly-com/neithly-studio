@@ -1420,8 +1420,6 @@ describe("the drafts of the editor", () => {
         await screen.getByRole("button", { name: "Changements · 1" }).click();
         const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
         await dialog.getByRole("textbox", { name: "Message du commit" }).fill("chore: essai");
-        await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-        await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
         await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
         await expect.element(dialog).not.toBeInTheDocument();
       }
@@ -1968,8 +1966,6 @@ describe("the drafts of the editor", () => {
       .toBeVisible();
 
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("chore: sans horloge");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier quand même" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
 
@@ -2065,8 +2061,6 @@ describe("the drafts of the editor", () => {
       await screen.getByRole("button", { name: "Changements · 1" }).click();
       const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
       await dialog.getByRole("textbox", { name: "Message du commit" }).fill("feat: tables");
-      await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-      await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
       return dialog;
     }
 
@@ -2427,8 +2421,6 @@ describe("the drafts of the editor", () => {
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("feat: livraisons");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     expect(reads).toBe(1);
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
 
@@ -2436,7 +2428,7 @@ describe("the drafts of the editor", () => {
     await expect.poll(() => reads).toBe(2);
   });
 
-  it("commits the drafts checked, with a message and the author, and keeps the author", async () => {
+  it("commits the drafts checked, with a message, and never asks who signs", async () => {
     resetDrafts();
     serverDrafts.set("package.json", { content: '{\n  "name": "commité"\n}\n' });
     serverDrafts.set("apps/api/app.module.ts", { content: "behind\n", stale: true });
@@ -2456,14 +2448,12 @@ describe("the drafts of the editor", () => {
     await expect.element(dialog.getByText('  "name": "commité"')).toBeVisible();
     await expect.element(dialog.getByText("+1 −1")).toBeVisible();
 
-    // Nothing is sent without a message and an author.
+    // Nothing is sent without a message.
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
     await expect.element(dialog.getByText("Écrivez un message de commit")).toBeVisible();
     expect(commits).toEqual([]);
 
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("chore: le nom");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
 
     await expect.element(dialog).not.toBeInTheDocument();
@@ -2471,15 +2461,15 @@ describe("the drafts of the editor", () => {
       {
         branch: "main",
         message: "chore: le nom",
-        author: { name: "Ada", email: "ada@example.com" },
         paths: ["package.json"],
       },
     ]);
-    // The next commit starts from the same author.
+    // The account signs the commit: the dialog has no field for a name or an address.
     await screen.getByRole("button", { name: "Changements · 1" }).click();
-    await expect
-      .element(screen.getByRole("dialog").getByRole("textbox", { name: "Auteur" }))
-      .toHaveValue("Ada");
+    const next = screen.getByRole("dialog");
+    await expect.element(next.getByRole("textbox", { name: "Message du commit" })).toBeVisible();
+    expect(next.getByRole("textbox", { name: "Auteur" }).elements()).toHaveLength(0);
+    expect(next.getByRole("textbox", { name: "E-mail de l'auteur" }).elements()).toHaveLength(0);
   });
 
   it("keeps the old code of a workflow whose change breaks its runs, and says so (ADR 0022)", async () => {
@@ -2553,10 +2543,13 @@ export class OrdersModule {}
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
 
     const raised = dialog.getByRole("list", { name: "Nouvelles versions" });
+    // A short sentence, then what changed as a list in plain words, then where the old code is.
+    await expect.element(raised).toMatchTextContent("ship-order passe en version 2.");
+    await expect.element(raised).toMatchTextContent("étape label supprimée");
     await expect
       .element(raised)
-      .toHaveTextContent(
-        "ship-order passe en version 2 : étape label supprimée. Un run garde jusqu'au bout le code avec lequel il a démarré : l'ancien code reste dans ship-order.v1.workflow.ts pour les runs en cours.",
+      .toMatchTextContent(
+        "Les exécutions en cours finissent avec l'ancien code, gardé dans ship-order.v1.workflow.ts.",
       );
     // How the versions work, in a tab of its own: the dialog stays.
     await expect
@@ -2564,8 +2557,6 @@ export class OrdersModule {}
       .toHaveAttribute("target", "_blank");
 
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("feat: sans étiquette");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
 
     await expect.element(dialog).not.toBeInTheDocument();
@@ -2597,8 +2588,6 @@ export class OrdersModule {}
         "Le projet suit Conventional Commits : type(portée): description.",
       );
     await message.fill("Met à jour le nom");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
 
     await expect.element(dialog.getByText(/^Le titre suit Conventional Commits/)).toBeVisible();
@@ -2618,8 +2607,6 @@ export class OrdersModule {}
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog");
     await dialog.getByRole("textbox", { name: "Message du commit" }).fill("m");
-    await dialog.getByRole("textbox", { name: "Auteur" }).fill("Ada");
-    await dialog.getByRole("textbox", { name: "E-mail de l'auteur" }).fill("ada@example.com");
     await dialog.getByRole("button", { name: "Commiter 1 fichier" }).click();
     await expect
       .element(dialog.getByText(/^La branche a changé un de ces fichiers depuis votre brouillon/))

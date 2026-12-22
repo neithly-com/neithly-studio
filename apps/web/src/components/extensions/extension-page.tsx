@@ -31,7 +31,7 @@ import { listingOf, type MarketplaceItem } from "#src/components/extensions/list
 import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
 import { LoadError } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
-import { PageBody, PageTitle } from "#src/components/page-frame";
+import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { Time } from "#src/components/time";
@@ -355,7 +355,7 @@ function Brings({
   const tools = extension?.tools ?? [];
   const module = (extension?.type ?? listed?.kind) === "module";
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
       <Part title={t("panel.brings")} icon={Sparkles}>
         <ul className="flex flex-col gap-1.5 text-sm">
           <li className="flex items-center gap-2">
@@ -438,7 +438,7 @@ function Versions({
 }) {
   const { t } = useTranslation("extensions");
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
       {listed ? (
         <ul className="flex flex-col gap-1.5 text-sm">
           {listed.versions.map((version) => (
@@ -489,7 +489,7 @@ function Source({ extension, onRemoved }: { extension: ExtensionItem; onRemoved:
   const { t } = useTranslation("extensions");
   const { source } = extension;
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
       <Part title={t("panel.source")} icon={GitBranch}>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
           <Row label={t("panel.repository")}>
