@@ -405,6 +405,24 @@ describe("a reader", () => {
     },
   );
 
+  it.each([
+    ["developer", 1],
+    ["reader", 0],
+  ] as const)("has no menu of a column that would be empty: %s", async (role, shown) => {
+    // A narrow card puts the buttons of a column in one menu.
+    await page.viewport(1100, 900);
+    fileIs(TABLE, TABLE_CODE);
+    as(role);
+    const screen = await renderApp(`${base}/editor?path=${TABLE}`);
+    const columns = screen.getByRole("table", { name: /orders/ });
+    await expect
+      .element(columns.getByRole("columnheader", { name: "Contraintes" }))
+      .not.toBeInTheDocument();
+    await expect
+      .poll(() => columns.getByRole("button", { name: "Actions de label" }).elements())
+      .toHaveLength(shown);
+  });
+
   it("reads the fields of the settings, and types in none", async () => {
     as("reader");
     const screen = await renderApp(`${base}/settings`);
