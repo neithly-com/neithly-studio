@@ -105,6 +105,21 @@ describe("adding, removing and renaming parts", () => {
       .toBeVisible();
   });
 
+  it("adds a Rendre from the menu, its form open on what it returns (R35)", async () => {
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
+    await menu.getByRole("option", { name: "Rendre", exact: true }).click();
+
+    await expect.element(menu, SOON).not.toBeInTheDocument();
+    await expect.poll(code, SOON).toContain("return {};");
+    const drawer = screen.getByRole("complementary", { name: "Rendre · Rendre" });
+    await expect.element(drawer, SOON).toBeVisible();
+    await expect.element(drawer.getByRole("region", { name: "Rendu" })).toBeVisible();
+  });
+
   it("adds a loop that repeats while a condition holds, then changes its condition in the drawer", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
@@ -227,7 +242,7 @@ describe("adding, removing and renaming parts", () => {
       "Appeler une fonction",
     ]);
     expect(offered("Événements")).toEqual(["Émettre", "Attendre un événement"]);
-    expect(offered("Fin")).toEqual(["Échouer"]);
+    expect(offered("Fin")).toEqual(["Rendre", "Échouer"]);
     // At its button: under it, or over it when the page has no room below.
     const button = opener.element().getBoundingClientRect();
     const box = menu.element().getBoundingClientRect();
