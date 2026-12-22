@@ -90,7 +90,8 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   only the names in the database change, the code of the module keeps working, and an update keeps
   your names. It is added on a new branch made from the branch you picked, `ext/<owner>--<name>`,
   which you review and merge from the editor like any branch: its routes and variables are on your
-  branch only once merged.
+  branch only once merged. Once there, its tables and the routes of the API's Routes tab wear a tag
+  with its name; the others are the project's own.
 - A module already on the picked branch opens with its applications and settings: the same
   dialog updates it to the version of the instance, or applies new settings. A file you changed
   keeps your change where the new version leaves it alone; where both changed the same lines, it is

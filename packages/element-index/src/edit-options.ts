@@ -80,7 +80,10 @@ export function editSetting(writer: Writer, edit: SettingEdit) {
       );
       break;
     case "emit-event":
-      setEmitted(writer, edit);
+      setEmitted(writer, edit, "emit");
+      break;
+    case "wait-event":
+      setEmitted(writer, edit, "wait");
       break;
     case "launch-workflow":
       setLaunched(writer, edit);
@@ -285,19 +288,29 @@ export function writeFailure(
 }
 
 /**
- * The event of an « Émettre », its first argument, written as the code wrote the old one: by the
+ * The event of an « Émettre » or an « Attendre », its first argument, written as the code wrote the old one: by the
  * name of its definition, imported, or by its own name, quoted. Refused when the code gives it
  * otherwise (`events.paid`, a call), which the console shows as it is.
  */
-function setEmitted(writer: Writer, edit: Extract<SettingEdit, { kind: "emit-event" }>) {
-  writer.partOfKind(edit.at, edit.undo, "emit", say("emit.eventOf"));
+function setEmitted(
+  writer: Writer,
+  edit: Extract<SettingEdit, { kind: "emit-event" | "wait-event" }>,
+  kind: "emit" | "wait",
+) {
+  writer.partOfKind(
+    edit.at,
+    edit.undo,
+    kind,
+    say(kind === "wait" ? "wait.eventOf" : "emit.eventOf"),
+  );
   const given = argumentsOf(writer.syntaxAt(edit.at, "CallExpression"))[0];
   if (given?.name === "String") {
     const name = quoted(edit.name);
     if (writer.source.of(given) !== name) writer.change(given.from, given.to, name);
     return;
   }
-  if (given?.name !== "VariableName") refuse(say("emit.eventInCode"));
+  if (given?.name !== "VariableName")
+    refuse(say(kind === "wait" ? "wait.eventInCode" : "emit.eventInCode"));
   const { local, from } = edit.event;
   if (!IDENTIFIER.test(local)) refuse(say("emit.notEvent", { name: local }));
   const old = writer.source.of(given);

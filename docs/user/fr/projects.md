@@ -94,7 +94,8 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   colonnes peuvent être renommées : seuls les noms dans la base changent, le code du module continue
   de fonctionner, et une mise à jour garde vos noms. Il s'ajoute sur une nouvelle branche faite depuis celle choisie,
   `ext/<propriétaire>--<nom>`, que vous relisez et fusionnez depuis l'éditeur comme toute branche :
-  ses routes et ses variables ne sont sur la vôtre qu'une fois fusionnée.
+  ses routes et ses variables ne sont sur la vôtre qu'une fois fusionnée. Une fois là, ses tables et
+  les routes de l'onglet Routes de l'API portent une étiquette à son nom ; les autres sont celles du projet.
 - Un module déjà sur la branche choisie s'ouvre avec ses applications et ses réglages : la même
   fenêtre le met à jour vers la version de l'instance, ou applique de nouveaux réglages. Un fichier
   que vous avez modifié garde votre changement là où la nouvelle version n'y touche pas ; là où les

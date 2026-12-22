@@ -15,6 +15,7 @@ import { Button } from "#src/components/ui/button";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
+import { TypeIcon } from "#src/components/ui/type-badge";
 import { wordsOf } from "#src/lib/data/type-words";
 
 // The fields a new element starts with (V3-nouvel-element): the payload of an event, the columns
@@ -124,6 +125,7 @@ export function FieldRows({
             >
               {TYPES.map((type) => (
                 <option key={type} value={type}>
+                  <TypeIcon type={type} />
                   {wordsOf(type)}
                 </option>
               ))}

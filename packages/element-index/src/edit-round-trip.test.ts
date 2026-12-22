@@ -89,6 +89,8 @@ function settingsOf(node: OutlineNode, omit: readonly string[]) {
   const settings = Object.entries(node)
     .filter(([name, value]) => value !== undefined && !PLACES_AND_PARTS.has(name))
     .filter(([name]) => !omit.includes(name))
+    // A return's `payload` reads the code of its `value` again, field by field: it goes with it.
+    .filter(([name]) => !(node.kind === "return" && name === "payload" && omit.includes("value")))
     .toSorted(([a], [b]) => a.localeCompare(b));
   // A place inside a setting (where an HTTP step's call is) is a place too.
   return JSON.stringify(Object.fromEntries(settings), (key, value: unknown) =>

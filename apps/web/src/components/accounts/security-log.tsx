@@ -39,7 +39,7 @@ export function SecurityLog({
           <li key={event.id} className="flex items-center gap-3 px-4 py-2.5">
             {showWho && <Avatar name={event.accountName ?? event.email} url={event.avatarUrl} />}
             <div className="flex min-w-0 grow flex-col">
-              <span className="truncate text-sm">
+              <span className="text-sm break-words">
                 {t(`activity.events.${key}` as "activity.events.sign_in", { detail })}
                 {event.actorName && (
                   <span className="text-muted-foreground">
@@ -48,7 +48,7 @@ export function SecurityLog({
                   </span>
                 )}
               </span>
-              <span className="truncate text-xs text-muted-foreground">
+              <span className="text-xs break-words text-muted-foreground">
                 {[
                   showWho ? (event.accountName ?? event.email) : undefined,
                   absolute(event.createdAt, timeZone),

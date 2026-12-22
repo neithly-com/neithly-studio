@@ -78,7 +78,7 @@
   "path": {
     "missing": "Give a value: it goes into the path in place of :{{name}}.",
     "hint": "Goes into the path in place of :{{name}}.",
-    "hintTyped": "Goes into the path in place of :{{name}} ({{type}})."
+    "hintTyped": "Goes into the path in place of :{{name}} (<type/>)."
   },
   "request": {
     "method": "Method",
