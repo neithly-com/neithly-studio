@@ -180,9 +180,12 @@ change. The window warns you about:
 If the branch changed under a draft, merge it in the editor first. After the commit, the checks run
 in the background, and Dev is deployed again.
 
+What you commit is formatted as the project formats its code, so that its `format:check` passes.
+
 The tests run when you ask: the badge of the tests, next to that of the checks, runs those of the
 branch (the ones the generator wrote and yours) and shows how they ended, with their output under
-"See the details". They run on what is committed, not on the drafts.
+"See the details". They run on what is committed, not on the drafts, on an empty database made for
+the run and removed after it.
 
 ## Merge branches
 

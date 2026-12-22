@@ -192,10 +192,12 @@ quand vous abandonnez le dernier changement. La fenêtre vous prévient :
 Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur. Après le commit, les
 vérifications tournent en arrière-plan, et Dev est redéployé.
 
+Ce que vous commitez est formaté comme le projet formate son code, pour que son `format:check` passe.
+
 Les tests se lancent à la demande : le badge des tests, à côté de celui des vérifications, lance ceux
 de la branche (ceux que le générateur a écrits et les vôtres) et montre comment ils se sont
 terminés, avec leur sortie sous « Voir le détail ». Ils portent sur ce qui est commité, pas sur les
-brouillons.
+brouillons, sur une base vide créée pour l’exécution et supprimée ensuite.
 
 ## Fusionner des branches
 

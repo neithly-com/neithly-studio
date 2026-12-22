@@ -152,7 +152,11 @@ pnpm format:check
 pnpm turbo run lint typecheck test build
 ```
 
-Le dépôt de départ a un workflow GitHub qui lance les mêmes vérifications.
+Le dépôt de départ a un workflow GitHub qui lance les mêmes vérifications. L’outil écrit et commite
+son `pnpm-lock.yaml`, dont ce workflow et l’image Docker de chaque application ont besoin.
+
+`pnpm db:seed` écrit les données d’exemple de `packages/db/src/seed.ts` dans votre base tant que ses
+tables sont vides ; `pnpm db:seed --reset` vide d’abord toutes les tables.
 
 ## Journaux et traces
 
