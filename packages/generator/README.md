@@ -295,11 +295,12 @@ adds what users write by hand: the block `fixtures/send-invoice.ts` in `packages
 must find with its module and describe as the definition does, and the tests.
 
 Before that, it checks the small projects in `../nocode-check-small`: the core alone, then the core with the
-database and one table.
+database and one table, then an API alone. To this one it adds an extension that hooks into it
+(`fixtures/witness`, ADR 0076) as the tool would, checks the project again, and removes it.
 
 The project has its own containers, on ports 55432 and 56379: the infrastructure of the platform keeps
 running. It takes a few minutes; the CI runs it on each pull request that changes the generator, the
-definition or the contract of the admin API. The folder is deleted at
+definition, the extensions or the contract of the admin API. The folder is deleted at
 the end, except with `--keep` or after a failure; the next command started from the same checkout deletes it
 anyway.
 
