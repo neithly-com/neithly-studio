@@ -15,9 +15,10 @@ La nouvelle version migre la base à son démarrage, et ne peut pas revenir en a
 la base :
 
 ```bash
-docker exec -u postgres neithly-studio pg_dump -Fc neithly_studio > before.dump
+tool=$(docker ps -a --format '{{.Names}}' | grep -xE 'neithly-studio|nocode' | head -n 1)
+docker exec -u postgres "$tool" pg_dump -Fc neithly_studio > before.dump
 docker pull ghcr.io/neithly-com/nocode-platform:latest
-docker rm -f neithly-studio
+docker rm -f "$tool"
 ```
 
 Avec Compose, lancez plutôt `docker compose pull && docker compose up -d`. Sinon lancez le même
@@ -81,9 +82,22 @@ docker rm nocode
 ```
 
 Démarrez ensuite l'outil comme à [l'installation](installation.md#2-start-the-tool), avec vos
-réglages. Faites-le **avant** le premier démarrage de la nouvelle version pour pouvoir revenir en
-arrière : une fois qu'elle a tourné sur un volume, seule une sauvegarde faite avant la mise à jour
-rend sa base à la version précédente. Supprimez `nocode-data` quand tout va bien.
+réglages. Copiez le volume **avant** le premier démarrage de la nouvelle version pour avoir le retour le plus
+simple : l'ancien conteneur sur l'ancien volume. Supprimez `nocode-data` quand tout va bien.
+
+Une fois que la nouvelle version a tourné sur un volume, la précédente n'y démarre plus : la base a
+son nouveau nom, et la version précédente échoue plutôt que de démarrer vide. C'est aussi ce que
+vous voyez si la nouvelle version ne répond pas et que le programme de mise à jour remet la
+précédente. Restaurez la sauvegarde faite avant la mise à jour, ou rendez leurs noms, la version
+précédente démarrée :
+
+```bash
+docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 \
+  -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' \
+  -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' \
+  -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
+docker restart nocode
+```
 
 ## Sauvegarder
 

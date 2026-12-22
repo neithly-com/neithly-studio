@@ -384,6 +384,13 @@ describe("adding a module to a project", () => {
     }
   });
 
+  it("lists the modules of a project made before the rename, from the old lock", async () => {
+    const OLD_lock = "nocode.extensions.json";
+    const { [LOCK_FILE]: lock, ...project } = withOldHello("export {};\n");
+    const listed = await service({ ...project, [OLD_lock]: lock! }).extensions.list("p", "main");
+    expect(listed.extensions.map((extension) => extension.slug)).toEqual(["alice--hello"]);
+  });
+
   it("lists the modules of a branch from its lock file", async () => {
     const { extensions, commits } = service();
     await extensions.add("p", "alice--hello", {

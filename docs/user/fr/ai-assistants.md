@@ -29,7 +29,7 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 ```bash
 claude mcp add neithly-studio \
   --env NEITHLY_STUDIO_URL=http://localhost:3000 \
-  --env NEITHLY_STUDIO_API_KEY=nck_… \
+  --env NEITHLY_STUDIO_API_KEY=nsk_… \
   -- node /chemin/du/depot/packages/mcp/dist/neithly-studio-mcp.js
 ```
 

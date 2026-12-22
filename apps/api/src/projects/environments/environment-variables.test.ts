@@ -112,6 +112,26 @@ describe("the variables an environment lacks (ADR 0043)", () => {
     expect(read.applications[0]).toMatchObject({ missing: ["BASIC_AUTH_SECRET", "API_KEY"] });
   });
 
+  it("reads the lock of a project made before the rename", async () => {
+    const OLD_lock = "release:nocode.extensions.json";
+    const { service } = setup({
+      files: {
+        "release:apps/api/.env.example": "BASIC_AUTH_SECRET=\n",
+        [OLD_lock]: JSON.stringify({
+          version: 1,
+          extensions: {
+            "basic-auth": { apps: ["api"], env: [{ name: "BASIC_AUTH_SECRET", secret: true }] },
+          },
+        }),
+      },
+      lacking: { api: ["BASIC_AUTH_SECRET"] },
+    });
+
+    const read = await service.read(params);
+
+    expect(read.applications[0]).toMatchObject({ missing: ["BASIC_AUTH_SECRET"] });
+  });
+
   it("does not expect API_KEY of an application whose routes are all public", async () => {
     const { service, asked } = setup({
       files: {

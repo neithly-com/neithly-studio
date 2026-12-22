@@ -108,7 +108,8 @@ function saveLock(changes: Changes, projectFile: (path: string) => string | unde
   if (projectFile(OLD_LOCK_FILE) === undefined) return;
   changes.set(OLD_LOCK_FILE, null);
   const bootstrap = changes.get(BOOTSTRAP);
-  if (bootstrap !== undefined) {
+  // A script that already knows the new name reads both: it is left as the tool wrote it.
+  if (bootstrap !== undefined && !bootstrap.includes(LOCK_FILE)) {
     changes.set(BOOTSTRAP, bootstrap.replaceAll(OLD_LOCK_FILE, LOCK_FILE));
   }
 }

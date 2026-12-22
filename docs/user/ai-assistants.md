@@ -28,7 +28,7 @@ with the rights of the account you give it. By default it writes nothing.
 ```bash
 claude mcp add neithly-studio \
   --env NEITHLY_STUDIO_URL=http://localhost:3000 \
-  --env NEITHLY_STUDIO_API_KEY=nck_… \
+  --env NEITHLY_STUDIO_API_KEY=nsk_… \
   -- node /path/to/repository/packages/mcp/dist/neithly-studio-mcp.js
 ```
 

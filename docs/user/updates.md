@@ -13,9 +13,10 @@ and says nothing when it cannot reach it. Set `UPDATE_CHECK=off` to never ask.
 The new version migrates the database as it starts, and cannot go back. Copy the database first:
 
 ```bash
-docker exec -u postgres neithly-studio pg_dump -Fc neithly_studio > before.dump
+tool=$(docker ps -a --format '{{.Names}}' | grep -xE 'neithly-studio|nocode' | head -n 1)
+docker exec -u postgres "$tool" pg_dump -Fc neithly_studio > before.dump
 docker pull ghcr.io/neithly-com/nocode-platform:latest
-docker rm -f neithly-studio
+docker rm -f "$tool"
 ```
 
 With Compose, run `docker compose pull && docker compose up -d` instead. Otherwise run the same
@@ -77,9 +78,21 @@ docker rm nocode
 ```
 
 Then start the tool as in [the installation](installation.md#2-start-the-tool), with your settings.
-Do this **before** the first start of the new version to be able to go back: once it has run on a
-volume, only a backup made before the update gives the previous version its database again. Delete
-`nocode-data` once all is well.
+Copy the volume **before** the first start of the new version to have the simplest way back: the
+old container on the old volume. Delete `nocode-data` once all is well.
+
+Once the new version has run on a volume, the previous one does not start on it: the database has
+its new name, and the previous version fails rather than start empty. That is also what you see if
+the new version is not healthy and the updater puts the previous one back. Either restore the backup
+made before the update, or give the names back, with the previous version running:
+
+```bash
+docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 \
+  -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' \
+  -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' \
+  -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
+docker restart nocode
+```
 
 ## Back up
 

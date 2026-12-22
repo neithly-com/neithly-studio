@@ -249,6 +249,8 @@ describe("an instance made before the rename to Neithly Studio", () => {
     expect(sql.indexOf(OLD_role)).toBeLessThan(sql.indexOf("CREATE ROLE neithly_studio_executor"));
     const OLD_guard = "WHERE datname = 'nocode') AND NOT EXISTS";
     expect(sql).toContain(OLD_guard);
+    const OLD_decoy = "CREATE DATABASE nocode ALLOW_CONNECTIONS false";
+    expect(sql.indexOf(OLD_decoy)).toBeGreaterThan(sql.indexOf(OLD_rename));
   });
 
   it("drops the Valkey user of the old name, and keeps those of the projects", () => {

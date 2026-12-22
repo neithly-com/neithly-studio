@@ -93,7 +93,10 @@ export function bootstrapSql(secrets: Secrets) {
 \\set executor_password '${secrets.executorDatabasePassword}'
 -- Before the rename (ADR 0079): the database and the executor's role take their new name with
 -- all they hold. Nothing is connected yet.
-SELECT 'ALTER DATABASE ${OLD_DATABASE_NAME} RENAME TO ${name}' WHERE EXISTS (SELECT FROM pg_database WHERE datname = '${OLD_DATABASE_NAME}') AND NOT EXISTS (SELECT FROM pg_database WHERE datname = '${name}')\\gexec
+-- An empty database that takes no connection holds the old name: an earlier version started again
+-- on this volume (the updater does it when the new one is not healthy) then fails, instead of
+-- making itself an empty instance whose first admin account anyone could create.
+SELECT statement FROM (VALUES ('ALTER DATABASE ${OLD_DATABASE_NAME} RENAME TO ${name}'), ('CREATE DATABASE ${OLD_DATABASE_NAME} ALLOW_CONNECTIONS false')) AS renaming(statement) WHERE EXISTS (SELECT FROM pg_database WHERE datname = '${OLD_DATABASE_NAME}') AND NOT EXISTS (SELECT FROM pg_database WHERE datname = '${name}')\\gexec
 SELECT 'ALTER ROLE ${OLD_EXECUTOR_ROLE} RENAME TO ${executor}' WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = '${OLD_EXECUTOR_ROLE}') AND NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${executor}')\\gexec
 SELECT 'CREATE ROLE ${role}' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${role}')\\gexec
 ALTER ROLE ${role} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'password';

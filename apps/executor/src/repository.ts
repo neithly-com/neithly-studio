@@ -222,6 +222,13 @@ export type Publish = (branch: string, commit: string) => Promise<void>;
 
 const ZERO = "0".repeat(40);
 
+/**
+ * The address the tool committed under before the rename to Neithly Studio. A project's history
+ * keeps it: without it, the tool takes a project it made for one it did not, and no longer
+ * updates its code.
+ */
+const OLD_TOOL_EMAIL = "nocode@localhost";
+
 /** Where the additions to the code the tool wrote in `commit` are kept. */
 const additionsRef = (commit: string) => `refs/neithly-studio/additions/${commit}`;
 /** Where they were before the rename: read when the commit has none under the new name. */
@@ -1661,13 +1668,14 @@ export class Repository {
    */
   async toolCode(branch: string, marks: ToolMarks) {
     const head = await this.requireHead(branch);
+    const emails = [marks.email, OLD_TOOL_EMAIL];
     const { stdout } = await this.git([
       "log",
       "-z",
       // Children before their parents: an update comes before the one it was made on.
       "--date-order",
       "--fixed-strings",
-      `--author=<${marks.email}>`,
+      ...emails.map((address) => `--author=<${address}>`),
       "--format=%H%x00%ae%x00%s%x00%cI",
       head,
       "--",
@@ -1685,7 +1693,7 @@ export class Repository {
         string,
         string,
       ];
-      if (email === marks.email && subjects.has(subject)) {
+      if (emails.includes(email) && subjects.has(subject)) {
         commit = objectId(sha);
         since = date.trim();
       }

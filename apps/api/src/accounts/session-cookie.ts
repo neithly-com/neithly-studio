@@ -40,15 +40,18 @@ export function sessionCookie(request: Pick<IncomingMessage, "headers">, token: 
   ].join("; ");
 }
 
+/** Both names: a session left under the old one would be read again once the new one is gone. */
 export function clearedSessionCookie(request: Pick<IncomingMessage, "headers">) {
-  return [
-    `${SESSION_COOKIE}=`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Lax",
-    "Max-Age=0",
-    ...(secure(request) ? ["Secure"] : []),
-  ].join("; ");
+  return [SESSION_COOKIE, OLD_SESSION_COOKIE].map((name) =>
+    [
+      `${name}=`,
+      "Path=/",
+      "HttpOnly",
+      "SameSite=Lax",
+      "Max-Age=0",
+      ...(secure(request) ? ["Secure"] : []),
+    ].join("; "),
+  );
 }
 
 /** The browser, as it calls itself: kept beside a session and a log entry to tell devices apart. */

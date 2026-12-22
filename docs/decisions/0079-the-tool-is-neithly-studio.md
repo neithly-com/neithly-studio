@@ -42,8 +42,11 @@ The names kept on purpose:
 
 ## Consequences
 
-- The database is renamed in place: a previous version started again on the same volume makes itself
-  an empty database. Going back takes the old volume (copied before) or the backup of the update
-  (`docs/user/updates.md`).
+- The database is renamed in place, and an empty database that takes no connection keeps the old
+  name: a previous version started again on the same volume (the updater does it when the new one is
+  not healthy) fails instead of making itself an empty instance, whose first admin account anyone
+  could have created. Going back takes the old volume (copied before), the backup of the update, or
+  the names given back by hand (`docs/user/updates.md`).
+- The commits of a project made before carry the old address of the tool: it is still recognised.
 - The fallbacks of the old names are marked `OLD_` in the code, and can be removed once no instance
   and no project of before the rename remains.

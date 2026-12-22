@@ -311,6 +311,20 @@ describe("the code of the tool, brought up to date (K2)", { timeout: 60_000 }, (
     ]);
   });
 
+  it("still takes for its own what it wrote under its address from before the rename", async () => {
+    const OLD_tool = { name: "Nocode", email: "nocode@localhost" };
+    const id = randomUUID();
+    await api("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "main" }).expect(201);
+    const starter = await commit(
+      id,
+      { ...shared(1), ...model("api", 1) },
+      { message: STARTER, author: OLD_tool },
+    );
+    const { body } = await find(id).expect(200);
+    expect(body.commit).toBe(starter);
+    expect((await prepare(id, 2, ["api"])).conflicts).toEqual([]);
+  });
+
   it("says there is nothing to take when the tool writes what it wrote", async () => {
     const { id } = await project();
     await commit(id, { [MODULE]: withOrders(1) });
@@ -435,6 +449,20 @@ describe("the code of the tool, brought up to date (K2)", { timeout: 60_000 }, (
       await commit(id, { ...shop(), [shopModule]: edited(shop()[shopModule]!) });
       return id;
     }
+
+    it("reads what was added before the rename, kept under the old name", async () => {
+      const id = await added();
+      for (const ref of (
+        await inRepository(id, ["for-each-ref", "--format=%(refname)", "refs/neithly-studio"])
+      ).split("\n")) {
+        const OLD_ref = ref.replace("refs/neithly-studio/", "refs/nocode/");
+        await inRepository(id, ["update-ref", OLD_ref, ref]);
+        await inRepository(id, ["update-ref", "-d", ref]);
+      }
+      const prepared = await prepare(id, 1, ["shop"], "shop");
+      expect(prepared.conflicts).toEqual([]);
+      expect(prepared.files.items).toEqual([]);
+    });
 
     it("is no change of the person: a new project has no conflict", async () => {
       const id = await added();

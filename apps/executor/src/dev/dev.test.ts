@@ -895,6 +895,31 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     }
   });
 
+  it("generates the secrets of a project whose lock keeps its name from before the rename", async () => {
+    await importBasicAuth();
+    const { id, head } = await project();
+    try {
+      const OLD_lock = "nocode.extensions.json";
+      await commit(id, "dev", head, {
+        [OLD_lock]: JSON.stringify({
+          version: 1,
+          extensions: {
+            "neithly-com--signed-auth": locked("neithly-com/signed-auth", [
+              { name: "SIGNED_AUTH_SECRET", secret: true, generate: 48 },
+            ]),
+          },
+        }),
+      });
+      const { body } = await deploy(id);
+      expect((await ended(id, body.job.id)).status).toBe("passed");
+      expect((await answer(body.apps[0].port as number)).generated).toEqual({
+        SIGNED_AUTH_SECRET: devSecretOf(adminKey, "SIGNED_AUTH_SECRET", 48),
+      });
+    } finally {
+      await call("delete", `/v1/projects/${id}/dev`).expect(204);
+    }
+  });
+
   it("deploys the next commit in the other folder, and keeps the old one when a build fails", async () => {
     const { id, head } = await project();
     try {

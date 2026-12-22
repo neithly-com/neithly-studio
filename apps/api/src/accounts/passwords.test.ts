@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { hashPassword, verifyPassword } from "#src/accounts/passwords";
-import { sessionTokenOf } from "#src/accounts/session-cookie";
+import { clearedSessionCookie, sessionTokenOf } from "#src/accounts/session-cookie";
 
 describe("passwords", () => {
   it("verifies the password of a hash, and no other", async () => {
@@ -32,6 +32,14 @@ describe("sessionTokenOf", () => {
     );
     expect(sessionTokenOf({ headers: { cookie: "neithly_studio_session=" } })).toBeUndefined();
     expect(sessionTokenOf({ headers: {} })).toBeUndefined();
+  });
+
+  it("clears the session under both names when signing out", () => {
+    const OLD_cookie = "nocode_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0";
+    expect(clearedSessionCookie({ headers: {} })).toEqual([
+      "neithly_studio_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0",
+      OLD_cookie,
+    ]);
   });
 
   it("keeps signed in a browser holding the cookie of before the rename, the new one first", () => {

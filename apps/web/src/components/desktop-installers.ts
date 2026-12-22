@@ -21,7 +21,7 @@ interface Kept {
 }
 
 const KEPT_MS = 60 * 60 * 1000;
-const keyOf = (channel: string) => `neithly-studio.desktop-installers.${channel}`;
+const keyOf = (channel: string) => `neithly-studio.installers.${channel}`;
 
 /**
  * The query cache ends with the page, and the header asks on every one: each reload asked GitHub
