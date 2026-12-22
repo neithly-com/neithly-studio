@@ -134,6 +134,19 @@ describe("the tools", () => {
     });
   });
 
+  it("keeps a run whose step cannot be read, the step as the run lists it", async () => {
+    const run = { status: "failed", steps: [{ key: "label#1" }] };
+    const { client } = await connect((url) =>
+      url.pathname.includes("/steps/") ? json({ message: "Gone" }, 404) : json(run),
+    );
+    const result = await client.callTool({
+      name: "get_run",
+      arguments: { projectId: PROJECT, environmentId: ENV, runId: RUN },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(textOf(result))).toEqual(run);
+  });
+
   it("lists the routes of the application, the system ones only when asked", async () => {
     const routes = [
       { path: "/orders", system: false },

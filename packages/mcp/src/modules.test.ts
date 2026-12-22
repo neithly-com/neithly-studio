@@ -30,4 +30,9 @@ describe("the modules nothing loads", () => {
       ["module-not-imported", "apps/api/src/billing/billing.module.ts"],
     ]);
   });
+
+  it("warns about nothing when the list of files is cut short", async () => {
+    const cut: Api = { ...api, get: async () => ({ paths: Object.keys(files), truncated: true }) };
+    expect(await unloadedModules(cut, "p", "main")).toEqual([]);
+  });
 });
