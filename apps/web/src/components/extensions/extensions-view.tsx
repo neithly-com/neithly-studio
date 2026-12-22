@@ -18,6 +18,7 @@ import { QueryState, StaleNotice, StateBlock, toolFailed } from "#src/components
 import { Button } from "#src/components/ui/button";
 import { TabList } from "#src/components/ui/page-tabs";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -201,9 +202,11 @@ function Installed({
           />
         }
         aside={
-          <Button onClick={onImport}>
-            <PackagePlus aria-hidden /> {t("import")}
-          </Button>
+          <WritersOnly>
+            <Button onClick={onImport}>
+              <PackagePlus aria-hidden /> {t("import")}
+            </Button>
+          </WritersOnly>
         }
         // Nothing to filter before the first extension.
         filters={
@@ -248,7 +251,9 @@ function Installed({
           heading={<h2 className="text-base font-semibold">{t("none.title")}</h2>}
           actions={
             <>
-              <Button onClick={onImport}>{t("import")}</Button>
+              <WritersOnly>
+                <Button onClick={onImport}>{t("import")}</Button>
+              </WritersOnly>
               <Button variant="outline" onClick={onDiscover}>
                 {t("tabs.discover")}
               </Button>

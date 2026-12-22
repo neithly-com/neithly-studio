@@ -37,6 +37,7 @@ export function MultiCombobox({
   searchLabel,
   mono = false,
   disabled,
+  readOnly = false,
   onKeyDown,
   id: given,
   className,
@@ -55,6 +56,8 @@ export function MultiCombobox({
   /** The values are names of the code: written in the font of code. */
   mono?: boolean;
   disabled?: boolean;
+  /** Never written here: its values are read, with no cross to take one off. */
+  readOnly?: boolean;
   /** The keys of the field while its list is closed: with it open they belong to the list. */
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   id?: string;
@@ -66,6 +69,7 @@ export function MultiCombobox({
   const { t } = useTranslation("common");
   const own = useId();
   const id = given ?? own;
+  const off = disabled || readOnly;
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(false);
   const [dragged, setDragged] = useState<number>();
@@ -94,10 +98,10 @@ export function MultiCombobox({
       filteredItems={shown}
       value={picked}
       inputValue={typed}
-      open={open && !disabled}
+      open={open && !off}
       openOnInputClick
       autoHighlight
-      disabled={disabled}
+      disabled={off}
       itemToStringLabel={labelOf}
       itemToStringValue={(option) => option.value}
       isItemEqualToValue={(a, b) => a.value === b.value}
@@ -133,14 +137,14 @@ export function MultiCombobox({
           }}
           className={cn(
             "flex min-h-8 w-full flex-wrap items-center gap-1 rounded-lg border border-input bg-transparent px-1.5 py-1 transition-[color,background-color,border-color,box-shadow] duration-base focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 hover:border-muted-foreground has-aria-invalid:border-destructive dark:bg-input/14 pointer-coarse:min-h-11",
-            disabled && "pointer-events-none opacity-50",
+            off && "pointer-events-none opacity-50",
             className,
           )}
         >
           {picked.map((option, index) => (
             <ComboboxPrimitive.Chip
               key={option.value}
-              draggable={orderable && !disabled}
+              draggable={orderable && !off}
               aria-keyshortcuts={orderable ? "Alt+ArrowLeft Alt+ArrowRight" : undefined}
               onDragStart={() => setDragged(index)}
               onDragEnd={() => setDragged(undefined)}
@@ -166,12 +170,14 @@ export function MultiCombobox({
               )}
             >
               <span className="truncate">{labelOf(option)}</span>
-              <ComboboxPrimitive.ChipRemove
-                aria-label={t("combobox.remove", { name: labelOf(option) })}
-                className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
-              >
-                <X aria-hidden className="size-3" />
-              </ComboboxPrimitive.ChipRemove>
+              {!readOnly && (
+                <ComboboxPrimitive.ChipRemove
+                  aria-label={t("combobox.remove", { name: labelOf(option) })}
+                  className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+                >
+                  <X aria-hidden className="size-3" />
+                </ComboboxPrimitive.ChipRemove>
+              )}
             </ComboboxPrimitive.Chip>
           ))}
           <ComboboxPrimitive.Input

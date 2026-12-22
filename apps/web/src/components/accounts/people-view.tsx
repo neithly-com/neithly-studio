@@ -280,11 +280,16 @@ function ResetDialog({ person, onClose }: { person: Person | undefined; onClose:
   const [link, setLink] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [last, setLast] = useState<Person>();
-  if (person && person !== last) {
-    setLast(person);
-    setForce(false);
-    setLink(undefined);
-    setFailure(undefined);
+  // Each opening starts again, even for the same person: a link is shown once.
+  const [opened, setOpened] = useState<Person>();
+  if (person !== opened) {
+    setOpened(person);
+    if (person) {
+      setLast(person);
+      setForce(false);
+      setLink(undefined);
+      setFailure(undefined);
+    }
   }
   const shown = person ?? last;
   return (
