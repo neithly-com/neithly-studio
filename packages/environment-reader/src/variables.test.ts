@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AdminReader, type AdminTarget } from "./admin-reader";
-import { checkVariables, declaredVariables, expectedVariables } from "./variables";
+import { checkVariables, declaredVariables, expectedVariables, moduleKeyRoutes } from "./variables";
 
 describe("declaredVariables", () => {
   it("keeps the names with a value, once, in the order of the file", () => {
@@ -159,5 +159,33 @@ describe("expectedVariables", () => {
   it("reads the example alone when the file of the modules is absent or unreadable", () => {
     expect(expectedVariables(none)).toEqual(["BASIC_AUTH_TOKEN_TTL"]);
     expect(expectedVariables({ ...none, lock: "{" })).toEqual(["BASIC_AUTH_TOKEN_TTL"]);
+  });
+});
+
+describe("moduleKeyRoutes", () => {
+  const route = { method: "GET", path: "/a", file: "src/a.route.ts" };
+  const locked = (overrides: object) =>
+    JSON.stringify({
+      version: 1,
+      extensions: { demo: { apps: ["api"], env: [], routes: [route], overrides } },
+    });
+
+  it("leaves to read the files of the routes of the modules of the application", () => {
+    expect(moduleKeyRoutes(locked({}), "api")).toEqual({
+      forced: false,
+      files: ["packages/demo/src/a.route.ts"],
+    });
+    expect(moduleKeyRoutes(locked({}), "admin")).toEqual({ forced: false, files: [] });
+  });
+
+  it("takes the access the person gave a route over that of its file", () => {
+    expect(moduleKeyRoutes(locked({ "GET /a": { access: "key" } }), "api")).toEqual({
+      forced: true,
+      files: [],
+    });
+    expect(moduleKeyRoutes(locked({ "GET /a": { access: "public" } }), "api")).toEqual({
+      forced: false,
+      files: [],
+    });
   });
 });

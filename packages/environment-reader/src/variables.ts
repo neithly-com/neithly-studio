@@ -45,11 +45,16 @@ const lockVariablesSchema = z.object({
     z.object({
       apps: z.array(z.string()),
       env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
+      routes: z
+        .array(z.object({ method: z.string(), path: z.string(), file: z.string() }))
+        .default([]),
+      overrides: z.record(z.string(), z.object({ access: z.unknown() })).default({}),
     }),
   ),
 });
 
-function lockedVariables(lock: string | null, slug: string) {
+/** The modules of the application `slug`, by their folder under `packages/`. */
+function modulesOf(lock: string | null, slug: string) {
   if (lock === null) return [];
   let json: unknown;
   try {
@@ -60,9 +65,26 @@ function lockedVariables(lock: string | null, slug: string) {
   }
   const parsed = lockVariablesSchema.safeParse(json);
   if (!parsed.success) return [];
-  return Object.values(parsed.data.extensions)
-    .filter((extension) => extension.apps.includes(slug))
-    .flatMap((extension) => extension.env);
+  return Object.entries(parsed.data.extensions).filter(([, extension]) =>
+    extension.apps.includes(slug),
+  );
+}
+
+/**
+ * The routes of the modules of an application that may ask its key: `forced` when the person gave
+ * one that access, `files` those whose own access is left to read (`asksApiKey`).
+ */
+export function moduleKeyRoutes(lock: string | null, slug: string) {
+  let forced = false;
+  const files: string[] = [];
+  for (const [folder, { routes, overrides }] of modulesOf(lock, slug)) {
+    for (const { method, path, file } of routes) {
+      const access = overrides[`${method} ${path}`]?.access;
+      if (access === "key") forced = true;
+      else if (access === undefined) files.push(`packages/${folder}/${file}`);
+    }
+  }
+  return { forced, files };
 }
 
 /**
@@ -89,7 +111,7 @@ export function expectedVariables({
 }): string[] {
   const names = new Set(declaredVariables(example));
   const emptyLine = (name: string) => new RegExp(`^${name}=[ \\t]*\r?$`, "m").test(example);
-  for (const { name, secret } of lockedVariables(lock, slug)) {
+  for (const { name, secret } of modulesOf(lock, slug).flatMap(([, module]) => module.env)) {
     if (!variableNameSchema.safeParse(name).success) continue;
     if (secret || emptyLine(name)) names.add(name);
     else names.delete(name);
@@ -98,8 +120,12 @@ export function expectedVariables({
   return [...names];
 }
 
-/** Whether a controller of an application has a route that asks its key (`@ForKey()`, ADR 0041). */
-export const asksApiKey = (controller: string) => /^\s*@ForKey\(\)/m.test(controller);
+/**
+ * Whether a file has a route that asks the key of the application (ADR 0041, 0051): `@ForKey()` in
+ * a controller, `access: "key"` in a route of a module.
+ */
+export const asksApiKey = (source: string) =>
+  /^\s*(@ForKey\(\)|access:\s*["']key["'])/m.test(source);
 
 /** What an application of an environment says is missing of what its code expects. */
 export type VariablesCheck =

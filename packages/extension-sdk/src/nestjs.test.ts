@@ -205,6 +205,30 @@ describe("the routes of an extension in a NestJS app", () => {
     );
   });
 
+  // The values of a query are those of the caller: an email, a password hash.
+  it("writes what Postgres said of a failed query, never its values", async () => {
+    const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => written.mockRestore());
+    const cause = new Error("relation does not exist");
+    const failed = Object.assign(new Error("Failed query: select ada@b.c", { cause }), {
+      params: ["ada@b.c"],
+    });
+    const throwing = demo();
+    for (const route of throwing.routes ?? []) {
+      if (route.path !== "/failing") continue;
+      route.handle = () => {
+        throw failed;
+      };
+    }
+
+    await request((await app([throwing])).getHttpServer()).get("/failing");
+
+    expect(written).toHaveBeenCalledWith(
+      { err: cause, route: "GET /failing of demo" },
+      "relation does not exist",
+    );
+  });
+
   it("applies the overrides of the person: path, access, rate limit", async () => {
     const overridden = demo({
       overrides: {

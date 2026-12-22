@@ -57,6 +57,15 @@ function rawOf(request: Request): RawRequest {
   };
 }
 
+/**
+ * The error as the log keeps it. That of a query carries the statement and its values (an email, a
+ * hash) in its message: what Postgres said, under it, is logged in its place.
+ */
+function loggable(error: unknown) {
+  const { cause, params } = error as { cause?: unknown; params?: unknown };
+  return (params !== undefined && cause instanceof Error ? cause : error) as Error;
+}
+
 /** Mounts the routes as the module starts, before the app answers anything. */
 class ExtensionRoutes implements OnModuleInit {
   private readonly limiter = new RateLimiter();
@@ -109,8 +118,8 @@ class ExtensionRoutes implements OnModuleInit {
           // under the message of the error, which says why.
           const route = `${mounted.route.method} ${mounted.path} of ${mounted.extension.slug}`;
           this.logger.error(
-            { err: error, route },
-            error instanceof Error ? error.message : `The route ${route} failed`,
+            { err: loggable(error), route },
+            error instanceof Error ? loggable(error).message : `The route ${route} failed`,
           );
           adapter.reply(response, { message: "Internal server error" }, 500);
         }

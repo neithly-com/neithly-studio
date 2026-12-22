@@ -4,6 +4,7 @@ import {
   asksApiKey,
   checkVariables,
   expectedVariables,
+  moduleKeyRoutes,
   type EnvironmentParams,
 } from "@repo/environment-reader";
 import { type EnvironmentVariables, servesAdmin } from "@repo/schemas";
@@ -89,15 +90,22 @@ export class EnvironmentVariablesService {
       this.text(projectId, branch, "nocode.extensions.json"),
     ]);
     const asksKey =
-      /^API_KEY=/m.test(example ?? "") && (await this.asksKey(projectId, branch, slug));
+      /^API_KEY=/m.test(example ?? "") && (await this.asksKey(projectId, branch, slug, lock));
     return expectedVariables({ example: example ?? "", lock, slug, asksKey });
   }
 
-  /** Whether a route of the application asks its key; its controllers are read until one does. */
-  private async asksKey(projectId: string, branch: string, slug: string) {
+  /**
+   * Whether a route of the application or of its modules asks its key; their files are read until
+   * one does.
+   */
+  private async asksKey(projectId: string, branch: string, slug: string, lock: string | null) {
+    const modules = moduleKeyRoutes(lock, slug);
+    if (modules.forced) return true;
     const { paths } = await this.executor.fileList(projectId, branch);
-    for (const path of paths) {
-      if (!path.startsWith(`apps/${slug}/src/`) || !path.endsWith(".controller.ts")) continue;
+    const controllers = paths.filter(
+      (path) => path.startsWith(`apps/${slug}/src/`) && path.endsWith(".controller.ts"),
+    );
+    for (const path of [...controllers, ...modules.files]) {
       if (asksApiKey((await this.text(projectId, branch, path)) ?? "")) return true;
     }
     return false;

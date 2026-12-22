@@ -16,7 +16,8 @@ it needs the variable.
 ## Decision
 
 - **The code declares, the host provides.** An application expects the variables of its
-  `apps/<slug>/.env.example` that have a value there (`DATABASE_URL=postgres://…`). A line with no
+  `apps/<slug>/.env.example` that have a value there (`DATABASE_URL=postgres://…`), and those of its
+  modules and routes (see the consequences). A line with no other reason and no
   value (`ADMIN_API_KEY=`) is optional, as the file of the template already says. A comment or a
   line that is no `NAME=value` is skipped.
 - **The admin API of an application tells which of a list of names it has no value for**, revision

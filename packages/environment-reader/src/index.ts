@@ -29,5 +29,6 @@ export {
   checkVariables,
   declaredVariables,
   expectedVariables,
+  moduleKeyRoutes,
   type VariablesCheck,
 } from "./variables";
