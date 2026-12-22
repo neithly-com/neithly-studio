@@ -176,3 +176,12 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   existing app the first time a module is added to it.
 - The plan settings bound the number of plans: a setting that would need more becomes a variable.
 - The design and its steps are in epic #762.
+
+## Who generates a secret (2026-12-22)
+
+A repository never holds a secret, so `generate` is applied where the application runs, not at the
+install: the lock file records the length, Dev derives the value from the admin key of the
+environment (stable from one start to the next, and the same in every application), and
+`pnpm bootstrap` makes it for Local. Staging and Production are set by the person. For a project
+whose lock predates the length, Dev reads it from the imported manifest; Local needs the module
+installed or updated again, or the value written by hand.

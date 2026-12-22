@@ -1,6 +1,15 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { createHmac } from "node:crypto";
-import { access, chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { createHmac, hkdfSync } from "node:crypto";
+import {
+  access,
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile as readText,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,6 +30,7 @@ import {
   readFile,
   versionStarts,
 } from "@repo/element-index";
+import { generatedBytes, type Lock, LOCK_FILE, readLock } from "@repo/extensions/apply";
 
 import { baseEnv, CommandError, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
@@ -1729,6 +1739,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const folder = join(home, "dev", config.slot);
     const linux = process.platform === "linux";
     const apps = new Map<string, DevProcess>();
+    const generated = await this.generatedSecrets(folder);
     // Installed by the build, unless removed since: then Dev starts without, and says so.
     const tools = await this.toolEnv(folder).catch((error: Error) => {
       this.logger.warn(`The tools of the Dev of ${projectId} are missing: ${error.message}`);
@@ -1744,8 +1755,17 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     for (const app of config.apps) {
       const env = {
         ...baseEnv(home),
+        // First: a variable the tool sets below is never one of these.
+        ...Object.fromEntries(
+          generated
+            .filter((secret) => secret.apps.includes(app.id))
+            .map((secret) => [secret.name, devSecretOf(app.adminKey, secret.name, secret.bytes)]),
+        ),
         ...addresses,
         APPS_SECRET: appsSecretOf(app.adminKey),
+        // Without it the routes marked `access: key` refuse every call. Its callers in Dev are the
+        // test mode, which the app itself gives it to: no person needs to read it.
+        API_KEY: apiKeyOf(app.adminKey, app.id),
         ...tools,
         NODE_ENV: "production",
         PORT: String(app.port),
@@ -1789,6 +1809,33 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       running.start();
     }
     this.devApps.set(projectId, apps);
+  }
+
+  /**
+   * The secrets the extensions of a checkout ask to generate (`generate` in their manifest), which
+   * nothing else gives Dev: the repository never holds them (ADR 0051). The lock of a project made
+   * before it kept the length takes it from the manifest the tool imported.
+   */
+  private async generatedSecrets(folder: string) {
+    let lock: Lock;
+    try {
+      lock = readLock(await readText(join(folder, LOCK_FILE), "utf8"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        // Not its message, which may quote the file.
+        this.logger.warn(`The extensions of ${folder} cannot be read: no secret made for them`);
+      }
+      return [];
+    }
+    const { extensions } = this.extensions.read();
+    return Object.values(lock.extensions).flatMap((locked) => {
+      const manifest = extensions.find(({ extension }) => extension.id === locked.id)?.extension;
+      return locked.env.flatMap(({ name, secret, generate }) => {
+        const bytes = generate ?? (manifest && generatedBytes(manifest, name));
+        // Bounded: the lock is a file of the project.
+        return secret && bytes && bytes <= 128 ? [{ name, bytes, apps: locked.apps }] : [];
+      });
+    });
   }
 
   private async stopDevApps(projectId: string) {
@@ -2470,3 +2517,21 @@ export const appUrlVariable = (id: string) => `APP_URL_${id.toUpperCase().replac
 /** The secret the applications of Dev share to call each other, from the key of the environment. */
 export const appsSecretOf = (adminKey: string) =>
   createHmac("sha256", adminKey).update("nocode:apps-secret:v1").digest("hex");
+
+/**
+ * The key of the routes of an application of Dev marked `access: key` (`API_KEY`, ADR 0041): made
+ * from the admin key like the secret above, so that no value more is stored (ADR 0019), and one per
+ * application.
+ */
+export const apiKeyOf = (adminKey: string, appId: string) =>
+  createHmac("sha256", adminKey).update(`nocode:api-key:v1:${appId}`).digest("hex");
+
+/**
+ * The value Dev gives a secret an extension asks to generate, `bytes` of it in hexadecimal. Made
+ * from the admin key, so it stays the same from one start to the next (tokens signed with it stay
+ * good) without being stored (ADR 0019), and is the same in every application.
+ */
+export const devSecretOf = (adminKey: string, name: string, bytes: number) =>
+  Buffer.from(hkdfSync("sha256", adminKey, "", `nocode:generated:v1:${name}`, bytes)).toString(
+    "hex",
+  );

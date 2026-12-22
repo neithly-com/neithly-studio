@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +22,13 @@ import { allocatePorts, type DevConfig, DevStore } from "#src/dev/dev-store";
 import { appEnv, ENV } from "#src/env";
 import { projectUser } from "#src/isolation";
 import { InvalidRequest } from "#src/names";
-import { appsSecretOf, appUrlVariable, WorkspacesService } from "#src/workspaces.service";
+import {
+  apiKeyOf,
+  appsSecretOf,
+  devSecretOf,
+  appUrlVariable,
+  WorkspacesService,
+} from "#src/workspaces.service";
 
 const SECRET = "cd".repeat(32);
 const author = { name: "Ada", email: "ada@example.com" };
@@ -76,6 +82,16 @@ describe("how the applications of Dev call each other (ADR 0033)", () => {
     expect(appsSecretOf(key)).toMatch(/^[0-9a-f]{64}$/);
     expect(appsSecretOf(key)).toBe(appsSecretOf(key));
     expect(appsSecretOf(`${key}x`)).not.toBe(appsSecretOf(key));
+  });
+
+  it("makes the key of the routes of each application from the admin key, and neither of them", () => {
+    const key = "k".repeat(64);
+    expect(apiKeyOf(key, "api")).toMatch(/^[0-9a-f]{64}$/);
+    expect(apiKeyOf(key, "api")).toBe(apiKeyOf(key, "api"));
+    expect(apiKeyOf(key, "billing")).not.toBe(apiKeyOf(key, "api"));
+    expect(apiKeyOf(`${key}x`, "api")).not.toBe(apiKeyOf(key, "api"));
+    expect(apiKeyOf(key, "api")).not.toBe(key);
+    expect(apiKeyOf(key, "api")).not.toBe(appsSecretOf(key));
   });
 });
 
@@ -554,6 +570,9 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       "    test: process.env.ADMIN_TEST_MODE,\n" +
       "    commit: process.env.APP_COMMIT,\n" +
       "    appsSecret: process.env.APPS_SECRET,\n" +
+      "    apiKey: process.env.API_KEY,\n" +
+      "    generated: Object.fromEntries(Object.entries(process.env)\n" +
+      "      .filter(([name]) => /^(BASIC|SIGNED)_AUTH_/.test(name))),\n" +
       "    apps: Object.keys(process.env).filter((name) => name.startsWith('APP_URL_')).sort()\n" +
       "      .map((name) => name + '=' + process.env[name]),\n" +
       "  }));\n" +
@@ -608,6 +627,51 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     );
   }
 
+  /** A module of the instance, as an import leaves it, whose manifest asks for a secret. */
+  async function importBasicAuth() {
+    const folder = join(root, "extensions", "neithly-com--basic-auth");
+    await mkdir(folder, { recursive: true });
+    await writeFile(
+      join(folder, "extension.json"),
+      JSON.stringify({
+        manifest: 2,
+        kind: "module",
+        id: "neithly-com/basic-auth",
+        name: "Basic Auth",
+        version: "1.1.0",
+        targets: ["nestjs"],
+        settings: { secret: { type: "secret", env: "BASIC_AUTH_SECRET", generate: 32 } },
+      }),
+    );
+    await writeFile(
+      join(folder, ".source.json"),
+      JSON.stringify({
+        repository: "neithly-com/nocode-platform-extensions",
+        folder: "modules/basic-auth",
+        ref: "main",
+        commit: "a".repeat(40),
+        installedAt: "2026-12-20T00:00:00.000Z",
+      }),
+    );
+  }
+
+  /** An entry of `nocode.extensions.json`, of what the executor reads of it. */
+  const locked = (id: string, env: object[]) => ({
+    id,
+    version: "1.1.0",
+    settings: {},
+    plan: "default",
+    apps: ["api"],
+    source: { repository: "a/b", folder: "", commit: "a".repeat(40) },
+    files: [],
+    tables: [],
+    env,
+    routes: [],
+    providers: [],
+    nodes: [],
+    overrides: {},
+  });
+
   async function answer(port: number, path = "/") {
     return (await fetch(`http://127.0.0.1:${port}${path}`)).json() as Promise<{
       version: string;
@@ -615,6 +679,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       key: string;
       database: string;
       environment: string;
+      generated: Record<string, string>;
     }>;
   }
 
@@ -626,6 +691,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
           LOG_LEVEL: "silent",
           ISOLATE: "off",
           EXECUTOR_SECRET: SECRET,
+          EXTENSIONS_DIR: join(root, "extensions"),
           WORKSPACES_DIR: join(root, "dev"),
           PNPM: process.env.npm_execpath ?? "pnpm",
           DEV_DATABASE_URL: DATABASE_URL ?? "",
@@ -684,6 +750,9 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         // How it calls the other applications of Dev (ADR 0033): their addresses, and a secret
         // they share that is not the key of their admin API.
         appsSecret: appsSecretOf(adminKey),
+        // The key of its routes marked `access: key`, made from the admin key, one per application.
+        apiKey: apiKeyOf(adminKey, "api"),
+        generated: {},
         apps: [`APP_URL_API=http://127.0.0.1:${port}`],
       });
       expect(appsSecretOf(adminKey)).not.toBe(adminKey);
@@ -697,6 +766,46 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       // Only the checks of a branch, when asked.
       const { body: checks } = await call("get", `/v1/projects/${id}/jobs?kind=checks`).expect(200);
       expect(checks.jobs).toEqual([]);
+    } finally {
+      await call("delete", `/v1/projects/${id}/dev`).expect(204);
+    }
+  });
+
+  // Basic Auth answered 500 to every login in Dev: nothing gave it the secret its manifest asks
+  // to generate (2026-12-22).
+  it("gives an application the secrets its extensions ask to generate, the same at each start", async () => {
+    await importBasicAuth();
+    const { id, head } = await project();
+    try {
+      await commit(id, "dev", head, {
+        "nocode.extensions.json": JSON.stringify({
+          version: 1,
+          extensions: {
+            // Installed before the lock kept the length: the manifest says it.
+            "neithly-com--basic-auth": locked("neithly-com/basic-auth", [
+              { name: "BASIC_AUTH_SECRET", secret: true },
+              { name: "BASIC_AUTH_TOKEN_TTL", secret: false },
+            ]),
+            // The lock says it; one without a length is the person's to give.
+            "neithly-com--signed-auth": locked("neithly-com/signed-auth", [
+              { name: "SIGNED_AUTH_SECRET", secret: true, generate: 48 },
+              { name: "SIGNED_AUTH_CLIENT_SECRET", secret: true },
+            ]),
+          },
+        }),
+      });
+      const start = async () => {
+        const { body } = await deploy(id);
+        expect((await ended(id, body.job.id)).status).toBe("passed");
+        return (await answer(body.apps[0].port as number)).generated;
+      };
+      const first = await start();
+      expect(first).toEqual({
+        BASIC_AUTH_SECRET: devSecretOf(adminKey, "BASIC_AUTH_SECRET", 32),
+        SIGNED_AUTH_SECRET: devSecretOf(adminKey, "SIGNED_AUTH_SECRET", 48),
+      });
+      expect(first.BASIC_AUTH_SECRET).toMatch(/^[0-9a-f]{64}$/);
+      expect(await start()).toEqual(first);
     } finally {
       await call("delete", `/v1/projects/${id}/dev`).expect(204);
     }

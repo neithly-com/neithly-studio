@@ -48,7 +48,8 @@ const lockedExtension = z.object({
   /** The files of its package, as the plan copied them: what a removal takes away. */
   files: z.array(z.string()),
   tables: z.array(z.object({ name: z.string(), file: z.string() })),
-  env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
+  /** `generate`: the random bytes of a secret the project generates where the tool runs it. */
+  env: z.array(z.object({ name: z.string(), secret: z.boolean(), generate: z.int().optional() })),
   routes: z.array(z.object({ method: z.string(), path: z.string(), file: z.string() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string(), file: z.string() })),
   nodes: z.array(z.object({ file: z.string(), category: z.string() })),
@@ -349,6 +350,15 @@ function writeRegistries(changes: Changes, lock: Lock, apps: Iterable<string>, p
   }
 }
 
+/** How many random bytes the manifest asks for the secret `env`, when it asks to generate it. */
+export function generatedBytes(extension: Extension, env: string) {
+  if (extension.kind !== "module") return undefined;
+  for (const setting of Object.values(extension.settings ?? {})) {
+    if (setting.type === "secret" && setting.env === env) return setting.generate;
+  }
+  return undefined;
+}
+
 /** What installing `input.extension` writes, or why it cannot. */
 export function planInstall(input: InstallInput): InstallResult {
   const { extension, plan, apps, settings } = input;
@@ -574,7 +584,14 @@ export function planInstall(input: InstallInput): InstallResult {
     source: input.source,
     files,
     tables: tables.map(({ name, file }) => ({ name: nameOf(name, file), file })),
-    env: variables.map((variable) => ({ name: variable.name, secret: variable.secret ?? false })),
+    env: variables.map((variable) => {
+      const generate = generatedBytes(extension, variable.name);
+      return {
+        name: variable.name,
+        secret: variable.secret ?? false,
+        ...(generate === undefined ? {} : { generate }),
+      };
+    }),
     routes,
     providers: plan.operations.flatMap((each) =>
       each.op === "provider" ? [{ kind: each.kind, name: each.name, file: each.file }] : [],

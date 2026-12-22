@@ -184,6 +184,19 @@ describe("installing a module", () => {
     });
   });
 
+  it("says in the lock which secrets the project generates, and how long", () => {
+    const extension = extensionSchema.parse({
+      ...basicAuth,
+      settings: { secret: { type: "secret", env: "BASIC_AUTH_SECRET", generate: 32 } },
+    });
+    const { env } = readLock(applied(PROJECT, install(PROJECT, { extension }).changes)[LOCK_FILE])
+      .extensions["neithly-com--basic-auth"]!;
+    expect(env).toEqual([
+      { name: "BASIC_AUTH_SECRET", secret: true, generate: 32 },
+      { name: "BASIC_AUTH_TOKEN_TTL", secret: false },
+    ]);
+  });
+
   it("writes the table under the name and the column names the person gave, kept through an update", () => {
     const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
     const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
