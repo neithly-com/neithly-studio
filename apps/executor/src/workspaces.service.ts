@@ -738,11 +738,45 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         checkout: () => this.checkout(projectId, job, work, drafts?.changes),
         install: (live) =>
           this.install(projectId, work, live, resolves ? ["--no-frozen-lockfile"] : []),
-        checks: (live) =>
-          this.pnpm(projectId, work, this.env.CHECK_ARGS.split(/\s+/).filter(Boolean), {}, live),
+        checks: (live) => this.check(projectId, work, live),
       }),
     );
     return job;
+  }
+
+  /**
+   * The checks of a folder: the format first, as the project's CI has it, then `CHECK_ARGS`. Both
+   * run, so that a badly formatted file does not hide a type error and the other way round. A
+   * project with no `format:check` script (one written by hand) has no format check: it is the
+   * CI of the project that tells, so the tool never asks more than that CI does.
+   */
+  private async check(projectId: string, work: string, live: Live) {
+    const format = await this.hasScript(work, "format:check");
+    const formatted = format ? await this.pnpm(projectId, work, ["format:check"], {}, live) : null;
+    const checked = await this.pnpm(
+      projectId,
+      work,
+      this.env.CHECK_ARGS.split(/\s+/).filter(Boolean),
+      {},
+      live,
+    );
+    if (!formatted) return checked;
+    return {
+      exitCode: formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
+      output: tail(`${formatted.output}\n${checked.output}`),
+    };
+  }
+
+  /** Whether the root `package.json` of a folder has this script. */
+  private async hasScript(work: string, name: string) {
+    try {
+      const manifest = JSON.parse(await readText(join(work, "package.json"), "utf8")) as {
+        scripts?: Record<string, unknown>;
+      };
+      return typeof manifest.scripts?.[name] === "string";
+    } catch {
+      return false;
+    }
   }
 
   /**
