@@ -62,6 +62,7 @@ import { FakeExecutor } from "#src/projects/repository/executor.fixture";
 import { Formatter } from "#src/projects/repository/formatter";
 import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
 import { type HostAnswer, HostClient } from "#src/projects/repository/repository-hosts";
+import { RepositoryService } from "#src/projects/repository/repository.service";
 import { PLATFORM_AUTHOR, STARTER_MESSAGE } from "#src/projects/repository/repository.service";
 import { nowhere, startApp, TEST_ACCOUNT } from "#src/testing";
 
@@ -5273,6 +5274,24 @@ export const parcelsTable = snakeCase.table("parcels", {
         "apps/billing/src/admin/process/lean-admin.ts",
       );
       await commitDrafts(id);
+    });
+
+    it("gives up the drafts the piece makes useless with its save, not after it", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      const lean = "apps/billing/src/admin/process/lean-admin.ts";
+      expect((await draftsOf(id, "main")).map((draft) => draft.path)).toContain(lean);
+      const record = vi
+        .spyOn(app.get(RepositoryService), "recordToolAdditions")
+        .mockRejectedValueOnce(new Error("down"));
+      onTestFinished(() => record.mockRestore());
+      await addPiece(id, "engine").expect(500);
+
+      // A retry finds the engine there and does nothing: nothing may be left behind.
+      expect((await draftsOf(id, "main")).map((draft) => draft.path)).not.toContain(lean);
     });
 
     it("merges what was changed by hand in a shared file, and keeps a README in conflict", async () => {
