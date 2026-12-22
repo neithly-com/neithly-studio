@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#src/components/ui/button";
@@ -23,6 +23,13 @@ export function EditableRow({
 }) {
   const { t } = useTranslation("accounts");
   const [open, setOpen] = useState(false);
+  const edit = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    // The button and the form replace each other: keyboard focus follows, instead of falling to the page.
+    if (wasOpen.current && !open) edit.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
   return (
     <div className="border-t first:border-t-0">
       {!open && (
@@ -30,6 +37,7 @@ export function EditableRow({
           <div className="w-32 shrink-0 text-sm text-muted-foreground">{label}</div>
           <div className="min-w-0 grow truncate text-sm">{value}</div>
           <Button
+            ref={edit}
             variant="outline"
             size="sm"
             aria-label={action ? undefined : t("profile.editField", { field: label })}
@@ -50,6 +58,10 @@ export function EditableRow({
  */
 function Unfold({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    body.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, []);
   useEffect(() => {
     const frame = requestAnimationFrame(() => setShown(true));
     return () => cancelAnimationFrame(frame);
@@ -61,7 +73,7 @@ function Unfold({ children }: { children: ReactNode }) {
         shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
       )}
     >
-      <div className="min-h-0 overflow-hidden">
+      <div ref={body} className="min-h-0 overflow-hidden">
         <div className="px-4 py-4">{children}</div>
       </div>
     </div>

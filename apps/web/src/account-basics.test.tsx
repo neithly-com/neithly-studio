@@ -126,11 +126,13 @@ describe("the profile and the password", () => {
     await expect.element(screen.getByLabelText("Adresse e-mail")).not.toBeInTheDocument();
     await screen.getByRole("button", { name: "Modifier Adresse e-mail" }).click();
     await expect.element(screen.getByLabelText("Adresse e-mail")).toBeVisible();
+    // The keyboard follows: into the form it opens, back to the button when it closes.
+    await expect.element(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
     await screen.getByRole("button", { name: "Annuler" }).click();
     await expect.element(screen.getByLabelText("Adresse e-mail")).not.toBeInTheDocument();
     await expect
       .element(screen.getByRole("button", { name: "Modifier Adresse e-mail" }))
-      .toBeVisible();
+      .toHaveFocus();
   });
 
   it("asks no current password of an account that has none, and offers to set one", async () => {
