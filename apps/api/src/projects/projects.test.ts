@@ -30,6 +30,8 @@ import {
   type AdminRows,
   type AdminRun,
   type AdminRuns,
+  type AdminCallProblems,
+  type AdminCalls,
   type AdminRunStats,
   type AdminStep,
   type AdminStepStats,
@@ -142,6 +144,31 @@ const window = {
   to: "2026-11-10T11:00:00.000Z",
   bucket: "1h" as const,
   buckets: ["2026-11-10T09:00:00.000Z", "2026-11-10T10:00:00.000Z"],
+};
+const calls: AdminCalls = {
+  hours: 24,
+  since: "2026-11-09T10:00:00.000Z",
+  workflows: [
+    {
+      slug: "create-order",
+      completed: 2,
+      refused: 10,
+      failed: 1,
+      lastProblem: { at: "2026-11-10T09:30:00.000Z", status: 409 },
+      lastFailedAt: "2026-11-10T09:10:00.000Z",
+    },
+  ],
+};
+const callProblems: AdminCallProblems = {
+  problems: [
+    {
+      id: "0198f0b2-0000-7000-8000-0000000000c1",
+      at: "2026-11-10T09:30:00.000Z",
+      status: 409,
+      message: "Already ordered",
+      traceId: "0af7651916cd43dd8448eb211c80319c",
+    },
+  ],
 };
 const runStats: AdminRunStats = {
   ...window,
@@ -321,7 +348,9 @@ let mode:
   | "not-openapi"
   | "writes-closed"
   | "refuses-values"
-  | "before-15" = "ok";
+  | "before-15"
+  // Its workflows run in the request were called.
+  | "called" = "ok";
 const received: { path: string; query: string; authorization: string | undefined }[] = [];
 /** The writes the admin API was sent, with their body as it came. */
 const written: {
@@ -503,6 +532,8 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
     "/admin/v1/meta": meta,
     "/admin/v1/engine": engine,
     "/admin/v1/workflows": active ? activeWorkflows : workflows,
+    ...(mode === "called" && { "/admin/v1/calls": calls }),
+    "/admin/v1/calls/problems": callProblems,
     "/admin/v1/runs": runs,
     "/admin/v1/runs/facets": {
       status: { failed: 1 },
@@ -2910,6 +2941,38 @@ describe("the projects of the platform and their environments", () => {
       expect(asked("durations")).toEqual(query);
       expect(asked("steps")).toEqual({ ...query, limit: "5" });
       expect(asked("errors")).toEqual({ ...query, bucket: "5m", limit: "50" });
+    });
+
+    it("relays the calls run in the request, and why the last ones did not succeed", async () => {
+      mode = "called";
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const base = `/projects/${projectId}/environments/${environmentId}/calls`;
+
+      expect((await api().get(base).expect(200)).body).toEqual(calls);
+      const { body } = await api().get(`${base}/problems?workflow=create-order`).expect(200);
+      expect(body).toEqual(callProblems);
+
+      const health = await api()
+        .get(`/projects/${projectId}/environments/${environmentId}/health`)
+        .expect(200);
+      expect(health.body.environment.recent.calls).toEqual({ total: 13, refused: 10, failed: 1 });
+
+      const asked = received.filter((call) => call.path.endsWith("/calls/problems"));
+      expect(asked.map((call) => call.query)).toEqual(["?workflow=create-order"]);
+      await api().get(`${base}/problems`).expect(400);
+    });
+
+    it("says to regenerate a project older than revision 25 asked its calls", async () => {
+      const { projectId, environmentId } = await deployedAt([{ slug: "api", url: adminUrl }]);
+      const base = `/projects/${projectId}/environments/${environmentId}/calls`;
+
+      for (const path of [base, `${base}/problems?workflow=create-order`]) {
+        const { body } = await api().get(path).expect(424);
+        expect(body.problem).toBe("outdated");
+      }
+      expect(received.filter((call) => call.path.includes("/calls"))).toEqual([]);
     });
 
     it("says to regenerate a project older than revision 8 asked its statistics", async () => {

@@ -80,6 +80,53 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("the calls run in the request, in the health", () => {
+  const calls = {
+    hours: 24,
+    since: null,
+    workflows: [
+      { slug: "login", completed: 4, refused: 1, failed: 2, lastProblem: null, lastFailedAt: null },
+    ],
+  };
+  function counting(answer: () => Response, features = [...meta.features, "calls"]) {
+    return environment({
+      transport: async (_to, url) => {
+        const path = url.pathname.replace(/^\/admin\/v1\//, "");
+        if (path === "calls") return answer();
+        const body = path === "meta" ? { ...meta, features } : answers[path];
+        return body === undefined ? new Response(null, { status: 404 }) : Response.json(body);
+      },
+    });
+  }
+
+  it("reads them from an API that counts them", async () => {
+    const { reader } = counting(() => Response.json(calls));
+
+    expect((await reader.health(params)).environment).toMatchObject({
+      state: "up",
+      recent: { calls: { total: 7, refused: 1, failed: 2 } },
+    });
+  });
+
+  it("does not ask an older API for them", async () => {
+    const { asked, reader } = counting(() => Response.json(calls), meta.features);
+
+    const { environment: read } = await reader.health(params);
+
+    expect(read).toMatchObject({ state: "up", recent: { runs: 0, failed: 0 } });
+    expect(asked).not.toContain("calls");
+  });
+
+  it("still gives the runs when the calls cannot be read", async () => {
+    const { reader } = counting(() => new Response(null, { status: 500 }));
+
+    const { environment: read } = await reader.health(params);
+
+    expect(read).toMatchObject({ state: "up" });
+    expect(read).not.toHaveProperty("recent.calls");
+  });
+});
+
 describe("the descriptions an environment reader keeps", () => {
   it("keeps a description once for each time it reads it, not at each health", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

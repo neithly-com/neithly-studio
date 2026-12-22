@@ -58,6 +58,8 @@ describe("the document of the routes of the projects", () => {
       testConnection: ["200", "400"],
       readEnvironmentMeta: relayed,
       listEnvironmentWorkflows: relayed,
+      listEnvironmentCalls: relayed,
+      listEnvironmentCallProblems: relayed,
       readEnvironmentEngine: relayed,
       listEnvironmentRuns: relayed,
       readEnvironmentRun: relayed,
