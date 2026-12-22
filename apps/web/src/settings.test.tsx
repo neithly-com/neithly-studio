@@ -157,7 +157,8 @@ describe("the settings", () => {
   });
 
   it("shows the example date in the format and the zone chosen", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    // Held still: the page and the test each read the clock, and a second could go by in between.
+    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-10T12:00:00.000Z"));
     onTestFinished(() => {
       vi.useRealTimers();
