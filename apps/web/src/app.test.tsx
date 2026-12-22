@@ -46,6 +46,7 @@ import {
   step,
   up,
   workflows,
+  signedIn,
 } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -775,6 +776,20 @@ describe("the shell", () => {
     await expect
       .poll(() => screen.router.state.location.pathname)
       .toBe(`/projects/boutique/environments/local/database`);
+  });
+
+  it("keeps People out of the palette for who is not an admin", async () => {
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
+      ),
+    );
+    const screen = await renderApp("/");
+    await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+
+    ctrlK();
+    await expect.element(screen.getByRole("option", { name: /^Extensions/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /^Personnes/ }).elements()).toEqual([]);
   });
 
   it("goes with « g » then a letter to the monitoring, the database and the events", async () => {

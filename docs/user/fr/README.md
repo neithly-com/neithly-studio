@@ -37,6 +37,6 @@ votre compte GitHub, les appareils connectés (déconnectez-en un que vous ne co
 d'API, ce qui s'est passé sur le compte, et un moyen de le supprimer. Changer le mot de passe ou
 l'adresse, ou supprimer le compte, redemande votre mot de passe actuel.
 
-Si vous oubliez votre mot de passe, demandez à un admin : dans **Personnes**, il vous fait un lien qui
+Si vous oubliez votre mot de passe, demandez à un administrateur : dans **Personnes**, il vous fait un lien qui
 ne sert qu'une fois, pendant une heure. Ouvrez-le et choisissez un nouveau mot de passe.
 Appuyez sur `Ctrl K` pour aller n'importe où, et sur `?` pour voir les raccourcis clavier.

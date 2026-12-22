@@ -39,7 +39,7 @@ services:
       SITE_ADDRESS: tool.example.com
       UPDATER_URL: http://updater:3300
       UPDATER_SECRET: ${UPDATER_SECRET}
-  # Remplace l'outil par son image plus récente quand un admin le demande (voir « Mettre à jour »).
+  # Remplace l'outil par son image plus récente quand un administrateur le demande (voir « Mettre à jour »).
   # Il tient le socket Docker, pas l'outil : ne publiez jamais son port.
   updater:
     image: ghcr.io/neithly-com/nocode-platform:latest
@@ -123,7 +123,7 @@ Le conteneur est `healthy` dès que l'API répond.
 
 ## 4. Créer le premier compte
 
-Ouvrez l'outil : il demande le premier compte, qui en est l'admin. Donnez un nom, une adresse e-mail et
+Ouvrez l'outil : il demande le premier compte, qui en est l'administrateur. Donnez un nom, une adresse e-mail et
 un mot de passe de 8 caractères au moins. Dès lors, chacun se connecte, et **Se déconnecter** est dans le
 menu de votre nom, en bas de la barre latérale. Créez alors [votre premier projet](first-project.md).
 
@@ -132,15 +132,15 @@ que l'outil tourne, et après la mise à jour d'un outil qui n'avait pas encore 
 
 ## 5. Inviter des personnes
 
-Un admin ouvre **Personnes** dans la barre latérale. Chaque personne a un rôle :
+Un administrateur ouvre **Personnes** dans la barre latérale. Chaque personne a un rôle :
 
-- **Admin** voit tous les projets, en crée et gère les personnes. Il en reste toujours un au moins.
+- **Administrateur** voit tous les projets, en crée et gère les personnes. Il en reste toujours un au moins.
 - **Développeur** modifie le code, déploie et agit sur les runs de ses projets.
 - **Lecteur** lit ses projets et ne change rien : les pages montrent tout ce qu'elles contiennent, avec la
   mention **Lecture seule** en haut, sans les boutons qui écrivent.
 
-Un développeur ou un lecteur ne voit que les projets qu'un admin lui donne : les autres ne sont nulle
-part dans sa console. Seul un admin crée un projet.
+Un développeur ou un lecteur ne voit que les projets qu'un administrateur lui donne : les autres ne sont nulle
+part dans sa console. Seul un administrateur crée un projet.
 
 Pour inviter quelqu'un, choisissez **Inviter quelqu'un**, prenez un rôle et cochez les projets, puis
 **Créer le lien** et donnez-le à la personne comme vous voulez : aucun e-mail n'est envoyé. Le lien ne
@@ -152,11 +152,11 @@ nouveau, ou révoquez-le.
 Le crayon d'une personne change son rôle et ses projets.
 
 Après la mise à jour d'une version où chacun voyait tous les projets, les développeurs et les lecteurs
-n'en voient aucun tant qu'un admin ne leur a pas donné les leurs : **Personnes** les marque
+n'en voient aucun tant qu'un administrateur ne leur a pas donné les leurs : **Personnes** les marque
 **Aucun projet**. Un lien fait avant cette mise à jour fonctionne toujours, mais ne peut plus être
 affiché : révoquez-le et faites-en un autre si vous l'avez perdu.
 
-Autres choses qu'un admin fait à quelqu'un d'autre, depuis le **…** de sa ligne dans **Personnes** :
+Autres choses qu'un administrateur fait à quelqu'un d'autre, depuis le **…** de sa ligne dans **Personnes** :
 
 - **Réinitialiser le mot de passe** : fait un lien pour quelqu'un qui a oublié le sien. Il ne sert qu'une
   fois et prend fin au bout d'une heure. Cocher **Arrêter le mot de passe actuel** déconnecte aussi la
@@ -165,7 +165,7 @@ Autres choses qu'un admin fait à quelqu'un d'autre, depuis le **…** de sa lig
 - **Désactiver le compte** : la personne est déconnectée tout de suite et ne peut plus se connecter, ni par mot de
   passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous le **Réactiviez**. Rien de ce qu'elle a
   fait n'est perdu.
-- **Transmettre le rôle d'admin** : elle devient admin et vous devenez développeur, en un seul geste.
+- **Transmettre le rôle d'administrateur** : elle devient administrateur et vous devenez développeur, en un seul geste.
   Vous gardez tous les projets.
 - **Retirer de l'outil** : la personne est déconnectée tout de suite et son compte est fermé ; ce
   qu'elle a fait dans les projets reste.
@@ -261,7 +261,7 @@ Avec le fichier Compose de l'étape 2, l'updater est déjà là. Sans lui, il n'
 section le dit : vous mettez à jour à la main, comme plus haut. Un outil lancé depuis ses sources ne
 connaît pas sa version et n'a pas de bouton non plus : mettez-le à jour avec `git pull`, puis
 relancez-le. Un conteneur **updater** à côté de l'outil le
-remplace pour vous, quand un admin choisit **Mettre à jour l'outil** dans **Préférences → Version
+remplace pour vous, quand un administrateur choisit **Mettre à jour l'outil** dans **Préférences → Version
 de l'outil**. L'outil ne tient jamais le socket Docker : seul l'updater le tient, gardez-le donc sur
 un réseau privé et ne publiez jamais son port.
 

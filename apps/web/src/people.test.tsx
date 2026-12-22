@@ -163,7 +163,9 @@ describe("the people page", () => {
     await screen.getByRole("button", { name: "Changer l'accès de Grace Hopper" }).click();
     const dialog = screen.getByRole("dialog", { name: "Accès de Grace Hopper" });
     await dialog.getByRole("radio", { name: "Administrateur" }).click();
-    await expect.element(dialog.getByText(/^Un admin voit tous les projets/)).toBeVisible();
+    await expect
+      .element(dialog.getByText(/^Un administrateur voit tous les projets/))
+      .toBeVisible();
     expect(dialog.getByRole("checkbox").elements()).toHaveLength(0);
     await dialog.getByRole("button", { name: "Enregistrer" }).click();
     await expect
@@ -299,7 +301,9 @@ describe("the people page", () => {
     people({ session: { ...signedIn, account: { ...ADA, role: "reader" } } });
     const screen = await renderApp("/people");
 
-    await expect.element(screen.getByText("Seul un admin peut voir les personnes.")).toBeVisible();
+    await expect
+      .element(screen.getByText("Seul un administrateur peut voir les personnes."))
+      .toBeVisible();
     await expect.element(screen.getByText("Grace Hopper")).not.toBeInTheDocument();
   });
 });

@@ -187,7 +187,7 @@
     "password": "Mot de passe",
     "first": {
       "title": "Créer le premier compte",
-      "hint": "Cet outil n'a pas encore de compte. Celui-ci en sera l'admin : ensuite, chacun se connecte.",
+      "hint": "Cet outil n'a pas encore de compte. Celui-ci en sera l'administrateur : ensuite, chacun se connecte.",
       "passwordHint": "{{min}} caractères au moins.",
       "create": "Créer le compte"
     },
@@ -202,14 +202,14 @@
       "passkeyUnknown": "Aucune clé d'accès de cet outil n'a répondu. Connectez-vous avec votre mot de passe.",
       "passkeyFailed": "La clé d'accès n'a pas pu servir.",
       "github": "Se connecter avec GitHub",
-      "forgot": "Mot de passe oublié ? Demandez un lien de réinitialisation à un admin."
+      "forgot": "Mot de passe oublié ? Demandez un lien de réinitialisation à un administrateur."
     },
     "signOutShort": "Se déconnecter",
     "signOutFailed": "La déconnexion a échoué : réessayez.",
     "githubResults": {
       "unknown": "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans votre compte.",
       "refused": "La connexion avec GitHub n'a pas abouti. Réessayez, ou connectez-vous avec votre mot de passe.",
-      "disabled": "Ce compte est désactivé. Demandez à un admin."
+      "disabled": "Ce compte est désactivé. Demandez à un administrateur."
     }
   },
   "desktop": {

@@ -21,7 +21,7 @@
     "unfinished": "Pas finis",
     "lastRun": "Dernier run",
     "lastFailure": "Dernier échec",
-    "callsNotCounted": "Ses appels ne sont pas comptés : l'application sert la révision {{revision}} de l'API d'admin. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
+    "callsNotCounted": "Ses appels ne sont pas comptés : l'application sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
     "callsLoading": "Lecture de ses appels…",
     "calledIn": "Appels en {{hours}} h",
     "callsByHour": "Appels de {{workflow}} par heure sur 24 h : {{completed}}, {{failed}}.",
