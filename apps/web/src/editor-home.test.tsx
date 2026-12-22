@@ -483,10 +483,11 @@ describe("the state on the home of the editor", () => {
     dev = deployed(job("dev", "passed", [step("start", "passed")]));
     clock.advance(15_000);
     await expect.element(badge, SOON).not.toBeInTheDocument();
+    await header.getByRole("button", { name: /^Activité/ }).click();
     await expect
-      .element(header.getByRole("button", { name: "Vérifications réussies" }))
+      .element(screen.getByRole("button", { name: /^Vérifications réussies/ }))
       .toBeVisible();
-    await expect.element(header.getByRole("button", { name: /^Tests / })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /^Tests / })).toBeVisible();
   });
 
   it("says Dev's deploy held for want of its migration, on the home and a file open (L2)", async () => {
@@ -576,7 +577,7 @@ describe("the state on the home of the editor", () => {
 
     it("lists it with those after it, removes them, and follows the deploy", async () => {
       blocking = { failed: RAYON!, migrations: [RAYON!, BACK!], heldBy: null };
-      const { header, removal } = await openRemoval();
+      const { screen, header, removal } = await openRemoval();
       await expect
         .element(removal.getByRole("list", { name: LIST }))
         .toHaveTextContent(`${RAYON}${BACK}`);
@@ -596,7 +597,11 @@ describe("the state on the home of the editor", () => {
         { branch: "main", remove: [RAYON, BACK] },
       ]);
       await expect
-        .element(header.getByRole("button", { name: /^Déploiement de Dev en cours/ }), SOON)
+        .element(header.getByRole("button", { name: /^Activité · \d/ }), SOON)
+        .toBeVisible();
+      await header.getByRole("button", { name: /^Activité/ }).click();
+      await expect
+        .element(screen.getByRole("button", { name: /^Déploiement de Dev en cours/ }))
         .toBeVisible();
     });
 
