@@ -665,11 +665,23 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       this.runJob(projectId, job, {
         checkout: () => this.checkout(projectId, job, work),
         install: (live) => this.install(projectId, work, live),
-        tests: (live) =>
-          this.pnpm(projectId, work, this.env.TEST_ARGS.split(/\s+/).filter(Boolean), {}, live),
+        tests: (live) => this.test(projectId, work, live),
       }),
     );
     return job;
+  }
+
+  /**
+   * The tests, on a database and a queue made for this run and removed after it: the checkout has
+   * no `.env`, and a generated project's tests need both. With no Postgres or Valkey given to the
+   * executor, they run as they are.
+   */
+  private test(projectId: string, work: string, live: Live) {
+    const args = this.env.TEST_ARGS.split(/\s+/).filter(Boolean);
+    const run = (env?: Record<string, string>) => this.pnpm(projectId, work, args, env, live);
+    return this.devBackends.available
+      ? this.devBackends.testing(this.env.JOB_STEP_TIMEOUT_MS, run)
+      : run();
   }
 
   async jobs(projectId: string, branch: string | undefined, kind?: Job["kind"]) {
