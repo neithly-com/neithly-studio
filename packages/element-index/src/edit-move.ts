@@ -2,12 +2,14 @@ import type { SyntaxNode } from "@lezer/common";
 
 import type { MoveEdit } from "./edit";
 import { inTemplate } from "./edit-code";
-import { dropUnusedImports, ensureImport } from "./edit-imports";
+import { dropUnusedImports, ensureImport, syncImports } from "./edit-imports";
 import { type Destination, destinationOf, ENDS, IN_TRANSACTION } from "./edit-insert";
 import { checkVariable, prefixAt, prefixOf, transactionAt } from "./edit-names";
 import {
+  checkExpression,
   checkKey,
   codeStatement,
+  IDENTIFIER,
   indentOf,
   linesOf,
   quoted,
@@ -376,6 +378,7 @@ export function wrapParts(writer: Writer, edit: Extract<MoveEdit, { kind: "wrap"
   checkReaders(writer, range, () => false);
   const indent = indentOf(writer.lineAt(statements[0]!.from).text);
   let [opening, closing] = ["try {", `} catch {\n${indent}}`];
+  let lock = "";
   if (edit.in !== "try") {
     // The function of the block: a return in it leaves the block only.
     if (leavesOf(statements).length > 0) refuse(say("move.leaves"));
@@ -386,9 +389,21 @@ export function wrapParts(writer: Writer, edit: Extract<MoveEdit, { kind: "wrap"
     checkKey(edit.key);
     const key = freeKey(workflow, edit.key, prefixAt(workflow, statements[0]!.from));
     [opening, closing] = [`await ${edit.in}(${quoted(key)}, async () => {`, "});"];
-    ensureImport(writer, edit.in, ENGINE_MODULE);
+    // Both names in one change: two changes of the same braces would overlap.
+    if (edit.in === "transaction" && edit.lock) {
+      syncImports(writer, [], [edit.in, "lock"], ENGINE_MODULE);
+    } else {
+      ensureImport(writer, edit.in, ENGINE_MODULE);
+    }
+    if (edit.in === "transaction" && edit.lock) {
+      if (!IDENTIFIER.test(edit.lock.scope)) {
+        refuse(say("part.lockScope", { name: edit.lock.scope }));
+      }
+      checkExpression(edit.lock.value, say("valueName.lockValue"));
+      lock = `${indent}${writer.unit}await lock(${quoted(edit.lock.scope)}, ${edit.lock.value.trim()});\n`;
+    }
   }
-  const text = reindented(writer, range.from, range.to, indent, indent + writer.unit);
+  const text = lock + reindented(writer, range.from, range.to, indent, indent + writer.unit);
   writer.change(range.from, range.to, `${indent}${opening}\n${text}\n${indent}${closing}`);
 }
 

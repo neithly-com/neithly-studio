@@ -88,6 +88,14 @@ export function editSetting(writer: Writer, edit: SettingEdit) {
     case "launch-workflow":
       setLaunched(writer, edit);
       break;
+    case "lock-scope": {
+      writer.partOfKind(edit.at, edit.undo, "lock", say("lock.settingOf"));
+      if (!IDENTIFIER.test(edit.scope)) refuse(say("part.lockScope", { name: edit.scope }));
+      const first = argumentsOf(writer.syntaxAt(edit.at, "CallExpression"))[0];
+      if (!first) refuse(say("lock.noScope"));
+      writer.change(first.from, first.to, quoted(edit.scope));
+      break;
+    }
     case "failure":
       writer.partOfKind(edit.at, edit.undo, "fail", say("fail.valuesOf"));
       if (edit.status === undefined && edit.message === undefined) {
