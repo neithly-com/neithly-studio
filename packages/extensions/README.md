@@ -32,11 +32,14 @@ extension (ADR 0036):
   catalog, the lock file `nocode.extensions.json` and the list `src/extensions.ts` of each app,
   which `app.module.ts` imports once. The API commits it on a branch `ext/<key>`. Installed
   again, a file the person changed is kept or listed in `merges`, which the API merges from the
-  version installed before (`baseFile`).
+  version installed before (`baseFile`). The runtime is the tool's: each of these writes it again
+  when the project has an older one.
+  An extension that has nodes is also an object of typed functions in that list,
+  `BasicAuth.hashPassword({ … })` (ADR 0068); `node-names.ts` makes their names.
   `planRemove` is the reverse, but for the tables: kept in `packages/db/src/kept/<key>/` unless
   asked, so that the next migration drops nothing.
-  `planOverrides` writes the overrides of its routes, in the lock file and the lists of the apps
-  only.
+  `planOverrides` writes the overrides of its routes, in the lock file and the lists of the apps,
+  never in its package.
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
 - `@repo/extensions/build`: the plans of a module (`buildPlans`), one per combination of its
   boolean and choice settings, from what its `extension.ts` gives and its files: copied all but its
