@@ -7,6 +7,9 @@ import {
   type ColumnCode,
   isSqlName,
   NEW_DEFAULTS,
+  ON_DELETE,
+  type OnDelete,
+  referenceCall,
   newDefault,
   type NewColumn,
   type NewColumnType,
@@ -104,6 +107,7 @@ export type TableEdit =
       type: NewColumnType;
       values?: string[];
       references?: TableReference;
+      onDelete?: OnDelete;
     };
 
 const PG_CORE = "drizzle-orm/pg-core";
@@ -193,6 +197,18 @@ const isKey = (writer: Writer, definition: SyntaxNode) =>
 
 const KEY = () => say("table.keyInCode");
 
+/** The options a relation is written with, as code: `onDelete: "cascade"`; none without one. */
+function referenceOptions(writer: Writer, definition: SyntaxNode) {
+  const [reference] = callsOf(writer, definition, "references");
+  const object = reference && argumentsOf(reference.call)[1];
+  if (object?.name !== "ObjectExpression") return [];
+  return object.getChildren("Property").map((property) => ({
+    key: writer.source.entry(property)?.key,
+    code: writer.source.of(property),
+    value: writer.source.string(writer.source.entry(property)?.value),
+  }));
+}
+
 function setOptional(writer: Writer, at: number, optional: boolean) {
   const { definition } = columnAt(writer, at);
   if (isKey(writer, definition)) refuse(KEY());
@@ -204,6 +220,10 @@ function setOptional(writer: Writer, at: number, optional: boolean) {
       writer.change(object.to, call.to, "");
     }
     return;
+  }
+  // Required, it could not be emptied: every delete of the row it points at would fail.
+  if (referenceOptions(writer, definition).some((option) => option.value === "set null")) {
+    refuse(say("table.emptiedOnDelete", { name: columnAt(writer, at).name }));
   }
   // At the end of its chain: wherever it is, Drizzle reads it the same.
   if (notNull.length === 0) writer.change(definition.to, definition.to, ".notNull()");
@@ -530,16 +550,37 @@ function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" 
     optional: true,
     ...(edit.values ? { values: edit.values } : {}),
     ...(edit.references ? { references: edit.references } : {}),
+    ...(edit.onDelete ? { onDelete: edit.onDelete } : {}),
   };
   const refused = checkNewColumn(wanted);
   if (refused !== undefined) refuse(refused);
+  // Checked apart: `wanted` is optional whatever the column is, which keeps its `notNull()`.
+  if (edit.onDelete === "set null" && column.notNull) {
+    refuse(say("create.onDeleteNull", { name }));
+  }
   const code = columnCode(wanted, table.name);
   enumFree(writer, code);
   const chain = chainOf(definition);
   const start = chain.at(-1)!.call;
   // What its chain starts from, without what columnCode writes after it for a relation.
-  const reference = code.references ? `.references(() => ${code.references.declaredAs}.id)` : "";
-  const call = code.call.slice(0, code.call.length - reference.length);
+  // What the code says of the relation and the form does not offer stays: `onUpdate`, and an
+  // `onDelete` of another kind unless one is picked.
+  const others = referenceOptions(writer, definition).filter(
+    ({ key, value }) =>
+      key !== "onDelete" ||
+      (edit.onDelete === undefined &&
+        !(ON_DELETE as readonly (string | undefined)[]).includes(value)),
+  );
+  const options = [
+    ...(edit.onDelete ? [`onDelete: ${quoted(edit.onDelete)}`] : []),
+    ...others.map((option) => option.code),
+  ];
+  const wantedReference = code.references ? referenceCall(code.references, edit.onDelete) : "";
+  const reference =
+    code.references && options.length > 0
+      ? `.references(() => ${code.references.declaredAs}.id, { ${options.join(", ")} })`
+      : wantedReference;
+  const call = code.call.slice(0, code.call.length - wantedReference.length);
   const replaced = [{ from: start.from, to: start.to }];
   writer.change(start.from, start.to, call);
 
