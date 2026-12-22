@@ -61,6 +61,10 @@ To try an installer by hand (Windows), download `installers-windows-latest` from
   fine). It is the check the merge queue of `dev` requires: requiring `ci` alone let a pull request
   through while the other jobs were still running or red.
 
+The queue also requires `reviewer-approval`, which is not a job of the CI but a status that
+`.github/workflows/review.yml` writes: green when the reviewer approved the last commit of the pull
+request (ADR 0063). A commit pushed after the review has none, and waits for a second pass.
+
 In the merge queue of `dev`, only `ci` and `web-tests` run: `e2e`, `bootstrap` and `images` already ran
 on the pull request, and repeating them for every entry saturated the runners.
 

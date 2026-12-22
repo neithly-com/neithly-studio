@@ -27,8 +27,8 @@ import {
 import type { z } from "zod";
 
 import { GithubService } from "#src/accounts/github.service";
-import { sessionCookie } from "#src/accounts/session-cookie";
-import { ForReaders, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { agentOf, sessionCookie } from "#src/accounts/session-cookie";
+import { ForReaders, NoKeys, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { refuse } from "#src/refusals";
 
 /** The cookie that holds the state of the trip to GitHub, in the browser that started it. */
@@ -126,10 +126,11 @@ export class GithubController {
 
   @Delete("account/github")
   @ForReaders()
+  @NoKeys()
   @HttpCode(204)
   @ApiNoContentResponse({ description: "GitHub is unlinked" })
   @ApiConflictResponse({ description: "The account has no password and no passkey" })
   async unlinkGithub(@Req() request: SignedInRequest) {
-    await this.github.unlink(accountOf(request).id);
+    await this.github.unlink(accountOf(request).id, agentOf(request));
   }
 }

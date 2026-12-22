@@ -410,6 +410,7 @@
   "fold": "Replier {{part}}",
   "unfold": "Déplier {{part}}",
   "value": {
+    "afterField": "Sa valeur, une fois le champ choisi",
     "chooseSome": "Choisir les valeurs",
     "hints": {
       "listName": "Un nom qui tient une liste.",
@@ -551,19 +552,16 @@
     "message": "Message"
   },
   "kept": {
+    "pick": "Choisir les colonnes",
     "returned": "Champs rendus",
     "kept": "Champs gardés",
     "all": "Tout",
     "none": "Aucun",
     "unknown": "Toutes les colonnes : le projet ne dit pas celles de sa table.",
-    "noneReturned": "Aucun champ coché : cochez ceux à rendre. L'écriture ne change pas avant.",
-    "noneKept": "Aucun champ coché : cochez ceux à garder. La lecture ne change pas avant.",
+    "noneReturned": "Aucun champ choisi : choisissez ceux à rendre. L'écriture ne change pas avant.",
+    "noneKept": "Aucun champ choisi : choisissez ceux à garder. La lecture ne change pas avant.",
     "eachRow": "Chaque ligne : <code>{{shape}}</code>",
-    "oneRow": "Une ligne : <code>{{shape}}</code>",
-    "add": "Ajouter un champ à garder",
-    "addPrompt_one": "+ {{count, number}} autre champ",
-    "addPrompt_other": "+ {{count, number}} autres champs",
-    "addPrompt_many": "+ {{count, number}} autres champs"
+    "oneRow": "Une ligne : <code>{{shape}}</code>"
   },
   "table": "Table",
   "transactionHint": "En transaction : ses écritures et ses émissions partent ensemble.",
@@ -775,6 +773,7 @@
     "unreached": "Pas atteint"
   },
   "virtual": {
+    "discard": "Abandonner la nouvelle colonne calculée",
     "title": "Colonnes calculées",
     "add": "Ajouter une colonne calculée",
     "name": "Nom de la colonne",
