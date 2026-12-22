@@ -31,7 +31,8 @@ Ce guide est aussi dans l'outil : **Guide**, en bas de la barre latérale, et le
 page, qui ouvre la section qui en parle.
 
 La langue, le thème, la densité et les dates sont dans **Préférences**, et restent dans votre
-navigateur. Votre compte est dans **Compte** : votre image, nom, adresse e-mail et mot de passe (chaque ligne a un bouton **Modifier** qui ouvre son formulaire sur place), vos clés d'accès,
+navigateur. **Compte**, **Préférences**, les raccourcis et **Se déconnecter** sont dans le menu de
+votre nom, en bas de la barre latérale. Votre compte est dans **Compte** : votre image, nom, adresse e-mail et mot de passe (chaque ligne a un bouton **Modifier** qui ouvre son formulaire sur place), vos clés d'accès,
 votre compte GitHub, les appareils connectés (déconnectez-en un que vous ne connaissez pas), vos clés
 d'API, ce qui s'est passé sur le compte, et un moyen de le supprimer. Changer le mot de passe ou
 l'adresse, ou supprimer le compte, redemande votre mot de passe actuel.

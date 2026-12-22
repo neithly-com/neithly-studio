@@ -62,12 +62,11 @@
       "file": "Fichier",
       "page": "Page",
       "project": "Projet",
-      "overview": "Vue d'ensemble",
       "openRun": "Ouvrir ce run ici",
       "noEnvironment": "Ouvrez d'abord un environnement"
     },
     "placeholderWithRun": "Projet, action, id de run…",
-    "runsOf": "{{project}} / {{environment}} › Runs",
+    "pageOf": "{{project}} › {{environment}} › {{page}}",
     "groups": {
       "run": "Run",
       "elements": "Éléments",
@@ -105,6 +104,9 @@
       "home": "Aller à l'accueil",
       "overview": "Aller au tableau de bord de l'environnement",
       "flux": "Aller au flux de l'environnement",
+      "monitoring": "Aller au monitoring",
+      "database": "Aller à la base de données",
+      "events": "Aller aux événements de l'environnement",
       "workflows": "Aller aux workflows de l'environnement",
       "runs": "Aller aux runs de l'environnement",
       "settings": "Aller aux préférences",
@@ -200,7 +202,6 @@
       "github": "Se connecter avec GitHub",
       "forgot": "Mot de passe oublié ? Demandez un lien de réinitialisation à un admin."
     },
-    "signOut": "Se déconnecter du compte de {{name}}",
     "signOutShort": "Se déconnecter",
     "signOutFailed": "La déconnexion a échoué : réessayez.",
     "githubResults": {

@@ -162,7 +162,7 @@ describe("the people page", () => {
     const screen = await renderApp("/people");
     await screen.getByRole("button", { name: "Changer l'accès de Grace Hopper" }).click();
     const dialog = screen.getByRole("dialog", { name: "Accès de Grace Hopper" });
-    await dialog.getByRole("radio", { name: "Admin" }).click();
+    await dialog.getByRole("radio", { name: "Administrateur" }).click();
     await expect.element(dialog.getByText(/^Un admin voit tous les projets/)).toBeVisible();
     expect(dialog.getByRole("checkbox").elements()).toHaveLength(0);
     await dialog.getByRole("button", { name: "Enregistrer" }).click();

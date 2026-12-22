@@ -60,7 +60,7 @@ export function ShortcutsDialog({
       initialFocus={title}
       finalFocus={finalFocus}
       viewportClassName="px-4"
-      className="max-h-[min(calc(100dvh-2rem),48rem)] max-w-lg overflow-y-auto overscroll-contain p-5"
+      className="max-h-[min(calc(100dvh-2rem),48rem)] max-w-lg [scrollbar-width:thin] overflow-y-auto overscroll-contain p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <Dialog.Title ref={title} tabIndex={-1} className="text-base font-semibold outline-none">
@@ -101,6 +101,12 @@ export function ShortcutsDialog({
           </dl>
         </section>
       ))}
+      {/* Fades what goes on under the bottom edge. It sticks there while there is more to read,
+          and comes to rest over the padding at the end, where it covers nothing. */}
+      <div
+        aria-hidden
+        className="pointer-events-none sticky -bottom-5 -mx-5 -mb-5 h-5 bg-linear-to-t from-popover to-transparent"
+      />
     </DialogShell>
   );
 }

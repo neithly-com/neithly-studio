@@ -406,7 +406,7 @@ describe("what an admin does to a person", () => {
     await expect
       .element(screen.getByRole("button", { name: "Actions pour Ada Lovelace" }))
       .not.toBeInTheDocument();
-    await act(screen, "Transmettre le rôle d'admin");
+    await act(screen, "Transmettre le rôle d'administrateur");
     await screen.getByRole("button", { name: "Transmettre le rôle", exact: true }).click();
     await expect
       .poll(() => sent)
@@ -421,7 +421,7 @@ describe("what an admin does to a person", () => {
       .element(screen.getByRole("menuitem", { name: "Réactiver le compte" }))
       .toBeVisible();
     expect(
-      screen.getByRole("menuitem", { name: "Transmettre le rôle d'admin" }).elements(),
+      screen.getByRole("menuitem", { name: "Transmettre le rôle d'administrateur" }).elements(),
     ).toHaveLength(0);
   });
 

@@ -61,12 +61,11 @@
       "file": "File",
       "page": "Page",
       "project": "Project",
-      "overview": "Overview",
       "openRun": "Open this run here",
       "noEnvironment": "Open an environment first"
     },
     "placeholderWithRun": "Project, action, run ID…",
-    "runsOf": "{{project}} / {{environment}} › Runs",
+    "pageOf": "{{project}} › {{environment}} › {{page}}",
     "groups": {
       "run": "Run",
       "elements": "Elements",
@@ -104,6 +103,9 @@
       "home": "Go to the home page",
       "overview": "Go to the environment dashboard",
       "flux": "Go to the environment flow",
+      "monitoring": "Go to the monitoring",
+      "database": "Go to the database",
+      "events": "Go to the events of the environment",
       "workflows": "Go to the environment workflows",
       "runs": "Go to the environment runs",
       "settings": "Go to preferences",
@@ -198,7 +200,6 @@
       "github": "Sign in with GitHub",
       "forgot": "Forgot your password? Ask an admin for a reset link."
     },
-    "signOut": "Sign out of {{name}}'s account",
     "signOutShort": "Sign out",
     "signOutFailed": "Signing out failed: try again.",
     "githubResults": {

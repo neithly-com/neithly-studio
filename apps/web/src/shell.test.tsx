@@ -195,10 +195,8 @@ describe("the navigation on a phone", () => {
 
     const drawer = screen.getByRole("dialog", { name: "Navigation" });
     await expect.element(drawer.getByRole("link", { name: "Vue du projet" })).toBeVisible();
-    // The settings of the tool, at the bottom: those of the environment are named after it.
-    await expect
-      .element(drawer.getByRole("link", { name: "Préférences", exact: true }))
-      .toBeVisible();
+    // The pages of the person, at the bottom, in the menu of their name.
+    await expect.element(drawer.getByRole("button", { name: /Ada Lovelace/ })).toBeVisible();
     await expect
       .element(drawer.getByRole("button", { name: "Fermer la navigation" }))
       .toBeVisible();
