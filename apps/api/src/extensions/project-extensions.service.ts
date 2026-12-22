@@ -96,6 +96,7 @@ export class ProjectExtensionsService {
         settings: locked.settings,
         tables: locked.tables.map((table) => table.name),
         routes: locked.routes.map(({ method, path }) => ({ method, path })),
+        providers: locked.providers.map(({ kind, name }) => ({ kind, name })),
         overrides: locked.overrides,
       })),
     };
