@@ -203,8 +203,11 @@ export function ColumnRows({
   }, [rows.length, chosen]);
 
   const addRow = () => {
-    nextRow.current += 1;
-    const id = nextRow.current;
+    // The rows outlive this component (the dialog keeps them when it is closed), so its own count
+    // restarts at 0 on reopening: the id comes after those that exist, or two rows share one and
+    // renaming one renames both.
+    const id = Math.max(nextRow.current, ...rows.map((row) => row.id)) + 1;
+    nextRow.current = id;
     toFocus.current = true;
     setChosen(id);
     onRowsChange((current) => [...current, emptyColumnRow(id)]);

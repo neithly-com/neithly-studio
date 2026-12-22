@@ -274,11 +274,13 @@ function rightClick(element: Element) {
 type Screen = Awaited<ReturnType<typeof renderApp>>;
 
 /** Opens the folders down to `orders`, then an item of its menu. */
-async function fromMenu(screen: Screen, item: string) {
+async function fromMenu(screen: Screen, item: string, opened = false) {
   const tree = screen.getByRole("tree");
-  // `apps` is open from the start.
-  for (const name of ["api", "src"]) {
-    await tree.getByRole("treeitem", { name, exact: true }).click();
+  // `apps` is open from the start; a second opening finds the folders already open.
+  if (!opened) {
+    for (const name of ["api", "src"]) {
+      await tree.getByRole("treeitem", { name, exact: true }).click();
+    }
   }
   const orders = tree.getByRole("treeitem", { name: "orders", exact: true });
   await expect.element(orders, SOON).toBeVisible();
@@ -649,6 +651,32 @@ describe("a new table", () => {
     expect(top()).toBe(first);
     await expect.element(columns.getByRole("button", { name: /Colonne 14/ })).toBeInViewport();
     await expect.element(add).toBeInViewport();
+  });
+
+  it("keeps its columns apart after it is closed and opened again", async () => {
+    const screen = await renderApp(editor);
+    await fromMenu(screen, "Nouvelle table…");
+    let dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
+    await dialog
+      .getByRole("group", { name: "Colonnes" })
+      .getByRole("button", { name: "Ajouter une colonne" })
+      .click();
+    await userEvent.keyboard("first");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    await fromMenu(screen, "Nouvelle table…", true);
+    dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
+    const columns = dialog.getByRole("group", { name: "Colonnes" });
+    await columns.getByRole("button", { name: "Ajouter une colonne" }).click();
+    await userEvent.keyboard("second");
+
+    // The first column keeps its name, the second has its own.
+    await expect.element(columns).toMatchTextContent(/first\s*texte\s*second\s*texte/);
+    await columns.getByRole("button", { name: /first/ }).click();
+    await expect
+      .element(columns.getByRole("textbox", { name: "Nom de la colonne 1" }))
+      .toHaveValue("first");
   });
 
   it("writes its file in the tables of the project with its columns, exported by the schema, then opens it", async () => {
