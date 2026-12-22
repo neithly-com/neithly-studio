@@ -89,6 +89,19 @@ describe("writing a lock", () => {
     );
   });
 
+  it("refuses a wrap with a lock whose scope or value is wrong, and a setting on another part", () => {
+    const text = file(`    await this.reserve(input.item_id);`);
+    const at = outlineOf(text)[0]?.at.from ?? -1;
+    const wrap = (lock: { scope: string; value: string }) =>
+      attempt(text, { kind: "wrap", at, in: "transaction", key: "save", lock });
+    expect(wrap({ scope: "the items", value: "input.item_id" })).toHaveProperty("refused");
+    expect(wrap({ scope: "items", value: "" })).toHaveProperty("refused");
+    expect(wrap({ scope: "items", value: "input.item_id" })).toContain(
+      'await lock("items", input.item_id);',
+    );
+    expect(attempt(text, { kind: "lock-scope", at, scope: "members" })).toHaveProperty("refused");
+  });
+
   it("changes its scope and its value, and refuses a scope that is no name", () => {
     const [block] = outlineOf(LOCKED);
     const place = block?.kind === "transaction" ? (block.body[0]?.at.from ?? -1) : -1;

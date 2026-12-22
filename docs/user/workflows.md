@@ -37,6 +37,7 @@ flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the 
 | **Launch a workflow**                                   | Starts another workflow of the application, without waiting for it                                                                                                                              |
 | **Try**, **Fail**, **Return**                           | Handle a failure, refuse, or end with a value (added from the « + » menu, group End; a Return's drawer is a form: one field per entry of what it gives back)                                    |
 | **Transaction**                                         | A block of steps that write to the database: all their writes are kept, or none                                                                                                                 |
+| **Wait for its turn**                                   | In a Transaction: one request at a time for the same value, the others go on; it is let go when the block ends                                                                                  |
 | **Group**, **Undo**                                     | Undo the completed steps of a group, or of the whole run                                                                                                                                        |
 
 ### Launching another workflow
@@ -81,9 +82,12 @@ A step written with `transactional: true` works as before.
    same workflow together. A client that sends the same `Idempotency-Key` header with a request gets
    the answer of the first one and starts nothing again. For two people who change the same row, make
    the write conditional (update the row only if it is still as the workflow read it). To add a row that depends on a
-   total, such as a booking against a capacity, read the row it depends on again with a lock
-   (`select … for update`) in the step that adds it. A row that must exist only once, such as one
-   account per email, takes a unique column. The Problems panel warns you when it recognises the case.
+   total, or that must not overlap another, such as a booking of an item for dates, put the steps in a
+   **Transaction** and start it with **Wait for its turn** on what the requests have in common (the
+   item). Requests for the same item go one after the other and the others do not wait; after 10
+   seconds a request is answered 409, which means « try again ». The Problems panel offers it in one
+   click (« Protect by item_id »). A row that must exist only once, such as one account per email,
+   takes a unique column. The Problems panel warns you when it recognises the case.
 
 ## What a route refuses
 

@@ -69,7 +69,7 @@ sequenceDiagram
 - **An exclusion constraint on a range of dates** in the table form: it guards every writer
   (imports, other workflows), but it only says « no overlap », needs the `btree_gist` extension and
   a migration written by hand, and is a new feature of the table form. Left for a later lot if
-  wanted, as a net under the lock.
+  wanted, as a net under the lock (#1297 keeps the list of what is left).
 - **`select … for update` on a parent row**: needs that row to exist, and blocks other writes to it.
 - **A blocking `pg_advisory_xact_lock` with a `lock_timeout`**: the timeout is a setting of the
   transaction and would apply to the statements after it.

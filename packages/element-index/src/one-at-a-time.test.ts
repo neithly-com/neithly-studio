@@ -236,6 +236,25 @@ describe("a workflow that reads a table, decides, then writes it", () => {
     ).toEqual([]);
   });
 
+  it("offers no fix to one already in a transaction block: a block holds no other", () => {
+    const inBlock = `
+    await transaction("book", async () => {
+      ${BOOKING.trim()}
+    });`;
+    const { problems } = indexProject([
+      { path: "packages/db/src/tables/rentals.table.ts", text: TABLES },
+      {
+        path: PATH,
+        text: workflow(inBlock, {
+          input: "z.object({ id: z.uuid(), equipment_id: z.uuid(), quantity: z.int() })",
+        }),
+      },
+    ]);
+    // The reader may not warn of it at all; if it does, it offers no wrap that the writer refuses.
+    const warned = problems.filter(({ code }) => code === "read-then-write");
+    expect(warned.every(({ protect }) => protect === undefined)).toBe(true);
+  });
+
   it("is, whatever way its decision is written", () => {
     for (const run of [
       // The write in the branch, and a value worked out before the condition.

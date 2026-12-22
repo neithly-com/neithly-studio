@@ -151,7 +151,8 @@ function protection(
     return found;
   };
   const last = workflow.outline.find(holds);
-  if (!field || !first || !last) return undefined;
+  // Already in a block that does not wait: a block holds no other, so no wrap is offered.
+  if (!field || !first || !last || last.kind === "transaction") return undefined;
   const scope = `${field.replace(/_id$/, "").replaceAll(/[^A-Za-z0-9]/g, "") || "values"}s`;
   return { at: first.at.from, last: last.at.from, scope, value: `input.${field}` };
 }

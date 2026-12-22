@@ -69,18 +69,47 @@ describe("lock, in a request", () => {
     expect((await t.effectsOf("tent")).length).toBeGreaterThan(1);
   });
 
-  it("does not make two items wait for each other", async () => {
-    const workflow = booking("book-two", true);
+  it("does not make another value, or another scope, wait for a lock that is held", async () => {
+    const holding = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const workflow = testWorkflow(
+      "lock-held",
+      async (_ctx, input) => {
+        const { scope, item, hold } = input as { scope: string; item: string; hold?: boolean };
+        return transaction("reserve", async () => {
+          await lock(scope, item);
+          if (hold) {
+            holding.resolve();
+            await release.promise;
+          }
+          return `${scope}:${item}`;
+        });
+      },
+      { type: "http" },
+    );
     const engine = await t.engine({ workflows: [workflow], roles: false });
+    const first = engine.runSync(workflow, { scope: "items", item: "tent", hold: true });
+    await holding.promise;
 
-    const started = performance.now();
-    const answers = await Promise.all(
-      ["tent", "stove", "lamp", "rope"].map((item) => engine.runSync(workflow, { item })),
+    // The lock of the tent is held, and nothing releases it until these are over.
+    await expect(engine.runSync(workflow, { scope: "items", item: "stove" })).resolves.toBe(
+      "items:stove",
+    );
+    await expect(engine.runSync(workflow, { scope: "members", item: "tent" })).resolves.toBe(
+      "members:tent",
     );
 
-    expect(answers).toEqual(["booked", "booked", "booked", "booked"]);
-    // One nap of 20 ms each, together: waiting for each other would take four times that.
-    expect(performance.now() - started).toBeLessThan(1000);
+    // The same value of the same scope waits for it.
+    let same: string | undefined;
+    const waiting = engine
+      .runSync(workflow, { scope: "items", item: "tent" })
+      .then((answer) => (same = answer as string));
+    await delay(150);
+    expect(same).toBeUndefined();
+    release.resolve();
+    await first;
+    await waiting;
+    expect(same).toBe("items:tent");
   });
 
   it("lets the next one in once the block is over, rolled back or not", async () => {
