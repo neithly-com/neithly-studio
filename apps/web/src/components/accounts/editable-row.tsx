@@ -35,7 +35,7 @@ export function EditableRow({
       {!open && (
         <div className="flex items-center gap-4 px-4 py-3">
           <div className="w-32 shrink-0 text-sm text-muted-foreground">{label}</div>
-          <div className="min-w-0 grow truncate text-sm">{value}</div>
+          <div className="min-w-0 grow text-sm break-words">{value}</div>
           <Button
             ref={edit}
             variant="outline"
