@@ -68,6 +68,7 @@ import {
   LANGUAGE_IDS,
   useDraftsInServer,
   useLanguageServer,
+  useReconnectWhenInstalled,
 } from "#src/components/use-language-server";
 import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
@@ -282,6 +283,7 @@ export function EditorWorkspace({
     undefined,
     "lint",
   );
+  useReconnectWhenInstalled(project.id, branch, [languageServer, guestServer, lintServer]);
 
   // The folders of a file opened, open in the tree: once per file, so that one can close them.
   const [openedFor, setOpenedFor] = useState(path);
