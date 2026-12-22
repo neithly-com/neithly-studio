@@ -2,14 +2,19 @@
 
 A workflow is a sequence of steps that survives failures and waits.
 
-A workflow is started by an **HTTP request** or by an **event**.
+A workflow is started by an **HTTP request**, by an **event**, or on a **schedule**.
 
-|                   | HTTP request                 | Event                            |
-| ----------------- | ---------------------------- | -------------------------------- |
-| Who waits         | The caller, for the response | Nobody                           |
-| Recorded as a run | No                           | Yes, step by step                |
-| After a crash     | The request fails            | The run resumes where it stopped |
-| Sleep, wait       | Not available                | Available                        |
+|                   | HTTP request                 | Event                            | Schedule                         |
+| ----------------- | ---------------------------- | -------------------------------- | -------------------------------- |
+| Who waits         | The caller, for the response | Nobody                           | Nobody                           |
+| Recorded as a run | No                           | Yes, step by step                | Yes, step by step                |
+| After a crash     | The request fails            | The run resumes where it stopped | The run resumes where it stopped |
+| Sleep, wait       | Not available                | Available                        | Available                        |
+
+A scheduled workflow is created with **Schedule** as its trigger: choose how often it starts (every
+few minutes, each hour, day, week or month, or a cron expression of five fields) and the time zone.
+The window shows its next starts. It receives no input and has no route. Times missed while the
+application was stopped give one run, not one each.
 
 For long work started by a request, let the request emit an event, and respond at once.
 
