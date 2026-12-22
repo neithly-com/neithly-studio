@@ -18,6 +18,7 @@ import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state"
 import { Button } from "#src/components/ui/button";
 import { TabList } from "#src/components/ui/page-tabs";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -198,9 +199,11 @@ function Installed({
           />
         }
         aside={
-          <Button onClick={onImport}>
-            <PackagePlus aria-hidden /> {t("import")}
-          </Button>
+          <WritersOnly>
+            <Button onClick={onImport}>
+              <PackagePlus aria-hidden /> {t("import")}
+            </Button>
+          </WritersOnly>
         }
         filters={
           <>
