@@ -154,7 +154,7 @@ const JSON_SHARES: Record<string, (content: Json, pieces: ReadonlySet<Piece>) =>
         ...without(scripts, [
           ...(bootstrap ? [] : ["bootstrap"]),
           ...(pieces.has("api") ? [] : ["dev"]),
-          ...(pieces.has("database") ? [] : ["infra:down", "infra:up"]),
+          ...(pieces.has("database") ? [] : ["db:seed", "infra:down", "infra:up"]),
         ]),
         // oxlint fails on a folder that is not there.
         ...(bootstrap ? {} : { lint: scripts.lint!.replace(/ scripts$/, "") }),

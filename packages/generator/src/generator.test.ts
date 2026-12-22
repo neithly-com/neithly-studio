@@ -1791,7 +1791,7 @@ describe("generateMonorepo", () => {
     return JSON.parse(jsonc.replaceAll(/^\s*\/\/.*$/gm, "").replaceAll(/,(\s*[\]}])/g, "$1")).tasks
       .test.dependsOn;
   }
-  const migrated = ["transit", "@repo/db#db:migrate:test"];
+  const migrated = ["transit", "@repo/db#test", "@repo/db#db:migrate:test"];
   const checked = () => generateMonorepo(withShipping(), undefined, { engineTests: true }).files;
 
   it("runs the tests of the apps one after the other: they share the database of the tests", () => {

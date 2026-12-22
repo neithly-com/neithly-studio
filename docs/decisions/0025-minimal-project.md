@@ -74,9 +74,8 @@ of the piece as drafts, in the same commit as the part. The creation dialog says
   - The `schema.ts` of `packages/db` exports the `wf` tables only with the engine.
 - **The application types to come** (web, bot, mobile) will have their own pieces, on the same
   model.
-- **The projects have no lockfile today.** Each job of the executor runs `pnpm install`, which
-  installs what a piece adds. If a lockfile comes one day, the executor will commit it with the
-  piece.
+- **The lockfile** is written and committed by the tool when the project is made and after a commit
+  that changes a manifest, a piece's included (ADR 0072).
 
 ### Removing a piece
 
