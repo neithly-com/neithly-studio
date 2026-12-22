@@ -316,8 +316,11 @@ describe("the database of an environment", () => {
     const shown = name.element() as HTMLElement;
     expect(shown.scrollWidth).toBeLessThanOrEqual(shown.clientWidth);
     // In full on the row, with the short type a narrow box cuts.
+    await name.hover();
     await expect
-      .element(orders.getByTitle(/^created_at timestamp with time zone \(timestamptz\) · /))
+      .element(browser.getByText(/^created_at timestamp with time zone \(timestamptz\) · /), {
+        timeout: 3000,
+      })
       .toBeVisible();
   });
 

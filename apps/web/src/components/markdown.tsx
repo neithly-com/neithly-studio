@@ -3,9 +3,9 @@ import { memo, type ReactNode } from "react";
 
 import { CodeTokens } from "#src/components/code-text";
 import { elementOf } from "#src/components/element-links";
-import { CutText } from "#src/components/ui/cut-text";
 import { inlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 // The documentation a project writes, in a Markdown of a few things: headings (#, ##, ###),
@@ -195,15 +195,14 @@ export function inline(text: string, key = "i", links?: InternalLinks): ReactNod
       // leads nowhere, and only a link looks like one. Its name as it is: no mark in it, an
       // underscore stays one.
       out.push(
-        <CutText
-          key={id}
-          title={`${word} ${name}`}
-          className={cn(inlineCode, "[overflow-wrap:anywhere]")}
-        >
-          <Icon aria-hidden className="mr-1 inline size-3 align-[-0.1em]" />
-          <span className="sr-only">{word} </span>
-          {match[2]}
-        </CutText>,
+        // The label may differ from the name: the tooltip says the kind and the name.
+        <Tooltip key={id} content={`${word} ${name}`}>
+          <span className={cn(inlineCode, "[overflow-wrap:anywhere]")}>
+            <Icon aria-hidden className="mr-1 inline size-3 align-[-0.1em]" />
+            <span className="sr-only">{word} </span>
+            {match[2]}
+          </span>
+        </Tooltip>,
       );
     } else if (match[2] !== undefined && links?.(match[3]!)) {
       out.push(
