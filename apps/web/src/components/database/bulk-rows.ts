@@ -101,7 +101,8 @@ function fromCsv(text: string): { rows: Record<string, unknown>[] } | { error: s
  */
 const WRITTEN_BY_POSTGRES: Record<NumberKind, RegExp> = {
   integer: /^\s*[+-]?(?:0[xob][\da-f_]+|\d+(?:_\d+)*)\s*$/i,
-  decimal: /^\s*(?:nan|[+-]?(?:inf(?:inity)?|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?))\s*$/i,
+  decimal:
+    /^\s*(?:nan|0[xob][\da-f_]+|[+-]?(?:inf(?:inity)?|(?:\d+(?:_\d+)*(?:\.(?:\d+(?:_\d+)*)?)?|\.\d+)(?:e[+-]?\d+)?))\s*$/i,
 };
 
 /**

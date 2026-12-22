@@ -906,6 +906,34 @@ describe("the columns a write gives back (« Champs rendus », returning)", () =
     expect(applied("mark", kept([]), given)).toBe(STOCK);
   });
 
+  it("refuses to take off rows a call reads without naming them", () => {
+    const given = applied("mark", kept(undefined));
+    const call = 'const mark = await this.mark(order.id, "paid");';
+    for (const used of [
+      'return await this.mark(order.id, "paid");',
+      'if (await this.mark(order.id, "paid")) return;',
+    ]) {
+      expect(apply("mark", kept([]), given.replace(call, used))).toEqual({
+        refused: "What this step returns is read elsewhere: take that off first.",
+      });
+    }
+  });
+
+  it("names each call of a step called twice apart", () => {
+    const call = 'await this.mark(order.id, "paid");';
+    const given = applied("mark", kept(undefined), STOCK.replace(call, `${call}\n    ${call}`));
+    expect(given).toContain('const mark = await this.mark(order.id, "paid");');
+    expect(given).toContain('const mark2 = await this.mark(order.id, "paid");');
+  });
+
+  it("refuses to give rows to a step that returns something of its own", () => {
+    const set = ".where(eq(productsTable.id, orderId));";
+    const own = STOCK.replace(set, `${set}\n    return { ok: true };`);
+    expect(apply("mark", kept(undefined), own)).toEqual({
+      refused: "This step returns something of its own: change it in the code.",
+    });
+  });
+
   it("refuses to take off rows something else reads", () => {
     const given = applied("mark", kept(undefined));
     const read = given.replace("if (order.total_cents > 100)", "if (mark.length > 1)");

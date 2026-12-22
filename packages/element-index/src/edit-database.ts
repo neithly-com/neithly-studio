@@ -238,16 +238,22 @@ type Step = ReturnType<typeof databaseStep>;
 function stepCalls(writer: Writer, { workflow, name }: Step) {
   return findAll(writer.runOf(workflow), (node) => node.name === "CallExpression")
     .filter((call) => writer.source.of(calleeOf(call) as SyntaxNode) === `this.${name}`)
-    .flatMap((call) => {
-      const awaiting = call.parent;
-      const statement = awaiting?.name === "AwaitExpression" ? awaiting.parent : undefined;
-      return awaiting && statement ? [{ awaiting, statement }] : [];
+    .map((call) => {
+      // Without its `await`, the call stands for itself: what holds it reads it.
+      const awaiting = call.parent?.name === "AwaitExpression" ? call.parent : call;
+      return { awaiting, statement: awaiting.parent as SyntaxNode };
     });
 }
 
-/** `candidate`, or the first of `candidate2`, `candidate3`… the block of `at` has not. */
-function freeIn(writer: Writer, block: SyntaxNode, at: number, candidate: string) {
-  const taken = new Set(scopeAt(writer.source, at).map((known) => known.name));
+/** `candidate`, or the first of `candidate2`, `candidate3`… the block of `at` has not, nor `given`. */
+function freeIn(
+  writer: Writer,
+  block: SyntaxNode,
+  at: number,
+  candidate: string,
+  given: ReadonlySet<string> = new Set(),
+) {
+  const taken = new Set([...scopeAt(writer.source, at).map((known) => known.name), ...given]);
   for (const node of findAll(block, (node) => node.name === "VariableDefinition")) {
     taken.add(writer.source.of(node));
   }
@@ -264,7 +270,10 @@ function freeIn(writer: Writer, block: SyntaxNode, at: number, candidate: string
 function startReturning(writer: Writer, step: Step, columns: readonly string[] | undefined) {
   const { database, syntax, body } = step;
   const { binding, statement } = syntax;
+  const returns = findAll(body, (node) => node.name === "ReturnStatement");
   if (!syntax.calls.has("returning")) {
+    // A step that returns something of its own would keep the rows to itself.
+    if (returns.length > 0) refuse(say("database.ownReturn"));
     const at = syntax.query.to;
     if (columns) {
       checkColumns(columns);
@@ -272,7 +281,7 @@ function startReturning(writer: Writer, step: Step, columns: readonly string[] |
       writer.change(at, at, `.returning({ ${properties.join(", ")} })`);
     } else writer.change(at, at, ".returning()");
   }
-  if (findAll(body, (node) => node.name === "ReturnStatement").length > 0) return;
+  if (returns.length > 0) return;
   const one = syntax.operation === "insert";
   const name = binding?.name ?? freeIn(writer, body, statement.from, one ? "row" : "rows");
   if (!binding) {
@@ -284,9 +293,12 @@ function startReturning(writer: Writer, step: Step, columns: readonly string[] |
   const indent = indentOf(writer.lineAt(statement.from).text);
   writer.change(last.to, last.to, `\n${indent}return ${given};`);
   const run = writer.runOf(step.workflow);
+  // The names given here are not in the tree yet: a step called twice takes two.
+  const named = new Set<string>();
   for (const call of stepCalls(writer, step)) {
     if (call.statement.name !== "ExpressionStatement") continue;
-    const kept = freeIn(writer, run, call.statement.from, step.name);
+    const kept = freeIn(writer, run, call.statement.from, step.name, named);
+    named.add(kept);
     writer.change(call.statement.from, call.statement.from, `const ${kept} = `);
   }
 }
@@ -313,7 +325,9 @@ function stopReturning(writer: Writer, step: Step) {
     if (reads(writer, body, binding.name, ignored)) refusal();
     const run = writer.runOf(step.workflow);
     for (const call of stepCalls(writer, step)) {
-      if (call.statement.name !== "VariableDeclaration") continue;
+      // Awaited alone, its rows go nowhere; anywhere but under a name, they are read.
+      if (call.statement.name === "ExpressionStatement") continue;
+      if (call.statement.name !== "VariableDeclaration") refusal();
       const named = call.statement.getChild("VariableDefinition");
       if (!named || reads(writer, run, writer.source.of(named), [])) refusal();
       writer.change(call.statement.from, call.awaiting.from, "");
