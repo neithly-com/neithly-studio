@@ -161,7 +161,6 @@ const OPENED: Opened[] = [
     open: async (page) => {
       await press(page, `Ouvrir la ligne ${FIRST_ORDER}`);
       await press(page, "JSON");
-      await press(page, "Modifier le JSON");
       await expect(page.getByRole("textbox", { name: "La ligne en JSON" })).toBeVisible();
     },
   },
