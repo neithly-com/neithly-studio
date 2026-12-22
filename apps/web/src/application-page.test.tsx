@@ -732,6 +732,21 @@ describe("the page of an application", () => {
       .toBeGreaterThan(0);
   });
 
+  it("documents the routes of an API of Dev with no curl, which would call the visitor's machine (ADR 0020)", async () => {
+    worker.use(
+      getListProjectsMockHandler({ projects: [onDev] }),
+      getReadApplicationRoutesMockHandler(apiRoutes),
+    );
+    const screen = await renderApp(`${api}?tab=routes`);
+    const section = screen.getByRole("region", { name: "Routes" });
+    await section.getByText("/orders/{id}/pay").click();
+
+    await expect
+      .element(section.getByRole("region", { name: "Corps de POST /orders/{id}/pay" }))
+      .toBeVisible();
+    await expect.element(section.getByText(/curl/)).not.toBeInTheDocument();
+  });
+
   it("tells a route an extension brought from the project's own, even one it moved (R56)", async () => {
     worker.use(
       getReadApplicationRoutesMockHandler(apiRoutes),
