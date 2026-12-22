@@ -159,10 +159,13 @@
     "hint": "Deletes your account, its sessions, passkeys and API keys. What you made in the projects stays. The last admin cannot leave: hand the role over first.",
     "button": "Delete my account",
     "dialogTitle": "Delete your account?",
-    "dialogBody": "This cannot be undone. You are signed out at once.",
     "password": "Your password",
     "confirm": "Delete the account",
-    "failed": "The account could not be deleted: {{reason}}"
+    "failed": "The account could not be deleted: {{reason}}",
+    "lostSignedOut": "You are signed out at once.",
+    "lostAccount": "Your account, its sessions, passkeys and API keys.",
+    "kept": "What you did in the projects.",
+    "final": "This cannot be undone. The last admin cannot leave: pass the role to someone first."
   },
   "reset": {
     "title": "Choose a new password",

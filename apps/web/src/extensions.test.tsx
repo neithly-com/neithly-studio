@@ -395,7 +395,10 @@ describe("the page of an extension", () => {
     const screen = await renderApp("/extensions/django?tab=source");
 
     await screen.getByRole("button", { name: "Désinstaller Django" }).click();
-    await screen.getByRole("alertdialog").getByRole("button", { name: "Désinstaller" }).click();
+    const confirmation = screen.getByRole("alertdialog");
+    await expect.element(confirmation.getByText("Ce qui est perdu")).toBeVisible();
+    await expect.element(confirmation.getByText("Ce qui reste")).toBeVisible();
+    await confirmation.getByRole("button", { name: "Désinstaller" }).click();
     // The open dialog hides the page from the tree of roles: the region is looked for once it
     // has closed, which it does only when the request is answered.
     await expect.poll(() => removed).toEqual(["django"]);
@@ -939,7 +942,7 @@ describe("adding a module to a project", () => {
 
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await screen.getByRole("button", { name: "Retirer de Boutique" }).click();
-    const dialog = screen.getByRole("dialog", { name: "Retirer Basic Auth de Boutique" });
+    const dialog = screen.getByRole("dialog", { name: "Retirer Basic Auth de Boutique ?" });
     await expect.element(dialog.getByText(/Ses tables restent, avec leurs lignes/)).toBeVisible();
     await expect.element(dialog.getByText(/2 fichiers du module partent/)).toBeVisible();
 
@@ -954,8 +957,13 @@ describe("adding a module to a project", () => {
       .fill("basic-auth");
     await confirm.click();
 
+    // Done, the dialog is titled by what happened, no longer by the question.
     await expect
-      .element(dialog.getByText(/est retiré sur la branche ext\/basic-auth-removal/))
+      .element(
+        screen
+          .getByRole("dialog", { name: "Retirer Basic Auth de Boutique" })
+          .getByText(/est retiré sur la branche ext\/basic-auth-removal/),
+      )
       .toBeVisible();
     expect(removals).toEqual([{ branch: "main", deleteTables: true, confirm: "basic-auth" }]);
   });

@@ -159,10 +159,13 @@
     "hint": "Supprime votre compte, ses sessions, clés d'accès et clés d'API. Ce que vous avez fait dans les projets reste. Le dernier admin ne peut pas partir : passez d'abord le rôle à quelqu'un.",
     "button": "Supprimer mon compte",
     "dialogTitle": "Supprimer votre compte ?",
-    "dialogBody": "C'est définitif. Vous êtes déconnecté tout de suite.",
     "password": "Votre mot de passe",
     "confirm": "Supprimer le compte",
-    "failed": "Le compte n'a pas pu être supprimé : {{reason}}"
+    "failed": "Le compte n'a pas pu être supprimé : {{reason}}",
+    "lostSignedOut": "Vous êtes déconnecté tout de suite.",
+    "lostAccount": "Votre compte, ses sessions, clés d'accès et clés d'API.",
+    "kept": "Ce que vous avez fait dans les projets.",
+    "final": "C'est définitif. Le dernier admin ne peut pas partir : passez d'abord le rôle à quelqu'un."
   },
   "reset": {
     "title": "Choisir un nouveau mot de passe",
