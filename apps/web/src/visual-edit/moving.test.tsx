@@ -398,6 +398,14 @@ describe("the keys that take back", () => {
     await expect.poll(run, SOON).toEqual([RESERVE, INVOICE, NOTIFY]);
     await userEvent.keyboard("{Control>}z{/Control}");
     await expect.element(part(screen, "save")).toBeVisible();
+    // Behind a question, they wait for its answer.
+    const question = document.createElement("div");
+    question.setAttribute("role", "alertdialog");
+    document.body.append(question);
+    await userEvent.keyboard("{Control>}y{/Control}");
+    await pause(300);
+    question.remove();
+    await expect.element(part(screen, "save")).toBeVisible();
     await userEvent.keyboard("{Control>}y{/Control}");
     await expect.poll(run, SOON).toEqual([RESERVE, INVOICE, NOTIFY]);
 

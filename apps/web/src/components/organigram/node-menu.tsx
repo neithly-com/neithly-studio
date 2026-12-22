@@ -147,6 +147,7 @@ export function NodeMenu({
     id === undefined ? undefined : findChosen(outline, { id, kind: "step", path: [] }, false);
   // Closed, the focus stays where an item put it: in the drawer, on its name or its question.
   const intoDrawer = useRef(false);
+  if (open && !node) setOpen(false);
   const name = node && describe(node).title;
   const parts = node ? moves.with(node) : [];
   const several = writes && parts.length > 1;
@@ -156,7 +157,7 @@ export function NodeMenu({
   const place = node && (node.kind === "step" && node.method ? node.method : node.at);
   return (
     <ContextMenu.Root
-      open={open && node !== undefined}
+      open={open}
       onOpenChange={(opens, details) => {
         if (!opens) {
           setOpen(false);

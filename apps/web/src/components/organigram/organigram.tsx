@@ -989,7 +989,7 @@ function Piece({
               data-node={nodeId(node)}
               className="-mx-3 flex h-full flex-1 items-center gap-2 px-3"
             >
-              <IconSquare icon={Repeat} chosen={false} />
+              <IconSquare icon={Repeat} chosen={isChosen(selection, node)} />
               <span className="truncate text-[11.5px] whitespace-nowrap text-muted-foreground">
                 {node.while === undefined ? (
                   <>
