@@ -450,7 +450,8 @@ function Preview({
   renames: Renames | undefined;
   onRename: (renames: Renames) => void;
 }) {
-  const { t } = useTranslation("extensions");
+  const { t, i18n } = useTranslation("extensions");
+  const french = i18n.language.startsWith("fr");
   // A plan with problems lists no table, but the names stay on the screen to be corrected: the
   // last list the plan gave is kept, with the problems below it.
   const [known, setKnown] = useState(preview.renamable);
@@ -504,6 +505,20 @@ function Preview({
           branch,
         })}
       </p>
+      <Listed
+        title={t("add.hooks")}
+        words
+        items={preview.hooks.map(({ label, note, before, after }) => {
+          const hook = french ? label.fr : label.en;
+          const details = [
+            ...(note === null ? [] : [french ? note.fr : note.en]),
+            // Those that run before it: it comes after them.
+            ...(before.length > 0 ? [t("add.hookAfter", { names: before.join(", ") })] : []),
+            ...(after.length > 0 ? [t("add.hookBefore", { names: after.join(", ") })] : []),
+          ].join(", ");
+          return details === "" ? hook : t("add.hookDetails", { hook, details });
+        })}
+      />
       {renames !== undefined && preview.renamable.length > 0 ? (
         <TableNames preview={preview} renames={renames} onRename={onRename} />
       ) : (
@@ -612,12 +627,21 @@ function TableNames({
   );
 }
 
-function Listed({ title, items }: { title: string; items: string[] }) {
+function Listed({
+  title,
+  items,
+  words = false,
+}: {
+  title: string;
+  items: string[];
+  /** Read as a sentence, not as code. */
+  words?: boolean;
+}) {
   if (items.length === 0) return null;
   return (
     <p>
       <span className="text-muted-foreground">{title} </span>
-      <span className="font-mono text-xs">{items.join(", ")}</span>
+      <span className={words ? undefined : "font-mono text-xs"}>{items.join(", ")}</span>
     </p>
   );
 }

@@ -83,6 +83,8 @@ function instance() {
     );
   }
   hashModule(join(dir, "hash"));
+  hookModule(join(dir, "audit"), "audit", "Audit");
+  hookModule(join(dir, "guard"), "guard", "Guard");
   return new ExtensionStore(dir);
 }
 
@@ -126,6 +128,42 @@ function hashModule(folder: string) {
       ],
     }),
   );
+}
+
+/** A module whose only contribution is a hook, at `nestjs.imports@1`. */
+function hookModule(folder: string, id: string, name: string) {
+  mkdirSync(join(folder, "plans"), { recursive: true });
+  mkdirSync(join(folder, "src"));
+  const file = `src/${id}.hook.ts`;
+  const json = {
+    "extension.json": {
+      manifest: 2,
+      kind: "module",
+      id: `alice/${id}`,
+      name,
+      version: "1.0.0",
+      targets: ["nestjs"],
+    },
+    ".source.json": {
+      repository: "alice/extensions",
+      folder: id,
+      ref: "v1.0.0",
+      commit: "e".repeat(40),
+      installedAt: "2026-12-20T00:00:00.000Z",
+    },
+    "plans/default.json": {
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: [file] },
+        { op: "hook", at: "nestjs.imports@1", file },
+      ],
+    },
+  };
+  for (const [path, content] of Object.entries(json)) {
+    writeFileSync(join(folder, path), JSON.stringify(content));
+  }
+  writeFileSync(join(folder, file), "export default 1;\n");
 }
 
 /** GitHub, holding the release of `hello` 0.9.0 at commit b…b, whose route said 0. */
@@ -278,6 +316,32 @@ describe("adding a module to a project", () => {
       change: "added",
     });
     expect(commits).toEqual([]);
+  });
+
+  it("says the hook points it plugs into, with the extensions there by their names", async () => {
+    const project = {
+      ...PROJECT,
+      "pnpm-workspace.yaml":
+        'catalog:\n  "@nestjs/common": ^12.3.2\n  "@nestjs/core": ^12.3.2\n  zod: ^4.6.7\n',
+    };
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const first = service(project);
+    const point = {
+      at: "nestjs.imports@1",
+      label: { en: "NestJS module", fr: "module NestJS" },
+      note: { en: "can change anything in the API", fr: "peut tout modifier dans l'API" },
+    };
+    expect(await first.extensions.preview("p", "alice--guard", body)).toMatchObject({
+      problems: [],
+      hooks: [{ ...point, before: [], after: [] }],
+    });
+    await first.extensions.add("p", "alice--guard", body);
+    const written = first.commits[0]!.changes.map(({ path, content }) => [path, content!]);
+    const { extensions } = service({ ...project, ...Object.fromEntries(written) });
+    expect(await extensions.preview("p", "alice--audit", body)).toMatchObject({
+      problems: [],
+      hooks: [{ ...point, before: [], after: ["Guard"] }],
+    });
   });
 
   it("leaves out of the preview the runtime the project has already", async () => {

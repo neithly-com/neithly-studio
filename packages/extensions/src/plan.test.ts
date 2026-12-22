@@ -15,6 +15,7 @@ const basicAuth: Plan = {
         "src/login.route.ts",
         "src/create-user.node.ts",
         "src/password.ts",
+        "src/guard.hook.ts",
       ],
     },
     { op: "dependency", catalog: { "@node-rs/argon2": "^2.0.2" } },
@@ -23,12 +24,7 @@ const basicAuth: Plan = {
     { op: "provider", kind: "auth", name: "basic", file: "src/basic.provider.ts" },
     { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
     { op: "node", file: "src/create-user.node.ts", category: "auth" },
-    {
-      op: "hook",
-      at: "api.imports@1",
-      import: "BasicAuthModule",
-      from: "@repo/basic-auth/src/module",
-    },
+    { op: "hook", at: "nestjs.imports@1", file: "src/guard.hook.ts", order: "first" },
   ],
 };
 
@@ -51,8 +47,10 @@ describe("the plan of an extension", () => {
       withOperation({ op: "files", paths: ["/etc/passwd"] }),
       withOperation({ op: "files", paths: ["src\\..\\x.ts"] }),
       withOperation({ op: "files", paths: ["./src/x.ts"] }),
-      withOperation({ op: "hook", at: "anywhere", import: "X", from: "@repo/basic-auth" }),
-      withOperation({ op: "hook", at: "api.imports@1", import: "X", from: "lodash" }),
+      withOperation({ op: "hook", at: "anywhere", file: "src/guard.hook.ts" }),
+      withOperation({ op: "hook", at: "nestjs.imports@1", file: "../guard.hook.ts" }),
+      // As ADR 0051 wrote it, which nothing ever applied.
+      withOperation({ op: "hook", at: "nestjs.imports@1", import: "X", from: "@repo/basic-auth" }),
     ]) {
       expect(planSchema.safeParse(plan).success).toBe(false);
     }
@@ -76,12 +74,12 @@ describe("the plan of an extension", () => {
     ]);
   });
 
-  it("says a hook into another extension's package, and a route or table there twice", () => {
+  it("says a hook in a file that is not one, and a route or table there twice", () => {
     const other = planSchema.parse(
-      withOperation({ op: "hook", at: "api.imports@1", import: "X", from: "@repo/stripe" }),
+      withOperation({ op: "hook", at: "nestjs.imports@1", file: "src/password.ts" }),
     );
     expect(problemsOfPlan(other, "basic-auth")).toEqual([
-      "operations.8.from: a hook imports from the package of the extension, @repo/basic-auth",
+      "operations.8.file: a hook is in a file ending .hook.ts",
     ]);
     const twice = planSchema.parse(
       withOperation({

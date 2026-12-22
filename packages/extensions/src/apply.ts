@@ -1,8 +1,9 @@
 import type { Extension } from "./extension";
-import { missingHookPoints } from "./hook-points";
+import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
   type Lock,
   LOCK_FILE,
+  lockText,
   type LockedExtension,
   type LockedOverride,
   moduleOf,
@@ -28,6 +29,7 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
  */
 
 export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
+export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { appRegistry, withExtensionsModule } from "./sockets/nestjs";
 
 /** Where the tables of a module removed without its data are kept, by slug. */
@@ -91,8 +93,12 @@ const keptName = (file: string) => file.split("/").at(-1)!.replace(/\.ts$/, "");
 /** Changes kept by path: the last one written wins, as several steps may touch one file. */
 class Changes {
   private readonly byPath = new Map<string, string | null>();
+  private readonly read: (path: string) => string | undefined;
 
-  constructor(private readonly read: (path: string) => string | undefined) {}
+  // Not a parameter property: check-project runs this file with Node, which only strips the types.
+  constructor(read: (path: string) => string | undefined) {
+    this.read = read;
+  }
 
   /** The file as the changes so far leave it. */
   get(path: string) {
@@ -172,8 +178,12 @@ export function dbRegistry(lock: Lock) {
   ].join("\n");
 }
 
-/** The package.json of the package of an extension in the project. */
-function packageManifest(slug: string, dependencies: Record<string, string>) {
+/** The package.json of the package of an extension in the project, with a `tsconfig.json` or not. */
+function packageManifest(
+  slug: string,
+  dependencies: Record<string, string>,
+  tsconfig: string | undefined,
+) {
   return json({
     name: `@repo/${slug}`,
     private: true,
@@ -182,6 +192,9 @@ function packageManifest(slug: string, dependencies: Record<string, string>) {
     dependencies: Object.fromEntries(
       Object.entries(dependencies).sort(([a], [b]) => (a < b ? -1 : 1)),
     ),
+    ...(tsconfig === undefined
+      ? {}
+      : { devDependencies: { "@repo/tsconfig": "workspace:*", "@types/node": "catalog:" } }),
   });
 }
 
@@ -419,7 +432,8 @@ export function planInstall(input: InstallInput): InstallResult {
       warnings.push(`${name}: the project's ${known} is kept, the extension asks ${range}`);
     }
   }
-  for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : [])]) {
+  const { dependencies: framework, tsconfig } = hookNeeds(plan);
+  for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
     if (!catalog.has(needed) && !(needed in added)) {
       problems.push(
         `The catalog of pnpm-workspace.yaml has no ${needed}, which the extension needs`,
@@ -431,9 +445,13 @@ export function planInstall(input: InstallInput): InstallResult {
     "@repo/extension-sdk": "workspace:*",
     zod: "catalog:",
     ...(tables.length > 0 ? { "drizzle-orm": "catalog:" } : {}),
-    ...Object.fromEntries(Object.keys(wanted).map((name) => [name, "catalog:"])),
+    ...Object.fromEntries([...framework, ...Object.keys(wanted)].map((name) => [name, "catalog:"])),
   };
-  changes.set(`${folder}/package.json`, packageManifest(slug, packageDependencies));
+  changes.set(`${folder}/package.json`, packageManifest(slug, packageDependencies, tsconfig));
+  const configPath = `${folder}/tsconfig.json`;
+  if (tsconfig !== undefined) {
+    changes.set(configPath, json({ extends: tsconfig, include: ["src"] }));
+  } else if (input.projectFile(configPath) !== undefined) changes.set(configPath, null);
 
   // The applications: their dependencies (bundled code resolves its imports from the app), and
   // their variables.
@@ -527,6 +545,11 @@ export function planInstall(input: InstallInput): InstallResult {
   const routes = plan.operations.flatMap((each) =>
     each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
   );
+  const hooks = plan.operations.flatMap((each) =>
+    each.op === "hook"
+      ? [{ at: each.at, file: each.file, ...(each.order ? { order: each.order } : {}) }]
+      : [],
+  );
   lock.extensions[slug] = {
     id: extension.id,
     version: extension.version,
@@ -552,10 +575,12 @@ export function planInstall(input: InstallInput): InstallResult {
     nodes: plan.operations.flatMap((each) =>
       each.op === "node" ? [{ file: each.file, category: each.category }] : [],
     ),
+    ...(hooks.length > 0 ? { hooks } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
+  if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
-  changes.set(LOCK_FILE, json(lock));
+  changes.set(LOCK_FILE, lockText(lock));
   writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
 
   return {
@@ -570,6 +595,16 @@ export function planInstall(input: InstallInput): InstallResult {
       columns: columnsOf(content),
     })),
   };
+}
+
+/** The hook points an update plugs the extension into, or no longer, one line each. */
+function changedPoints(previous: LockedExtension, next: LockedExtension) {
+  const before = new Set((previous.hooks ?? []).map((hook) => hook.at));
+  const after = new Set((next.hooks ?? []).map((hook) => hook.at));
+  return [
+    ...[...after.difference(before)].map((at) => `It now plugs into ${at}`),
+    ...[...before.difference(after)].map((at) => `It no longer plugs into ${at}`),
+  ];
 }
 
 /** The overrides of the routes the new plan still has; a dropped one is said. */
@@ -625,7 +660,7 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   );
   problems.push(...takenRoutes(lock, slug));
   if (problems.length > 0) return { changes: [], lock, problems };
-  changes.set(LOCK_FILE, json(lock));
+  changes.set(LOCK_FILE, lockText(lock));
   writeRegistries(changes, lock, locked.apps, sdkFiles, problems);
   return { changes: changes.list(), lock, problems };
 }
@@ -710,6 +745,9 @@ export function planRemove({
 
   // Its package.
   for (const file of [...locked.files, "package.json"]) changes.set(`${folder}/${file}`, null);
+  if (projectFile(`${folder}/tsconfig.json`) !== undefined) {
+    changes.set(`${folder}/tsconfig.json`, null);
+  }
 
   // What links the project to it.
   delete lock.extensions[slug];
@@ -740,7 +778,7 @@ export function planRemove({
     changes.set("packages/db/package.json", next);
   }
 
-  changes.set(LOCK_FILE, json(lock));
+  changes.set(LOCK_FILE, lockText(lock));
   writeRegistries(changes, lock, locked.apps, sdkFiles, problems);
 
   return {

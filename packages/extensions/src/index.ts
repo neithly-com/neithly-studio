@@ -81,9 +81,19 @@ export type AppKind = {
  */
 export type HookPoint = {
   id: `${string}@${number}`;
-  operation: "route" | "provider" | "node" | "table";
+  operation: "route" | "provider" | "node" | "table" | "hook";
   /** For the operation `provider`, the kind of provider it takes. */
   provider?: string;
+  /** What is said of it before an extension that hooks into it is added. */
+  label?: { en: string; fr: string };
+  /** What to know of it before accepting it, said beside its label. */
+  note?: { en: string; fr: string };
+  /** The first version of the tool that has it: what an extension that needs it asks for. */
+  since?: string;
+  /** What a file that hooks into it imports from the framework, in the catalog of the project. */
+  dependencies?: readonly string[];
+  /** The TypeScript configuration of the project those files need, such as for their decorators. */
+  tsconfig?: string;
 };
 
 /**
@@ -136,6 +146,15 @@ const nestjs: AppKind = {
     { id: "api.routes@1", operation: "route" },
     { id: "api.auth@1", operation: "provider", provider: "auth" },
     { id: "workflow.nodes@1", operation: "node" },
+    {
+      id: "nestjs.imports@1",
+      operation: "hook",
+      label: { en: "NestJS module", fr: "module NestJS" },
+      note: { en: "can change anything in the API", fr: "peut tout modifier dans l'API" },
+      since: "2026.12.23",
+      dependencies: ["@nestjs/common", "@nestjs/core"],
+      tsconfig: "@repo/tsconfig/nest.json",
+    },
   ],
 };
 
@@ -156,6 +175,12 @@ export const APP_KINDS: readonly AppKind[] = [nestjs, vite];
 export const PROJECT_HOOK_POINTS: readonly HookPoint[] = [
   { id: "db.tables@1", operation: "table" },
 ];
+
+/** The hook point of this name, whatever declares it. */
+export const hookPoint = (id: string): HookPoint | undefined =>
+  [...PROJECT_HOOK_POINTS, ...APP_KINDS.flatMap((kind) => kind.hookPoints ?? [])].find(
+    (point) => point.id === id,
+  );
 
 /** The dependencies a `package.json`, parsed, lists: those of development too. */
 export function dependenciesOf(manifest: Record<string, unknown>): Set<string> {

@@ -1,6 +1,6 @@
 import { matchesGlob } from "node:path";
 
-import { type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
 
 /**
  * What `nocode extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -151,6 +151,22 @@ export function buildPlans(
         problems.push(`${file}: its method and its path are not written as strings`);
       } else {
         operations.push({ op: "route", method: method as "GET", path, file });
+      }
+    }
+    for (const file of of(".hook.ts")) {
+      // From its call on: `at:` or `order:` may be written before it for something else.
+      const text = files[file]!.slice(Math.max(0, files[file]!.indexOf("defineHook(")));
+      const at = given(text, "at");
+      const order = given(text, "order");
+      if (at === undefined || !HOOK_POINT.test(at)) {
+        problems.push(`${file}: its hook point is not written as a string, as nestjs.imports@1`);
+      } else {
+        operations.push({
+          op: "hook",
+          at,
+          file,
+          ...(order === "first" || order === "last" ? { order } : {}),
+        });
       }
     }
     return {
