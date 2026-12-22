@@ -7565,6 +7565,36 @@ describe("the checks of a project", () => {
     return body.commit as string;
   }
 
+  it("commits a draft as the project's formatter leaves it, and one it cannot read as written", async () => {
+    const { id, head } = await started();
+    const drafts = {
+      "apps/api/src/notes.ts": "export const notes = {a:1}\n",
+      "apps/api/src/broken.ts": "export const = {\n",
+    };
+    for (const [path, content] of Object.entries(drafts)) {
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "main", path, content, base: head, baseSha: null })
+        .expect(200);
+    }
+
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "m",
+        author: { name: "Ada", email: "ada@example.com" },
+        paths: Object.keys(drafts),
+      })
+      .expect(201);
+
+    const committed = async (path: string) =>
+      (await api().get(`/projects/${id}/repository/file`).query({ branch: "main", path })).body
+        .content as string;
+    expect(await committed("apps/api/src/notes.ts")).toBe("export const notes = { a: 1 };\n");
+    expect(await committed("apps/api/src/broken.ts")).toBe("export const = {\n");
+  });
+
   it("tells drizzle-kit the columns the tool renamed in what is committed (L4)", async () => {
     const { id, head } = await started();
     const asked = vi.spyOn(executor, "startMigrations");
@@ -7721,16 +7751,33 @@ describe("the checks of a project", () => {
       .get(`/projects/${id}/repository/jobs`)
       .query({ branch: "main", kind: "lockfile" })
       .expect(200);
-    expect(body.jobs.map((job: { kind: string }) => job.kind)).toEqual(["lockfile"]);
+    // The one its creation asked, and the one of this commit.
+    expect(body.jobs.map((job: { kind: string }) => job.kind)).toEqual(["lockfile", "lockfile"]);
   });
 
   it("writes none after a commit that changes no manifest, whatever its name looks like", async () => {
     const { id, head } = await started();
+    const { commit: locked } = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "chore: package versions",
+      author: { name: "Ada", email: "ada@example.com" },
+      changes: [{ path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" }],
+    });
     const before = executor.calls.length;
 
-    await commitNew(id, head, "apps/api/src/package.json.ts");
+    await commitNew(id, locked, "apps/api/src/package.json.ts");
 
     await vi.waitFor(() => expect(jobsAsked(before)).toEqual(["startChecks"]));
+  });
+
+  it("writes the lockfile of a branch that has none, whatever the commit changes", async () => {
+    const { id, head } = await started();
+    const before = executor.calls.length;
+
+    await commitNew(id, head, "apps/api/src/notes.ts");
+
+    await vi.waitFor(() => expect(jobsAsked(before)).toEqual(["startLockfile", "startChecks"]));
   });
 
   it("writes the lockfile again when asked, then checks the branch", async () => {

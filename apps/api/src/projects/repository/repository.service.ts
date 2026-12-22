@@ -73,6 +73,13 @@ const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
 export const PLATFORM_AUTHOR = { name: "No-code tool", email: "nocode@localhost" };
 export const STARTER_MESSAGE = "chore: starter monorepo";
 const MIGRATION_MESSAGE = "chore: first database migration";
+const LOCKFILE_MESSAGE = "chore: package versions";
+
+/** What a commit of the tool formats: what `oxfmt --check` reads of a generated project. */
+const isFormatted = (path: string) =>
+  /\.(tsx?|[cm]?js|jsonc?|md|ya?ml)$/.test(path) &&
+  !path.startsWith("packages/db/migrations/") &&
+  !/(^|\/)pnpm-lock\.yaml$/.test(path);
 
 type Row = typeof repositoriesTable.$inferSelect;
 
@@ -444,6 +451,18 @@ export class RepositoryService {
         }
         return made!;
       });
+      if (body.start === "empty") {
+        // Its lockfile, which the Dockerfile of its applications and its CI need (ADR 0072):
+        // written first, so that the migration below is committed on top of it.
+        await bestEffort(this.logger, `Lockfile of ${projectId} not started`, () =>
+          this.executor.startLockfile(projectId, {
+            branch: body.defaultBranch,
+            message: LOCKFILE_MESSAGE,
+            author: PLATFORM_AUTHOR,
+            token: body.remote?.token,
+          }),
+        );
+      }
       if (body.start === "empty" && !coreOnly) {
         // The first migration of its tables, as pnpm bootstrap writes it on a developer's
         // machine: the executor writes it with the project's own drizzle-kit, and commits it
@@ -800,6 +819,34 @@ export class RepositoryService {
       );
     }
     return { content: code };
+  }
+
+  /**
+   * The changes as the project's formatter leaves them, so that the branch passes the
+   * `format:check` of its CI, whoever wrote them: the editor, the API or the tool. A file that
+   * cannot be formatted is committed as it is, and so is what the formatter does not read: bytes,
+   * the lockfile and the migrations, which the project's settings leave out.
+   */
+  async formatChanges<Change extends { path: string; content: string | null; encoding?: string }>(
+    projectId: string,
+    branch: string,
+    changes: Change[],
+  ): Promise<Change[]> {
+    let options: Promise<FormatConfig> | undefined;
+    return Promise.all(
+      changes.map(async (change) => {
+        const { path, content, encoding } = change;
+        if (content === null || encoding === "base64" || !isFormatted(path)) return change;
+        try {
+          options ??= this.formatOptions(projectId, branch);
+          const { code, errors } = await this.formatter.format(path, content, await options);
+          return errors.length > 0 ? change : { ...change, content: code };
+        } catch (error) {
+          this.logger.warn(`${path} of ${projectId} not formatted: ${messageOf(error)}`);
+          return change;
+        }
+      }),
+    );
   }
 
   /** The settings of the formatter on a branch, those that say how to write a file. */
