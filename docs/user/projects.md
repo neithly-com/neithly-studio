@@ -19,7 +19,7 @@ lost (red), what to check (amber) and what stays (green).
 
 ## The projects page
 
-The home page lists the projects as **Cards** or as a **List**. A card shows its environments on one line: those the project deploys, three at most (Local, each person's own, is left out), then **+N** to the page of the project, which shows them all; each mark turns while its state is asked, then shows it. The list is one table: a project per row, a column per environment so that the states line up (a word and an icon, a dash when nothing is deployed there), when it was opened here, and the ways to its editor, the runs of its Dev and its settings. Its columns are the three environments most projects have; **+N** beside a name counts the others. The choice is kept in this browser. Search, tags and group narrow both views.
+The home page lists the projects as **Cards** or as a **List**. A card shows its environments on one line: those the project deploys, three at most (Local, each person's own, is left out), then **+N** to the page of the project, which shows them all; each mark turns while its state is asked, then shows it. The list is one table: a project per row, a column per environment so that the states line up (a word and an icon, a dash when nothing is deployed there), when it was opened here, and the ways to its editor, the runs of its Dev and its settings. The choice is kept in this browser. Search, tags and group narrow both views.
 
 ## Applications
 

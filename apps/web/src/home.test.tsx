@@ -373,7 +373,7 @@ describe("the list view (PRJ-1)", () => {
     await expect.element(screen.getByRole("list", { name: "Tags de Boutique" })).toBeVisible();
   });
 
-  it("gives each environment a column of its own, Local left out, three at most", async () => {
+  it("gives each environment a column of its own, Local left out", async () => {
     setPreferences({ projectsView: "list" });
     const screen = await renderApp("/", { keepPreferences: true });
     await expect.poll(rows).toHaveLength(3);
@@ -384,13 +384,7 @@ describe("the list view (PRJ-1)", () => {
         .getByRole("columnheader")
         .elements()
         .map((head) => head.textContent),
-    ).toEqual(["Projet", "Production", "Dev", "Staging", "Ouvert", "Raccourcis"]);
-    // The fourth, Recette, is counted beside the name.
-    await expect
-      .element(
-        screen.getByRole("link", { name: "Tous les environnements de Boutique : 1 de plus" }),
-      )
-      .toHaveTextContent("+1");
+    ).toEqual(["Projet", "Production", "Dev", "Staging", "Recette", "Ouvert", "Raccourcis"]);
     // Each state is a link to its dashboard, which says it in a word, then its whole sentence.
     const state = table.getByRole("link", { name: /^Dev.*échecs.*3 échoués en 24 h/ });
     await expect.element(state).toBeVisible();
@@ -404,7 +398,7 @@ describe("the list view (PRJ-1)", () => {
     const screen = await renderApp("/?q=ecole", { keepPreferences: true });
     await expect.poll(rows).toEqual(["École"]);
 
-    expect(screen.getByRole("columnheader").elements()).toHaveLength(6);
+    expect(screen.getByRole("columnheader").elements()).toHaveLength(7);
   });
 
   it("opens in the list once chosen, and goes back to the cards", async () => {

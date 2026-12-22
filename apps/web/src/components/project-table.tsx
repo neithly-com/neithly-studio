@@ -41,32 +41,27 @@ export interface ProjectSection {
   projects: Project[];
 }
 
-/** The environment columns a table has room for. */
-const COLUMNS = 3;
-
 /** Those a project deploys: Local is each person's own. */
 const deployedOf = (project: Project) =>
   project.environments.filter((environment) => environment.slug !== "local");
 
 /**
- * The columns: the environments most projects have, by identifier, each as the first project that
- * has it names and colours it, in the order they are met.
+ * The columns: each environment the projects deploy, by identifier, as the first project that has
+ * it names and colours it. A project has the ones it was made with (Dev, Staging, Production).
  */
 function columnsOf(projects: Project[]) {
-  const found = new Map<string, { environment: Environment; count: number }>();
+  const columns = new Map<string, Environment>();
   for (const environment of projects.flatMap(deployedOf)) {
-    const column = found.get(environment.slug) ?? { environment, count: 0 };
-    column.count += 1;
-    found.set(environment.slug, column);
+    if (!columns.has(environment.slug)) {
+      columns.set(environment.slug, environment);
+    }
   }
-  const all = [...found.values()];
-  const kept = new Set(all.toSorted((a, b) => b.count - a.count).slice(0, COLUMNS));
-  return all.filter((column) => kept.has(column)).map((column) => column.environment);
+  return [...columns.values()];
 }
 
-/** One line from 56rem of the page; below, the name then each environment with its name. */
+/** One line from 64rem of the page; below, the name then each environment with its name. */
 const ROW =
-  "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 px-4 @4xl/page:grid @4xl/page:grid-cols-[minmax(0,1fr)_repeat(var(--columns),minmax(0,9rem))_10rem_6rem]";
+  "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 px-4 @5xl/page:grid @5xl/page:grid-cols-[minmax(0,1fr)_repeat(var(--columns),minmax(0,8rem))_8.5rem_6rem]";
 
 /**
  * The list view of the home page: one table, a column per environment so that states line up, a
@@ -91,7 +86,7 @@ export function ProjectTable({
       style={{ "--columns": columns.length } as CSSProperties}
     >
       {/* Read on a phone too, where each cell shows its own name instead. */}
-      <div role="rowgroup" className="sr-only @4xl/page:not-sr-only">
+      <div role="rowgroup" className="sr-only @5xl/page:not-sr-only">
         <div
           role="row"
           className={cn(ROW, "h-9 border-b text-xs font-medium text-muted-foreground")}
@@ -119,20 +114,19 @@ export function ProjectTable({
         <div role="rowgroup" key={section.name ?? ""} className="border-b last:border-b-0">
           {section.name !== undefined && (
             <div role="row" className="border-b bg-muted/40 px-4 py-1.5">
-              <h2
-                role="rowheader"
-                className="flex items-baseline gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-              >
-                {section.name ?? t("common:noGroup")}
-                <span className="font-mono font-medium tracking-normal">
-                  <span className="sr-only">, </span>
-                  {formatCount(section.projects.length)}
-                  <span className="sr-only">
-                    {" "}
-                    {t("home.projectsCounted", { count: section.projects.length })}
+              <div role="rowheader">
+                <h2 className="flex items-baseline gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  {section.name ?? t("common:noGroup")}
+                  <span className="font-mono font-medium tracking-normal">
+                    <span className="sr-only">, </span>
+                    {formatCount(section.projects.length)}
+                    <span className="sr-only">
+                      {" "}
+                      {t("home.projectsCounted", { count: section.projects.length })}
+                    </span>
                   </span>
-                </span>
-              </h2>
+                </h2>
+              </div>
             </div>
           )}
           <div role="presentation" className="divide-y">
@@ -150,9 +144,6 @@ function Row({ project, columns }: { project: Project; columns: Environment[] })
   const { t } = useTranslation(["projects", "common"]);
   const opened = usePreference((preferences) => preferences.opened[project.id]);
   const dev = defaultEnvironmentOf(project);
-  const others = deployedOf(project).filter(
-    (environment) => !columns.some((column) => column.slug === environment.slug),
-  ).length;
   return (
     <div role="row" className={cn(ROW, "min-h-13 py-2")}>
       <div role="rowheader" className="flex min-w-0 basis-full items-center gap-2.5">
@@ -198,41 +189,37 @@ function Row({ project, columns }: { project: Project; columns: Environment[] })
             </CutText>
           )}
         </div>
-        {others > 0 && (
-          <Link
-            {...projectLink(project.slug)}
-            aria-label={t("card.allEnvironments", { count: others, name: project.name })}
-            className="ml-auto inline-flex min-h-6 shrink-0 items-center rounded-full border px-2 text-xs font-medium text-muted-foreground tabular-nums hover:bg-muted hover:text-foreground pointer-coarse:min-h-11"
-          >
-            +{formatCount(others)}
-          </Link>
-        )}
       </div>
       {columns.map((column) => {
         const environment = project.environments.find((item) => item.slug === column.slug);
         return (
-          <div role="cell" key={column.slug} className="flex min-w-0 items-center gap-1.5 text-sm">
+          <div
+            role="cell"
+            key={column.slug}
+            className={cn(
+              "flex min-w-0 items-center gap-1.5 text-sm",
+              // Wrapped, an environment the project lacks takes no place.
+              !environment && "@max-5xl/page:hidden",
+            )}
+          >
             {environment ? (
               <StateLink project={project} environment={environment} />
             ) : (
-              // On a phone, an environment the project lacks takes no line.
-              <span className="hidden @4xl/page:inline">
-                <Nothing label={t("list.none", { name: column.name })} />
-              </span>
+              <Nothing label={t("list.none", { name: column.name })} />
             )}
           </div>
         );
       })}
-      <div role="cell" className="min-w-0 text-sm text-muted-foreground @max-4xl/page:ml-auto">
+      <div role="cell" className="min-w-0 text-sm text-muted-foreground">
         {opened ? (
           <LastOpened at={opened} /> // On a phone, a dash alone says nothing.
         ) : (
-          <span className="@max-4xl/page:sr-only">
+          <span className="@max-5xl/page:sr-only">
             <Nothing label={t("card.neverOpened")} />
           </span>
         )}
       </div>
-      <div role="cell" className="flex justify-end">
+      <div role="cell" className="ml-auto flex justify-end">
         <div role="group" aria-label={t("card.links", { name: project.name })} className="flex">
           <QuickLink
             link={projectEditorLink(project.slug)}
@@ -286,7 +273,7 @@ function Nothing({ label }: { label: string }) {
 
 /**
  * The state of an environment in its cell, a link to its dashboard: an icon and a word, a dash
- * when nothing is deployed, its whole sentence in its title and for a screen reader.
+ * when nothing is deployed, its whole sentence in its tooltip and for a screen reader.
  */
 function StateLink({ project, environment }: { project: Project; environment: Environment }) {
   const { t } = useTranslation(["projects", "common"]);
@@ -339,8 +326,8 @@ function StateLink({ project, environment }: { project: Project; environment: En
         {...overviewLink(ids)}
         className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
-        {/* Its column names it from 56rem; below, the cell does. */}
-        <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground @4xl/page:sr-only">
+        {/* Its column names it from 64rem; below, the cell does. */}
+        <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground @5xl/page:sr-only">
           <Dot environment={environment} />
           {environment.name}
         </span>
