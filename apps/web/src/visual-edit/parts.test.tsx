@@ -215,6 +215,7 @@ describe("adding, removing and renaming parts", () => {
       "Pour chaque",
       "Tant que",
       "Essayer",
+      "Transaction",
       "Groupe",
       "Dormir",
     ]);

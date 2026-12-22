@@ -6,6 +6,7 @@ import {
   Globe,
   Group,
   Hourglass,
+  Layers,
   KeyRound,
   Lock,
   type LucideIcon,
@@ -133,6 +134,7 @@ type Kind =
   | "while"
   | "switch"
   | "try"
+  | "transaction"
   | "group"
   | "sleep"
   | "http"
@@ -247,12 +249,14 @@ const namedOf = (kind: Kind) => {
 
 /**
  * What the menu offers, in the groups of P7: each kind the writer adds, and after « Appels » the
- * workflows and the functions of the project, found by their name. A transaction: not yet, the
- * writer does not add one.
+ * workflows and the functions of the project, found by their name.
  */
 const CATALOGUE: readonly { id: Section; kinds: readonly Kind[] }[] = [
   { id: "data", kinds: ["read", "list", "count", "sum", "insert", "upsert", "update", "delete"] },
-  { id: "control", kinds: ["if", "switch", "for", "while", "try", "group", "sleep"] },
+  {
+    id: "control",
+    kinds: ["if", "switch", "for", "while", "try", "transaction", "group", "sleep"],
+  },
   { id: "calls", kinds: ["http", "code", "launch", "call"] },
   { id: "events", kinds: ["emit", "wait"] },
   { id: "end", kinds: ["fail"] },
@@ -272,6 +276,7 @@ const ICONS: Record<Kind, LucideIcon> = {
   while: RotateCw,
   switch: GitFork,
   try: Shield,
+  transaction: Layers,
   group: Group,
   sleep: Moon,
   http: Globe,
@@ -367,6 +372,8 @@ function partOf(
       return { kind: "switch", subject: "true" };
     case "try":
       return { kind: "try" };
+    case "transaction":
+      return { kind: "transaction", key: "save" };
     case "group":
       return { kind: "group", key: "group" };
     case "sleep":
@@ -419,6 +426,7 @@ function nameOf(part: NewPart) {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return part.key;
     case "for":
       return part.item;
