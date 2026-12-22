@@ -297,6 +297,9 @@ export function NewWorkflowDialog({
   const shown =
     (elementFolder.placed ? placeProblem : undefined) ??
     (elementFolder.noApplication ? t("pieces.noApi") : undefined) ??
+    (elementFolder.failure !== undefined
+      ? t("failed", { reason: repositoryRefusal(elementFolder.failure) })
+      : undefined) ??
     (tried && !takenBy ? problem : undefined) ??
     failure;
   return (

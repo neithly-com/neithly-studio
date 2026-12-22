@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,7 +9,12 @@ import { Combobox } from "#src/components/ui/combobox";
 import { Field } from "#src/components/ui/field";
 import { RequiredLabel } from "#src/components/ui/required-label";
 
-/** The source of each application of the branch, those only drafts make included. */
+const isMissing = (error: unknown) => (error as { status?: number } | null)?.status === 404;
+
+/**
+ * The source of each application of the branch that can hold an element, those only drafts make
+ * included: a module must provide it, which a website or an API in another language has none of.
+ */
 function useApplicationSources({
   projectId,
   branch,
@@ -20,24 +25,41 @@ function useApplicationSources({
   branch: string;
   drafts: Drafts;
   enabled: boolean;
-}) {
-  const tree = useQuery(
+}): { sources: string[] | undefined; failure: unknown } {
+  const read = (path: string, on: boolean) =>
     getReadRepositoryTreeQueryOptions(
       projectId,
-      { branch, path: "apps" },
-      { query: { enabled, retry: false, staleTime: 30_000 } },
-    ),
+      { branch, path },
+      { query: { enabled: on, retry: false, staleTime: 30_000 } },
+    );
+  const tree = useQuery(read("apps", enabled));
+  const added = drafts.drafts.flatMap((draft) => (draft.kind === "added" ? [draft.path] : []));
+  const candidates = [
+    ...new Set([
+      ...(tree.data?.entries ?? []).flatMap((entry) =>
+        entry.type === "folder" ? [`${entry.path}/src`] : [],
+      ),
+      ...added.flatMap((path) => sourceOf(path) ?? []),
+    ]),
+  ].toSorted();
+  const inside = useQueries({ queries: candidates.map((source) => read(source, enabled)) });
+
+  // With no application on the branch, it has no folder `apps/`; one with no `src/` holds none.
+  const failure = [tree, ...inside].find(
+    (query) => query.data === undefined && query.isError && !isMissing(query.error),
+  )?.error;
+  const known =
+    (tree.data !== undefined || isMissing(tree.error)) &&
+    inside.every((query) => query.data !== undefined || isMissing(query.error));
+  const sources = candidates.filter((source, at) =>
+    [
+      ...(inside[at]?.data?.entries ?? []).flatMap((entry) =>
+        entry.type === "file" ? [entry.path] : [],
+      ),
+      ...added.filter((path) => path.startsWith(`${source}/`)),
+    ].some((path) => path.endsWith(".module.ts")),
   );
-  const drafted = drafts.drafts.flatMap((draft) =>
-    draft.kind === "added" ? (sourceOf(draft.path) ?? []) : [],
-  );
-  const committed = (tree.data?.entries ?? []).flatMap((entry) =>
-    entry.type === "folder" ? [`${entry.path}/src`] : [],
-  );
-  // With no application on the branch, it has no folder `apps/`.
-  const read =
-    tree.data !== undefined || (tree.error as { status?: number } | null)?.status === 404;
-  return read ? [...new Set([...committed, ...drafted])].toSorted() : undefined;
+  return { sources: known ? sources : undefined, failure };
 }
 
 /**
@@ -59,7 +81,12 @@ export function useElementFolder({
 }) {
   const [chosen, setChosen] = useState<string>();
   const outside = sourceOf(folder) === undefined;
-  const sources = useApplicationSources({ projectId, branch, drafts, enabled: open && outside });
+  const { sources, failure } = useApplicationSources({
+    projectId,
+    branch,
+    drafts,
+    enabled: open && outside,
+  });
   const place = chosen ?? (outside && sources?.length === 1 ? sources[0]! : folder);
   const own = useSourceFolders({ projectId, branch, folder: place, drafts, open });
   return {
@@ -69,6 +96,8 @@ export function useElementFolder({
     folders: outside ? [...new Set([...(sources ?? []), ...own])].toSorted() : own,
     /** The branch holds no application to put it in. */
     noApplication: outside && sources?.length === 0,
+    /** Why the applications could not be read, when they could not. */
+    failure,
     choose: setChosen,
     reset: () => setChosen(undefined),
   };
@@ -89,6 +118,7 @@ export function ElementFolderField({
       <Combobox
         id={id}
         value={folder.placed ? folder.place : ""}
+        required
         mono
         disabled={disabled || folder.folders.length === 0}
         placeholder={t("folderChoose")}

@@ -280,6 +280,63 @@ beforeEach(() => {
 const editor = "/projects/boutique/editor";
 
 describe("a new workflow", () => {
+  /** The window opened from the root of the repository, with these folders in it. */
+  async function fromRoot(
+    answer: (path: string) => ReturnType<typeof folder | typeof file>[] | number,
+  ) {
+    worker.use(
+      http.get("*/projects/:projectId/repository/tree", ({ request }) => {
+        const path = new URL(request.url).searchParams.get("path") ?? "";
+        const entries = answer(path);
+        return typeof entries === "number"
+          ? HttpResponse.json({ statusCode: entries, problem: "not_found" }, { status: entries })
+          : HttpResponse.json({ branch: "main", path, entries });
+      }),
+    );
+    const screen = await renderApp(editor);
+    await newWorkflow(screen);
+    return screen.getByRole("dialog", { name: "Nouveau workflow" });
+  }
+
+  it("offers, from the root, the applications with a module, and takes none of several", async () => {
+    const more: typeof trees = {
+      apps: [folder("apps/api"), folder("apps/billing"), folder("apps/web")],
+      "apps/billing/src": [file("apps/billing/src/app.module.ts")],
+      "apps/web/src": [file("apps/web/src/main.tsx")],
+    };
+    const dialog = await fromRoot((path) => more[path] ?? trees[path] ?? []);
+    const field = dialog.getByRole("combobox", { name: "Dossier" });
+    await expect.element(field, SOON).toBeEnabled();
+    await expect.element(field).toHaveValue("");
+    await expect.element(field).toBeRequired();
+    await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
+    await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
+
+    await field.click();
+    const options = () =>
+      [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+    await expect.poll(options).toEqual(["apps/api/src/", "apps/billing/src/"]);
+    await userEvent.click(document.querySelector('[role="option"]')!);
+
+    await expect.element(field).toHaveValue("apps/api/src/");
+  });
+
+  it("says, from the root, that an application is to be added when there is none", async () => {
+    const dialog = await fromRoot((path) => (path.startsWith("apps") ? 404 : (trees[path] ?? [])));
+
+    await expect
+      .element(dialog.getByRole("alert"), SOON)
+      .toHaveTextContent("Le moteur de workflows a besoin d'une API : ajoutez-en une d'abord.");
+    await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
+  });
+
+  it("says, from the root, that the applications could not be read", async () => {
+    const dialog = await fromRoot((path) => (path.startsWith("apps") ? 503 : (trees[path] ?? [])));
+
+    await expect.element(dialog.getByRole("alert"), SOON).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
+  });
+
   it("writes its file, its provider and its route as drafts, then opens it, added in the tree", async () => {
     const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
     await newWorkflow(screen);

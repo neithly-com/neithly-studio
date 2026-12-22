@@ -77,10 +77,7 @@
     "moves": "What the module above lists of this folder (workflows, functions, events, controllers) and the routes they serve move into the new module, with a controller made for the routes when it has none.",
     "creates": "Creates <file>{{file}}</file> and adds it to the imports of <file>{{parent}}</file>. As drafts, until the commit."
   },
-  "inRoot": "In the root of the repository",
-  "in": "In <path>{{path}}</path>",
   "nameOf": "Already the name of {{file}}",
-  "asDraft": "As drafts, until the commit.",
   "page": {
     "title": "New documentation page",
     "label": "Title of the page",
