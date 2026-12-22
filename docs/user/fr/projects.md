@@ -62,4 +62,10 @@ Dans les réglages d'un projet, **Général** contient ce que montre sa carte : 
 
 Les réglages d'un projet, d'un environnement ou d'une application sont des cartes, une par sujet. Ce qui supprime ou abandonne demande d'abord, et dit ce qui est perdu (rouge), à vérifier (orange) et conservé (vert).
 
-La page d'un projet peut porter un **bandeau**, une bande de couleur en haut : choisissez **Ajouter un bandeau** (ou **Changer le bandeau**), ou **Retirer le bandeau**.
+## Bannière et icône
+
+La page d'un projet peut porter une bannière : une bande en haut, qui est une image ou une couleur de
+la palette. Réglez-la dans les **Réglages du projet**, carte **Apparence** : **Choisir une image**
+(PNG, JPEG, WebP ou GIF, 2 Mo au plus), ou une couleur en dessous ; **Retirer l'image** l'enlève.
+L'icône d'un projet peut aussi être une image (256 Ko au plus, carrée) : elle prend la place de
+l'icône du jeu sur la carte, la page et la barre latérale. Les fichiers SVG ne sont pas pris.

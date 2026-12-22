@@ -86,7 +86,6 @@ export function workflowTestSource(place: Place, workflow: Workflow) {
     const valid = path.replaceAll(/:(\w+)/g, (_, param: string) =>
       String(sampleOf(fields[param]!)),
     );
-    imports.addDefault("supertest", "request");
     if (access === "key") {
       cases.push(
         [
@@ -107,6 +106,10 @@ export function workflowTestSource(place: Place, workflow: Workflow) {
           `});`,
         ].join("\n"),
       );
+    }
+    // A public route with nothing to break sends no request, and its lint refuses an unused import.
+    if (access === "key" || refused) {
+      imports.addDefault("supertest", "request");
     }
     if (access === "key") {
       setup = `const KEY = "a-key-of-the-api-for-the-tests-only-0000";\n`;
@@ -135,8 +138,8 @@ export function workflowTestSource(place: Place, workflow: Workflow) {
 /**
  * The test of a module with routes, beside its Nest module (`orders.module.test.ts`): that the app
  * serves every route its workflows declare, whatever the answer (a route that is not mounted is
- * the only thing it calls a failure). What a route does is the test of its workflow, and of the
- * project.
+ * the only thing it calls a failure, known by the message of Nest: the 404 of a workflow that finds
+ * no row is an answer). What a route does is the test of its workflow, and of the project.
  */
 export function moduleTestSource(place: Place, workflows: Workflow[]) {
   const routes = workflows.flatMap((workflow) =>
@@ -161,8 +164,9 @@ export function moduleTestSource(place: Place, workflows: Workflow[]) {
     const key = trigger.access === "key" ? `.set("x-api-key", KEY)` : "";
     return [
       `it(${json(`serves ${trigger.method} ${trigger.path} (${id})`)}, async () => {`,
-      `const { status } = await request(app.getHttpServer()).${trigger.method.toLowerCase()}(${json(path)})${key}.send({});`,
-      `expect(status).not.toBe(404);`,
+      `const { text } = await request(app.getHttpServer()).${trigger.method.toLowerCase()}(${json(path)})${key}.send({});`,
+      // Without the path, which Nest gives encoded.
+      `expect(text).not.toContain(${json(`Cannot ${trigger.method} /`)});`,
       `});`,
     ].join("\n");
   });

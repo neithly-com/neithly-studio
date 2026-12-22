@@ -1,5 +1,6 @@
 import type { PlaceColor, PlaceIcon } from "@repo/schemas";
 
+import { projectImageUrl } from "#src/lib/project-images";
 import { PLACE_COLOR, PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
@@ -19,21 +20,37 @@ export function ProjectMark({
   project,
   className,
 }: {
-  project: { name: string; icon: PlaceIcon | null; color: PlaceColor | null };
+  project: {
+    id?: string;
+    name: string;
+    icon: PlaceIcon | null;
+    color: PlaceColor | null;
+    iconImageAt?: string | null;
+  };
   className?: string;
 }) {
   const color = project.color ? PLACE_COLOR[project.color] : undefined;
   const Icon = project.icon ? PLACE_ICON[project.icon] : undefined;
+  const image =
+    project.id !== undefined
+      ? projectImageUrl({ id: project.id, iconImageAt: project.iconImageAt }, "icon")
+      : undefined;
   return (
     <span
       aria-hidden
       className={cn(
-        "grid size-5 shrink-0 place-items-center rounded text-[0.65rem] font-semibold uppercase [&_svg]:size-3.5!",
+        "grid size-5 shrink-0 place-items-center overflow-hidden rounded text-[0.65rem] font-semibold uppercase [&_svg]:size-3.5!",
         color ? cn(color.tint, color.text) : "bg-sidebar-accent",
         className,
       )}
     >
-      {Icon ? <Icon /> : initialOf(project.name)}
+      {image ? (
+        <img src={image} alt="" className="size-full object-cover" />
+      ) : Icon ? (
+        <Icon />
+      ) : (
+        initialOf(project.name)
+      )}
     </span>
   );
 }

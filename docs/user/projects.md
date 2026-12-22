@@ -62,4 +62,10 @@ In the settings of a project, **General** holds what its card shows: a descripti
 
 The settings of a project, an environment or an application are cards, one per subject. Anything that deletes or discards asks first, and says what is lost (red), what to check (amber) and what stays (green).
 
-A project page can carry a **banner**, a band of colour at the top: choose **Add a banner** (or **Change the banner**), or **Remove the banner**.
+## Banner and icon
+
+A project page can carry a banner: a band at the top, which is an image or a colour of the palette.
+Set it in **Project settings**, in the **Appearance** card: **Choose an image** (PNG, JPEG, WebP or
+GIF, 2 MB at most), or pick a colour below it; **Remove the image** takes it away. The icon of a
+project can be an image too (256 KB at most, square): it takes the place of the icon of the set on
+the card, the page and the sidebar. SVG files are not taken.

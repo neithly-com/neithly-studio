@@ -20,7 +20,7 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 2. Give each one a status: covered (with the test that proves it), missing, or defect.
 3. Update the project's test plan (**profile: test plan**) with these statuses, if the project keeps one.
 4. **Missing condition, correct behaviour**: write the missing test on the current branch; it must pass. Commit `test(<scope>): …`.
-5. **Defect found** (the code misbehaves): do not fix it. Open a GitHub issue (`gh issue create`) for the `fixer` agent, with:
+5. **Defect found** (the code misbehaves): do not fix it. Open a GitHub issue of type Bug (`gh issue create`) for the `fixer` agent, with:
    - a short, user-facing title;
    - the use case and the condition;
    - reproduction steps, expected behaviour, observed behaviour;

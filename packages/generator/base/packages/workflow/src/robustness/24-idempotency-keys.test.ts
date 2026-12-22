@@ -64,7 +64,10 @@ describe("an idempotency key on a workflow run in a request", () => {
   it("runs once, then gives the first answer back to a request that repeats it (N)", async () => {
     const engine = await t.engine({ workflows: [], roles: false });
     let replays = 0;
-    const options = { idempotencyKey: "click-1", onReplay: () => void replays++ };
+    const onReplay = () => {
+      replays += 1;
+    };
+    const options = { idempotencyKey: "click-1", onReplay };
 
     const first = await engine.runSync(invoicing(), { order: "o1" }, options);
     const again = await engine.runSync(invoicing(), { order: "o1" }, options);
