@@ -1,0 +1,512 @@
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+
+import type { INestApplication } from "@nestjs/common";
+import {
+  accountsTable,
+  type Db,
+  invitationProjectsTable,
+  invitationsTable,
+  projectMembersTable,
+  projectsTable,
+  repositoriesTable,
+} from "@repo/db";
+import { eq, sql } from "drizzle-orm";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { WebSocket } from "ws";
+
+import { AccountsService } from "#src/accounts/accounts.service";
+import { GithubClient } from "#src/accounts/github-client";
+import { NO_PASSWORD } from "#src/accounts/passwords";
+import { SESSION_COOKIE } from "#src/accounts/session-cookie";
+import { DB } from "#src/database";
+import { nowhere, startApp } from "#src/testing";
+
+// Alone in its group (vitest.config.ts): it needs accounts and projects that no other file empties.
+let app: INestApplication;
+let db: Db;
+let port: number;
+
+const SECRET = "ab".repeat(32);
+const NEW = { name: "Grace", email: "grace@example.com", password: "a new password" };
+const MISSING = "00000000-0000-7000-8000-000000000000";
+
+/** GitHub, for an invitation accepted with it: every code is the same person. */
+const github = {
+  enabled: () => true,
+  authorizeUrl: (_redirect: string, state: string) => `https://github.com/?state=${state}`,
+  identityOf: async () => ({ id: 7, login: "ada", name: "Ada L.", email: "ada@github.example" }),
+};
+
+const start = (secret = SECRET) =>
+  startApp({
+    sessions: "real",
+    env: { ENVIRONMENT_KEYS_SECRET: secret, EXECUTOR_URL: `http://${nowhere}` },
+    override: (builder) => builder.overrideProvider(GithubClient).useValue(github),
+  });
+
+beforeAll(async () => {
+  app = await start();
+  db = app.get<Db>(DB);
+  await app.listen(0, "127.0.0.1");
+  port = (app.getHttpServer().address() as AddressInfo).port;
+});
+
+afterAll(async () => {
+  await db?.delete(accountsTable);
+  await db?.delete(projectsTable);
+  await app?.close();
+});
+
+const api = () => request(app.getHttpServer());
+
+/** An account and its session, made without its password: scrypt is slow on purpose. */
+async function signedIn(role: string) {
+  const [row] = await db
+    .insert(accountsTable)
+    .values({ email: `${role}@example.com`, name: role, passwordHash: NO_PASSWORD, role })
+    .returning();
+  const token = await app.get(AccountsService).openSession(row!.id, null);
+  return { id: row!.id, cookie: `${SESSION_COOKIE}=${token}` };
+}
+
+function cookieOf(response: request.Response) {
+  return String(response.headers["set-cookie"]![0]).split(";")[0]!;
+}
+
+async function project(slug: string) {
+  const [row] = await db.insert(projectsTable).values({ slug, name: slug }).returning();
+  return row!.id;
+}
+
+const assign = (accountId: string, ...projectIds: string[]) =>
+  db.insert(projectMembersTable).values(projectIds.map((projectId) => ({ projectId, accountId })));
+
+const seenBy = async (headers: Record<string, string>) =>
+  (await api().get("/projects").set(headers).expect(200)).body.projects.map(
+    ({ slug }: { slug: string }) => slug,
+  );
+
+async function keyOf(cookie: string, readOnly = false) {
+  const { body } = await api()
+    .post("/account/api-keys")
+    .set("Cookie", cookie)
+    .send({ name: "Assistant", readOnly })
+    .expect(201);
+  return { Authorization: `Bearer ${body.key}` };
+}
+
+type Person = { id: string; cookie: string };
+let admin: Person;
+let developer: Person;
+let reader: Person;
+let shop: string;
+let secret: string;
+
+beforeEach(async () => {
+  await db.delete(accountsTable);
+  await db.delete(projectsTable);
+  admin = await signedIn("admin");
+  developer = await signedIn("developer");
+  reader = await signedIn("reader");
+  shop = await project("shop");
+  secret = await project("secret");
+});
+
+/** Every route of the application, as Express holds them: `GET /projects/:projectId`. */
+function routes() {
+  const { stack } = (
+    app.getHttpAdapter().getInstance() as {
+      router: {
+        stack: { route?: { path: string | string[]; methods: Record<string, boolean> } }[];
+      };
+    }
+  ).router;
+  return stack.flatMap(({ route }) =>
+    route
+      ? [route.path]
+          .flat()
+          .flatMap((path) => Object.keys(route.methods).map((method) => ({ method, path })))
+      : [],
+  );
+}
+
+describe("the projects an account reaches", () => {
+  it("shows an admin every project, and the others those they are assigned to", async () => {
+    await assign(developer.id, shop);
+    expect(await seenBy({ Cookie: admin.cookie })).toEqual(["secret", "shop"]);
+    expect(await seenBy({ Cookie: developer.cookie })).toEqual(["shop"]);
+    expect(await seenBy({ Cookie: reader.cookie })).toEqual([]);
+  });
+
+  it("names the project of every route under projects/ `projectId`, which the guard reads", () => {
+    const others = routes().filter(
+      ({ path }) => path.startsWith("/projects/:") && !path.startsWith("/projects/:projectId"),
+    );
+    expect(others).toEqual([]);
+    // The walk sees the routes: without this, an empty list would prove nothing.
+    expect(
+      routes().filter(({ path }) => path.startsWith("/projects/:projectId")).length,
+    ).toBeGreaterThan(90);
+  });
+
+  it("answers 404 on every route of a project of others, as if it did not exist", async () => {
+    await assign(developer.id, shop);
+    const answers: Record<string, unknown> = {};
+    for (const { method, path } of routes()) {
+      if (!path.startsWith("/projects/:projectId")) continue;
+      const send = api();
+      const url = path.replace(":projectId", secret).replaceAll(/:\w+/g, MISSING);
+      const response = await send[method as "get"](url)
+        .set("Cookie", developer.cookie)
+        .send(method === "get" ? undefined : {});
+      if (response.status !== 404 || response.body.problem !== "no_such_project") {
+        answers[`${method} ${path}`] = [response.status, response.body];
+      }
+    }
+    expect(answers).toEqual({});
+    expect(await db.select().from(projectsTable)).toHaveLength(2);
+  });
+
+  it("gives an unknown project and one of others the same answer", async () => {
+    const [unknown, others] = await Promise.all(
+      [MISSING, secret].map((id) =>
+        api().get(`/projects/${id}/views`).set("Cookie", developer.cookie).expect(404),
+      ),
+    );
+    expect(others!.body).toEqual(unknown!.body);
+    await api().get("/projects/nothing/views").set("Cookie", developer.cookie).expect(400);
+  });
+
+  it("opens the routes of a project they are assigned to, each with their role", async () => {
+    await assign(developer.id, shop);
+    await assign(reader.id, shop);
+    const rename = { name: "Renamed" };
+    await api().get(`/projects/${shop}/views`).set("Cookie", reader.cookie).expect(200);
+    await api().patch(`/projects/${shop}`).set("Cookie", reader.cookie).send(rename).expect(403);
+    await api().patch(`/projects/${shop}`).set("Cookie", developer.cookie).send(rename).expect(200);
+    await api().patch(`/projects/${secret}`).set("Cookie", admin.cookie).send(rename).expect(200);
+  });
+
+  it("reads the projects again at each request: one taken away closes at once", async () => {
+    await assign(developer.id, shop);
+    await api().get(`/projects/${shop}/views`).set("Cookie", developer.cookie).expect(200);
+    await api()
+      .patch(`/people/${developer.id}`)
+      .set("Cookie", admin.cookie)
+      .send({ role: "developer", projectIds: [] })
+      .expect(200);
+    await api().get(`/projects/${shop}/views`).set("Cookie", developer.cookie).expect(404);
+  });
+
+  it("gives a key the projects of its account, and no other", async () => {
+    await assign(developer.id, shop);
+    const key = await keyOf(developer.cookie);
+    expect(await seenBy(key)).toEqual(["shop"]);
+    await api().get(`/projects/${shop}/views`).set(key).expect(200);
+    await api().get(`/projects/${secret}/views`).set(key).expect(404);
+  });
+
+  it("gives a read only key of an admin every project, though it acts as a reader", async () => {
+    const key = await keyOf(admin.cookie, true);
+    expect(await seenBy(key)).toEqual(["secret", "shop"]);
+    await api().get(`/projects/${secret}/views`).set(key).expect(200);
+    await api().patch(`/projects/${secret}`).set(key).send({ name: "No" }).expect(403);
+  });
+
+  it("lets only an admin make a project, with a key that writes too", async () => {
+    for (const { cookie } of [developer, reader]) {
+      const { body } = await api().post("/projects").set("Cookie", cookie).send({}).expect(403);
+      expect(body.problem).toMatch(/^(admin_only|reader_read_only)$/);
+    }
+    await api()
+      .post("/projects")
+      .set(await keyOf(developer.cookie))
+      .send({ name: "By key", applications: [] })
+      .expect(403);
+    await api()
+      .post("/projects")
+      .set(await keyOf(admin.cookie))
+      .send({ name: "By key", applications: [] })
+      .expect(201);
+  });
+
+  it("asks nothing while the tool has no account", async () => {
+    await db.delete(accountsTable);
+    expect(await seenBy({})).toEqual(["secret", "shop"]);
+    await api().get(`/projects/${secret}/views`).expect(200);
+    await api().post("/projects").send({ name: "First", applications: [] }).expect(201);
+  });
+
+  it("sends the kept key of a project to those who reach it alone, asked in a body", async () => {
+    const test = (cookie: string) =>
+      api()
+        .post("/connection-tests")
+        .set("Cookie", cookie)
+        .send({
+          type: "api",
+          url: `http://${nowhere}`,
+          stored: { projectId: shop, environmentId: MISSING, applicationId: MISSING },
+        });
+    expect((await test(developer.cookie).expect(404)).body.problem).toBe("no_such_project");
+    // Assigned, they are told of the key: this project has none.
+    await assign(developer.id, shop);
+    expect((await test(developer.cookie).expect(400)).body.problem).toBe("no_key_here");
+    expect((await test(admin.cookie).expect(400)).body.problem).toBe("no_key_here");
+  });
+
+  it("leaves the projects of others out of what the extensions serve", async () => {
+    await assign(developer.id, shop);
+    await db.insert(repositoriesTable).values([{ projectId: shop }, { projectId: secret }]);
+    // No executor answers here: each project that is looked into counts as unread.
+    const unread = async ({ cookie }: Person) =>
+      (await api().get("/extensions").set("Cookie", cookie).expect(200)).body.unread;
+    expect(await unread(admin)).toBe(2);
+    expect(await unread(developer)).toBe(1);
+    expect(await unread(reader)).toBe(0);
+  });
+
+  it("closes the language server of a project of others, and opens that of theirs", async () => {
+    await assign(developer.id, shop);
+    const open = (id: string, cookie?: string) => {
+      const socket = new WebSocket(
+        `ws://127.0.0.1:${port}/projects/${id}/repository/lsp?branch=dev`,
+        { headers: { origin: `http://127.0.0.1:${port}`, ...(cookie ? { cookie } : {}) } },
+      );
+      socket.on("error", () => {});
+      return socket;
+    };
+    const refusal = async (socket: WebSocket) =>
+      ((await once(socket, "unexpected-response")) as [unknown, { statusCode: number }])[1]
+        .statusCode;
+    expect(await refusal(open(secret, developer.cookie))).toBe(404);
+    expect(await refusal(open(shop))).toBe(401);
+    // Past the check: the project has no repository, which the relay says with a close of its own.
+    expect((await once(open(shop, developer.cookie), "close"))[0]).toBe(4404);
+    expect((await once(open(secret, admin.cookie), "close"))[0]).toBe(4404);
+  });
+});
+
+describe("assigning the projects", () => {
+  const change = (person: Person, body: object, by = admin) =>
+    api().patch(`/people/${person.id}`).set("Cookie", by.cookie).send(body);
+
+  it("replaces the role and the projects of a person together, and lists them", async () => {
+    await assign(reader.id, shop);
+    const { body } = await change(reader, {
+      role: "developer",
+      projectIds: [secret, secret],
+    }).expect(200);
+    expect(body).toMatchObject({ role: "developer", projectIds: [secret] });
+    const { body: list } = await api().get("/people").set("Cookie", admin.cookie).expect(200);
+    expect(
+      Object.fromEntries(
+        list.people.map((one: { name: string; projectIds: string[] }) => [
+          one.name,
+          one.projectIds,
+        ]),
+      ),
+    ).toEqual({ admin: [], developer: [], reader: [secret] });
+  });
+
+  it("keeps the projects when only the role is sent, through a time as an admin", async () => {
+    await assign(developer.id, shop);
+    await change(developer, { role: "admin" }).expect(200);
+    expect(await seenBy({ Cookie: developer.cookie })).toEqual(["secret", "shop"]);
+    await change(developer, { role: "developer" }).expect(200);
+    expect(await seenBy({ Cookie: developer.cookie })).toEqual(["shop"]);
+  });
+
+  it("changes nothing when a project is gone, nor when it would leave no admin", async () => {
+    await assign(reader.id, shop);
+    const { body } = await change(reader, {
+      role: "developer",
+      projectIds: [secret, MISSING],
+    }).expect(404);
+    expect(body.problem).toBe("no_such_project");
+    await change(admin, { role: "reader", projectIds: [shop] }).expect(409);
+    const rows = await db.select().from(accountsTable).where(eq(accountsTable.id, reader.id));
+    expect(rows[0]!.role).toBe("reader");
+    expect(await db.select().from(projectMembersTable)).toMatchObject([
+      { accountId: reader.id, projectId: shop },
+    ]);
+  });
+
+  it("is refused to a developer, to a key, and for what is no project", async () => {
+    const body = { role: "developer", projectIds: [secret] };
+    await change(developer, body, developer).expect(403);
+    await api()
+      .patch(`/people/${developer.id}`)
+      .set(await keyOf(admin.cookie))
+      .send(body)
+      .expect(403);
+    await change(developer, { role: "developer", projectIds: ["shop"] }).expect(400);
+  });
+
+  it("ends on one of the two lists that two admins send at once", async () => {
+    await Promise.all([
+      change(reader, { role: "reader", projectIds: [shop] }).expect(200),
+      change(reader, { role: "reader", projectIds: [secret] }).expect(200),
+    ]);
+    expect(await seenBy({ Cookie: reader.cookie })).toHaveLength(1);
+  });
+
+  it("leaves every project to the admin who hands the role over", async () => {
+    await api().post(`/people/${developer.id}/hand-over`).set("Cookie", admin.cookie).expect(200);
+    expect(await seenBy({ Cookie: admin.cookie })).toEqual(["secret", "shop"]);
+    expect(await seenBy({ Cookie: developer.cookie })).toEqual(["secret", "shop"]);
+  });
+
+  it("forgets a project that is deleted, and an account that is removed", async () => {
+    await assign(developer.id, shop, secret);
+    await db.delete(projectsTable).where(eq(projectsTable.id, shop));
+    expect(await seenBy({ Cookie: developer.cookie })).toEqual(["secret"]);
+    await api().delete(`/people/${developer.id}`).set("Cookie", admin.cookie).expect(204);
+    expect(await db.select().from(projectMembersTable)).toEqual([]);
+  });
+});
+
+describe("the invitations and their projects", () => {
+  async function invite(body: object) {
+    const response = await api()
+      .post("/invitations")
+      .set("Cookie", admin.cookie)
+      .send(body)
+      .expect(201);
+    return response.body as { id: string; token: string; projectIds: string[] };
+  }
+  const waiting = async (on = app) =>
+    (await request(on.getHttpServer()).get("/invitations").set("Cookie", admin.cookie).expect(200))
+      .body.invitations;
+
+  it("assigns the account it makes to its projects", async () => {
+    const { token } = await invite({ role: "developer", projectIds: [shop, shop] });
+    const joined = await api()
+      .post("/session/invitations")
+      .send({ token, ...NEW })
+      .expect(201);
+    expect(await seenBy({ Cookie: cookieOf(joined) })).toEqual(["shop"]);
+    expect(await db.select().from(invitationProjectsTable)).toEqual([]);
+  });
+
+  it("assigns an account made with GitHub too", async () => {
+    const { token } = await invite({ role: "reader", projectIds: [secret] });
+    const trip = await api().get(`/session/github/start?intent=invite&token=${token}`).expect(302);
+    const state = new URL(trip.headers.location!).searchParams.get("state")!;
+    await api()
+      .get(`/session/github/callback?code=ada&state=${state}`)
+      .set("Cookie", cookieOf(trip))
+      .expect("location", "/?github=signed-in");
+    const [ada] = await db
+      .select()
+      .from(accountsTable)
+      .where(eq(accountsTable.email, "ada@github.example"));
+    expect(await db.select().from(projectMembersTable)).toMatchObject([
+      { accountId: ada!.id, projectId: secret },
+    ]);
+  });
+
+  it("says of a link that waits its role, its projects, its author, and gives it again", async () => {
+    const made = await invite({ role: "reader", projectIds: [shop] });
+    expect(await waiting()).toEqual([
+      expect.objectContaining({
+        id: made.id,
+        role: "reader",
+        projectIds: [shop],
+        createdBy: "admin",
+        token: made.token,
+      }),
+    ]);
+  });
+
+  it("gives the waiting links to the admins alone, and never to a key", async () => {
+    await invite({ role: "reader" });
+    await api().get("/invitations").set("Cookie", developer.cookie).expect(403);
+    await api().get("/invitations").set("Cookie", reader.cookie).expect(403);
+    await api()
+      .get("/invitations")
+      .set(await keyOf(admin.cookie))
+      .expect(403);
+  });
+
+  it("keeps the token sealed for its invitation: a copy to another row does not open", async () => {
+    const one = await invite({ role: "reader" });
+    const other = await invite({ role: "admin" });
+    const rows = await db.select().from(invitationsTable);
+    expect(JSON.stringify(rows)).not.toContain(one.token);
+    const sealed = rows.find((row) => row.id === other.id)!.token;
+    await db.update(invitationsTable).set({ token: sealed }).where(eq(invitationsTable.id, one.id));
+    expect(
+      (await waiting()).map(({ id, token }: { id: string; token: string }) => [id, token]),
+    ).toEqual([
+      [one.id, null],
+      [other.id, other.token],
+    ]);
+  });
+
+  it("lists a link made before the tokens were kept, or with another secret, which still works", async () => {
+    const { id, token } = await invite({ role: "reader", projectIds: [shop] });
+    const other = await start("cd".repeat(32));
+    try {
+      expect(await waiting(other)).toMatchObject([{ id, token: null, projectIds: [shop] }]);
+    } finally {
+      await other.close();
+    }
+    await db.update(invitationsTable).set({ token: null });
+    expect(await waiting()).toMatchObject([{ id, token: null }]);
+    await api()
+      .post("/session/invitations")
+      .send({ token, ...NEW })
+      .expect(201);
+  });
+
+  it("carries no project for an admin, who reaches them all", async () => {
+    expect((await invite({ role: "admin", projectIds: [shop] })).projectIds).toEqual([]);
+  });
+
+  it("loses a project deleted meanwhile, and still makes the account", async () => {
+    const { token } = await invite({ role: "developer", projectIds: [shop, secret] });
+    await db.delete(projectsTable).where(eq(projectsTable.id, shop));
+    const joined = await api()
+      .post("/session/invitations")
+      .send({ token, ...NEW })
+      .expect(201);
+    expect(await seenBy({ Cookie: cookieOf(joined) })).toEqual(["secret"]);
+  });
+
+  it("makes the account while one of its projects is being deleted", async () => {
+    const { token } = await invite({ role: "developer", projectIds: [shop, secret] });
+    const waiting = async () =>
+      (
+        await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from pg_stat_activity
+              where datname = current_database() and wait_event_type = 'Lock'`,
+        )
+      ).rows[0]!.n;
+    let joining: Promise<request.Response> | undefined;
+    await db.transaction(async (tx) => {
+      // The deletion holds the project; the invitation waits for it, holding nothing it needs.
+      await tx.select().from(projectsTable).where(eq(projectsTable.id, shop)).for("update");
+      joining = api()
+        .post("/session/invitations")
+        .send({ token, ...NEW })
+        .then((response) => response);
+      await expect.poll(waiting, { timeout: 5000 }).toBe(1);
+      await tx.delete(projectsTable).where(eq(projectsTable.id, shop));
+    });
+    const joined = await joining!;
+    expect(joined.status).toBe(201);
+    expect(await seenBy({ Cookie: cookieOf(joined) })).toEqual(["secret"]);
+  });
+
+  it("refuses a project that is gone, and makes no link", async () => {
+    const { body } = await api()
+      .post("/invitations")
+      .set("Cookie", admin.cookie)
+      .send({ role: "reader", projectIds: [MISSING] })
+      .expect(404);
+    expect(body.problem).toBe("no_such_project");
+    expect(await db.select().from(invitationsTable)).toEqual([]);
+  });
+});
