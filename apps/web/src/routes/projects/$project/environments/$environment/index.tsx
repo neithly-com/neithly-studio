@@ -40,6 +40,7 @@ import {
 } from "#src/lib/environment";
 import { environmentSettingsLink, type EnvironmentPlace, runsLink } from "#src/lib/links";
 import { lastLocalHealth } from "#src/lib/local/relay";
+import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 // In `$environment/index.tsx` and not `$environment.tsx`: a route file whose name starts with
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
 
 function EnvironmentPage() {
   const { t } = useTranslation(["dashboard", "common"]);
+  const canWrite = useCanWrite();
   const params = Route.useParams();
   const { projects, project, environment, missing, place } = usePlace(
     params.project,
@@ -100,11 +102,12 @@ function EnvironmentPage() {
       ? undefined
       : data?.applications.find((application) => application.state !== "up");
   // Where a refused key or a wrong address is mended; not Dev's, which are the tool's.
-  const toSettings = environment.deployedByTool ? undefined : (
-    <Link {...environmentSettingsLink(ids)} className={buttonVariants({ variant: "ghost" })}>
-      {t("page.openSettings")}
-    </Link>
-  );
+  const toSettings =
+    environment.deployedByTool || !canWrite ? undefined : (
+      <Link {...environmentSettingsLink(ids)} className={buttonVariants({ variant: "ghost" })}>
+        {t("page.openSettings")}
+      </Link>
+    );
   return (
     <>
       <PageTitle parts={[t("common:nav.dashboard"), environment.name, project.name]} />

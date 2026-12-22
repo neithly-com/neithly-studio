@@ -24,6 +24,7 @@ import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Switch } from "#src/components/ui/switch";
+import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 // The branch of the editor and its menu (mockup F-branches, lot 6 of the big test): the branch
@@ -66,6 +67,7 @@ export function BranchMenu({
 }) {
   const { t } = useTranslation(["editor", "common"]);
   const [open, setOpen] = useState(false);
+  const canWrite = useCanWrite();
   const [creating, setCreating] = useState(false);
   const [merging, setMerging] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -78,19 +80,24 @@ export function BranchMenu({
     then();
   };
   // Only the branch worked on is downloaded or deleted here: its name is the one on the button.
+  // A reader is offered the download alone.
   const actions: BranchAction[] = [
-    {
-      id: "create",
-      icon: <GitBranchPlus />,
-      label: t("branch.createFrom"),
-      onChoose: after(() => setCreating(true)),
-    },
-    {
-      id: "merge",
-      icon: <GitMerge />,
-      label: t("branch.mergeInto"),
-      onChoose: after(() => setMerging(true)),
-    },
+    ...(canWrite
+      ? [
+          {
+            id: "create",
+            icon: <GitBranchPlus />,
+            label: t("branch.createFrom"),
+            onChoose: after(() => setCreating(true)),
+          },
+          {
+            id: "merge",
+            icon: <GitMerge />,
+            label: t("branch.mergeInto"),
+            onChoose: after(() => setMerging(true)),
+          },
+        ]
+      : []),
     ...(repository && repository.remote === null && names.includes(branch)
       ? [
           {
@@ -107,7 +114,7 @@ export function BranchMenu({
           },
         ]
       : []),
-    ...(repository && deletable(project, repository, branch)
+    ...(canWrite && repository && deletable(project, repository, branch)
       ? [
           {
             id: "delete",
@@ -163,6 +170,7 @@ export function BranchMenu({
         project={project}
         source={branch}
         branches={names}
+        defaultBranch={workspace.defaultBranch}
         open={merging}
         onOpenChange={setMerging}
         finalFocus={trigger}
