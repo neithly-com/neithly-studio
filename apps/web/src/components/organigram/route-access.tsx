@@ -1,5 +1,6 @@
 import {
   controllerOf,
+  NEW_ROUTE_ACCESSES,
   routeAccessOf,
   type NewRouteAccess,
   withRouteAccess,
@@ -19,12 +20,16 @@ import {
   useServesKey,
 } from "#src/components/new-element";
 import { RouteKeyHelp } from "#src/components/organigram/route-key-help";
+import type { MakeWorkflowEdit } from "#src/components/organigram/workflow-settings";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import {
+  addSignedInUsers,
+  NoSignInNotice,
+  useRouteAccesses,
+} from "#src/components/signed-in-users";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Select } from "#src/components/ui/select";
 import { folderOf } from "#src/lib/editor/files";
-
-const ACCESSES = ["key", "public"] as const;
 
 /** The controller that serves the route of a workflow: the one of its nearest module. */
 export function useRouteController({
@@ -61,28 +66,35 @@ export function useRouteController({
 }
 
 /**
- * Who may call the route of an HTTP workflow (ADR 0041), as its controller says it: `@ForKey()` on
- * the method that runs it. Changed in the controller, saved as a draft like the files a creation
+ * Who may call the route of an HTTP workflow (ADR 0041, ADR 0069), as its controller says it:
+ * `@ForKey()` or `@ForUser()` on the method that runs it, which then gives the workflow its caller.
+ * Changed in the controller, saved as a draft like the files a creation
  * writes; nothing is offered where the project has no key, or where no controller runs the
  * workflow (the Code view then says what is there).
  */
 export function RouteAccess({
-  projectId,
+  project,
   branch,
   drafts,
   workflow,
   locked,
+  onEdit,
 }: {
-  projectId: string;
+  project: { id: string; slug: string };
   branch: string;
   drafts: Drafts;
   workflow: IndexedWorkflow;
   locked: boolean;
+  /** Changes the file of the workflow as typing: its class says it takes the caller. */
+  onEdit: MakeWorkflowEdit;
 }) {
+  const projectId = project.id;
+  const folder = folderOf(workflow.path);
   const { t } = useTranslation("creating");
   const queryClient = useQueryClient();
   const id = useId();
-  const keyed = useServesKey({ projectId, branch, folder: folderOf(workflow.path), enabled: true });
+  const keyed = useServesKey({ projectId, branch, folder, enabled: true });
+  const accesses = useRouteAccesses({ projectId, branch, folder, enabled: keyed });
   const { controllerPath, controller, key } = useRouteController({
     projectId,
     branch,
@@ -105,6 +117,14 @@ export function RouteAccess({
     setFailure(undefined);
     setSending(true);
     try {
+      const failed =
+        wanted === "user"
+          ? await addSignedInUsers({ projectId, branch, folder }, queryClient)
+          : undefined;
+      if (failed !== undefined) {
+        setFailure(failed);
+        return;
+      }
       // As it is now, once what its pane saves is saved: a save landing after would be written over.
       const settled = await settledFile(projectId, branch, controllerPath);
       if ("failure" in settled) {
@@ -123,6 +143,14 @@ export function RouteAccess({
       if ("refused" in changed) {
         setFailure(changed.refused);
         return;
+      }
+      // The workflow first: it refuses to lose a caller its code reads.
+      if (wanted === "user" || access === "user") {
+        const refused = await onEdit({ kind: "workflow-caller", takes: wanted === "user" });
+        if (refused !== undefined) {
+          setFailure(refused);
+          return;
+        }
       }
       await saveCreation({
         projectId,
@@ -150,16 +178,20 @@ export function RouteAccess({
         id={id}
         value={access}
         disabled={locked || sending}
-        aria-describedby={`${id}-hint`}
+        aria-describedby={access === "user" ? undefined : `${id}-hint`}
         onChange={(changed) => void change(changed.target.value as NewRouteAccess)}
       >
-        {ACCESSES.map((one) => (
+        {NEW_ROUTE_ACCESSES.filter((one) => one === access || accesses.includes(one)).map((one) => (
           <option key={one} value={one}>
             {t(`workflow.accesses.${one}`)}
           </option>
         ))}
       </Select>
-      <FieldDescription id={`${id}-hint`}>{t(`workflow.accessHints.${access}`)}</FieldDescription>
+      {access === "user" ? (
+        <NoSignInNotice project={project} branch={branch} folder={folder} />
+      ) : (
+        <FieldDescription id={`${id}-hint`}>{t(`workflow.accessHints.${access}`)}</FieldDescription>
+      )}
       {failure && <FormError message={failure} />}
     </Field>
   );

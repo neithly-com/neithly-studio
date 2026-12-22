@@ -25,8 +25,11 @@
     "keyHelp": "The key is the API_KEY variable of the API. Dev: the test mode adds it. Local: the .env of the application. Staging and Production: the one you gave your host.",
     "accesses": {
       "key": "Protected by the key",
+      "user": "Signed-in user",
       "public": "Public"
     },
+    "noSignIn": "No sign-in method",
+    "addSignIn": "Add",
     "noEvents": "This application has no event.",
     "readingEvents": "Reading the events…",
     "routeTaken": "{{route}} is already the route of {{owner}}.",
@@ -91,7 +94,8 @@
     "engine": "Also adds the workflow engine.",
     "both": "Also adds the database and the workflow engine.",
     "changed": "{{file}} was changed by hand: the database or the engine cannot be added to it.",
-    "noApi": "The workflow engine needs an API: add one first."
+    "noApi": "The workflow engine needs an API: add one first.",
+    "usersChanged": "{{file}} was changed by hand: the signed-in users cannot be added to it."
   },
   "slug": "Slug",
   "folder": "Folder",

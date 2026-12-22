@@ -66,11 +66,14 @@ export function PageTabs<Value extends string>({
   value,
   onChange,
   tabs,
+  actions,
 }: {
   label: string;
   value: Value;
   onChange: (value: Value) => void;
   tabs: PageTab<Value>[];
+  /** At the right of the tabs, on their line: what acts on the panel shown. */
+  actions?: ReactNode;
 }) {
   return (
     <Tabs.Root
@@ -78,7 +81,14 @@ export function PageTabs<Value extends string>({
       onValueChange={(next) => onChange(next as Value)}
       className="flex flex-col gap-5"
     >
-      <TabList label={label} tabs={tabs} className="max-w-full" />
+      {actions === undefined ? (
+        <TabList label={label} tabs={tabs} className="max-w-full" />
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-b">
+          <TabList label={label} tabs={tabs} className="min-w-0 border-b-0" />
+          {actions}
+        </div>
+      )}
       {tabs.map((tab) => (
         <Tabs.Panel
           key={tab.value}

@@ -164,7 +164,7 @@ function RouteAnswer({ answer, before }: { answer: TestAnswer; before: boolean }
       {body !== "" ? (
         <pre
           className={cn(
-            "max-h-60 overflow-auto rounded-lg border bg-muted/30 p-2.5 font-mono text-xs leading-relaxed",
+            "max-h-60 overflow-auto rounded-lg border bg-muted/30 p-2.5 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap",
             before && "text-muted-foreground",
           )}
         >
@@ -335,16 +335,30 @@ interface Header {
 
 /** As the tool takes them (`testRequestSchema`). */
 const HEADER_NAME = /^[A-Za-z0-9-]+$/;
+/** Set by the request itself: the app drops them without a word (`OWN_HEADERS`, its admin API). */
+const OWN_HEADERS = new Set([
+  "host",
+  "content-length",
+  "connection",
+  "transfer-encoding",
+  "keep-alive",
+  "upgrade",
+  "expect",
+]);
+const isOwn = (name: string) => OWN_HEADERS.has(name.toLowerCase());
 
 /** The headers of a request: a link until one is added, then a row each. */
 function RequestHeaders({
   headers,
   onChange,
   badName,
+  own,
 }: {
   headers: Header[];
   onChange: (headers: Header[]) => void;
   badName: boolean;
+  /** The name typed of a header the request sets itself. */
+  own: string | undefined;
 }) {
   const { t } = useTranslation("testMode");
   const change = (id: number, part: Partial<Header>) =>
@@ -359,7 +373,9 @@ function RequestHeaders({
         >
           <Input
             aria-label={t("headers.name", { number: at + 1 })}
-            aria-invalid={header.name !== "" && !HEADER_NAME.test(header.name)}
+            aria-invalid={
+              header.name !== "" && (!HEADER_NAME.test(header.name) || isOwn(header.name))
+            }
             value={header.name}
             spellCheck={false}
             autoComplete="off"
@@ -383,6 +399,7 @@ function RequestHeaders({
         </div>
       ))}
       {badName && <FieldError errors={[{ message: t("headers.badName") }]} />}
+      {own !== undefined && <FieldError errors={[{ message: t("headers.own", { name: own }) }]} />}
       <Button
         variant="ghost"
         size="sm"
@@ -445,6 +462,8 @@ function RequestLaunch({
   // A row left without a name is not sent.
   const named = headers.filter((header) => header.name !== "");
   const badName = named.some((header) => !HEADER_NAME.test(header.name));
+  const own = named.find((header) => isOwn(header.name))?.name;
+  const badHeader = badName || own !== undefined;
   const sentHeaders = Object.fromEntries(named.map((header) => [header.name, header.value]));
   const example = route?.body?.schema ? exampleOf(route.body.schema as JsonSchema) : undefined;
   // Typed, the body stays; until then, the example of the route as it comes.
@@ -457,7 +476,7 @@ function RequestLaunch({
   const asked = `${method} ${sentPath} ${JSON.stringify(sentHeaders)}${withBody ? ` ${text}` : ""}`;
   const [answer, setAnswer] = useState<{ asked: string; is: TestAnswer }>();
   const send = () => {
-    if ((withBody && !json.ok) || badName) return;
+    if ((withBody && !json.ok) || badHeader) return;
     if (empty.length > 0) {
       setAskedValues(true);
       return;
@@ -542,7 +561,7 @@ function RequestLaunch({
           ))}
         </div>
       )}
-      <RequestHeaders headers={headers} onChange={setHeaders} badName={badName} />
+      <RequestHeaders headers={headers} onChange={setHeaders} badName={badName} own={own} />
       {withBody && (
         <JsonField
           label={t("request.body")}
@@ -553,7 +572,7 @@ function RequestLaunch({
         />
       )}
       <div>
-        <Button disabled={request.busy || (withBody && !json.ok) || badName} onClick={send}>
+        <Button disabled={request.busy || (withBody && !json.ok) || badHeader} onClick={send}>
           {t("request.send")}
         </Button>
       </div>

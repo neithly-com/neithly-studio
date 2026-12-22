@@ -1474,4 +1474,30 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
     await expect.element(drawer.getByRole("combobox", { name: "Méthode" })).toHaveValue("post");
   });
+
+  it("offers the signed-in user to a workflow that takes it, and gives it to its run (ADR 0069)", async () => {
+    served.watchOrder = WATCH.replace(
+      "export class WatchOrderWorkflow {",
+      "export class WatchOrderWorkflow implements WorkflowRun<Input, unknown, CurrentUser> {",
+    ).replace(
+      "import { emit,",
+      `import { type CurrentUser } from "#src/apps/user.guard";\nimport { emit,`,
+    );
+    const screen = await open(WATCH_ORDER);
+    await screen.getByRole("button", { name: /Émettre/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Émettre$/ });
+    const orderId = drawer
+      .getByRole("region", { name: "Données envoyées" })
+      .getByRole("group", { name: "order_id", exact: true });
+
+    await orderId.getByRole("combobox").fill("currentUser");
+
+    const group = screen.getByRole("group", { name: "Utilisateur connecté" });
+    await expect.element(group.getByRole("option", { name: /^currentUser\.id / })).toBeVisible();
+    await expect.element(group.getByRole("option", { name: /^currentUser\.name / })).toBeVisible();
+    await expect.element(group.getByRole("option", { name: /^currentUser\.role / })).toBeVisible();
+    await group.getByRole("option", { name: /^currentUser\.id / }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain("{ order_id: currentUser.id }");
+    expect(formats.at(-1)).toContain("run(input: { order_id: string }, currentUser: CurrentUser)");
+  });
 });
