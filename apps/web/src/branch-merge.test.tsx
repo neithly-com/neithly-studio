@@ -147,9 +147,31 @@ async function openDialog(screen: Screen) {
 }
 
 describe("merging the branch worked on from its menu", () => {
-  it("proposes the default branch, not another work branch listed before it", async () => {
+  // From "bug/other": the default branch is "dev", "bug/other" is first of the list.
+  it.each([
+    { wanted: "the default branch", environments: [], proposed: "dev" },
+    { wanted: "Staging's branch", environments: [["staging", "main"]], proposed: "main" },
+    {
+      wanted: "Dev's branch",
+      environments: [
+        ["staging", "main"],
+        ["dev", "release"],
+      ],
+      proposed: "release",
+    },
+  ])("proposes $wanted, not another work branch listed before it", async (given) => {
     reset("fast_forward");
+    const environments = given.environments.map(([slug, branch]) => ({
+      ...local!,
+      id: `0198f0b2-0000-7000-8000-${slug!.length.toString().padStart(12, "0")}`,
+      slug: slug!,
+      name: slug!,
+      branch: branch!,
+    }));
     worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...project, environments: [local!, ...environments] }],
+      }),
       http.get("*/projects/:projectId/repository", () =>
         HttpResponse.json({
           ...linkedRepository,
@@ -160,8 +182,8 @@ describe("merging the branch worked on from its menu", () => {
         }),
       ),
     );
-    const screen = await renderApp("/projects/boutique/editor?branch=release");
-    await screen.getByRole("button", { name: "Branche : release" }).click();
+    const screen = await renderApp("/projects/boutique/editor?branch=bug%2Fother");
+    await screen.getByRole("button", { name: "Branche : bug/other" }).click();
     await screen
       .getByRole("listbox", { name: "Branches" })
       .getByRole("option", { name: "Fusionner dans une autre branche…" })
@@ -169,7 +191,7 @@ describe("merging the branch worked on from its menu", () => {
 
     await expect
       .element(screen.getByRole("button", { name: "Dans la branche" }))
-      .toHaveTextContent("dev");
+      .toHaveTextContent(given.proposed);
   });
 
   it("compares the two branches, asks the name of a protected environment, and merges on the heads read", async () => {
