@@ -1016,7 +1016,13 @@ export function FilePane({
     const withColumns = (name: ScopeName) => {
       // A parameter given that row: its type names the step it comes from.
       const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
-      const row = method ? rows.steps.get(method) : rows.names.get(name.name);
+      // By name among what a step or a loop declares: a variable of a step's method may bear it too.
+      const declared = name.origin === "step" || name.origin === "loop";
+      const row = method
+        ? rows.steps.get(method)
+        : declared
+          ? rows.names.get(name.name)
+          : undefined;
       if (!row || row.many || name.origin === "module") return typed(name);
       const table = tableOf(path, row.database.table, elements);
       if (table?.kind !== "table") return typed(name);

@@ -89,3 +89,32 @@ describe("a Return added with a name", () => {
     expect(add("a.b")).toHaveProperty("refused");
   });
 });
+
+describe("what is not a read of a missing row", () => {
+  it.each([
+    [
+      "a text that names it",
+      `    if (input.id === "order.paid") {\n      throw new WorkflowError(400, 'No');\n    }`,
+    ],
+    [
+      "a condition guarded by it",
+      `    if (input.id && order) {\n      throw new WorkflowError(400, 'No');\n    }\n    if (order.total > 1) {\n      throw new WorkflowError(400, 'No');\n    }`,
+    ],
+  ])("is not marked: %s", (_, body) => {
+    expect(condition(workflowWith(body))).not.toHaveProperty("missing");
+  });
+});
+
+describe("a run that answers nothing", () => {
+  const answer = (body: string) => {
+    const element = readFile(PATH, workflowWith(body).replace('type: "manual"', 'type: "http"'))
+      .elements[0];
+    return element?.kind === "workflow" ? element.emptyAnswer : "none";
+  };
+
+  it("offers its last result, unless its last statement leaves it", () => {
+    expect(answer("")).toEqual({ give: "order" });
+    expect(answer("    return;")).toEqual({});
+    expect(answer("    throw new WorkflowError(400, 'No');")).toBeUndefined();
+  });
+});

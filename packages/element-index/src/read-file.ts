@@ -242,6 +242,10 @@ function runMethod(body: SyntaxNode | null, source: Source) {
 function emptyAnswerOf(run: SyntaxNode, source: Source): EmptyAnswer | undefined {
   const body = run.getChild("Block");
   if (!body || /\breturn\s+[^\s;}]/.test(source.of(body))) return undefined;
+  // Nothing is added after a last statement that leaves `run`: a Return there would not be reached.
+  const last = source.of(body.lastChild?.prevSibling ?? body);
+  if (last.startsWith("throw")) return undefined;
+  if (last.startsWith("return")) return {};
   // The last result `run` itself keeps of a step: what it most likely means to give back.
   let give: string | undefined;
   for (let child = body.firstChild; child; child = child.nextSibling) {

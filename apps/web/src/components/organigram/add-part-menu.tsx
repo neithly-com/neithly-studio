@@ -319,9 +319,9 @@ function rowOf(table: string) {
     ...rest.map((word) => word.charAt(0).toUpperCase() + word.slice(1)),
   ]
     .join("")
-    .replace(/ies$/, "y")
+    .replace(/(?<!^mov|^cook|Mov|Cook)ies$/, "y")
     .replace(/(ss|[^aeiou]us|x|ch|sh)es$/, "$1")
-    .replace(/(?<![su])s$|(?<=[aeo]u)s$/, "");
+    .replace(/(?<![siu])s$|(?<=[aeo]u)s$/, "");
   return /^[A-Za-z]/.test(name) && !RESERVED.has(name) ? name : undefined;
 }
 

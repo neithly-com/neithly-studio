@@ -9,7 +9,8 @@ import { walkOutline } from "./workflow";
  * A name guarded anywhere in `run` (`!row`, `row &&`, `row?.`) is left alone: which branches a
  * guard covers is the compiler's to say, and a false mark would be worse than none.
  */
-export function markMissingRows(outline: OutlineNode[], run: string): void {
+export function markMissingRows(outline: OutlineNode[], written: string): void {
+  const run = unquoted(written);
   const reads = new Map<string, { read: number; table: string }>();
   walkOutline(outline, (node) => {
     if (node.kind !== "step" || node.database?.operation !== "read" || node.database.noRow) return;
@@ -21,7 +22,8 @@ export function markMissingRows(outline: OutlineNode[], run: string): void {
   for (const name of reads.keys()) {
     if (isGuarded(name, run)) reads.delete(name);
   }
-  const missing = (code: string): MissingRow | undefined => {
+  const missing = (written: string): MissingRow | undefined => {
+    const code = unquoted(written);
     for (const [name, step] of reads) {
       if (new RegExp(`(?<![.\\w])${name}\\.\\w`).test(code)) return { name, ...step };
     }
@@ -43,7 +45,10 @@ export function markMissingRows(outline: OutlineNode[], run: string): void {
   });
 }
 
+/** Code without what its quoted texts say: `"order.paid"` reads no row. A template is kept. */
+const unquoted = (code: string) => code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""');
+
 const isGuarded = (name: string, run: string) =>
   new RegExp(
-    `(?<![.\\w])(?:${name}\\s*(?:\\?\\.|\\?\\?|&&|\\|\\||[!=]==?)|if \\(${name}\\))|!\\s*${name}(?![.\\w])`,
+    `(?<![.\\w])(?:${name}\\s*(?:\\?\\.|\\?\\?|&&|\\|\\||[!=]==?)|if \\(${name}\\))|(?:!|&&|\\|\\|)\\s*${name}(?![.\\w])`,
   ).test(run);
