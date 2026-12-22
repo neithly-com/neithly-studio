@@ -72,8 +72,10 @@ started by anything but a route, and a run that would start without one fails be
 That action is the one exception to ADR 0024. It has a route of its own in the admin API of the
 application (a new revision), behind the admin key as the others, which takes the id of a person and
 writes `role` and `blocked`, nothing else. `ADMIN_DATA_WRITES` does not open or close it: opening
-every table to change one role would be the greater risk. The API of the tool, which alone holds the
-admin key, refuses it to anyone but an Admin.
+every table to change one role would be the greater risk. The API of the tool refuses it to anyone
+but an Admin. That holds for the calls made through the tool: whoever has the admin key of the
+environment, which the person who deploys sets, can call the route directly and give a role. The key
+is to be kept as the password of the database is, and the guide says so.
 
 ### Who does what
 

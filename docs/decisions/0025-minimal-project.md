@@ -1,7 +1,7 @@
 # 0025. A minimal project: applications and packages on demand
 
 Date: 9 December 2026. Status: accepted. Changes a point of ADR 0017 (the "Main API" given to each
-project) and keeps that of ADR 0022 on the administration.
+project) and keeps that of ADR 0022 on the administration. ADR 0069 adds a piece, the signed-in users.
 
 ## Context
 
