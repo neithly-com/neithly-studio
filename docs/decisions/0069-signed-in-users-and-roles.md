@@ -66,7 +66,7 @@ started by anything but a route, and a run that would start without one fails be
 ### Giving a role, blocking a person
 
 - **On Local and Dev**, in the Database page, on the row of the person.
-- **On Staging and Production**, protected, where that page only reads: by one action kept to the
+- **On Staging and Production**, protected or closed to writing, where that page only reads: by one action kept to the
   Admins of the tool, which changes the role and blocks or unblocks. It is confirmed, and written in
   the security log. The name of the environment is typed first.
 

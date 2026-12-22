@@ -42,8 +42,8 @@ const accessOf = (row: AdminRowsRowsItem): Access => ({
 });
 
 /**
- * « Modifier l'accès », under the row of a person in a protected environment, where the rows are
- * read only: their role, and whether they are blocked, once the name of the environment is typed.
+ * « Modifier l'accès », under the row of a person where the rows are read only (a protected
+ * environment, or one closed to writing): their role, and whether they are blocked, once the name of the environment is typed.
  */
 export function PersonAccess({
   ids,
