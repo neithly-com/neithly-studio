@@ -20,13 +20,14 @@ concurrency:
   # A new push to a pull request replaces its run; each commit of main has a group, and a run,
   # of its own. dev has one group, never cancelled: the run in progress ends, and GitHub keeps only
   # the newest of those that wait. The merges in between were tested in the queue, and the newest
-  # holds them all (ADR 0064). A newer promotion replaces the run of staging.
+  # holds them all (ADR 0064). staging does the same: replaced by each
+  # promotion, its run would never reach the end of the e2e on a busy day.
   group: >-
     ci-${{ github.event_name == 'pull_request' && github.ref
     || github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dev'
     || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/staging' && 'staging'
     || github.sha }}
-  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/dev' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/staging' }}
 
 permissions:
   contents: read
@@ -157,18 +158,13 @@ jobs:
           # playwright install then downloads only a browser that changed.
           restore-keys: playwright-${{ runner.os }}-
 
-      # The runner lists Microsoft's apt repository, which answered 403 to apt-get update from
-      # 21 Dec 2026 and so failed --with-deps before any test. No dependency of a browser comes
-      # from it: drop it. Remove this step once that repository answers again.
-      - &no-microsoft-apt
-        name: Drop the Microsoft apt source
-        run: |
-          { grep -rslZ packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d || true; } |
-            xargs -0r sudo rm -f
-
       # The Browser Mode of Vitest.
       - name: Install Chromium
-        run: pnpm --filter @repo/web exec playwright install --with-deps chromium
+        uses: ./.github/actions/install-browsers
+        with:
+          workspace: "@repo/web"
+          cli: apps/web/node_modules/playwright/cli.js
+          browsers: chromium
 
       - name: Tests of the console
         run: pnpm turbo run test --filter=@repo/web -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
@@ -207,10 +203,12 @@ jobs:
           key: playwright-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-e2e-${{ runner.os }}-
 
-      - *no-microsoft-apt
-
       - name: Install Chromium, WebKit and Firefox
-        run: pnpm --filter @repo/e2e exec playwright install --with-deps chromium webkit firefox
+        uses: ./.github/actions/install-browsers
+        with:
+          workspace: "@repo/e2e"
+          cli: apps/e2e/node_modules/@playwright/test/cli.js
+          browsers: chromium webkit firefox
 
       # That of the tests, which the e2e writes in.
       - name: Migrate the database

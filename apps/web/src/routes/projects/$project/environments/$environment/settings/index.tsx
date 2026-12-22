@@ -7,6 +7,7 @@ import { MissingEnvironment } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader, ProductionMark } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { WritersOnly } from "#src/components/writers-only";
 import type { EnvironmentPlace } from "#src/lib/links";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/settings/")({
@@ -49,7 +50,9 @@ function EnvironmentSettingsPage() {
             <PageHeading>{t("form.title", { name: environment.name })}</PageHeading>
             <ProductionMark name={environment.name} />
           </div>
-          <p className="text-sm text-muted-foreground">{t("form.titleHint")}</p>
+          <WritersOnly>
+            <p className="text-sm text-muted-foreground">{t("form.titleHint")}</p>
+          </WritersOnly>
         </div>
         {/* Another environment, another form: what is typed belongs to the one it was typed for. */}
         <EnvironmentForm key={environment.id} project={project} environment={environment} />

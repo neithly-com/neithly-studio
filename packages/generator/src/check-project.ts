@@ -25,7 +25,7 @@ import type { Documents } from "@repo/definition";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
 import { projectName } from "./monorepo";
-import type { Piece } from "./pieces";
+import { ALL_PIECES, type Piece } from "./pieces";
 import { generateInto } from "./project";
 import { readDefinition } from "./read";
 import { projectFiles } from "./starter";
@@ -393,7 +393,8 @@ async function check(keep: boolean) {
   // Two generations, with edits by hand between them, and the second breaks job-versioned;
   // then a third, which must change nothing. With the tests of the engine: the copy the base
   // holds is checked here.
-  const options = { engineTests: true };
+  // And with the people who sign in, which no route of the fixtures asks for.
+  const options = { engineTests: true, pieces: new Set([...ALL_PIECES, "users" as const]) };
   const before = await generateInto(PROJECT, readFixtures("before"), undefined, options);
   noConflicts(before.conflicts);
   editByHand();

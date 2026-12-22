@@ -91,6 +91,10 @@ the CI, of `package.json`, of the catalog or of the lockfile runs everything. On
 `web-tests` run, to fill the cache, and `generated-project` and `check-project`, to check together the
 pull requests that passed apart; on `main`, everything runs.
 
+The browsers of `web-tests` and `e2e` come with `.github/actions/install-browsers`. Their system
+libraries are Ubuntu packages: when the mirror of the runner does not bring them in 5 minutes, the
+action takes them from `archive.ubuntu.com` and says so in a warning on the run.
+
 ## The test plan
 
 [The plan](../test-plan/README.md) lists each use case under eight conditions: nominal, bounds, invalid

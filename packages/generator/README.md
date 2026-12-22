@@ -44,7 +44,8 @@ is changed directly here.
 
 ### The core and the pieces
 
-A project starts from a core, and the rest comes in pieces (ADR 0025): an API, the database, the engine.
+A project starts from a core, and the rest comes in pieces (ADR 0025): an API, the database, the engine,
+and the people who sign in with their roles (`users`, ADR 0069), which a project gets only when asked.
 `src/pieces.ts` says which paths of `base/` come with a piece; any other path is the core's. In a file that
 several pieces share, comments on lines of their own hold the share of each:
 
@@ -61,7 +62,7 @@ written in a project. JSON takes no comments: `JSON_SHARES` says what goes, and 
 - `projectFiles(title, { pieces, apps })` gives a project of any shape. An application brings the `api`
   piece alone: no database, queue or workflow engine unless `pieces` names them. Its admin API then
   answers `meta` (with `explicit` among its features, ADR 0032), `app`, the metrics, the logs and the
-  variables, and its health has no probe. `generateMonorepo` (from a definition) keeps all the pieces unless
+  variables, and its health has no probe. `generateMonorepo` (from a definition) keeps all the pieces but `users` unless
   `options.pieces` says otherwise: a project that has them keeps them.
 - `pieceFiles(title, piece, has, apps)` gives what a piece adds to a project: the files it lacks, and the
   shared ones with what they were (`before`), from which their writer merges them.

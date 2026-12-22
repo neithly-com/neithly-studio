@@ -59,7 +59,12 @@ export function projectFiles(
   return formatFiles([
     ...baseOf(title, [], options, all),
     ...(all.has("database")
-      ? [{ path: "packages/db/src/schema.ts", content: schemaSource([], all.has("engine")) }]
+      ? [
+          {
+            path: "packages/db/src/schema.ts",
+            content: schemaSource([], all.has("engine"), all.has("users")),
+          },
+        ]
       : []),
   ]);
 }
