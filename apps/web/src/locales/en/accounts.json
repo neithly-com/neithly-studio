@@ -106,7 +106,10 @@
       "save": "Change the address",
       "saved": "Address changed.",
       "same": "This is already your address."
-    }
+    },
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "editField": "Edit {{field}}"
   },
   "password": {
     "title": "Password",
@@ -118,7 +121,8 @@
     "save": "Change the password",
     "saveNew": "Set a password",
     "saved": "Password changed. The other devices are signed out.",
-    "savedNew": "Password set."
+    "savedNew": "Password set.",
+    "none": "None set"
   },
   "sessions": {
     "title": "Open sessions",

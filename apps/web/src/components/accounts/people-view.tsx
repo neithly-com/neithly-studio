@@ -29,7 +29,7 @@ import { openRowMenu } from "#src/components/runs/run-row-menu";
 import { SecretOnce } from "#src/components/secret-once";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { formatCount } from "#src/lib/format";
 
@@ -220,7 +220,7 @@ function RemoveDialog({
       <Dialog.Description className="text-sm text-muted-foreground">
         {t("accounts:remove.body", { name: shown?.name })}
       </Dialog.Description>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={remove.isPending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -248,7 +248,7 @@ function RemoveDialog({
         >
           {t("accounts:remove.confirm")}
         </Button>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }
@@ -313,7 +313,7 @@ function ResetDialog({ person, onClose }: { person: Person | undefined; onClose:
             </span>
           </label>
           <FormError message={failure} />
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <DialogActions>
             <Dialog.Close render={<Button variant="ghost" />} disabled={make.isPending}>
               {t("common:actions.cancel")}
             </Dialog.Close>
@@ -338,7 +338,7 @@ function ResetDialog({ person, onClose }: { person: Person | undefined; onClose:
             >
               {t("accounts:manage.reset.make")}
             </Button>
-          </div>
+          </DialogActions>
         </>
       )}
     </DialogShell>
@@ -381,7 +381,7 @@ function ConfirmDialog({
       <Dialog.Description className="text-sm text-muted-foreground">
         {t(`accounts:${keys}.body`, { name: shown?.name })}
       </Dialog.Description>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={action.isPending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -409,7 +409,7 @@ function ConfirmDialog({
         >
           {t(`accounts:${keys}.confirm`)}
         </Button>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }

@@ -16,7 +16,7 @@ import {
 } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { fileName, folderOf } from "#src/lib/editor/files";
 
 // « En faire un module » (mockup V3-explorateur, lot 6 of the big test): a folder of an
@@ -209,14 +209,14 @@ export function NewModuleDialog({
           </>
         )}
         <FormError message={problem ?? failure} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending || !parent}>
             {sending ? t("common:creating") : t("module.create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

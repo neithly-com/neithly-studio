@@ -19,7 +19,7 @@ import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { saveCreation, settledFile, useNearestModule } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
@@ -268,14 +268,14 @@ export function NewEventDialog({
           </div>
         )}
         <FormError message={shown} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending || placeProblem !== undefined || !module.data}>
             {sending ? t("common:creating") : t("create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

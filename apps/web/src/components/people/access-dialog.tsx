@@ -8,7 +8,7 @@ import type { Person } from "#src/api/generated/api.schemas";
 import { errorMessage, FormError } from "#src/components/form";
 import { type Access, AccessFields } from "#src/components/people/access-fields";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 
 /** « Accès de Grace Hopper »: their role and their projects, saved together. */
@@ -80,14 +80,14 @@ export function AccessDialog({
       </div>
       <AccessFields value={access} disabled={save.isPending} onChange={setAccess} />
       <FormError message={failure} />
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={save.isPending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
         <Button disabled={save.isPending} onClick={send}>
           {t("common:actions.save")}
         </Button>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }

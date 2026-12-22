@@ -11,7 +11,7 @@ import { type Access, AccessFields } from "#src/components/people/access-fields"
 import { InvitationLink } from "#src/components/people/invitation-link";
 import { ProjectChips, RoleBadge } from "#src/components/people/project-chips";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { usePreference } from "#src/lib/preferences";
 import { absolute } from "#src/lib/time";
@@ -92,14 +92,14 @@ export function InviteButton() {
               )}
             </Dialog.Description>
             <FormError message={failure} />
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <DialogActions>
               <Dialog.Close render={<Button variant="ghost" />} disabled={create.isPending}>
                 {t("common:actions.cancel")}
               </Dialog.Close>
               <Button disabled={create.isPending} onClick={send}>
                 <LinkIcon aria-hidden /> {t("accounts:invite.create")}
               </Button>
-            </div>
+            </DialogActions>
           </>
         )}
       </DialogShell>
@@ -124,11 +124,11 @@ function Made({ invitation }: { invitation: CreatedInvitation }) {
       <Dialog.Description className="text-sm text-muted-foreground">
         {t("accounts:invite.until", { date: absolute(invitation.expiresAt, timeZone) })}
       </Dialog.Description>
-      <div className="flex justify-end">
+      <DialogActions>
         <Dialog.Close render={<Button variant="outline" />}>
           {t("common:actions.close")}
         </Dialog.Close>
-      </div>
+      </DialogActions>
     </>
   );
 }

@@ -293,6 +293,7 @@ export class ProjectExtensionsService {
       slug,
       overrides: body.overrides,
       projectFile: (path) => project.get(path),
+      sdkFiles: sdkFiles(),
     });
     if (result.problems.length > 0) {
       throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
@@ -315,6 +316,7 @@ export class ProjectExtensionsService {
       slug,
       deleteTables: body.deleteTables,
       projectFile: (path) => project.get(path),
+      sdkFiles: sdkFiles(),
     });
   }
 
@@ -487,7 +489,7 @@ export class ProjectExtensionsService {
       "packages/db/src/extensions.ts",
       "packages/db/package.json",
       `packages/${slug}/package.json`,
-      `${SDK_FOLDER}/package.json`,
+      ...sdkFiles().map((file) => `${SDK_FOLDER}/${file.path}`),
       ...(lock.extensions[slug]?.files ?? []).map((file) => `packages/${slug}/${file}`),
       ...[...folders].flatMap((folder) =>
         [

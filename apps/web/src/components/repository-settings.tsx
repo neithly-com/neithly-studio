@@ -45,7 +45,7 @@ import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -395,14 +395,14 @@ function TokenDialog({
         <TokenField value={token} error={error} host={host} onChange={setToken} />
         {hint !== undefined && <p className="text-sm text-muted-foreground">{hint}</p>}
         <FormError message={failure} />
-        <div className="flex justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button type="button" variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending}>
             {sending ? t("common:checking") : submit}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

@@ -11,7 +11,7 @@ import {
   generateMonorepo,
   testsAfter,
 } from "./monorepo";
-import { type Piece, withNeeds } from "./pieces";
+import { ALL_PIECES, type Piece, withNeeds } from "./pieces";
 import { formatFiles } from "./project";
 
 /** What a project is made of: its pieces (those they need come with them), and its APIs. */
@@ -118,14 +118,17 @@ export function starterFiles(
  * The files of one more application of the type `api`, in `apps/<app>` of the monorepo of the
  * project `title`, which has the applications `others` already: its tests run after theirs, as
  * the apps share the database of the tests. `port` is where it listens on a developer's machine.
- * Formatted as the base formats its code.
+ * It takes the share of the `pieces` the project has, all of them when not said. Formatted as the
+ * base formats its code.
  */
 export async function applicationFiles(
   title: string,
   app: { id: string; port: number },
   others: readonly string[],
   options?: BaseOptions,
+  pieces?: Iterable<Piece>,
 ): Promise<GeneratedFile[]> {
+  const all = pieces === undefined ? ALL_PIECES : withNeeds([...pieces, "api"]);
   const { files } = generateMonorepo(
     {
       project: { format_version: 1, version: 1, name: title },
@@ -136,14 +139,15 @@ export async function applicationFiles(
       blocks: [],
     },
     undefined,
-    options,
+    { ...options, pieces: all },
   );
   const folder = `apps/${app.id}/`;
   const turbo = `${folder}turbo.jsonc`;
   const mine = files
     .filter((file) => file.path.startsWith(folder))
     .map((file) =>
-      file.path === turbo
+      // With no database, the apps share none: nothing to order.
+      file.path === turbo && all.has("database")
         ? {
             ...file,
             content: testsAfter(
@@ -168,12 +172,15 @@ export async function applicationFiles(
  * What the tool writes today for a project it made: the base, named after `title`, and the folder
  * of each of its applications, as if each were alone (ADR 0030). What a project has of it is
  * brought up to date from there, so the order of their tests, which is the project's, is left out.
+ * Only the share of the `pieces` the project has: an update brings it no other.
  */
 export async function toolFiles(
   title: string,
   apps: readonly { id: string; port: number }[],
   options?: BaseOptions,
+  pieces: Iterable<Piece> = ALL_PIECES,
 ): Promise<GeneratedFile[]> {
+  const all = withNeeds(apps.length > 0 ? [...pieces, "api"] : pieces);
   const files = new Map<string, GeneratedFile>();
   // The base needs an application; with none in the project, the base alone is kept.
   for (const app of apps.length > 0 ? apps : [{ id: "api", port: 3000 }]) {
@@ -187,7 +194,7 @@ export async function toolFiles(
         blocks: [],
       },
       undefined,
-      options,
+      { ...options, pieces: all },
     );
     for (const file of some) {
       if (apps.length > 0 || !file.path.startsWith("apps/")) files.set(file.path, file);
