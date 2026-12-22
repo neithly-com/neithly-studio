@@ -900,7 +900,9 @@ export function AddPartMenu({
   const distance = (item: Item) => {
     if (words === "") return 0;
     const label = folded(item.label);
-    if (label === words) return 0;
+    // An item made for an event or a table is also called by that name.
+    const name = folded(item.event?.name ?? item.table?.name ?? item.label);
+    if (label === words || name === words) return 0;
     if (label.startsWith(words)) return 1;
     return label.includes(words) ? 2 : 3;
   };
