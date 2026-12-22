@@ -45,7 +45,7 @@ avant que le workflow commence (une clé absente, un corps que son schéma refus
 ici : lisez-la dans **Monitoring**.
 
 Ces comptes demandent une API de révision 25 :
-[mettez à jour le code de l'outil](projects.md#updating-the-code-of-the-tool). Avant elle, les refus
+[mettez à jour le code de l'outil](branches.md#updating-the-code-of-the-tool). Avant elle, les refus
 sont comptés avec les échecs, dans les graphes seulement.
 
 ## Lire un run

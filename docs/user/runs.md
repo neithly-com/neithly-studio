@@ -42,7 +42,7 @@ is not kept, since it may hold personal data. A request stopped before the workf
 key, a body its schema refuses) is not counted here: read it in **Monitoring**.
 
 These counts need an API of revision 25:
-[update the code of the tool](projects.md#updating-the-code-of-the-tool). Before it, the refusals are
+[update the code of the tool](branches.md#updating-the-code-of-the-tool). Before it, the refusals are
 counted with the failures, in the charts only.
 
 ## Read a run
