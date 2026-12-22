@@ -105,6 +105,11 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
   `ext/<propriétaire>--<nom>`, que vous relisez et fusionnez depuis l'éditeur comme toute branche :
   ses routes et ses variables ne sont sur la vôtre qu'une fois fusionnée. Une fois là, ses tables et
   les routes de l'onglet Routes de l'API portent une étiquette à son nom ; les autres sont celles du projet.
+- **Un module est refusé**, avant toute écriture, quand il se branche sur quelque chose que
+  l'application n'a pas, ou quand un autre module de la même application répond déjà à l'une de ses
+  routes. La fenêtre nomme la route et le module : donnez un autre chemin à cette route depuis
+  **Routes** du module déjà là, fusionnez cette branche, puis ajoutez l'autre. Il en va de même d'un
+  nouveau chemin qu'un autre module a déjà.
 - Un module déjà sur la branche choisie s'ouvre avec ses applications et ses réglages : la même
   fenêtre le met à jour vers la version de l'instance, ou applique de nouveaux réglages. Un fichier
   que vous avez modifié garde votre changement là où la nouvelle version n'y touche pas ; là où les
@@ -138,7 +143,8 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 - Pour écrire votre propre module, `pnpm nocode extension init <dossier> --id <propriétaire>/<nom>`
   en démarre un. `pnpm nocode extension build` écrit ses plans depuis son `extension.ts`, et
   `pnpm nocode extension check` dit ce qui manque avant de le publier : une description, une
-  licence, un README, une icône PNG de 256 × 256, des plans pas à jour, une permission non déclarée.
+  licence, un README, une icône PNG de 256 × 256, des plans pas à jour, une permission non
+  déclarée, un branchement que ses applications n'ont pas.
 
 ## Avec ou sans remote
 

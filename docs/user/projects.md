@@ -101,6 +101,11 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
   which you review and merge from the editor like any branch: its routes and variables are on your
   branch only once merged. Once there, its tables and the routes of the API's Routes tab wear a tag
   with its name; the others are the project's own.
+- **A module is refused**, before anything is written, when it plugs into something the application
+  does not have, or when another module of the same application already answers one of its routes.
+  The dialog names the route and the module: give that route another path from **Routes** of the
+  module already there, merge that branch, then add the other. The same goes for a new path that
+  another module has.
 - A module already on the picked branch opens with its applications and settings: the same
   dialog updates it to the version of the instance, or applies new settings. A file you changed
   keeps your change where the new version leaves it alone; where both changed the same lines, it is
@@ -132,7 +137,8 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 - To write a module of your own, `pnpm nocode extension init <folder> --id <owner>/<name>` starts
   one. `pnpm nocode extension build` writes its plans from its `extension.ts`, and
   `pnpm nocode extension check` says what is missing before you publish it: a description, a
-  license, a README, a 256 × 256 PNG icon, plans out of date, a permission not declared.
+  license, a README, a 256 × 256 PNG icon, plans out of date, a permission not
+  declared, something it plugs into that its applications do not have.
 
 ## With or without a remote
 

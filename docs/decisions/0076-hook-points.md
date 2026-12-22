@@ -108,7 +108,8 @@ have to record it.
   declaration, and the second install will be refused, naming the first. No code before the first
   such point.
 - Two extensions of one application with the same route are refused, naming both: the paths the
-  person gave count, the names of the parameters do not (`/users/:id` and `/users/:slug`). A path is
+  person gave count, the names of the parameters, the
+  case and a slash at the end do not (`/users/:id` and `/users/:slug`). A path is
   changed on the extension already there, then the other is added.
 
 ### Updating and removing
@@ -131,7 +132,7 @@ Python (FastAPI, Django) or Go cannot use it. This record does not change that.
 | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
 | NestJS                       | All the points above                                                                                  |
 | Vite                         | TypeScript, but no point: declared with the front applications, when they need one                    |
-| FastAPI, Django, Go          | No point. Adding a module is refused before anything is written: "Go has no hook point"               |
+| FastAPI, Django, Go          | No point. Adding a module is refused before anything is written                                       |
 | Another TypeScript framework | None until its kind brings points and a socket. Not built here: today only the core can hold a socket |
 
 An `api.*` contract names no framework, so another **TypeScript** API could offer it. It is no
