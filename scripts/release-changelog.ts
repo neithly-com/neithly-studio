@@ -72,7 +72,7 @@ async function pushChangelog(repository: string, dev: string, content: string) {
   const commit = await github<{ sha: string }>(`repos/${repository}/git/commits`, {
     method: "POST",
     body: JSON.stringify({
-      message: "docs: add the last release to the changelog",
+      message: "chore: add the last release to the changelog",
       tree: changed.sha,
       parents: [dev],
     }),
@@ -105,7 +105,7 @@ async function openPullRequest(repository: string) {
     const { html_url } = await github<{ html_url: string }>(`repos/${repository}/pulls`, {
       method: "POST",
       body: JSON.stringify({
-        title: "docs: add the last release to the changelog",
+        title: "chore: add the last release to the changelog",
         head: BRANCH,
         base: "dev",
         body: DESCRIPTION,
