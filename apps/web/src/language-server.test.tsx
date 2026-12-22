@@ -516,8 +516,15 @@ describe("the language server in the editor", () => {
       .element(dialog.getByRole("button", { name: "Commiter 1 fichier quand même" }))
       .toBeVisible();
     // Left out of the commit, the file is no longer named.
+    const message = dialog.getByRole("textbox", { name: /Message/ });
+    const top = message.element().getBoundingClientRect().top;
     await dialog.getByRole("checkbox", { name: `Commiter ${PATH}` }).click();
     await expect.element(named).not.toBeInTheDocument();
+    // The row stays, one line tall: the message does not move when the errors come or go (point 52).
+    await expect
+      .element(dialog.getByText("Aucune erreur TypeScript dans les fichiers ouverts de l'éditeur."))
+      .toBeVisible();
+    expect(message.element().getBoundingClientRect().top).toBe(top);
   });
 
   // The errors came raw, in English (test of 2026-12-13): the common ones are said in French,

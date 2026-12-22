@@ -689,8 +689,18 @@ export function ChangesDialog({
             </p>
           </div>
         )}
-        {flagged.length > 0 && (
-          <div className="flex flex-col gap-1 rounded-lg bg-status-failed/12 px-3 py-2 text-sm">
+        {/* Always there, one line tall: the errors of TypeScript come late, and a block added under
+            the message would push it up while one types (test of 2026-12-22, point 52). More than
+            one error scrolls inside the row. */}
+        <div
+          className={cn(
+            "h-9 overflow-y-auto rounded-lg border px-3 py-2 text-sm",
+            flagged.length > 0 ? "border-transparent bg-status-failed/12" : "text-muted-foreground",
+          )}
+        >
+          {flagged.length === 0 ? (
+            <p className="truncate">{t("commit.noErrors")}</p>
+          ) : (
             <ul aria-label={t("commit.typeErrors")} className="flex flex-col gap-1">
               {flagged.map(({ path, count }) => (
                 <li key={path}>
@@ -712,9 +722,11 @@ export function ChangesDialog({
                 </li>
               ))}
             </ul>
-            <p className="text-muted-foreground">{t("commit.errorsHint")}</p>
-          </div>
-        )}
+          )}
+          {flagged.length > 0 && (
+            <p className="mt-1 text-muted-foreground">{t("commit.errorsHint")}</p>
+          )}
+        </div>
         <StrandedRuns
           project={project}
           branch={branch}
