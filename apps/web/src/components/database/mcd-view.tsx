@@ -196,7 +196,7 @@ function TableBox({
                   ))}
                 </span>
                 {/* The name has the room first: the type, written short, gives up its own before
-                  the name gives any (`created_at` was cut to « c » by its type). The row's title
+                  the name gives any (`created_at` was cut to « c » by its type). The row's tooltip
                   says both in full. */}
                 <span className="min-w-0 truncate font-mono">{column.name}</span>
                 <span className="ml-auto flex min-w-[4ch] shrink-[100] items-center gap-1 font-mono text-muted-foreground">
