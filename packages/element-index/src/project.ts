@@ -1,3 +1,4 @@
+import { callerless } from "./caller-checks";
 import { KEPT_VERSION } from "./keep-version";
 import { columnsGoneForOldVersions } from "./old-versions";
 import { turnProblems } from "./one-at-a-time";
@@ -219,6 +220,7 @@ export function combine(read: IndexedFile[]): ProjectIndex {
       .flatMap((workflow) => turnProblems(workflow, elements)),
   );
 
+  problems.push(...callerless(workflows));
   problems.push(...columnsGoneForOldVersions(elements));
   const routes = read.flatMap((file) => file.routes ?? []);
   problems.push(...capturedRoutes(routes));
