@@ -623,6 +623,10 @@ function readNodes(path: string, source: Source): IndexedNode[] {
   const category = source.string(settings.get("category"));
   const icon = source.string(settings.get("icon"));
   const schema = shapeOf(settings.get("input"), source);
+  const fieldLabels = [...source.properties(settings.get("fields"))].flatMap(([name, field]) => {
+    const label = labelOf(source.properties(field).get("label"), source);
+    return label ? [[name, label] as const] : [];
+  });
   return [
     {
       kind: "node",
@@ -637,6 +641,7 @@ function readNodes(path: string, source: Source): IndexedNode[] {
       ...(category === undefined ? {} : { category }),
       ...(icon === undefined ? {} : { icon }),
       ...(schema ? { schema } : {}),
+      ...(fieldLabels.length === 0 ? {} : { fieldLabels: Object.fromEntries(fieldLabels) }),
     },
   ];
 }

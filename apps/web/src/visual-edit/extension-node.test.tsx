@@ -14,6 +14,7 @@ const node = (
   icon: string,
   call: string,
   fields: object[],
+  fieldLabels?: Record<string, { en: string; fr: string }>,
 ) => ({
   kind: "node" as const,
   path: `packages/neithly-com--basic-auth/src/${slug}.node.ts`,
@@ -26,6 +27,7 @@ const node = (
   icon,
   calledAs: [{ app: "api", object: "BasicAuth", function: call }],
   schema: { fields },
+  ...(fieldLabels ? { fieldLabels } : {}),
 });
 const text = { type: "text", code: "z.string()", at: AT };
 const NODES = [
@@ -54,6 +56,7 @@ const NODES = [
       { ...text, name: "password" },
       { ...text, name: "hash" },
     ],
+    { hash: { en: "Hash", fr: "Empreinte" } },
   ),
 ];
 
@@ -143,6 +146,16 @@ describe("a step that runs a node of an extension", () => {
     await expect.poll(code, SOON).toContain('BasicAuth.hashPassword({ password: "", cost: 12 })');
     await drawer.getByRole("button", { name: "Retirer le champ cost" }).click();
     await expect.poll(code, SOON).toContain('BasicAuth.hashPassword({ password: "" })');
+  });
+
+  it("names a field as its extension does, with the name the code has beside it", async () => {
+    const drawer = await drawerOf("verifyPassword", EMPTY);
+    const hash = drawer.getByRole("group", { name: "Empreinte Obligatoire", exact: true });
+    await expect.element(hash.getByText("hash", { exact: true })).toBeVisible();
+    // One with no label shows its name, once.
+    const password = drawer.getByRole("group", { name: "password Obligatoire", exact: true });
+    await expect.element(password).toBeVisible();
+    expect(password.element().querySelector("code")).toBeNull();
   });
 
   it("shows its code on the other side", async () => {
