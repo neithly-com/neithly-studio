@@ -470,7 +470,7 @@ describe("generate", () => {
     expect(modules.length).toBeGreaterThan(0);
     const test = contentOf(files, modules[0]!);
     // The 404 of a workflow that finds no row is an answer: only the one of Nest is a failure.
-    expect(test).toMatch(/expect\(text\)\.not\.toContain\("Cannot [A-Z]+ \//);
+    expect(test).toMatch(/expect\(text\)\.not\.toContain\("Cannot [A-Z]+ \/"\)/);
     expect(test).not.toContain("toBe(404)");
     expect(test).toContain("serves ");
     // A module with no route has no such test: its workflows' tests say enough.
