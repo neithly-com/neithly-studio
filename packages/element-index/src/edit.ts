@@ -98,6 +98,8 @@ export type NewPart =
   /** A direct launch of another workflow of the application, by its slug: `launch("ship", {})`. */
   | { kind: "launch"; workflow: string }
   | { kind: "fail"; status: number; message: string }
+  /** A bare `return {};`: its drawer gives what it returns. */
+  | { kind: "return" }
   | { kind: "group"; key: string }
   /** `condition` is code: one expression, refused otherwise. */
   | { kind: "if"; condition: string }
