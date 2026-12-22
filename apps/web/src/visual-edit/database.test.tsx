@@ -31,8 +31,19 @@ vi.mock("@repo/element-index", { spy: true });
 const pickKept = async (kept: Locator, column: string) => {
   await kept.getByRole("combobox").click();
   await page.getByRole("option", { name: new RegExp(`^${column}`) }).click();
-  // The list closes by itself while the pick is written: Escape only when it is still open.
+  // The list of a multiple pick stays open (and hides the rest from role queries): close it, by
+  // the Escape the list takes for itself, so that the drawer stays.
+  await closeList();
+  await expect.element(keptChip(kept, column), SOON).toBeVisible();
+};
+/** Closes the list of a field if it opens (it may open a moment after a chip was taken off). */
+const closeList = async () => {
+  await expect
+    .poll(() => page.getByRole("listbox").query() !== null, { timeout: 1500 })
+    .toBe(true)
+    .catch(() => undefined);
   if (page.getByRole("listbox").query()) await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
 };
 const keptChip = (kept: Locator, column: string) =>
   kept.getByRole("button", { name: `Retirer ${column}`, exact: true });
@@ -1311,11 +1322,21 @@ return orderRow;`);
     await pickKept(kept, "status");
     await expect.poll(() => formats.at(-1), SOON).toContain("      .select()\n");
     await expect.element(keptChip(kept, "status"), SOON).toBeVisible();
+    // The write has landed once every field is kept again, and the chips are those of the file.
+    await expect
+      .element(kept, SOON)
+      .toHaveAccessibleDescription("Une ligne : { id: uuid, status: text, total_cents: integer }");
+    await expect.element(keptChip(kept, "id"), SOON).toBeVisible();
 
     await keptChip(kept, "id").click();
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain(".select({ status: ordersTable.status, total_cents: ordersTable.total_cents })");
+    // « Tout » is locked while a write is pending: wait until the file has answered.
+    await expect.element(keptChip(kept, "id"), SOON).not.toBeInTheDocument();
+    // Taking a chip off puts the focus back in the search, which opens the list a moment later.
+    await closeList();
+    await expect.element(kept.getByRole("button", { name: "Tout" }), SOON).toBeEnabled();
     await kept.getByRole("button", { name: "Tout" }).click();
     await expect.poll(() => formats.at(-1), SOON).toContain("      .select()\n");
     await expect.element(keptChip(kept, "id"), SOON).toBeVisible();
