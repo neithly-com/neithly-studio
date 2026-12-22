@@ -166,6 +166,12 @@
     "optionalCall": "Ce champ est écrit z.optional(…) : ses contraintes se changent dans la vue Code.",
     "typeBounds": "z.{{head}}() borne aussi le nombre : changez-le dans la vue Code."
   },
+  "route": {
+    "gone": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez sa route dans la vue Code.",
+    "byHand": "La méthode qui sert la route a été modifiée à la main : changez la route dans la vue Code.",
+    "differs": "Le workflow et son contrôleur n'annoncent pas la même route : changez-la dans la vue Code.",
+    "taken": "Le contrôleur sert déjà {{method}} {{path}}."
+  },
   "access": {
     "noRoute": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez son accès dans la vue Code."
   },

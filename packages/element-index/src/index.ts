@@ -85,6 +85,8 @@ export {
   type WrittenFile,
 } from "./create-workflow";
 export { isEngineModule } from "./edit-module";
+export { editRoute } from "./edit-route";
+export type { WorkflowRoute } from "./edit-route-setting";
 export { type RouteAccess, routeAccessOf, withRouteAccess } from "./route-access";
 export { stepDocOf } from "./edit-doc";
 export {

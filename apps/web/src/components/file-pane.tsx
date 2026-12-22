@@ -105,6 +105,7 @@ import type { KnownTable, ValuesContext } from "#src/components/organigram/part-
 import { Pile } from "#src/components/organigram/pile";
 import { ProblemsContext } from "#src/components/organigram/problem-mark";
 import { RouteAccess } from "#src/components/organigram/route-access";
+import { RouteField } from "#src/components/organigram/route-field";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { columnValueType, summable } from "#src/components/organigram/value-types";
@@ -2215,6 +2216,20 @@ export function FilePane({
                 onRule={onRule}
                 onAddRule={onAddRule}
                 onOpen={onOpen}
+                route={
+                  index.drafts &&
+                  workflow.trigger.type === "http" && (
+                    <RouteField
+                      projectId={project.id}
+                      branch={branch}
+                      drafts={index.drafts}
+                      workflow={workflow}
+                      trigger={workflow.trigger}
+                      locked={locked}
+                      onEdit={onWorkflowEdit}
+                    />
+                  )
+                }
                 routeAccess={
                   index.drafts && (
                     <RouteAccess

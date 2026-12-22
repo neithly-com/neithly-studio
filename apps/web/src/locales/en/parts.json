@@ -703,6 +703,8 @@
     "ifFails": "If the run fails",
     "identity": "Identity",
     "route": "Route",
+    "routeMethod": "Method",
+    "routePath": "Path",
     "routePartly": "It is not read in full in its settings: it is read in the Code view.",
     "routeHint": "The route is changed in the Code view, in this workflow and in the controller of its module, which serves it: changed on one side only, the one the console shows would respond 404.",
     "eventNotIndexed": "The event that starts it is not in the index of the branch.",

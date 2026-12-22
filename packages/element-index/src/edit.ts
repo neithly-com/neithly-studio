@@ -9,6 +9,7 @@ import { editSetting } from "./edit-options";
 import { writePasses } from "./edit-pass";
 import { removePart } from "./edit-remove";
 import { renamePart } from "./edit-rename";
+import type { WorkflowRoute } from "./edit-route-setting";
 import { editRule, type RuleEdit } from "./edit-rules";
 import { constrainedField, constrainField, type FieldConstraintsEdit } from "./edit-schema";
 import { editTable, type TableEdit } from "./edit-table";
@@ -229,6 +230,8 @@ export type WorkflowEdit =
    */
   | { kind: "workflow-one-at-a-time"; workflow: number; oneAtATime: boolean | string }
   | { kind: "workflow-event"; workflow: number; event: Imported }
+  /** The route of an HTTP workflow, as it says it: its controller changes with `editRoute`. */
+  | { kind: "workflow-route"; workflow: number; route: WorkflowRoute }
   /**
    * The kind of start of a workflow written as `trigger: { type: "…" }`, among those that carry
    * nothing else: its `type` is rewritten. From or to an event is the event's own edit.
@@ -491,6 +494,7 @@ function make(writer: Writer, edit: Edit) {
     case "workflow-rollback":
     case "workflow-one-at-a-time":
     case "workflow-event":
+    case "workflow-route":
     case "workflow-trigger":
     case "workflow-declares":
       editWorkflowSetting(writer, edit);

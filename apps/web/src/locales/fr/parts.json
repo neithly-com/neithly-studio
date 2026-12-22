@@ -709,6 +709,8 @@
     "ifFails": "Si le run échoue",
     "identity": "Identité",
     "route": "Route",
+    "routeMethod": "Méthode",
+    "routePath": "Chemin",
     "routePartly": "Elle n'est pas lue en entier dans ses réglages : elle se lit dans la vue Code. ",
     "routeHint": "La route se change dans la vue Code, dans ce workflow et dans le contrôleur de son module, qui la sert : changée d'un seul côté, celle que dit la console répondrait 404.",
     "eventNotIndexed": "L'événement qui le lance n'est pas dans l'index de la branche.",
