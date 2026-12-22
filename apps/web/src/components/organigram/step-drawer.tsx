@@ -18,6 +18,7 @@ import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Segmented } from "#src/components/ui/segmented";
+import { WritersOnly } from "#src/components/writers-only";
 import { cn } from "#src/lib/utils";
 
 /** The parts whose settings the drawer writes. */
@@ -279,9 +280,11 @@ export function StepDrawer({
                 />
               )}
               {readOnly !== undefined && (
-                <p className="text-xs text-muted-foreground">
-                  {t("drawer.readOnly", { reason: readOnly })}
-                </p>
+                <WritersOnly>
+                  <p className="text-xs text-muted-foreground">
+                    {t("drawer.readOnly", { reason: readOnly })}
+                  </p>
+                </WritersOnly>
               )}
               {values &&
                 hasValues(node) &&
@@ -364,6 +367,7 @@ export function StepDrawer({
           {detail &&
             node.kind !== "if" &&
             !acted &&
+            !(node.kind === "for" && onEdit && values && hasValues(node) && !readOnly) &&
             // Written in its form above, where the drawer edits it: the code is no second copy.
             !(
               node.kind === "return" &&

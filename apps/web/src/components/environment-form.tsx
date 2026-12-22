@@ -43,9 +43,11 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components
 import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { overviewLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 import { useStaysOn } from "#src/lib/ui/stays-on";
 import { cn } from "#src/lib/utils";
 
@@ -122,7 +124,7 @@ export function EnvironmentForm({
   project: Project;
   environment: Environment;
 }) {
-  const { t } = useTranslation(["environments", "common", "projects"]);
+  const { t } = useTranslation(["environments", "common", "projects", "application"]);
   const queryClient = useQueryClient();
   const { here, stays } = useStaysOn();
   const id = useId();
@@ -147,6 +149,8 @@ export function EnvironmentForm({
   const [failure, setFailure] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
+  const canWrite = useCanWrite();
+  const locked = sending || !canWrite;
   const [failures, setFailures] =
     useState<{ application: DeploymentApplication; text: string }[]>();
   const tests = useConnectionTests();
@@ -368,8 +372,9 @@ export function EnvironmentForm({
           }
         }}
       >
-        {/* Frozen while it tests and sends: what is sent is what the viewer sees. */}
-        <fieldset disabled={sending} className="contents">
+        {/* Frozen while it tests and sends, what is sent being what the viewer sees; and for a
+            reader, who only reads it. */}
+        <fieldset disabled={locked} className="contents">
           <section
             aria-labelledby={`${id}-name`}
             className="flex flex-col gap-4 rounded-xl border bg-card p-4"
@@ -450,8 +455,9 @@ export function EnvironmentForm({
                         ? t("form.branchMissing", { branch })
                         : undefined
                     }
+                    disabled={locked}
                     invalid={errors.branch !== undefined}
-                    aria-describedby={`${id}-branch-description`}
+                    aria-describedby={canWrite ? `${id}-branch-description` : undefined}
                     onValueChange={(next) => {
                       setBranch(next);
                       setSaved(false);
@@ -466,16 +472,18 @@ export function EnvironmentForm({
                     spellCheck={false}
                     className="font-mono"
                     aria-invalid={errors.branch !== undefined}
-                    aria-describedby={`${id}-branch-description`}
+                    aria-describedby={canWrite ? `${id}-branch-description` : undefined}
                     onChange={(event) => {
                       setBranch(event.target.value);
                       setSaved(false);
                     }}
                   />
                 )}
-                <FieldDescription id={`${id}-branch-description`}>
-                  {t("form.branchHint")}
-                </FieldDescription>
+                <WritersOnly>
+                  <FieldDescription id={`${id}-branch-description`}>
+                    {t("form.branchHint")}
+                  </FieldDescription>
+                </WritersOnly>
                 {errors.branch !== undefined && (
                   <FieldError errors={[{ message: errors.branch }]} />
                 )}
@@ -499,7 +507,7 @@ export function EnvironmentForm({
                   id={`${id}-protected`}
                   aria-labelledby={`${id}-protected-label`}
                   checked={protectedBranch}
-                  disabled={sending}
+                  disabled={locked}
                   aria-describedby={`${id}-protected-description`}
                   onCheckedChange={(checked) => {
                     setProtectedBranch(checked);
@@ -516,8 +524,9 @@ export function EnvironmentForm({
                 {t("common:nav.applications")}
               </h2>
               <p className="text-sm text-muted-foreground">
-                {t("common:counts.application", { count: project.applications.length })} ·{" "}
-                {byBrowser ? t("form.addressesLocal") : t("form.addressesIn", { where })}
+                {t("common:counts.application", { count: project.applications.length })}
+                {!byTool &&
+                  ` · ${byBrowser ? t("form.addressesLocal") : t("form.addressesIn", { where })}`}
               </p>
             </div>
             {takesKey && apis.length > 0 && (
@@ -542,7 +551,8 @@ export function EnvironmentForm({
                         {application.type === "web"
                           ? t("form.notDeployedByTool")
                           : kept
-                            ? kept.url
+                            ? // Its address is one of the server of the tool (ADR 0020).
+                              t("application:fromTheToolOnly")
                             : t("form.givenOnSave")}
                       </span>
                     </li>
@@ -563,7 +573,7 @@ export function EnvironmentForm({
                     keyMissing={!byBrowser && keyMissing(application)}
                     onChange={(value) => change(application.id, value)}
                     browser={byBrowser}
-                    disabled={sending}
+                    disabled={locked}
                     test={tests.tests[application.id]}
                     onTest={() =>
                       void tests.run(
@@ -577,7 +587,7 @@ export function EnvironmentForm({
               })}
           </section>
 
-          {!byTool && !byBrowser && (
+          {canWrite && !byTool && !byBrowser && (
             <section
               aria-labelledby={`${id}-check`}
               className="flex flex-col gap-3 rounded-xl border bg-card p-4"
@@ -628,24 +638,26 @@ export function EnvironmentForm({
         </fieldset>
 
         <FormError message={failure} />
-        {/* On a phone, what the tests say comes first, on its own line, then the two buttons. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Link
-            {...overviewLink({ project: project.slug, environment: environment.slug })}
-            className={buttonVariants({ variant: "ghost" })}
-          >
-            {t("common:actions.cancel")}
-          </Link>
-          <p
-            role="status"
-            className="order-first basis-full text-sm text-muted-foreground @lg/page:order-none @lg/page:ml-auto @lg/page:basis-auto"
-          >
-            {sending ? t("form.testingConnections") : saved ? t("common:saved") : summary}
-          </p>
-          <Button type="submit" disabled={sending} className="ml-auto @lg/page:ml-0">
-            {t("common:actions.save")}
-          </Button>
-        </div>
+        <WritersOnly>
+          {/* On a phone, what the tests say comes first, on its own line, then the two buttons. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Link
+              {...overviewLink({ project: project.slug, environment: environment.slug })}
+              className={buttonVariants({ variant: "ghost" })}
+            >
+              {t("common:actions.cancel")}
+            </Link>
+            <p
+              role="status"
+              className="order-first basis-full text-sm text-muted-foreground @lg/page:order-none @lg/page:ml-auto @lg/page:basis-auto"
+            >
+              {sending ? t("form.testingConnections") : saved ? t("common:saved") : summary}
+            </p>
+            <Button type="submit" disabled={sending} className="ml-auto @lg/page:ml-0">
+              {t("common:actions.save")}
+            </Button>
+          </div>
+        </WritersOnly>
       </form>
 
       <DialogShell

@@ -57,7 +57,7 @@ import {
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
-import { useCanCreateProjects } from "#src/lib/rights";
+import { useCanCreateProjects, useCanWrite } from "#src/lib/rights";
 import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { rememberPlace } from "#src/lib/runs/test-mode";
 import { useNow } from "#src/lib/time";
@@ -401,7 +401,8 @@ function EnvironmentGroup({
   const health = useEnvironmentHealth(place);
   // Without a repository, no folder to make: its applications come with it, as in the settings.
   const read = useApplicationsRead(project.id).data;
-  const canCreate = read !== undefined && read.problem !== "no_repository";
+  const canWrite = useCanWrite();
+  const canCreate = canWrite && read !== undefined && read.problem !== "no_repository";
   const [creating, setCreating] = useState(false);
   const write = useWriteProject();
   // An application whose folder is gone was removed, or is on its way out: the settings still

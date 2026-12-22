@@ -8,6 +8,7 @@ import { defaultChoicesOf } from "#src/components/table-columns";
 import { FieldError } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Select } from "#src/components/ui/select";
+import { useCanWrite } from "#src/lib/rights";
 
 // The default of a column in its cell (gardening test of 2026-12-15, K9; in place, #533): what a
 // row takes when it gives none, typed or picked as its type takes it, as « Nouvelle table » does.
@@ -80,6 +81,7 @@ export function ColumnDefaultCell({
   onDefault: SetDefault;
 }) {
   const { t } = useTranslation("fields");
+  const canWrite = useCanWrite();
   const [editing, setEditing] = useState(false);
   const now = columnDefaultOf(column);
   const write = async (next: string | boolean | undefined) => {
@@ -91,7 +93,7 @@ export function ColumnDefaultCell({
     return (
       <div className="flex items-center justify-between gap-1">
         <span className={mono ? "font-mono" : undefined}>{said}</span>
-        {now && (
+        {now && canWrite && (
           <IconButton
             label={t("default.of", { name: column.name })}
             className="size-6 shrink-0"

@@ -1,5 +1,13 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { BadgeCheck, Blocks, PackagePlus, Server, ShieldCheck, TriangleAlert } from "lucide-react";
+import {
+  BadgeCheck,
+  Blocks,
+  CloudOff,
+  PackagePlus,
+  Server,
+  ShieldCheck,
+  TriangleAlert,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,11 +17,12 @@ import { colorOf } from "#src/components/extensions/extension-look";
 import type { MarketplaceItem } from "#src/components/extensions/listing";
 import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead, SearchField } from "#src/components/list-head";
-import { QueryState } from "#src/components/load-state";
+import { Loading, RetryButton, StateBlock, useHandOff } from "#src/components/load-state";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -46,20 +55,44 @@ export function MarketplaceView({
   const marketplace = useListMarketplace({ query: { retry: false } });
   return (
     <div className={cn("flex min-w-0 flex-col gap-4", marketplace.isPending && "min-h-40")}>
-      <QueryState
-        query={marketplace}
-        loading={t("market.loading")}
-        error={
-          <div className="flex flex-col items-start gap-2">
-            <p>{t("market.failed")}</p>
-            <Button variant="outline" onClick={onImport}>
-              <PackagePlus aria-hidden /> {t("market.importUnlisted")}
-            </Button>
-          </div>
+      {/* The data first: a later read that fails keeps the list. */}
+      {marketplace.data ? (
+        <Shelves data={marketplace.data} project={project} onImport={onImport} />
+      ) : marketplace.isPending ? (
+        <Loading>{t("market.loading")}</Loading>
+      ) : (
+        <Unreachable onRetry={marketplace.refetch} onImport={onImport} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The registry does not answer: not a mistake of the viewer, so nothing in the colour of a failure.
+ * The import from a repository stays beside the retry.
+ */
+function Unreachable({ onRetry, onImport }: { onRetry: () => unknown; onImport: () => void }) {
+  const { t } = useTranslation(["extensions", "common"]);
+  const alert = useHandOff();
+  return (
+    <div ref={alert} role="alert">
+      <StateBlock
+        className="py-10"
+        icon={CloudOff}
+        heading={<h2 className="text-base font-semibold">{t("market.unreachable.title")}</h2>}
+        actions={
+          <>
+            <RetryButton primary onRetry={onRetry} />
+            <WritersOnly>
+              <Button variant="outline" onClick={onImport}>
+                {t("market.importUnlisted")}
+              </Button>
+            </WritersOnly>
+          </>
         }
       >
-        {(data) => <Shelves data={data} project={project} onImport={onImport} />}
-      </QueryState>
+        <p className="text-sm">{t("market.unreachable.text")}</p>
+      </StateBlock>
     </div>
   );
 }
@@ -99,9 +132,11 @@ function Shelves({
       <ListHead
         search={<SearchField label={t("market.search")} value={query} onChange={setQuery} />}
         aside={
-          <Button variant="outline" onClick={onImport}>
-            <PackagePlus aria-hidden /> {t("market.importUnlisted")}
-          </Button>
+          <WritersOnly>
+            <Button variant="outline" onClick={onImport}>
+              <PackagePlus aria-hidden /> {t("market.importUnlisted")}
+            </Button>
+          </WritersOnly>
         }
         filters={
           <FacetMenu

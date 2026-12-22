@@ -240,6 +240,17 @@ describe("the extensions page", () => {
 
     await expect.element(screen.getByText(/neithly-com\/nocode-platform-extensions/)).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucune extension installée" }))
+      .toBeVisible();
+    // Nothing to filter yet: the search and the import stay, the chips do not.
+    await expect
+      .element(screen.getByRole("button", { name: "Origine tous" }))
+      .not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Découvrir" }).click();
+    await expect
+      .element(screen.getByRole("tab", { name: "Découvrir" }))
+      .toHaveAttribute("aria-selected", "true");
   });
 
   it("filters the cards by who stands behind them", async () => {
@@ -690,7 +701,7 @@ describe("adding a module to a project", () => {
     const field = dialog.getByRole("button", { name: /Branche/ });
     await expect.element(field).toHaveTextContent("dev");
     await expect
-      .element(dialog.getByText(/sur une nouvelle branche faite depuis dev/))
+      .element(dialog.getByText(/Écrit sur une nouvelle branche créée depuis dev/))
       .toBeVisible();
 
     await field.click();
@@ -1145,7 +1156,10 @@ describe("the marketplace", () => {
     await expect.element(django.getByText("someone/extensions")).toBeVisible();
     await expect.element(django.getByText("Non listée")).not.toBeInTheDocument();
     await screen.getByRole("tab", { name: "Découvrir" }).click();
-    await expect.element(screen.getByText(/La marketplace n'a pas pu être lue/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Le catalogue est injoignable" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Réessayer" })).toBeVisible();
     await screen.getByRole("button", { name: "Importer depuis GitHub" }).click();
     await expect.element(screen.getByRole("dialog")).toBeVisible();
   });

@@ -86,6 +86,7 @@ export function appModuleSource(parts: ModuleParts, pieces: ReadonlySet<Piece> =
     // The lines go to the standard output, and to the end of the log the admin API reads.
     "LoggerModule.forRootAsync({ inject: [ENV], useFactory: (env: ApiEnv) => ({ pinoHttp: [createLoggerOptions(env.LOG_LEVEL), logDestination()] }) })",
     ...(pieces.has("database") ? ["DatabaseModule"] : []),
+    ...(pieces.has("users") ? ["UserAccessModule"] : []),
     ...(pieces.has("engine") ? ["ValkeyModule", "WorkflowsModule"] : []),
     "HealthModule",
     "AdminModule",
@@ -104,6 +105,7 @@ export function appModuleSource(parts: ModuleParts, pieces: ReadonlySet<Piece> =
     "",
     `import { AdminModule } from "#src/admin/admin.module";`,
     `import { logDestination } from "#src/admin/process/log-tail";`,
+    ...(pieces.has("users") ? [`import { UserAccessModule } from "#src/apps/user.guard";`] : []),
     ...(pieces.has("database") ? [`import { DatabaseModule } from "#src/database";`] : []),
     `import { type ApiEnv, ENV, EnvModule } from "#src/env";`,
     `import { HealthModule } from "#src/health/health.module";`,
@@ -159,10 +161,16 @@ export function packageFiles(name: string, withBlocks: boolean) {
 }
 
 /** What drizzle-kit reads: the tables of the project, and those of the engine if it has one. */
-export function schemaSource(tables: string[], engine = true) {
+export function schemaSource(tables: string[], engine = true, users = false) {
   return [
     "// The tables of the project, one file each in tables/, exported here for drizzle-kit.",
     ...tables.map((id) => `export * from ${json(`./tables/${id}.table`)};`),
+    ...(users
+      ? [
+          "// The people who sign in to the APIs, and their roles.",
+          `export * from "./tables/auth-users.table";`,
+        ]
+      : []),
     ...(engine
       ? [
           "// Those of the workflow engine, which share these migrations.",
@@ -170,7 +178,7 @@ export function schemaSource(tables: string[], engine = true) {
         ]
       : []),
     // With nothing to export, the file would be no module.
-    ...(engine || tables.length > 0 ? [] : ["export {};"]),
+    ...(engine || users || tables.length > 0 ? [] : ["export {};"]),
   ].join("\n");
 }
 

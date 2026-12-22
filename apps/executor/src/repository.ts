@@ -143,6 +143,12 @@ export type ResolutionInput = Omit<MergeInput, "expected"> & {
 /** A file the tool writes, whole. */
 export type ToolFile = { path: string; content: string };
 
+/**
+ * A file the tool brought to a project after it last wrote its code, as it wrote it: with a piece
+ * or an application. `before`: what the tool would have written of it without, when it had one.
+ */
+export type ToolAddition = ToolFile & { before?: string | undefined };
+
 /** How the commits of the tool's code are known in a history: their author and their subject. */
 export type ToolMarks = { email: string; subjects: string[] };
 
@@ -215,6 +221,9 @@ export type TreeEntry = {
 export type Publish = (branch: string, commit: string) => Promise<void>;
 
 const ZERO = "0".repeat(40);
+
+/** Where the additions to the code the tool wrote in `commit` are kept. */
+const additionsRef = (commit: string) => `refs/nocode/additions/${commit}`;
 
 /** The paths of changes, each checked: none twice. */
 export function changedPaths(changes: Change[]) {
@@ -1682,6 +1691,77 @@ export class Repository {
     return { head, commit, since, apps: commit === null ? [] : await this.appsOf(commit) };
   }
 
+  /**
+   * Keeps what the tool adds to a branch, which its last commit of code there does not hold: without
+   * it, an update would take these files for the person's, and conflict on each one they changed
+   * since (ADR 0030). The additions are commits over that one, held by a ref no branch reaches.
+   */
+  async recordToolAdditions(
+    input: ToolMarks & {
+      branch: string;
+      files: ToolAddition[];
+      author: { name: string; email: string };
+    },
+    maxBytes: number,
+  ) {
+    const { commit: last } = await this.toolCode(input.branch, input);
+    if (last === null) return;
+    const ref = additionsRef(last);
+    const tip = await this.refCommit(ref);
+    const from = tip ?? last;
+    const texts = await this.readTexts(
+      input.files.map((file) => `${from}:${file.path}`),
+      maxBytes,
+    );
+    const changes: Change[] = [];
+    for (const [index, { path, before, content }] of input.files.entries()) {
+      const then = texts[index];
+      if (typeof then !== "string") {
+        changes.push({ path, content });
+      } else if (before !== undefined) {
+        // A file that several pieces share keeps what each brought.
+        changes.push({ path, content: await this.withChanges(then, before, content) });
+      }
+      // Written already, on another branch: the older text is kept. A newer one as the base would
+      // hide from an older branch what the tool changed in between.
+    }
+    if (changes.length === 0) return;
+    const commit = await this.commitOf(await this.treeOf(from, changes), [from], {
+      author: input.author,
+      message: "chore: what the tool added",
+    });
+    await this.git(["update-ref", ref, commit, tip ?? ZERO]);
+  }
+
+  /** The commit a ref names; null when there is no such ref. */
+  private async refCommit(ref: string) {
+    const { stdout } = await this.git(["for-each-ref", "--format=%(objectname)", ref]);
+    return stdout.toString().trim() || null;
+  }
+
+  /**
+   * The files the tool added since `last`, among those it writes today for the branch: those of a
+   * piece or an application the branch no longer has are left out.
+   */
+  private async addedSince(last: string, files: ToolFile[], maxBytes: number) {
+    const tip = await this.refCommit(additionsRef(last));
+    if (tip === null) return [];
+    const { stdout } = await this.git(["diff-tree", "-r", "-z", "--name-only", last, tip]);
+    const written = new Set(files.map((file) => file.path));
+    const paths = stdout
+      .toString()
+      .split("\0")
+      .filter((path) => written.has(path));
+    const texts = await this.readTexts(
+      paths.map((path) => `${tip}:${path}`),
+      maxBytes,
+    );
+    return paths.flatMap((path, index) => {
+      const content = texts[index];
+      return typeof content === "string" ? [{ path, content }] : [];
+    });
+  }
+
   /** The folders of `apps/` in a commit. */
   private async appsOf(commit: string) {
     const { stdout } = await this.git(["ls-tree", "-d", "-z", "--name-only", commit, "apps/"]);
@@ -1704,7 +1784,15 @@ export class Repository {
     if ((await this.mergeBase(head, last)) !== last) {
       throw new Conflict(`The branch ${input.branch} does not have ${last}`, "branch_moved");
     }
-    const changes = await this.lastToolCode(last, input, limits.bytes);
+    // What was recorded as the tool added it says more than what is worked out from a model.
+    const changes = [
+      ...new Map(
+        [
+          ...(await this.lastToolCode(last, input, limits.bytes)),
+          ...(await this.addedSince(last, input.files, limits.bytes)),
+        ].map((change) => [change.path, change]),
+      ).values(),
+    ];
     const base =
       changes.length === 0
         ? last
@@ -1948,6 +2036,19 @@ export class Repository {
       { accept: (code) => code === 1 },
     );
     return exitCode === 1;
+  }
+
+  /** The files that differ from a commit to another, whatever the change. */
+  async changedNames(from: string, to: string) {
+    const { stdout } = await this.git([
+      "diff",
+      "--name-only",
+      "--no-ext-diff",
+      "-z",
+      objectId(from),
+      objectId(to),
+    ]);
+    return stdout.toString().split("\0").filter(Boolean);
   }
 
   /** The files a folder has in a commit and had not in another, those only moved left out. */

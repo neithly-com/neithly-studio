@@ -294,11 +294,12 @@ describe("a new event", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
-    await expect.element(dialog.getByText("apps/api/src/orders/")).toBeVisible();
-    await expect.element(dialog.getByRole("textbox", { name: "Libellé" })).toHaveFocus();
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/orders/");
+    await expect.element(dialog.getByRole("textbox", { name: "Nom", exact: true })).toHaveFocus();
 
-    await dialog.getByRole("textbox", { name: "Nom" }).fill("order.shipped");
-    await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
+    await dialog.getByRole("textbox", { name: "Slug" }).fill("order.shipped");
     const payload = dialog.getByRole("group", { name: "Charge utile" });
     // Each field added takes the focus, its name to type.
     await payload.getByRole("button", { name: "Ajouter un champ" }).click();
@@ -313,11 +314,6 @@ describe("a new event", () => {
       .toHaveFocus();
     await userEvent.keyboard("parcels");
     await payload.getByRole("combobox", { name: "Type du champ parcels" }).selectOptions("int");
-    await expect
-      .element(dialog.getByRole("note"), SOON)
-      .toHaveTextContent(
-        "Crée events/order-shipped.event.ts et le déclare au moteur dans orders.module.ts. En brouillon, jusqu'au commit.",
-      );
 
     await dialog.getByRole("button", { name: "Créer" }).click();
 
@@ -349,7 +345,7 @@ describe("a new event", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
-    await dialog.getByRole("textbox", { name: "Nom" }).fill("order.shipped");
+    await dialog.getByRole("textbox", { name: "Slug" }).fill("order.shipped");
     const payload = dialog.getByRole("group", { name: "Charge utile" });
     await payload.getByRole("button", { name: "Ajouter un champ" }).click();
     await userEvent.keyboard("jour");
@@ -389,25 +385,20 @@ describe("a new event", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
-    const name = dialog.getByRole("textbox", { name: "Nom" });
+    const name = dialog.getByRole("textbox", { name: "Slug" });
     const create = dialog.getByRole("button", { name: "Créer" });
 
-    // A name taken in the project, said as it is typed, and again on Créer.
+    // A name taken in the project, said once under its field: nothing to create.
     await name.fill("order.paid");
     await expect
-      .element(dialog.getByText("Déjà le nom de order-paid.event.ts"), SOON)
-      .toBeVisible();
-    await create.click();
-    await expect
-      .element(dialog.getByRole("alert"))
-      .toHaveTextContent(`Le nom order.paid est déjà celui de ${ORDER_PAID}.`);
+      .element(dialog.getByRole("alert"), SOON)
+      .toHaveTextContent("Déjà le nom de order-paid.event.ts");
+    await expect.element(create).toBeDisabled();
 
     await name.fill("Order shipped");
     await expect
       .element(dialog.getByRole("alert"))
-      .toHaveTextContent(
-        "Le nom s'écrit en mots minuscules, chiffres et _, séparés par des points : commande.expediee.",
-      );
+      .toHaveTextContent("Minuscules, chiffres et _, séparés par des points");
 
     // A field left without a name, said on Créer, not as it is added (test of 2026-12-13);
     // taken out, the focus goes back to the button that adds one.
@@ -423,30 +414,6 @@ describe("a new event", () => {
     expect(batches).toEqual([]);
   });
 
-  // Gardening test of 2026-12-14 (J6): its field example was in English, and its note named the
-  // file « events/.event.ts » before any name was typed.
-  it("gives its examples in French, and names its file once its name is typed", async () => {
-    const screen = await renderApp(editor);
-    await fromMenu(screen, "Nouvel événement…");
-    const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
-    const payload = dialog.getByRole("group", { name: "Charge utile" });
-    await payload.getByRole("button", { name: "Ajouter un champ" }).click();
-    await expect
-      .element(payload.getByRole("textbox", { name: "Nom du champ 1 de la charge utile" }))
-      .toHaveAttribute("placeholder", "commande_id");
-    expect(dialog.getByRole("note").query()).toBeNull();
-
-    await dialog.getByRole("textbox", { name: "Libellé" }).fill("Commande expédiée");
-    await expect
-      .element(
-        dialog.getByRole("note").getByText("events/commande-expediee.event.ts", { exact: true }),
-        SOON,
-      )
-      .toBeVisible();
-  });
-});
-
-describe("a new event, from its label", () => {
   // « Commande créée » was taken for a name, said free in the project and refused on Créer
   // only; a field's type read `string`, « texte » everywhere else; a message that came moved the
   // dialog, and the next click missed (test of 2026-12-13).
@@ -454,21 +421,17 @@ describe("a new event, from its label", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
-    const name = dialog.getByRole("textbox", { name: "Nom" });
+    const name = dialog.getByRole("textbox", { name: "Slug" });
 
-    await dialog.getByRole("textbox", { name: "Libellé" }).fill("Commande expédiée");
+    await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("Commande expédiée");
     await expect.element(name).toHaveValue("commande.expediee");
-    await expect
-      .element(dialog.getByText("Tiré du libellé ; vous pouvez le changer."))
-      .toBeVisible();
-    await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
 
     await name.fill("Commande expédiée");
     await expect
-      .element(dialog.getByText("Minuscules, chiffres et _, séparés par des points"))
-      .toBeVisible();
-    expect(dialog.getByText("Libre dans le projet").query()).toBeNull();
-    expect(dialog.getByRole("alert").query()).toBeNull();
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent("Minuscules, chiffres et _, séparés par des points");
+    await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
+    await name.fill("commande.expediee");
 
     const payload = dialog.getByRole("group", { name: "Charge utile" });
     await payload.getByRole("button", { name: "Ajouter un champ" }).click();
@@ -495,11 +458,15 @@ describe("a new event, from its label", () => {
     // A message that comes leaves the dialog where it was: it is anchored at the top.
     const top = () => dialog.element().getBoundingClientRect().top;
     const before = top();
+    // The field with no name is said on « Créer ».
+    await payload.getByRole("textbox", { name: "Nom du champ 1 de la charge utile" }).fill("");
     await dialog.getByRole("button", { name: "Créer" }).click();
     await expect.element(dialog.getByRole("alert")).toBeVisible();
     expect(top()).toBe(before);
 
-    await name.fill("commande.expediee");
+    await payload
+      .getByRole("textbox", { name: "Nom du champ 1 de la charge utile" })
+      .fill("order_id");
     await dialog.getByRole("button", { name: "Créer" }).click();
     await expect
       .element(screen.getByRole("heading", { level: 1, name: "commande-expediee.event.ts" }), SOON)
@@ -523,26 +490,19 @@ describe("a new function", () => {
       .getByRole("button", { name: "Nouvelle fonction" })
       .click();
     const dialog = screen.getByRole("dialog", { name: "Nouvelle fonction" });
-    await expect.element(dialog.getByText("apps/api/src/orders/")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/orders/");
     // Its example in French, and no file before it has a name (gardening test of 2026-12-14, J6).
     await expect
       .element(dialog.getByRole("textbox", { name: "Nom" }))
       .toHaveAttribute("placeholder", "calculer-livraison");
-    await expect
-      .element(dialog.getByText("Ses étapes s'appellent calculer-livraison.run dans les runs."))
-      .toBeVisible();
-    expect(dialog.getByRole("note").query()).toBeNull();
 
-    await dialog.getByRole("textbox", { name: "Nom" }).fill("send-reminders");
-    await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
+    // What is typed becomes the name as it goes.
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("Send reminders");
     await expect
-      .element(dialog.getByText("Ses étapes s'appellent send-reminders.run dans les runs."))
-      .toBeVisible();
-    await expect
-      .element(dialog.getByRole("note"), SOON)
-      .toHaveTextContent(
-        "Crée functions/send-reminders.function.ts, avec une première étape run, et l'ajoute aux providers de orders.module.ts. Ses autres étapes s'écrivent dans le code, en méthodes @Step. En brouillon, jusqu'au commit.",
-      );
+      .element(dialog.getByRole("textbox", { name: "Nom" }))
+      .toHaveValue("send-reminders");
 
     await dialog.getByRole("button", { name: "Créer" }).click();
 
@@ -571,14 +531,14 @@ describe("a new function", () => {
     // A name another function has: the keys of their steps would be the same.
     await name.fill("invoices");
     await expect
-      .element(dialog.getByText("Déjà le nom de invoices.function.ts"), SOON)
-      .toBeVisible();
-    await dialog.getByRole("button", { name: "Créer" }).click();
-    await expect
-      .element(dialog.getByRole("alert"))
-      .toHaveTextContent(`Le nom invoices est déjà celui de ${INVOICES}.`);
+      .element(dialog.getByRole("alert"), SOON)
+      .toHaveTextContent("Déjà le nom de invoices.function.ts");
+    await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
 
-    await name.fill("Send reminders");
+    // With no letter, there is no name to write.
+    await name.fill("!!");
+    await expect.element(name).toHaveValue("");
+    await dialog.getByRole("button", { name: "Créer" }).click();
     await expect
       .element(dialog.getByRole("alert"))
       .toHaveTextContent(
@@ -624,9 +584,7 @@ describe("a project that lacks a piece", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvelle table…");
     const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
-    await expect
-      .element(dialog.getByText("Ajoute aussi la base de données : packages/db et Postgres."), SOON)
-      .toBeVisible();
+    await expect.element(dialog.getByText("Ajoute aussi la base de données."), SOON).toBeVisible();
     await dialog.getByRole("textbox", { name: "Nom" }).fill("shipments");
     await dialog.getByRole("button", { name: "Créer" }).click();
 
@@ -651,7 +609,7 @@ describe("a project that lacks a piece", () => {
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
     await expect.element(dialog.getByRole("note").getByText(/Ajoute aussi/), SOON).toBeVisible();
-    await dialog.getByRole("textbox", { name: "Libellé" }).fill("Colis parti");
+    await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("Colis parti");
     await dialog.getByRole("button", { name: "Créer" }).click();
 
     await expect.element(dialog.getByText(said, { exact: false }), SOON).toBeVisible();
@@ -664,14 +622,9 @@ describe("a project that lacks a piece", () => {
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
     await expect
-      .element(
-        dialog.getByText(
-          "Ajoute aussi la base de données et le moteur de workflows : packages/db, packages/workflow, packages/queue, Postgres et Valkey.",
-        ),
-        SOON,
-      )
+      .element(dialog.getByText("Ajoute aussi la base de données et le moteur de workflows."), SOON)
       .toBeVisible();
-    await dialog.getByRole("textbox", { name: "Libellé" }).fill("Colis parti");
+    await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("Colis parti");
     await dialog.getByRole("button", { name: "Créer" }).click();
 
     await expect.poll(() => batches.length, SOON).toBe(1);
@@ -680,18 +633,31 @@ describe("a project that lacks a piece", () => {
 });
 
 describe("a new table", () => {
+  it("keeps « Créer » in place as columns are added, the list scrolling to the new one", async () => {
+    const screen = await renderApp(editor);
+    await fromMenu(screen, "Nouvelle table…");
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
+    const columns = dialog.getByRole("group", { name: "Colonnes" });
+    const add = columns.getByRole("button", { name: "Ajouter une colonne" });
+    const top = () =>
+      dialog.getByRole("button", { name: "Créer" }).element().getBoundingClientRect().top;
+    await add.click();
+    const first = top();
+
+    for (let count = 1; count < 14; count += 1) await add.click();
+
+    expect(top()).toBe(first);
+    await expect.element(columns.getByRole("button", { name: /Colonne 14/ })).toBeInViewport();
+    await expect.element(add).toBeInViewport();
+  });
+
   it("writes its file in the tables of the project with its columns, exported by the schema, then opens it", async () => {
     const screen = await renderApp(editor);
     // From any folder: a table goes in the tables of the project.
     await fromMenu(screen, "Nouvelle table…");
     const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
-    await expect.element(dialog.getByText("packages/db/src/tables/")).toBeVisible();
 
     await dialog.getByRole("textbox", { name: "Nom" }).fill("shipments");
-    await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
-    await expect
-      .element(dialog.getByText("Son nom en base ; le code la lit par shipmentsTable."))
-      .toBeVisible();
     // Its key and its date, there from the start; the columns typed go between them.
     const columns = dialog.getByRole("group", { name: "Colonnes" });
     await expect.element(columns).toMatchTextContent(/id\s*uuid · clé/);
@@ -704,11 +670,6 @@ describe("a new table", () => {
     await columns
       .getByRole("combobox", { name: "Type de la colonne order_id" })
       .selectOptions("uuid");
-    await expect
-      .element(dialog.getByRole("note"), SOON)
-      .toHaveTextContent(
-        "Crée tables/shipments.table.ts et l'exporte dans schema.ts. En brouillon, jusqu'au commit ; l'outil écrit alors sa migration avec drizzle-kit, et la commite à son tour.",
-      );
 
     await dialog.getByRole("button", { name: "Créer" }).click();
 
@@ -738,20 +699,17 @@ describe("a new table", () => {
     const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
     const name = dialog.getByRole("textbox", { name: "Nom" });
 
-    // A name another table has in the database.
+    // A name another table has in the database, said once under its field.
     await name.fill("orders");
-    await expect.element(dialog.getByText("Déjà le nom de orders.table.ts"), SOON).toBeVisible();
-    await dialog.getByRole("button", { name: "Créer" }).click();
     await expect
-      .element(dialog.getByRole("alert"))
-      .toHaveTextContent(`Le nom orders est déjà celui de ${ORDERS_TABLE}.`);
+      .element(dialog.getByRole("alert"), SOON)
+      .toHaveTextContent("Déjà le nom de orders.table.ts");
+    await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
 
     await name.fill("Shipments");
     await expect
       .element(dialog.getByRole("alert"))
-      .toHaveTextContent(
-        "Le nom s'écrit en minuscules, chiffres et _, sans chiffre au début : livraisons.",
-      );
+      .toHaveTextContent("Minuscules, chiffres et _, sans chiffre au début");
 
     // A column of the name of its key.
     await name.fill("shipments");
@@ -769,8 +727,8 @@ describe("a new table", () => {
   });
 
   // First pass of the staging test of 2026-12-13: « Commandes été » was taken without a word, its
-  // note showed tables/Commandes été.table.ts, and the name was refused only at « Créer ».
-  it("says a name that is no SQL name as it is typed, and shows no file for it", async () => {
+  // and the name was refused only at « Créer ».
+  it("says a name that is no SQL name as it is typed, and offers no creation of it", async () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvelle table…");
     const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
@@ -778,18 +736,13 @@ describe("a new table", () => {
 
     await name.fill("Commandes été");
     await expect
-      .element(dialog.getByText("Minuscules, chiffres et _, sans chiffre au début"))
-      .toBeVisible();
-    expect(dialog.getByText("Libre dans le projet").query()).toBeNull();
-    expect(dialog.getByText(/Commandes été\.table\.ts/).query()).toBeNull();
-    expect(dialog.getByRole("alert").query()).toBeNull();
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent("Minuscules, chiffres et _, sans chiffre au début");
+    await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
 
     await name.fill("commandes_ete");
-    await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
-    expect(dialog.getByText("Minuscules, chiffres et _, sans chiffre au début").query()).toBeNull();
-    await expect
-      .element(dialog.getByRole("note").getByText("tables/commandes_ete.table.ts", { exact: true }))
-      .toBeVisible();
+    await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
+    await expect.element(dialog.getByRole("button", { name: "Créer" })).toBeEnabled();
   });
 
   // Gardening test of 2026-12-14: every column came out required with no word of it (J2), a
@@ -945,33 +898,6 @@ describe("a new table", () => {
     expect(batches).toEqual([]);
   });
 
-  // Gardening test of 2026-12-14 (J6): its examples were in English, and its note named the file
-  // « tables/.table.ts » before any name was typed.
-  it("gives its examples in French, and names its file once its name is typed", async () => {
-    const screen = await renderApp(editor);
-    await fromMenu(screen, "Nouvelle table…");
-    const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
-    const name = dialog.getByRole("textbox", { name: "Nom" });
-    await expect.element(name).toHaveAttribute("placeholder", "livraisons");
-    await expect
-      .element(dialog.getByText("Son nom en base ; le code la lit par livraisonsTable."))
-      .toBeVisible();
-    const columns = dialog.getByRole("group", { name: "Colonnes" });
-    await columns.getByRole("button", { name: "Ajouter une colonne" }).click();
-    await expect
-      .element(columns.getByRole("textbox", { name: "Nom de la colonne 1" }))
-      .toHaveAttribute("placeholder", "commande_id");
-    expect(dialog.getByRole("note").query()).toBeNull();
-
-    await name.fill("livraisons");
-    await expect
-      .element(
-        dialog.getByRole("note").getByText("tables/livraisons.table.ts", { exact: true }),
-        SOON,
-      )
-      .toBeVisible();
-  });
-
   it("is refused in a project with no schema for drizzle-kit", async () => {
     delete files[SCHEMA];
     const screen = await renderApp(editor);
@@ -1011,12 +937,8 @@ describe("the module of a new element", () => {
       .getByRole("menuitem", { name: "Nouvel événement…" })
       .click();
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
-    await dialog.getByRole("textbox", { name: "Nom" }).fill("parcel.sent");
-    await expect
-      .element(dialog.getByRole("note"), SOON)
-      .toHaveTextContent(
-        "Crée events/parcel-sent.event.ts et le déclare au moteur dans shipping.module.ts. En brouillon, jusqu'au commit.",
-      );
+    await dialog.getByRole("textbox", { name: "Slug" }).fill("parcel.sent");
+    await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
 
     await dialog.getByRole("button", { name: "Créer" }).click();
 

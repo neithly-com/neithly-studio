@@ -57,10 +57,12 @@ import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { withValueForRows } from "#src/lib/data/migration-values";
 import { overviewLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 export const STEP_NAMES = wordsOf<Job["steps"][number]["name"]>(
@@ -368,6 +370,7 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
   const trigger = useRef<HTMLButtonElement>(null);
   const [failure, setFailure] = useState<string>();
   const [starting, setStarting] = useState(false);
+  const canWrite = useCanWrite();
   const latest = jobs.data?.jobs[0];
   // The drafts of the branch, as the editor reads them (the same query): « Vérifier » checks them
   // with the commit (the owner, 2026-12-13), and a result says when they changed since.
@@ -512,7 +515,7 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
                 </>
               )}
             </div>
-            {hint !== undefined && <p className="text-muted-foreground">{hint}</p>}
+            {hint !== undefined && canWrite && <p className="text-muted-foreground">{hint}</p>}
             <div className="flex gap-1">
               {latest !== undefined && (
                 <Button
@@ -527,15 +530,17 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
                   {t("details")}
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-1.5 text-xs"
-                disabled={starting || running(latest)}
-                onClick={() => void run()}
-              >
-                <Play aria-hidden /> {latest === undefined ? t("check") : t("runAgain")}
-              </Button>
+              <WritersOnly>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-1.5 text-xs"
+                  disabled={starting || running(latest)}
+                  onClick={() => void run()}
+                >
+                  <Play aria-hidden /> {latest === undefined ? t("check") : t("runAgain")}
+                </Button>
+              </WritersOnly>
             </div>
             {failure !== undefined && <p className="text-destructive">{failure}</p>}
           </>
@@ -647,17 +652,19 @@ export function DevStatus({
               </ul>
             </div>
             <div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => {
-                  setShown(false);
-                  setRemoving(true);
-                }}
-              >
-                {t("blocking.open")}
-              </Button>
+              <WritersOnly>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => {
+                    setShown(false);
+                    setRemoving(true);
+                  }}
+                >
+                  {t("blocking.open")}
+                </Button>
+              </WritersOnly>
             </div>
           </>
         )}
@@ -914,6 +921,7 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
       },
     },
   );
+  const canWrite = useCanWrite();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
@@ -988,7 +996,7 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
           >
             {t("details")}
           </Button>
-          {!busy && (
+          {!busy && canWrite && (
             <Button
               variant="ghost"
               size="sm"
@@ -1193,12 +1201,14 @@ function MigrationWarnings({
               text: WARNING_TEXT[warning.kind](warning.table, warning.constraint),
             })}
             {warning.kind === "not_null_without_default" && warning.column !== undefined && (
-              <RowsValue
-                projectId={projectId}
-                branch={branch}
-                warning={{ ...warning, column: warning.column }}
-                {...(onOpen && { onOpen })}
-              />
+              <WritersOnly>
+                <RowsValue
+                  projectId={projectId}
+                  branch={branch}
+                  warning={{ ...warning, column: warning.column }}
+                  {...(onOpen && { onOpen })}
+                />
+              </WritersOnly>
             )}
           </li>
         ))}
@@ -1260,6 +1270,7 @@ export function MigrationsStatus({
       },
     },
   );
+  const canWrite = useCanWrite();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(asked);
@@ -1422,7 +1433,14 @@ export function MigrationsStatus({
         )}
         {refused &&
           (questions.length > 0 ? (
-            <MigrationAnswers key={latest.id} projectId={projectId} branch={branch} job={latest} />
+            <WritersOnly>
+              <MigrationAnswers
+                key={latest.id}
+                projectId={projectId}
+                branch={branch}
+                job={latest}
+              />
+            </WritersOnly>
           ) : (
             <p className="text-muted-foreground">
               <Trans
@@ -1437,14 +1455,16 @@ export function MigrationsStatus({
           <>
             <p className="text-muted-foreground">{t("migration.conflictWhy")}</p>
             <div>
-              <Button
-                size="sm"
-                className="h-7 text-xs"
-                disabled={starting}
-                onClick={() => void runAgain()}
-              >
-                {t("migration.repair")}
-              </Button>
+              <WritersOnly>
+                <Button
+                  size="sm"
+                  className="h-7 text-xs"
+                  disabled={starting}
+                  onClick={() => void runAgain()}
+                >
+                  {t("migration.repair")}
+                </Button>
+              </WritersOnly>
             </div>
           </>
         )}
@@ -1461,7 +1481,7 @@ export function MigrationsStatus({
           >
             {t("details")}
           </Button>
-          {latest.status === "failed" && questions.length === 0 && !conflict && (
+          {canWrite && latest.status === "failed" && questions.length === 0 && !conflict && (
             <Button
               variant="ghost"
               size="sm"

@@ -1,12 +1,14 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { UserX } from "lucide-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   getReadSessionQueryKey,
   useDeleteOwnAccount,
+  useListPeople,
   useReadSession,
 } from "#src/api/generated/api";
 import {
@@ -20,16 +22,25 @@ import { Section } from "#src/components/settings-rows";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Input } from "#src/components/ui/input";
+import { sentenceLink } from "#src/components/ui/text-link";
+import { peopleLink } from "#src/lib/links";
 
 /**
  * Leaving the tool (ADR 0061): the account, its sessions, passkeys and keys go. The password is
- * asked again. The last admin cannot leave: the API says so, in words the dialog shows.
+ * asked again. The only admin cannot leave: it says why, and where to hand the role over, in place
+ * of a button the API would refuse.
  */
 export function DeleteAccountSection() {
   const { t } = useTranslation(["accounts", "common", "shell"]);
   const queryClient = useQueryClient();
   const account = useReadSession().data?.account;
   const hasPassword = account?.hasPassword;
+  const admin = account?.role === "admin";
+  // Counted as the API counts them, an account turned off included. Unread, the button stays: the
+  // API answers for itself.
+  const people = useListPeople({ query: { enabled: admin } });
+  const alone =
+    admin && people.data?.people.filter((person) => person.role === "admin").length === 1;
   const remove = useDeleteOwnAccount();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
@@ -39,11 +50,25 @@ export function DeleteAccountSection() {
     <Section title={t("accounts:danger.title")}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
         <p className="min-w-0 grow basis-56 text-sm text-muted-foreground">
-          {t("accounts:danger.hint")}
+          {alone ? (
+            <Trans
+              t={t}
+              i18nKey="accounts:danger.onlyAdmin"
+              components={{ people: <Link {...peopleLink()} className={sentenceLink} /> }}
+            />
+          ) : (
+            t("accounts:danger.hint")
+          )}
         </p>
-        <Button variant="destructive" onClick={() => setOpen(true)}>
-          {t("accounts:danger.button")}
-        </Button>
+        {!alone && (
+          <Button
+            variant="destructive"
+            disabled={admin && people.isPending}
+            onClick={() => setOpen(true)}
+          >
+            {t("accounts:danger.button")}
+          </Button>
+        )}
       </div>
       <DialogShell
         alert

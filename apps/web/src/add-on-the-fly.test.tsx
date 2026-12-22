@@ -204,8 +204,10 @@ const workflowDraft = () => drafts.get(PAY_ORDER)?.content ?? "";
 /** Fills the name of the dialog of a creation, and creates. */
 async function create(screen: Screen, dialog: string, name: string) {
   const shown = screen.getByRole("dialog", { name: dialog });
-  await shown.getByRole("textbox", { name: "Nom" }).fill(name);
-  await expect.element(shown.getByText("Libre dans le projet"), SOON).toBeVisible();
+  // An event is waited for by its slug; a table and a function go by their name.
+  const field = dialog === "Nouvel événement" ? "Slug" : "Nom";
+  await shown.getByRole("textbox", { name: field }).fill(name);
+  await expect.element(shown.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
   await shown.getByRole("button", { name: "Créer" }).click();
   await expect.element(shown).not.toBeInTheDocument();
 }
@@ -269,7 +271,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
     expect(workflowDraft()).toContain('import { type Db, shipmentsTable } from "@repo/db";');
     // Its drawer opens on it, as on any part added.
     await expect
-      .element(screen.getByRole("complementary", { name: /^row · / }), SOON)
+      .element(screen.getByRole("complementary", { name: /^shipment · / }), SOON)
       .toBeVisible();
     expect(drafts.get("packages/db/src/tables/shipments.table.ts")?.content).toContain(
       'export const shipmentsTable = snakeCase.table("shipments", {',
@@ -283,9 +285,11 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
     // In the events of its folder, not in its workflows/.
     await expect
       .element(
-        screen.getByRole("dialog", { name: "Nouvel événement" }).getByText("apps/api/src/orders/"),
+        screen
+          .getByRole("dialog", { name: "Nouvel événement" })
+          .getByRole("combobox", { name: "Dossier" }),
       )
-      .toBeVisible();
+      .toHaveValue("apps/api/src/orders/");
     await create(screen, "Nouvel événement", "order.shipped");
 
     await expect.poll(workflowDraft, SOON).toContain("emit(orderShippedEvent");
