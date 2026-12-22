@@ -123,6 +123,45 @@ function applyOf(
   };
 }
 
+/**
+ * What a picked item writes besides its word: the `import` of a name the file does not have yet.
+ * TypeScript gives it only once asked about the item (`completionItem/resolve`); it is asked at
+ * once, before the server hears of the word written, so that its positions are those of the text
+ * the list was asked of.
+ */
+function writingImports(
+  apply: Completion["apply"],
+  item: CompletionItem,
+  asked: Text,
+  resolve: (item: CompletionItem) => Promise<CompletionItem | undefined>,
+): Completion["apply"] {
+  if (!item.additionalTextEdits?.length && item.data === undefined) return apply;
+  return (view, completion, from, to) => {
+    const answer = item.additionalTextEdits?.length ? Promise.resolve(item) : resolve(item);
+    if (typeof apply === "function") {
+      apply(view, completion, from, to);
+    } else {
+      view.dispatch({
+        ...insertCompletionText(view.state, apply ?? item.label, from, to),
+        annotations: pickedCompletion.of(completion),
+      });
+    }
+    void answer.then((resolved) => {
+      const edits = resolved?.additionalTextEdits ?? [];
+      if (edits.length === 0 || !view.dom.isConnected || view.state.readOnly) return;
+      const changes = edits.map((edit) => ({
+        from: offsetOf(asked, edit.range.start),
+        to: offsetOf(asked, edit.range.end),
+        insert: edit.newText,
+      }));
+      // Changed there since the list was asked: the places would not be the same.
+      const reach = Math.max(...changes.map((change) => change.to));
+      if (view.state.sliceDoc(0, reach) !== asked.sliceString(0, reach)) return;
+      view.dispatch({ changes, userEvent: "input.complete" });
+    });
+  };
+}
+
 /** Code in colour, as the editor draws it: its tokens as spans of text. */
 function codeDom(code: string, fence: string) {
   const pre = document.createElement("pre");
@@ -416,6 +455,14 @@ export function languageServer(
     }
   };
 
+  const resolve = async (item: CompletionItem) => {
+    try {
+      return await client.request<CompletionItem>("completionItem/resolve", item);
+    } catch {
+      return undefined;
+    }
+  };
+
   const complete = async (context: CompletionContext): Promise<CompletionResult | null> => {
     // Read only (a protected branch, a merge on its way): no list whose pick it would refuse.
     if (context.state.readOnly) return null;
@@ -438,7 +485,7 @@ export function languageServer(
         label: item.label,
         ...(item.detail ? { detail: item.detail } : {}),
         ...(type ? { type } : {}),
-        apply: applyOf(item, asked, word, context.pos),
+        apply: writingImports(applyOf(item, asked, word, context.pos), item, asked, resolve),
         // The order of TypeScript, which knows what fits here.
         boost: -Math.min(99, index),
       };
