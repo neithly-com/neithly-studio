@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { NewColumnType, TableReference } from "./create-elements";
+import { createTable, SCHEMA_PATH } from "./create-elements";
 import { applyChanges, type Edit, editWorkflow } from "./edit";
 import { readFile } from "./read-file";
 import type { IndexedTable } from "./types";
@@ -596,5 +597,135 @@ describe("a relation and what a delete does", () => {
         onDelete: "set null",
       }),
     ).toContain("is required");
+  });
+});
+
+describe("a uniqueness that ignores letter case (#1173)", () => {
+  const unique = (text: string, column: string, more: { unique?: boolean; ignoreCase?: boolean }) =>
+    edited(text, {
+      kind: "column-unique",
+      table: 0,
+      column,
+      unique: true,
+      ignoreCase: true,
+      ...more,
+    });
+  const read = (text: string) => (readFile(PATH, text).elements as IndexedTable[])[0]!;
+  const column = (text: string, name: string) =>
+    read(text).columns.find((each) => each.name === name)!;
+  const index = 'uniqueIndex("chantiers_nom_lower_unique").on(sql`lower(${table.nom})`),';
+
+  it("writes an index on lower() of the column, and reads it back on the column", () => {
+    const after = unique(chantiers, "nom", {});
+    expect(after).toContain(index);
+    expect(after).toContain("nom: text().notNull(),");
+    expect(after).toMatch(/import \{[^}]*uniqueIndex[^}]*\} from "drizzle-orm\/pg-core";/);
+    expect(column(after, "nom")).toMatchObject({ unique: true, ignoreCase: true });
+    expect(read(after).indexes).toEqual([
+      expect.objectContaining({ kind: "unique", ignoreCase: true, columns: ["nom"] }),
+    ]);
+    expect(unique(after, "nom", {})).toBe(after);
+  });
+
+  it("goes back to .unique() without it, and takes both off with the uniqueness", () => {
+    const exact = unique(unique(chantiers, "nom", {}), "nom", { ignoreCase: false });
+    expect(exact).toContain("nom: text().notNull().unique(),");
+    expect(exact).not.toContain("uniqueIndex");
+    expect(unique(unique(chantiers, "nom", {}), "nom", { unique: false })).toBe(chantiers);
+    // From `.unique()`, it takes its place.
+    expect(unique(exact, "nom", {})).toBe(unique(chantiers, "nom", {}));
+  });
+
+  it("refuses a column that is not a text, and a change of type while it holds", () => {
+    expect(
+      refusal(chantiers, {
+        kind: "column-unique",
+        table: 0,
+        column: "created_at",
+        unique: true,
+        ignoreCase: true,
+      }),
+    ).toContain("is not one");
+    expect(
+      refusal(unique(chantiers, "nom", {}), {
+        kind: "column-type",
+        table: 0,
+        column: "nom",
+        type: "int",
+      }),
+    ).toContain("ignores letter case");
+  });
+
+  it("goes with its column when the column is removed", () => {
+    const after = unique(chantiers, "nom", {});
+    const removed = edited(after, { kind: "column-remove", at: at(after, "nom") });
+    expect(removed).not.toContain("lower(");
+    expect(removed).not.toContain("uniqueIndex");
+    expect(removed).not.toContain("nom:");
+  });
+
+  it("is written over several columns, lower() on the texts only, then listed", () => {
+    const after = edited(chantiers, {
+      kind: "index-add",
+      table: 0,
+      index: { kind: "unique", columns: ["nom", "created_at"], ignoreCase: true },
+    });
+    expect(after).toContain(
+      'uniqueIndex("chantiers_nom_created_at_lower_unique").on(sql`lower(${table.nom})`, table.created_at),',
+    );
+    expect(read(after).indexes).toEqual([
+      expect.objectContaining({
+        kind: "unique",
+        ignoreCase: true,
+        columns: ["nom", "created_at"],
+      }),
+    ]);
+    expect(
+      edited(after, { kind: "index-remove", table: 0, at: read(after).indexes![0]!.at.from }),
+    ).toBe(chantiers);
+    expect(
+      refusal(chantiers, {
+        kind: "index-add",
+        table: 0,
+        index: { kind: "unique", columns: ["created_at"], ignoreCase: true },
+      }),
+    ).toContain("at least one text column");
+  });
+
+  it("is not added twice over the same columns", () => {
+    const index = { kind: "unique" as const, columns: ["nom"], ignoreCase: true };
+    const after = edited(chantiers, { kind: "index-add", table: 0, index });
+    expect(refusal(after, { kind: "index-add", table: 0, index })).toBe(
+      "The table already has chantiers_nom_lower_unique.",
+    );
+  });
+
+  it("is written in a new table", () => {
+    const created = createTable(
+      {
+        name: "contacts",
+        columns: [{ name: "email", type: "string", unique: true, ignoreCase: true }],
+      },
+      { path: SCHEMA_PATH, text: "" },
+    );
+    const source = "files" in created ? created.files[0]!.text : "";
+    expect(source).toContain(
+      'uniqueIndex("contacts_email_lower_unique").on(sql`lower(${table.email})`),',
+    );
+    expect(source).toContain("email: text().notNull(),");
+    expect(column(source, "email")).toMatchObject({ unique: true, ignoreCase: true });
+  });
+
+  it("is written with a column added to a table, and refused on another type", () => {
+    const column = { name: "courriel", type: "string" as const, unique: true, ignoreCase: true };
+    const after = edited(chantiers, { kind: "column-add", table: 0, column });
+    expect(after).toContain("courriel: text().notNull(),");
+    expect(after).toContain(
+      'uniqueIndex("chantiers_courriel_lower_unique").on(sql`lower(${table.courriel})`),',
+    );
+    expect(after).toMatch(/import \{[^}]*uniqueIndex[^}]*\} from "drizzle-orm\/pg-core";/);
+    expect(
+      refusal(chantiers, { kind: "column-add", table: 0, column: { ...column, type: "int" } }),
+    ).toContain("is not one");
   });
 });

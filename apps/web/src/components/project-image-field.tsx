@@ -66,12 +66,10 @@ function ChooseImage({
   label,
   busy,
   onFile,
-  describedBy,
 }: {
   label: string;
   busy: boolean;
   onFile: (file: File) => void;
-  describedBy: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -95,7 +93,6 @@ function ChooseImage({
         variant="outline"
         size="sm"
         disabled={busy}
-        aria-describedby={describedBy}
         onClick={() => input.current?.click()}
       >
         <ImagePlus aria-hidden /> {label}
@@ -104,22 +101,18 @@ function ChooseImage({
   );
 }
 
-/** One row of the appearance: its title, its preview, its actions, what it takes. */
+/** One row of the appearance: its title, its preview, its actions. A refused file says what is taken. */
 function ImageRow({
   title,
-  hint,
   preview,
   actions,
   failure,
-  hintId,
   children,
 }: {
   title: string;
-  hint: string;
   preview: ReactNode;
   actions: ReactNode;
   failure: string | undefined;
-  hintId: string;
   /** What else sets it: a colour of the console. */
   children?: ReactNode;
 }) {
@@ -128,9 +121,6 @@ function ImageRow({
       <span className="text-sm font-medium">{title}</span>
       {preview}
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
-      <p id={hintId} className="text-sm text-muted-foreground">
-        {hint}
-      </p>
       <FormError message={failure} />
       {children}
     </div>
@@ -160,9 +150,7 @@ export function ProjectBannerField({ project }: { project: Project }) {
   };
   return (
     <ImageRow
-      hintId={`${id}-hint`}
       title={t("projects:banner.title")}
-      hint={t("projects:image.bannerHint", { max: PROJECT_IMAGE_MAX_BYTES.banner / 1024 / 1024 })}
       failure={image.failure ?? colorFailure}
       preview={
         <div
@@ -194,7 +182,6 @@ export function ProjectBannerField({ project }: { project: Project }) {
           <ChooseImage
             label={url ? t("projects:image.replace") : t("projects:image.choose")}
             busy={image.busy}
-            describedBy={`${id}-hint`}
             onFile={(file) => void image.set(file)}
           />
           {url && (
@@ -236,14 +223,11 @@ export function ProjectBannerField({ project }: { project: Project }) {
  */
 export function ProjectIconImageField({ project }: { project: Project }) {
   const { t } = useTranslation("projects");
-  const id = useId();
   const image = useProjectImage(project, "icon");
   const url = projectImageUrl(project, "icon");
   return (
     <ImageRow
-      hintId={`${id}-hint`}
       title={t("image.iconTitle")}
-      hint={t("image.iconHint", { max: PROJECT_IMAGE_MAX_BYTES.icon / 1024 })}
       failure={image.failure}
       preview={
         url ? (
@@ -259,7 +243,6 @@ export function ProjectIconImageField({ project }: { project: Project }) {
           <ChooseImage
             label={url ? t("image.replace") : t("image.choose")}
             busy={image.busy}
-            describedBy={`${id}-hint`}
             onFile={(file) => void image.set(file)}
           />
           {url && (

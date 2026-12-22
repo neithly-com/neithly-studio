@@ -345,6 +345,28 @@ describe("adding, removing and renaming parts", () => {
     await expect.element(menu.getByText("Aucun nœud ne répond à « zzz ».")).toBeVisible();
   });
 
+  it("reads a short word in the names only, so that « si » does not offer Selon or Essayer", async () => {
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
+    const offered = () => menu.getByRole("option").elements().map(label);
+    // « si » is in what Selon, Essayer and Transaction do (« comme plusieurs Si », « si l'une échoue »).
+    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("si");
+    expect(offered()).toEqual(["Si"]);
+  });
+
+  it("adds a failure with the code 400, the refusal of an input", async () => {
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter à la fin du workflow" });
+    await menu.getByRole("option", { name: "Échouer", exact: true }).click();
+    await expect.poll(code, SOON).toContain('throw new WorkflowError(400, "Failed");');
+  });
+
   it("moves with the arrows, adds with Entrée, and gives the focus back on Échap", async () => {
     const screen = await open();
     const end = screen.getByRole("button", {

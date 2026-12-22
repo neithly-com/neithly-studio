@@ -6,6 +6,8 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
+import { setPreferences } from "#src/lib/preferences";
+import { absolute, ago } from "#src/lib/time";
 import { project, signedIn } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
@@ -162,8 +164,10 @@ describe("the people page", () => {
     const screen = await renderApp("/people");
     await screen.getByRole("button", { name: "Changer l'accès de Grace Hopper" }).click();
     const dialog = screen.getByRole("dialog", { name: "Accès de Grace Hopper" });
-    await dialog.getByRole("radio", { name: "Admin" }).click();
-    await expect.element(dialog.getByText(/^Un admin voit tous les projets/)).toBeVisible();
+    await dialog.getByRole("radio", { name: "Administrateur" }).click();
+    await expect
+      .element(dialog.getByText(/^Un administrateur voit tous les projets/))
+      .toBeVisible();
     expect(dialog.getByRole("checkbox").elements()).toHaveLength(0);
     await dialog.getByRole("button", { name: "Enregistrer" }).click();
     await expect
@@ -229,7 +233,7 @@ describe("the people page", () => {
     await expect.poll(() => sent).toEqual([`disable ${GRACE.id}`]);
 
     await rowOf(screen, "grace@example.com").click({ button: "right" });
-    await screen.getByRole("menuitem", { name: "Transmettre le rôle d'admin" }).click();
+    await screen.getByRole("menuitem", { name: "Transmettre le rôle d'administrateur" }).click();
     await expect.element(screen.getByText("Vous ne pourrez pas l'annuler seul.")).toBeVisible();
     await screen.getByRole("button", { name: "Transmettre le rôle" }).click();
     await expect.poll(() => sent).toEqual([`disable ${GRACE.id}`, `hand-over ${GRACE.id}`]);
@@ -267,23 +271,39 @@ describe("the people page", () => {
     people();
     const screen = await renderApp("/people");
     const row = screen
-      .getByRole("region", { name: "Invitations en attente" })
+      .getByRole("region", { name: /^Invitations en attente/ })
       .getByRole("listitem")
       .filter({ hasText: "Invitation Lecteur" });
     await expect.element(row.getByText("Atelier")).toBeVisible();
+    // Its date as the preferences say dates: relative at first.
     await expect
-      .element(row.getByText(/^Créée par Ada Lovelace le .* · expire dans 3 jours$/))
+      .element(row.getByText(`Créée par Ada Lovelace ${ago(at)} · expire dans 3 jours`))
       .toBeVisible();
     await expect.element(row.getByText(`${location.origin}/invitations/tok-1`)).toBeVisible();
     await row.getByRole("button", { name: /^Copier le lien/ }).click();
     await expect.element(row.getByText("Copié")).toBeVisible();
   });
 
+  it("gives the whole date of a waiting link when the preferences ask for absolute dates", async () => {
+    setPreferences({ dates: "absolute" });
+    people();
+    const screen = await renderApp("/people", { keepPreferences: true });
+    await expect
+      .element(
+        screen
+          .getByText(`Créée par Ada Lovelace le ${absolute(at, "local")} · expire dans 3 jours`, {
+            exact: true,
+          })
+          .first(),
+      )
+      .toBeVisible();
+  });
+
   it("says that a link of before the update cannot be shown, and revokes it", async () => {
     const sent = people();
     const screen = await renderApp("/people");
     const row = screen
-      .getByRole("region", { name: "Invitations en attente" })
+      .getByRole("region", { name: /^Invitations en attente/ })
       .getByRole("listitem")
       .filter({ hasText: "Invitation Développeur" });
     await expect.element(row.getByText(/^Ce lien date d'avant la mise à jour/)).toBeVisible();
@@ -299,7 +319,9 @@ describe("the people page", () => {
     people({ session: { ...signedIn, account: { ...ADA, role: "reader" } } });
     const screen = await renderApp("/people");
 
-    await expect.element(screen.getByText("Seul un admin peut voir les personnes.")).toBeVisible();
+    await expect
+      .element(screen.getByText("Seul un administrateur peut voir les personnes."))
+      .toBeVisible();
     await expect.element(screen.getByText("Grace Hopper")).not.toBeInTheDocument();
   });
 });

@@ -195,10 +195,8 @@ describe("the navigation on a phone", () => {
 
     const drawer = screen.getByRole("dialog", { name: "Navigation" });
     await expect.element(drawer.getByRole("link", { name: "Vue du projet" })).toBeVisible();
-    // The settings of the tool, at the bottom: those of the environment are named after it.
-    await expect
-      .element(drawer.getByRole("link", { name: "Préférences", exact: true }))
-      .toBeVisible();
+    // The pages of the person, at the bottom, in the menu of their name.
+    await expect.element(drawer.getByRole("button", { name: /Ada Lovelace/ })).toBeVisible();
     await expect
       .element(drawer.getByRole("button", { name: "Fermer la navigation" }))
       .toBeVisible();
@@ -750,18 +748,17 @@ describe("a page with nothing to show but why", () => {
 describe("the frame of a page", () => {
   /**
    * Each page, its heading, its frame (the narrow column of a page to read, or the one column of
-   * every page of the console, at most 100rem), and whether it has crumbs: a page with nothing
-   * above it has none, its heading names it.
+   * every page of the console, at most 100rem).
    */
-  const PAGES: { path: string; heading: RegExp; column: "narrow" | "console"; trail: boolean }[] = [
-    { path: "/", heading: /^Projets$/, column: "console", trail: false },
-    { path: "/settings", heading: /^Préférences$/, column: "narrow", trail: false },
-    { path: "/nulle-part", heading: /^Page introuvable$/, column: "narrow", trail: false },
-    { path: `/projects/boutique`, heading: /^Boutique$/, column: "console", trail: true },
-    { path: overview, heading: /^Tableau de bord$/, column: "console", trail: true },
-    { path: `${overview}/runs`, heading: /^Runs$/, column: "console", trail: true },
-    { path: `${overview}/runs?run=${RUN}`, heading: /^Runs$/, column: "console", trail: true },
-    { path: `${overview}/runs/${RUN}`, heading: /^fulfill-order/, column: "console", trail: true },
+  const PAGES: { path: string; heading: RegExp; column: "narrow" | "console" }[] = [
+    { path: "/", heading: /^Projets$/, column: "console" },
+    { path: "/settings", heading: /^Préférences$/, column: "narrow" },
+    { path: "/nulle-part", heading: /^Page introuvable$/, column: "narrow" },
+    { path: `/projects/boutique`, heading: /^Boutique$/, column: "console" },
+    { path: overview, heading: /^Tableau de bord$/, column: "console" },
+    { path: `${overview}/runs`, heading: /^Runs$/, column: "console" },
+    { path: `${overview}/runs?run=${RUN}`, heading: /^Runs$/, column: "console" },
+    { path: `${overview}/runs/${RUN}`, heading: /^fulfill-order/, column: "console" },
   ];
 
   for (const sidebar of ["open", "closed"] as const) {
@@ -770,7 +767,7 @@ describe("the frame of a page", () => {
         await screenOf(width, 900);
         /** Where the column of the home page is, at this width. */
         let home: DOMRect | undefined;
-        for (const { path, heading, column, trail } of PAGES) {
+        for (const { path, heading, column } of PAGES) {
           setPreferences({ sidebar });
           const screen = await renderApp(path, { keepPreferences: true });
           const title = screen.getByRole("heading", { level: 1, name: heading });
@@ -803,12 +800,8 @@ describe("the frame of a page", () => {
           // right edge, both 1.5rem in.
           const line = screen.getByRole("main").element().querySelector("header > div")!;
           const crumbs = screen.getByRole("navigation", { name: "Fil d'Ariane" });
-          if (trail) {
-            const crumb = crumbs.element().querySelector("li")!;
-            expect(crumb.getBoundingClientRect().left - main.left, where).toBeCloseTo(1.5 * rem, 0);
-          } else {
-            expect(crumbs.query(), `${where}: no crumb`).toBeNull();
-          }
+          const crumb = crumbs.element().querySelector("li")!;
+          expect(crumb.getBoundingClientRect().left - main.left, where).toBeCloseTo(1.5 * rem, 0);
           expect(
             main.right - line.lastElementChild!.getBoundingClientRect().right,
             where,

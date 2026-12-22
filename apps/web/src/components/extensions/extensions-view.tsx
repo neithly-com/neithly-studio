@@ -1,7 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { EXTENSION_TIERS } from "@repo/schemas";
 import { useNavigate } from "@tanstack/react-router";
-import { PackagePlus } from "lucide-react";
+import { PackagePlus, Puzzle } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -14,7 +14,7 @@ import { listingOf } from "#src/components/extensions/listing";
 import { MarketplaceView } from "#src/components/extensions/marketplace";
 import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead, SearchField } from "#src/components/list-head";
-import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state";
+import { QueryState, StaleNotice, StateBlock, toolFailed } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
 import { TabList } from "#src/components/ui/page-tabs";
 import { sentenceLink } from "#src/components/ui/text-link";
@@ -112,6 +112,7 @@ export function ExtensionsView({
                   filters={filters}
                   onFilters={onFilters}
                   onImport={() => setImporting(true)}
+                  onDiscover={() => onFilters({ view: "discover" })}
                 />
               )}
             </QueryState>
@@ -140,6 +141,7 @@ function Installed({
   filters,
   onFilters,
   onImport,
+  onDiscover,
 }: {
   extensions: ExtensionItem[];
   unread: number;
@@ -148,6 +150,7 @@ function Installed({
   filters: ExtensionsSearch;
   onFilters: (change: Partial<ExtensionsSearch>) => void;
   onImport: () => void;
+  onDiscover: () => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   // What is typed, at once: the address follows it.
@@ -205,32 +208,35 @@ function Installed({
             </Button>
           </WritersOnly>
         }
+        // Nothing to filter before the first extension.
         filters={
-          <>
-            <FacetMenu
-              single
-              label={t("filters.type")}
-              values={filters.type === undefined ? [] : [filters.type]}
-              options={[{ value: "app-kind", label: t("filters.appKinds") }]}
-              onChange={([type]) => onFilters({ type: type === "app-kind" ? type : undefined })}
-            />
-            <FacetMenu
-              label={t("filters.tier")}
-              values={tiers}
-              options={EXTENSION_TIERS.map((tier) => ({
-                value: tier,
-                label: t(`filters.${tier}`),
-              }))}
-              onChange={(values) =>
-                onFilters({
-                  tier:
-                    values.length > 0
-                      ? EXTENSION_TIERS.filter((tier) => values.includes(tier))
-                      : undefined,
-                })
-              }
-            />
-          </>
+          extensions.length > 0 && (
+            <>
+              <FacetMenu
+                single
+                label={t("filters.type")}
+                values={filters.type === undefined ? [] : [filters.type]}
+                options={[{ value: "app-kind", label: t("filters.appKinds") }]}
+                onChange={([type]) => onFilters({ type: type === "app-kind" ? type : undefined })}
+              />
+              <FacetMenu
+                label={t("filters.tier")}
+                values={tiers}
+                options={EXTENSION_TIERS.map((tier) => ({
+                  value: tier,
+                  label: t(`filters.${tier}`),
+                }))}
+                onChange={(values) =>
+                  onFilters({
+                    tier:
+                      values.length > 0
+                        ? EXTENSION_TIERS.filter((tier) => values.includes(tier))
+                        : undefined,
+                  })
+                }
+              />
+            </>
+          )
         }
       />
       {unread > 0 && (
@@ -239,7 +245,23 @@ function Installed({
         </p>
       )}
       {extensions.length === 0 ? (
-        <p className="text-muted-foreground">{t("none")}</p>
+        <StateBlock
+          className="py-10"
+          icon={Puzzle}
+          heading={<h2 className="text-base font-semibold">{t("none.title")}</h2>}
+          actions={
+            <>
+              <WritersOnly>
+                <Button onClick={onImport}>{t("import")}</Button>
+              </WritersOnly>
+              <Button variant="outline" onClick={onDiscover}>
+                {t("tabs.discover")}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm">{t("none.text")}</p>
+        </StateBlock>
       ) : shown.length === 0 ? (
         <p className="text-muted-foreground">
           <Trans

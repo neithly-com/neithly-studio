@@ -21,13 +21,14 @@
     "unfinished": "Pas finis",
     "lastRun": "Dernier run",
     "lastFailure": "Dernier échec",
-    "callsNotCounted": "Ses appels ne sont pas comptés : l'application sert la révision {{revision}} de l'API d'admin. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
+    "callsNotCounted": "Ses appels ne sont pas comptés : l'application sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
     "callsLoading": "Lecture de ses appels…",
     "calledIn": "Appels en {{hours}} h",
     "callsByHour": "Appels de {{workflow}} par heure sur 24 h : {{completed}}, {{failed}}.",
     "endedCalls_one": "{{count, number}} réussi",
     "endedCalls_many": "{{count, number}} réussis",
-    "endedCalls_other": "{{count, number}} réussis"
+    "endedCalls_other": "{{count, number}} réussis",
+    "callsByHourWithRefusals": "Appels de {{workflow}} par heure sur 24 h : {{completed}}, {{refused}}, {{failed}}."
   },
   "versions": {
     "codeGone_one": "Le code de la v{{version}} n'est plus dans {{environment}} : un run pas fini ne peut plus avancer.",
@@ -111,5 +112,30 @@
   "loadFailed": "Le workflow n'a pas pu se charger.",
   "options": {
     "title": "Options"
+  },
+  "calls": {
+    "title": "Derniers appels refusés ou échoués",
+    "counted": "{{calls}}, {{failures}} en {{hours}} h",
+    "countedWithRefusals": "{{calls}}, {{failures}}, {{refusals}} en {{hours}} h",
+    "failures_one": "{{count, number}} échec",
+    "failures_many": "{{count, number}} échecs",
+    "failures_other": "{{count, number}} échecs",
+    "refusals_one": "{{count, number}} refus",
+    "refusals_many": "{{count, number}} refus",
+    "refusals_other": "{{count, number}} refus",
+    "loading": "Lecture de ses derniers appels…",
+    "stale": "Ses appels n'ont pas pu être actualisés : ils sont affichés tels qu'ils étaient.",
+    "none": "Aucun appel refusé ni échoué.",
+    "columns": {
+      "outcome": "Résultat",
+      "when": "Quand",
+      "code": "Code",
+      "cause": "Cause",
+      "trace": "Trace"
+    },
+    "refused": "Refusé",
+    "failed": "Échoué",
+    "seeLogs": "Voir les logs",
+    "kept": "Il répond dans la requête : il ne crée pas de run. Les 20 derniers refus et échecs sont gardés, sans ce que l'appel a envoyé, qui peut contenir des données personnelles."
   }
 }

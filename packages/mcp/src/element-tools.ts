@@ -33,6 +33,7 @@ import {
   servesKey,
   servesOperations,
   slugOf,
+  userGuardPathOf,
   tableReferenceOf,
   type WrittenFile,
 } from "@repo/element-index";
@@ -580,6 +581,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       ? await readShown(api, project, name, decoratorPathOf(workflow.folder))
       : undefined;
     const guard = await readShown(api, project, name, guardPathOf(workflow.folder));
+    const users = await readShown(api, project, name, userGuardPathOf(workflow.folder));
     const files = refused(
       createWorkflow(
         workflow,
@@ -588,6 +590,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
         {
           documented: decorator !== undefined && servesOperations(decorator.text),
           keyed: guard !== undefined && servesKey(guard.text),
+          users: users !== undefined,
         },
       ),
     );
@@ -598,7 +601,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
 
   define(
     "create_workflow",
-    'Creates a workflow in `folder`: its file, its class in the providers of the nearest module and, for an HTTP trigger, its route in the controller of that module. The trigger is a request (`http`: method, path, optional status and access `key`|`public`) or an event of the same application (`event`: its name, from read_index). Example: {projectId, branch, folder: "apps/api/src/orders", name: "Ship order", trigger: {type: "http", method: "POST", path: "/orders/:id/ship"}}. Then fill its steps with write_file, following the conventions of the guide.',
+    'Creates a workflow in `folder`: its file, its class in the providers of the nearest module and, for an HTTP trigger, its route in the controller of that module. The trigger is a request (`http`: method, path, optional status and access `key`|`user`|`public`) or an event of the same application (`event`: its name, from read_index). Example: {projectId, branch, folder: "apps/api/src/orders", name: "Ship order", trigger: {type: "http", method: "POST", path: "/orders/:id/ship"}}. Then fill its steps with write_file, following the conventions of the guide.',
     {
       projectId,
       branch,

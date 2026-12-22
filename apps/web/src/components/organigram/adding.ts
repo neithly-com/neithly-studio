@@ -37,7 +37,18 @@ export interface AddPlace {
   /** The name of its button: « Ajouter une partie après label ». */
   label: string;
   open: (opener: HTMLElement) => void;
+  /** The place itself, in the outline as it is read: where a part dragged there goes. */
+  at: PartPlace;
 }
+
+/**
+ * What a « + » says of its place to a drag (moving/movable-parts.tsx): on a wire of the chart, on
+ * an edge of a row of the pile, or in the place of a list with no part.
+ */
+export const dropOf = (place: Pick<AddPlace, "at">, drawn: "wire" | "edge" | "empty") => ({
+  "data-drop": drawn,
+  "data-place": JSON.stringify(place.at),
+});
 
 /** Nothing runs after a return or a failure: no part is added after it. */
 export const ends = (node: OutlineNode) => node.kind === "return" || node.kind === "fail";
@@ -51,20 +62,20 @@ export function firstIn(into: Into, adds: Adds | undefined): AddPlace | undefine
       where,
       label: i18n.t("parts:place.add", { where }),
       open: (opener) => adds.inRun("first", where, opener),
+      at: { first: "run" },
     };
   }
   const { block, branch, label } = into;
   const where = i18n.t("parts:place.inBlock", { place: label, name: describe(block).title });
+  const first = (found: OutlineNode): PartPlace => ({
+    first: found.at.from,
+    ...(branch ? { branch } : {}),
+  });
   return {
     where,
     label: i18n.t("parts:place.add", { where }),
-    open: (opener) =>
-      adds.near(
-        block,
-        (found) => ({ first: found.at.from, ...(branch ? { branch } : {}) }),
-        where,
-        opener,
-      ),
+    open: (opener) => adds.near(block, first, where, opener),
+    at: first(block),
   };
 }
 
@@ -86,6 +97,7 @@ export function afterIn(
       where,
       label: i18n.t("parts:place.add", { where }),
       open: (opener) => adds.inRun("last", where, opener),
+      at: { last: "run" },
     };
   }
   const where = i18n.t("parts:place.after", { name: describe(node).title });
@@ -93,6 +105,7 @@ export function afterIn(
     where,
     label: i18n.t("parts:place.add", { where }),
     open: (opener) => adds.near(node, (found) => ({ after: found.at.from }), where, opener),
+    at: { after: node.at.from },
   };
 }
 

@@ -286,6 +286,7 @@ const screens: Place[] = [
       button("Type de label"),
       button("Valeur par défaut de urgent"),
       button("Contraintes de label"),
+      button("Ajouter une option à label"),
       button(/^Retirer.*label_set/),
     ],
   },

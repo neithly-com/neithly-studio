@@ -27,7 +27,7 @@ import type {
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
 import { BulkRowsDialog } from "#src/components/database/bulk-rows-dialog";
-import { cellText } from "#src/components/database/column-kinds";
+import { cellText, instantOf } from "#src/components/database/column-kinds";
 import { ColumnMenu } from "#src/components/database/column-menu";
 import { DeleteRowsDialog } from "#src/components/database/delete-rows-dialog";
 import {
@@ -36,6 +36,7 @@ import {
   FiltersPanel,
   newFilter,
 } from "#src/components/database/filters-panel";
+import { InstantValue } from "#src/components/database/instant-value";
 import { type Pointing, usePointingRows } from "#src/components/database/pointing-rows";
 import { type RelatedRow, RelatedRowPanel } from "#src/components/database/related-row-panel";
 import { usePointedLabels } from "#src/components/database/relation-field";
@@ -358,6 +359,8 @@ function TableRows({
                 </CutText>
               );
             }
+            const instant = instantOf(column.type, info.getValue());
+            if (instant !== undefined) return <InstantValue iso={instant} written={text} />;
             return (
               <CutText title={text} className="block truncate">
                 {text}
@@ -508,7 +511,7 @@ function TableRows({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" onClick={() => onSearch({})}>
+        <Button variant="outline" onClick={() => onSearch({})}>
           <ArrowLeft aria-hidden /> {t("home.back")}
         </Button>
         {/* Its name: the list of the tables, where another is chosen, is one step back. */}
@@ -540,11 +543,10 @@ function TableRows({
           }}
           asked={filterAsked}
         />
-        <ColumnsPanel table={grid} save={layout.save} reset={layout.reset} />
+        <ColumnsPanel table={grid} save={layout.save} reset={layout.reset} size="icon" />
         {writable && (
           <>
             <Button
-              size="sm"
               onClick={() => {
                 setSaid(undefined);
                 setOpened({ mode: "new", side: opened?.side ?? "form" });
@@ -553,7 +555,6 @@ function TableRows({
               <Plus aria-hidden /> {t("rows.add")}
             </Button>
             <Button
-              size="sm"
               variant="outline"
               onClick={() => {
                 setSaid(undefined);
@@ -563,7 +564,7 @@ function TableRows({
               <Upload aria-hidden /> {t("rows.import")}
             </Button>
             {picked.length > 0 && (
-              <Button variant="destructive" size="sm" onClick={() => askDelete(picked)}>
+              <Button variant="destructive" onClick={() => askDelete(picked)}>
                 <Trash2 aria-hidden /> {t("rows.delete", { count: picked.length })}
               </Button>
             )}

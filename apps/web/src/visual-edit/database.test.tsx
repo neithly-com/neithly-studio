@@ -1464,14 +1464,25 @@ return orderRow;`);
     expect(drawer.getByRole("group", { name: "Champs gardés" }).elements()).toHaveLength(0);
   });
 
-  it("has no « Champs rendus » for a write that gives nothing back", async () => {
+  it("offers « Champs rendus » to a write that gives nothing back, and takes it off again", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark / }).click();
     const drawer = screen.getByRole("complementary", { name: /^mark · / });
+    const returned = drawer.getByRole("group", { name: "Champs rendus" });
     await expect
-      .element(drawer.getByRole("combobox", { name: "Table" }))
-      .toHaveDisplayValue("orders");
-    expect(drawer.getByRole("group", { name: "Champs rendus" }).elements()).toHaveLength(0);
+      .element(returned)
+      .toHaveAccessibleDescription("Aucun champ choisi : l'étape ne rend rien.");
+    expect(returned.getByRole("button", { name: /^Retirer / }).elements()).toHaveLength(0);
+    expect(served.formatRequests).toBe(0);
+
+    await returned.getByRole("button", { name: "Tout" }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain(".returning();\n    return rows;");
+    expect(formats.at(-1)).toContain("const mark = await this.mark(");
+    await expect.element(keptChip(returned, "status"), SOON).toBeVisible();
+
+    await returned.getByRole("button", { name: "Aucun" }).click();
+    await expect.poll(() => formats.at(-1), SOON).not.toContain("returning");
+    expect(formats.at(-1)).not.toContain("const mark =");
   });
 
   it("unchecks every field with « Aucun », and writes nothing before one is checked", async () => {

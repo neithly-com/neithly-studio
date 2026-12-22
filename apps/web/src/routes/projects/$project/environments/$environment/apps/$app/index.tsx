@@ -25,6 +25,12 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
       )
       .optional()
       .catch(undefined),
+    /** The request whose lines the log shows, by its trace. */
+    trace: z
+      .string()
+      .regex(/^[0-9a-f]{32}$/)
+      .optional()
+      .catch(undefined),
   }),
   component: GatedApplicationPage,
 });
@@ -33,7 +39,7 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
 function ApplicationPage() {
   const { t } = useTranslation(["application", "common"]);
   const params = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { tab, trace } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { projects, project, environment, missing, place } = usePlace(
     params.project,
@@ -104,9 +110,11 @@ function ApplicationPage() {
           application={application}
           place={place}
           tab={tab}
+          trace={trace}
           onTab={(next) =>
             void navigate({
-              search: (previous) => ({ ...previous, tab: next === "overview" ? undefined : next }),
+              // The request of a link is said by its own tab only.
+              search: { tab: next === "overview" ? undefined : next },
             })
           }
         />

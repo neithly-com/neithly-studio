@@ -112,9 +112,7 @@ test("an admin invites a developer and a reader by a link each; the three work a
     await developerPage.getByLabel("Email address").fill(who.developer.email);
     await developerPage.getByLabel("Password").fill(developerPassword);
     await developerPage.getByRole("button", { name: "Join" }).click();
-    await expect(
-      developerPage.getByRole("button", { name: `Sign out ${who.developer.name}` }),
-    ).toBeVisible();
+    await expect(developerPage.getByRole("button", { name: who.developer.name })).toBeVisible();
     // A developer builds, but has no say over the people.
     await expect(developerPage.getByRole("link", { name: "People" })).toHaveCount(0);
 
@@ -157,9 +155,7 @@ test("an admin invites a developer and a reader by a link each; the three work a
     // The three at once, on the home page.
     await Promise.all([page.goto("/"), developerPage.goto("/"), readerPage.goto("/")]);
     await expect(page.getByRole("link", { name: "People" })).toBeVisible();
-    await expect(
-      readerPage.getByRole("button", { name: `Sign out ${who.reader.name}` }),
-    ).toBeVisible();
+    await expect(readerPage.getByRole("button", { name: who.reader.name })).toBeVisible();
     await expect(readerPage.getByRole("link", { name: "People" })).toHaveCount(0);
 
     // Each sees their projects, and only the admin is offered to create one.
@@ -208,9 +204,7 @@ test("an admin invites a developer and a reader by a link each; the three work a
     expect((await ask(readerCookie, "GET", "/projects")).status).toBe(401);
     await readerPage.reload();
     await expect(readerPage.getByRole("link", { name: "People" })).toHaveCount(0);
-    await expect(
-      readerPage.getByRole("button", { name: `Sign out ${who.reader.name}` }),
-    ).toHaveCount(0);
+    await expect(readerPage.getByRole("button", { name: who.reader.name })).toHaveCount(0);
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
     await forget([who.developer.email, who.reader.email]).catch((error: unknown) => {

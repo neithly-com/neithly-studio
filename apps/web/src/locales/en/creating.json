@@ -23,8 +23,11 @@
     "access": "Access",
     "accesses": {
       "key": "Protected by the key",
+      "user": "Signed-in user",
       "public": "Public"
     },
+    "noSignIn": "No sign-in method",
+    "addSignIn": "Add",
     "noEvents": "This application has no event.",
     "readingEvents": "Reading the events…",
     "routeTaken": "{{route}} is already the route of {{owner}}.",
@@ -33,7 +36,8 @@
     "accessHints": {
       "key": "A call needs the key of the API in the x-api-key header.",
       "public": "Anyone who knows the address can call it."
-    }
+    },
+    "scheduled": "Schedule"
   },
   "gone": "{{path}} can no longer be read: nothing is created.",
   "failed": "Nothing is created: {{reason}}",
@@ -89,9 +93,40 @@
     "engine": "Also adds the workflow engine.",
     "both": "Also adds the database and the workflow engine.",
     "changed": "{{file}} was changed by hand: the database or the engine cannot be added to it.",
-    "noApi": "The workflow engine needs an API: add one first."
+    "noApi": "The workflow engine needs an API: add one first.",
+    "usersChanged": "{{file}} was changed by hand: the signed-in users cannot be added to it."
   },
   "slug": "Slug",
   "folder": "Folder",
-  "folderChoose": "Choose a folder"
+  "folderChoose": "Choose a folder",
+  "schedule": {
+    "frequency": "Frequency",
+    "minutes": "Minutes",
+    "weekday": "Day",
+    "date": "Date",
+    "time": "Time",
+    "expression": "Expression",
+    "timezone": "Time zone",
+    "frequencies": {
+      "minutes": "Every N minutes",
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "custom": "Custom (cron)"
+    },
+    "summary": {
+      "minutes_one": "Every minute, {{zone}}.",
+      "minutes_other": "Every {{count}} minutes, {{zone}}.",
+      "hourly": "Every hour on the hour, {{zone}}.",
+      "daily": "Every day at {{time}}, {{zone}}.",
+      "weekly": "Every {{weekday}} at {{time}}, {{zone}}.",
+      "monthly": "Every month on day {{day}} at {{time}}, {{zone}}."
+    },
+    "utc": "UTC",
+    "zoneTime": "{{city}} time",
+    "next": "Next starts: {{starts}}",
+    "badTime": "A time is written from 00:00 to 23:59.",
+    "badExpression": "Unreadable, or never comes: five fields, minute first."
+  }
 }

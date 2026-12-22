@@ -15,6 +15,8 @@ import {
   getReadEnvironmentTablesMockHandler,
   getUpdateEnvironmentRowMockHandler,
 } from "#src/api/generated/api.msw";
+import { setPreferences } from "#src/lib/preferences";
+import { absolute } from "#src/lib/time";
 import {
   engine,
   health,
@@ -586,7 +588,7 @@ describe("the rows of a table, written from the tab Données", () => {
       .toHaveAttribute("aria-pressed", "true");
     await expect.element(panel).toMatchTextContent('"status": "pending"');
 
-    await panel.getByRole("button", { name: "Modifier le JSON" }).click();
+    // Written at once: no button to press first.
     const json = panel.getByRole("textbox", { name: "La ligne en JSON" });
     await json.fill('{ "quantity": ');
     await expect
@@ -993,6 +995,24 @@ describe("the fields of a row, each by the type of its column", () => {
         })),
       ),
     );
+  });
+
+  it("lists a moment at the hour of the other screens, in UTC on hover, and what has no zone as written", async () => {
+    const screen = await renderApp(`${base}?table=deliveries`);
+    const iso = "2026-12-08T09:30:00.123Z";
+
+    const shipped = screen.getByTitle(
+      "08/12/2026 09:30:00.123 UTC · 2026-12-08 09:30:00.123456+00",
+    );
+    await expect.element(shipped).toHaveTextContent(absolute(iso, "local"));
+    await expect.element(shipped).toHaveAttribute("datetime", iso);
+    // No zone to move it from, or no moment at all: as Postgres writes them.
+    await expect.element(screen.getByText("2026-12-09 08:00:00", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("infinity", { exact: true })).toBeVisible();
+
+    // The zone the viewer reads the other screens in.
+    setPreferences({ timeZone: "utc" });
+    await expect.element(shipped).toHaveTextContent("08/12/2026 09:30:00 UTC");
   });
 
   it("shows a boolean as a switch, a date, a moment and a time in the browser's fields", async () => {
@@ -1617,8 +1637,9 @@ describe("the relations of a row", () => {
       .click();
 
     const product = screen.getByRole("region", { name: new RegExp(`^products · ${PRODUCT}`) });
-    // Named by its kind, as the grid names what it points at; its key is in its tooltip.
-    await product.getByRole("button", { name: "Mobilier" }).click();
+    // Named by its kind, as the grid names what it points at; its key is in its tooltip. A kind
+    // does not tell rows apart: the start of the key is beside it.
+    await product.getByRole("button", { name: `${CATEGORY.slice(0, 8)} · Mobilier` }).click();
     const category = screen.getByRole("region", { name: new RegExp(`^categories · ${CATEGORY}`) });
     await expect.element(category.getByText("Mobilier")).toBeVisible();
 
@@ -1939,6 +1960,31 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
       },
     ]);
     await expect.poll(() => asked.filter((call) => call.table === "orders").length).toBe(2);
+  });
+
+  it("shows the value that is no number in the preview, and imports nothing", async () => {
+    const { dialog, field } = await openBulk();
+
+    await field.fill(`product_id\tquantity\n${PRODUCT}\t2\n${BENCH}\tabc\n`);
+    await expect
+      .element(
+        dialog.getByText(
+          /« abc » n'est pas un nombre entier\. Corrigez-la pour ajouter les lignes\./,
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("cell", { name: "abc" }))
+      .toHaveAttribute("data-invalid", "true");
+    await expect
+      .element(dialog.getByRole("button", { name: "Importer les 2 lignes" }))
+      .toBeDisabled();
+    expect(sent).toEqual([]);
+
+    await field.fill(`product_id\tquantity\n${PRODUCT}\t2\n${BENCH}\t1\n`);
+    await expect
+      .element(dialog.getByRole("button", { name: "Importer les 2 lignes" }))
+      .toBeEnabled();
   });
 
   it("imports the inserts of a SQL file for the table, read as rows", async () => {
@@ -2293,6 +2339,7 @@ describe("the screens of the database, as the owner asked them in the 21 Dec fee
               settings: {},
               tables: ["products"],
               routes: [],
+              providers: [],
               overrides: {},
             },
           ],

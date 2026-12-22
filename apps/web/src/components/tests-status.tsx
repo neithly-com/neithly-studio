@@ -5,7 +5,8 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { getListJobsQueryKey, startTests, useListJobs } from "#src/api/generated/api";
 import type { Job } from "#src/api/generated/api.schemas";
-import { JobBadge, JobDialog, running } from "#src/components/checks-status";
+import { BadgeSummary } from "#src/components/activity-menu";
+import { currentStep, JobBadge, JobDialog, running } from "#src/components/checks-status";
 import { Loading } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
@@ -126,10 +127,21 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                   message: t("tests.failed.at", { step: failedAt(latest, stepNames) ?? "" }),
                 };
 
+  const row =
+    jobs.data === undefined
+      ? { title: badge.message }
+      : latest === undefined
+        ? { title: t("tests.unrun.title"), detail: t("tests.none") }
+        : running(latest)
+          ? { title: t("tests.running.word"), detail: currentStep(latest), running: true }
+          : latest.status === "passed"
+            ? { title: t("tests.passed"), detail: <Time value={latest.endedAt} /> }
+            : { title: t("tests.noDatabase.word"), detail: t("tests.noDatabase.message") };
   return (
     <>
       <JobBadge
         {...badge}
+        row={{ ...row, order: 2 }}
         label={t("tests.ofBranch", { branch })}
         open={shown}
         onOpenChange={setShown}
@@ -158,30 +170,32 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
           )
         ) : (
           <>
-            <div className="flex items-center gap-1.5">
-              {latest === undefined ? (
-                <span className="text-muted-foreground">{t("tests.none")}</span>
-              ) : running(latest) ? (
-                <>
-                  <JobStatusIcon state="running" className="size-3.5" />
-                  <span>{badge.message}</span>
-                </>
-              ) : latest.status === "passed" ? (
-                <>
-                  <JobStatusIcon state="passed" className="size-3.5" />
-                  <span>
-                    {t("tests.passed")} <Time value={latest.endedAt} />
-                  </span>
-                </>
-              ) : noDatabase(latest) ? (
-                <span className="text-muted-foreground">{badge.message}</span>
-              ) : (
-                <>
-                  <JobStatusIcon state="failed" className="size-3.5" />
-                  <span>{badge.message}</span>
-                </>
-              )}
-            </div>
+            <BadgeSummary>
+              <div className="flex items-center gap-1.5">
+                {latest === undefined ? (
+                  <span className="text-muted-foreground">{t("tests.none")}</span>
+                ) : running(latest) ? (
+                  <>
+                    <JobStatusIcon state="running" className="size-3.5" />
+                    <span>{badge.message}</span>
+                  </>
+                ) : latest.status === "passed" ? (
+                  <>
+                    <JobStatusIcon state="passed" className="size-3.5" />
+                    <span>
+                      {t("tests.passed")} <Time value={latest.endedAt} />
+                    </span>
+                  </>
+                ) : noDatabase(latest) ? (
+                  <span className="text-muted-foreground">{badge.message}</span>
+                ) : (
+                  <>
+                    <JobStatusIcon state="failed" className="size-3.5" />
+                    <span>{badge.message}</span>
+                  </>
+                )}
+              </div>
+            </BadgeSummary>
             <p className="text-muted-foreground">{t("tests.takes")}</p>
             <div className="flex gap-1">
               {latest !== undefined && (

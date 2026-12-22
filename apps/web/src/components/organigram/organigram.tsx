@@ -27,6 +27,7 @@ import {
   type AddPlace,
   type Adds,
   afterIn,
+  dropOf,
   emptyIn,
   firstIn,
   type Into,
@@ -103,6 +104,7 @@ function AddGap({
       <button
         type="button"
         aria-label={place.label}
+        {...dropOf(place, "wire")}
         aria-hidden={shown ? undefined : true}
         tabIndex={shown ? 0 : -1}
         disabled={locked}
@@ -132,12 +134,12 @@ function AddGap({
 function EmptyAdd({
   text,
   label,
-  open,
+  place,
   locked,
 }: {
   text: string;
   label: string;
-  open: AddPlace["open"];
+  place: AddPlace;
   locked: boolean;
 }) {
   return (
@@ -146,7 +148,8 @@ function EmptyAdd({
         type="button"
         aria-label={label}
         disabled={locked}
-        onClick={(click) => open(click.currentTarget)}
+        {...dropOf(place, "empty")}
+        onClick={(click) => place.open(click.currentTarget)}
         className="inline-flex h-[34px] w-max items-center gap-1.5 rounded-[10px] border border-dashed border-primary/60 px-3 text-xs whitespace-nowrap text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
       >
         <Plus aria-hidden className="size-3.5" /> {text}
@@ -214,6 +217,8 @@ function HttpLine({ detail }: { detail: string }) {
 
 interface Selection {
   selected: string | undefined;
+  /** The parts chosen together, with Shift (#1106); shown as the chosen one is. */
+  together?: ReadonlySet<string> | undefined;
   /** The action of the chosen step chosen from its box, by its place among them. */
   action?: number | undefined;
   /** Chooses a part, or an action of a step: its drawer opens on it. */
@@ -228,6 +233,10 @@ interface Selection {
   marks?: RunMarks | undefined;
 }
 
+/** Whether a part is chosen, alone or with others. */
+const isChosen = ({ selected, together }: Selection, node: OutlineNode) =>
+  selected === nodeId(node) || together?.has(nodeId(node)) === true;
+
 const NODE =
   "flex w-[300px] max-w-full flex-col gap-1 rounded-[10px] border border-node-border bg-card px-3 py-[9px] text-left text-[12.5px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -236,7 +245,7 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
   const { t } = useTranslation("parts");
   const [unfolded, setUnfolded] = useState(false);
   const { icon, type, title, detail } = useDescribed(node);
-  const chosen = selection.selected === nodeId(node);
+  const chosen = isChosen(selection, node);
   // What a step does, a box each: folded at once beyond three (P11 C), until it is folded by hand.
   const acted = hasActions(node) ? actionRows(node.actions) : undefined;
   const [actionsOpenAs, setActionsOpenAs] = useState<boolean>();
@@ -474,7 +483,7 @@ function ActionBox({
           aria-hidden
           className={cn(
             "size-3.5 flex-none",
-            row.kind === "no-row"
+            row.kind === "no-row" || row.kind === "fail"
               ? "text-destructive"
               : chosen
                 ? "text-primary"
@@ -514,7 +523,7 @@ function FailNode({
   insideTry: boolean;
 }) {
   const { t } = useTranslation("parts");
-  const chosen = selection.selected === nodeId(node);
+  const chosen = isChosen(selection, node);
   return (
     <span className="flex flex-col items-center">
       <button
@@ -564,7 +573,7 @@ function ReturnNode({
   selection: Selection;
 }) {
   const { t } = useTranslation("parts");
-  const chosen = selection.selected === nodeId(node);
+  const chosen = isChosen(selection, node);
   const verb = returnVerb(node);
   return (
     <CutText
@@ -616,16 +625,23 @@ function ReturnNode({
 function Frame({
   header,
   width,
+  chosen,
   children,
 }: {
   header: ReactNode;
   width: number;
+  /** Chosen with others: the whole block moves with them, not its header alone. */
+  chosen: boolean;
   children: ReactNode;
 }) {
   return (
     <div
       // As wide as the mockup draws it, or as what it holds: an Essayer inside a Pour chaque.
-      className="w-max rounded-xl border border-node-border bg-canvas-frame"
+      className={cn(
+        "w-max rounded-xl border border-node-border bg-canvas-frame data-lit:border-primary",
+        chosen && "border-primary ring-1 ring-primary",
+      )}
+      data-frame=""
       style={{ minWidth: width }}
     >
       <div className="flex h-10 items-center gap-2 border-b px-3 text-[12.5px]">{header}</div>
@@ -879,7 +895,7 @@ function Flow({
   if (nodes.length === 0) {
     if (!first || !into) return null;
     const { text, label } = emptyIn(into, first);
-    return <EmptyAdd text={text} label={label} open={first.open} locked={locked} />;
+    return <EmptyAdd text={text} label={label} place={first} locked={locked} />;
   }
   const chosen = nodes.findIndex((node) => nodeId(node) === selection.selected);
   return (
@@ -903,7 +919,10 @@ function Flow({
               ) : (
                 <Wire />
               ))}
-            <div className={cn("flex flex-col items-center", (index === 0 || after) && "relative")}>
+            <div
+              data-part={nodeId(node)}
+              className={cn("flex flex-col items-center", (index === 0 || after) && "relative")}
+            >
               {index === 0 && first && (
                 <AddGap place={first} edge="top" shown={chosen === 0} locked={locked} />
               )}
@@ -962,10 +981,15 @@ function Piece({
     case "for":
       return (
         <Frame
+          chosen={selection.together?.has(nodeId(node)) === true}
           width={360}
           header={
-            <>
-              <IconSquare icon={Repeat} chosen={false} />
+            // Not a button, but a part as the others: right-clicked, dragged, chosen with Shift.
+            <div
+              data-node={nodeId(node)}
+              className="-mx-3 flex h-full flex-1 items-center gap-2 px-3"
+            >
+              <IconSquare icon={Repeat} chosen={isChosen(selection, node)} />
               <span className="truncate text-[11.5px] whitespace-nowrap text-muted-foreground">
                 {node.while === undefined ? (
                   <>
@@ -986,7 +1010,7 @@ function Piece({
                 )}
               </span>
               <ProblemMark node={node} className="ml-auto" />
-            </>
+            </div>
           }
         >
           <div className="flex flex-col items-center px-3 py-4">
@@ -1004,18 +1028,19 @@ function Piece({
       const count = stepsIn(node.body);
       return (
         <Frame
+          chosen={selection.together?.has(nodeId(node)) === true}
           width={360}
           header={
             <button
               type="button"
-              aria-pressed={selection.selected === nodeId(node)}
+              aria-pressed={isChosen(selection, node)}
               data-node={nodeId(node)}
               onClick={() => selection.onSelect(node)}
               className="-mx-3 flex h-full flex-1 items-center gap-2 rounded-t-[11px] px-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
               <IconSquare
                 icon={node.kind === "group" ? Group : Layers}
-                chosen={selection.selected === nodeId(node)}
+                chosen={isChosen(selection, node)}
               />
               <span className="truncate font-mono font-medium">{node.key}</span>
               <span className="text-[11.5px] text-muted-foreground">{t(`kinds.${node.kind}`)}</span>
@@ -1041,16 +1066,17 @@ function Piece({
       const count = stepsIn(node.try);
       return (
         <Frame
+          chosen={selection.together?.has(nodeId(node)) === true}
           width={460}
           header={
             <button
               type="button"
-              aria-pressed={selection.selected === nodeId(node)}
+              aria-pressed={isChosen(selection, node)}
               data-node={nodeId(node)}
               onClick={() => selection.onSelect(node)}
               className="-mx-3 flex h-full flex-1 items-center gap-2 rounded-t-[11px] px-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <IconSquare icon={Shield} chosen={selection.selected === nodeId(node)} />
+              <IconSquare icon={Shield} chosen={isChosen(selection, node)} />
               <span className="text-[11.5px] text-muted-foreground">{t("kinds.try")}</span>
               <span className="ml-auto text-[11.5px] text-muted-foreground">
                 {t("stepCount", { count })}
@@ -1161,6 +1187,7 @@ export function Organigram({
   inputFields,
   drawerOpen = false,
   selected,
+  together,
   selectedAction,
   onSelect,
   adds,
@@ -1176,6 +1203,8 @@ export function Organigram({
   /** The room the drawer takes at the right: the chart centres in what it leaves. */
   drawerOpen?: boolean;
   selected: string | undefined;
+  /** The parts chosen together, with Shift. */
+  together?: ReadonlySet<string> | undefined;
   /** The action of the chosen step chosen from its box, by its place among them. */
   selectedAction?: number | undefined;
   onSelect: (node: OutlineNode, action?: number) => void;
@@ -1203,7 +1232,16 @@ export function Organigram({
     centered.current = shown;
     element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2;
   }, [shown]);
-  const selection = { selected, action: selectedAction, onSelect, text, adds, locked, marks };
+  const selection = {
+    selected,
+    together,
+    action: selectedAction,
+    onSelect,
+    text,
+    adds,
+    locked,
+    marks,
+  };
   const end = endOf(workflow.trigger, workflow.emptyAnswer !== undefined);
   const named = workflow.slug ?? workflow.declaredAs;
   const zoomTo = (next: number) =>
@@ -1212,6 +1250,7 @@ export function Organigram({
     <div className="relative h-full">
       <div
         ref={scroller}
+        data-scroller=""
         className={cn("h-full overflow-auto bg-canvas", drawerOpen && "pr-[25rem]")}
       >
         <div

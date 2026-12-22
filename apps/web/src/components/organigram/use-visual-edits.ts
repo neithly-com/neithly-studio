@@ -224,6 +224,19 @@ export function carry(
     );
 }
 
+/** A place whose offset is moved; undefined when the part it names went. */
+function movePlace(place: PartPlace, map: OffsetMap): PartPlace | undefined {
+  if ("after" in place) {
+    const after = map(place.after);
+    return after === undefined ? undefined : { ...place, after };
+  }
+  if ("first" in place && typeof place.first === "number") {
+    const first = map(place.first);
+    return first === undefined ? undefined : { ...place, first };
+  }
+  return place;
+}
+
 /** An edit whose offsets are moved; undefined when its part went. */
 export function moveEdit(edit: Edit, map: OffsetMap): Edit | undefined {
   // A workflow is named by its place among those of its file, which an edit does not move; so are
@@ -252,20 +265,21 @@ export function moveEdit(edit: Edit, map: OffsetMap): Edit | undefined {
     const at = map(edit.on.at);
     return at === undefined ? undefined : { ...edit, on: { ...edit.on, at } };
   }
+  if (edit.kind === "move" || edit.kind === "wrap") {
+    const at = map(edit.at);
+    const last = edit.last === undefined ? undefined : map(edit.last);
+    if (at === undefined || (edit.last !== undefined && last === undefined)) return undefined;
+    const range = { at, ...(last === undefined ? {} : { last }) };
+    if (edit.kind === "wrap") return { ...edit, ...range };
+    const place = movePlace(edit.place, map);
+    return place && { ...edit, ...range, place };
+  }
   if (edit.kind !== "insert") {
     const at = map(edit.at);
     return at === undefined ? undefined : { ...edit, at };
   }
-  const { place } = edit;
-  if ("after" in place) {
-    const after = map(place.after);
-    return after === undefined ? undefined : { ...edit, place: { ...place, after } };
-  }
-  if ("first" in place && typeof place.first === "number") {
-    const first = map(place.first);
-    return first === undefined ? undefined : { ...edit, place: { ...place, first } };
-  }
-  return edit;
+  const place = movePlace(edit.place, map);
+  return place && { ...edit, place };
 }
 
 /** Whether two refs name the same part of the same reading. */
@@ -544,8 +558,16 @@ export function useVisualEdits({
       .finally(() => setInFlight((count) => count - 1));
   };
 
-  /** What adding a part where the menu adds would write, in the text of the latest reading. */
   const text = outline?.text;
+  /** What an edit would do in the text of the latest reading, nothing written: why not, else. */
+  const check = (asked: Edit): "same" | "moves" | { refused: string } => {
+    if (text === undefined) return { refused: i18n.t("parts:edits.notRead") };
+    const result = editWorkflow(path, text, asked);
+    if ("refused" in result) return result;
+    return result.changes.length === 0 ? "same" : "moves";
+  };
+
+  /** What adding a part where the menu adds would write, in the text of the latest reading. */
   const previewAdd = useCallback(
     (part: NewPart): AddPreview => {
       if (!adding || !nodes || text === undefined)
@@ -589,6 +611,7 @@ export function useVisualEdits({
     open,
     close,
     edit,
+    check,
     /** An edit is on its way. */
     editing: inFlight > 0,
     /**

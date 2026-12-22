@@ -5,7 +5,7 @@ Cette page crée un projet, lui ajoute un workflow et le lance. L'outil doit êt
 
 ## 1. Créer le projet
 
-Seul un admin crée un projet ; les autres voient ceux qu'un admin leur donne.
+Seul un administrateur crée un projet ; les autres voient ceux qu'un administrateur leur donne.
 
 1. Sur la page d'accueil, choisissez **Nouveau projet**, à droite de la recherche (ou la dernière
    carte, **Créer un projet**), et donnez-lui un nom.
@@ -46,7 +46,7 @@ changé une table, puis redéploie Dev.
 Choisissez **Ouvrir le mode test** en haut de l'éditeur, puis Dev. Choisissez votre workflow,
 remplissez la requête et envoyez-la. La réponse s'affiche sous la requête. Pour une route,
 **Ajouter un en-tête** envoie vos propres en-têtes. Le mode test dit quel commit tourne sur Dev, ou
-que Dev se déploie. Un run ouvert montre ce qu'il a reçu, et ce qu'il a rendu ou pourquoi il a échoué.
+que Dev se déploie ; quand sa branche a avancé au-delà de ce commit, il le signale, avec **Redéployer**. Un run ouvert montre ce qu'il a reçu, et ce qu'il a rendu ou pourquoi il a échoué.
 
 Un workflow qui répond dans la requête ne laisse pas de run. Pour voir un run durable, créez un
 workflow lancé par un **événement**, puis émettez cet événement depuis le mode test (le bord gauche du panneau de droite se tire pour l'élargir, la largeur est gardée) : le run

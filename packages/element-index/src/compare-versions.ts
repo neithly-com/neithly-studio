@@ -29,6 +29,7 @@ interface Entry {
     | "transaction"
     | "emit"
     | "launch"
+    | "lock"
     | "if"
     | "for"
     | "switch";
@@ -122,6 +123,18 @@ function entriesOf(nodes: OutlineNode[], block: string, out: Entry[]) {
           name: workflow,
           does: `launch|${workflow}`,
           changed: said("change.launch.changed", { name: workflow }),
+        });
+        break;
+      }
+      case "lock": {
+        const scope = node.scope ?? "";
+        out.push({
+          id: placeOf("lock"),
+          block,
+          kind: "lock",
+          name: scope,
+          does: `lock|${scope}|${node.value?.code ?? ""}`,
+          changed: said("change.lock.changed", { name: scope }),
         });
         break;
       }

@@ -1,13 +1,21 @@
 # Workflows
 
-Un workflow est lancé par une **requête HTTP** ou par un **événement**.
+Un workflow est une suite d'étapes qui survit aux échecs et sait attendre.
 
-|                         | Requête HTTP                | Événement                            |
-| ----------------------- | --------------------------- | ------------------------------------ |
-| Qui attend              | L'appelant, pour la réponse | Personne                             |
-| Enregistré comme un run | Non                         | Oui, étape par étape                 |
-| Après un plantage       | La requête échoue           | Le run reprend là où il s'est arrêté |
-| Sommeil, attente        | Pas disponibles             | Disponibles                          |
+Un workflow est lancé par une **requête HTTP**, par un **événement**, ou **à heure fixe**.
+
+|                         | Requête HTTP                | Événement                            | Planifié                             |
+| ----------------------- | --------------------------- | ------------------------------------ | ------------------------------------ |
+| Qui attend              | L'appelant, pour la réponse | Personne                             | Personne                             |
+| Enregistré comme un run | Non                         | Oui, étape par étape                 | Oui, étape par étape                 |
+| Après un plantage       | La requête échoue           | Le run reprend là où il s'est arrêté | Le run reprend là où il s'est arrêté |
+| Sommeil, attente        | Pas disponibles             | Disponibles                          | Disponibles                          |
+
+Un workflow planifié se crée avec le déclencheur **Planifié** : choisissez à quelle fréquence il
+part (toutes les quelques minutes, chaque heure, jour, semaine ou mois, ou une expression cron de
+cinq champs) et le fuseau horaire. La fenêtre montre ses prochains départs. Il ne reçoit aucune
+entrée et n'a pas de route. Les heures manquées pendant que l'application était arrêtée donnent un
+seul run, et non un par heure manquée.
 
 Pour un long travail lancé par une requête, laissez la requête émettre un événement, et répondez
 aussitôt.
@@ -15,7 +23,8 @@ aussitôt.
 Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workflows compte donc ses
 appels. Ses barres les montrent par heure, avec les échecs, à partir d'une API de révision 22. La page
 d'un tel workflow les dessine aussi, en plus grand, avec ses appels et ses échecs des dernières
-24 heures. Rien n'ouvre un appel.
+24 heures. Son onglet **Runs** liste ses derniers appels refusés ou échoués, avec leur cause
+([Appels de routes](runs.md#route-calls)).
 
 La page d'un workflow montre ses étapes telles que la branche de l'environnement les a, en lecture
 seule : en organigramme, en pile, ou en **Code**, coloré et numéroté. **Ouvrir dans l'éditeur** le
@@ -37,7 +46,15 @@ modifie.
 | **Lancer un workflow**                                        | Démarre un autre workflow de l'application, sans attendre sa fin                                                                                                                                             |
 | **Essayer**, **Échouer**, **Rendre**                          | Gérer un échec, refuser, ou finir avec une valeur (ajouté depuis le menu « + », groupe Fin ; le tiroir d'un Rendre est un formulaire : un champ par entrée de ce qu'il rend)                                 |
 | **Transaction**                                               | Un bloc d'étapes qui écrivent dans la base : toutes leurs écritures sont gardées, ou aucune                                                                                                                  |
+| **Attendre son tour**                                         | Dans une Transaction : une seule demande à la fois pour la même valeur, les autres passent ; relâché à la fin du bloc                                                                                        |
 | **Groupe**, **Défaire**                                       | Défaire les étapes faites d'un groupe, ou de tout le run                                                                                                                                                     |
+
+Une étape de code qui fait plusieurs choses les liste sous sa carte, dans l'ordre de son code : ses
+requêtes, ses appels, ses émissions et ses refus, chacun en ligne rouge (« Si `input.endDate <
+input.startDate` · Échouer 400 » ; le message s'affiche quand le pointeur reste sur la ligne). Un refus
+levé avec `WorkflowError` ou avec une exception de Nest (`BadRequestException`, `NotFoundException`,
+`ConflictException`…) est lu de la même façon, ainsi que celui écrit directement dans le `run` du
+workflow. Ce que la console ne reconnaît pas reste une ligne « Code ».
 
 ### Lancer un autre workflow
 
@@ -85,10 +102,13 @@ Une étape écrite avec `transactional: true` marche comme avant.
    lancer le même workflow ensemble. Un client qui envoie le même en-tête `Idempotency-Key` avec une
    demande reçoit la réponse de la première et ne relance rien. Pour deux personnes qui changent la
    même ligne, rendez l'écriture conditionnelle (modifier la ligne seulement si elle est encore comme
-   le workflow l'a lue). Pour ajouter une ligne qui dépend d'un total, comme une réservation face à une capacité, relisez
-   avec un verrou (`select … for update`), dans l'étape qui l'ajoute, la ligne dont elle dépend. Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
-   prend une colonne unique. Le panneau Problèmes vous prévient quand
-   il reconnaît ce cas.
+   le workflow l'a lue). Pour ajouter une ligne qui dépend d'un total, ou qui ne doit pas chevaucher une autre, comme la
+   réservation d'un objet à des dates, mettez les étapes dans une **Transaction** et commencez-la par
+   **Attendre son tour** sur ce que les demandes ont en commun (l'objet). Les demandes pour le même
+   objet passent l'une après l'autre, les autres n'attendent pas ; après 10 secondes, une demande
+   reçoit 409, qui veut dire « réessayez ». Le panneau Problèmes le propose en un clic
+   (« Protéger par item_id »). Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
+   prend une colonne unique. Le panneau Problèmes vous prévient quand il reconnaît ce cas.
 
 ## Ce qu'une route refuse
 

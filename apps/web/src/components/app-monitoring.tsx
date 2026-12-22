@@ -1,5 +1,5 @@
 import { ScrollText } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Logs } from "#src/components/app-logs";
@@ -24,6 +24,7 @@ export function MonitoringTab({
   applicationId,
   revision,
   features,
+  trace,
 }: {
   place: EnvironmentPlace;
   name: string;
@@ -31,11 +32,20 @@ export function MonitoringTab({
   revision: number | null;
   /** The features its meta lists, when the platform gives them. */
   features?: readonly string[] | undefined;
+  /** The request whose lines the log shows at first, by its trace. */
+  trace?: string | undefined;
 }) {
   const { t } = useTranslation("monitoring");
   const [span, setSpan] = useState<MeasureWindow>("1h");
   const headingId = useId();
   const measured = measures(revision, features);
+  // A link to the lines of a request: the log is under the measures, out of sight on a small screen.
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (trace !== undefined) {
+      log.current?.scrollIntoView({ block: "start" });
+    }
+  }, [trace]);
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -51,15 +61,17 @@ export function MonitoringTab({
           <NotMeasured name={name} revision={revision} what="measures" />
         )}
       </section>
-      <Panel title={t("logs.title")} icon={ScrollText}>
-        {measures(revision, features, "logs") ? (
-          <Logs place={place} applicationId={applicationId} />
-        ) : (
-          <div className="p-4">
-            <NotMeasured name={name} revision={revision} what="logs" />
-          </div>
-        )}
-      </Panel>
+      <div ref={log} className="scroll-mt-[calc(var(--header-h)+1rem)]">
+        <Panel title={t("logs.title")} icon={ScrollText}>
+          {measures(revision, features, "logs") ? (
+            <Logs key={trace ?? ""} place={place} applicationId={applicationId} trace={trace} />
+          ) : (
+            <div className="p-4">
+              <NotMeasured name={name} revision={revision} what="logs" />
+            </div>
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }
