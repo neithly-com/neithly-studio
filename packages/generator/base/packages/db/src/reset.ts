@@ -23,7 +23,9 @@ export async function resetDatabase(db: SeedDb) {
       sql`select format('%I.%I', schemaname, tablename) as name from pg_tables where schemaname = 'public'`,
     );
     // piece:engine
-    const tables = [...rows.map((row) => row.name), "wf.steps", "wf.runs", "wf.event_occurrences"];
+    // The keys too: kept, a request sent again was answered with a row that is no longer there.
+    const engine = ["wf.steps", "wf.runs", "wf.event_occurrences", "wf.idempotency_keys"];
+    const tables = [...rows.map((row) => row.name), ...engine];
     // end piece:engine
     // piece:!engine
     const tables = rows.map((row) => row.name);
