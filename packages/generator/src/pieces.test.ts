@@ -211,3 +211,35 @@ describe("the shares of the pieces", () => {
     expect(filesWith([file], some("api", "database", "engine"))).toEqual([file]);
   });
 });
+
+/** What the TypeScript of a project imports that the project does not hold. */
+function missingImports(files: { path: string; content: string }[]) {
+  const paths = new Set(files.map((file) => file.path));
+  return files
+    .filter((file) => file.path.endsWith(".ts"))
+    .flatMap(({ path, content }) => {
+      const app = /^apps\/[^/]+/.exec(path)?.[0];
+      return [...content.matchAll(/^(?:import|export)\s[^;]*?from "([^"]+)"/gm)]
+        .map((match) => match[1]!)
+        .filter((name) => {
+          if (name.startsWith("#src/")) return !paths.has(`${app}/src/${name.slice(5)}.ts`);
+          const local = /^@repo\/([^/]+)/.exec(name)?.[1];
+          if (local === undefined) return false;
+          return ![`packages/${local}`, `tooling/${local}`].some((folder) =>
+            paths.has(`${folder}/package.json`),
+          );
+        })
+        .map((name) => `${path} imports ${name}`);
+    });
+}
+
+describe("what a project imports", () => {
+  it.each([
+    ["an API alone", [] as Piece[]],
+    ["an API with a database", ["database"] as Piece[]],
+    ["an API with the engine", ["engine"] as Piece[]],
+  ])("is all in the project with %s", async (_, pieces) => {
+    const files = await projectFiles("Boutique", { pieces, apps: api });
+    expect(missingImports(files)).toEqual([]);
+  });
+});
