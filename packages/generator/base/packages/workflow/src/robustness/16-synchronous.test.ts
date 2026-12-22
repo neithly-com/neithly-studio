@@ -647,7 +647,7 @@ describe("the calls of a workflow run in the request, counted", () => {
     const { problems } = await admin.callProblems("sign-up");
     expect(problems).toEqual([
       expect.objectContaining({ status: 500, message: "no mail server", traceId: null }),
-      expect.objectContaining({ status: 500, traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }),
+      expect.objectContaining({ status: 400, traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }),
     ]);
     // What Postgres said, without the value it quotes; nor is the input of the call anywhere.
     expect(problems[1]?.message).toContain("invalid input syntax for type uuid");
