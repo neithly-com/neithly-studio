@@ -19,7 +19,7 @@ The CI job `check-project` already generates the TypeScript projects, installs, 
 
 ## Scope
 1. Read the PR (`gh pr view <n>`, `gh pr diff <n>`) to see what it touches.
-2. Read the result of `check-project` on its last commit. Red: report the failing step and stop, the PR has to fix it. Skipped although the PR changes what a generated project contains: a KO, `scripts/ci-changes.ts` misses a path. Still running: go on, and say so in the report.
+2. Read the result of `check-project` on its last commit. Red: report the failing step and stop, the PR has to fix it. Skipped although the PR changes what a generated project contains: a KO, `scripts/ci-changes.ts` misses a path. Still running: go on, and say so in the report. No such job on the PR (its workflow is older than the job): run `check-project` yourself.
 
 ## Check
 3. **Coverage**: for each behaviour the PR changes in the generated code, find the fixture (`packages/generator/fixtures`, the boutique of `packages/definition`) or the test of `packages/generator/base` that exercises it in a generated project, through the real API where a user meets it. A green check on a case no fixture holds proves nothing. No such test: a KO, naming the missing case.

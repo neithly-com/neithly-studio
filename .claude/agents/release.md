@@ -1,6 +1,6 @@
 ---
 name: release
-description: Prepares and performs a branch promotion along the project's branch flow: release checklist, promotion PR with summary, merge (automatic to intermediate branches such as staging, after the owner's approval to production), then semver tag and GitHub Release on the production branch. Use for every promotion.
+description: Prepares and performs a branch promotion along the project's branch flow - release checklist, promotion PR with summary, merge (automatic to intermediate branches such as staging, after the owner's approval to production), then semver tag and GitHub Release on the production branch. Use for every promotion.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

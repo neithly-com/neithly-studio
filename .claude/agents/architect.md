@@ -26,7 +26,7 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 6. Otherwise, or once approved, implement:
    - branch from the up-to-date integration branch (**profile: branches**) following **profile: branch naming**; never commit to a long-lived branch directly;
    - stay in scope; one commit per logical change, Conventional Commits;
-   - whatever you leave for later (a limit, a follow-up, a defect seen on the way) becomes an issue, linked in the PR: a comment is not enough;
+   - whatever you leave for later (a limit, a follow-up, a defect seen on the way) becomes an issue (in the open parent issue instead if the owner has frozen issue creation), linked in the PR: a comment is not enough;
    - write tests **together with** the code: unit and integration tests for any new or changed logic. Write the e2e test too, unless **profile: e2e owner** says the `e2e` agent owns them;
    - run the full check (**profile: commands → check**).
 7. Open the PR to the integration branch (or to the parent feature branch for a task of a large feature, per the profile) with the required description sections (`<second-brain>/resources/dev/conventions-git.md`), linking the ADR. If the UI changes, add the "UI mockup" section of that note to the description (approval date, image of the approved version, what it shows, the reason if one was given); for a minor change, state "Minor UI change, no mockup" and what changes.
