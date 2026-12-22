@@ -186,7 +186,31 @@ describe("the projects an account reaches", () => {
     await api().get(`/projects/${shop}/views`).set("Cookie", reader.cookie).expect(200);
     await api().patch(`/projects/${shop}`).set("Cookie", reader.cookie).send(rename).expect(403);
     await api().patch(`/projects/${shop}`).set("Cookie", developer.cookie).send(rename).expect(200);
-    await api().patch(`/projects/${secret}`).set("Cookie", admin.cookie).send(rename).expect(200);
+    await api()
+      .patch(`/projects/${secret}`)
+      .set("Cookie", admin.cookie)
+      .send({ name: "Renamed too" })
+      .expect(200);
+  });
+
+  it("names the project that has a name only to who reaches it", async () => {
+    await assign(developer.id, shop);
+    const [other] = await db.select().from(projectsTable).where(eq(projectsTable.id, secret));
+
+    const { body } = await api()
+      .patch(`/projects/${shop}`)
+      .set("Cookie", developer.cookie)
+      .send({ name: other!.name })
+      .expect(409);
+    const { body: said } = await api()
+      .patch(`/projects/${shop}`)
+      .set("Cookie", admin.cookie)
+      .send({ name: other!.name })
+      .expect(409);
+
+    expect(body.problem).toBe("project_name_unavailable");
+    expect(body).not.toHaveProperty("values");
+    expect(said).toMatchObject({ problem: "project_name_taken", values: { name: other!.name } });
   });
 
   it("reads the projects again at each request: one taken away closes at once", async () => {

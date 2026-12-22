@@ -40,6 +40,9 @@
   "job": {
     "started": "Commit <code>{{commit}}</code>, lancé <when/>.",
     "startedWithDrafts": "Commit <code>{{commit}}</code> avec {{drafts}}, lancé <when/>.",
+    "errors": "Erreurs de l’étape « {{step}} »",
+    "failedAt": "échec : {{step}}",
+    "fullLog": "Log complet",
     "waiting": "En attente du serveur d'exécution.",
     "step": "<name>{{step}}</name> : <state>{{state}}</state>",
     "stepWithCode": "<name>{{step}}</name> : <state>{{state}}</state> (code {{code}})"
@@ -57,7 +60,8 @@
   "unreadable": "Vérifications illisibles",
   "unchecked": {
     "word": "Non vérifiée",
-    "message": "Non vérifiée : aucune vérification sur cette branche."
+    "message": "Non vérifiée : aucune vérification sur cette branche.",
+    "title": "Branche non vérifiée"
   },
   "ofBranch": "Vérifications de la branche {{branch}}",
   "loadFailed": "Les vérifications n'ont pas pu se lire.",
@@ -193,7 +197,8 @@
     "unreadable": "Tests illisibles",
     "unrun": {
       "word": "Non lancés",
-      "message": "Tests non lancés : aucun sur cette branche."
+      "message": "Tests non lancés : aucun sur cette branche.",
+      "title": "Tests non lancés"
     },
     "running": {
       "word": "Tests en cours",
@@ -214,5 +219,10 @@
       "word": "Tests sans base",
       "message": "Non lancés : l'outil ne donne pas de base aux tests."
     }
+  },
+  "activity": {
+    "name": "Activité",
+    "count": "Activité · {{running, number}}",
+    "header": "Ce que fait l'outil sur cette branche"
   }
 }

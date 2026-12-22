@@ -39,7 +39,8 @@ export function CodeBlockField({
     current,
     disabled,
     onCommit: (code) => onEdit(editOf(code)),
-    onSync: () => setDraft(current),
+    onSync: (reading, typedSince) =>
+      setDraft((now) => (reading && typedSince(now) ? now : current)),
   });
   const field = fieldProps(id, !disabled);
   return (

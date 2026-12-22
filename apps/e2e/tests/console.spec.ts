@@ -125,25 +125,44 @@ test("an emission whose key holds # and : opens from the timeline, its key encod
     .toContain(`200 /runs/${RUN.emitted}/steps/${encodeURIComponent(EMISSION)}`);
 });
 
+// Each with what the card of its overview says, then what the home page says.
 const PROBLEMS = [
-  ["production", "Clé refusée : vérifiez la clé ADMIN_API_KEY"],
-  ["closed", "API d'administration fermée : pas de clé ADMIN_API_KEY dans son .env"],
-  ["garbage", "Réponse illisible : le projet suit une autre version de l'API d'administration"],
-  ["unreachable", "Injoignable : pas de réponse"],
+  [
+    "production",
+    "La clé d'administration est refusée.",
+    "Clé refusée : vérifiez la clé ADMIN_API_KEY",
+  ],
+  [
+    "closed",
+    "API d'administration fermée : pas de clé ADMIN_API_KEY dans son .env",
+    "API d'administration fermée : pas de clé ADMIN_API_KEY dans son .env",
+  ],
+  [
+    "garbage",
+    "Réponse illisible : le projet suit une autre version de l'API d'administration",
+    "Réponse illisible : le projet suit une autre version de l'API d'administration",
+  ],
+  ["unreachable", "L'outil n'arrive pas à joindre l'application.", "Injoignable : pas de réponse"],
 ] as const;
 
-for (const [name, problem] of PROBLEMS) {
+for (const [name, onCard, problem] of PROBLEMS) {
   test(`an environment ${SHOP.environments[name].name.toLowerCase()} says its problem, on its overview and on the home page`, async ({
     page,
     paths,
     openConsole,
   }) => {
     await openConsole(paths.environment(name));
-    await expect(page.getByRole("main").getByRole("alert")).toContainText(problem);
-    await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(onCard);
+    // Only an application that does not answer may answer on a retry.
+    await expect(page.getByRole("button", { name: "Réessayer" })).toHaveCount(
+      name === "unreachable" ? 1 : 0,
+    );
     // Where a key or an address is mended.
     await expect(
-      page.getByRole("main").getByRole("alert").getByRole("link", { name: "Ouvrir les réglages" }),
+      page
+        .getByRole("main")
+        .getByRole("alert")
+        .getByRole("link", { name: "Réglages de l'environnement" }),
     ).toBeVisible();
     // No way to runs that could only fail to load.
     await expect(page.getByRole("link", { name: "Tous les runs" })).toHaveCount(0);

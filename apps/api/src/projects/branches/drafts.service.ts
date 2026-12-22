@@ -420,6 +420,9 @@ export class DraftsService {
           409,
           "file_exists",
           `${onBranch.path} is on ${body.branch} already`,
+          undefined,
+          // The console names it.
+          onBranch.path,
         );
       }
     }
@@ -450,6 +453,8 @@ export class DraftsService {
             409,
             "file_exists",
             `${draft.path} has a draft on ${body.branch} already`,
+            undefined,
+            draft.path,
           );
         }
         saved.push(draftOf(row));
@@ -925,13 +930,18 @@ export class DraftsService {
       parent: status.head,
       message: body.message,
       author,
-      // A text goes as it always did; the executor reads a text when nothing says otherwise.
+      // A text goes as the project formats it; the executor reads a text when nothing says
+      // otherwise.
       changes: [
-        ...kept.map((row) => ({
-          path: row.path,
-          content: row.content,
-          ...(row.encoding === "base64" && { encoding: "base64" as const }),
-        })),
+        ...(await this.repositories.formatChanges(
+          projectId,
+          body.branch,
+          kept.map((row) => ({
+            path: row.path,
+            content: row.content,
+            ...(row.encoding === "base64" && { encoding: "base64" as const }),
+          })),
+        )),
         ...keepers,
       ],
     });

@@ -1,6 +1,14 @@
 import { tableOf } from "./resolve";
 import { said } from "./say";
-import type { IndexedWorkflow, Problem, SchemaField, SchemaShape } from "./types";
+import type {
+  IndexedWorkflow,
+  Location,
+  OutlineNode,
+  Problem,
+  SchemaField,
+  SchemaShape,
+} from "./types";
+import { walkOutline } from "./workflow";
 
 // What the project says of `oneAtATime`, a workflow whose runs go one at a time (ADR 0031): the
 // fields it can go by, the one that is none, and the workflows that would need it (K19).
@@ -81,6 +89,12 @@ export function turnProblems(workflow: IndexedWorkflow, elements: readonly Known
   ) {
     return [];
   }
+  // A workflow that waits for its turn on a value has done what the warning asks (ADR 0078).
+  let locks = false;
+  walkOutline(workflow.outline, (node) => {
+    if (node.kind === "lock") locks = true;
+  });
+  if (locks) return [];
   const seen = new Set<string>();
   return (workflow.decidedWrites ?? []).flatMap((write): Problem[] => {
     const table = tableOf(workflow.path, write.table, elements);
@@ -94,6 +108,7 @@ export function turnProblems(workflow: IndexedWorkflow, elements: readonly Known
     seen.add(tableName);
     const unique = write.absentBy?.length === 1 ? write.absentBy[0] : undefined;
     const values = { name, table: tableName };
+    const protect = protection(workflow, write.at, table, elements);
     return [
       {
         severity: "warning",
@@ -103,7 +118,41 @@ export function turnProblems(workflow: IndexedWorkflow, elements: readonly Known
           : said("problem.readThenWriteUnique.insert", { ...values, column: unique })),
         path: workflow.path,
         at: write.at,
+        ...(protect ? { protect } : {}),
       },
     ];
   });
+}
+
+/**
+ * The fix the warning offers: the parts of `run` from its first to the one that holds the write,
+ * in a block that waits on the field of the input that is a column of the table written (`item_id`
+ * for `reservations`): what the requests that must not meet have in common. None when the input
+ * has no such field, or the write is not in a part of `run`.
+ */
+function protection(
+  workflow: IndexedWorkflow,
+  write: Location,
+  table: Known | undefined,
+  elements: readonly Known[],
+) {
+  const columns = new Set(
+    (table?.columns ?? []).filter((column) => column.primaryKey !== true).map(({ name }) => name),
+  );
+  const field = turnFields(inputOf(workflow, elements)).find((path) => columns.has(path));
+  const first = workflow.outline[0];
+  // The write is in the method of a step, or in the part itself.
+  const holds = (node: OutlineNode) => {
+    let found = false;
+    walkOutline([node], (inner) => {
+      const where = inner.kind === "step" && inner.method ? inner.method : inner.at;
+      if (where.from <= write.from && write.to <= where.to) found = true;
+    });
+    return found;
+  };
+  const last = workflow.outline.find(holds);
+  // Already in a block that does not wait: a block holds no other, so no wrap is offered.
+  if (!field || !first || !last || last.kind === "transaction") return undefined;
+  const scope = `${field.replace(/_id$/, "").replaceAll(/[^A-Za-z0-9]/g, "") || "values"}s`;
+  return { at: first.at.from, last: last.at.from, scope, value: `input.${field}` };
 }

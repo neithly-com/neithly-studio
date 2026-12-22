@@ -18,7 +18,7 @@ function checked(name: string) {
  * The name of a temporary database and of its role: the time it was made, then chance. The time
  * tells those an executor left as it stopped from those another one uses now.
  */
-const SCRATCH = /^m_([0-9a-f]{12})[0-9a-f]{12}$/;
+const SCRATCH = /^m_([0-9a-f]{12})[0-9a-f]{12}(?:_test(?:_ro)?)?$/;
 
 function scratchName() {
   return `m_${Date.now().toString(16).padStart(12, "0")}${randomBytes(6).toString("hex")}`;
@@ -46,6 +46,15 @@ export function valkeyRules(name: string, password: string) {
     "+client|getname",
     "+client|id",
   ];
+}
+
+/**
+ * What the tests of a project may do in Valkey: what its Dev may, and the two things the tests of
+ * a generated project's queues do more. They write under prefixes of their own, `tests-…`, and
+ * they list keys, whose names SCAN tells any user already.
+ */
+function testingRules(name: string, password: string) {
+  return [...valkeyRules(name, password), "~tests-*", "&tests-*", "+keys"];
 }
 
 /**
@@ -220,6 +229,93 @@ export class DevBackends {
   }
 
   /**
+   * Runs the tests of a project on bases made for them: an empty database, its name ending in
+   * `_test` as the generated projects expect of theirs, with its own role, and a Valkey user
+   * that reaches the keys of its own prefix only, and a role that only reads, as the tests of
+   * the roles of a generated project ask. Nothing of Dev's data is in reach. All of it
+   * goes once the work ends, the database once `limitMs` is over at the latest.
+   */
+  async testing<T>(limitMs: number, work: (env: Record<string, string>) => Promise<T>): Promise<T> {
+    const { database, valkey } = this.urls();
+    const name = `${scratchName()}_test`;
+    const reader = `${name}_ro`;
+    const password = randomBytes(24).toString("hex");
+    const drop = async () => {
+      // Left there when it fails: the next temporary database removes an old one. The reader
+      // after the database, which holds what it was granted.
+      await this.sql(async (client) => {
+        await this.dropDatabase(client, name);
+        await client.query(`DROP ROLE IF EXISTS ${client.escapeIdentifier(reader)}`);
+      }).catch(() => {});
+      await this.redis((client) => this.removeUser(client, name)).catch(() => {});
+    };
+    try {
+      try {
+        await this.sql(async (client) => {
+          await this.dropOldScratches(client);
+          await this.makeDatabase(client, name, password);
+          const role = client.escapeIdentifier(reader);
+          await client.query(
+            `CREATE ROLE ${role} LOGIN PASSWORD ${client.escapeLiteral(password)}`,
+          );
+          await client.query(`ALTER ROLE ${role} SET default_transaction_read_only = on`);
+        });
+        await this.grantReader(`postgres://${name}:${password}@${database.host}/${name}`, reader);
+        await this.redis(async (client) => {
+          await client.call("ACL", "SETUSER", name, ...testingRules(name, password));
+        });
+      } catch (error) {
+        throw new DevUnavailable("No temporary database and queue for the tests", {
+          cause: error,
+        });
+      }
+      const limit = setTimeout(() => void drop(), limitMs);
+      try {
+        return await work({
+          DATABASE_URL: `postgres://${name}:${password}@${database.host}/${name}`,
+          DATABASE_URL_RO: `postgres://${reader}:${password}@${database.host}/${name}`,
+          VALKEY_URL: `redis://${name}:${password}@${valkey.host}`,
+          VALKEY_PREFIX: name,
+        });
+      } finally {
+        clearTimeout(limit);
+      }
+    } finally {
+      await drop();
+    }
+  }
+
+  /** Lets a role read what the owner of a database creates, as the generated projects do. */
+  private async grantReader(ownerUrl: string, reader: string) {
+    const client = new pg.Client({ connectionString: ownerUrl, connectionTimeoutMillis: 10_000 });
+    client.on("error", () => {});
+    await client.connect();
+    try {
+      const role = client.escapeIdentifier(reader);
+      const database = client.escapeIdentifier(client.database!);
+      await client.query(`GRANT CONNECT ON DATABASE ${database} TO ${role}`);
+      await client.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
+      await client.query(
+        `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO ${role}`,
+      );
+    } finally {
+      await client.end();
+    }
+  }
+
+  /** Removes a user of Valkey and the keys of its prefix. */
+  private async removeUser(client: Redis, name: string) {
+    await client.call("ACL", "DELUSER", name);
+    await this.saveUsers(client);
+    let cursor = "0";
+    do {
+      const [next, keys] = await client.scan(cursor, "MATCH", `${name}:*`, "COUNT", 1000);
+      if (keys.length > 0) await client.unlink(...keys);
+      cursor = next;
+    } while (cursor !== "0");
+  }
+
+  /**
    * Makes the role, the database and the Valkey user of a project, or sets their passwords
    * again: each deploy and each start of the executor runs it.
    */
@@ -267,15 +363,6 @@ export class DevBackends {
   async drop(name: string) {
     checked(name);
     await this.sql((client) => this.dropDatabase(client, name));
-    await this.redis(async (client) => {
-      await client.call("ACL", "DELUSER", name);
-      await this.saveUsers(client);
-      let cursor = "0";
-      do {
-        const [next, keys] = await client.scan(cursor, "MATCH", `${name}:*`, "COUNT", 1000);
-        if (keys.length > 0) await client.unlink(...keys);
-        cursor = next;
-      } while (cursor !== "0");
-    });
+    await this.redis((client) => this.removeUser(client, name));
   }
 }

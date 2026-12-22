@@ -39,6 +39,8 @@ import {
   adminEngineSchema,
   adminRunFacetsSchema,
   applicationRoutesSchema,
+  adminCallProblemsSchema,
+  adminCallsSchema,
   adminMetaSchema,
   adminRunSchema,
   adminDeletedSchema,
@@ -58,6 +60,7 @@ import {
   adminTablesSchema,
   adminWorkflowsSchema,
   applicationSchema,
+  callProblemsQuerySchema,
   applicationsReadSchema,
   createApplicationSchema,
   createdApplicationSchema,
@@ -342,7 +345,7 @@ export class ProjectsController {
   @AdminRole()
   @SerializeOptions({ schema: projectSchema })
   @ApiCreatedResponse({ standardSchema: projectSchema.meta({ id: "Project" }) })
-  @ApiConflictResponse({ description: "The identifier given is taken" })
+  @ApiConflictResponse({ description: "The identifier or the name given is taken" })
   @ApiForbiddenResponse({ description: "Only an admin makes a project" })
   @invalid
   createProject(@Body({ schema: createProjectSchema }) body: z.output<typeof createProjectSchema>) {
@@ -400,11 +403,14 @@ export class ProjectsController {
   @OnAProject("No such project", "projectId")
   @SerializeOptions({ schema: projectSchema })
   @ApiOkResponse({ standardSchema: projectSchema })
-  renameProject(
+  @ApiConflictResponse({ description: "Another project has the name given" })
+  async renameProject(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: renameProjectSchema }) body: z.output<typeof renameProjectSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.projects.rename(projectId, body);
+    const reach = await this.access.reachOf(request.account);
+    return this.projects.rename(projectId, body, reach);
   }
 
   /**
@@ -542,6 +548,34 @@ export class ProjectsController {
     return this.health.read(params, async (target) => {
       await this.admin.require(target, "engine");
       return this.admin.get(target, "engine", adminEngineSchema);
+    });
+  }
+
+  /** Revision 25: how the calls of the workflows run in the request ended, over the last hours. */
+  @Get(":projectId/environments/:environmentId/calls")
+  @RelaysAnEnvironment(adminCallsSchema, "AdminCalls")
+  async listEnvironmentCalls(
+    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
+  ) {
+    return this.health.read(params, async (target) => {
+      await this.admin.require(target, "calls");
+      return this.admin.get(target, "calls", adminCallsSchema);
+    });
+  }
+
+  /** Revision 25: why the last calls of a workflow were refused or failed, the newest first. */
+  @Get(":projectId/environments/:environmentId/calls/problems")
+  @RelaysAnEnvironment(adminCallProblemsSchema, "AdminCallProblems")
+  @ApiQuery({ name: "workflow", required: true, schema: { type: "string" } })
+  async listEnvironmentCallProblems(
+    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
+    @Query({ schema: callProblemsQuerySchema }) query: z.output<typeof callProblemsQuerySchema>,
+  ) {
+    return this.health.read(params, async (target) => {
+      await this.admin.require(target, "calls");
+      return this.admin.get(target, "calls/problems", adminCallProblemsSchema, {
+        query: asQuery(query),
+      });
     });
   }
 

@@ -18,6 +18,14 @@ Functions and controllers have the same views, to read only: pick a step or a ro
 
 When an edit is refused, the tool says why: usually a name already taken, a value used further down, or code that exists only in the Code view.
 
+## Move nodes
+
+- **Right-click** a node, then **Put in a block**, to surround it with a new Transaction, Try or Group.
+- For several nodes: click the first, hold Shift and click the last, then right-click one of them. They must follow each other.
+- **Take out of save** puts a node just after its block. **Take the block off, keep the nodes** removes a Transaction, a Try or a Group without what it holds.
+- **Drag** a node after a short press, in the flowchart or the stack: a line shows where it goes. A red line means it cannot go there, with the reason beside it: often, another node uses its result, and the two move together. Escape gives up.
+- **Ctrl Z** takes back the last change, **Ctrl Shift Z** makes it again.
+
 ## Values
 
 A value of a step is one of three:

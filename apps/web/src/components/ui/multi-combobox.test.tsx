@@ -7,6 +7,7 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
 import { MultiCombobox } from "#src/components/ui/multi-combobox";
+import { Select } from "#src/components/ui/select";
 
 const COLUMNS = ["id", "nom", "adresse", "date_debut"].map((value) => ({ value }));
 
@@ -44,6 +45,25 @@ describe("a multiple choice with a search", () => {
     await screen.getByRole("option", { name: "date_debut" }).click();
     expect(seen.at(-1)).toEqual(["date_debut"]);
     await expect.element(screen.getByRole("button", { name: "Retirer date_debut" })).toBeVisible();
+  });
+
+  // Beside a selector, a chip in it or not, its frame ended lower than the other's.
+  it("is as high as the other fields, empty and with a chip", async () => {
+    const screen = await render(
+      <>
+        <Select aria-label="Beside" />
+        <Columns />
+      </>,
+    );
+    const beside = screen.getByRole("combobox", { name: "Beside" }).element();
+    const expected = beside.getBoundingClientRect().height;
+    const field = screen.getByRole("combobox", { name: "Columns" });
+    const height = () => field.element().parentElement!.getBoundingClientRect().height;
+    expect(height()).toBe(expected);
+    await field.click();
+    await screen.getByRole("option", { name: "id" }).click();
+    await expect.element(screen.getByRole("button", { name: "Retirer id" })).toBeVisible();
+    expect(height()).toBe(expected);
   });
 
   it("takes a chip off with its button", async () => {

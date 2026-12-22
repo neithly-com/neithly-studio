@@ -90,7 +90,9 @@ interface Write<T> {
  * How a field of the drawer writes what is typed in it: once at a time, not twice the same, nor
  * what the code already says. A value given while a write is on its way is written after it, the
  * last one only. When the code says something new, `onSync` puts the drafts back to it, and the
- * error goes; `putBack` does the same on Échap.
+ * error goes; `putBack` does the same on Échap. The code is read again a moment after a write ends,
+ * the field writable meanwhile: `onSync` is given `typedSince`, which says whether a draft was typed
+ * in that moment and is to be kept.
  */
 export function useCommit<T>({
   current,
@@ -104,7 +106,7 @@ export function useCommit<T>({
   onCommit: (next: T) => Promise<string | undefined>;
   /** Puts the drafts back to what the code says. */
   /** `reading`: the code was read again, not given up by the person (Échap). */
-  onSync: (reading: boolean) => void;
+  onSync: (reading: boolean, typedSince: (draft: string | undefined) => boolean) => void;
 }) {
   const [shown, setShown] = useState(current);
   const [error, setError] = useState<string>();
@@ -115,11 +117,18 @@ export function useCommit<T>({
   // other, and the value on its way given again meanwhile is not written twice.
   const flying = useRef<string | undefined>(undefined);
   const queued = useRef<Write<T> | undefined>(undefined);
+  // The key written last, kept after the code is read again with it, unlike `sent`.
+  const [lastKey, setLastKey] = useState<string>();
+  // Neither what the field was written with, nor what the code said before.
+  const typedSince = (draft: string | undefined) =>
+    lastKey !== undefined && draft !== undefined && draft !== lastKey && draft !== shown;
   if (current !== shown) {
     setShown(current);
     setError(undefined);
     setSent(undefined);
-    onSync(true);
+    onSync(true, typedSince);
+    // That write is read: a later change comes from elsewhere. Not while another is on its way.
+    if (flying.current === undefined) setLastKey(undefined);
   }
   const write = async (first: Write<T>) => {
     flying.current = first.key;
@@ -128,6 +137,7 @@ export function useCommit<T>({
     let written: string | undefined;
     try {
       while (now !== undefined) {
+        setLastKey(now.key);
         try {
           const why = await now.onCommit(now.next);
           setError(why);
@@ -171,7 +181,7 @@ export function useCommit<T>({
   const putBack = () => {
     queued.current = undefined;
     setError(undefined);
-    onSync(false);
+    onSync(false, typedSince);
   };
   /** What says the state of the field to whoever is in it. */
   const fieldProps = (id: string, hasHint: boolean) => {
@@ -649,7 +659,8 @@ function NumberAndUnit({
     current,
     disabled,
     onCommit,
-    onSync: () => setDrafts(read()),
+    onSync: (reading, typedSince) =>
+      setDrafts((now) => (reading && typedSince(durationOf(now.number, now.unit)) ? now : read())),
   });
   const write = (next: { number: string; unit: string }) => {
     const duration = durationOf(next.number, next.unit);
@@ -987,6 +998,17 @@ function Settings({
         </ParameterGroup>
       );
     }
+    case "lock":
+      return (
+        <SettingField
+          label={t("lock.scope")}
+          value={node.scope}
+          mono
+          hint={t("lock.scopeHint")}
+          disabled={disabled}
+          onCommit={(next) => onEdit({ kind: "lock-scope", ...part, scope: next })}
+        />
+      );
     case "sleep":
       return (
         <DurationField

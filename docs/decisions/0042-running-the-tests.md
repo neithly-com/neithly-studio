@@ -18,7 +18,8 @@ say whether they pass.
   which answers 202 and the job, read as the others with `GET .../repository/jobs?kind=tests`.
 - **They run on what is committed**, not on the drafts: a test that passes on a draft the commit
   does not hold would say nothing of the code that is kept.
-- **Their database** is the project's own test database, as `pnpm test` gives it; the tool adds none.
+- **Their database** is made for each run and removed after it, with a queue of its own (ADR 0072):
+  the folder of the job holds no `.env`.
 
 ## Rejected
 

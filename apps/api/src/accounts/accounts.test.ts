@@ -17,6 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GithubClient, GithubFailed, type GithubIdentity } from "#src/accounts/github-client";
 import { PasskeyDevice } from "#src/accounts/passkey-device";
 import { hashPassword, NO_PASSWORD } from "#src/accounts/passwords";
+import { SecurityLog } from "#src/accounts/security-log";
 import { SESSION_COOKIE } from "#src/accounts/session-cookie";
 import { MAX_FAILURES } from "#src/accounts/sign-in-limit";
 import { DB } from "#src/database";
@@ -1546,6 +1547,23 @@ describe("the basics of an account", () => {
           (event: { email: string }) => event.email === "admin@example.com",
         ),
       ).toBe(true);
+    });
+
+    // Written before a change is sent to an application, whose refusal means it was not made.
+    it("takes back the lines it is given, and no other", async () => {
+      const log = app.get(SecurityLog);
+      const line = { accountId: developerId, email: "developer@example.com" };
+      const kept = await log.note({ ...line, kind: "app_person_blocked", detail: "kept" });
+      const refused = await log.note({ ...line, kind: "app_person_blocked", detail: "refused" });
+
+      await log.takeBack([refused]);
+
+      const lines = (await log.read(developerId)).filter(
+        (event) => event.kind === "app_person_blocked",
+      );
+      expect(lines.map(({ id, detail }) => ({ id, detail }))).toEqual([
+        { id: kept, detail: "kept" },
+      ]);
     });
 
     it("keeps what happened to an account that is gone, under its address", async () => {

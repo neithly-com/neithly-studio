@@ -5,6 +5,7 @@ import { inspect } from "node:util";
 import { Controller, Get, Inject, type INestApplication, Logger, Query } from "@nestjs/common";
 import { createDb, type Db } from "@repo/db";
 import { defineWorkflow, type Engine } from "@repo/workflow";
+import { createAdmin } from "@repo/workflow/admin";
 import { eq, sql } from "drizzle-orm";
 import { integer, snakeCase, text, uuid } from "drizzle-orm/pg-core";
 import request from "supertest";
@@ -201,6 +202,20 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
 
     const inWorkflow = await get(`visit-in-workflow?site=${NOWHERE}`).expect(422);
     expect(inWorkflow.body).toEqual(body);
+  });
+
+  it("keeps the refusal of a workflow with the status it answered, as a refusal", async () => {
+    await get(`visit-in-workflow?site=${NOWHERE}`).expect(422);
+
+    const { problems } = await createAdmin(probeDb!, { app: { id: "api" } }).callProblems(
+      addVisit.slug,
+    );
+    expect(problems[0]).toMatchObject({
+      status: 422,
+      message: expect.stringContaining("violates foreign key constraint"),
+    });
+    // The value the caller sent is in the detail of Postgres only, which is not kept.
+    expect(JSON.stringify(problems)).not.toContain(NOWHERE);
   });
 
   it("answers 422 for a missing value and one a check refuses", async () => {

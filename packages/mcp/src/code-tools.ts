@@ -235,25 +235,21 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         baseSha: committed?.sha ?? null,
         ...(draft ? { previous: draft.updatedAt } : {}),
       });
+      // The draft is saved by now: a check that cannot run is said beside it, never instead.
+      const unchecked = (error: unknown) => {
+        if (!(error instanceof ApiError)) throw error;
+        return { error: error.message };
+      };
+      const hidden = await hiddenEffectsOf(api, project, name, at, body).catch(unchecked);
       return {
         saved: true,
         branch: name,
         path: at,
         formatted: body !== content,
-        problems: [
-          ...problemsOf(at, body),
-          ...(await hiddenEffectsOf(api, project, name, at, body)),
-        ],
+        problems: [...problemsOf(at, body), ...(Array.isArray(hidden) ? hidden : [])],
+        ...(Array.isArray(hidden) ? {} : { importsNotChecked: hidden.error }),
         ...(check
-          ? {
-              // The draft is saved by now: a check that cannot run is said beside it.
-              checks: await checkDrafts(api, project, name, { deadline }).catch(
-                (error: unknown) => {
-                  if (!(error instanceof ApiError)) throw error;
-                  return { error: error.message };
-                },
-              ),
-            }
+          ? { checks: await checkDrafts(api, project, name, { deadline }).catch(unchecked) }
           : { typesChecked: false }),
       };
     },

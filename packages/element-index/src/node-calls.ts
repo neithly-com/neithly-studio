@@ -4,8 +4,8 @@ import { applyChanges } from "./edit";
 import { syncImports } from "./edit-imports";
 import { Refusal, Writer } from "./edit-writer";
 import { indexProject } from "./project";
-import { importsOf, kindOfPath } from "./read-file";
-import { argumentsOf, findAll, importedBy } from "./syntax";
+import { EXTENSIONS_FILE, importsOf, kindOfPath, readFile } from "./read-file";
+import { argumentsOf, findAll, importedBy, sourceOf } from "./syntax";
 import type { IndexedNode } from "./types";
 import { EXTENSIONS_MODULE, nodeCallOf } from "./workflow";
 
@@ -26,6 +26,56 @@ export function withTypedNodeCalls(files: readonly { path: string; text: string 
     const typed = typedCallsIn(path, text, app, nodes);
     return typed === text ? [] : [{ path, text: typed }];
   });
+}
+
+/** A call of a node of an extension in the code of an application, and the method it is in. */
+export interface ExtensionCall {
+  path: string;
+  /** As written: `BasicAuth.hashPassword`, or `runExtensionNode`. */
+  call: string;
+  method?: string;
+}
+
+/**
+ * The calls of the nodes of the extension `slug` in `files`, each place once: what a removal
+ * leaves broken. `files` holds also the `src/extensions.ts` of each application, which names the
+ * object of each extension.
+ */
+export function extensionCalls(
+  files: readonly { path: string; text: string }[],
+  slug: string,
+): ExtensionCall[] {
+  const functions = files.flatMap(({ path, text }) => readFile(path, text).nodeFunctions ?? []);
+  const found = files.flatMap(({ path, text }) => {
+    const app = /^apps\/([^/]+)\//.exec(path)?.[1];
+    if (app === undefined || EXTENSIONS_FILE.test(path)) return [];
+    const objects = new Set(
+      functions
+        .filter((each) => each.app === app && each.extension === slug)
+        .map(({ object }) => object),
+    );
+    const source = sourceOf(text);
+    const imports = importsOf(source);
+    return findAll(source.top, (node) => node.name === "CallExpression").flatMap(
+      (node): ExtensionCall[] => {
+        const call = nodeCallOf(node, source, imports);
+        const theirs = call?.calls ? objects.has(call.calls.object) : call?.extension === slug;
+        if (!call || !theirs) return [];
+        let method = node.parent;
+        while (method && method.name !== "MethodDeclaration") method = method.parent;
+        const name = method?.getChild("PropertyDefinition");
+        return [
+          {
+            path,
+            call: call.calls ? `${call.calls.object}.${call.calls.function}` : "runExtensionNode",
+            ...(name ? { method: source.of(name) } : {}),
+          },
+        ];
+      },
+    );
+  });
+  const places = new Map(found.map((each) => [`${each.path} ${each.method} ${each.call}`, each]));
+  return [...places.values()];
 }
 
 function typedCallsIn(path: string, text: string, app: string, nodes: readonly IndexedNode[]) {

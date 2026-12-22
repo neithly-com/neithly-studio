@@ -1,17 +1,26 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { type CSSProperties, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import {
   useListEnvironmentRuns,
   useListEnvironmentWorkflows,
+  useReadEnvironmentPlan,
   useReadEnvironmentRunFacets,
 } from "#src/api/generated/api";
-import type { EnvironmentHealth } from "#src/api/generated/api.schemas";
+import type { AdminCalls, EnvironmentHealth } from "#src/api/generated/api.schemas";
+import { RouteCalls, RunsParts } from "#src/components/calls/route-calls";
+import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
-import { Loading, MissingEnvironment, QueryState, StaleNotice } from "#src/components/load-state";
+import {
+  Loading,
+  MissingEnvironment,
+  QueryState,
+  StaleNotice,
+  missingPlace,
+} from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
@@ -33,8 +42,9 @@ import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { useChanged, useChanges } from "#src/lib/editor/changes";
 import { lastUpOf } from "#src/lib/environment";
-import { type EnvironmentPlace, runLink } from "#src/lib/links";
+import { type EnvironmentPlace, runLink, workflowLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
+import { CALLS_REVISION, useCalls } from "#src/lib/runs/calls";
 import {
   apiConditions,
   apiParams,
@@ -55,6 +65,8 @@ const search = runQuerySchema.extend({
   after: z.uuid().optional().catch(undefined),
   /** The run chosen in the list: beside it, over it on a tablet, only marked on a phone. */
   run: z.uuid().optional().catch(undefined),
+  /** The calls of the routes, in place of the runs. */
+  tab: z.enum(["calls"]).optional().catch(undefined),
 });
 
 // In `runs/index.tsx`: the page of a run is `runs/$runId/`.
@@ -87,7 +99,7 @@ function RunsPage() {
       { project: project?.name, environment: environment?.name, missing },
       { label: t("common:nav.runs") },
     );
-    const title = missing ? t("common:missing.environment") : t("common:nav.runs");
+    const title = missing ? missingPlace(project) : t("common:nav.runs");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />
@@ -102,7 +114,85 @@ function RunsPage() {
     );
   }
 
-  return <RunsList place={place} project={project} environment={environment} />;
+  return <RunsAndCalls place={place} project={project} environment={environment} />;
+}
+
+/**
+ * The runs of an environment, or the calls of its routes, which leave none (ADR 0074). An app that
+ * does not count them apart has its runs alone, as it always had.
+ */
+function RunsAndCalls({
+  place,
+  project,
+  environment,
+}: {
+  place: EnvironmentPlace;
+  project: NonNullable<Place["project"]>;
+  environment: NonNullable<Place["environment"]>;
+}) {
+  const { t } = useTranslation("common");
+  const { tab } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const health = useEnvironmentHealth(place);
+  const up = lastUpOf(health.data);
+  const calls = useCalls(place, up?.revision);
+  const workflows = useListEnvironmentWorkflows(place.projectId, place.environmentId, {
+    query: { retry: retryUnlessEnvironment, enabled: tab === "calls" },
+  });
+  const plan = useReadEnvironmentPlan(place.projectId, place.environmentId, {
+    query: { retry: false, staleTime: 60_000, enabled: tab === "calls" },
+  });
+  // As their descriptions name them: the database may not know a workflow that leaves no run.
+  const names = useMemo(
+    () =>
+      new Map([
+        ...(workflows.data?.workflows ?? []).map((item) => [item.slug, item.name] as const),
+        ...(plan.data?.applications ?? []).flatMap((application) =>
+          (application.plan?.workflows ?? []).map((item) => [item.slug, item.name] as const),
+        ),
+      ]),
+    [workflows.data, plan.data],
+  );
+  const counted = up !== undefined && up.revision >= CALLS_REVISION;
+  const total = calls.data?.workflows.reduce(
+    (sum, row) => sum + row.completed + row.refused + row.failed,
+    0,
+  );
+  const parts = counted ? (
+    <RunsParts
+      part={tab ?? "runs"}
+      runs={up.recent?.runs ?? 0}
+      calls={total ?? up.recent?.calls?.total ?? 0}
+      onPart={(part) => void navigate({ search: part === "calls" ? { tab: "calls" } : {} })}
+    />
+  ) : undefined;
+  if (tab !== "calls" || (!counted && !health.isPending)) {
+    return (
+      <RunsList
+        place={place}
+        project={project}
+        environment={environment}
+        parts={parts}
+        calls={calls.data}
+      />
+    );
+  }
+  return (
+    <>
+      <PageTitle parts={[t("nav.runs"), environment.name]} />
+      <PageHeader
+        crumbs={environmentCrumbs(
+          place,
+          { project: project.name, environment: environment.name, missing: false },
+          { label: t("nav.runs") },
+        )}
+        environment={environment}
+      />
+      <PageBody className="gap-3">
+        <RouteCalls place={place} calls={calls} names={names} parts={parts} />
+      </PageBody>
+    </>
+  );
 }
 
 /**
@@ -129,10 +219,15 @@ function RunsList({
   place: ids,
   project,
   environment,
+  parts,
+  calls,
 }: {
   place: EnvironmentPlace;
   project: NonNullable<Place["project"]>;
   environment: NonNullable<Place["environment"]>;
+  /** The way to the calls of the routes, where the app counts them. */
+  parts: ReactNode;
+  calls: AdminCalls | undefined;
 }) {
   const { t } = useTranslation(["runs", "common"]);
   const projectName = project.name;
@@ -149,7 +244,7 @@ function RunsList({
   // What the list asks, as the address says it: its conditions alone, never the rest of the
   // address. A project before revision 3 is asked what it reads.
   const filters: RunQuery = useMemo(() => runQuerySchema.parse(query), [query]);
-  const health = useEnvironmentHealth(ids);
+  const { health, outage } = useOutage(ids, environment);
   const revision = useUpRevision(health.data);
   // The list waits for the revision: asked before it, a project of revision 3 would be asked what
   // an older one reads, and the page would say it does not read the rest.
@@ -261,6 +356,8 @@ function RunsList({
     : undefined;
   const newer = query.after !== undefined ? () => filter(filters) : undefined;
 
+  // The one workflow asked for answers in the request: its calls are what the list cannot show.
+  const called = calls?.workflows.find((item) => item.slug === filters.workflow);
   const index = rows.findIndex((run) => run.id === query.run);
   /**
    * The run `by` rows away from the chosen one, or the first. From the keys, the focus goes with it;
@@ -339,8 +436,17 @@ function RunsList({
               state: workflows.data ? "ready" : workflows.isPending ? "loading" : "error",
             }}
             onQuery={(next) => filter(next, { focus: false })}
-            count={runs.isPlaceholderData ? "loading" : runs.data ? rows.length : undefined}
+            count={
+              outage
+                ? undefined
+                : runs.isPlaceholderData
+                  ? "loading"
+                  : runs.data
+                    ? rows.length
+                    : undefined
+            }
             aside={phone && liveToggle}
+            parts={parts}
           />
           {/* A read that failed may have run out of time over every run: bounding it may do. */}
           {runs.isError && runs.data === undefined && readsEveryRun(filters) && (
@@ -355,74 +461,91 @@ function RunsList({
               </Button>
             </p>
           )}
-          <QueryState query={runs} loading={t("loading")}>
-            {(list) => (
-              <>
-                <StaleNotice query={runs} className="rounded-md bg-status-waiting/12 px-3 py-2">
-                  {t("stale")}
-                </StaleNotice>
-                {/* Empty when the page of the project is: never for runs kept behind the pill. The
+          {outage ? (
+            <OutageCard
+              outage={outage}
+              project={project}
+              environment={environment}
+              place={ids}
+              onRetry={health.refetch}
+            />
+          ) : (
+            <QueryState query={runs} loading={t("loading")}>
+              {(list) => (
+                <>
+                  <StaleNotice query={runs} className="rounded-md bg-status-waiting/12 px-3 py-2">
+                    {t("stale")}
+                  </StaleNotice>
+                  {/* Empty when the page of the project is: never for runs kept behind the pill. The
                   empty page of the previous filters, while the new ones load, says nothing of
                   these. */}
-                {list.runs.length === 0 && runs.isPlaceholderData ? (
-                  <Loading>{t("loading")}</Loading>
-                ) : list.runs.length === 0 ? (
-                  <RunsEmpty
-                    filtered={isFiltered(filters)}
-                    older={query.after !== undefined}
-                    onClear={() => filter({})}
-                  />
-                ) : (
-                  <div className="relative">
-                    <NewRunsPill
-                      count={newcomers.length}
-                      onShow={() => {
-                        showAll();
-                        // The new runs are at the top: there, at once.
-                        window.scrollTo({ top: 0 });
-                        focusPageHeading({ preventScroll: true });
-                      }}
+                  {list.runs.length === 0 && runs.isPlaceholderData ? (
+                    <Loading>{t("loading")}</Loading>
+                  ) : list.runs.length === 0 ? (
+                    <RunsEmpty
+                      filtered={isFiltered(filters)}
+                      older={query.after !== undefined}
+                      onClear={() => filter({})}
+                      calls={
+                        called && {
+                          workflow: called.slug,
+                          count: called.completed + called.refused + called.failed,
+                          link: workflowLink(ids, called.slug, "runs"),
+                        }
+                      }
                     />
-                    {phone ? (
-                      <RunCards
-                        runs={rows}
-                        selected={query.run}
-                        changes={changes}
-                        stale={runs.isPlaceholderData}
-                        menu={menu}
-                        ids={ids}
-                        names={names}
+                  ) : (
+                    <div className="relative">
+                      <NewRunsPill
+                        count={newcomers.length}
+                        onShow={() => {
+                          showAll();
+                          // The new runs are at the top: there, at once.
+                          window.scrollTo({ top: 0 });
+                          focusPageHeading({ preventScroll: true });
+                        }}
                       />
-                    ) : (
-                      <RunsTable
-                        runs={rows}
-                        selected={query.run}
-                        changes={changes}
-                        stale={runs.isPlaceholderData}
+                      {phone ? (
+                        <RunCards
+                          runs={rows}
+                          selected={query.run}
+                          changes={changes}
+                          stale={runs.isPlaceholderData}
+                          menu={menu}
+                          ids={ids}
+                          names={names}
+                        />
+                      ) : (
+                        <RunsTable
+                          runs={rows}
+                          selected={query.run}
+                          changes={changes}
+                          stale={runs.isPlaceholderData}
+                          menu={menu}
+                          onSelect={(id) => void select(id)}
+                          onOpen={open}
+                          order={filters.sort ?? "recent"}
+                          names={names}
+                        />
+                      )}
+                      <RowMenu
                         menu={menu}
-                        onSelect={(id) => void select(id)}
+                        linkOf={linkOf}
                         onOpen={open}
-                        order={filters.sort ?? "recent"}
-                        names={names}
+                        onFilterWorkflow={(workflow) => filter({ ...filters, workflow })}
+                        operator={operator}
                       />
-                    )}
-                    <RowMenu
-                      menu={menu}
-                      linkOf={linkOf}
-                      onOpen={open}
-                      onFilterWorkflow={(workflow) => filter({ ...filters, workflow })}
-                      operator={operator}
-                    />
-                  </div>
-                )}
-                <RunsPager
-                  onNewer={newer}
-                  onOlder={older}
-                  note={query.after && pace > 0 ? t("liveFirstPage") : undefined}
-                />
-              </>
-            )}
-          </QueryState>
+                    </div>
+                  )}
+                  <RunsPager
+                    onNewer={newer}
+                    onOlder={older}
+                    note={query.after && pace > 0 ? t("liveFirstPage") : undefined}
+                  />
+                </>
+              )}
+            </QueryState>
+          )}
           {/* Outside the list: a dialog of an action stays when the list is read again, or empty. */}
           {operator.dialog}
         </PageBody>

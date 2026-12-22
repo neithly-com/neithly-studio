@@ -161,6 +161,10 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     kind: z.literal("table"),
     name: z.string().optional(),
     columns: z.array(tableColumnSchema),
+    /** Its uniqueness over columns and its indexes: one over a single column finds a row by it. */
+    indexes: z
+      .array(z.object({ kind: z.enum(["unique", "index"]), columns: z.array(z.string()) }))
+      .optional(),
   }),
   /** A node of a module (ADR 0051), in `packages/<owner>--<name>/…/<slug>.node.ts`. */
   z.object({

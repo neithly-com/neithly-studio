@@ -2,21 +2,26 @@
 
 A workflow is a sequence of steps that survives failures and waits.
 
-A workflow is started by an **HTTP request** or by an **event**.
+A workflow is started by an **HTTP request**, by an **event**, or on a **schedule**.
 
-|                   | HTTP request                 | Event                            |
-| ----------------- | ---------------------------- | -------------------------------- |
-| Who waits         | The caller, for the response | Nobody                           |
-| Recorded as a run | No                           | Yes, step by step                |
-| After a crash     | The request fails            | The run resumes where it stopped |
-| Sleep, wait       | Not available                | Available                        |
+|                   | HTTP request                 | Event                            | Schedule                         |
+| ----------------- | ---------------------------- | -------------------------------- | -------------------------------- |
+| Who waits         | The caller, for the response | Nobody                           | Nobody                           |
+| Recorded as a run | No                           | Yes, step by step                | Yes, step by step                |
+| After a crash     | The request fails            | The run resumes where it stopped | The run resumes where it stopped |
+| Sleep, wait       | Not available                | Available                        | Available                        |
+
+A scheduled workflow is created with **Schedule** as its trigger: choose how often it starts (every
+few minutes, each hour, day, week or month, or a cron expression of five fields) and the time zone.
+The window shows its next starts. It receives no input and has no route. Times missed while the
+application was stopped give one run, not one each.
 
 For long work started by a request, let the request emit an event, and respond at once.
 
 A workflow that runs in the request leaves no run, so the Workflows page counts its calls instead:
 its bars show them by the hour, with the failures, from an API of revision 22. The page of such a
-workflow draws them too, larger, with its calls and its failures of the last 24 hours. Nothing opens
-a call.
+workflow draws them too, larger, with its calls and its failures of the last 24 hours. Its **Runs**
+tab lists its last calls refused or failed, with their cause ([Route calls](runs.md#route-calls)).
 
 The page of a workflow shows its steps as the branch of the environment has them, read only: as a
 flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the editor** changes it.
@@ -37,6 +42,7 @@ flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the 
 | **Launch a workflow**                                   | Starts another workflow of the application, without waiting for it                                                                                                                              |
 | **Try**, **Fail**, **Return**                           | Handle a failure, refuse, or end with a value (added from the « + » menu, group End; a Return's drawer is a form: one field per entry of what it gives back)                                    |
 | **Transaction**                                         | A block of steps that write to the database: all their writes are kept, or none                                                                                                                 |
+| **Wait for its turn**                                   | In a Transaction: one request at a time for the same value, the others go on; it is let go when the block ends                                                                                  |
 | **Group**, **Undo**                                     | Undo the completed steps of a group, or of the whole run                                                                                                                                        |
 
 A code step that does several things lists them under its card, in the order of its code: its queries,
@@ -67,7 +73,8 @@ the block. To validate an invoice and close its site together, put both steps in
 - The database waits while the block runs. So it holds no **Sleep**, no **Wait**, no **Launch a
   workflow** and no other transaction: the menu does not offer them there, and the editor reports one
   written in the code. To start something once the writes are kept, **Emit** an event in the block.
-- An HTTP call in it gets a warning: undoing the block does not undo the call. Make it before or after.
+- An HTTP call in it gets a warning, also one made by a step of a function or by a node of an extension:
+  undoing the block does not undo the call. Make it before or after.
 - It holds no **Undo** either: a step that fails already undoes the whole block.
 - A step in it is tried once, whatever its number of attempts.
 - In the code, do not change in it a variable declared outside: a run that resumes after the block
@@ -78,7 +85,8 @@ A step written with `transactional: true` works as before.
 ## Rules that matter
 
 1. **Put every effect in a step.** After a crash, the code outside the steps runs again. Reading the
-   clock, drawing a random number and calling a service belong in a step.
+   clock, drawing a random number and calling a service belong in a step. The editor warns of them in
+   `run`, also when a function of the file, or of a file it imports, does it.
 2. **A step may run twice.** If the process stops after the effect and before the record, the step
    starts again. Give the service the idempotency key of the step (`stepInfo().idempotencyKey`), or
    make the step transactional when it only writes to your database.
@@ -88,9 +96,14 @@ A step written with `transactional: true` works as before.
    same workflow together. A client that sends the same `Idempotency-Key` header with a request gets
    the answer of the first one and starts nothing again. For two people who change the same row, make
    the write conditional (update the row only if it is still as the workflow read it). To add a row that depends on a
-   total, such as a booking against a capacity, read the row it depends on again with a lock
-   (`select … for update`) in the step that adds it. A row that must exist only once, such as one
-   account per email, takes a unique column. The Problems panel warns you when it recognises the case.
+   total, or that must not overlap another, such as a booking of an item for dates, put the steps in a
+   **Transaction** and start it with **Wait for its turn** on what the requests have in common (the
+   item). Requests for the same item go one after the other and the others do not wait; after 10
+   seconds a request is answered 409, which means « try again ». The Problems panel offers it in one
+   click (« Protect by item_id »). A row that must exist only once, such as one account per email,
+   takes a unique column. The Problems panel warns you when it recognises the case, and stops once
+   the step locks the row it depends on (`select … for update`), checks it again and then writes, all
+   in one transaction.
 
 ## What a route refuses
 

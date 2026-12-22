@@ -1464,14 +1464,25 @@ return orderRow;`);
     expect(drawer.getByRole("group", { name: "Champs gardés" }).elements()).toHaveLength(0);
   });
 
-  it("has no « Champs rendus » for a write that gives nothing back", async () => {
+  it("offers « Champs rendus » to a write that gives nothing back, and takes it off again", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark / }).click();
     const drawer = screen.getByRole("complementary", { name: /^mark · / });
+    const returned = drawer.getByRole("group", { name: "Champs rendus" });
     await expect
-      .element(drawer.getByRole("combobox", { name: "Table" }))
-      .toHaveDisplayValue("orders");
-    expect(drawer.getByRole("group", { name: "Champs rendus" }).elements()).toHaveLength(0);
+      .element(returned)
+      .toHaveAccessibleDescription("Aucun champ choisi : l'étape ne rend rien.");
+    expect(returned.getByRole("button", { name: /^Retirer / }).elements()).toHaveLength(0);
+    expect(served.formatRequests).toBe(0);
+
+    await returned.getByRole("button", { name: "Tout" }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain(".returning();\n    return rows;");
+    expect(formats.at(-1)).toContain("const mark = await this.mark(");
+    await expect.element(keptChip(returned, "status"), SOON).toBeVisible();
+
+    await returned.getByRole("button", { name: "Aucun" }).click();
+    await expect.poll(() => formats.at(-1), SOON).not.toContain("returning");
+    expect(formats.at(-1)).not.toContain("const mark =");
   });
 
   it("unchecks every field with « Aucun », and writes nothing before one is checked", async () => {
@@ -1591,6 +1602,49 @@ return orderRow;`);
     await screen.getByRole("option", { name: column, exact: true }).click();
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => formats.at(-1), SOON).toContain(`set: { ${column}: "x" } })`);
+  });
+
+  it("offers as the key of an insert that updates only what no two rows share (#1078)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: ["id", "status", "reference", "email", "total_cents"].map((name) => ({
+              name,
+              type: "text",
+              at: AT,
+              ...(name === "id" ? { primaryKey: true } : {}),
+              ...(name === "email" ? { unique: true } : {}),
+            })),
+            // A uniqueness over one column finds a row; one over two does not by itself.
+            indexes: [
+              { kind: "unique", columns: ["reference"], at: AT },
+              { kind: "unique", columns: ["status", "total_cents"], at: AT },
+            ],
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    await screen
+      .getByRole("dialog", { name: "Ajouter après mark" })
+      .getByRole("option", { name: "Insérer ou mettre à jour une ligne", exact: true })
+      .click();
+    const drawer = screen.getByRole("complementary", { name: /^saveRow · / });
+    await drawer.getByRole("combobox", { name: "Colonne qui retrouve la ligne" }).click();
+    await expect
+      .poll(() =>
+        screen
+          .getByRole("listbox")
+          .getByRole("option")
+          .elements()
+          .map((option) => option.textContent),
+      )
+      .toEqual(["id", "reference", "email"]);
   });
 
   // « heures » found nothing, though « Émettre » offered heures.saisies: one had to know to look

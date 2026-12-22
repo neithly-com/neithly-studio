@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+
 import { DrizzleQueryError, sql } from "drizzle-orm";
 import { type MigrationConfig, readMigrationFiles } from "drizzle-orm/migrator";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -13,6 +15,8 @@ const MIGRATIONS_LOCK = 4_729_003;
  * them would fail. The next one finds the migrations applied, and does nothing.
  */
 export async function migrateExclusively(db: Db, config: MigrationConfig) {
+  // No folder before the first table: nothing to apply, where drizzle would refuse to start.
+  if (!existsSync(config.migrationsFolder)) return;
   const client = await db.$client.connect();
   try {
     await client.query("select pg_advisory_lock($1)", [MIGRATIONS_LOCK]);

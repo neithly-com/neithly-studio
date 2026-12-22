@@ -59,7 +59,8 @@
     "projectHint": "This project does not exist, or no longer does.",
     "environmentHint": "This environment does not exist, or no longer does.",
     "page": "Page not found",
-    "pageHint": "There is no page here: the link may be old, or the address mistyped."
+    "pageHint": "There is no page here: the link may be old, or the address mistyped.",
+    "workflow": "Workflow not found"
   },
   "words": {
     "project": "Project",
@@ -131,7 +132,9 @@
     "environment_one": "{{count, number}} environment",
     "environment_other": "{{count, number}} environments",
     "run_one": "{{count, number}} run",
-    "run_other": "{{count, number}} runs"
+    "run_other": "{{count, number}} runs",
+    "call_one": "{{count, number}} call",
+    "call_other": "{{count, number}} calls"
   },
   "yes": "yes",
   "no": "no",
@@ -157,7 +160,9 @@
     "cancelled_one": "{{count, number}} cancelled",
     "cancelled_other": "{{count, number}} cancelled",
     "unfinished_one": "{{count, number}} in progress",
-    "unfinished_other": "{{count, number}} in progress"
+    "unfinished_other": "{{count, number}} in progress",
+    "refused_one": "{{count, number}} refused",
+    "refused_other": "{{count, number}} refused"
   },
   "live": {
     "stop": "Read again every {{seconds}} s: click to stop",
@@ -178,23 +183,6 @@
     "notATime": "“{{value}}”: a time span (30m, 24h, 7d) or a date (2026-11-01).",
     "notADuration": "“{{value}}”: a duration such as >5s, <1m or 2s..10s.",
     "notAnOrder": "“{{value}}”: an order among {{orders}}."
-  },
-  "noApiState": {
-    "create": "Open the editor",
-    "noneBody": "Create an application in the editor, then deploy it to read it here.",
-    "noneHeading": "This project has no application yet",
-    "heading": "No application is connected in {{name}}",
-    "action": "Connect an application",
-    "setup": "Add the address of an application in the settings of the environment to read it here.",
-    "byTool": "The tool deploys this environment: deploy the project to see its applications here.",
-    "needs": {
-      "dashboard": "The dashboard shows the health and the activity of the applications deployed here.",
-      "workflows": "The workflows are read from the APIs deployed in the environment.",
-      "flow": "The flow follows the workflows and the events of the APIs deployed in the environment.",
-      "events": "The events are read from the APIs deployed in the environment.",
-      "database": "The database is read through the APIs deployed in the environment.",
-      "monitoring": "The measurements, the logs and the runs are read from the APIs deployed in the environment."
-    }
   },
   "noApiIn": "No API is deployed in {{name}}.",
   "table": {
@@ -223,5 +211,6 @@
   "combobox": {
     "noMatch": "Nothing matches “{{query}}”.",
     "remove": "Remove {{name}}"
-  }
+  },
+  "runsAndCalls": "{{runs}} · {{calls}}"
 }

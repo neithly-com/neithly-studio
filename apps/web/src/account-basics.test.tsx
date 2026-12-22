@@ -278,10 +278,10 @@ describe("the sessions, the activity and leaving", () => {
       ),
     );
     const screen = await renderApp("/account");
-    await expect.element(screen.getByText(/Vous êtes le seul admin/)).toBeVisible();
+    await expect.element(screen.getByText(/Vous êtes le seul administrateur/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Supprimer mon compte" }).elements()).toEqual([]);
     await screen
-      .getByText(/Vous êtes le seul admin/)
+      .getByText(/Vous êtes le seul administrateur/)
       .getByRole("link", { name: "Personnes" })
       .click();
     await expect.poll(() => screen.router.state.location.pathname).toBe("/people");
@@ -300,7 +300,7 @@ describe("the sessions, the activity and leaving", () => {
     await expect
       .element(screen.getByRole("button", { name: "Supprimer mon compte" }))
       .toBeEnabled();
-    expect(screen.getByText(/Vous êtes le seul admin/).elements()).toEqual([]);
+    expect(screen.getByText(/Vous êtes le seul administrateur/).elements()).toEqual([]);
   });
 
   it("counts as alone an admin whose only peer is disabled", async () => {
@@ -486,7 +486,7 @@ describe("what an admin does to a person", () => {
     await expect
       .element(screen.getByRole("button", { name: "Actions pour Ada Lovelace" }))
       .not.toBeInTheDocument();
-    await act(screen, "Transmettre le rôle d'admin");
+    await act(screen, "Transmettre le rôle d'administrateur");
     await screen.getByRole("button", { name: "Transmettre le rôle", exact: true }).click();
     await expect
       .poll(() => sent)
@@ -501,7 +501,7 @@ describe("what an admin does to a person", () => {
       .element(screen.getByRole("menuitem", { name: "Réactiver le compte" }))
       .toBeVisible();
     expect(
-      screen.getByRole("menuitem", { name: "Transmettre le rôle d'admin" }).elements(),
+      screen.getByRole("menuitem", { name: "Transmettre le rôle d'administrateur" }).elements(),
     ).toHaveLength(0);
   });
 

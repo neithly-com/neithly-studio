@@ -127,8 +127,8 @@ The tool starts with docker compose, in the same way on the owner's machine and 
 - **The applications are the folders `apps/*` of the repository.** "New application" creates the
   folder from the API model of the project.
   - The tool reads them again on the default branch when a page of the project opens (revision of 7
-    December 2026). A folder is an API if it depends on `@nestjs/core` and on `@repo/workflow`, a
-    site if it depends on `vite`. The others are "Not recognised", with their reason.
+    December 2026). A folder is an API if it depends on `@nestjs/core` and on `@repo/workflow`, or on
+    `@repo/env` while the project has no engine (ADR 0025), a site if it depends on `vite`. The others are "Not recognised", with their reason.
   - It reads them on the branch of Dev too (N3 of the sixth gardening test, 16 December 2026). An
     application made there ran only once it was merged into the default branch, that of Production.
     When the two branches disagree on a folder, that of Dev says what it is. A folder is gone once

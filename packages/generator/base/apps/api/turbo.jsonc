@@ -8,7 +8,9 @@
     },
     "test": {
       // piece:database
-      "dependsOn": ["transit", "@repo/db#db:migrate:test"],
+      // After the tests of the database: theirs empty every table, and fail when another test
+      // drops one of its own meanwhile.
+      "dependsOn": ["transit", "@repo/db#test", "@repo/db#db:migrate:test"],
       "env": ["VALKEY_URL", "VALKEY_PREFIX", "DATABASE_URL", "LOG_LEVEL", "ADMIN_API_KEY"],
       // end piece:database
       // piece:!database

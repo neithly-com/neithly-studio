@@ -34,6 +34,10 @@ export function openRowMenu(event: MouseEvent<HTMLElement>) {
     return;
   }
   event.preventDefault();
+  // Base UI drops the click that follows a press on the trigger. A press held with a mouse sends
+  // none (the backdrop is under the pointer at the release), so it would drop this one: a key
+  // makes it forget the press. Shift does nothing else. Remove once @base-ui/react forgets it.
+  trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", bubbles: true }));
   trigger.click();
 }
 

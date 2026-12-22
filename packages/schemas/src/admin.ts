@@ -99,6 +99,13 @@ export const ADMIN_FEATURES = [
   // Revision 24: the filters of the rows may be grouped, `{ "any": [...] }` or `{ "all": [...] }`,
   // up to 4 levels (`rows.groups`).
   "rows.groups",
+  // Revision 25 (ADR 0074): the calls of the workflows run in the request over the last hours, and
+  // why the last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
+  // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
+  "calls",
+  // Revision 26: the role of a person who signs in to the APIs, and whether they are blocked, changed
+  // by a route of its own (ADR 0069). Only an app whose project has such people lists it.
+  "people",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
@@ -181,6 +188,45 @@ export const adminWorkflowsSchema = z.object({
     }),
   ),
 });
+
+/**
+ * Revision 25: how the calls of the workflows run in the request ended in the last `hours`, by
+ * slug. A refusal (4xx) is the caller's; a failure (5xx) is the application's.
+ */
+export const adminCallsSchema = z.object({
+  hours: z.int(),
+  since: instant,
+  workflows: z.array(
+    z.object({
+      slug: z.string(),
+      completed: z.int(),
+      refused: z.int(),
+      failed: z.int(),
+      /** The last call refused or failed, with the status it answered. */
+      lastProblem: z.object({ at: instant, status: z.int() }).nullable(),
+      lastFailedAt: instant,
+    }),
+  ),
+});
+
+/** Revision 25: which workflow, by its slug. */
+export const callProblemsQuerySchema = z.object({ workflow: z.string().min(1).max(200) });
+
+/** Revision 25: why the last calls of a workflow were refused or failed, the newest first. */
+export const adminCallProblemsSchema = z.object({
+  problems: z.array(
+    z.object({
+      id: z.uuid(),
+      at: instant,
+      status: z.int(),
+      message: z.string(),
+      /** The trace of its request: its lines of the log. None without telemetry. */
+      traceId: z.string().nullable(),
+    }),
+  ),
+});
+export type AdminCalls = z.infer<typeof adminCallsSchema>;
+export type AdminCallProblems = z.infer<typeof adminCallProblemsSchema>;
 
 export const adminRunSummarySchema = z.object({
   id: z.uuid(),
@@ -670,6 +716,29 @@ export const deleteRowsSchema = z.object({
   keys: z.array(rowKeySchema).min(1).max(MAX_DELETED_ROWS),
 });
 
+/**
+ * Revision 26: the access of a person who signs in to the APIs (ADR 0069), by their id in
+ * `auth_users`. What is left out stays as it is; a null role is none.
+ */
+export const changePersonAccessSchema = z
+  .strictObject({
+    id: z.string().min(1).max(500),
+    role: z.string().min(1).max(200).nullable().optional(),
+    blocked: z.boolean().optional(),
+  })
+  .refine(({ role, blocked }) => role !== undefined || blocked !== undefined, {
+    error: "Give role or blocked",
+  });
+
+/** The person as the project wrote them. */
+export const adminPersonAccessSchema = z.object({
+  id: z.string(),
+  role: z.string().nullable(),
+  blocked: z.boolean(),
+});
+
+export type ChangePersonAccess = z.infer<typeof changePersonAccessSchema>;
+export type AdminPersonAccess = z.infer<typeof adminPersonAccessSchema>;
 export type InsertRow = z.infer<typeof insertRowSchema>;
 export type InsertRows = z.infer<typeof insertRowsSchema>;
 export type UpdateRow = z.infer<typeof updateRowSchema>;
@@ -755,6 +824,11 @@ export const adminRunStatsSchema = z.object({
       cancelled: perBucket,
       /** Pending, running, asleep, waiting or paused: not ended yet. */
       unfinished: perBucket,
+      /**
+       * Revision 25: the calls run in the request that were refused (4xx). Absent before: `failed`
+       * counts them.
+       */
+      refused: perBucket.optional(),
     }),
   ),
 });

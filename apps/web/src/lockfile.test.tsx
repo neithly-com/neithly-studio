@@ -70,7 +70,7 @@ function serve(jobs: () => Job[]) {
 async function openEditor() {
   const screen = await renderApp("/projects/boutique/editor?branch=main");
   const state = screen.getByRole("group", { name: "État de la branche main" });
-  await expect.element(state.getByRole("button", { name: /^Non vérifiée/ }), SOON).toBeVisible();
+  await expect.element(state.getByRole("button", { name: /^Activité/ }), SOON).toBeVisible();
   return { screen, state };
 }
 

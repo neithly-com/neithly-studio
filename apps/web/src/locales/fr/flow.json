@@ -87,7 +87,10 @@
     "comesFromOutside": "vient de l'extérieur",
     "unread": "Pas lus dans la base de l'environnement.",
     "lastFailure": "Dernier échec",
-    "seeRuns": "Voir les runs"
+    "seeRuns": "Voir les runs",
+    "refusals_one": "{{count, number}} refusé",
+    "refusals_many": "{{count, number}} refusés",
+    "refusals_other": "{{count, number}} refusés"
   },
   "noApi": "Aucune API n'est déployée dans {{name}} : le flux suit les workflows des API.",
   "unfoldAll": "Tout déplier",

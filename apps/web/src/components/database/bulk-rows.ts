@@ -1,6 +1,7 @@
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import {
   kindOf,
+  type NumberKind,
   numberKindOf,
   numberOf,
   pastedDateOf,
@@ -25,6 +26,16 @@ export interface BulkRows {
   format: "json" | "csv";
   /** The values sent otherwise than as pasted, and the first of them; none when all are as pasted. */
   converted?: { count: number; from: string; to: string };
+  /** The values of a column of numbers that are none, in the order of the rows. */
+  invalid?: InvalidValue[];
+}
+
+/** A value its column does not take, where it is: `row` counts from 1. */
+export interface InvalidValue {
+  row: number;
+  column: string;
+  value: string;
+  kind: NumberKind;
 }
 
 export type BulkReading = BulkRows | { error: string };
@@ -85,18 +96,29 @@ function fromCsv(text: string): { rows: Record<string, unknown>[] } | { error: s
 }
 
 /**
+ * What Postgres takes for a number besides what `numberOf` reads: an exponent, `NaN`, an infinity,
+ * another base, digits grouped by `_`. Refusing one of them here would refuse a row it takes.
+ */
+const WRITTEN_BY_POSTGRES: Record<NumberKind, RegExp> = {
+  integer: /^\s*[+-]?(?:0[xob][\da-f_]+|\d+(?:_\d+)*)\s*$/i,
+  decimal:
+    /^\s*(?:nan|0[xob][\da-f_]+|[+-]?(?:inf(?:inity)?|(?:\d+(?:_\d+)*(?:\.(?:\d+(?:_\d+)*)?)?|\.\d+)(?:e[+-]?\d+)?))\s*$/i,
+};
+
+/**
  * The dates and the numbers of the rows as Postgres reads them: a spreadsheet in French writes
  * `05/12/2026` and `1200,50`. The first date that is none is refused; a number that is none is
- * left to the project, which says it with its row.
+ * kept as pasted and listed, for the preview to show where it is.
  */
 function converted(
   rows: Record<string, unknown>[],
   table: AdminTablesTablesItem,
-): Pick<BulkRows, "rows" | "converted"> | { error: string } {
+): Pick<BulkRows, "rows" | "converted" | "invalid"> | { error: string } {
   const types = new Map(table.columns.map((column) => [column.name, column.type]));
   let count = 0;
   let first: { from: string; to: string } | undefined;
   const read: Record<string, unknown>[] = [];
+  const invalid: InvalidValue[] = [];
   for (const [index, row] of rows.entries()) {
     const next = { ...row };
     for (const [name, value] of Object.entries(row)) {
@@ -117,7 +139,11 @@ function converted(
           };
         }
       } else if (number) {
-        sent = numberOf(value, number) ?? value;
+        const typed = numberOf(value, number);
+        sent = typed ?? value;
+        if (typed === undefined && !WRITTEN_BY_POSTGRES[number].test(value)) {
+          invalid.push({ row: index + 1, column: name, value, kind: number });
+        }
       }
       if (sent === value) continue;
       next[name] = sent;
@@ -126,7 +152,11 @@ function converted(
     }
     read.push(next);
   }
-  return { rows: read, ...(first ? { converted: { count, ...first } } : {}) };
+  return {
+    rows: read,
+    ...(first ? { converted: { count, ...first } } : {}),
+    ...(invalid.length > 0 ? { invalid } : {}),
+  };
 }
 
 const formatOf = (trimmed: string) => (/^[[{]/.test(trimmed) ? "json" : "csv");

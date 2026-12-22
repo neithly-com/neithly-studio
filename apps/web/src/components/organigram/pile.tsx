@@ -20,6 +20,7 @@ import {
   type AddPlace,
   type Adds,
   afterIn,
+  dropOf,
   emptyIn,
   firstIn,
   type Into,
@@ -79,6 +80,8 @@ const guide = (depth: number) =>
 /** What the pile knows as it draws: the chosen part, what is folded, where it is. */
 interface Context {
   selected: string | undefined;
+  /** The parts chosen together, with Shift (#1106); shown as the chosen one is. */
+  together: ReadonlySet<string> | undefined;
   /** The action of the chosen step chosen from its row, by its place among them. */
   action: number | undefined;
   /** Chooses a part, or an action of a step: its drawer opens on it. */
@@ -398,6 +401,7 @@ function Gap({
       <button
         type="button"
         aria-label={label}
+        {...dropOf(place, "edge")}
         // Elsewhere it is for the pointer only: the keyboard and a screen reader have those of the
         // chosen row, not one between every two rows.
         aria-hidden={shown ? undefined : true}
@@ -440,7 +444,7 @@ function EmptyBranch({
   text,
   label,
   locked,
-  onOpen,
+  place,
 }: {
   depth: number;
   lead: ReactNode;
@@ -448,7 +452,7 @@ function EmptyBranch({
   /** Its name, which holds its words: what a screen reader says holds what is shown. */
   label: string;
   locked: boolean;
-  onOpen: (opener: HTMLElement) => void;
+  place: AddPlace;
 }) {
   return (
     <li
@@ -460,7 +464,8 @@ function EmptyBranch({
         type="button"
         aria-label={label}
         disabled={locked}
-        onClick={(click) => onOpen(click.currentTarget)}
+        {...dropOf(place, "empty")}
+        onClick={(click) => place.open(click.currentTarget)}
         className="inline-flex h-7 items-center gap-1.5 rounded-md border border-dashed border-primary/60 px-2.5 text-xs text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 pointer-coarse:h-10"
       >
         <Plus aria-hidden className="size-3.5" /> {text}
@@ -487,7 +492,7 @@ function Row({
   const { t } = useTranslation("parts");
   const { icon: Icon, title, type } = useDescribed(node);
   const id = nodeId(node);
-  const chosen = context.selected === id;
+  const chosen = context.selected === id || context.together?.has(id) === true;
   const failing = node.kind === "fail";
   const code = node.kind === "code" ? firstLine(context.text, node.at) : undefined;
   const button = useRef<HTMLButtonElement>(null);
@@ -510,8 +515,9 @@ function Row({
   );
   return (
     <div
+      data-row=""
       className={cn(
-        "flex min-h-10 items-center gap-1.5 rounded-lg pr-2 hover:bg-accent/60",
+        "flex min-h-10 items-center gap-1.5 rounded-lg pr-2 hover:bg-accent/60 data-lit:ring-1 data-lit:ring-primary",
         chosen && "bg-selected ring-1 ring-primary hover:bg-selected",
       )}
       style={{ paddingLeft: 8 + place.depth * INDENT }}
@@ -1029,7 +1035,7 @@ function Item({
     }
   })();
   return (
-    <li className={before || after ? "relative" : undefined}>
+    <li data-part={id} className={before || after ? "relative" : undefined}>
       {before}
       {content}
       {after}
@@ -1080,7 +1086,7 @@ function Rows({
         text={text}
         label={label}
         locked={locked}
-        onOpen={first.open}
+        place={first}
       />,
     );
   }
@@ -1190,6 +1196,7 @@ export function Pile({
   inputFields,
   drawerOpen = false,
   selected,
+  together,
   selectedAction,
   onSelect,
   adds,
@@ -1208,6 +1215,8 @@ export function Pile({
   /** The room the drawer takes at the right. */
   drawerOpen?: boolean;
   selected: string | undefined;
+  /** The parts chosen together, with Shift. */
+  together?: ReadonlySet<string> | undefined;
   /** The action of the chosen step chosen from its row, by its place among them. */
   selectedAction?: number | undefined;
   onSelect: (node: OutlineNode, action?: number) => void;
@@ -1244,6 +1253,7 @@ export function Pile({
   );
   const context: Context = {
     selected,
+    together,
     action: selectedAction,
     onSelect,
     text,
@@ -1291,5 +1301,11 @@ export function Pile({
       </li>
     </ol>
   );
-  return inPage ? pile : <div className="h-full overflow-auto">{pile}</div>;
+  return inPage ? (
+    pile
+  ) : (
+    <div data-scroller="" className="h-full overflow-auto">
+      {pile}
+    </div>
+  );
 }

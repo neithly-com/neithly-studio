@@ -601,6 +601,7 @@ sequenceDiagram
 | `context.ts`         | The context of the engine, `ctx`, which the primitives use |
 | `sync-context.ts`    | The `ctx` of a workflow run within a request               |
 | `errors.ts`          | `WorkflowError`, a refusal with a status                   |
+| `call-problems.ts`   | Why a call run within a request was refused or failed      |
 | `registry.ts`        | `defineWorkflow` and `defineEvent`                         |
 | `runner.ts`          | The execution and the replay of a run                      |
 | `store.ts`           | All the SQL queries                                        |

@@ -194,6 +194,10 @@ describe("the test mode of the admin API, in development", () => {
     await call("post", "/admin/v1/test/runs/0198f0b2-0000-7000-8000-000000000999/resume")
       .send({})
       .expect(404);
+    // Refused for the field, before the run is looked for.
+    await call("post", "/admin/v1/test/runs/0198f0b2-0000-7000-8000-000000000999/resume")
+      .send({ steps: true })
+      .expect(400);
     await call("put", "/admin/v1/test/breakpoints")
       .send({ breakpoints: Array.from({ length: 501 }, () => ({ workflow: "a", step: "b" })) })
       .expect(400);

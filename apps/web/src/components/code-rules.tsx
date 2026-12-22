@@ -77,7 +77,8 @@ function CheckField({
     current,
     disabled,
     onCommit: (next) => onCommit(body === undefined ? next : checkOfBody(next)),
-    onSync: () => setDraft(current),
+    onSync: (reading, typedSince) =>
+      setDraft((now) => (reading && typedSince(now.trim()) ? now : current)),
   });
   const field = fieldProps(id, false);
   // The key of a write is the check itself, as `current` is.
