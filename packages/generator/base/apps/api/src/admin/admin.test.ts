@@ -262,7 +262,9 @@ describe("the admin API", () => {
   it("says its revision, what it adds, its limits and the clock of Postgres", async () => {
     const { body } = await get("/admin/v1/meta").expect(200);
 
-    expect(body).toEqual({
+    // `people` apart: listed only where someone signs in to the APIs.
+    const features = body.features.filter((name: string) => name !== "people");
+    expect({ ...body, features }).toEqual({
       api: "admin",
       version: 1,
       revision: 25,
@@ -304,9 +306,6 @@ describe("the admin API", () => {
         "stats.requests",
         "tables.private",
         "rows.groups",
-        // piece:users
-        "people",
-        // end piece:users
       ],
       limits: { runs: 100, steps: 2000 },
       now: expect.any(String),

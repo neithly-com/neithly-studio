@@ -330,10 +330,9 @@ describe("the admin API, as the platform reads it", () => {
     const run = adminRunSchema.parse((await get(`/admin/v1/runs/${runId}`)).body);
 
     expect(meta.revision).toBe(25);
-    // `people` only where someone signs in to the APIs of the project.
-    expect(meta.features.filter((name) => name !== "people")).toEqual(
-      ADMIN_FEATURES.filter((name) => name !== "people"),
-    );
+    // `people` too: someone signs in to the APIs of this project. It is said here, and not by a
+    // test of the project: one made before revision 25 takes the people, and does not list them.
+    expect(meta.features).toEqual([...ADMIN_FEATURES]);
     expect(meta.app).toEqual({ id: IDENTITY.id });
     // The project of check-project runs on a branch, or a commit checked out: never a production.
     expect(meta.branch === null || typeof meta.branch === "string").toBe(true);

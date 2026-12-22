@@ -118,6 +118,19 @@ describe("projectFiles", () => {
       const [, options] = /create(?:Lean)?Admin\(([^]*?)\n    \},/.exec(module!) ?? [];
       expect(options).toContain("...PEOPLE,");
       expect(options).not.toContain("people:");
+      // Nor does it bring a test that such a project fails.
+      const features = files.filter(
+        ({ path, content }) => path.endsWith(".test.ts") && /toContain\("people"\)/.test(content),
+      );
+      expect(features).toEqual([]);
+      const without = await projectFiles("Boutique", {
+        pieces: pieces.length > 1 ? ["database", "engine"] : ["database"],
+        apps: api,
+      });
+      const test = "apps/api/src/admin/admin.test.ts";
+      if (pathsOf(files).includes(test)) {
+        expect(contentOf(files, test)).toBe(contentOf(without, test));
+      }
     }
   });
 

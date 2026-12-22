@@ -95,11 +95,4 @@ describe("the access of a person through the admin API (revision 25)", () => {
 
     expect(await personOf("lea")).toMatchObject({ role: null });
   });
-
-  it("is listed by the features of the app", async () => {
-    const { body } = await asAdmin(app, "get", "/admin/v1/meta").expect(200);
-
-    expect(body.revision).toBeGreaterThanOrEqual(25);
-    expect(body.features).toContain("people");
-  });
 });
