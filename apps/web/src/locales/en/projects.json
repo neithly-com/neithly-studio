@@ -18,6 +18,16 @@
     "projectsCounted_one": "project",
     "projectsCounted_other": "projects"
   },
+  "list": {
+    "none": "{{name}}: not in this project",
+    "project": "Project",
+    "opened": "Opened",
+    "justNow": "just now",
+    "up": "Online",
+    "actions": "Shortcuts",
+    "failures_one": "{{count, number}} failure",
+    "failures_other": "{{count, number}} failures"
+  },
   "card": {
     "tags": "Tags of {{name}}",
     "noEnvironment": "No environments: add one on the project page.",

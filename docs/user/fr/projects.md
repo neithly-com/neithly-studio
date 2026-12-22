@@ -19,7 +19,7 @@ d'abord, et dit ce qui est perdu (rouge), ce qu'il faut vérifier (orange) et ce
 
 ## La page des projets
 
-La page d'accueil liste les projets en **Cartes** ou en **Liste**, une ligne chacun avec ses étiquettes, ce à quoi il sert, ses environnements et la date de son ouverture ici. Les environnements tiennent sur une ligne : ceux que le projet déploie, trois au plus (Local, propre à chacun, est laissé de côté), puis **+N** vers la page du projet, qui les montre tous ; chaque marque tourne pendant que son état est demandé, puis le montre. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux affichages.
+La page d'accueil liste les projets en **Cartes** ou en **Liste**. Une carte montre ses environnements sur une ligne : ceux que le projet déploie, trois au plus (Local, propre à chacun, est laissé de côté), puis **+N** vers la page du projet, qui les montre tous ; chaque marque tourne pendant que son état est demandé, puis le montre. La liste est un tableau : un projet par ligne, une colonne par environnement pour que les états s'alignent (un mot et une icône, un tiret quand rien n'y est déployé), la date de son ouverture ici, et les accès à son éditeur, aux runs de son Dev et à ses réglages. Ses colonnes sont les trois environnements que le plus de projets ont ; **+N** à côté d'un nom compte les autres. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux affichages.
 
 ## Applications
 
