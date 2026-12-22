@@ -50,10 +50,11 @@ export interface WorkflowOptions extends WorkflowDescription {
 
 /**
  * What a class decorated with `@Workflow` does: its code, whose steps are its methods decorated
- * `@Step`, the rest of the engine imported.
+ * `@Step`, the rest of the engine imported. A `run` that takes a second argument asks for the
+ * signed-in user of its route: `run(input: Input, currentUser: CurrentUser)`.
  */
-export interface WorkflowRun<Input = unknown, Output = unknown> {
-  run(input: Input): Promise<Output>;
+export interface WorkflowRun<Input = unknown, Output = unknown, Caller = never> {
+  run(input: Input, currentUser: Caller): Promise<Output>;
 }
 
 export const WorkflowMetadata = DiscoveryService.createDecorator<WorkflowOptions>();
