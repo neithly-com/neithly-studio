@@ -30,7 +30,8 @@ on:
 # creation of the pre-release would leave the branch with none. A waiting run is replaced by a
 # newer one, so pushes in a row cost at most two builds.
 concurrency:
-  group: desktop-${{ github.event_name }}-${{ github.ref }}
+  # On staging, a push and a run by name both publish: one group for the two.
+  group: desktop-${{ github.ref != 'refs/heads/staging' && github.event_name || 'publish' }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

@@ -31,11 +31,13 @@ both.
 ### To `staging`
 
 Nothing to do: the job `promote` ends each green run of the CI on `dev`. It leaves the checklist as a
-comment on the promoted commit, then starts the image, the installers and the update of the Roadmap
-project. The CI of `dev` runs one commit at a time and skips to the newest, so `staging` can receive
+comment on the promoted commit, then starts what a push to `staging` would: the CI (with the
+e2e, for the pull request of the release), the image, the installers and the Roadmap project. The CI of `dev` runs one commit at a time and skips to the newest, so `staging` can receive
 several merges at once.
 
-If that job fails, run it again, or promote by hand:
+If that job fails before `staging` moved, promote by hand, with the command below. If it moved but
+something did not start, start it from the Actions tab, on `staging`. Running the job again works too,
+but only when no newer run of `dev` waits: it would take its place.
 
 ```bash
 pnpm promote            # the last commit of dev

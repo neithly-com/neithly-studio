@@ -25,8 +25,9 @@ const MIGRATIONS = "packages/db/migrations";
 const REVISION_FILE = "packages/generator/base/packages/workflow/src/admin.ts";
 
 // What a push to staging starts, but not a push made with the token of a workflow: GitHub starts
-// nothing for it, except what is asked for by name.
-export const STAGING_WORKFLOWS = ["image.yml", "desktop.yml", "project-status.yml"];
+// nothing for it, except what is asked for by name. The CI is there for the pull request of the
+// release: it alone runs the e2e, the bootstrap and the image on the code brought together.
+export const STAGING_WORKFLOWS = ["ci.yml", "image.yml", "desktop.yml", "project-status.yml"];
 /** The job of `ci.yml` that promotes. */
 const PROMOTE_JOB = "promote";
 
@@ -310,7 +311,8 @@ async function main() {
   if (!startOf(to)) {
     console.log(already);
     // The job run again after a start that failed: the push is done, not what follows it.
-    if (values.run && git("rev-parse", "origin/staging") === to) startStagingWorkflows();
+    const again = values.run && !values["dry-run"] && git("rev-parse", "origin/staging") === to;
+    if (again) startStagingWorkflows();
     return;
   }
 

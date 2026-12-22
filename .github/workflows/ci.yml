@@ -391,10 +391,10 @@ jobs:
 
   # Brings staging to this commit, now that it is green (ADR 0064), and leaves the checklist on it.
   # In this run rather than in a workflow that follows it: GitHub starts one of those only from the
-  # default branch, which is main. If it fails, `pnpm promote <commit>` by hand does the same.
+  # default branch, which is main. If it fails, see docs/dev/releases.md.
   promote:
     needs: mark-dev
-    if: always() && needs.mark-dev.result == 'success' && github.repository == 'neithly-com/nocode-platform'
+    if: ${{ !cancelled() && needs.mark-dev.result == 'success' && github.repository == 'neithly-com/nocode-platform' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

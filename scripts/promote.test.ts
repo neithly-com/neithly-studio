@@ -60,11 +60,14 @@ describe("gatePassed", () => {
 
 describe("the workflows started on staging", () => {
   // A push made by a workflow starts none of them: one left out would stop following staging.
+  // A pull request with no filter is started by a push too: that of the release comes from staging.
   it("are all those that a push to staging starts, and each can be started by name", () => {
     const folder = new URL("../.github/workflows/", import.meta.url);
     const read = (file: string) => readFileSync(new URL(file, folder), "utf8");
-    const onStaging = readdirSync(folder).filter((file) =>
-      /\n {2}push:\n {4}branches: \[[^\]]*\bstaging\b/.test(read(file)),
+    const onStaging = readdirSync(folder).filter(
+      (file) =>
+        /\n {2}push:\n {4}branches: \[[^\]]*\bstaging\b/.test(read(file)) ||
+        /\n {2}pull_request:\n(?! {4})/.test(read(file)),
     );
 
     expect(onStaging.toSorted()).toEqual(STAGING_WORKFLOWS.toSorted());

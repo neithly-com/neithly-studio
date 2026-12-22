@@ -32,7 +32,7 @@ describe("the runs of dev", () => {
   it("promote only a commit that dev-ci marks as green", () => {
     expect(job("mark-dev")).toContain("needs.gate.result == 'success'");
     expect(job("promote")).toContain("needs: mark-dev");
-    expect(job("promote")).toContain("needs.mark-dev.result == 'success'");
+    expect(job("promote")).toContain("if: ${{ !cancelled() && needs.mark-dev.result == 'success'");
   });
 });
 

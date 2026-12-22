@@ -29,7 +29,10 @@ concurrency:
 jobs:
   publish:
     # A fork publishes nothing under this name.
-    if: github.repository == 'neithly-com/nocode-platform'
+    # By name, on staging only: the tag of the image is the name of the branch.
+    if: >-
+      github.repository == 'neithly-com/nocode-platform' &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/staging')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

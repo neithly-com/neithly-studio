@@ -79,10 +79,13 @@ flowchart TB
   kept. The merges in between were tested in the queue, and the newest commit holds them.
 - **A job `promote` ends a green run**: it runs the same command, on the commit of the run. The rules of
   `staging` are unchanged.
-- **The job starts by name what a push to `staging` starts** (the image, the installers, the Roadmap
-  project), because GitHub starts nothing for a push made with the token of a workflow, except what is
+- **The job starts by name what a push to `staging` starts** (the CI, the image, the installers, the
+  Roadmap project), because GitHub starts nothing for a push made with the token of a workflow, except what is
   asked for by name. So no token of its own is needed. A test fails if a workflow follows `staging` and is
   not in the list.
+- **The CI is one of them** for the pull request of the release, which a push of the job does not start
+  either: it is the only place where the e2e, the bootstrap and the image run on the code of several
+  merges brought together. Its checks show on the commit, so on that pull request.
 - `pnpm promote` by hand stays, for a promotion that failed in the CI.
 
 Set aside: a workflow that follows the end of the CI (`workflow_run`), which GitHub starts only from the
