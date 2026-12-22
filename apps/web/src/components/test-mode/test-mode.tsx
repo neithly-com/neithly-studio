@@ -18,6 +18,7 @@ import type { AdminRun, Project, ProjectEnvironmentsItem } from "#src/api/genera
 import { FormError } from "#src/components/form";
 import { StateBlock } from "#src/components/load-state";
 import { useLocalKey } from "#src/components/local-link";
+import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { RunTimeline } from "#src/components/run-timeline";
 import { Diagnosis } from "#src/components/run/diagnosis";
 import { RunFacts } from "#src/components/run/run-facts";
@@ -216,6 +217,8 @@ function Tested({
   const { t } = useTranslation(["testMode", "common"]);
   const { projectId, environmentId } = tested;
   const plan = useReadEnvironmentPlan(projectId, environmentId, { query: { staleTime: 30_000 } });
+  // A commit or a merge deploys Dev again: what was read of the code before is read again.
+  usePlanFollowsDev(tested, { deployedByTool: !tested.local });
   // A launch: read at the pace of a run for a while, the timer started again by each launch.
   const panel = useDrawerWidth("test");
   const [launches, setLaunches] = useState(0);
