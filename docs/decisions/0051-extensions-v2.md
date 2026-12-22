@@ -2,7 +2,8 @@
 
 Date: 20 December 2026. Status: accepted (#764, epic #762). Builds on ADR 0036 (extensions) and
 ADR 0032 (kinds of application); supersedes the idea of #659. How a workflow calls a node, and
-how the runtime of the extensions reaches a project, are replaced by ADR 0068 (built in part).
+how the runtime of the extensions reaches a project, are replaced by ADR 0068 (built in part). ADR 0069
+checks the user and the role of a route against the table of the people of the project.
 
 ## Context
 
