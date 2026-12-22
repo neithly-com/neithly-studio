@@ -163,10 +163,18 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   deviation from the plan or a limit, comment on the issue concerned (the task, else its
   feature) as you go, in one short comment each. The pull request keeps the summary; the issue
   keeps the trail, so a later reader finds why without reading the diff.
-- A Feature always has its Tasks as sub-issues, one pull request each. Before starting a
-  Feature, split it into Tasks (and attach them as sub-issues); an agent never works a Feature
-  directly. Creating issues is frozen while the maintainer says so: then propose the split in
-  the Feature instead.
+- What is left for later has an open issue: a limit, a follow-up, a defect met on the way (type
+  Bug), and each point of a feedback document, those "for later" included. A point of the request
+  not done stays in its own issue, left open. Search for a similar issue first, then link it in
+  the pull request. A comment alone is not enough: nobody reads it again once its issue is closed.
+  A point refused for good needs no issue, only its reason.
+- One pull request closes one issue: a task, a bug, or a small feature, one that fits in a single
+  pull request (see GitHub below). A larger feature is split into tasks, attached as sub-issues,
+  before any code. An epic is never worked on directly.
+- While the owner freezes the creation of issues, write the split and what is left for later in
+  the open parent issue instead.
+- Before you stop, in a cloud session too, write what was done in the journal and the roadmap of
+  the second brain (see Shared knowledge): the shared command `/end-session` does it.
 - Code comments say why, for whoever reads the code later: a non-obvious choice, a constraint,
   a workaround and what would lift it. What concerns only this change goes in the pull request,
   not in the code.
@@ -237,19 +245,20 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   promotions (`docs/dev/releases.md`): to `staging` as soon as its checklist is green, to `main`
   when the owner decides.
 - An epic has no branch: it stays an issue with its sub-issues, since a branch that lives for
-  weeks gathers conflicts. A small feature is one branch and one pull request to `dev`. A large
-  feature has its branch `feature/<n>-<slug>` from `dev`; its tasks open their pull requests to
-  that branch, and the feature branch opens its own to `dev`. Unfinished code that must reach
-  `dev` stays behind a feature flag rather than on a long branch.
+  weeks gathers conflicts. A small feature is one branch and one pull request to `dev`, with no
+  tasks. A large feature has its branch `feature/<n>-<slug>` from `dev`; its tasks open their
+  pull requests to that branch, and the feature branch opens its own to `dev`. Unfinished code
+  that must reach `dev` stays behind a feature flag rather than on a long branch.
 - One branch per issue, named by the type of the issue: `task/212-python-api`,
   `feature/198-guest-kinds`, `bug/230-menu-fade`. A fix of a few lines with no issue takes
   `task/<short-topic>`.
 - Work comes as issues: an epic (a goal, several features), a feature (something a user can do,
-  several tasks), a task (one pull request). A pull request closes its task (`Closes #n`) and
-  names its feature (`Part of #n`). Work with no issue gets one first, unless it is a fix of a
-  few lines.
-- One task, one pull request. A task that grows past about 400 changed lines, tests and
-  generated files aside, is split, and the split is said in the issue.
+  one pull request or several tasks), a task (one pull request). A pull request closes its issue
+  (`Closes #n`) and names the parent (`Part of #n`). Work with no issue gets one first, unless
+  it is a fix of a few lines.
+- A pull request past about 400 changed lines, tests, docs and generated files aside, is split
+  into one issue per part, and the split is said in the first one. If it cannot be, its
+  description says why. A promotion, or a feature branch made of merged tasks, has no limit.
 - The kind is the issue type (Epic, Feature, Task, Bug), and a feature or task is a sub-issue of
   its parent. Labels say one area (`area:web`, `area:api`, `area:executor`, `area:generator`,
   `area:docs`, …) and a priority (`priority:high|medium|low`), as `.github/labels.json` lists them.
