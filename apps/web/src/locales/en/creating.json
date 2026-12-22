@@ -27,6 +27,7 @@
       "public": "Public"
     },
     "roles": "Roles",
+    "rolesFailed": "The roles of the project could not be read.",
     "allRoles": "All",
     "createRole": "Create the role “{{role}}”",
     "noSignIn": "No sign-in method",

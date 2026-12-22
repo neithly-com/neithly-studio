@@ -1144,6 +1144,23 @@ export class CheckoutWorkflow implements WorkflowRun<CheckoutInput> {
     expect(drafts.get(ROLES)!.content).toBe(rolesFile('["Gérante"]'));
   });
 
+  it("says when the roles of the project could not be read, and does not take them for none", async () => {
+    files[USER_GUARD] = "export const ForUser = 1;\n";
+    files[ROLES] = rolesFile('["Gérante"]');
+    worker.use(
+      http.get("*/projects/:projectId/repository/file", ({ request }) =>
+        new URL(request.url).searchParams.get("path") === ROLES
+          ? new HttpResponse(null, { status: 500 })
+          : undefined,
+      ),
+    );
+    const { screen, access } = await settings();
+    await access.selectOptions("user");
+    await expect
+      .element(screen.getByText("Les rôles du projet n'ont pas pu être lus."), SOON)
+      .toBeVisible();
+  });
+
   it("leaves the roles written in code to the Code view", async () => {
     files[CONTROLLER] = files[CONTROLLER]!.replace(
       "  async checkout(",

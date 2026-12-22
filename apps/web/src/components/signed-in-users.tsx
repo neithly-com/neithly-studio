@@ -20,7 +20,7 @@ import { addPiece, getListDraftsQueryKey, useListProjectExtensions } from "#src/
 import { pieceRefusal } from "#src/components/missing-pieces";
 import { readShown, settledFile, type Shown } from "#src/components/new-element";
 import { buttonVariants } from "#src/components/ui/button";
-import { Field, FieldLabel } from "#src/components/ui/field";
+import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { i18n } from "#src/i18n/i18n";
 import { extensionsLink } from "#src/lib/links";
@@ -155,6 +155,9 @@ export function RolesField({
           },
         }}
       />
+      {read.isError && !read.data && (
+        <FieldError errors={[{ message: t("workflow.rolesFailed") }]} />
+      )}
     </Field>
   );
 }

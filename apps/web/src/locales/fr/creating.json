@@ -27,6 +27,7 @@
       "public": "Publique"
     },
     "roles": "Rôles",
+    "rolesFailed": "Les rôles du projet n'ont pas pu être lus.",
     "allRoles": "Tous",
     "createRole": "Créer le rôle « {{role}} »",
     "noSignIn": "Aucune méthode de connexion",

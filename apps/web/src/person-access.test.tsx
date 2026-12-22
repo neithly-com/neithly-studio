@@ -95,7 +95,7 @@ async function openLea() {
   return screen;
 }
 
-describe("the access of a person in a protected environment", () => {
+describe("the access of a person where the rows are read only", () => {
   it("changes their role and blocks them, once the name of the environment is typed", async () => {
     const screen = await openLea();
     await screen.getByRole("button", { name: "Modifier l'accès" }).click();
@@ -128,6 +128,26 @@ describe("the access of a person in a protected environment", () => {
     await expect
       .element(screen.getByRole("table").getByText("responsable", { exact: true }))
       .toBeVisible();
+  });
+
+  it("is offered where nothing is protected but the rows are closed to writing", async () => {
+    worker.use(
+      isProtected(false),
+      getReadEnvironmentTablesMockHandler({
+        ...tables,
+        writes: false,
+        tables: [people, ...tables.tables],
+      }),
+    );
+    const screen = await openLea();
+    await screen.getByRole("button", { name: "Modifier l'accès" }).click();
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("button", { name: "responsable" }).click();
+    await dialog.getByRole("textbox").fill("Production");
+    await dialog.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(sent).toEqual([{ id: "u-1", role: "responsable" }]);
   });
 
   it("takes a role away with its own chip, and sends nothing of what stays", async () => {

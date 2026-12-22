@@ -34,8 +34,8 @@ A person has one role at most, and none at their first call.
 
 A person has a row in `auth_users` from their first call. Open it in the [Database](runs.md#the-database) page of the environment:
 
-- in Local, Dev or any environment that is not protected, change the row;
-- in a protected environment, an admin of the tool chooses **Change access**, then types the name of the environment. The activity of **People** keeps who did it.
+- in Local and Dev, change the row;
+- where the rows are read only, as in a protected environment, an admin of the tool chooses **Change access**, then types the name of the environment. The activity of **People** keeps who did it.
 
 A role taken away, or a person blocked, counts from their next call.
 

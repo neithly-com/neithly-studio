@@ -245,7 +245,7 @@ export function DataView({
       table={table}
       extension={extensionTables.get(table.name)}
       readOnly={readOnlyWhy({ table, writes, isProtected })}
-      changesAccess={isProtected && admin && holdsPeople(table, revision)}
+      changesAccess={(isProtected || !writes) && admin && holdsPeople(table, revision)}
       search={search}
       onSearch={onSearch}
     />
