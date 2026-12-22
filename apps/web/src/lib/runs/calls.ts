@@ -7,7 +7,7 @@ import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 
 /**
  * The revision of the admin API that counts the calls of the routes which answer in the request
- * (ADR 0070): the refused ones apart from the failed ones, with why. Before it, a page counts the
+ * (ADR 0074): the refused ones apart from the failed ones, with why. Before it, a page counts the
  * runs alone, as it always did.
  */
 export const CALLS_REVISION = 25;

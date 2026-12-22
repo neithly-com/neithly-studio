@@ -11,7 +11,7 @@ import { isRefused, type Recent, useCallProblems } from "#src/lib/runs/calls";
 import { cn } from "#src/lib/utils";
 
 /**
- * The tab « Runs » of a workflow that runs in the request (ADR 0070): it leaves no run, so the tab
+ * The tab « Runs » of a workflow that runs in the request (ADR 0074): it leaves no run, so the tab
  * lists its last calls that were refused or failed, with their cause and the lines of the log of
  * each. The input of a call is never kept: it may hold personal data.
  */

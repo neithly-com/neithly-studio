@@ -102,7 +102,7 @@ forms; this guide says how they look and respond.
   comes: a notice that must be heard goes there, not in a region made with its text.
 - A refusal (4xx) is amber and has its own count, never red nor in a count of failures. A screen that
   counts failures or starts adds the runs and the calls of the routes with `failuresOf` and `startedOf`
-  (`lib/runs/calls.ts`, ADR 0070), never `recent.failed` alone.
+  (`lib/runs/calls.ts`, ADR 0074), never `recent.failed` alone.
 - What acts on a whole panel is the `action` of its `Panel`, at the end of the line of its heading.
 - A button says what it does: "Open test mode", not "Test".
 - The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in

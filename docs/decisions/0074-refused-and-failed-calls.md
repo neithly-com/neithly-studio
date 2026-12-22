@@ -1,4 +1,4 @@
-# 0070. Refused and failed calls of the workflows run in the request
+# 0074. Refused and failed calls of the workflows run in the request
 
 Date: 22 December 2026. Status: accepted, built. Completes ADR 0049 (the counter of those calls) and
 ADR 0016 (the engine).

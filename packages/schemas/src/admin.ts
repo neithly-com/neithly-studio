@@ -99,7 +99,7 @@ export const ADMIN_FEATURES = [
   // Revision 24: the filters of the rows may be grouped, `{ "any": [...] }` or `{ "all": [...] }`,
   // up to 4 levels (`rows.groups`).
   "rows.groups",
-  // Revision 25 (ADR 0070): the calls of the workflows run in the request over the last hours, and
+  // Revision 25 (ADR 0074): the calls of the workflows run in the request over the last hours, and
   // why the last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
   // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
   "calls",

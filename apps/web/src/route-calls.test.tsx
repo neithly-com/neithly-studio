@@ -1,4 +1,4 @@
-// The calls of the routes that answer in the request (ADR 0070): one count of the failures on every
+// The calls of the routes that answer in the request (ADR 0074): one count of the failures on every
 // screen, the refusals (4xx) apart, and why the last calls went wrong.
 import "./styles.css";
 import { HttpResponse, http } from "msw";

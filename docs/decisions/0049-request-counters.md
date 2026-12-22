@@ -1,6 +1,6 @@
 # 0049. A counter for the workflows run in the request
 
-Date: 20 December 2026. Status: accepted (#540), completed by ADR 0070, which counts the refusals
+Date: 20 December 2026. Status: accepted (#540), completed by ADR 0074, which counts the refusals
 apart and keeps the cause of the last calls that did not succeed. Follows ADR 0016 (the engine) and ADR 0026 (the
 statistics).
 

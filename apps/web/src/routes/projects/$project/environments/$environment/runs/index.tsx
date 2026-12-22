@@ -111,7 +111,7 @@ function RunsPage() {
 }
 
 /**
- * The runs of an environment, or the calls of its routes, which leave none (ADR 0070). An app that
+ * The runs of an environment, or the calls of its routes, which leave none (ADR 0074). An app that
  * does not count them apart has its runs alone, as it always had.
  */
 function RunsAndCalls({
