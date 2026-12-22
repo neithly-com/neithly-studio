@@ -14,6 +14,7 @@ This page makes a project, adds a workflow to it and runs it. The tool must be
 The project starts with its core only: no application, no database. The first start reads the
 project, and the editor opens when it is done. Its home offers **New application**, which brings
 what an API needs; the database and the workflows come with the first table or workflow.
+The window that creates it says what it also adds; those files are drafts too, committed with yours.
 
 You now have a `main` branch, a `dev` branch where you work, and two environments that follow `dev`:
 Local, on your machine, and Dev, which the tool runs.

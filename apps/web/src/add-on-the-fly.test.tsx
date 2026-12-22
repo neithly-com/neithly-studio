@@ -26,6 +26,9 @@ const PAY_ORDER = "apps/api/src/orders/workflows/pay-order.workflow.ts";
 const SCHEMA = "packages/db/src/schema.ts";
 
 const files: Record<string, string> = {
+  // A project with its database and its engine (ADR 0025): no dialog adds them.
+  "packages/db/package.json": "{}",
+  "packages/workflow/package.json": "{}",
   [MODULE]: `import { Module } from "@nestjs/common";
 
 import { PayOrderWorkflow } from "#src/orders/workflows/pay-order.workflow";

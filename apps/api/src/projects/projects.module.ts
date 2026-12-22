@@ -10,6 +10,7 @@ import { BranchProtectionService } from "#src/projects/branches/branch-protectio
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { PiecesService } from "#src/projects/branches/pieces.service";
 import { ViewsService } from "#src/projects/branches/views.service";
 import { DevController } from "#src/projects/dev/dev.controller";
 import { DevService } from "#src/projects/dev/dev.service";
@@ -72,6 +73,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     BranchMergesService,
     ToolCodeService,
     DraftsService,
+    PiecesService,
     DevService,
     LanguageServerRelay,
     { provide: LOOKUP, useValue: lookup },
