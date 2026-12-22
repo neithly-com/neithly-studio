@@ -14,13 +14,13 @@ export class OrdersModule {}
 };
 
 /** A workflow and its controller as the creation writes them. */
-function created(method: NewRouteMethod, path: string) {
+function created(method: NewRouteMethod, path: string, access: "key" | "user" = "key") {
   const made = createWorkflow(
     {
       folder: "apps/api/src/orders",
       slug: "finish",
       name: "Finish",
-      trigger: { type: "http", method, path, access: "key" },
+      trigger: { type: "http", method, path, access },
     },
     MODULE,
     {
@@ -29,7 +29,7 @@ function created(method: NewRouteMethod, path: string) {
       listed: false,
       text: undefined,
     },
-    { documented: true, keyed: true },
+    { documented: true, keyed: true, users: true },
   );
   if (!("files" in made)) throw new Error(made.refused);
   const find = (end: string) => made.files.find((file) => file.path.endsWith(end))!;
@@ -97,6 +97,21 @@ describe("editRoute", () => {
     const [workflow] = edit(files, { method: "POST", path: "/sites" });
     expect(workflow).toContain("code: z.string().min(2)");
   });
+
+  it.each(["/finish", "/sites/:id/finish"])(
+    "keeps the signed-in user that %s gives to its workflow",
+    (path) => {
+      const [workflow, controller] = edit(created("POST", path, "user"), {
+        method: "GET",
+        path: "/teams/:id/finish",
+      });
+      expect(workflow).toContain('route: { method: "GET", path: "/teams/:id/finish" }');
+      expect(controller).toContain("@ForUser()");
+      expect(flat(controller!)).toContain(
+        "@Caller() currentUser: CurrentUser) { return this.workflows.run(FinishWorkflow, { ...query, ...params }, currentUser);",
+      );
+    },
+  );
 
   it("changes nothing when the route is the one already said", () => {
     expect(edit(created("POST", "/finish"), { method: "POST", path: "/finish" })).toEqual([]);

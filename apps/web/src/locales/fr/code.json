@@ -173,9 +173,12 @@
     "taken": "Le contrôleur sert déjà {{method}} {{path}}."
   },
   "access": {
-    "noRoute": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez son accès dans la vue Code."
+    "noRoute": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez son accès dans la vue Code.",
+    "callerRead": "{{name}} est lu dans le code : retirez ce qui lit l'utilisateur connecté avant que la route n'en demande plus.",
+    "noContract": "La classe {{workflow}} ne dit pas qu'elle implémente WorkflowRun : donnez-lui l'utilisateur connecté dans la vue Code."
   },
   "create": {
+    "noUsers": "Cette application n'a pas encore d'utilisateurs connectés : choisissez cet accès dans l'éditeur, qui les ajoute.",
     "modulePlace": "Un module se crée dans un dossier sous le src d'une application (apps/<application>/src/…).",
     "moduleName": "Le nom du module vient des dossiers sous src, qui s'écrivent alors en minuscules, chiffres et tirets : orders/shipping.",
     "eventPlace": "Un événement se crée dans le dossier src d'une application (apps/<application>/src).",
