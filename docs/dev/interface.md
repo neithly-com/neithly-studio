@@ -18,6 +18,13 @@ forms; this guide says how they look and respond.
   The filters are always `FacetMenu` chips (single or several values), never a select, a group of
   toggle chips or a "Show all" button: each chip has its own cross. The views switch beside the
   search is a default-size `Segmented`, as tall as the search and the action.
+- Above a list, every control is 30 px tall (the default size: search, chips, views, actions), in
+  every list and toolbar of a list, and the title and the icons sit on the same middle line as the
+  controls beside them. 24 px is only for the controls inside the rows and the header of a dense
+  table. There is no third height.
+- An extensions list with nothing in it, or a catalogue that does not answer, says it with
+  `StateBlock` (`components/load-state.tsx`): an icon, a title, one sentence and the ways out. A
+  server of someone else that does not answer is not the viewer's mistake: grey, not red.
 - A list whose items are compared on the same facts (the list view of Projects) is one table: a
   column per fact, so that states line up, a row per group with its name and count, a word and an
   icon per state and a dash where there is nothing. Below 64rem of the page, each row wraps and
