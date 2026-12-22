@@ -49,7 +49,7 @@
   },
   "module": "module {{module}}",
   "parts": "Parts of {{workflow}}",
-  "unknown": "No API of {{environment}} describes this workflow, and the database does not know it.",
+  "unknown": "No API of {{environment}} describes the workflow “{{workflow}}”.",
   "documentation": {
     "undocumented": "The API does not document the route <code>{{route}}</code>: how to call it is read from its OpenAPI (<code>/docs-json</code>), which generated projects serve.",
     "title": "Documentation",
@@ -108,5 +108,6 @@
   "loadFailed": "The workflow could not be loaded.",
   "options": {
     "title": "Options"
-  }
+  },
+  "seeAll": "See workflows"
 }

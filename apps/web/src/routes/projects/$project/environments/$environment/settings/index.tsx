@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { EnvironmentForm } from "#src/components/environment-form";
 import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment } from "#src/components/load-state";
+import { MissingEnvironment, missingPlace } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader, ProductionMark } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -29,7 +29,7 @@ function EnvironmentSettingsPage() {
   );
 
   if (!project || !environment) {
-    const title = missing ? t("common:missing.environment") : t("common:words.environment");
+    const title = missing ? missingPlace(project) : t("common:words.environment");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />

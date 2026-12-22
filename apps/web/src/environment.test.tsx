@@ -216,18 +216,28 @@ describe("the overview of an environment", () => {
     expect(crumbs.getByText("Environnement", { exact: true }).query()).toBeNull();
   });
 
-  it("says « Environnement introuvable » in the crumbs of the runs of an environment the project does not have", async () => {
+  it("says the project is not there on a page of its environments, with no menu of another project", async () => {
+    const screen = await renderApp("/projects/nulle-part/environments/dev");
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Projet introuvable", level: 1 }))
+      .toBeVisible();
+    const crumbs = screen.getByRole("navigation", { name: "Fil d'Ariane" });
+    await expect.element(crumbs.getByText("Projet introuvable", { exact: true })).toBeVisible();
+    expect(screen.getByText("Environnement introuvable").query()).toBeNull();
+    expect(screen.getByRole("link", { name: "Vue du projet" }).query()).toBeNull();
+  });
+
+  it("stops the crumbs at an environment that is not there", async () => {
     const screen = await renderApp(
       `/projects/boutique/environments/0198f0b2-0000-7000-8000-0000000000ff/runs`,
     );
+    const crumbs = screen.getByRole("navigation", { name: "Fil d'Ariane" });
 
     await expect
-      .element(
-        screen
-          .getByRole("navigation", { name: "Fil d'Ariane" })
-          .getByRole("link", { name: "Environnement introuvable" }),
-      )
+      .element(crumbs.getByText("Environnement introuvable", { exact: true }))
       .toBeVisible();
+    expect(crumbs.getByText("Runs", { exact: true }).query()).toBeNull();
   });
 
   it.each([

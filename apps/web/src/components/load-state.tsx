@@ -1,4 +1,4 @@
-import { Link, type LinkProps, useRouter } from "@tanstack/react-router";
+import { Link, type LinkProps, useParams, useRouter } from "@tanstack/react-router";
 import {
   ArrowLeft,
   CircleX,
@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
+import type { Projects } from "#src/api/generated/api.schemas";
 import { PageBody, PageTitle, type PageWidth } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -339,6 +340,11 @@ export function MissingProject({
   );
 }
 
+/** What a page of an environment that is not there says it lacks: its project, or itself. */
+export function missingPlace(project: unknown) {
+  return i18n.t(project === undefined ? "common:missing.project" : "common:missing.environment");
+}
+
 /**
  * The body of a page of an environment until the environment is known: its heading over a loading
  * line, or, the whole page given to it, that the environment is not there, or that the projects
@@ -364,7 +370,14 @@ export function MissingEnvironment({
   error?: ReactNode;
 }) {
   const { t } = useTranslation(["shell", "common"]);
+  const ref = (useParams({ strict: false }) as { project?: string }).project;
   if (query.data !== undefined) {
+    const known = (query.data as Projects).projects.some(
+      (project) => project.slug === ref || project.id === ref,
+    );
+    if (!known) {
+      return <MissingProject query={query} />;
+    }
     return (
       <PageState
         icon={SearchX}

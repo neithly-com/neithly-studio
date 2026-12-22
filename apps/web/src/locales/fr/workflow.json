@@ -52,7 +52,7 @@
   },
   "module": "module {{module}}",
   "parts": "Parties de {{workflow}}",
-  "unknown": "Aucune API de {{environment}} ne décrit ce workflow, et la base ne le connaît pas.",
+  "unknown": "Aucune API de {{environment}} ne décrit le workflow « {{workflow}} ».",
   "documentation": {
     "undocumented": "L'API ne documente pas la route <code>{{route}}</code> : le mode d'emploi se lit dans son OpenAPI (<code>/docs-json</code>), que les projets générés servent.",
     "title": "Documentation",
@@ -111,5 +111,6 @@
   "loadFailed": "Le workflow n'a pas pu se charger.",
   "options": {
     "title": "Options"
-  }
+  },
+  "seeAll": "Voir les workflows"
 }

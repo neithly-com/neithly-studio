@@ -5,7 +5,13 @@ import { useTranslation, Trans } from "react-i18next";
 
 import { DevDeployment } from "#src/components/dev-deployment";
 import { usePlace } from "#src/components/environment-state";
-import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
+import {
+  LoadError,
+  Loading,
+  MissingEnvironment,
+  StaleNotice,
+  missingPlace,
+} from "#src/components/load-state";
 import { LocalLink, useLocalKey } from "#src/components/local-link";
 import { NoApiState } from "#src/components/no-api-state";
 import {
@@ -61,7 +67,7 @@ function EnvironmentPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:words.environment");
+    const title = missing ? missingPlace(project) : t("common:words.environment");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />

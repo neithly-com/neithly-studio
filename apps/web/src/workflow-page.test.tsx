@@ -561,7 +561,7 @@ export class ShipOrderWorkflow {
       .toHaveAttribute("href", "/projects/boutique/editor?branch=release&workflow=ship-order");
     // The main action of the page: in the colour of a primary button, beside the heading.
     expect(getComputedStyle(editor.element()).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-    const heading = screen.getByRole("heading", { level: 1, name: "ship-order" }).element();
+    const heading = screen.getByRole("heading", { level: 1 }).element();
     expect(
       Math.abs(editor.element().getBoundingClientRect().top - heading.getBoundingClientRect().top),
     ).toBeLessThan(8);
@@ -746,12 +746,12 @@ export class ShipOrderWorkflow {
     const screen = await renderApp(`${local}/workflows/nothing-here`);
 
     await expect
-      .element(
-        screen.getByText(
-          "Aucune API de Local ne décrit ce workflow, et la base ne le connaît pas.",
-        ),
-      )
+      .element(screen.getByRole("heading", { name: "Workflow introuvable", level: 1 }))
       .toBeVisible();
+    await expect
+      .element(screen.getByText("Aucune API de Local ne décrit le workflow « nothing-here »."))
+      .toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Voir les workflows" })).toBeVisible();
   });
 
   it("says the tool could not check the environment, and reads it again on a retry", async () => {

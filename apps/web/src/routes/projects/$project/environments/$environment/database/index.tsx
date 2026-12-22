@@ -9,7 +9,13 @@ import { DataView } from "#src/components/database/data-view";
 import { McdView } from "#src/components/database/mcd-view";
 import { usePlace } from "#src/components/environment-state";
 import { useExtensionTables } from "#src/components/extensions/extension-tag";
-import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
+import {
+  LoadError,
+  Loading,
+  MissingEnvironment,
+  StaleNotice,
+  missingPlace,
+} from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { NoApiState } from "#src/components/no-api-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
@@ -161,7 +167,7 @@ function DatabasePage() {
   const fromExtensions = useExtensionTables(place?.projectId ?? "", environment?.branch);
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:nav.database");
+    const title = missing ? missingPlace(project) : t("common:nav.database");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />

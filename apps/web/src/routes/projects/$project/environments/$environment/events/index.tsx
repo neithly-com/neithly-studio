@@ -17,6 +17,7 @@ import {
   MissingEnvironment,
   StaleNotice,
   toolFailed,
+  missingPlace,
 } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { NoApiState } from "#src/components/no-api-state";
@@ -58,7 +59,7 @@ function EventsPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:nav.events");
+    const title = missing ? missingPlace(project) : t("common:nav.events");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />

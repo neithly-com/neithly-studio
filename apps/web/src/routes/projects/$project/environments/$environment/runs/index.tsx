@@ -11,7 +11,13 @@ import {
 } from "#src/api/generated/api";
 import type { EnvironmentHealth } from "#src/api/generated/api.schemas";
 import { usePlace } from "#src/components/environment-state";
-import { Loading, MissingEnvironment, QueryState, StaleNotice } from "#src/components/load-state";
+import {
+  Loading,
+  MissingEnvironment,
+  QueryState,
+  StaleNotice,
+  missingPlace,
+} from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
@@ -87,7 +93,7 @@ function RunsPage() {
       { project: project?.name, environment: environment?.name, missing },
       { label: t("common:nav.runs") },
     );
-    const title = missing ? t("common:missing.environment") : t("common:nav.runs");
+    const title = missing ? missingPlace(project) : t("common:nav.runs");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />

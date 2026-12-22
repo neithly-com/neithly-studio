@@ -18,6 +18,7 @@ import { isProduction } from "#src/lib/environment";
 import {
   type EnvironmentPlace,
   type EnvironmentSlugs,
+  homeLink,
   overviewLink,
   projectLink,
   runsLink,
@@ -54,13 +55,20 @@ export function projectCrumb(
 /**
  * The crumbs of a page of an environment: its project › the switch of its environment, then
  * `tail`, the page. A name not read yet says what it stands for; an environment the projects, once
- * read, do not have says it is not there, as the heading of its page and the title of its tab do.
+ * read, do not have says it is not there, as the heading of its page and the title of its tab do,
+ * and nothing is under it: the crumbs stop there.
  */
 export function environmentCrumbs(
   ids: EnvironmentPlace,
   names: { project?: string | undefined; environment?: string | undefined; missing: boolean },
   ...tail: Crumb[]
 ): Crumb[] {
+  if (names.missing && names.project === undefined) {
+    return [
+      { label: i18n.t("common:nav.projects"), link: homeLink() },
+      { label: i18n.t("common:missing.project") },
+    ];
+  }
   const environment =
     names.environment ??
     (names.missing ? i18n.t("common:missing.environment") : i18n.t("common:words.environment"));
@@ -71,7 +79,7 @@ export function environmentCrumbs(
       link: overviewLink(ids),
       ...(names.environment === undefined ? {} : { switch: ids }),
     },
-    ...tail,
+    ...(names.missing ? [] : tail),
   ];
 }
 
