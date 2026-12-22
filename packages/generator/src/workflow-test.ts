@@ -165,7 +165,8 @@ export function moduleTestSource(place: Place, workflows: Workflow[]) {
     return [
       `it(${json(`serves ${trigger.method} ${trigger.path} (${id})`)}, async () => {`,
       `const { text } = await request(app.getHttpServer()).${trigger.method.toLowerCase()}(${json(path)})${key}.send({});`,
-      `expect(text).not.toContain(${json(`Cannot ${trigger.method} ${path}`)});`,
+      // Without the path, which Nest gives encoded.
+      `expect(text).not.toContain(${json(`Cannot ${trigger.method} /`)});`,
       `});`,
     ].join("\n");
   });
