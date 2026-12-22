@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { defineWorkflow } from "../registry";
@@ -236,8 +236,9 @@ describe("a cancellation that meets what stops a run on its own", () => {
 
     await engine.actions.pause(runId);
     const { wakeAt: deadline } = await t.stepOf(runId, "delivered");
+    // A millisecond more: `deadline`, a JavaScript date, has lost its microseconds.
     await waitUntil("the delay of the wait to pass", () =>
-      t.holds(runId, sql`clock_timestamp() > ${deadline}::timestamptz`),
+      t.holds(runId, sql`clock_timestamp() >= ${deadline}::timestamptz + interval '1 millisecond'`),
     );
     // Came after the delay: the wait does not take it.
     await engine.emit("ping", { parcel: 7 });
@@ -418,9 +419,11 @@ describe("a retry of a failed run", () => {
     expect(await engine.execute(runId)).toBe("failed");
     await engine.actions.retry(runId);
     expect(await engine.execute(runId)).toBe("failed");
-    // On a fast machine both retries fall in the same millisecond, the precision of `at`.
+    // Both retries can fall in the same millisecond, all that a JavaScript date keeps of `at`.
     const first = (await t.runOf(runId)).retries![0]!.at;
-    await vi.waitUntil(() => Date.now() > Date.parse(first), { interval: 1 });
+    await waitUntil("the clock to pass the first retry", () =>
+      t.holds(runId, sql`clock_timestamp() >= ${first}::timestamptz + interval '1 millisecond'`),
+    );
     await engine.actions.retry(runId);
     expect(await engine.execute(runId)).toBe("completed");
 
