@@ -151,6 +151,12 @@ export interface ToolCodeMarks {
   subjects: string[];
 }
 
+/** What the tool adds to a branch, as it wrote it; `before`: what it was without, if it was. */
+export interface ExecutorToolAdditions extends ToolCodeMarks {
+  files: { path: string; content: string; before?: string }[];
+  author: { name: string; email: string };
+}
+
 /** What the tool writes today for a project, over the last commit of its code the branch has. */
 export interface ExecutorToolCode {
   branch: string;
@@ -397,6 +403,11 @@ export class ExecutorClient {
       "tool-code/search",
       { body: { branch, email, subjects } },
     );
+  }
+
+  /** What the tool adds to a branch, kept for the next update of its code. */
+  recordToolAdditions(projectId: string, input: ExecutorToolAdditions) {
+    return this.call<void>("POST", projectId, "tool-code/additions", { body: input });
   }
 
   /** What bringing it up to date would change, and the files in conflict: no branch moves. */

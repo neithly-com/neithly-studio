@@ -6,13 +6,12 @@ import {
   SCHEMA_PATH,
   tablePathOf,
   tableReferenceOf,
-  TABLES_FOLDER,
   tableVariableOf,
 } from "@repo/element-index";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, FilePlus, Table } from "lucide-react";
+import { Table } from "lucide-react";
 import { type FormEvent, useId, useMemo, useState } from "react";
-import { useTranslation, Trans } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { FormError } from "#src/components/form";
@@ -23,8 +22,9 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { ColumnItem, type ColumnRow, ColumnRows, columnOfRow } from "#src/components/table-columns";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
+import { Field, FieldError } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { RequiredLabel } from "#src/components/ui/required-label";
 import { wordsOf } from "#src/lib/data/type-words";
 import { fileName } from "#src/lib/editor/files";
 
@@ -161,7 +161,8 @@ export function NewTableDialog({
     }
   };
 
-  const shown = placeProblem ?? (tried ? problem : undefined) ?? failure;
+  // A name taken or wrong is said under its field, once.
+  const shown = placeProblem ?? (tried && !takenBy && !badName ? problem : undefined) ?? failure;
   return (
     <DialogShell
       open={open}
@@ -180,14 +181,6 @@ export function NewTableDialog({
         <Table aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-col gap-1">
           <Dialog.Title className="text-base font-semibold">{t("table.title")}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground">
-            <Trans
-              t={t}
-              i18nKey="in"
-              values={{ path: `${TABLES_FOLDER}/` }}
-              components={{ path: <code className="font-mono break-all" /> }}
-            />
-          </Dialog.Description>
         </div>
       </div>
       <form
@@ -198,44 +191,23 @@ export function NewTableDialog({
         {/* Its focus rings drawn whole: the scroll would cut them at its edges. */}
         <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
           <Field>
-            <FieldLabel htmlFor={nameId}>{t("name")}</FieldLabel>
+            <RequiredLabel htmlFor={nameId}>{t("name")}</RequiredLabel>
             <Input
               id={nameId}
               value={name}
+              required
               className="font-mono"
               autoComplete="off"
               spellCheck={false}
               placeholder={t("table.nameExample")}
-              aria-describedby={`${nameId}-hint`}
+              aria-invalid={takenBy !== undefined || badName}
               onChange={(changed) => setName(changed.target.value)}
             />
-            <FieldDescription
-              id={`${nameId}-hint`}
-              className="flex flex-wrap justify-between gap-x-3"
-            >
-              <span>
-                <Trans
-                  t={t}
-                  i18nKey="table.nameHint"
-                  values={{ variable: nameValid ? variable : t("table.variableExample") }}
-                  components={{ variable: <code className="font-mono" /> }}
-                />
-              </span>
-              {takenBy ? (
-                <span className="text-destructive">
-                  {t("nameOf", { file: fileName(takenBy.path) })}
-                </span>
-              ) : badName ? (
-                <span className="text-destructive">{t("table.badName")}</span>
-              ) : (
-                nameValid &&
-                index.data && (
-                  <span className="text-status-success flex items-center gap-1">
-                    <Check aria-hidden className="size-3.5" /> {t("free")}
-                  </span>
-                )
-              )}
-            </FieldDescription>
+            {takenBy ? (
+              <FieldError>{t("nameOf", { file: fileName(takenBy.path) })}</FieldError>
+            ) : (
+              badName && <FieldError>{t("table.badName")}</FieldError>
+            )}
           </Field>
           <ColumnRows
             rows={rows}
@@ -247,30 +219,10 @@ export function NewTableDialog({
             // Made when the row is: `defaultNow`.
             after={<ColumnItem name="created_at" summary={wordsOf("datetime")} />}
           />
-          {/* Its file once it has a name: « tables/.table.ts » said nothing (J6). */}
-          {(schema.data || pieces.missing) && nameValid && (
-            <div role="note" className="flex items-start gap-2 rounded-lg border p-3 text-sm">
-              <FilePlus aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <p className="min-w-0">
-                <Trans
-                  t={t}
-                  i18nKey="table.creates"
-                  values={{
-                    file: file.slice(TABLES_FOLDER.length - "tables".length),
-                    schema: fileName(SCHEMA_PATH),
-                  }}
-                  components={{
-                    file: <code className="font-mono break-all" />,
-                    schema: <code className="font-mono" />,
-                  }}
-                />
-              </p>
-            </div>
-          )}
           {pieces.note}
         </div>
         <FormError message={shown} />
-        <DialogActions>
+        <DialogActions className="mt-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
@@ -278,6 +230,8 @@ export function NewTableDialog({
             type="submit"
             disabled={
               sending ||
+              takenBy !== undefined ||
+              badName ||
               placeProblem !== undefined ||
               (!schema.data && pieces.missing === undefined)
             }

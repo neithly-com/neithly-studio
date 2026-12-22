@@ -17,25 +17,13 @@ import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor
 import {
   PLATFORM_AUTHOR,
   RepositoryService,
-  STARTER_MESSAGE,
+  TOOL_MESSAGE,
+  TOOL_SUBJECTS,
 } from "#src/projects/repository/repository.service";
 
-/** The commit of what the tool writes: the next update is known by it in the history. */
-export const TOOL_MESSAGE = "chore: code of the tool";
 /** Of what it wrote before, for the applications added since the last one. */
 const BEFORE_MESSAGE = "chore: code of the tool, before its update";
 const UPDATE_MESSAGE = "chore: update the code of the tool";
-
-/**
- * The subjects that tell the code of the tool in the history of a project: the French ones are
- * those of the projects made before the tool spoke English.
- */
-const SUBJECTS = [
-  TOOL_MESSAGE,
-  STARTER_MESSAGE,
-  "chore: code de l'outil",
-  "chore: monorepo de départ",
-];
 
 /** Flat: `tool/…` has no place in a repository with a branch named `tool`. */
 const UPDATE_BRANCH = "tool-update";
@@ -72,7 +60,7 @@ export class ToolCodeService {
     const found = await this.executor.toolCode(projectId, {
       branch,
       email: PLATFORM_AUTHOR.email,
-      subjects: SUBJECTS,
+      subjects: TOOL_SUBJECTS,
     });
     if (found.commit === null) {
       return {

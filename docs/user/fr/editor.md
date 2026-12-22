@@ -14,6 +14,7 @@ L'explorateur montre le projet par ses **éléments** ou par ses fichiers. La fi
 | `.table.ts`    | Table de la base de données               | Formulaire, Code         |
 
 - **Clic droit** sur un dossier pour créer ou supprimer, sur un fichier pour renommer, déplacer ou supprimer.
+- La fenêtre qui crée un workflow, une fonction ou un événement dit le dossier où il va : changez-le là. Le nom d’une fonction devient des mots en minuscules avec des tirets à mesure que vous l’écrivez.
 - **+** crée un workflow, une fonction, un événement ou une table.
 - **Éléments**, sous les fichiers, liste ceux de la branche, brouillons compris. Un clic ouvre le fichier. Tirez son bord bas pour changer sa hauteur.
 - **Tout replier** referme tous les dossiers.
