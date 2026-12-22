@@ -307,6 +307,11 @@ export type OutlineNode =
    * directly. `payload` is the input it is given.
    */
   | { kind: "launch"; at: Location; workflow?: string; payload?: Fields }
+  /**
+   * `await lock("items", input.item_id)`: waits for its turn on a value, in a transaction block
+   * (ADR 0078). `scope` says what the value is of; the lock is held until the block ends.
+   */
+  | { kind: "lock"; at: Location; scope?: string; value?: Value }
   | { kind: "rollback"; at: Location; scope: "block" | "run" }
   /**
    * An ordinary `try` has no key: the keys of its steps are those of the place it is in, and a
@@ -846,6 +851,11 @@ export interface Problem extends Said {
   since?: string;
   /** `breaking-without-version`: what changed, each to say in the language shown. */
   reasons?: Said[];
+  /**
+   * `read-then-write`: the edit that mends it, a `wrap` of the parts from `at` to `last` in a
+   * Transaction block that waits for its turn on `value` (ADR 0078).
+   */
+  protect?: { at: number; last: number; scope: string; value: string };
 }
 
 /** What one file holds. */

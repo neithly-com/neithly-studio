@@ -104,6 +104,27 @@
           "preview": "Preview"
         }
       }
+    },
+    "options": {
+      "formatOnSave": "Format when saving",
+      "formatOnSaveHint": "Ctrl S formats a TypeScript file with the project's formatter, then saves it.",
+      "lint": "Show the linter's errors",
+      "lintHint": "The errors of the project's linter are drawn in the code, with the type errors.",
+      "wrap": "Wrap long lines",
+      "wrapHint": "A line longer than the editor goes on under itself instead of scrolling.",
+      "size": "Size of the code",
+      "sizeHint": "The size of the text in the code editor.",
+      "sizes": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      },
+      "colors": "Colours of the code",
+      "colorsHint": "As the theme of the console, or always dark, even in the light theme.",
+      "colorChoices": {
+        "console": "As the console",
+        "dark": "Always dark"
+      }
     }
   },
   "keyboard": {
@@ -178,8 +199,10 @@
     "loading": "Reading the passkeys…",
     "loadError": "The passkeys could not be read.",
     "none": "No passkey yet.",
-    "created": "Made on {{date}}",
-    "used": "last used on {{date}}",
+    "created_absolute": "Made on <date/>",
+    "created_relative": "Made <date/>",
+    "used_absolute": "last used on <date/>",
+    "used_relative": "last used <date/>",
     "neverUsed": "never used",
     "name": "Name of the key",
     "nameHint": "Used to recognize it in this list, for example the device where it is saved.",
@@ -197,8 +220,10 @@
     "loading": "Reading the API keys…",
     "loadError": "The API keys could not be read.",
     "none": "No API key yet.",
-    "created": "Made on {{date}}",
-    "used": "last used on {{date}}",
+    "created_absolute": "Made on <date/>",
+    "created_relative": "Made <date/>",
+    "used_absolute": "last used on <date/>",
+    "used_relative": "last used <date/>",
     "neverUsed": "never used",
     "readOnlyBadge": "read only",
     "name": "Name of the API key",
