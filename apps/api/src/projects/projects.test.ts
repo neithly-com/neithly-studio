@@ -5042,6 +5042,40 @@ export const parcelsTable = snakeCase.table("parcels", {
       ).toEqual([]);
     });
 
+    it("takes none of what the tool added since for a change of the person", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await api()
+        .post(`/projects/${id}/repository/pieces`)
+        .send({ branch: "main", piece: "database" })
+        .expect(201);
+      await commitDrafts(id);
+      // What a new table makes of the schema, and a developer of the module of the app.
+      const paths = ["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"];
+      const changes = await Promise.all(
+        paths.map(async (path) => ({
+          path,
+          content: `${(await executor.file(id, "main", path)).content}// Ada\n`,
+        })),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes,
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
+
     it("gives a second application nothing of a piece the project lacks", async () => {
       const id = await started([]);
       const post = (body: object) =>

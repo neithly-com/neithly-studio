@@ -284,6 +284,14 @@ const toolMarksSchema = indexSchema.extend({
 });
 
 /** What the tool writes today for a project, over the last commit of its code (K2). */
+const toolAdditionsSchema = toolMarksSchema.extend({
+  author: branchMergeSchema.shape.author,
+  files: z
+    .array(toolFilesSchema.element.extend({ before: z.string().optional() }))
+    .min(1)
+    .max(5000),
+});
+
 const toolCodeSchema = z.object({
   branch: z.string().min(1).max(200),
   commit: commitId,
@@ -632,6 +640,16 @@ export class WorkspacesController {
     @Body({ schema: toolMarksSchema }) body: z.output<typeof toolMarksSchema>,
   ) {
     return this.workspaces.toolCode(projectId, body);
+  }
+
+  /** What the tool adds to a branch, kept for the next update of its code. */
+  @Post("tool-code/additions")
+  @HttpCode(204)
+  async recordToolAdditions(
+    @Param("projectId") projectId: string,
+    @Body({ schema: toolAdditionsSchema }) body: z.output<typeof toolAdditionsSchema>,
+  ) {
+    await this.workspaces.recordToolAdditions(projectId, body);
   }
 
   /** What bringing it up to date would change, and what would conflict: no branch moves. */

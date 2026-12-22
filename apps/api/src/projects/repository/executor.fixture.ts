@@ -24,6 +24,7 @@ import {
   ExecutorError,
   type ExecutorMergeInput,
   type ExecutorResolution,
+  type ExecutorToolAdditions,
   type ExecutorToolCode,
   type ExecutorToolCodeUpdate,
   type ExecutorWorkspace,
@@ -753,6 +754,18 @@ export class FakeExecutor implements Public<ExecutorClient> {
     ].toSorted();
   }
 
+  /** What the tool added since its last commit of code, by that commit: the last text of each. */
+  private readonly additions = new Map<string, Map<string, string>>();
+
+  async recordToolAdditions(projectId: string, input: ExecutorToolAdditions) {
+    this.record("recordToolAdditions", projectId);
+    const { commit } = await this.toolCode(projectId, input);
+    if (commit === null) return;
+    const added = this.additions.get(commit) ?? new Map<string, string>();
+    for (const file of input.files) added.set(file.path, file.content);
+    this.additions.set(commit, added);
+  }
+
   async prepareToolCode(projectId: string, input: ExecutorToolCode) {
     this.record("prepareToolCode", projectId);
     const workspace = this.workspace(projectId);
@@ -769,6 +782,10 @@ export class FakeExecutor implements Public<ExecutorClient> {
       const then = last.get(path);
       if (then === undefined) continue;
       last.set(file.path, then === model.get(path) ? file.content : then);
+    }
+    for (const file of input.files) {
+      const added = this.additions.get(input.commit)?.get(file.path);
+      if (added !== undefined) last.set(file.path, added);
     }
     for (const path of last.keys()) {
       const app = /^apps\/([^/]+)\//.exec(path)?.[1];

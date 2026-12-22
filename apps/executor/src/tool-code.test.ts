@@ -419,6 +419,79 @@ describe("the code of the tool, brought up to date (K2)", { timeout: 60_000 }, (
     expect((await prepare(id, 3, ["api", "shop"])).conflicts).toEqual([]);
   });
 
+  describe("what the tool added to the project since it last wrote its code", () => {
+    const additions = (id: string, files: { path: string; content: string; before?: string }[]) =>
+      api("post", `/v1/projects/${id}/tool-code/additions`)
+        .send({ branch: "main", ...marks, author: tool, files })
+        .expect(204);
+    const shop = () => model("shop", 1);
+    const shopModule = "apps/shop/src/app.module.ts";
+    const edited = (content: string) => content.replace("  B,\n", "  B,\n  Orders,\n");
+
+    /** A core alone, then the tool adds an application and its own files change, as drafts do. */
+    async function added() {
+      const { id } = await project(shared(1));
+      await additions(id, filesOf(shop()));
+      await commit(id, { ...shop(), [shopModule]: edited(shop()[shopModule]!) });
+      return id;
+    }
+
+    it("is no change of the person: a new project has no conflict", async () => {
+      const id = await added();
+      const prepared = await prepare(id, 1, ["shop"], "shop");
+      expect(prepared.conflicts).toEqual([]);
+      expect(prepared.files.items).toEqual([]);
+    });
+
+    it("still conflicts where the tool and the person changed the same lines since", async () => {
+      const { id } = await project(shared(1));
+      const admin = "apps/shop/src/admin/admin.ts";
+      await additions(id, filesOf(shop()));
+      await commit(id, { ...shop(), [admin]: "export const revision = 99;\n" });
+      const prepared = await prepare(id, 2, ["shop"], "shop");
+      expect(prepared.conflicts.map((file) => file.path)).toEqual([admin]);
+    });
+
+    it("brings what the tool changed since, over what the person changed elsewhere", async () => {
+      const id = await added();
+      const prepared = await prepare(id, 2, ["shop"], "shop");
+      expect(prepared.conflicts).toEqual([]);
+      await apply(id, prepared).expect(201);
+      expect(await text(id, "outil/mise-a-jour", shopModule)).toBe(
+        edited(model("shop", 2)[shopModule]!).trim(),
+      );
+    });
+
+    it("keeps, of a file the project had, the share the tool added to it", async () => {
+      const readme = shared(1)["README.md"];
+      const withApi = `${readme}With an API.\n`;
+      const { id } = await project(shared(1));
+      await additions(id, [{ path: "README.md", before: readme, content: withApi }]);
+      await commit(id, { "README.md": withApi.replace("# Boutique", "# My shop") });
+      const { body: found } = await find(id).expect(200);
+      const { body } = await api("post", `/v1/projects/${id}/tool-code`)
+        .send({
+          branch: "main",
+          commit: found.commit,
+          apps: [],
+          files: filesOf({ ...shared(1), "README.md": withApi }),
+          message: UPDATE,
+          baseMessage: "chore: code of the tool d'avant",
+          author: tool,
+        })
+        .expect(200);
+      expect(body).toMatchObject({ conflicts: [], files: { total: 0 } });
+    });
+
+    it("records nothing in a repository the tool did not write", async () => {
+      const id = randomUUID();
+      await api("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "main" }).expect(201);
+      await commit(id, { "a.ts": "a\n" });
+      await additions(id, [{ path: "b.ts", content: "b\n" }]);
+      expect(await inRepository(id, ["for-each-ref", "refs/nocode"])).toBe("");
+    });
+  });
+
   it("does not bring back an application deleted since, nor a file the tool leaves as it was", async () => {
     const { id } = await project();
     await commit(id, model("shop", 1));

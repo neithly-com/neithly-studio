@@ -72,6 +72,19 @@ const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
 /** Who commits what the platform writes itself, such as the monorepo a project starts from. */
 export const PLATFORM_AUTHOR = { name: "No-code tool", email: "nocode@localhost" };
 export const STARTER_MESSAGE = "chore: starter monorepo";
+/** The commit of what the tool writes: the next update is known by it in the history. */
+export const TOOL_MESSAGE = "chore: code of the tool";
+
+/**
+ * The subjects that tell the code of the tool in the history of a project: the French ones are
+ * those of the projects made before the tool spoke English.
+ */
+export const TOOL_SUBJECTS = [
+  TOOL_MESSAGE,
+  STARTER_MESSAGE,
+  "chore: code de l'outil",
+  "chore: monorepo de départ",
+];
 const MIGRATION_MESSAGE = "chore: first database migration";
 
 type Row = typeof repositoriesTable.$inferSelect;
@@ -277,15 +290,49 @@ export class RepositoryService {
       if (branch !== undefined && pieces !== undefined && !pieces.includes("api")) {
         return await this.apiPieceFiles(projectId, branch, title, app, pieces);
       }
-      return (await applicationFiles(title, app, others, { base: this.base }, pieces)).map(
-        (file) => ({ ...file, baseSha: null }),
-      );
+      const files = await applicationFiles(title, app, others, { base: this.base }, pieces);
+      if (branch !== undefined) {
+        // As an update writes them: without the order of the tests, which is the project's.
+        const own = await this.toolFiles(title, [app], pieces);
+        const folder = `apps/${app.id}/`;
+        await this.recordToolAdditions(
+          projectId,
+          branch,
+          own.filter((file) => file.path.startsWith(folder)),
+        );
+      }
+      return files.map((file) => ({ ...file, baseSha: null }));
     } catch (error) {
       if (error instanceof DefinitionError) {
         throw new ExecutorError(400, "invalid", error.message);
       }
       throw error;
     }
+  }
+
+  /**
+   * Keeps what the tool adds to a branch, as it wrote it, for the next update of its code (ADR
+   * 0030). Without it the update only asks about more files, so its failure stops nothing.
+   */
+  async recordToolAdditions(
+    projectId: string,
+    branch: string,
+    files: readonly { path: string; content: string; before?: string | undefined }[],
+  ) {
+    if (files.length === 0) return;
+    await bestEffort(this.logger, `Code added to ${projectId} not recorded`, () =>
+      this.executor.recordToolAdditions(projectId, {
+        branch,
+        email: PLATFORM_AUTHOR.email,
+        subjects: TOOL_SUBJECTS,
+        author: PLATFORM_AUTHOR,
+        files: files.map(({ path, content, before }) => ({
+          path,
+          content,
+          ...(before === undefined ? {} : { before }),
+        })),
+      }),
+    );
   }
 
   /** The pieces a branch has (ADR 0025), each known by a file it always brings. */
@@ -333,6 +380,7 @@ export class RepositoryService {
       }
       written.push({ path: file.path, content: file.content, baseSha });
     }
+    await this.recordToolAdditions(projectId, branch, files);
     return written;
   }
 
@@ -366,7 +414,7 @@ export class RepositoryService {
   toolFiles(
     title: string,
     apps: readonly { id: string; port: number }[],
-    pieces: readonly Piece[],
+    pieces?: readonly Piece[],
   ) {
     return toolFiles(title, apps, { base: this.base }, pieces);
   }
