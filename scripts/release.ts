@@ -17,6 +17,43 @@ const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^()]*)\))?(?<breaking>!)?: (?<sub
 
 export type Change = { message: string; pullRequest?: number };
 
+/** A commit as GitHub gives it: its first parent is the branch it was made on. */
+export type Commit = {
+  sha: string;
+  commit: { message: string };
+  parents: readonly { sha: string }[];
+};
+
+/**
+ * The pull request that brought each commit to the branch that ends at `head`, by commit, read from
+ * the merge commits. Asking GitHub for each commit would spend, on a large promotion, the 1,000
+ * calls an hour that the token of a workflow has. A commit rebased onto the branch is not found.
+ */
+export function pullRequestsByCommit(commits: readonly Commit[], head: string) {
+  const bySha = new Map(commits.map((commit) => [commit.sha, commit]));
+  const branch: Commit[] = [];
+  for (let at = bySha.get(head); at; at = bySha.get(at.parents[0]?.sha ?? "")) branch.push(at);
+
+  const found = new Map<string, number>();
+  const seen = new Set<string>();
+  // The oldest first: what a merge brought is what the branch did not hold before it.
+  for (const { sha, commit, parents } of branch.toReversed()) {
+    seen.add(sha);
+    const merge = /^Merge pull request #(\d+) |\(#(\d+)\)$/.exec(commit.message.split("\n")[0]!);
+    const pullRequest = Number(merge?.[1] ?? merge?.[2]);
+    if (pullRequest) found.set(sha, pullRequest);
+    const brought = parents.slice(1).map((parent) => parent.sha);
+    for (let next = brought.pop(); next; next = brought.pop()) {
+      const one = bySha.get(next);
+      if (!one || seen.has(next)) continue;
+      seen.add(next);
+      if (pullRequest) found.set(next, pullRequest);
+      brought.push(...one.parents.map((parent) => parent.sha));
+    }
+  }
+  return found;
+}
+
 /** The tag of a release on a day: `v2026.12.19`, then `v2026.12.19.2` for a second one. */
 export function nextTag(day: Date, existing: ReadonlySet<string>) {
   const base = `v${day.toISOString().slice(0, 10).replaceAll("-", ".")}`;
@@ -35,7 +72,9 @@ export function releaseNotes(changes: readonly Change[]) {
     const parsed = HEADER.exec(header.trim());
     if (!parsed) continue;
     const { type, scope, subject } = parsed.groups!;
-    const link = pullRequest === undefined ? "" : ` (#${pullRequest})`;
+    const number = pullRequest === undefined ? "" : ` (#${pullRequest})`;
+    // The subject of a squashed pull request ends with it already.
+    const link = subject!.endsWith(number) ? "" : number;
     const line = `- ${scope ? `**${scope}**: ` : ""}${subject}${link}`;
     lines.get(type!)?.add(line);
     if (parsed.groups!.breaking || body.some((one) => one.startsWith("BREAKING CHANGE:"))) {
@@ -77,6 +116,44 @@ export async function github<T>(path: string, init: RequestInit = {}) {
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/**
+ * The changes that a promotion brought to `main`, read from its merge commit. The commits of its
+ * pull request would not do: GitHub gives 250 of them at most.
+ */
+export async function changesOf(repository: string, merge: string) {
+  const { parents } = await github<Commit>(`repos/${repository}/commits/${merge}`);
+  const [before, head] = parents;
+  if (!before || !head) throw new Error(`${merge} is not the merge commit of a promotion`);
+
+  const commits: Commit[] = [];
+  for (let page = 1; ; page++) {
+    const compared = await github<{ total_commits: number; commits: Commit[] }>(
+      `repos/${repository}/compare/${before.sha}...${head.sha}?per_page=100&page=${page}`,
+    );
+    commits.push(...compared.commits);
+    if (commits.length >= compared.total_commits) break;
+    // Notes that miss changes say nothing of it: no release rather than a wrong one.
+    if (compared.commits.length === 0) {
+      throw new Error(`GitHub gave ${commits.length} of ${compared.total_commits} commits`);
+    }
+  }
+
+  const known = pullRequestsByCommit(commits, head.sha);
+  const changes: Change[] = [];
+  for (const { sha, commit } of commits) {
+    let pullRequest = known.get(sha);
+    // Rebased onto dev, as pull requests were before its merge queue. GitHub also names the open
+    // pull requests whose branch holds the commit.
+    if (pullRequest === undefined && HEADER.test(commit.message.split("\n")[0]!)) {
+      type Pull = { number: number; merged_at: string | null; base: { ref: string } };
+      const pulls = await github<Pull[]>(`repos/${repository}/commits/${sha}/pulls`);
+      pullRequest = pulls.find((pull) => pull.merged_at && pull.base.ref === "dev")?.number;
+    }
+    changes.push({ message: commit.message, ...(pullRequest ? { pullRequest } : {}) });
+  }
+  return changes;
+}
+
 async function main() {
   const repository = process.env.GITHUB_REPOSITORY!;
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8")) as {
@@ -90,17 +167,7 @@ async function main() {
   const promotion = event.pull_request;
   if (!promotion.merged || promotion.base.ref !== "main") return;
 
-  const commits = await github<{ sha: string; commit: { message: string } }[]>(
-    `repos/${repository}/pulls/${promotion.number}/commits?per_page=250`,
-  );
-  const changes: Change[] = [];
-  for (const { sha, commit } of commits) {
-    const pulls = await github<{ number: number; base: { ref: string } }[]>(
-      `repos/${repository}/commits/${sha}/pulls`,
-    );
-    const pullRequest = pulls.find((pull) => pull.base.ref === "dev")?.number;
-    changes.push({ message: commit.message, ...(pullRequest ? { pullRequest } : {}) });
-  }
+  const changes = await changesOf(repository, promotion.merge_commit_sha);
 
   const tags = await github<{ name: string }[]>(`repos/${repository}/tags?per_page=100`);
   const tag = nextTag(new Date(), new Set(tags.map((one) => one.name)));

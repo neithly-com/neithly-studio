@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { nextTag, releaseNotes, withRelease } from "#scripts/release";
+import {
+  changesOf,
+  type Commit,
+  nextTag,
+  pullRequestsByCommit,
+  releaseNotes,
+  withRelease,
+} from "#scripts/release";
 
 describe("nextTag", () => {
   const day = new Date("2026-12-19T15:00:00Z");
@@ -65,6 +72,105 @@ describe("releaseNotes", () => {
     expect(releaseNotes([{ message: "ci: cache the store" }])).toBe(
       "No change for the users of the tool.",
     );
+  });
+});
+
+describe("the number of a pull request", () => {
+  it("is not repeated when the subject ends with it", () => {
+    const notes = releaseNotes([
+      { message: "fix(web): name the settings (#601)", pullRequest: 601 },
+      { message: "fix(web): undo a change (#601)", pullRequest: 602 },
+    ]);
+    expect(notes).toContain("- **web**: name the settings (#601)\n");
+    expect(notes).toContain("- **web**: undo a change (#601) (#602)");
+  });
+});
+
+function made(sha: string, message: string, ...parents: string[]): Commit {
+  return { sha, commit: { message }, parents: parents.map((parent) => ({ sha: parent })) };
+}
+
+describe("pullRequestsByCommit", () => {
+  it("gives each commit the pull request whose merge brought it", () => {
+    const commits = [
+      made("a1", "feat: a, first", "old"),
+      made("rebased", "fix: rebased onto dev", "old"),
+      made("a2", "feat: a, second", "a1"),
+      made("m10", "Merge pull request #10 from owner/a", "rebased", "a2"),
+      made("b1", "feat: b", "rebased"),
+      // The branch of 11 took dev in: what 10 brought stays its own.
+      made("b2", "Merge dev into b", "b1", "m10"),
+      made("m11", "Merge pull request #11 from owner/b\n\nfeat: b", "m10", "b2"),
+      made("squashed", "feat: c (#12)", "m11"),
+    ];
+    const found = pullRequestsByCommit(commits, "squashed");
+    expect(Object.fromEntries(found)).toEqual({
+      a1: 10,
+      a2: 10,
+      m10: 10,
+      b1: 11,
+      b2: 11,
+      m11: 11,
+      squashed: 12,
+    });
+  });
+});
+
+describe("changesOf", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A GitHub that holds the commits of a promotion, given by pages of 100. */
+  function hold(commits: readonly Commit[], total = commits.length) {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const { pathname, searchParams } = new URL(url);
+      const path = pathname.replace("/repos/owner/tool/", "");
+      asked.push(path);
+      if (path === "commits/promotion") {
+        return Response.json(made("promotion", "Merge", "main", commits.at(-1)!.sha));
+      }
+      if (path.startsWith("compare/main...")) {
+        const from = (Number(searchParams.get("page")) - 1) * 100;
+        return Response.json({ total_commits: total, commits: commits.slice(from, from + 100) });
+      }
+      return Response.json([
+        { number: 7, merged_at: null, base: { ref: "dev" } },
+        { number: 8, merged_at: "2026-12-20T10:00:00Z", base: { ref: "main" } },
+        { number: 9, merged_at: "2026-12-20T10:00:00Z", base: { ref: "dev" } },
+      ]);
+    });
+    return asked;
+  }
+
+  it("reads every commit of a promotion larger than the 250 of its pull request", async () => {
+    const commits = Array.from({ length: 320 }, (_, index) =>
+      made(`c${index}`, `feat: change ${index}`, index === 0 ? "old" : `c${index - 1}`),
+    );
+    const asked = hold([...commits, made("merge", "Merge pull request #10 from a", "old", "c319")]);
+    const changes = await changesOf("owner/tool", "promotion");
+    expect(changes).toHaveLength(321);
+    expect(changes[0]).toEqual({ message: "feat: change 0", pullRequest: 10 });
+    expect(changes[319]).toEqual({ message: "feat: change 319", pullRequest: 10 });
+    // One for the promotion and four pages: none for each commit.
+    expect(asked).toHaveLength(5);
+  });
+
+  it("asks GitHub for a commit that no merge brought, and takes the merged pull request", async () => {
+    const asked = hold([
+      made("rebased", "fix: rebased onto dev", "old"),
+      made("build", "0.1.0", "rebased"),
+    ]);
+    expect(await changesOf("owner/tool", "promotion")).toEqual([
+      { message: "fix: rebased onto dev", pullRequest: 9 },
+      { message: "0.1.0" },
+    ]);
+    // Not for the commit that the notes leave out.
+    expect(asked).not.toContain("commits/build/pulls");
+  });
+
+  it("stops when GitHub holds commits back, rather than release with notes that miss them", async () => {
+    hold([made("one", "feat: one", "old")], 2);
+    await expect(changesOf("owner/tool", "promotion")).rejects.toThrow("1 of 2 commits");
   });
 });
 
