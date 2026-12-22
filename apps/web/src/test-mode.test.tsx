@@ -647,7 +647,7 @@ describe("the test mode of the editor", () => {
     await expect
       .element(screen.getByText(/Un workflow qui répond dans la requête n'en laisse pas/))
       .toBeVisible();
-    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await expect
       .element(screen.getByText(/il ne laisse pas de run, seule sa réponse s'affiche ici/))
       .toBeVisible();
@@ -694,7 +694,7 @@ describe("the test mode of the editor", () => {
   it("sends a request to the route of a workflow, with the example of its OpenAPI, and shows the answer", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await expect
       .element(screen.getByLabelText("Corps (JSON)"))
       .toHaveValue(JSON.stringify({ quantity: 2 }, null, 2));
@@ -709,7 +709,7 @@ describe("the test mode of the editor", () => {
   it("sends the headers added to a request, and none for a row left empty", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     const add = screen.getByRole("button", { name: "Ajouter un en-tête" });
     await add.click();
     await add.click();
@@ -734,9 +734,9 @@ describe("the test mode of the editor", () => {
       .element(screen.getByRole("region", { name: "Entrée" }))
       .toMatchTextContent('"order_id": "o-1"');
 
-    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await expect
-      .element(screen.getByText(/^Aucun run de create-order : il répond dans la requête/))
+      .element(screen.getByText(/^Aucun run de « Créer une commande » : il répond dans la requête/))
       .toBeVisible();
     expect(screen.getByRole("region", { name: "Entrée" }).query()).toBeNull();
   });
@@ -762,7 +762,7 @@ describe("the test mode of the editor", () => {
   it("says an answer is of the request before once the request changes (K20)", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     const body = screen.getByLabelText("Corps (JSON)");
     const example = JSON.stringify({ quantity: 2 }, null, 2);
     await expect.element(body).toHaveValue(example);
@@ -833,7 +833,7 @@ describe("the test mode of the editor", () => {
       ),
     );
     const screen = await renderApp(page);
-    await pick(screen.getByLabelText("Workflow"), /^ship-parcel/);
+    await pick(screen.getByLabelText("Workflow"), /^Expédier un colis/);
     const id = screen.getByLabelText(":id");
     await expect
       .element(id)
@@ -866,12 +866,12 @@ describe("the test mode of the editor", () => {
     indexed = boutiqueCode;
     const screen = await renderApp(`${page}&path=${encodeURIComponent(CREATE_ORDER)}`);
     const workflow = screen.getByLabelText("Workflow");
-    await expect.element(workflow).toHaveValue("create-order");
+    await expect.element(workflow).toHaveValue("Créer une commande");
     await expect.element(screen.getByLabelText("Corps (JSON)")).toBeVisible();
 
-    await pick(workflow, /^ship-order/);
+    await pick(workflow, /^Expédier(?! un)/);
     await expect.element(screen.getByLabelText("Charge utile de order.created")).toBeVisible();
-    await expect.element(workflow).toHaveValue("ship-order");
+    await expect.element(workflow).toHaveValue("Expédier");
   });
 
   // An event never emitted was offered `{}`, its schema known all the same (J40).
@@ -905,21 +905,21 @@ describe("the test mode of the editor", () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     const workflow = screen.getByLabelText("Workflow");
-    await pick(workflow, /^create-order/);
+    await pick(workflow, /^Créer une commande/);
     await screen.getByLabelText("Chemin").fill("/orders/42");
     await screen.getByLabelText("Corps (JSON)").fill('{ "quantity": 5 }');
-    await pick(workflow, /^ship-order/);
+    await pick(workflow, /^Expédier(?! un)/);
     await screen.getByLabelText("Charge utile de order.created").fill('{ "order_id": "o-9" }');
 
-    await pick(workflow, /^create-order/);
+    await pick(workflow, /^Créer une commande/);
     await expect.element(screen.getByLabelText("Chemin")).toHaveValue("/orders/42");
     await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue('{ "quantity": 5 }');
-    await pick(workflow, /^ship-order/);
+    await pick(workflow, /^Expédier(?! un)/);
     await expect
       .element(screen.getByLabelText("Charge utile de order.created"))
       .toHaveValue('{ "order_id": "o-9" }');
 
-    await pick(workflow, /^create-order/);
+    await pick(workflow, /^Créer une commande/);
     await screen.getByRole("button", { name: "Envoyer la requête" }).click();
     await expect
       .poll(() => asked.find((call) => call.path === "request")?.body)
@@ -1094,7 +1094,7 @@ describe("the test mode of the editor", () => {
     );
     const screen = await renderApp(page);
     const launch = screen.getByRole("complementary", { name: "Lancer et inspecter" });
-    const notice = launch.getByText(/^ship-order est suspendu dans Local : aucun run ne partira/);
+    const notice = launch.getByText(/^« Expédier » est suspendu dans Local : aucun run ne partira/);
     await expect.element(notice).toBeVisible();
 
     await screen.getByRole("button", { name: "Relancer avec la même entrée" }).click();
@@ -1428,16 +1428,16 @@ describe("the test mode of Dev, through the tool", () => {
     const screen = await renderApp(page);
     const chosen = screen.getByRole("combobox", { name: "Workflow" });
     await chosen.click();
-    await expect.element(screen.getByRole("option", { name: /create-order/ })).toBeVisible();
-    expect(screen.getByRole("option", { name: /cancel-order/ }).query()).toBeNull();
+    await expect.element(screen.getByRole("option", { name: /Créer une commande/ })).toBeVisible();
+    expect(screen.getByRole("option", { name: /^Annuler/ }).query()).toBeNull();
     // A workflow with a route: the routes are read, and kept, before the deploy.
-    await screen.getByRole("option", { name: /create-order/ }).click();
+    await screen.getByRole("option", { name: /Créer une commande/ }).click();
     await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue("");
 
     deployed = true;
     await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
     await chosen.click();
-    await screen.getByRole("option", { name: /cancel-order/ }).click();
+    await screen.getByRole("option", { name: /^Annuler/ }).click();
     await expect
       .element(screen.getByLabelText("Corps (JSON)"))
       .toHaveValue(JSON.stringify({ reason: "texte" }, null, 2));

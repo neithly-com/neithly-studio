@@ -690,7 +690,7 @@ describe("adding a module to a project", () => {
     const field = dialog.getByRole("button", { name: /Branche/ });
     await expect.element(field).toHaveTextContent("dev");
     await expect
-      .element(dialog.getByText(/sur une nouvelle branche faite depuis dev/))
+      .element(dialog.getByText(/Écrit sur une nouvelle branche créée depuis dev/))
       .toBeVisible();
 
     await field.click();

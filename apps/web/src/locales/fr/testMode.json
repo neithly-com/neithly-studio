@@ -20,8 +20,8 @@
     "input": "Entrée",
     "output": "Sortie",
     "error": "Erreur",
-    "noneOf": "Aucun run de <code>{{workflow}}</code>.",
-    "noneOfInRequest": "Aucun run de <code>{{workflow}}</code> : il répond dans la requête, sa réponse s'affiche à droite."
+    "noneOf": "Aucun run de « {{workflow}} ».",
+    "noneOfInRequest": "Aucun run de « {{workflow}} » : il répond dans la requête, sa réponse s'affiche à droite."
   },
   "launch": {
     "panel": "Lancer et inspecter",
@@ -35,7 +35,7 @@
     "drafts_many": "{{count, number}} fichiers sont encore en brouillon : {{environment}} ne les a pas. Commitez-les depuis « Changements » : {{environment}} se redéploie à chaque commit.",
     "drafts_other": "{{count, number}} fichiers sont encore en brouillon : {{environment}} ne les a pas. Commitez-les depuis « Changements » : {{environment}} se redéploie à chaque commit.",
     "none": "Aucun workflow à lancer : les applications de {{environment}} n'en décrivent aucun, ou ne répondent pas.",
-    "intro": "Lance un run de <code>{{workflow}}</code> avec cette entrée."
+    "intro": "Lance un run de « {{workflow}} » avec cette entrée."
   },
   "step": {
     "named": "Étape {{step}}",
@@ -67,7 +67,7 @@
     "checked": "Le schéma de l'événement le vérifie à l'envoi.",
     "last": "Repris de la dernière émission de {{event}}.",
     "example": "Un exemple tiré du schéma de {{event}} : donnez-lui vos valeurs.",
-    "intro": "Émet l'événement qui déclenche <code>{{workflow}}</code>, avec la charge utile ci-dessous."
+    "intro": "Émet l'événement qui déclenche « {{workflow}} », avec la charge utile ci-dessous."
   },
   "json": {
     "cut": "Ce n'est pas du JSON valide : il s'arrête avant la fin, une accolade, un crochet ou un guillemet manque.",
@@ -92,8 +92,8 @@
     "asIs": "Envoyé tel quel, en JSON.",
     "example": "Un exemple tiré de la documentation OpenAPI de la route.",
     "send": "Envoyer la requête",
-    "inRequest": "Cette requête déclenche <code>{{workflow}}</code>, qui répond dans la requête : il ne laisse pas de run, seule sa réponse s'affiche ici.",
-    "leavesRun": "Cette requête déclenche <code>{{workflow}}</code>, dont le run s'affiche à gauche.",
+    "inRequest": "Cette requête déclenche « {{workflow}} », qui répond dans la requête : il ne laisse pas de run, seule sa réponse s'affiche ici.",
+    "leavesRun": "Cette requête déclenche « {{workflow}} », dont le run s'affiche à gauche.",
     "body": "Corps (JSON)"
   },
   "toolsHeight": "Hauteur des outils",
@@ -122,7 +122,7 @@
   "noApi": "{{environment}} ne déploie aucune API.",
   "disabled": {
     "failed": "La réactivation a échoué.",
-    "hint": "<code>{{workflow}}</code> est suspendu dans {{environment}} : aucun run ne partira, même si son événement est émis.",
+    "hint": "« {{workflow}} » est suspendu dans {{environment}} : aucun run ne partira, même si son événement est émis.",
     "enable": "Réactiver",
     "refused": "{{workflow}} est suspendu dans {{environment}} : réactivez-le pour qu'il prenne de nouveaux runs."
   },

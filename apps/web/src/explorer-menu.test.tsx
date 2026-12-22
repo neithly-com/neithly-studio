@@ -678,7 +678,9 @@ describe("the menu of the explorer", () => {
     const menu = await menuOf(screen, "pdf");
     await menu.getByRole("menuitem", { name: "Nouveau workflow…" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
-    await expect.element(dialog.getByText("apps/api/src/billing/pdf/")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/billing/pdf/");
     await expect.element(dialog.getByRole("textbox", { name: "Nom" })).toHaveFocus();
   });
 
