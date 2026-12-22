@@ -67,16 +67,64 @@ function setup({
     }
     return { content };
   });
+  const fileList = vi.fn(async (_project: string, branch: string) => ({
+    branch,
+    paths: Object.keys(files)
+      .filter((key) => key.startsWith(`${branch}:`))
+      .map((key) => key.slice(branch.length + 1)),
+    truncated: false,
+  }));
   const service = new EnvironmentVariablesService(
     db,
     projects,
     { reader } as unknown as AdminClient,
-    { file } as unknown as ExecutorClient,
+    { file, fileList } as unknown as ExecutorClient,
   );
   return { service, asked, file };
 }
 
 describe("the variables an environment lacks (ADR 0043)", () => {
+  it("lists the secrets of the modules and API_KEY, which no value in the example declares", async () => {
+    const { service } = setup({
+      files: {
+        "release:apps/api/.env.example":
+          "API_KEY=\nBASIC_AUTH_SECRET=\nBASIC_AUTH_TOKEN_TTL=3600\n",
+        "release:apps/api/src/orders/orders.controller.ts":
+          "  @Post()\n  @ForKey()\n  create() {}\n",
+        "release:nocode.extensions.json": JSON.stringify({
+          version: 1,
+          extensions: {
+            "basic-auth": {
+              apps: ["api"],
+              env: [
+                { name: "BASIC_AUTH_SECRET", secret: true },
+                { name: "BASIC_AUTH_TOKEN_TTL", secret: false },
+              ],
+            },
+          },
+        }),
+      },
+      lacking: { api: ["API_KEY", "BASIC_AUTH_SECRET", "BASIC_AUTH_TOKEN_TTL"] },
+    });
+
+    const read = await service.read(params);
+
+    expect(read.applications[0]).toMatchObject({ missing: ["BASIC_AUTH_SECRET", "API_KEY"] });
+  });
+
+  it("does not expect API_KEY of an application whose routes are all public", async () => {
+    const { service, asked } = setup({
+      files: {
+        "release:apps/api/.env.example": "API_KEY=\nPORT=3000\n",
+        "release:apps/api/src/orders/orders.controller.ts": "  @Post()\n  create() {}\n",
+      },
+    });
+
+    await service.read(params);
+
+    expect(asked).toEqual([{ slug: "api", names: "PORT" }]);
+  });
+
   it("lists, for each API, what its code expects and its environment has no value for", async () => {
     const { service, asked, file } = setup({
       files: {

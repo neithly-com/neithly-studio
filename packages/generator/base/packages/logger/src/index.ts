@@ -18,6 +18,11 @@ export function loggerEnv(runtimeEnv: RuntimeEnv = process.env) {
 /** pino's options, and those of pino-http, which writes the access log of the Nest apps. */
 export function createLoggerOptions(level: LevelWithSilent): LoggerOptions & {
   autoLogging: { ignore: (request: { method?: string; url?: string }) => boolean };
+  customLogLevel: (
+    request: { method?: string; url?: string },
+    response: { statusCode: number },
+    error?: Error,
+  ) => LevelWithSilent;
 } {
   return {
     level,
@@ -44,6 +49,12 @@ export function createLoggerOptions(level: LevelWithSilent): LoggerOptions & {
         "err.client",
       ],
       censor: "[redacted]",
+    },
+    // pino-http writes every answer at the level of one that went well: a failure is an error and
+    // a refusal a warning, which the filter by level of the console and of a collector read.
+    customLogLevel: (_request, response, error) => {
+      if (response.statusCode >= 500) return "error";
+      return response.statusCode >= 400 || error ? "warn" : "info";
     },
     // Docker checks the health every 10 s, and the console of the platform reads the admin API every
     // few seconds: a line each time would bury the others. Its writes are still logged.

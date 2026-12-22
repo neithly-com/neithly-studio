@@ -3,11 +3,16 @@
  * commit, stops if it is not green, fast-forwards `staging` to it, and leaves the checklist as a
  * comment on the commit.
  *
- * Usage: pnpm promote [commit] [--dry-run] [--check-project-passed]
+ * The CI of `dev` runs it by itself at the end of a green run (`promote` in `ci.yml`), so nobody has
+ * to think of it. By hand, it makes up for a promotion that failed there.
+ *
+ * Usage: pnpm promote [commit] [--dry-run] [--check-project-passed] [--run <id>]
  *   commit                  the commit of `dev` to promote, its last one by default
  *   --dry-run               waits and prints the checklist, and pushes nothing
  *   --check-project-passed  says that `check-project` passed on this commit, run by hand: asked
  *                           when the generator changed and the CI of `dev` did not run it
+ *   --run <id>              for the CI only: the run that calls the command, which cannot wait for
+ *                           its own end. Its `gate` must have passed
  *
  * GitHub is read through `gh api`, which is signed in wherever a promotion is made.
  */
@@ -18,6 +23,13 @@ import { parseArgs } from "node:util";
 const REPOSITORY = "neithly-com/nocode-platform";
 const MIGRATIONS = "packages/db/migrations";
 const REVISION_FILE = "packages/generator/base/packages/workflow/src/admin.ts";
+
+// What a push to staging starts, but not a push made with the token of a workflow: GitHub starts
+// nothing for it, except what is asked for by name. The CI is there for the pull request of the
+// release: it alone runs the e2e, the bootstrap and the image on the code brought together.
+export const STAGING_WORKFLOWS = ["ci.yml", "image.yml", "desktop.yml", "project-status.yml"];
+/** The job of `ci.yml` that promotes. */
+const PROMOTE_JOB = "promote";
 
 // The CI of dev takes about 20 minutes, more when the runners are busy.
 const WAIT_MINUTES = 90;
@@ -35,6 +47,11 @@ export type Migration = { name: string; sql: string };
 export function verdict(run: Run | undefined): "green" | "wait" | "red" {
   if (!run || run.status !== "completed") return "wait";
   return run.conclusion === "success" ? "green" : "red";
+}
+
+/** Whether every job the merge depends on passed, whatever became of the promotion itself. */
+export function gatePassed(jobs: readonly Job[]) {
+  return jobs.some((job) => job.name === "gate" && job.conclusion === "success");
 }
 
 const ADDITIVE = [
@@ -197,10 +214,27 @@ function fileAt(sha: string, path: string) {
   }
 }
 
+const jobsOf = (run: Run) =>
+  (github(`actions/runs/${run.id}/jobs?per_page=100`) as { jobs: Job[] }).jobs;
+
+/**
+ * The run of dev whose tests all passed on the commit. A run that is red only because its
+ * promotion failed is good for a promotion by hand: its `gate` says so.
+ */
+async function greenRun(sha: string, ownRun: string | undefined) {
+  const run = ownRun ? (github(`actions/runs/${ownRun}`) as Run) : await finishedRun(sha);
+  if (!ownRun && verdict(run) === "green") return run;
+  const failedPromotion = ownRun || run.conclusion === "failure";
+  if (failedPromotion && gatePassed(jobsOf(run))) return run;
+  throw new Error(
+    `The CI of dev is ${run.conclusion} on ${sha}, nothing promoted: ${run.html_url}`,
+  );
+}
+
 function readChecklist(from: string, to: string, run: Run, byHand: boolean): Checklist {
   const revision = (sha: string) =>
     /ADMIN_REVISION = (\d+)/.exec(fileAt(sha, REVISION_FILE))?.[1] ?? "unknown";
-  const { jobs } = github(`actions/runs/${run.id}/jobs?per_page=100`) as { jobs: Job[] };
+  const jobs = jobsOf(run).filter((job) => job.name !== PROMOTE_JOB);
   const changed = git("diff", "--name-only", "--no-renames", from, to).split("\n");
   return {
     from,
@@ -255,12 +289,20 @@ function startOf(to: string) {
   return from;
 }
 
+function startStagingWorkflows() {
+  for (const workflow of STAGING_WORKFLOWS) {
+    const path = `repos/${REPOSITORY}/actions/workflows/${workflow}/dispatches`;
+    execFileSync("gh", ["api", "--method", "POST", path, "-f", "ref=staging"]);
+  }
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       "dry-run": { type: "boolean", default: false },
       "check-project-passed": { type: "boolean", default: false },
+      run: { type: "string" },
     },
   });
   git("fetch", "origin", "+refs/heads/dev:refs/remotes/origin/dev");
@@ -268,15 +310,13 @@ async function main() {
   const already = `staging already has ${to.slice(0, 8)}: nothing to promote.`;
   if (!startOf(to)) {
     console.log(already);
+    // The job run again after a start that failed: the push is done, not what follows it.
+    const again = values.run && !values["dry-run"] && git("rev-parse", "origin/staging") === to;
+    if (again) startStagingWorkflows();
     return;
   }
 
-  const run = await finishedRun(to);
-  if (verdict(run) === "red") {
-    throw new Error(
-      `The CI of dev is ${run.conclusion} on ${to}, nothing promoted: ${run.html_url}`,
-    );
-  }
+  const run = await greenRun(to, values.run);
   // Read again: another promotion may have ended during the wait.
   const from = startOf(to);
   if (!from) {
@@ -307,6 +347,7 @@ async function main() {
     execFileSync("gh", ["api", "-X", "DELETE", `repos/${REPOSITORY}/comments/${comment.id}`]);
     throw error;
   }
+  if (values.run) startStagingWorkflows();
   console.log(`\nstaging is at ${to.slice(0, 8)}. Checklist: ${comment.html_url}`);
 }
 

@@ -190,8 +190,8 @@ type ListType = "choices" | "texts" | "numbers";
  */
 type ListOf = { values: readonly string[] } | "texts" | "numbers" | "none";
 
-/** What a list compared with a column holds, by the type of the column. */
-function listOfColumn(column: ValueType | undefined): ListOf {
+/** What a list holds, by the type of its field, or of the column it is compared with. */
+export function listOfColumn(column: ValueType | undefined): ListOf {
   if (column?.type === "enum" && column.values && column.values.length > 0) {
     return { values: column.values };
   }
@@ -813,6 +813,7 @@ function ValuesPicked(props: ComponentProps<typeof MultiCombobox>) {
  */
 export function ValueEditor({
   label,
+  tag,
   value,
   expected,
   list,
@@ -826,6 +827,8 @@ export function ValueEditor({
   action,
 }: {
   label: string;
+  /** A word on it at the right of its label: « Obligatoire ». */
+  tag?: string | undefined;
   /** At the end of its head, after the kind of value: the trash can that takes it off. */
   action?: ReactNode;
   /** What the code says; none for a value still to give. */
@@ -992,7 +995,12 @@ export function ValueEditor({
           htmlFor={id}
           className="text-xs font-medium text-muted-foreground"
         >
-          {label}
+          {label}{" "}
+          {tag !== undefined && (
+            <span className="ml-0.5 rounded-md border bg-muted px-1.5 py-px text-[0.6875rem] text-foreground">
+              {tag}
+            </span>
+          )}
         </label>
         {action}
       </div>
@@ -1040,7 +1048,7 @@ export function ValueEditor({
             mono
             className="w-full"
             disabled={disabled}
-            aria-label={label}
+            aria-label={tag === undefined ? label : `${label} ${tag}`}
             aria-invalid={field["aria-invalid"]}
             aria-describedby={field["aria-describedby"]}
             placeholder={t("value.chooseSome")}
@@ -1385,7 +1393,7 @@ function ConflictForm({
 }
 
 /** The red trash can that takes a field off, or gives up the one being added. */
-function TrashButton({
+export function TrashButton({
   label,
   disabled,
   onClick,
@@ -1829,7 +1837,11 @@ function InsertHint({ missing }: { missing: readonly string[] }) {
  * name HTTP would not take), so that its value is still completed. And the way to the value of a
  * field in the Code view, by its name.
  */
-const fieldsPlaced = ({ completeAt, showAt }: ValuePlaces, part: PartAt, where: FieldsIn) => ({
+export const fieldsPlaced = (
+  { completeAt, showAt }: ValuePlaces,
+  part: PartAt,
+  where: FieldsIn,
+) => ({
   completeFor:
     completeAt &&
     ((name: string) =>

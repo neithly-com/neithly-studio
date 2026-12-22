@@ -3,7 +3,7 @@
 // saved as drafts together; then it opens, marked added in the tree.
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
@@ -797,6 +797,55 @@ describe("the access of the route of a workflow", () => {
     } finally {
       delete files[GUARD];
     }
+  });
+
+  it("changes the path of the route, in its controller and in the workflow", async () => {
+    const before = [files[CHECKOUT]!, files[CONTROLLER]!] as const;
+    onTestFinished(() => {
+      [files[CHECKOUT], files[CONTROLLER]] = before;
+    });
+    files[CHECKOUT] = `export const checkoutInput = z.object({});
+
+@Workflow({
+  slug: "checkout",
+  trigger: { type: "http" },
+  route: { method: "POST", path: "/checkout" },
+  input: checkoutInput,
+})
+export class CheckoutWorkflow {
+  async run() {}
+}
+`;
+    files[CONTROLLER] = `@Controller()
+export class OrdersController {
+  constructor(@Inject(Workflows) private readonly workflows: Workflows) {}
+
+  @Post("/checkout")
+  async checkout(@Body({ schema: checkoutInput }) body: z.output<typeof checkoutInput>) {
+    return this.workflows.run(CheckoutWorkflow, body);
+  }
+}
+`;
+    const saved: { path: string; content: string }[] = [];
+    worker.use(
+      http.put("*/projects/:projectId/repository/drafts", async ({ request }) => {
+        saved.push((await request.clone().json()) as (typeof saved)[number]);
+      }),
+    );
+    const screen = await open(false);
+    const path = screen.getByRole("textbox", { name: "Chemin" });
+    await expect.element(path, SOON).toHaveValue("/checkout");
+    await expect.element(screen.getByRole("combobox", { name: "Méthode" })).toHaveValue("POST");
+
+    await path.fill("/basket/checkout");
+    await userEvent.keyboard("{Enter}");
+
+    await expect
+      .poll(() => batches.flat().find((d) => d.path === CONTROLLER)?.content, SOON)
+      .toContain('@Post("/basket/checkout")');
+    await expect
+      .poll(() => saved.findLast((d) => d.path === CHECKOUT)?.content, SOON)
+      .toContain('route: { method: "POST", path: "/basket/checkout" }');
   });
 
   it("offers nothing in a project that has no key", async () => {

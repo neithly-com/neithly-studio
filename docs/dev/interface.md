@@ -18,6 +18,10 @@ forms; this guide says how they look and respond.
   The filters are always `FacetMenu` chips (single or several values), never a select, a group of
   toggle chips or a "Show all" button: each chip has its own cross. The views switch beside the
   search is a default-size `Segmented`, as tall as the search and the action.
+- A list whose items are compared on the same facts (the list view of Projects) is one table: a
+  column per fact, so that states line up, a row per group with its name and count, a word and an
+  icon per state and a dash where there is nothing. Below 64rem of the page, each row wraps and
+  every state names itself (`components/project-table.tsx`).
 - A console tab with no API to read in its environment says it in the middle of the page with
   `NoApiState` (`components/no-api-state.tsx`): what the tab needs, and the way to connect an
   application (the settings of the environment, or the editor when the project has none).
@@ -73,6 +77,8 @@ forms; this guide says how they look and respond.
 - A value among a closed list (an enum) is a chip (`ValueChip`), and one to choose among at most
   eight is a group of `ToggleChip` (`ChoiceChips`). What an extension brought into a project wears
   the tag of that extension (`ExtensionTag`).
+- A field that must be given, in a form built from what an extension declares, wears the word "Required"
+  at the right of its name (`tag` of `ValueEditor`); no sentence under it says the same.
 - A segmented switch between two views (form / code) takes the full width of its panel, and so
   does the choice of a setting in the drawer of a step ("If the step fails again", "No row");
   any other switch keeps its own size.

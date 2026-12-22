@@ -112,6 +112,19 @@ describe("the call of a node, read", () => {
     expect(nodeOf(workflowIn(index(text).elements)).node?.input).toEqual({ code: "{ ...input }" });
   });
 
+  it("keeps as code a step that does more than call its node", () => {
+    for (const body of [
+      'const a = await BasicAuth.hashPassword({ password: "" });\n    return a.hash;',
+      'if (ready) return BasicAuth.hashPassword({ password: "" });',
+      'return BasicAuth.hashPassword(await BasicAuth.hashPassword({ password: "" }));',
+    ]) {
+      expect(nodeOf(workflowIn(index(workflowWith(body)).elements)).node, body).toBeUndefined();
+    }
+    const comment =
+      '// Kept as sign-up keeps it.\n    return BasicAuth.hashPassword({ password: "" });';
+    expect(nodeOf(workflowIn(index(workflowWith(comment)).elements)).node).toBeDefined();
+  });
+
   it("leaves a call to something else, or a node of another application, without a node", () => {
     const elsewhere = workflowWith(
       "return BasicAuth.hashPassword({});",
@@ -125,6 +138,24 @@ describe("the call of a node, read", () => {
       { path: PATH, text },
     ]);
     expect(nodeOf(workflowIn(other.elements)).node).not.toHaveProperty("extension");
+  });
+
+  it("reads what an extension calls the fields of a node, in one or both languages", () => {
+    const fields = `fields: {
+    password: { label: { en: "Password", fr: "Mot de passe" } },
+    cost: { label: "Cost" },
+    other: { label: LABEL },
+  },
+  run:`;
+    const [node] = readFile(NODE.path, NODE.text.replace("run:", fields)).elements;
+    expect(node).toMatchObject({
+      fieldLabels: {
+        password: { en: "Password", fr: "Mot de passe" },
+        cost: { en: "Cost", fr: "Cost" },
+      },
+    });
+    expect(node).not.toHaveProperty("fieldLabels.other");
+    expect(readFile(NODE.path, NODE.text).elements[0]).not.toHaveProperty("fieldLabels");
   });
 
   it("says how each application calls a node, a draft of the node included", () => {

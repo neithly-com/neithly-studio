@@ -26,6 +26,10 @@ export const CLOSE = {
   notFound: 4404,
   idle: 4408,
   notInstalled: 4409,
+  /** The branch is being installed: the editor connects again when its job ends. */
+  installing: 4410,
+  /** The install of the branch failed: it is not tried again until the editor asks. */
+  installFailed: 4411,
   busy: 4429,
   failed: 4500,
 } as const;

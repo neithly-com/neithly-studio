@@ -446,6 +446,7 @@ export function ChoiceSelect({
  */
 export function SettingField({
   label,
+  hideLabel = false,
   value,
   asCode,
   placeholder,
@@ -458,6 +459,8 @@ export function SettingField({
   onCommit,
 }: {
   label: string;
+  /** Its label for a screen reader only: a title above says what the row is. */
+  hideLabel?: boolean;
   /** What the code says, as the drawer reads it; undefined when it is not said that way. */
   value: string | undefined;
   /**
@@ -556,7 +559,10 @@ export function SettingField({
   );
   return (
     <Field data-invalid={error ? true : undefined} className="gap-1">
-      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
+      <FieldLabel
+        htmlFor={id}
+        className={cn("text-xs text-muted-foreground", hideLabel && "sr-only")}
+      >
         {label}
       </FieldLabel>
       {stepper ? (

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import type { Transport } from "@repo/environment-reader";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { readCode } from "#src/code";
 import { run } from "#src/main";
@@ -298,10 +298,31 @@ describe("readCode", () => {
     expect([...code.versions]).toEqual(["ship-order@2"]);
   });
 
+  it("reads the modules and the applications whose routes ask the key", async () => {
+    const root = await mkdtemp(join(tmpdir(), "nocode-keys-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    await mkdir(join(root, "apps/api/src"), { recursive: true });
+    await mkdir(join(root, "apps/open/src"), { recursive: true });
+    await writeFile(join(root, "apps/api/.env.example"), "API_KEY=\n");
+    await writeFile(join(root, "apps/open/.env.example"), "API_KEY=\n");
+    await writeFile(join(root, "apps/api/src/a.controller.ts"), "  @ForKey()\n");
+    await writeFile(join(root, "nocode.extensions.json"), "{}");
+
+    const code = await readCode(root);
+
+    expect(code.lock).toBe("{}");
+    expect(code.keyed).toEqual(new Set(["api"]));
+  });
+
   it("reads a project with no apps/ as one that expects nothing", async () => {
     await rm(join(root, "apps"), { recursive: true });
 
-    expect(await readCode(root)).toEqual({ examples: new Map(), versions: new Set() });
+    expect(await readCode(root)).toEqual({
+      examples: new Map(),
+      lock: null,
+      keyed: new Set(),
+      versions: new Set(),
+    });
   });
 });
 

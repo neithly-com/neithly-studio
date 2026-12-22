@@ -36,6 +36,8 @@ const TRIGGER_CHARACTERS = [".", '"', "'", "`", "/", "@", "<", "#", " ", "*"];
 /** What the fake server received, and whether it closes as the executor does when not installed. */
 const received: Message[] = [];
 let closeWith: number | undefined;
+/** The address of each connection of the type checker, as the console opened it. */
+const urls: string[] = [];
 /** Set by a test, `initialize` is answered only when the test calls what this is given. */
 let holdInitialize: ((answer: () => void) => void) | undefined;
 /** The text of the file as the server has it: what the editor last sent. */
@@ -44,6 +46,7 @@ let text = "";
 beforeEach(() => {
   received.length = 0;
   closeWith = undefined;
+  urls.length = 0;
   holdInitialize = undefined;
   text = "";
 });
@@ -86,6 +89,7 @@ const lsp = ws.link("ws://*/api/projects/:projectId/repository/lsp");
 const server = lsp.addEventListener("connection", ({ client }) => {
   // The linter has its own socket (`?server=lint`), tested by its own handler below.
   if (new URL(client.url).searchParams.get("server") === "lint") return;
+  urls.push(String(client.url));
   if (closeWith !== undefined) {
     client.close(closeWith, "not_installed");
     return;
@@ -810,6 +814,83 @@ describe("the language server in the editor", () => {
     closeWith = undefined;
     await screen.getByRole("button", { name: "Reconnecter" }).click();
     await expect.element(screen.getByText("TypeScript prêt")).toBeVisible();
+  });
+});
+
+describe("the install the editor starts for a branch that has none", () => {
+  const installJob = (status: "running" | "failed") => ({
+    id: "0198f0b2-0000-7000-8000-0000000000d3",
+    kind: "install",
+    branch: "main",
+    commit: HEAD,
+    status,
+    createdAt: "2026-12-22T06:00:00Z",
+    startedAt: "2026-12-22T06:00:00Z",
+    endedAt: status === "running" ? null : "2026-12-22T06:01:00Z",
+    steps: [
+      {
+        name: "checkout",
+        status: "passed",
+        startedAt: "2026-12-22T06:00:00Z",
+        endedAt: "2026-12-22T06:00:01Z",
+        exitCode: 0,
+        output: "",
+      },
+      {
+        name: "install",
+        status: status === "running" ? "running" : "failed",
+        startedAt: "2026-12-22T06:00:01Z",
+        endedAt: status === "running" ? null : "2026-12-22T06:01:00Z",
+        exitCode: status === "running" ? null : 1,
+        output: status === "running" ? "" : "ERR_PNPM_LOCKFILE_CONFIG_MISMATCH",
+      },
+    ],
+  });
+  const withInstall = (job: ReturnType<typeof installJob>) =>
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", ({ request }) =>
+        HttpResponse.json({
+          jobs: new URL(request.url).searchParams.get("kind") === "install" ? [job] : [],
+        }),
+      ),
+    );
+
+  it("asks for it, says it is going on, and starts TypeScript when it is done", async () => {
+    closeWith = 4410;
+    withInstall(installJob("running"));
+    const screen = await renderApp(page);
+    await expect
+      .element(
+        screen.getByText("Installation de la branche en cours… TypeScript démarrera ensuite."),
+      )
+      .toBeVisible();
+    expect(urls[0]).toContain("install=1");
+    // Nothing to press: it goes by itself.
+    expect(screen.getByRole("button", { name: "Reconnecter" }).elements()).toHaveLength(0);
+
+    // Its job ended and the branch is installed: no more answer of « installing ».
+    closeWith = undefined;
+    withInstall({ ...installJob("running"), status: "passed" } as never);
+    await expect.element(screen.getByText("TypeScript prêt"), { timeout: 8_000 }).toBeVisible();
+  });
+
+  it("says when it failed, shows its log, and asks for another try only when told to", async () => {
+    closeWith = 4411;
+    withInstall(installJob("failed"));
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText("L'installation de la branche a échoué.")).toBeVisible();
+    // Not tried again by itself: one connection, and the person decides.
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    expect(urls).toHaveLength(1);
+
+    await screen.getByRole("button", { name: "Voir le journal" }).click();
+    await expect.element(screen.getByText("ERR_PNPM_LOCKFILE_CONFIG_MISMATCH")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+
+    closeWith = undefined;
+    await screen.getByRole("button", { name: "Réessayer" }).click();
+    await expect.element(screen.getByText("TypeScript prêt")).toBeVisible();
+    expect(urls.at(-1)).toContain("install=retry");
   });
 });
 

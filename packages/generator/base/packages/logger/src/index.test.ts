@@ -60,6 +60,17 @@ describe("createLoggerOptions", () => {
     expect(ignore({ method: "GET", url: "/administrators" })).toBe(false);
   });
 
+  it("writes a failure as an error and a refusal as a warning", () => {
+    const { customLogLevel } = createLoggerOptions("info");
+    const levelOf = (statusCode: number) => customLogLevel({ method: "POST" }, { statusCode });
+
+    expect(levelOf(500)).toBe("error");
+    expect(levelOf(503)).toBe("error");
+    expect(levelOf(401)).toBe("warn");
+    expect(levelOf(409)).toBe("warn");
+    expect(levelOf(201)).toBe("info");
+  });
+
   it("redacts the URL and the body of an HTTP error, and the client of a pg error", () => {
     const line = logged((logger) =>
       logger.error(

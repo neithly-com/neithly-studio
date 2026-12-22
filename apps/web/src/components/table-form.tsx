@@ -1,8 +1,9 @@
+import { Popover } from "@base-ui/react/popover";
 import type { IndexedTable, TableColumn, TableEdit, TableReference } from "@repo/element-index";
 import { isSqlName } from "@repo/element-index";
 import type { OldVersionColumn } from "@repo/schemas";
-import { BookText, Plus } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { BookText, Ellipsis, Plus } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, useCallback, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import {
@@ -21,12 +22,14 @@ import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
+import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { ValueChip } from "#src/components/ui/value-chip";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/lib/data/type-words";
 import { listOf } from "#src/lib/format";
 import { useCanWrite } from "#src/lib/rights";
+import { cn } from "#src/lib/utils";
 
 // The form of a table (gardening test of 2026-12-14, J3): its columns, each renamed, made optional
 // or required, or taken off, and one added with the row of « Nouvelle table », written in its file.
@@ -106,6 +109,25 @@ export function keyOffset(text: string, name: string, definition: number) {
   return match ? match.index + (match[1]?.length ?? 0) : undefined;
 }
 
+/** Under this width, the card holds neither the column of the constraints nor a row of buttons. */
+const NARROW_PX = 720;
+
+/** Whether the element given the ref is narrower than {@link NARROW_PX}. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  const ref = useCallback((element: HTMLElement | null) => {
+    if (!element) return undefined;
+    const observer = new ResizeObserver(() => {
+      const width = element.offsetWidth;
+      // None while the pane is hidden: what it showed stays.
+      if (width > 0) setNarrow(width < NARROW_PX);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [narrow, ref] as const;
+}
+
 export function TableForm({
   table,
   place,
@@ -129,6 +151,7 @@ export function TableForm({
   const canWrite = useCanWrite();
   const titleId = useId();
   const rulesId = useId();
+  const [narrow, sizeRef] = useNarrow();
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
   const disabled = !edits || locked || sending;
@@ -162,9 +185,10 @@ export function TableForm({
     );
   };
 
-  const head = "px-3 py-2 font-medium whitespace-nowrap";
+  const head = `py-2 font-medium whitespace-nowrap ${narrow ? "px-2" : "px-3"}`;
   return (
     <section
+      ref={sizeRef}
       aria-labelledby={titleId}
       className="flex flex-col gap-3 rounded-xl border bg-card p-4"
     >
@@ -209,7 +233,7 @@ export function TableForm({
               <th
                 scope="col"
                 // Over the card, as its row is: the cells pass under it.
-                className={`${head} sticky left-0 z-1 w-40 bg-card bg-linear-to-r from-muted/50 to-muted/50`}
+                className={`${head} sticky left-0 z-1 bg-card bg-linear-to-r from-muted/50 to-muted/50 ${narrow ? "w-32" : "w-40"}`}
               >
                 {t("heads.column")}
               </th>
@@ -222,9 +246,12 @@ export function TableForm({
               <th scope="col" className={head}>
                 {t("heads.default")}
               </th>
-              <th scope="col" className={head}>
-                {t("heads.constraints")}
-              </th>
+              {/* In a narrow card, its chips are under the name and its button in the menu. */}
+              {!narrow && (
+                <th scope="col" className={head}>
+                  {t("heads.constraints")}
+                </th>
+              )}
               <th scope="col" className="px-1">
                 <span className="sr-only">{t("heads.remove")}</span>
               </th>
@@ -234,6 +261,7 @@ export function TableForm({
             {table.columns.map((column, index) => (
               <ColumnLine
                 key={keyOf(table.columns, index)}
+                narrow={narrow}
                 column={column}
                 type={typeOf(column, tables)}
                 disabled={disabled}
@@ -332,6 +360,17 @@ export function TableForm({
           </tbody>
         </table>
       </div>
+      <WritersOnly>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={disabled}
+          onClick={addAtOnce}
+        >
+          <Plus aria-hidden /> {t("column.add")}
+        </Button>
+      </WritersOnly>
       {table.checks && table.checks.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <h3 id={rulesId} className="text-xs font-medium text-muted-foreground">
@@ -380,17 +419,6 @@ export function TableForm({
           write(() => edits!.edit({ kind: "index-remove", table: place, at: index.at.from }))
         }
       />
-      <WritersOnly>
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          disabled={disabled}
-          onClick={addAtOnce}
-        >
-          <Plus aria-hidden /> {t("column.add")}
-        </Button>
-      </WritersOnly>
       <FormError message={error} />
     </section>
   );
@@ -398,6 +426,7 @@ export function TableForm({
 
 /** A column of the table: its name written when the field is left or on Entrée, Échap undoing it. */
 function ColumnLine({
+  narrow,
   column,
   type,
   disabled,
@@ -411,6 +440,7 @@ function ColumnLine({
   defaultDisabled,
   constraints,
 }: {
+  narrow: boolean;
   column: TableColumn;
   type: string;
   disabled: boolean;
@@ -458,8 +488,30 @@ function ColumnLine({
       setName(column.name);
     }
   };
+  const pad = narrow ? "px-2" : "px-3";
   const fill = defaultOf(column);
   const [documenting, setDocumenting] = useState(false);
+  // What it says of itself: a reader has nothing to open when it says nothing.
+  const documentationButton = (canWrite ||
+    column.label !== undefined ||
+    column.doc !== undefined) && (
+    <IconButton
+      type="button"
+      label={t("tableDoc.open", { name: column.name })}
+      aria-expanded={documenting}
+      onClick={() => setDocumenting(!documenting)}
+    >
+      <BookText aria-hidden />
+    </IconButton>
+  );
+  const removeButton = canWrite && !key && (
+    <RemoveButton
+      type="button"
+      label={t("column.remove", { name: column.name })}
+      disabled={disabled}
+      onClick={() => void onRemove()}
+    />
+  );
   return (
     <>
       <tr className="border-t">
@@ -468,7 +520,7 @@ function ColumnLine({
           <Input
             variant="inline"
             value={name}
-            className="w-full min-w-32 font-mono"
+            className={cn("w-full font-mono", narrow ? "min-w-24" : "min-w-32")}
             autoComplete="off"
             spellCheck={false}
             aria-label={t("column.name", { name: column.name })}
@@ -481,8 +533,13 @@ function ColumnLine({
           {column.label !== undefined && (
             <span className="block px-2 text-xs text-muted-foreground">{column.label}</span>
           )}
+          {narrow && (
+            <div className="px-2 pb-1 empty:hidden">
+              <Chips chips={columnChipsOf(column)} />
+            </div>
+          )}
         </th>
-        <td className="px-3 py-1 whitespace-nowrap">
+        <td className={cn("py-1 whitespace-nowrap", pad)}>
           <div className="flex items-center justify-between gap-1">
             <span>
               {type}
@@ -505,7 +562,7 @@ function ColumnLine({
             )}
           </div>
         </td>
-        <td className="px-3 py-1">
+        <td className={cn("py-1", pad)}>
           <Checkbox
             aria-label={t("column.optional", { name: column.name })}
             title={key ? keyNote : undefined}
@@ -514,7 +571,7 @@ function ColumnLine({
             onChange={(changed) => void onOptional(changed.target.checked)}
           />
         </td>
-        <td className="min-w-36 px-3 py-1 text-xs text-muted-foreground">
+        <td className={cn("py-1 text-xs text-muted-foreground", pad, !narrow && "min-w-36")}>
           <ColumnDefaultCell
             column={column}
             said={fill?.said}
@@ -523,42 +580,48 @@ function ColumnLine({
             onDefault={onDefault}
           />
         </td>
-        <td className="px-3 py-1">
-          <div className="flex min-w-36 items-center gap-1">
-            {/* The chips take the cell, the button at its end: no chip under another. */}
-            <div className="min-w-0 flex-1">
-              <Chips chips={columnChipsOf(column)} />
+        {!narrow && (
+          <td className="px-3 py-1">
+            <div className="flex min-w-36 items-center gap-1">
+              {/* The chips take the cell, the button at its end: no chip under another. */}
+              <div className="min-w-0 flex-1">
+                <Chips chips={columnChipsOf(column)} />
+              </div>
+              {constraints}
             </div>
-            {constraints}
-          </div>
-        </td>
+          </td>
+        )}
         <td className="px-1 py-1">
-          <div className="flex items-center">
-            {/* What it says of itself: a reader has nothing to open when it says nothing. */}
-            {(canWrite || column.label !== undefined || column.doc !== undefined) && (
-              <IconButton
-                type="button"
-                label={t("tableDoc.open", { name: column.name })}
-                aria-expanded={documenting}
-                onClick={() => setDocumenting(!documenting)}
-              >
-                <BookText aria-hidden />
-              </IconButton>
-            )}
-            {canWrite && !key && (
-              <RemoveButton
-                type="button"
-                label={t("column.remove", { name: column.name })}
-                disabled={disabled}
-                onClick={() => void onRemove()}
+          {narrow && (constraints || documentationButton || removeButton) ? (
+            // A narrow card holds no row of buttons: they are one menu, which keeps their names.
+            <PopoverRoot>
+              <Popover.Trigger
+                render={
+                  <IconButton label={t("table.actions", { name: column.name })}>
+                    <Ellipsis aria-hidden />
+                  </IconButton>
+                }
               />
-            )}
-          </div>
+              <PopoverPopup
+                label={t("table.actions", { name: column.name })}
+                className="flex items-center gap-1 p-1"
+              >
+                {constraints}
+                {documentationButton}
+                {removeButton}
+              </PopoverPopup>
+            </PopoverRoot>
+          ) : (
+            <div className="flex items-center">
+              {documentationButton}
+              {removeButton}
+            </div>
+          )}
         </td>
       </tr>
       {documenting && (
         <tr>
-          <td colSpan={6} className="px-3 pb-2">
+          <td colSpan={narrow ? 5 : 6} className="px-3 pb-2">
             <TableDocumentation
               subject={column.name}
               label={column.label}

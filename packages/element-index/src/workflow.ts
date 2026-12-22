@@ -281,6 +281,19 @@ export function nodeCallOf(
 /** What `src/extensions.ts` exports that is no extension: its lists. */
 const NOT_NODES = new Set(["EXTENSIONS", "EXTENSION_SERVICES"]);
 
+/**
+ * Whether a body only gives or runs one expression: a form of the node it calls would hide any
+ * other statement, a check of what the node gave or a second call.
+ */
+function saysOneThing(body: SyntaxNode) {
+  if (body.name !== "Block") return true;
+  const [statement, ...rest] = children(body);
+  return (
+    rest.length === 0 &&
+    (statement?.name === "ReturnStatement" || statement?.name === "ExpressionStatement")
+  );
+}
+
 /** What a body does, read from its calls: an HTTP call, a function, or code, a node's among it. */
 function workOf(
   body: SyntaxNode | undefined | null,
@@ -303,7 +316,10 @@ function workOf(
       };
     }
     const node = nodeCallOf(call, source, imports);
-    if (node) return { does: "code" as const, node };
+    if (node) {
+      const others = calls.filter((each) => nodeCallOf(each, source, imports)).length > 1;
+      return { does: "code" as const, ...(others || !saysOneThing(body) ? {} : { node }) };
+    }
     // A block the generator calls: `sendInvoiceBlock.run(…)`.
     if (callee?.length === 2 && callee[1] === "run") {
       return { does: "function" as const, detail: callee[0] };

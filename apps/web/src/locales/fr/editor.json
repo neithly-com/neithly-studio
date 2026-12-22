@@ -381,6 +381,8 @@
     "connecting": "TypeScript démarre…",
     "ready": "TypeScript prêt",
     "not-installed": "TypeScript attend l'installation de la branche : lancez ses vérifications.",
+    "installing": "Installation de la branche en cours… TypeScript démarrera ensuite.",
+    "install-failed": "L'installation de la branche a échoué.",
     "busy": "Trop d'éditeurs ouverts sur ce projet : fermez-en un.",
     "unavailable": "TypeScript ne répond pas.",
     "closed": "TypeScript s'est arrêté."
@@ -700,6 +702,8 @@
     "lines_other": "{{count, number}} lignes",
     "readAt": "lu à {{commit}}",
     "reconnect": "Reconnecter",
+    "installLog": "Voir le journal",
+    "installRetry": "Réessayer",
     "readAgain": "Relire"
   },
   "elements": {

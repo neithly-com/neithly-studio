@@ -482,7 +482,7 @@ export function ApplicationView({
             content: (
               <RoutesSection
                 routes={routes}
-                base={deployment.url}
+                base={environment.deployedByTool ? undefined : deployment.url}
                 place={place}
                 branch={environment.branch}
                 workflowOf={workflowOf}

@@ -1,6 +1,6 @@
 import { servesAdmin } from "@repo/schemas";
 import { Link } from "@tanstack/react-router";
-import { Activity, AppWindow, ChartColumn, CircleX, ScrollText, Server } from "lucide-react";
+import { Activity, AppWindow, ChartColumn, CircleX, Lock, ScrollText, Server } from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -184,24 +184,31 @@ function Applications({
                   const look = lookOf(deployment !== undefined, state, health.isError);
                   const Icon = application.type === "web" ? AppWindow : Server;
                   const awaited = awaitsTheTool(environment, application);
-                  const address = deployment ? (
-                    <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
-                      {deployment.url}
-                    </code>
-                  ) : awaited !== undefined ? (
-                    <span className="text-muted-foreground">{awaited}</span>
-                  ) : (
-                    <WritersOnly>
-                      <Link
-                        {...environmentSettingsLink(place)}
-                        hash={application.slug}
-                        aria-label={t("applications.addAddressOf", { name: application.name })}
-                        className={cn("hit-area whitespace-nowrap", sentenceLink)}
-                      >
-                        {t("applications.addAddress")}
-                      </Link>
-                    </WritersOnly>
-                  );
+                  const address =
+                    deployment && environment.deployedByTool ? (
+                      // An address of the server of the tool, which nothing else reaches (ADR 0020).
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <Lock aria-hidden className="size-3.5 shrink-0" />{" "}
+                        {t("applications.fromTheToolOnly")}
+                      </span>
+                    ) : deployment ? (
+                      <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
+                        {deployment.url}
+                      </code>
+                    ) : awaited !== undefined ? (
+                      <span className="text-muted-foreground">{awaited}</span>
+                    ) : (
+                      <WritersOnly>
+                        <Link
+                          {...environmentSettingsLink(place)}
+                          hash={application.slug}
+                          aria-label={t("applications.addAddressOf", { name: application.name })}
+                          className={cn("hit-area whitespace-nowrap", sentenceLink)}
+                        >
+                          {t("applications.addAddress")}
+                        </Link>
+                      </WritersOnly>
+                    );
                   return (
                     <tr key={application.id}>
                       <th scope="row" className={cn(CELL, "font-normal")}>

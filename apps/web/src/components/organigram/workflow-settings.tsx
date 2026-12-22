@@ -307,6 +307,7 @@ export function WorkflowSettings({
   onRule,
   onAddRule,
   onOpen,
+  route,
   routeAccess,
 }: {
   workflow: IndexedWorkflow;
@@ -329,6 +330,8 @@ export function WorkflowSettings({
   onOpen?: ((path: string) => void) | undefined;
   /** Who may call its route, where its controller says it and can be changed (ADR 0041). */
   routeAccess?: ReactNode;
+  /** The route of an HTTP workflow as it can be changed; read only without it. */
+  route?: ReactNode;
 }) {
   const { t } = useTranslation(["parts", "workflows"]);
   const { trigger } = workflow;
@@ -371,7 +374,7 @@ export function WorkflowSettings({
           onEdit={onEdit}
         />
         <KindChoice workflow={workflow} disabled={locked} onEdit={onEdit} />
-        {trigger.type === "http" && <RouteOf trigger={trigger} />}
+        {trigger.type === "http" && (route ?? <RouteOf trigger={trigger} />)}
         {trigger.type === "http" && routeAccess}
       </Card>
       <Card
@@ -450,7 +453,7 @@ export function WorkflowSettings({
  * The route that calls an HTTP workflow, read only: in a generated app, `route` only says it to
  * the admin API, and the controller of its module serves it. Both change together, in code.
  */
-function RouteOf({ trigger }: { trigger: { method?: string; path?: string } }) {
+export function RouteOf({ trigger }: { trigger: { method?: string; path?: string } }) {
   const { t } = useTranslation("parts");
   const id = useId();
   const whole = trigger.method !== undefined && trigger.path !== undefined;
