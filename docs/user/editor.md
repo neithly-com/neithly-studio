@@ -136,7 +136,9 @@ In the list of names a value can refer to, those of another type than the field 
 Add a column, choose its type, its default and its constraints. You never write the migration:
 after the commit, the tool generates it with drizzle-kit and commits it in turn. If a column may
 have been renamed rather than deleted and created, it asks you. It does not ask about a column you
-renamed with the tool, in its form or in the Code view: the tool keeps its values.
+renamed with the tool, in its form or in the Code view: the tool keeps its values. When TypeScript
+does not answer (the branch is not installed yet, or it is not responding), a column renamed in the form
+is renamed in its file only, and the form says so: the code that reads it is not followed.
 
 **Uniqueness and indexes** lists what covers several columns: _Unique over nom, ville_ forbids two rows with the same pair, an index makes searches on its columns faster. Add one with its button: the block shows its kind and a list of the columns with a search, whose picks become chips; their order is the order of the index (drag a chip, or move it with Alt and the arrows). Remove one with its trash can. They are written as the third argument of the table in the code.
 
