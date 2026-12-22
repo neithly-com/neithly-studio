@@ -77,7 +77,10 @@ forms; this guide says how they look and respond.
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
 - An icon says what it does in a tooltip, `IconButton` or `Tooltip` (`components/ui/tooltip.tsx`), never
-  in a native `title`, which cannot be styled and never shows on a touch screen. A popover opened
+  in a native `title`, which cannot be styled and never shows on a touch screen. The lint (`react/forbid-dom-props`)
+  refuses a `title` on any HTML element. The one exception is `CutText` (`components/ui/cut-text.tsx`): a text
+  cut with an ellipsis, or a name that a test or a screen reader reads from its `title`, keeps its whole
+  value there, which the layout check of the e2e looks for and a tooltip does not give. A popover opened
   from a button points at it with a notch (`PopoverPopup`, `NOTCH_CLASS`).
 - Code is in colour wherever it is shown: the editors, the search results, the fenced blocks of a
   Markdown text (by their language), the JSON of a log line (`CodeTokens`). Chart lines that tell

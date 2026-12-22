@@ -29,6 +29,7 @@ import {
 import { NewerVersionLink } from "#src/components/tool-version/newer-version-link";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { accountLink, extensionsLink, peopleLink, settingsLink } from "#src/lib/links";
 import {
   closeNavigation,
@@ -221,20 +222,21 @@ function SidebarContent({
         {/* Its name starts with the words it shows (WCAG 2.5.3); its key, drawn over its end, is
             no word of it: it is in `aria-keyshortcuts`, as on the buttons of an icon. */}
         <div className="group/palette relative my-1">
-          <button
-            type="button"
-            onClick={() => onOpenPalette()}
-            title={t("nav.goToWithKey", { key: keyLabel(KEYMAP.palette.keys) })}
-            aria-label={t("nav.goToHint")}
-            aria-keyshortcuts={ariaKeyShortcuts(KEYMAP.palette.keys)}
-            className={cn(
-              "flex items-center gap-2 rounded-md border bg-background/60 text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11",
-              rail ? RAIL_ITEM : "w-full px-2 py-1.5",
-            )}
-          >
-            <Search aria-hidden className="size-4 shrink-0" />
-            {!rail && <span>{t("nav.goTo")}</span>}
-          </button>
+          <Tooltip content={t("nav.goToWithKey", { key: keyLabel(KEYMAP.palette.keys) })}>
+            <button
+              type="button"
+              onClick={() => onOpenPalette()}
+              aria-label={t("nav.goToHint")}
+              aria-keyshortcuts={ariaKeyShortcuts(KEYMAP.palette.keys)}
+              className={cn(
+                "flex items-center gap-2 rounded-md border bg-background/60 text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11",
+                rail ? RAIL_ITEM : "w-full px-2 py-1.5",
+              )}
+            >
+              <Search aria-hidden className="size-4 shrink-0" />
+              {!rail && <span>{t("nav.goTo")}</span>}
+            </button>
+          </Tooltip>
           {!rail && (
             <Kbd className="pointer-events-none absolute top-1/2 right-[calc(0.5rem+1px)] -translate-y-1/2 text-muted-foreground transition-colors group-hover/palette:text-foreground pointer-coarse:hidden">
               {keyLabel(KEYMAP.palette.keys)}
@@ -303,22 +305,23 @@ function SidebarContent({
           rail={rail}
         />
         {/* A touch screen has no keyboard to learn. */}
-        <button
-          type="button"
-          onClick={() => onOpenShortcuts()}
-          title={t("nav.shortcutsWithKey", { key: keyLabel(KEYMAP.shortcuts.keys) })}
-          className={cn(ROW, "pointer-coarse:hidden", rail ? RAIL_ITEM : "px-2 py-1.5")}
-        >
-          <Keyboard aria-hidden />
-          {rail ? (
-            <span className="sr-only">{t("nav.shortcuts")}</span>
-          ) : (
-            <>
-              <span>{t("nav.shortcuts")}</span>
-              <Kbd className="ml-auto">?</Kbd>
-            </>
-          )}
-        </button>
+        <Tooltip content={t("nav.shortcutsWithKey", { key: keyLabel(KEYMAP.shortcuts.keys) })}>
+          <button
+            type="button"
+            onClick={() => onOpenShortcuts()}
+            className={cn(ROW, "pointer-coarse:hidden", rail ? RAIL_ITEM : "px-2 py-1.5")}
+          >
+            <Keyboard aria-hidden />
+            {rail ? (
+              <span className="sr-only">{t("nav.shortcuts")}</span>
+            ) : (
+              <>
+                <span>{t("nav.shortcuts")}</span>
+                <Kbd className="ml-auto">?</Kbd>
+              </>
+            )}
+          </button>
+        </Tooltip>
         <SignOutButton rail={rail} />
       </div>
     </>

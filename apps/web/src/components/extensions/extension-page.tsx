@@ -38,6 +38,7 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { PageTabs } from "#src/components/ui/page-tabs";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { extensionsLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -509,9 +510,9 @@ function Source({ extension, onRemoved }: { extension: ExtensionItem; onRemoved:
             <span className="font-mono">{source.ref}</span>
           </Row>
           <Row label={t("panel.commit")}>
-            <span className="font-mono" title={source.commit}>
-              {source.commit.slice(0, 7)}
-            </span>
+            <Tooltip content={source.commit}>
+              <span className="font-mono">{source.commit.slice(0, 7)}</span>
+            </Tooltip>
           </Row>
           <Row label={t("panel.installedAt")}>
             <Time value={source.installedAt} />

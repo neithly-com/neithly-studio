@@ -10,7 +10,9 @@ import {
   TierBadge,
 } from "#src/components/extensions/extension-look";
 import type { listingOf } from "#src/components/extensions/listing";
+import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -57,22 +59,23 @@ export function ExtensionCard({
                 {extension.name}
               </Link>
             </Heading>
-            <span
+            <CutText
               className="truncate font-mono text-xs text-muted-foreground"
               title={extension.source.repository}
             >
               {extension.source.repository}
-            </span>
+            </CutText>
           </div>
           <TierBadge tier={extension.tier} />
         </div>
         {/* Two lines kept even when it has none: the chips of the cards of a row stay level. */}
-        <p
+        <CutText
+          as="p"
           className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground"
           title={extension.description ?? undefined}
         >
           {extension.description}
-        </p>
+        </CutText>
         <ul className="flex min-w-0 flex-wrap gap-1.5 text-xs">
           <li className={cn("rounded-md px-1.5 leading-5 font-medium", color.tint, color.text)}>
             {t(`type.${extension.type}`)}
@@ -92,22 +95,22 @@ export function ExtensionCard({
             </li>
           )}
           {listing?.listed === false && (
-            <li
-              className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 leading-5 text-muted-foreground"
-              title={t("market.unlistedHint")}
-            >
-              <Link2 aria-hidden className="size-3" />
-              {t("market.unlisted")}
-            </li>
+            <Tooltip content={t("market.unlistedHint")}>
+              <li className="inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 leading-5 text-muted-foreground">
+                <Link2 aria-hidden className="size-3" />
+                {t("market.unlisted")}
+              </li>
+            </Tooltip>
           )}
           {extension.tools.length > 0 && (
-            <li
-              className="inline-flex items-center gap-1 rounded-md border px-1.5 leading-5"
-              title={extension.tools.map((tool) => `${tool.name} ${tool.version}`).join(" · ")}
+            <Tooltip
+              content={extension.tools.map((tool) => `${tool.name} ${tool.version}`).join(" · ")}
             >
-              <Wrench aria-hidden className="size-3 text-muted-foreground" />
-              {extension.tools.map((tool) => tool.name).join(", ")}
-            </li>
+              <li className="inline-flex items-center gap-1 rounded-md border px-1.5 leading-5">
+                <Wrench aria-hidden className="size-3 text-muted-foreground" />
+                {extension.tools.map((tool) => tool.name).join(", ")}
+              </li>
+            </Tooltip>
           )}
         </ul>
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">

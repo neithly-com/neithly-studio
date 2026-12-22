@@ -24,6 +24,7 @@ import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { useAppKinds } from "#src/lib/applications-read";
 import { listOf } from "#src/lib/format";
@@ -365,24 +366,24 @@ export function NewApplicationDialog({
               aria-describedby={`${id}-port-hint`}
               onChange={(changed) => setTypedPort(changed.target.value)}
             />
-            <span
-              id={`${id}-port-hint`}
-              className="text-sm text-muted-foreground"
-              title={takenPorts
+            <Tooltip
+              content={takenPorts
                 .map((each) =>
                   t("common:labelled", { label: String(each), text: taken.get(each) ?? "" }),
                 )
                 .join(" · ")}
             >
-              {!portsRead
-                ? t("newApplication.readingPorts")
-                : takenPorts.length === 0
-                  ? t("newApplication.noPortTaken")
-                  : t("newApplication.portsTaken", {
-                      count: takenPorts.length,
-                      ports: listOf(takenPorts.map(String)),
-                    })}
-            </span>
+              <span id={`${id}-port-hint`} className="text-sm text-muted-foreground">
+                {!portsRead
+                  ? t("newApplication.readingPorts")
+                  : takenPorts.length === 0
+                    ? t("newApplication.noPortTaken")
+                    : t("newApplication.portsTaken", {
+                        count: takenPorts.length,
+                        ports: listOf(takenPorts.map(String)),
+                      })}
+              </span>
+            </Tooltip>
           </div>
           {portError !== undefined && <FieldError>{portError}</FieldError>}
         </Field>

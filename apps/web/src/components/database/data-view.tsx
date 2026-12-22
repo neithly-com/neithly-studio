@@ -56,6 +56,7 @@ import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
 import { textLink } from "#src/components/ui/text-link";
@@ -334,7 +335,8 @@ function TableRows({
               // What names the row it points at, which leads to it in its table.
               const name = pointed.get(column.name)?.get(text);
               return (
-                <button
+                <CutText
+                  as="button"
                   type="button"
                   title={i18n.t("database:relation.rowIn", {
                     value: name === undefined ? text : `${name} · ${text}`,
@@ -350,13 +352,13 @@ function TableRows({
                   )}
                 >
                   <span className="truncate">{name ?? text}</span>
-                </button>
+                </CutText>
               );
             }
             return (
-              <span title={text} className="block truncate">
+              <CutText title={text} className="block truncate">
                 {text}
-              </span>
+              </CutText>
             );
           },
         }),
@@ -681,14 +683,14 @@ function TableRows({
                                 editor={editor(column.name)}
                               />
                             </span>
-                            <span
-                              className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground"
+                            <CutText
                               title={under}
+                              className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground"
                             >
                               {/* Its icon and its colour say the family; the words stay one text. */}
                               <TypeBadge type={column.type} iconOnly className="shrink-0" />
                               <span className="truncate">{under}</span>
-                            </span>
+                            </CutText>
                           </span>
                           <ResizeHandle
                             label={column.name}

@@ -66,6 +66,7 @@ import type { DeletionPlan } from "#src/components/deletion-plan";
 import { MoveFileDialog } from "#src/components/move-file-dialog";
 import { sourceOf } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { CutText } from "#src/components/ui/cut-text";
 import { Input } from "#src/components/ui/input";
 import { menuItem } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
@@ -992,8 +993,10 @@ export function FileExplorer({
         const secondary = secondaryFiles !== "normal" && isSecondary(entry.path);
         const draggable = movable(entry);
         return (
-          <div
+          <CutText
+            as="div"
             key={entry.path}
+            title={submodule ? t("explorer.submodule") : entry.path}
             role="treeitem"
             data-path={entry.path}
             aria-level={row.level}
@@ -1016,7 +1019,6 @@ export function FileExplorer({
             // Greyed, it says so to a screen reader too, apart from its name.
             aria-description={secondary ? t("explorer.secondary") : undefined}
             tabIndex={entry.path === current ? 0 : -1}
-            title={submodule ? t("explorer.submodule") : entry.path}
             style={indent}
             draggable={draggable || undefined}
             onPointerDown={draggable ? press.onPointerDown : undefined}
@@ -1088,7 +1090,7 @@ export function FileExplorer({
                 {mark.attention && "!"}
               </span>
             )}
-          </div>
+          </CutText>
         );
       })}
     </div>

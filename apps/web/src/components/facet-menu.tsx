@@ -3,6 +3,7 @@ import { Check, ChevronDown, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CutText } from "#src/components/ui/cut-text";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { formatCount } from "#src/lib/format";
 import { cn } from "#src/lib/utils";
@@ -88,12 +89,12 @@ export function FacetMenu({
           </span>
           <span className="inline-flex min-w-0 items-center gap-1 font-medium">
             {chosen.length === 1 && chosen[0]!.icon}
-            <span
+            <CutText
               title={chosen.map((option) => option.label).join(", ") || undefined}
               className="max-w-[14rem] truncate"
             >
               {said}
-            </span>
+            </CutText>
           </span>
           <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         </Menu.Trigger>

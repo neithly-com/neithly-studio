@@ -24,6 +24,7 @@ import {
 import { KindChip, Matched } from "#src/components/ui/completion";
 import { menuItem } from "#src/components/ui/menu";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { STATUS_TEXT } from "#src/components/use-language-server";
 import { placeUnder } from "#src/lib/editor/text-offset";
 import { announce } from "#src/lib/ui/announce";
@@ -625,18 +626,19 @@ export function ExpressionField({
           </div>
         </div>
         {onShowCode && (
-          <button
-            type="button"
-            title={t("expression.openAtValue")}
-            className={cn(
-              textLink,
-              "inline-flex h-[18px] items-center gap-1 self-end rounded-sm text-[11.5px] whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            )}
-            onClick={onShowCode}
-          >
-            <Code aria-hidden className="size-3.5" />
-            {t("expression.open")}
-          </button>
+          <Tooltip content={t("expression.openAtValue")}>
+            <button
+              type="button"
+              className={cn(
+                textLink,
+                "inline-flex h-[18px] items-center gap-1 self-end rounded-sm text-[11.5px] whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              )}
+              onClick={onShowCode}
+            >
+              <Code aria-hidden className="size-3.5" />
+              {t("expression.open")}
+            </button>
+          </Tooltip>
         )}
       </div>
       {open && (

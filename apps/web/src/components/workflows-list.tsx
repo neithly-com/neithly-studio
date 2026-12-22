@@ -18,6 +18,7 @@ import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar
 import { statusClass } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { filedBy } from "#src/lib/application-groups";
@@ -617,13 +618,13 @@ function Version({ row }: { row: WorkflowRow }) {
     <>
       v{row.version}
       {row.older > 0 && (
-        <span
+        <CutText
           title={t("otherVersions", { versions: others })}
           className="ml-1 cursor-help text-xs text-muted-foreground underline decoration-dotted underline-offset-2"
         >
           <span aria-hidden>+{row.older}</span>
           <span className="sr-only"> ({t("otherVersionsAside", { versions: others })})</span>
-        </span>
+        </CutText>
       )}
     </>
   );

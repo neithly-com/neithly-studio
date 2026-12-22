@@ -40,6 +40,7 @@ import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { STATUS_TEXT, TONE_SURFACE } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { Fact } from "#src/components/ui/fact";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
@@ -47,6 +48,7 @@ import { Segmented } from "#src/components/ui/segmented";
 import { Shown } from "#src/components/ui/shown";
 import { Switch } from "#src/components/ui/switch";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { languageOf } from "#src/lib/editor/files";
 import {
@@ -578,17 +580,17 @@ export function WorkflowView({
             {durable && current !== undefined && (
               // The commit that created the version (ADR 0022): its id, unique where the number
               // is not, once the history of its branch is read.
-              <span className="font-mono" title={t("currentVersion")}>
+              <CutText className="font-mono" title={t("currentVersion")}>
                 v{current}
                 {started && (
                   <>
                     {" · "}
-                    <abbr title={started.commit} className="no-underline">
-                      {started.commit.slice(0, 7)}
-                    </abbr>
+                    <Tooltip content={started.commit}>
+                      <abbr className="no-underline">{started.commit.slice(0, 7)}</abbr>
+                    </Tooltip>
                   </>
                 )}
-              </span>
+              </CutText>
             )}
             {row && (
               <Link
@@ -1129,9 +1131,11 @@ function Versions({
                 <td className="px-3 py-2 whitespace-nowrap">
                   {started ? (
                     <>
-                      <abbr title={started.commit} className="font-mono text-xs no-underline">
-                        {started.commit.slice(0, 7)}
-                      </abbr>{" "}
+                      <Tooltip content={started.commit}>
+                        <abbr className="font-mono text-xs no-underline">
+                          {started.commit.slice(0, 7)}
+                        </abbr>
+                      </Tooltip>{" "}
                       <span className="text-muted-foreground">
                         · <Time value={started.at} />
                       </span>
