@@ -1,6 +1,6 @@
 # 0062. Access by project, and invitation links that can be read again
 
-Date: 22 December 2026. Status: accepted, not built yet. Changes two points of 0039: a member no
+Date: 22 December 2026. Status: accepted, built (#1041). Changes two points of 0039: a member no
 longer reaches every project, and the link of an invitation is no longer shown only once.
 
 ## Context
@@ -20,8 +20,8 @@ projects, and that a link that waits can be read again, by the admins alone.
 - **An admin reaches every project** and needs no row. **A developer or a reader reaches the
   projects they are assigned to**, and none by default.
 - **Only an admin creates a project**, with a session or with an API key of theirs that may write.
-  So this route does not use `@AdminOnly()`, which refuses every key (0053): a key stays unable to
-  reach the people, and an admin's script may still make a project.
+  So this route does not use `@AdminOnly()`, which refuses every key (0053), but `@AdminRole()`: a
+  key stays unable to reach the people, and an admin's script may still make a project.
 - **A project someone does not reach does not exist for them**: its routes answer the 404
   `no_such_project` of an unknown id, not a 403, which would tell that it exists.
 
@@ -38,7 +38,8 @@ projects, and that a link that waits can be read again, by the admins alone.
   applications that use an extension. Removing an extension used in a project the caller does not
   reach is still refused, without naming that project.
 - **API keys, and so the MCP server, need nothing of their own**: a key acts as its account, so it
-  reaches the projects of its account and no other.
+  reaches the projects of its account and no other. The role asked is the one of the account, not of
+  the request: a read only key of an admin acts as a reader, and still reads every project.
 - **The executor does not know the members.** Only the API calls it, with its secret (0020).
 - **It is read from the database at each request**, as the role is: a change applies at the next
   one. An editor already open keeps its language server until it is closed, as after a sign-out.

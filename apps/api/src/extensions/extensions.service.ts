@@ -22,8 +22,9 @@ import {
   SOURCE_FILE,
 } from "@repo/extensions/store";
 import type { ExtensionItem, InstallExtension } from "@repo/schemas";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 
+import type { Reach } from "#src/accounts/project-access";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
@@ -122,13 +123,15 @@ export class ExtensionsService {
 
   /**
    * The applications of every project, by the kind of their folder. A project whose applications
-   * cannot be read (no executor answering) counts in `unread`.
+   * cannot be read (no executor answering) counts in `unread`. `reach` leaves out the projects the
+   * person asking does not reach (ADR 0062).
    */
-  protected async uses() {
+  protected async uses(reach?: Reach) {
     const projects = await this.db
       .select({ id: projectsTable.id, slug: projectsTable.slug, name: projectsTable.name })
       .from(projectsTable)
       .innerJoin(repositoriesTable, eq(repositoriesTable.projectId, projectsTable.id))
+      .where(reach && inArray(projectsTable.id, [...reach]))
       .orderBy(asc(projectsTable.name));
     const byKind = new Map<string, ExtensionItem["uses"]>();
     let unread = 0;
@@ -190,8 +193,8 @@ export class ExtensionsService {
     return installed.kind ? (byKind.get(installed.kind.id) ?? []) : [];
   }
 
-  async list() {
-    const { byKind, unread } = await this.uses();
+  async list(reach?: Reach) {
+    const { byKind, unread } = await this.uses(reach);
     return {
       extensions: this.store
         .read()
@@ -355,7 +358,7 @@ export class ExtensionsService {
    * installed from the same repository (an update). The folder is copied whole beside its place,
    * then moved there: the servers never read half an extension.
    */
-  async install({ repository, folder, ref }: InstallExtension) {
+  async install({ repository, folder, ref }: InstallExtension, reach?: Reach) {
     const commit = await this.github.commitOf(repository, ref);
     const dir = resolve(this.store.dir);
     await mkdir(dir, { recursive: true });
@@ -404,20 +407,27 @@ export class ExtensionsService {
     const installed = this.store.find(id);
     if (!installed) throw new Error(`The extension ${id} was copied but is not read`);
     await this.pruneTools();
-    return this.itemOf(installed, this.usesOf(installed, (await this.uses()).byKind));
+    return this.itemOf(installed, this.usesOf(installed, (await this.uses(reach)).byKind));
   }
 
-  /** Removes an imported extension that no application needs. */
-  async remove(id: string) {
+  /**
+   * Removes an imported extension that no application needs, in any project: one that the person
+   * does not reach holds it too, and is not named to them (ADR 0062).
+   */
+  async remove(id: string, reach?: Reach) {
     const installed = this.store.find(id);
     if (!installed) {
       throw refuse.notFound("no_such_extension", `No extension ${id}`, { slug: id });
     }
     const uses = this.usesOf(installed, (await this.uses()).byKind);
     if (uses.length > 0) {
+      const named = uses
+        .filter((use) => reach === undefined || reach.has(use.projectId))
+        .map((use) => `${use.projectName}/${use.folder}`);
+      if (named.length < uses.length) named.push("others in projects you are not assigned to");
       throw new ExtensionRefused(
         "in_use",
-        `${uses.length} application(s) are of the kind ${installed.kind!.id}: ${uses.map((use) => `${use.projectName}/${use.folder}`).join(", ")}`,
+        `${uses.length} application(s) are of the kind ${installed.kind!.id}: ${named.join(", ")}`,
       );
     }
     // Moved aside first: the servers stop reading it at once, even if removing its files fails.

@@ -10,6 +10,7 @@ import {
 import { HttpAdapterHost } from "@nestjs/core";
 import { type RawData, WebSocket, WebSocketServer } from "ws";
 
+import { ProjectAccess } from "#src/accounts/project-access";
 import { SessionReader } from "#src/accounts/signed-in.guard";
 import { type ApiEnv, ENV } from "#src/env";
 import { isAllowedHost } from "#src/host-check";
@@ -67,6 +68,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     @Inject(ENV) private readonly env: ApiEnv,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(SessionReader) private readonly sessions: SessionReader,
+    @Inject(ProjectAccess) private readonly access: ProjectAccess,
   ) {}
 
   onApplicationBootstrap() {
@@ -88,11 +90,12 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
         refuse(socket, 403, "Forbidden");
         return;
       }
-      // As every route: a session, once the tool has accounts (ADR 0039).
-      this.sessions.read(request).then(
-        (who) => {
-          if (who === undefined) {
-            refuse(socket, 401, "Unauthorized");
+      // As every route: a session, once the tool has accounts (ADR 0039), and a project the
+      // account reaches (ADR 0062). No guard sees an upgrade.
+      this.refusalOf(request, match[1]!).then(
+        (refusal) => {
+          if (refusal) {
+            refuse(socket, refusal.status, refusal.title);
             return;
           }
           this.sockets.handleUpgrade(request, socket, head, (ws) =>
@@ -108,6 +111,13 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
         () => refuse(socket, 503, "Service Unavailable"),
       );
     });
+  }
+
+  private async refusalOf(request: IncomingMessage, projectId: string) {
+    const who = await this.sessions.read(request);
+    if (who === undefined) return { status: 401, title: "Unauthorized" };
+    const reached = await this.access.reaches(who === "none yet" ? undefined : who, projectId);
+    return reached ? undefined : { status: 404, title: "Not Found" };
   }
 
   private relay(

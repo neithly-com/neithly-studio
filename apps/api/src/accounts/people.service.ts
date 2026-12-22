@@ -1,20 +1,49 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { accountsTable, type Db, invitationsTable, sessionsTable } from "@repo/db";
-import type { Account, acceptInvitationSchema, Invitation, Person, Role } from "@repo/schemas";
+import { randomUUIDv7 } from "node:crypto";
+
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import {
+  accountsTable,
+  type Db,
+  invitationProjectsTable,
+  invitationsTable,
+  projectMembersTable,
+  sessionsTable,
+} from "@repo/db";
+import type {
+  Account,
+  acceptInvitationSchema,
+  Invitation,
+  newInvitationSchema,
+  newRoleSchema,
+  Person,
+  Role,
+} from "@repo/schemas";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { accountOf, avatarUrlOf } from "#src/accounts/account-row";
 import { AccountsService } from "#src/accounts/accounts.service";
-import { invitationEnd, invitationHashOf, newInvitationToken } from "#src/accounts/invitations";
+import {
+  invitationEnd,
+  invitationHashOf,
+  newInvitationToken,
+  takeInvitation,
+} from "#src/accounts/invitations";
 import { checkPassword } from "#src/accounts/password-rules";
 import { hashPassword } from "#src/accounts/passwords";
+import {
+  addEveryProject,
+  addProjects,
+  assignProjects,
+  orNoSuchProject,
+} from "#src/accounts/project-access";
 import { SecurityLog } from "#src/accounts/security-log";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
+import { invitationBinding, KeyVault } from "#src/projects/repository/key-vault";
 import { refuse } from "#src/refusals";
 
-function personOf(row: typeof accountsTable.$inferSelect): Person {
+function personOf(row: typeof accountsTable.$inferSelect, projectIds: string[]): Person {
   return {
     id: row.id,
     email: row.email,
@@ -23,17 +52,18 @@ function personOf(row: typeof accountsTable.$inferSelect): Person {
     avatarUrl: avatarUrlOf(row),
     createdAt: row.createdAt.toISOString(),
     disabled: row.disabledAt !== null,
+    projectIds,
   };
 }
 
-function invitationOf(row: typeof invitationsTable.$inferSelect): Invitation {
-  return {
-    id: row.id,
-    role: row.role as Role,
-    createdAt: row.createdAt.toISOString(),
-    expiresAt: row.expiresAt.toISOString(),
-  };
-}
+/** The projects an account is assigned to. */
+const projectIdsOf = (tx: Db, accountId: string) =>
+  tx
+    .select({ id: projectMembersTable.projectId })
+    .from(projectMembersTable)
+    .where(eq(projectMembersTable.accountId, accountId))
+    .orderBy(asc(projectMembersTable.projectId))
+    .then((rows) => rows.map(({ id }) => id));
 
 /** The unique index of the addresses, which drizzle-kit names. */
 const EMAIL_INDEX = "accounts_email_index";
@@ -44,15 +74,27 @@ const EMAIL_INDEX = "accounts_email_index";
  */
 @Injectable()
 export class PeopleService {
+  private readonly logger = new Logger(PeopleService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(AccountsService) private readonly accounts: AccountsService,
     @Inject(SecurityLog) private readonly log: SecurityLog,
+    @Inject(KeyVault) private readonly vault: KeyVault,
   ) {}
 
   async list() {
-    const rows = await this.db.select().from(accountsTable).orderBy(asc(accountsTable.createdAt));
-    return rows.map(personOf);
+    const [rows, members] = await Promise.all([
+      this.db.select().from(accountsTable).orderBy(asc(accountsTable.createdAt)),
+      this.db.select().from(projectMembersTable).orderBy(asc(projectMembersTable.projectId)),
+    ]);
+    const membersOf = Map.groupBy(members, (member) => member.accountId);
+    return rows.map((row) =>
+      personOf(
+        row,
+        (membersOf.get(row.id) ?? []).map(({ projectId }) => projectId),
+      ),
+    );
   }
 
   /**
@@ -75,7 +117,15 @@ export class PeopleService {
     });
   }
 
-  async setRole(accountId: string, role: Role, by?: Account) {
+  /**
+   * Their role, and with `projectIds` the projects that replace theirs (ADR 0062), in one move:
+   * nobody is left with the new role on the old projects.
+   */
+  async setRole(
+    accountId: string,
+    { role, projectIds }: z.output<typeof newRoleSchema>,
+    by?: Account,
+  ) {
     return this.changing(accountId, async (tx, row, admins) => {
       if (row.role === "admin" && role !== "admin" && admins <= 1) {
         throw refuse.conflict("last_admin", "The tool needs one admin at least");
@@ -85,13 +135,14 @@ export class PeopleService {
         .set({ role })
         .where(eq(accountsTable.id, accountId))
         .returning();
+      if (projectIds) await assignProjects(tx, accountId, projectIds);
       if (row.role !== role) {
         await this.log.note(
           { accountId, email: row.email, kind: "role_changed", detail: role, actorId: by?.id },
           tx,
         );
       }
-      return personOf(updated!);
+      return personOf(updated!, await projectIdsOf(tx, accountId));
     });
   }
 
@@ -141,13 +192,14 @@ export class PeopleService {
         },
         tx,
       );
-      return personOf(updated!);
+      return personOf(updated!, await projectIdsOf(tx, accountId));
     });
   }
 
   /**
    * Hands the admin role to someone, and steps down to developer, in one move: the tool keeps
-   * its one admin at all times. It does not touch the other admins.
+   * its one admin at all times. It does not touch the other admins. The one who steps down keeps
+   * every project there is, so as not to lose sight of their own work (ADR 0062).
    */
   async handOver(accountId: string, by: Account) {
     if (accountId === by.id) {
@@ -159,6 +211,7 @@ export class PeopleService {
       }
       await tx.update(accountsTable).set({ role: "admin" }).where(eq(accountsTable.id, accountId));
       await tx.update(accountsTable).set({ role: "developer" }).where(eq(accountsTable.id, by.id));
+      await addEveryProject(tx, by.id);
       await this.log.note(
         { accountId, email: row.email, kind: "admin_handed_over", actorId: by.id },
         tx,
@@ -167,31 +220,94 @@ export class PeopleService {
         .select()
         .from(accountsTable)
         .where(eq(accountsTable.id, accountId));
-      return personOf(updated!);
+      return personOf(updated!, await projectIdsOf(tx, accountId));
     });
   }
 
-  async invite(by: Account, role: Role) {
+  /** Makes a link for a role and projects. An admin reaches them all: theirs are left out. */
+  async invite(by: Account, { role, projectIds }: z.output<typeof newInvitationSchema>) {
+    const id = randomUUIDv7();
     const token = newInvitationToken();
-    const [row] = await this.db
-      .insert(invitationsTable)
-      .values({
-        tokenHash: invitationHashOf(token),
-        role,
-        createdBy: by.id,
-        expiresAt: invitationEnd(),
-      })
-      .returning();
-    return { ...invitationOf(row!), token };
+    const projects = role === "admin" ? [] : [...new Set(projectIds)];
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(invitationsTable)
+        .values({
+          id,
+          tokenHash: invitationHashOf(token),
+          token: this.seal(token, id),
+          role,
+          createdBy: by.id,
+          expiresAt: invitationEnd(),
+        })
+        .returning();
+      if (projects.length > 0) {
+        await orNoSuchProject(() =>
+          tx
+            .insert(invitationProjectsTable)
+            .values(projects.map((projectId) => ({ invitationId: id, projectId }))),
+        );
+      }
+      return { ...this.invitationOf(row!, by.name, projects), token };
+    });
   }
 
+  /** The links that wait, each with what it gives and its token, for an admin to give it again. */
   async pending() {
-    const rows = await this.db
-      .select()
-      .from(invitationsTable)
-      .where(gt(invitationsTable.expiresAt, sql`now()`))
-      .orderBy(asc(invitationsTable.createdAt));
-    return rows.map(invitationOf);
+    const [rows, projects] = await Promise.all([
+      this.db
+        .select({ invitation: invitationsTable, by: accountsTable.name })
+        .from(invitationsTable)
+        .innerJoin(accountsTable, eq(accountsTable.id, invitationsTable.createdBy))
+        .where(gt(invitationsTable.expiresAt, sql`now()`))
+        .orderBy(asc(invitationsTable.createdAt)),
+      this.db
+        .select()
+        .from(invitationProjectsTable)
+        .orderBy(asc(invitationProjectsTable.projectId)),
+    ]);
+    const projectsOf = Map.groupBy(projects, (project) => project.invitationId);
+    return rows.map(({ invitation, by }) =>
+      this.invitationOf(
+        invitation,
+        by,
+        (projectsOf.get(invitation.id) ?? []).map(({ projectId }) => projectId),
+      ),
+    );
+  }
+
+  private invitationOf(
+    row: typeof invitationsTable.$inferSelect,
+    createdBy: string,
+    projectIds: string[],
+  ): Invitation {
+    return {
+      id: row.id,
+      role: row.role as Role,
+      createdAt: row.createdAt.toISOString(),
+      expiresAt: row.expiresAt.toISOString(),
+      createdBy,
+      projectIds,
+      token: this.open(row),
+    };
+  }
+
+  /** Null without the secret (a development without bootstrap): the link is then shown once. */
+  private seal(token: string, invitationId: string) {
+    return this.vault.canSeal ? this.vault.seal(token, invitationBinding(invitationId)) : null;
+  }
+
+  /** Null for a link of before ADR 0062, or sealed with a secret that changed: it still works. */
+  private open({ id, token }: typeof invitationsTable.$inferSelect) {
+    if (token === null) return null;
+    try {
+      return this.vault.open(token, invitationBinding(id));
+    } catch (error) {
+      this.logger.warn(
+        `The link of the invitation ${id} does not open: ${(error as Error).message}`,
+      );
+      return null;
+    }
   }
 
   async revoke(invitationId: string) {
@@ -226,21 +342,14 @@ export class PeopleService {
     const passwordHash = await hashPassword(body.password);
     try {
       const account = await this.db.transaction(async (tx) => {
-        const [used] = await tx
-          .delete(invitationsTable)
-          .where(
-            and(
-              eq(invitationsTable.tokenHash, invitationHashOf(body.token)),
-              gt(invitationsTable.expiresAt, sql`now()`),
-            ),
-          )
-          .returning();
+        const used = await takeInvitation(tx as unknown as Db, body.token);
         if (!used)
           throw refuse.notFound("invitation_invalid", "This invitation is no longer valid");
         const [row] = await tx
           .insert(accountsTable)
           .values({ email: body.email, name: body.name, passwordHash, role: used.role })
           .returning();
+        await addProjects(tx as unknown as Db, row!.id, used.projectIds);
         return row!;
       });
       return {

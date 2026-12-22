@@ -44,7 +44,7 @@ describe("the document of the routes of the projects", () => {
       listProjects: ["200"],
       readDev: ["200", "400", "404", "503"],
       deployDev: ["202", "400", "404", "503"],
-      createProject: ["201", "400", "409"],
+      createProject: ["201", "400", "403", "409"],
       renameProject: ["200", "400", "404"],
       deleteProject: ["204", "400", "404", "503"],
       readApplications: ["200", "400", "404"],
