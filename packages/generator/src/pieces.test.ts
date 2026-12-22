@@ -89,6 +89,25 @@ describe("projectFiles", () => {
     ).toEqual(await starterFiles("Boutique", "api"));
   });
 
+  it("has the people who sign in only when asked, with the database they need", async () => {
+    const without = await projectFiles("Boutique", { pieces: ["database"], apps: api });
+    const users = await projectFiles("Boutique", { pieces: ["users"], apps: api });
+    const added = pathsOf(users).filter((path) => !pathsOf(without).includes(path));
+    expect(added.toSorted()).toEqual([
+      "apps/api/src/apps/user.guard.test.ts",
+      "apps/api/src/apps/user.guard.ts",
+      "packages/db/src/roles.ts",
+      "packages/db/src/tables/auth-users.table.ts",
+    ]);
+    expect(contentOf(users, "packages/db/src/schema.ts")).toContain("./tables/auth-users.table");
+    expect(contentOf(users, "packages/db/src/index.ts")).toContain("./roles");
+    expect(contentOf(users, "apps/api/src/app.module.ts")).toContain("UserAccessModule");
+    expect(contentOf(without, "packages/db/src/index.ts")).not.toContain("roles");
+    expect(contentOf(without, "apps/api/src/app.module.ts")).not.toContain("UserAccessModule");
+    const starter = await starterFiles("Boutique", "api");
+    expect(pathsOf(starter).filter((path) => /user\.guard|auth-users/.test(path))).toEqual([]);
+  });
+
   it("refuses an API with no application, and a title that names nothing", async () => {
     expect(() => projectFiles("Boutique", { pieces: ["engine"] })).toThrow("say which");
     expect(() => projectFiles("!!!", { pieces: [] })).toThrow("use letters or digits");

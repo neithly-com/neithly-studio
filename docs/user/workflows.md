@@ -1,5 +1,7 @@
 # Workflows
 
+A workflow is a sequence of steps that survives failures and waits.
+
 A workflow is started by an **HTTP request** or by an **event**.
 
 |                   | HTTP request                 | Event                            |

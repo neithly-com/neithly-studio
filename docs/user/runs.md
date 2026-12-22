@@ -1,5 +1,7 @@
 # Runs and monitoring
 
+Find what happened in an environment, and act on it.
+
 ## Find a run
 
 **Runs** lists the runs of an environment, live. Filter by workflow, status, version, period,
@@ -40,7 +42,7 @@ is not kept, since it may hold personal data. A request stopped before the workf
 key, a body its schema refuses) is not counted here: read it in **Monitoring**.
 
 These counts need an API of revision 25:
-[update the code of the tool](projects.md#updating-the-code-of-the-tool). Before it, the refusals are
+[update the code of the tool](branches.md#updating-the-code-of-the-tool). Before it, the refusals are
 counted with the failures, in the charts only.
 
 ## Read a run
@@ -82,7 +84,7 @@ On the page of a workflow, **Disable** stops new runs from starting. The runs in
 **Monitoring** shows the runs over time, their durations, the slowest steps and the most frequent
 errors. For each API, it adds the requests, the response times, the memory and the last logs; the page of an API has the same two blocks in its **Monitoring** tab. These
 measurements are kept in memory by the application and start again with it. For a longer history,
-[send them to an OpenTelemetry collector](your-code.md#logs-and-traces).
+[send them to an OpenTelemetry collector](code-reference.md#logs-and-traces).
 
 The console also calls each API, to read it. Its own calls are hidden from the routes and the logs;
 **Show the console's calls** brings them back.

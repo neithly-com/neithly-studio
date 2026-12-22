@@ -511,7 +511,7 @@ function TableRows({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" onClick={() => onSearch({})}>
+        <Button variant="outline" onClick={() => onSearch({})}>
           <ArrowLeft aria-hidden /> {t("home.back")}
         </Button>
         {/* Its name: the list of the tables, where another is chosen, is one step back. */}
@@ -543,11 +543,10 @@ function TableRows({
           }}
           asked={filterAsked}
         />
-        <ColumnsPanel table={grid} save={layout.save} reset={layout.reset} />
+        <ColumnsPanel table={grid} save={layout.save} reset={layout.reset} size="icon" />
         {writable && (
           <>
             <Button
-              size="sm"
               onClick={() => {
                 setSaid(undefined);
                 setOpened({ mode: "new", side: opened?.side ?? "form" });
@@ -556,7 +555,6 @@ function TableRows({
               <Plus aria-hidden /> {t("rows.add")}
             </Button>
             <Button
-              size="sm"
               variant="outline"
               onClick={() => {
                 setSaid(undefined);
@@ -566,7 +564,7 @@ function TableRows({
               <Upload aria-hidden /> {t("rows.import")}
             </Button>
             {picked.length > 0 && (
-              <Button variant="destructive" size="sm" onClick={() => askDelete(picked)}>
+              <Button variant="destructive" onClick={() => askDelete(picked)}>
                 <Trash2 aria-hidden /> {t("rows.delete", { count: picked.length })}
               </Button>
             )}

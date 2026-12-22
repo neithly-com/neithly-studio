@@ -65,7 +65,8 @@ export const extensionLink = (
 ) => linkOptions({ to: "/extensions/$extension", params: { extension }, search });
 
 /** The help page on the versions of a workflow (ADR 0022). */
-export const versionsHelpLink = () => linkOptions({ to: "/help/versions" });
+export const versionsHelpLink = () =>
+  linkOptions({ to: "/help/$page", params: { page: "versions" } });
 
 /** The guided page of a new project. */
 export const newProjectLink = () => linkOptions({ to: "/projects/new" });

@@ -170,6 +170,7 @@ export function BranchMenu({
         project={project}
         source={branch}
         branches={names}
+        defaultBranch={workspace.defaultBranch}
         open={merging}
         onOpenChange={setMerging}
         finalFocus={trigger}

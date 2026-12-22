@@ -187,7 +187,7 @@ export function RunsToolbar({
               )
             )}
             {isFiltered(query) && (
-              <Button variant="ghost" size="sm" onClick={() => onQuery({})}>
+              <Button variant="ghost" onClick={() => onQuery({})}>
                 {t("toolbar.clear")}
               </Button>
             )}
