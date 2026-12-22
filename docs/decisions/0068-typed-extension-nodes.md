@@ -67,25 +67,24 @@ export const BasicAuth = nodeCalls(EXTENSIONS, "neithly-com--basic-auth", {
 
 - **The fields are those of the `input` schema of the node**, which the element index already reads:
   their names, their types, whether they are optional, their constraints.
-- **An author may say more**, in an optional `fields` of `defineNode`, whose keys are checked
+- **An author may label them**, in an optional `fields` of `defineNode`, whose keys are checked
   against the input:
 
   ```ts
-  fields: { password: { label: { en: "Password", fr: "Mot de passe" }, secret: true } }
+  fields: { password: { label: { en: "Password", fr: "Mot de passe" } } }
   ```
 
-  Without it, a field shows its name. `secret` says that a fixed value would be written in clear in
-  the code: the form warns of it. It does not encrypt nor hide anything.
+  Without it, a field shows its name.
 
 - **A new step gives the required fields an empty value** where their type has one (a text, a
   number, a boolean, a list, an object), and leaves the optional ones out. A choice, a date or a
   type the reader does not know has none: the field is left out, so the call does not type check
-  until it is given. The form says of each that it is still to give.
+  until it is given. A required field wears a tag that says so.
 - **A value is read and written as that of an HTTP step**: a reference, a fixed value or an
   expression, what it reads of `run` passed to the method of the step. An input that is not an
   object written field by field is left to the code.
 
-The screen follows a mockup approved by the owner before any code of the interface.
+The screen follows the mockup the owner approved on 22 December 2026.
 
 ## Compatibility
 
