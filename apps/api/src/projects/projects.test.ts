@@ -8453,6 +8453,27 @@ describe("the Dev of a project", () => {
     expect(order.indexOf("startMigrations")).toBeLessThan(order.indexOf("deployDev"));
   });
 
+  it("writes it on the default branch while Dev has no branch yet, and nothing with no job kept", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const redeploy = () =>
+      api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+    const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
+    executor.workspaces.get(id)!.branches.delete("dev");
+
+    // A repository the tool never tried to migrate, an imported one say: left as it is.
+    const jobs = executor.jobsOf.get(id)!;
+    executor.jobsOf.delete(id);
+    await redeploy();
+    expect(asked()).toHaveLength(1);
+
+    for (const job of jobs) job.status = "failed";
+    executor.jobsOf.set(id, jobs);
+    executor.workspaces.get(id)!.branches.delete("dev");
+    await redeploy();
+    expect(asked()[1]).toMatchObject({ branch: "main" });
+  });
+
   it("writes no migration again on a branch that has one, whatever failed since", async () => {
     const { id } = await project();
     const environment = await devOf(id);

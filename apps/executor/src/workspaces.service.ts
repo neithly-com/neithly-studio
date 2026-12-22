@@ -1090,8 +1090,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       files: MAX_MIGRATION_FILES,
       none: "No new migration",
       absent: "No migration: the project has no packages/db",
-      // The tables, their migrations and what writes them are all in `packages/`: a commit that
-      // left it alone would give the same migration, and no job comes to write it again (#1154).
+      // The tables and their migrations are in `packages/`: a commit that left it alone gives the
+      // same migration, and no job comes to write it again (#1154). The version of drizzle-kit, set
+      // at the root, may have moved: the next change of a table writes with the new one.
       readsOnly: "packages",
       committed: (changes) => {
         // Said once it is committed: the console shows them beside the deploy that applies them.
