@@ -1044,18 +1044,31 @@ describe("adding a module to a project", () => {
     ]);
   });
 
-  it("asks to open a project first, and a repository for the project", async () => {
+  it("asks to open a project first when there is none, and a repository for the project", async () => {
     worker.use(
       getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
       getGetRepositoryMockHandler(noRepository),
     );
+    // With no project at all: with one, the page is about the project of the sidebar (G21).
+    worker.use(getListProjectsMockHandler({ projects: [] }));
     const outside = await renderApp("/extensions/basic-auth");
     await expect
       .element(outside.getByText("Ouvrez un projet pour ajouter ce module à ses applications."))
       .toBeVisible();
     await outside.unmount();
 
+    worker.use(getListProjectsMockHandler({ projects: [project] }));
     const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await expect.element(screen.getByText(/Reliez d'abord un dépôt au projet/)).toBeVisible();
+  });
+
+  it("is about the project of the sidebar when its address names none (G21)", async () => {
+    worker.use(
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+      getGetRepositoryMockHandler(noRepository),
+    );
+    const screen = await renderApp("/extensions/basic-auth");
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await expect.element(screen.getByText(/Reliez d'abord un dépôt au projet/)).toBeVisible();
   });

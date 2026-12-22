@@ -60,6 +60,9 @@ const byPlace = (path: string) => (a: CodeLocation, b: CodeLocation) =>
   a.range.start.line - b.range.start.line ||
   a.range.start.character - b.range.start.character;
 
+/** Said by a rename that found the file changed under it, so that its caller may ask again. */
+const TYPED_MEANWHILE = Symbol("typed meanwhile");
+
 export function useCodeCommands({
   projectId,
   branch,
@@ -155,12 +158,12 @@ export function useCodeCommands({
    * changes. A name others may read is looked for in the whole branch, and what TypeScript refuses
    * after the rename is renamed too (follow-rename.ts).
    */
-  const renameTo = async (
+  const renameOnce = async (
     handle: FileEditorHandle,
     position: Position,
     name: string,
     next: string,
-  ): Promise<string | undefined> => {
+  ): Promise<string | undefined | typeof TYPED_MEANWHILE> => {
     if (!isIdentifier(next)) {
       return t("code.notAName", { name: next });
     }
@@ -203,7 +206,7 @@ export function useCodeCommands({
           : t("code.otherUnread", { path: made.unread, name });
       }
       // Typed while TypeScript answered: the places it gave are no longer those.
-      if (handle.text() !== text) return t("code.typedMeanwhile", { name });
+      if (handle.text() !== text) return TYPED_MEANWHILE;
       for (const [other, content] of made.texts) {
         if (other === path) continue;
         const { text: was, base, baseSha, previous } = others.get(other)!;
@@ -269,6 +272,16 @@ export function useCodeCommands({
       }
       setBusy(false);
     }
+  };
+
+  const renameTo = async (
+    handle: FileEditorHandle,
+    position: Position,
+    name: string,
+    next: string,
+  ) => {
+    const done = await renameOnce(handle, position, name, next);
+    return done === TYPED_MEANWHILE ? t("code.typedMeanwhile", { name }) : done;
   };
 
   const rename = async () => {
@@ -350,7 +363,22 @@ export function useCodeCommands({
       if (unlinked) return unlinked();
       return t("code.renameInCode", { name });
     }
-    return renameTo(handle, position, name, next);
+    const done = await renameOnce(handle, position, name, next);
+    if (done !== TYPED_MEANWHILE) return done;
+    // The file changed while TypeScript answered, most often the type of the field chosen right after
+    // its name was typed (G18): asked again once on the text as it is now, rather than leaving the
+    // form with a name the code does not hold.
+    const again = handle.text();
+    const place = positionIn(again, offset);
+    const asked = await handle.ask<PrepareRename | null>("textDocument/prepareRename", {
+      position: place,
+    });
+    const found =
+      asked && "start" in asked ? asked : asked && "range" in asked ? asked.range : undefined;
+    if (!found || textAt(again, found) !== name) {
+      return unlinked ? unlinked() : t("code.typedMeanwhile", { name });
+    }
+    return renameTo(handle, place, name, next);
   };
 
   /** Formats the file; `onSave`: before Ctrl S saves it, where a file that is not formatted, or already is, says nothing. */

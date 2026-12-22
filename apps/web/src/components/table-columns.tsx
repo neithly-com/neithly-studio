@@ -575,8 +575,8 @@ export function Target({
 }
 
 /**
- * The values of a list of choices, typed one by one: Entrée or « + » adds the one typed, each goes
- * by its own button. A value it has already is said, not added twice.
+ * The values of a list of choices, typed one by one: Entrée, « + » or leaving the field adds the one
+ * typed, each goes by its own button. A value it has already is said, not added twice.
  */
 export function ChoiceValues({
   said,
@@ -640,6 +640,9 @@ export function ChoiceValues({
             setTwice(false);
           }}
           onKeyDown={onKeyDown}
+          // Leaving the field with a value typed adds it: clicking « Create » or closing the dialog
+          // without Entrée used to drop it, and the code that used it no longer compiled (G37).
+          onBlur={add}
           className="h-7 w-48 text-xs"
         />
         <IconButton
