@@ -184,9 +184,20 @@ export function useReconnectWhenInstalled(
   const reconnectWaiting = useEffectEvent(() => {
     for (const server of servers) if (server.status === "not-installed") server.reconnect();
   });
+  // The installs counted when the list was first read: a later one is the install of a commit made
+  // since, which may have brought packages the server running now has never seen (a table that
+  // adds the database commits `packages/db` and its `drizzle-orm` after TypeScript started, and its
+  // files stayed « Cannot find module » until the page was opened again).
+  const seen = useRef<number>(undefined);
+  const reconnectAfterInstall = useEffectEvent(() => {
+    for (const server of servers) if (server.status === "ready") server.reconnect();
+  });
   useEffect(() => {
     if (passed > 0) reconnectWaiting();
-  }, [passed]);
+    if (!jobs.isSuccess) return;
+    if (seen.current !== undefined && passed > seen.current) reconnectAfterInstall();
+    seen.current = passed;
+  }, [passed, jobs.isSuccess]);
 
   const settled =
     installing &&
