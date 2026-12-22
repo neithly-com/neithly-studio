@@ -40,6 +40,7 @@ import { z } from "zod";
 
 import { ADMIN } from "#src/admin/admin.controller";
 import { AdminKeyGuard } from "#src/admin/admin.guard";
+import { API_KEY_HEADER } from "#src/apps/api-key.guard";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV, testModeOpen } from "#src/env";
 import { ENGINE, WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
@@ -211,6 +212,7 @@ export class AdminTestController {
     @Inject(DB) private readonly db: Db,
     @Inject(WORKFLOW_CATALOG) private readonly catalog: WorkflowCatalog,
     @Inject(HttpAdapterHost) private readonly adapter: HttpAdapterHost,
+    @Inject(ENV) private readonly env: ApiEnv,
   ) {}
 
   private get tools() {
@@ -347,6 +349,12 @@ export class AdminTestController {
         ([name]) => !OWN_HEADERS.has(name.toLowerCase()),
       ),
     );
+    // The console has no field for the key of the app: a route marked `access: key` would refuse
+    // every try. Whoever holds ADMIN_API_KEY, the test mode open, runs its workflows already.
+    const own = Object.keys(headers).some((name) => name.toLowerCase() === API_KEY_HEADER);
+    if (this.env.API_KEY !== undefined && !own) {
+      headers[API_KEY_HEADER] = this.env.API_KEY;
+    }
     const hasBody = request.body !== undefined && request.method !== "GET";
     const started = performance.now();
     let response: Response;
