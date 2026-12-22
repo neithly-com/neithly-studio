@@ -666,6 +666,7 @@
     "merge": "Fusionner",
     "merging": "Fusion…",
     "addTo": "Ajouter à {{field}}",
+    "protectBy": "Protéger par {{value}}",
     "keptVersion": "Version {{version}}, gardée pour les runs qui ont démarré avec elle : les nouveaux runs prennent le code de la version courante.",
     "mergeOn": "une fusion est en cours",
     "columnInCode": "Le nom de cette colonne ne se renomme que dans la vue Code.",

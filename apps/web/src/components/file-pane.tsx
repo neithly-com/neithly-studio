@@ -566,6 +566,8 @@ export function FilePane({
   // the menu of the code (R49): its text says which, in a toast.
   const router = useRouter();
   const [linkCopied, setLinkCopied] = useState<string>();
+  // Why the fix of a warning could not be made, said beside its button.
+  const [protectRefused, setProtectRefused] = useState<string>();
   const copyLineLink = async ({ from, to }: { from: number; to: number }) => {
     const link = router.buildLocation(
       projectEditorLink(project.slug, {
@@ -2179,6 +2181,32 @@ export function FilePane({
         <Notice key={problem.message}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{saidText(problem)}</span>
+            {/* The parts from the read to the write in a block that waits for its turn (ADR 0078). */}
+            {problem.protect && (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={locked}
+                onClick={() => {
+                  const { at, last, scope, value } = problem.protect!;
+                  void visual
+                    .edit({
+                      kind: "wrap",
+                      at,
+                      last,
+                      in: "transaction",
+                      key: "save",
+                      lock: { scope, value },
+                    })
+                    .then(setProtectRefused);
+                }}
+              >
+                {t("file.protectBy", { value: problem.protect.value.replace(/^input\./, "") })}
+              </Button>
+            )}
+            {problem.protect && protectRefused && (
+              <span className="text-destructive">{protectRefused}</span>
+            )}
             {/* Only for a setting that names no field: the others are mended in the code. */}
             {tab !== "settings" && problem.code === "one-at-a-time-unknown-field" && (
               <Button variant="outline" size="xs" onClick={() => showTab("settings")}>

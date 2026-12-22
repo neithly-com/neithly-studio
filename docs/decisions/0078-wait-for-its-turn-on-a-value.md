@@ -1,9 +1,7 @@
 # 0078. Waiting for its turn on a value, in a transaction
 
-Date: 22 December 2026. Status: accepted (the owner chose it on 22 December 2026 from a mockup
-and a comparison), built in part: the engine primitive, the Transaction-block part and the
-warning. The one-click fix on the warning follows the move and wrap edits of the editor (#1253).
-Completes ADR 0060, whose idempotency key does not cover this case, and ADR 0062 (the Transaction
+Date: 22 December 2026. Status: accepted and built (the engine primitive, the Transaction-block part, the warning and its
+one-click fix). Completes ADR 0060, whose idempotency key does not cover this case, and ADR 0062 (the Transaction
 block, where the lock lives).
 
 ## Context
@@ -59,7 +57,10 @@ sequenceDiagram
    the reader reports it (`lock-outside-transaction`), and the editor does not offer the part there.
 6. **In the editor:** a part « Wait for its turn » (a name, a value), offered in the Transaction
    block and shown with a padlock. The warning of a request workflow that reads, decides, then
-   writes now names it, and stops once the workflow has one. No new setting of the workflow.
+   writes now names it, stops once the workflow has one, and offers « Protect by item_id »: the
+   parts of `run` from the first to the one that writes go in a Transaction block that starts by
+   waiting on the field of the input that is a column of the table written (`wrap` with a `lock`).
+   No new setting of the workflow.
 7. **« One at a time » stays** for the projects that use it (ADR 0060), and is not offered in new
    ones.
 
@@ -83,5 +84,5 @@ sequenceDiagram
   written query) is not stopped; only a constraint would.
 - No data model change; the engine package of the generated project gains `lock`. The API contract
   gains no route: a request that waits too long answers the existing 409.
-- Tasks: 1 the engine (done); 2 the part in the reader and the writer, the menu, the drawer and the
-  warning (done, same pull request); 3 the one-click « Protect by … » on the warning, after #1253.
+- Tasks: 1 the engine; 2 the part in the reader and the writer, the menu, the drawer and the
+  warning; 3 the one-click « Protect by … » on the warning. All in one pull request.

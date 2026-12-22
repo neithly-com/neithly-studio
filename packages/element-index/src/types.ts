@@ -842,6 +842,11 @@ export interface Problem extends Said {
   since?: string;
   /** `breaking-without-version`: what changed, each to say in the language shown. */
   reasons?: Said[];
+  /**
+   * `read-then-write`: the edit that mends it, a `wrap` of the parts from `at` to `last` in a
+   * Transaction block that waits for its turn on `value` (ADR 0078).
+   */
+  protect?: { at: number; last: number; scope: string; value: string };
 }
 
 /** What one file holds. */

@@ -226,7 +226,15 @@ export type Edit =
 export type MoveEdit =
   | { kind: "move"; at: number; last?: number; place: PartPlace }
   /** `key` is numbered when the block has it already; a try has none. */
-  | { kind: "wrap"; at: number; last?: number; in: "group" | "transaction"; key: string }
+  | {
+      kind: "wrap";
+      at: number;
+      last?: number;
+      in: "group" | "transaction";
+      key: string;
+      /** A transaction that starts by waiting for its turn on a value (ADR 0078). */
+      lock?: { scope: string; value: string };
+    }
   | { kind: "wrap"; at: number; last?: number; in: "try" }
   | { kind: "unwrap"; at: number };
 
