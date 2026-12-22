@@ -161,9 +161,18 @@ function TableBox({
           ].filter((key): key is string => key !== false);
           const short = shortType(column.type);
           return (
-            <Tooltip
+            <CutText
+              as="li"
               key={column.name}
-              content={[
+              onPointerEnter={() => onHover({ table: table.name, column: column.name })}
+              className={cn(
+                "flex items-center gap-2 px-3 text-xs",
+                hovered?.table === table.name && hovered.column === column.name && "bg-primary/10",
+              )}
+              style={{ height: ROW_HEIGHT }}
+              // Both in full, and the short type as the row writes it, which a narrow box cuts;
+              // then what a field of a form would need to know: null, a default.
+              title={[
                 `${column.name} ${column.type}${short === column.type ? "" : ` (${short})`}`,
                 column.notNull ? t("schema.required") : t("schema.optional"),
                 column.hasDefault ? t("schema.hasDefault") : undefined,
@@ -171,40 +180,29 @@ function TableBox({
                 .filter(Boolean)
                 .join(" · ")}
             >
-              <li
-                onPointerEnter={() => onHover({ table: table.name, column: column.name })}
-                className={cn(
-                  "flex items-center gap-2 px-3 text-xs",
-                  hovered?.table === table.name &&
-                    hovered.column === column.name &&
-                    "bg-primary/10",
-                )}
-                style={{ height: ROW_HEIGHT }}
-              >
-                <span className="flex w-9 shrink-0 gap-0.5">
-                  {keys.map((key) => (
-                    <Tooltip key={key} content={key === "PK" ? t("primaryKey") : t("foreignKey")}>
-                      <abbr
-                        className={cn(
-                          "rounded px-1 font-mono text-[0.625rem] font-semibold no-underline",
-                          key === "PK" ? "bg-primary/12 text-primary" : "bg-muted text-foreground",
-                        )}
-                      >
-                        {key}
-                      </abbr>
-                    </Tooltip>
-                  ))}
-                </span>
-                {/* The name has the room first: the type, written short, gives up its own before
-                  the name gives any (`created_at` was cut to « c » by its type). The row's tooltip
+              <span className="flex w-9 shrink-0 gap-0.5">
+                {keys.map((key) => (
+                  <Tooltip key={key} content={key === "PK" ? t("primaryKey") : t("foreignKey")}>
+                    <abbr
+                      className={cn(
+                        "rounded px-1 font-mono text-[0.625rem] font-semibold no-underline",
+                        key === "PK" ? "bg-primary/12 text-primary" : "bg-muted text-foreground",
+                      )}
+                    >
+                      {key}
+                    </abbr>
+                  </Tooltip>
+                ))}
+              </span>
+              {/* The name has the room first: the type, written short, gives up its own before
+                  the name gives any (`created_at` was cut to « c » by its type). The row's title
                   says both in full. */}
-                <span className="min-w-0 truncate font-mono">{column.name}</span>
-                <span className="ml-auto flex min-w-[4ch] shrink-[100] items-center gap-1 font-mono text-muted-foreground">
-                  <TypeIcon type={column.type} />
-                  <span className="truncate">{short}</span>
-                </span>
-              </li>
-            </Tooltip>
+              <span className="min-w-0 truncate font-mono">{column.name}</span>
+              <span className="ml-auto flex min-w-[4ch] shrink-[100] items-center gap-1 font-mono text-muted-foreground">
+                <TypeIcon type={column.type} />
+                <span className="truncate">{short}</span>
+              </span>
+            </CutText>
           );
         })}
       </ul>
