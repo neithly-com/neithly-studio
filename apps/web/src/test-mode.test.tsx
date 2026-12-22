@@ -1379,7 +1379,9 @@ describe("the test mode of Dev, through the tool", () => {
     await chosen.click();
     await expect.element(screen.getByRole("option", { name: /create-order/ })).toBeVisible();
     expect(screen.getByRole("option", { name: /cancel-order/ }).query()).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    // A workflow with a route: the routes are read, and kept, before the deploy.
+    await screen.getByRole("option", { name: /create-order/ }).click();
+    await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue("");
 
     deployed = true;
     await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });

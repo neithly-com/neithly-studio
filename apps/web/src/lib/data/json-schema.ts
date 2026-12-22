@@ -92,6 +92,12 @@ function boundOf(schema: JsonSchema, key: string) {
   return typeof value === "number" && Math.abs(value) < Number.MAX_SAFE_INTEGER ? value : undefined;
 }
 
+/** The highest integer a schema takes, when it says one: `z.int().negative()` asks below 0. */
+function highestOf(schema: JsonSchema) {
+  const above = boundOf(schema, "exclusiveMaximum");
+  return boundOf(schema, "maximum") ?? (above === undefined ? undefined : above - 1);
+}
+
 /** What a schema asks of a value besides its type. */
 export function rulesOf(schema: JsonSchema): string[] {
   const rules: string[] = [];
@@ -268,7 +274,7 @@ export function exampleOf(schema: JsonSchema, depth = 0): unknown {
       }
     case "integer":
     case "number":
-      return boundOf(schema, "minimum") ?? 1;
+      return boundOf(schema, "minimum") ?? Math.min(1, highestOf(schema) ?? 1);
     case "boolean":
       return true;
     case "array":

@@ -135,4 +135,9 @@ describe("an integer with no bound of its own", () => {
     expect(exampleOf(integer)).toBe(1);
     expect(rulesOf(integer)).toEqual([]);
   });
+
+  it("starts below the highest value the schema takes", () => {
+    expect(exampleOf({ ...integer, maximum: -5 })).toBe(-5);
+    expect(exampleOf({ type: "integer", exclusiveMaximum: 0 })).toBe(-1);
+  });
 });
