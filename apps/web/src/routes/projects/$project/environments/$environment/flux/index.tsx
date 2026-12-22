@@ -16,6 +16,7 @@ import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { NoApiState } from "#src/components/no-api-state";
+import { describesNoWorkflow, NoWorkflowState } from "#src/components/no-workflow-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
@@ -165,7 +166,7 @@ function FluxBody({
     health.data !== undefined &&
     !plan.isPending &&
     graph.boxes.length > 0 &&
-    model.groups.length > 0;
+    (graph.rows.size + graph.events.length > 0 || !describesNoWorkflow(plan.data));
 
   return (
     <>
@@ -192,9 +193,14 @@ function FluxBody({
             deployedByTool={environment.deployedByTool}
             applications={project.applications.length}
           />
-        ) : model.groups.length === 0 ? (
-          // An API is deployed and describes no workflow: nothing to connect, so no state to set up.
-          <p className="text-sm text-muted-foreground">{t("noApi", { name: environment.name })}</p>
+        ) : graph.rows.size === 0 && graph.events.length === 0 && describesNoWorkflow(plan.data) ? (
+          // Each API described itself and none has a workflow: the first one is what is missing.
+          <NoWorkflowState
+            tab="flow"
+            environment={environment.name}
+            project={project.slug}
+            deployedByTool={environment.deployedByTool}
+          />
         ) : query.view === "chains" ? (
           <FluxChainsView
             projectId={project.id}

@@ -183,6 +183,18 @@
     "notADuration": "“{{value}}”: a duration such as >5s, <1m or 2s..10s.",
     "notAnOrder": "“{{value}}”: an order among {{orders}}."
   },
+  "noWorkflowState": {
+    "heading": "No workflow in {{name}}",
+    "needs": {
+      "workflows": "Workflows say what your application does, step by step.",
+      "runs": "Runs come from workflows.",
+      "events": "Events are emitted and awaited by workflows.",
+      "flow": "The flow links workflows and their events."
+    },
+    "first": "The first one is made in the editor, with the workflow engine.",
+    "deployed": "A workflow created in the editor arrives there once committed, at the next deployment.",
+    "open": "Open the editor"
+  },
   "noApiState": {
     "create": "Open the editor",
     "noneBody": "Create an application in the editor, then deploy it to read it here.",

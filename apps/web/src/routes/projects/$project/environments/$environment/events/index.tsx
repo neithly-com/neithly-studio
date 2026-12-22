@@ -20,6 +20,7 @@ import {
 } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { NoApiState } from "#src/components/no-api-state";
+import { describesNoWorkflow, NoWorkflowState } from "#src/components/no-workflow-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
@@ -129,6 +130,8 @@ function EventsBody({
   const apis = graph.boxes.filter((box) => box.kind === "api");
   // An API whose description could not be read: its events are not known, which the page says.
   const unread = apis.filter((box) => !box.described);
+  // With no workflow at all, that is why there is no event.
+  const noWorkflow = describesNoWorkflow(plan.data);
 
   return (
     <>
@@ -188,7 +191,14 @@ function EventsBody({
                 })}
               </p>
             )}
-            {events.length === 0 ? (
+            {events.length === 0 && noWorkflow ? (
+              <NoWorkflowState
+                tab="events"
+                environment={environment.name}
+                project={project.slug}
+                deployedByTool={environment.deployedByTool}
+              />
+            ) : events.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("empty", { name: environment.name })}
               </p>

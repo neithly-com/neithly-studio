@@ -15,6 +15,7 @@ import { RouteCalls, RunsParts } from "#src/components/calls/route-calls";
 import { usePlace } from "#src/components/environment-state";
 import { Loading, MissingEnvironment, QueryState, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
+import { describesNoWorkflow, NoWorkflowState } from "#src/components/no-workflow-state";
 import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { RunPeek } from "#src/components/run-peek";
@@ -305,6 +306,12 @@ function RunsList({
     (run) => run.status,
   );
   const menu = useRowMenu();
+  // With no run at all, the descriptions say whether there is a workflow to have one.
+  const none = runs.data?.runs.length === 0 && !isFiltered(filters) && query.after === undefined;
+  const plan = useReadEnvironmentPlan(projectId, environmentId, {
+    query: { retry: false, staleTime: 60_000, enabled: none },
+  });
+  const noWorkflow = none && describesNoWorkflow(plan.data);
   const operator = useOperatorActions({ ids, project, environment });
 
   /**
@@ -457,6 +464,13 @@ function RunsList({
                   these. */}
                 {list.runs.length === 0 && runs.isPlaceholderData ? (
                   <Loading>{t("loading")}</Loading>
+                ) : list.runs.length === 0 && noWorkflow ? (
+                  <NoWorkflowState
+                    tab="runs"
+                    environment={environment.name}
+                    project={project.slug}
+                    deployedByTool={environment.deployedByTool}
+                  />
                 ) : list.runs.length === 0 ? (
                   <RunsEmpty
                     filtered={isFiltered(filters)}

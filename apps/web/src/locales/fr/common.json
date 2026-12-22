@@ -197,6 +197,18 @@
     "notADuration": "« {{value}} » : une durée comme >5s, <1m ou 2s..10s.",
     "notAnOrder": "« {{value}} » : un tri parmi {{orders}}."
   },
+  "noWorkflowState": {
+    "heading": "Aucun workflow dans {{name}}",
+    "needs": {
+      "workflows": "Les workflows disent ce que fait votre application, étape par étape.",
+      "runs": "Les runs viennent des workflows.",
+      "events": "Les événements sont émis et attendus par les workflows.",
+      "flow": "Le flux relie les workflows et leurs événements."
+    },
+    "first": "Le premier se crée dans l'éditeur, avec le moteur de workflows.",
+    "deployed": "Un workflow créé dans l'éditeur y arrive une fois commité, au déploiement qui suit.",
+    "open": "Ouvrir l'éditeur"
+  },
   "noApiState": {
     "create": "Ouvrir l'éditeur",
     "noneBody": "Créez une application dans l'éditeur, puis déployez-la pour la lire ici.",

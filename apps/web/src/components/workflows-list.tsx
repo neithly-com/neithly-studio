@@ -11,6 +11,7 @@ import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { NoApiState } from "#src/components/no-api-state";
+import { NoWorkflowState } from "#src/components/no-workflow-state";
 import { REQUESTS_REVISION, STATS_REVISION } from "#src/components/overview/run-charts";
 import { startingWords, usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type BarLanguage, QueryBar } from "#src/components/query-bar";
@@ -304,11 +305,12 @@ export function WorkflowsList({
           // yet, which « Aucun workflow » would deny (test of 2026-12-13, J18).
           <Loading>{startingWords(starting)}</Loading>
         ) : all.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t(environment.deployedByTool ? "noneDeployedByTool" : "none", {
-              name: environment.name,
-            })}
-          </p>
+          <NoWorkflowState
+            tab="workflows"
+            environment={environment.name}
+            project={project.slug}
+            deployedByTool={environment.deployedByTool}
+          />
         ) : count === 0 ? (
           <p className="text-sm text-muted-foreground">{t("noMatch")}</p>
         ) : (

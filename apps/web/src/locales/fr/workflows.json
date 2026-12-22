@@ -17,8 +17,6 @@
   "shown_one": "{{count, number}} workflow affiché",
   "shown_many": "{{count, number}} workflows affichés",
   "shown_other": "{{count, number}} workflows affichés",
-  "none": "Aucun workflow dans {{name}}.",
-  "noneDeployedByTool": "Aucun workflow dans {{name}}. Un workflow créé dans l'éditeur y arrive une fois commité, au déploiement qui suit.",
   "activity": {
     "runsOf_one": "{{count, number}} run de {{workflow}} en {{hours}} h",
     "runsOf_many": "{{count, number}} runs de {{workflow}} en {{hours}} h",

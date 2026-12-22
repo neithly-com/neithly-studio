@@ -646,7 +646,9 @@ describe("the workflows of an environment", () => {
     );
     const screen = await renderApp(page);
 
-    await expect.element(screen.getByText("Aucun workflow dans Local.")).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucun workflow dans Local" }))
+      .toBeVisible();
     expect(screen.getByText(/ne décrivent pas leurs workflows/).elements()).toEqual([]);
     expect(screen.getByText(/ne répond à ces filtres/).elements()).toEqual([]);
   });
@@ -700,7 +702,9 @@ describe("the workflows of an environment", () => {
       getListEnvironmentWorkflowsMockHandler({ workflows: [] }),
     );
     const screen = await renderApp("/projects/boutique/environments/dev/workflows");
-    await expect.element(screen.getByText(/^Aucun workflow dans Dev\./)).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucun workflow dans Dev" }))
+      .toBeVisible();
     await expect
       .element(screen.getByText(/y arrive une fois commité, au déploiement qui suit/))
       .toBeVisible();
