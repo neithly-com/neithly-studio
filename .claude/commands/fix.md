@@ -19,8 +19,10 @@ You orchestrate the fix of issue #$ARGUMENTS.
 5. Once approved, merge per **profile: feature merge**. Default, auto-merge when CI is green:
    - `gh pr merge <n> --auto --rebase` (or the method in the profile);
    - if auto-merge is not enabled on the repo, wait for checks with a single `gh pr checks <n> --watch`, then `gh pr merge <n> --rebase` if all are green;
+   - a commit pushed after the approval (a conflict settled, a CI fix, a merge of the base branch) needs the `reviewer` again on the new commits: an approval only counts for the commit it was given on;
    - never merge with a failing or pending required check, and never into a long-lived branch other than the integration branch;
    - **Wait for CI once.** Never poll it in a loop (no repeated `gh pr checks`, no `sleep`): when you need the result, run a single `gh pr checks <n> --watch`; in a cloud session, subscribe to the PR's activity and end the turn instead.
    **Test report**: once CI has finished (the same single wait), write or update the one test report comment of the PR as `<second-brain>/resources/dev/visuels-pr.md` says: figures read from the CI logs, no test run again, and the images the agents returned if the UI changes. Do it even if the PR is already merged.
 6. When the PR is merged, close the issue (`gh issue close <n> --reason completed`) unless **profile: issue closing** says a workflow does it.
-7. Report to the owner in French, in 3 lines max: root cause, PR, merge status.
+7. Run `/end-session` once the PR is merged, or before you stop if it is not: journal and roadmap of the second brain.
+8. Report to the owner in French, in 3 lines max: root cause, PR, merge status.
