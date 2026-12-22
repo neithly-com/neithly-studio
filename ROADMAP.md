@@ -34,7 +34,8 @@ Each item says what changes for someone who uses the tool. The decisions behind 
 - **A minimal project** ([ADR 0025](docs/decisions/0025-minimal-project.md)). A new project starts
   with its core alone, and each piece comes with the first part that needs it.
 - **Extensions and their marketplace** ([ADR 0051](docs/decisions/0051-extensions-v2.md)): anyone
-  can publish an extension, see what it changes before adding it, update it and remove it.
+  can publish an extension, see what it changes before adding it, update it and remove it. Their
+  steps are called as typed functions, with a form of their own.
 - **Applications in any language.** FastAPI, Django and Go, beside NestJS.
 
 ### Being built
@@ -42,8 +43,8 @@ Each item says what changes for someone who uses the tool. The decisions behind 
 - **Access by project.** Members see the projects they are given, and admins see all of them.
 - **Signed-in users and roles in generated applications**: a route can ask for a signed-in user,
   with or without a role.
-- **More for extensions**: they plug into named points of an application, and their steps are
-  called as typed functions, with a form of their own.
+- **More for extensions**: they plug into named points of an application, and the fields of their
+  steps get readable labels.
 - **Database screens**: private columns, hidden by default, and changing routes and unique columns
   from the console.
 - **Settings screens and their dialogs**, laid out again.
