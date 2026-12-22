@@ -24,10 +24,12 @@ on:
         required: true
         type: string
 
-# A newer push to a branch replaces the build of the older one; a release is never cancelled.
+# One build per branch at a time, never cancelled: a run stopped between the delete and the
+# creation of the pre-release would leave the branch with none. A waiting run is replaced by a
+# newer one, so pushes in a row cost at most two builds.
 concurrency:
   group: desktop-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: false
 
 jobs:
   installers:
@@ -139,7 +141,10 @@ jobs:
           gh run download "${{ github.run_id }}" --pattern 'branch-installers-*' --dir artifacts
           mkdir installers
           find artifacts -type f -exec mv {} installers/ \;
-          gh release delete "$tag" --cleanup-tag --yes || true
+          # Only a missing release is ignored: any other failure (rights, API) stops here.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --cleanup-tag --yes
+          fi
           gh release create "$tag" installers/* \
             --prerelease --target "$SHA" \
             --title "Desktop application, $BRANCH" \
