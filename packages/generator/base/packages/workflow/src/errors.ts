@@ -24,6 +24,10 @@ export function notInTransaction(what: string, block: string) {
   );
 }
 
+export function leftRunning(block: string) {
+  return new Error(`The transaction ${block} ended while a step in it ran: await each step`);
+}
+
 /**
  * Once a statement failed, Postgres refuses the rest of the transaction: what the function of a
  * step caught is no longer a failure the engine can tell from its own. Gives the failure to report

@@ -79,6 +79,13 @@ export function retriedSteps(keys: readonly string[], failed: readonly string[])
   return failed.length > 0 && unhandled.length === 0 ? undefined : unhandled;
 }
 
+/**
+ * Whether a step is in a transaction block that committed: the failure of the step was caught there.
+ * Done again, it would write outside the transaction of its block, which is over.
+ */
+export const inCommittedBlock = (key: string, completed: ReadonlySet<string>) =>
+  [...key.matchAll(/\./g)].some(({ index }) => completed.has(key.slice(0, index)));
+
 /** Once per statement: an index can compare with a sub-select, not with a volatile function. */
 const STATEMENT_CLOCK = sql`(select clock_timestamp())`;
 
@@ -1005,10 +1012,14 @@ export class Store {
         })
         .from(wfSteps)
         .where(eq(wfSteps.runId, runId));
+      const ofKind = steps.filter((step) => step.kind === "step");
+      const completed = new Set(
+        ofKind.filter((step) => step.status === "completed").map((step) => step.key),
+      );
       const retried = retriedSteps(
         steps.map((step) => step.key),
-        steps
-          .filter((step) => step.kind === "step" && step.status === "failed")
+        ofKind
+          .filter((step) => step.status === "failed" && !inCommittedBlock(step.key, completed))
           .map((step) => step.key),
       );
       if (!retried) {

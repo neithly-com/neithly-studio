@@ -349,6 +349,115 @@ describe("what a transaction block refuses", () => {
   });
 });
 
+describe("a step a transaction block does not await", () => {
+  const slow = (name: string) =>
+    step(name, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await recordEffect(db, name);
+    });
+
+  it.each<[string, () => Promise<unknown>, string]>([
+    ["ended", async () => undefined, "ended while a step in it ran"],
+    [
+      "failed",
+      async () => {
+        throw new Error("No");
+      },
+      "ended while a step in it ran",
+    ],
+    ["ran another", () => write("second"), "started while the step validate.first ran"],
+  ])("fails the run when the block %s, and writes nothing", async (name, then, said) => {
+    const workflow = workflowOf(`block-left-${name.replace(" ", "-")}`, () =>
+      transaction("validate", async () => {
+        slow("first").catch(() => undefined);
+        await then();
+      }),
+    );
+    const engine = await t.engine({ workflows: [workflow], roles: false });
+    const runId = await engine.trigger(workflow.slug, {});
+
+    expect(await engine.execute(runId)).toBe("failed");
+    expect((await t.runOf(runId)).error).toMatchObject({ message: expect.stringContaining(said) });
+    // The block is over in the journal too.
+    expect(await statuses(runId)).toEqual({ validate: "failed" });
+    await expect(engine.runSync(workflow, {})).rejects.toThrow(said);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await names("first", "second")).toEqual([0, 0]);
+  });
+
+  it("counts an emission as a step", async () => {
+    const workflow = workflowOf("block-left-emission", () =>
+      transaction("validate", async () => {
+        emit(paid, { id: 1 }).catch(() => undefined);
+      }),
+    );
+    const engine = await t.engine({ workflows: [workflow], events: [paid], roles: false });
+    const runId = await engine.trigger(workflow.slug, {});
+
+    expect(await engine.execute(runId)).toBe("failed");
+    await expect(engine.runSync(workflow, {})).rejects.toThrow("ended while a step in it ran");
+    expect(await t.occurrencesOf(paid.name)).toHaveLength(0);
+  });
+
+  it.each([
+    ["a step", () => write("beside"), "the transaction validate ran"],
+    ["a pause", () => sleep("1ms"), "a request cannot wait"],
+  ] as const)("refuses %s started at the same time as the block", async (_what, beside, said) => {
+    const workflow = workflowOf("block-together", (): Promise<unknown> =>
+      Promise.all<unknown>([transaction("validate", () => write("invoice")), beside()]),
+    );
+    const engine = await t.engine({ workflows: [workflow], roles: false });
+    const runId = await engine.trigger(workflow.slug, {});
+
+    expect(await engine.execute(runId)).toBe("failed");
+    await expect(engine.runSync(workflow, {})).rejects.toThrow(said);
+    expect(await names("beside")).toEqual([0]);
+  });
+});
+
+describe("a retry of a run with a transaction block", () => {
+  it("does the block that failed again as a whole", async () => {
+    let closed = true;
+    const workflow = workflowOf("block-retry", () =>
+      transaction("validate", async () => {
+        await write("invoice");
+        return closed ? failing("site", new Error("Closed")) : write("site");
+      }),
+    );
+    const engine = await t.engine({ workflows: [workflow], roles: false });
+    const runId = await engine.trigger(workflow.slug, {});
+    expect(await engine.execute(runId)).toBe("failed");
+
+    closed = false;
+    await engine.actions.retry(runId);
+    expect(await engine.execute(runId)).toBe("completed");
+    expect(await names("invoice", "site")).toEqual([1, 1]);
+  });
+
+  it("leaves as it is a failure caught in a block that committed", async () => {
+    let refuse = true;
+    const workflow = workflowOf("block-retry-after", async () => {
+      await transaction("validate", async () => {
+        await write("invoice");
+        await failing("optional", new Error("No")).catch(() => undefined);
+      });
+      return refuse ? failing("after", new Error("Later")) : write("after");
+    });
+    const engine = await t.engine({ workflows: [workflow], roles: false });
+    const runId = await engine.trigger(workflow.slug, {});
+    expect(await engine.execute(runId)).toBe("failed");
+
+    refuse = false;
+    // What the failed step wrote before it threw, out of any transaction.
+    const before = await t.effectsOf("after");
+    await engine.actions.retry(runId);
+    expect(await engine.execute(runId)).toBe("completed");
+    expect(await names("invoice", "optional")).toEqual([1, 0]);
+    expect(await t.effectsOf("after")).toHaveLength(before.length + 1);
+    expect((await t.stepOf(runId, "validate.optional")).status).toBe("failed");
+  });
+});
+
 describe("a transaction block in test mode", () => {
   it("stops before the block for a breakpoint on a step in it, then goes through", async () => {
     const tools = new TestTools();

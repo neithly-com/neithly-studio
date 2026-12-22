@@ -56,6 +56,10 @@ const invoice = await transaction("validate", async () => {
 - **A step already `transactional: true` joins the block**: it can be put in one as it is.
 - **`onFailure: skip` works in the block**, through the savepoint. **`attempts` does not count
   there**: a new attempt is a pause of the run, and a transaction cannot stay open meanwhile.
+- **It ends only once nothing runs in it.** A step it did not await would write after the commit, or
+  survive the rollback: the block waits for it, then fails the run and keeps nothing.
+- **A retry of the run** does a block that failed again as a whole. A step whose failure was caught in
+  a block that committed is not done again: it would write outside its transaction.
 - **The undo of its steps** is known only once the block has committed.
 - **In a request** (`runSync`), the same holds, without the journal.
 - **An emission written directly in the block** goes in its transaction, as one made in a step.

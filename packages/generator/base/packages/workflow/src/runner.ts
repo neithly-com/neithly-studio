@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { CallsInFlight } from "./calls-in-flight";
 import { decode, encode, encodedSize, type Json, storableText } from "./codec";
 import type {
   Duration,
@@ -14,7 +15,7 @@ import type {
 import { currentStep, type EngineContext, inPlace } from "./current";
 import { MAX_DURATION_MS, toMilliseconds } from "./duration";
 import type { ExecutionOutcome, EngineLogger } from "./engine";
-import { notInTransaction, swallowedStatement, WorkflowError } from "./errors";
+import { leftRunning, notInTransaction, swallowedStatement, WorkflowError } from "./errors";
 import { type FaultPoint, type Faults, SimulatedCrash } from "./faults";
 import type { Registry } from "./registry";
 import { type ClaimedRun, LeaseLost, type StepRow, type StepWrite, type Store } from "./store";
@@ -252,6 +253,8 @@ interface TransactionBlock {
   key: string;
   /** Its transaction; none in the replay of a block that committed, which writes nothing. */
   tx?: WorkflowDb;
+  /** Its steps and its emissions that have not ended. */
+  calls: CallsInFlight;
   /** The last of its steps that failed: `thrown` tells whether the block failed on it. */
   failedStep?: { key: string; write: StepWrite; thrown: Error };
 }
@@ -358,6 +361,12 @@ class DurableContext implements EngineContext {
         ),
       );
     }
+  }
+
+  /** A call the block it is in must not end before. Those inside a step end with the step. */
+  private inFlight<T>(call: () => Promise<T>): Promise<T> {
+    const block = runningStep.getStore() ? undefined : enclosingBlock.getStore();
+    return block ? block.calls.track(call()) : call();
   }
 
   /** `step`, `sleep` and `waitFor` belong to the workflow, not to the function of a step. */
@@ -550,7 +559,7 @@ class DurableContext implements EngineContext {
     fn: (info: StepInfo) => Promise<T>,
     options: StepOptions<T> = {},
   ): Promise<T> {
-    return this.boundary(() => this.runStep(id, fn, options));
+    return this.inFlight(() => this.boundary(() => this.runStep(id, fn, options)));
   }
 
   private async runStep<T>(
@@ -703,15 +712,32 @@ class DurableContext implements EngineContext {
   ): Promise<T> {
     this.assertOutsideTransaction("transaction");
     const { key, known } = this.enter("transaction", id);
+    const block: TransactionBlock = { key, calls: new CallsInFlight() };
+    // Open before anything is awaited: what starts beside it meanwhile is refused.
+    this.execution.transaction = block;
+    try {
+      return await this.runBlock(block, known, id, work);
+    } finally {
+      this.execution.transaction = undefined;
+    }
+  }
+
+  private async runBlock<T>(
+    block: TransactionBlock,
+    known: StepRow | undefined,
+    id: string,
+    work: (ctx: EngineContext) => Promise<T>,
+  ): Promise<T> {
+    const { key } = block;
     if (known?.status === "completed") {
-      return this.inBlock({ key }, id, work);
+      return this.inBlock(block, id, work);
     }
     if (known?.status === "failed") {
       throw stepFailure(known.error);
     }
     const { cuts } = this.execution.run;
     if (known?.status === "running" && cuts >= MAX_CUTS) {
-      return this.failBlock({ key }, new InterruptedError("step", cuts));
+      return this.failBlock(block, new InterruptedError("step", cuts));
     }
     if (
       this.execution.deps.testTools?.stopsAt(this.runId, this.execution.slug, key, { holds: true })
@@ -723,7 +749,6 @@ class DurableContext implements EngineContext {
     await this.beginStep((tx) => this.writeStarted(tx, key, undefined));
 
     const undosFrom = this.execution.undos.length;
-    const block: TransactionBlock = { key };
     let failure: Failure | undefined;
     let committed: { value: T; row: StepRow };
     try {
@@ -749,7 +774,11 @@ class DurableContext implements EngineContext {
     } catch (error) {
       // Rolled back, its steps did nothing: there is nothing to undo.
       this.execution.undos.splice(undosFrom);
-      // A misuse of the engine in the block fails the run as it is, not as a failure of the engine.
+      const { fatal, halt } = this.execution;
+      if (fatal && !halt) {
+        // A misuse of the engine in the block fails the run as it is, not as a failure of the engine.
+        return this.failBlock(block, fatal);
+      }
       this.assertRunning();
       const swallowed = failure ? undefined : swallowedStatement(error);
       if (!failure && !swallowed) {
@@ -767,17 +796,25 @@ class DurableContext implements EngineContext {
     id: string,
     work: (ctx: EngineContext) => Promise<T>,
   ): Promise<T> {
-    this.execution.transaction = block;
-    try {
-      return await enclosingBlock.run(block, () => work(this.scope(id) as DurableContext));
-    } finally {
-      this.execution.transaction = undefined;
+    const ended = await enclosingBlock
+      .run(block, () => work(this.scope(id) as DurableContext))
+      .then(
+        (value) => ({ failed: false, value }) as const,
+        (error: unknown) => ({ failed: true, error }) as const,
+      );
+    if (block.calls.some) {
+      this.execution.fatal ??= leftRunning(block.key);
+      await block.calls.ended();
     }
+    this.assertRunning();
+    if (ended.failed) {
+      throw ended.error;
+    }
+    return ended.value;
   }
 
   /** The rollback took the rows of its steps: that of the step it failed on is written again. */
   private async failBlock(block: TransactionBlock, thrown: unknown): Promise<never> {
-    this.assertRunning();
     const { key, failedStep } = block;
     const error = serializeError(thrown);
     const row = await this.guarded(async (tx) => {
@@ -788,6 +825,7 @@ class DurableContext implements EngineContext {
       return this.store.writeStep(tx, this.runId, key, { status: "failed", attempts: 1, error });
     });
     this.execution.steps.set(key, row);
+    this.assertRunning();
     throw stepFailure(error);
   }
 
@@ -1116,7 +1154,7 @@ class DurableContext implements EngineContext {
   }
 
   emit(event: string, payload: unknown): Promise<void> {
-    return this.boundary(() => this.runEmit(event, payload));
+    return this.inFlight(() => this.boundary(() => this.runEmit(event, payload)));
   }
 
   private async runEmit(event: string, payload: unknown): Promise<void> {

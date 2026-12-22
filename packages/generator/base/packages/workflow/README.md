@@ -346,6 +346,10 @@ await transaction("validate", async () => {
 - A step is tried once in it, whatever its `attempts`: another attempt would keep the transaction
   open. Cut before its end, the block starts again from its beginning.
 - It refuses `sleep`, `waitFor`, `launch`, `rollback` and another `transaction`.
+- Await each step in it. One left running when the block ends, or started beside the block, fails the
+  run, and nothing of the block is kept.
+- A retry of the run does a block that failed again as a whole. A failure caught in a block that
+  committed stays as it is.
 - Return what the code after it needs. A variable set inside it is lost if the block fails and the
   run is replayed.
 

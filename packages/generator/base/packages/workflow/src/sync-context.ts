@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { sql } from "drizzle-orm";
 
+import { CallsInFlight } from "./calls-in-flight";
 import { encode } from "./codec";
 import type {
   Duration,
@@ -18,7 +19,7 @@ import type {
 import { currentStep, type EngineContext, inPlace } from "./current";
 import { toMilliseconds } from "./duration";
 import type { EngineLogger } from "./engine";
-import { notInTransaction, swallowedStatement } from "./errors";
+import { leftRunning, notInTransaction, swallowedStatement } from "./errors";
 import type { Registry, WorkflowDefinition } from "./registry";
 import type { Block, PendingUndo } from "./runner";
 import type { Store } from "./store";
@@ -62,7 +63,10 @@ const runningStep = new AsyncLocalStorage<RunningStep>();
 
 interface TransactionBlock {
   key: string;
-  tx: WorkflowDb;
+  /** None until it is open in the database. */
+  tx?: WorkflowDb;
+  /** Its steps and its emissions that have not ended. */
+  calls: CallsInFlight;
 }
 
 /** The block the calling code was written in, which `Call.transaction` is checked against. */
@@ -151,6 +155,12 @@ class SynchronousContext implements EngineContext {
     }
   }
 
+  /** As in a run: a call the block it is in must not end before. */
+  private inFlight<T>(call: () => Promise<T>): Promise<T> {
+    const block = runningStep.getStore() ? undefined : enclosingBlock.getStore();
+    return block ? block.calls.track(call()) : call();
+  }
+
   private enter(method: string, id: string) {
     this.assertFine();
     this.assertOutsideStep(method);
@@ -204,10 +214,18 @@ class SynchronousContext implements EngineContext {
     });
   }
 
-  async step<T>(
+  step<T>(
     id: string,
     fn: (info: StepInfo) => Promise<T>,
     options: StepOptions<T> = {},
+  ): Promise<T> {
+    return this.inFlight(() => this.runStep(id, fn, options));
+  }
+
+  private async runStep<T>(
+    id: string,
+    fn: (info: StepInfo) => Promise<T>,
+    options: StepOptions<T>,
   ): Promise<T> {
     const key = this.enter("step", id);
     const idempotencyKey = `${this.call.id}:${key}`;
@@ -247,27 +265,41 @@ class SynchronousContext implements EngineContext {
     this.assertOutsideTransaction("transaction");
     const key = this.enter("transaction", id);
     const undosFrom = this.call.undos.length;
+    const block: TransactionBlock = { key, calls: new CallsInFlight() };
+    // Open before anything is awaited: what starts beside it meanwhile is refused.
+    this.call.transaction = block;
     try {
       return await this.store.transaction(async (tx) => {
-        const block = { key, tx };
-        this.call.transaction = block;
+        block.tx = tx;
         try {
           const output = await enclosingBlock.run(block, () =>
             work(this.scope(id) as SynchronousContext),
           );
-          this.assertFine();
+          await this.leaveNothingRunning(block);
           await this.assertNotAborted(tx);
           this.assertItsTurn(key);
           return output;
-        } finally {
-          this.call.transaction = undefined;
+        } catch (error) {
+          await this.leaveNothingRunning(block);
+          throw error;
         }
       });
     } catch (error) {
       // Rolled back, its steps did nothing: there is nothing to undo.
       this.call.undos.splice(undosFrom);
       throw error;
+    } finally {
+      this.call.transaction = undefined;
     }
+  }
+
+  /** Before the commit, or the rollback: a step the block did not await would write after it. */
+  private async leaveNothingRunning(block: TransactionBlock) {
+    if (block.calls.some) {
+      this.call.fatal ??= leftRunning(block.key);
+      await block.calls.ended();
+    }
+    this.assertFine();
   }
 
   private async refuse(method: string): Promise<never> {
@@ -283,7 +315,11 @@ class SynchronousContext implements EngineContext {
     return this.refuse("waitFor");
   }
 
-  async emit(event: string, payload: unknown): Promise<void> {
+  emit(event: string, payload: unknown): Promise<void> {
+    return this.inFlight(() => this.runEmit(event, payload));
+  }
+
+  private async runEmit(event: string, payload: unknown): Promise<void> {
     this.assertFine();
     const encoded = this.call.deps.registry.encodePayload(event, payload);
     const step = runningStep.getStore();
