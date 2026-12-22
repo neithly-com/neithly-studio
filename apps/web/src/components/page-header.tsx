@@ -10,6 +10,7 @@ import { EnvironmentSwitch } from "#src/components/environment-switch";
 import { HelpButton } from "#src/components/guide/help-button";
 import { PageProjectStatus } from "#src/components/project-status";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
@@ -209,13 +210,13 @@ export function PageHeader({
                           <span className="block truncate">{crumb.label}</span>
                         </Link>
                       ) : (
-                        <span
+                        <CutText
                           aria-current={last ? "page" : undefined}
                           title={title}
                           className={cn("truncate", last && "font-medium")}
                         >
                           {crumb.label}
-                        </span>
+                        </CutText>
                       )}
                     </li>
                   );

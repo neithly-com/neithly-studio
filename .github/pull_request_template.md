@@ -47,6 +47,6 @@ operationIds), dependencies, environment variables, features. -->
 
 - [ ] `pnpm check`
 - [ ] `pnpm turbo run e2e` (API contract, routing or app shell)
-- [ ] `pnpm --filter @repo/generator check-project` (`packages/generator`)
+- [ ] `pnpm --filter @repo/generator check-project` (`packages/generator`; the CI runs it too)
 
 <!-- How to try the change by hand. -->

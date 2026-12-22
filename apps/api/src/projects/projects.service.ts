@@ -6,6 +6,7 @@ import {
   type Db,
   deploymentsTable,
   environmentsTable,
+  projectImagesTable,
   projectsTable,
   repositoriesTable,
 } from "@repo/db";
@@ -19,6 +20,9 @@ import {
   FIXED_ENVIRONMENTS,
   freeSlug,
   type Project,
+  PROJECT_IMAGE_MAX_BYTES,
+  type ProjectImageKind,
+  type projectImageSchema,
   type renameApplicationSchema,
   type renameProjectSchema,
   type saveEnvironmentSchema,
@@ -149,6 +153,30 @@ function noManualDeployment(
   }
 }
 
+/**
+ * The type of an image by its first bytes, never by what the sender says: PNG, JPEG, GIF and WebP
+ * each start with a signature.
+ */
+export function imageTypeOf(bytes: Buffer) {
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return "image/png";
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  const head = bytes.subarray(0, 6).toString("latin1");
+  if (head === "GIF87a" || head === "GIF89a") {
+    return "image/gif";
+  }
+  if (
+    bytes.subarray(0, 4).toString("latin1") === "RIFF" &&
+    bytes.subarray(8, 12).toString("latin1") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  return undefined;
+}
+
 @Injectable()
 export class ProjectsService {
   constructor(
@@ -160,7 +188,7 @@ export class ProjectsService {
   /** The projects, with their applications and environments: all of them, or those of `ids`. */
   private async read(ids?: string[]): Promise<Project[]> {
     const of = (column: Column) => (ids === undefined ? undefined : inArray(column, ids));
-    const [projects, applications, environments, deployments] = await Promise.all([
+    const [projects, applications, environments, deployments, images] = await Promise.all([
       this.db
         .select()
         .from(projectsTable)
@@ -189,7 +217,22 @@ export class ProjectsService {
         .innerJoin(applicationsTable, eq(applicationsTable.id, deploymentsTable.applicationId))
         .where(of(deploymentsTable.projectId))
         .orderBy(asc(applicationsTable.createdAt), asc(applicationsTable.id)),
+      // Only when they were set: the bytes are read by the route of the image, never here.
+      this.db
+        .select({
+          projectId: projectImagesTable.projectId,
+          kind: projectImagesTable.kind,
+          updatedAt: projectImagesTable.updatedAt,
+        })
+        .from(projectImagesTable)
+        .where(of(projectImagesTable.projectId)),
     ]);
+    const imagesOf = Map.groupBy(images, (row) => row.projectId);
+    const imageAt = (id: string, kind: ProjectImageKind) =>
+      imagesOf
+        .get(id)
+        ?.find((row) => row.kind === kind)
+        ?.updatedAt.toISOString() ?? null;
     const applicationsOf = Map.groupBy(applications, (row) => row.projectId);
     const environmentsOf = Map.groupBy(environments, (row) => row.projectId);
     const deploymentsOf = Map.groupBy(deployments, (row) => row.environmentId);
@@ -203,6 +246,8 @@ export class ProjectsService {
       tags: project.tags,
       group: project.group,
       banner: project.banner as Project["banner"],
+      bannerImageAt: imageAt(project.id, "banner"),
+      iconImageAt: imageAt(project.id, "icon"),
       createdAt: project.createdAt.toISOString(),
       applications: (applicationsOf.get(project.id) ?? []).map(applicationOf),
       environments: (environmentsOf.get(project.id) ?? [])
@@ -317,6 +362,71 @@ export class ProjectsService {
     if (renamed.length === 0) {
       throw refuse.notFound("no_such_project", "No such project");
     }
+    return this.project(projectId);
+  }
+
+  /**
+   * Sets the banner image or the icon image of a project, replacing the one it had. The type the
+   * form names is checked against the bytes, and the size against the most the kind takes.
+   */
+  async setImage(
+    projectId: string,
+    kind: ProjectImageKind,
+    { contentType, data }: z.output<typeof projectImageSchema>,
+  ): Promise<Project> {
+    const bytes = Buffer.from(data, "base64");
+    if (bytes.length > PROJECT_IMAGE_MAX_BYTES[kind]) {
+      throw refuse.badRequest(
+        "image_too_large",
+        `A ${kind} image takes ${PROJECT_IMAGE_MAX_BYTES[kind]} bytes at most`,
+      );
+    }
+    if (imageTypeOf(bytes) !== contentType) {
+      throw refuse.badRequest("not_the_image_it_says", "The file is not the image its type says");
+    }
+    const [exists] = await this.db
+      .select({ id: projectsTable.id })
+      .from(projectsTable)
+      .where(eq(projectsTable.id, projectId));
+    if (exists === undefined) {
+      throw refuse.notFound("no_such_project", "No such project");
+    }
+    const now = new Date();
+    try {
+      await this.db
+        .insert(projectImagesTable)
+        .values({ projectId, kind, contentType, data: bytes, updatedAt: now })
+        .onConflictDoUpdate({
+          target: [projectImagesTable.projectId, projectImagesTable.kind],
+          set: { contentType, data: bytes, updatedAt: now },
+        });
+    } catch (error) {
+      // The project was deleted since the check above: the foreign key says so, not a 500.
+      if ((error as { cause?: { code?: string } }).cause?.code === "23503") {
+        throw refuse.notFound("no_such_project", "No such project");
+      }
+      throw error;
+    }
+    return this.project(projectId);
+  }
+
+  /** The bytes of an image, with its type and when it was set. */
+  async image(projectId: string, kind: ProjectImageKind) {
+    const [row] = await this.db
+      .select()
+      .from(projectImagesTable)
+      .where(and(eq(projectImagesTable.projectId, projectId), eq(projectImagesTable.kind, kind)));
+    if (row === undefined) {
+      throw refuse.notFound("no_such_image", "The project has no such image");
+    }
+    return row;
+  }
+
+  /** Takes an image away; the project, as it is then. */
+  async removeImage(projectId: string, kind: ProjectImageKind): Promise<Project> {
+    await this.db
+      .delete(projectImagesTable)
+      .where(and(eq(projectImagesTable.projectId, projectId), eq(projectImagesTable.kind, kind)));
     return this.project(projectId);
   }
 

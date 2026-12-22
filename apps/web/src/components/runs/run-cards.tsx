@@ -7,6 +7,7 @@ import { titleOf } from "#src/components/runs/run-columns";
 import { openRowMenu, type RowMenuHandle, RowMenuTrigger } from "#src/components/runs/run-row-menu";
 import { RunStatusIcon, statusClass } from "#src/components/status";
 import { Elapsed, Time } from "#src/components/time";
+import { CutText } from "#src/components/ui/cut-text";
 import type { Change } from "#src/lib/editor/changes";
 import { shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
@@ -91,12 +92,12 @@ export function RunCards({
               <span className="flex items-center gap-2">
                 <RunStatusIcon status={run.status} />
                 {/* Its name and its slug whole in its tooltip, which a narrow card cuts. */}
-                <span
+                <CutText
                   title={titleOf(run.workflow, names)}
                   className="min-w-0 truncate text-[0.8rem] font-medium"
                 >
                   {names.get(run.workflow) ?? run.workflow}
-                </span>
+                </CutText>
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   v{run.version}
                 </span>

@@ -1002,13 +1002,16 @@ export class Store {
           finishedAt: wfSteps.finishedAt,
           errorName: sql<string | null>`${wfSteps.error}->>'name'`,
           errorMessage: sql<string | null>`left(${wfSteps.error}->>'message', 300)`,
+          caughtIn: sql<string | null>`${wfSteps.error}->>'caughtIn'`,
         })
         .from(wfSteps)
         .where(eq(wfSteps.runId, runId));
       const retried = retriedSteps(
         steps.map((step) => step.key),
         steps
-          .filter((step) => step.kind === "step" && step.status === "failed")
+          // Done again, a step whose failure was caught in a transaction block that committed would
+          // write outside of it.
+          .filter((step) => step.kind === "step" && step.status === "failed" && !step.caughtIn)
           .map((step) => step.key),
       );
       if (!retried) {

@@ -24,6 +24,7 @@ import { ProjectMark } from "#src/components/place-mark";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { defaultEnvironmentOf } from "#src/lib/environment";
 import { formatCount } from "#src/lib/format";
@@ -36,6 +37,7 @@ import {
   runsLink,
 } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
+import { projectImageUrl } from "#src/lib/project-images";
 import { useNow } from "#src/lib/time";
 import { accentOf, PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
@@ -62,6 +64,7 @@ export function ProjectCard({
 }) {
   const { t } = useTranslation(["projects", "common"]);
   const color = project.color ? PLACE_COLOR[project.color] : undefined;
+  const bannerUrl = projectImageUrl(project, "banner");
   const opened = usePreference((preferences) => preferences.opened[project.id]);
   const dev = defaultEnvironmentOf(project);
   return (
@@ -69,12 +72,16 @@ export function ProjectCard({
       <div
         aria-hidden
         className={cn(
-          "relative h-18 shrink-0",
+          "relative h-18 shrink-0 overflow-hidden",
           color ? cn(color.tint, color.text) : "bg-muted text-muted-foreground",
         )}
       >
         {/* A fine dot pattern, in the colour of the project. */}
         <div className="absolute inset-0 bg-[radial-gradient(currentColor_1px,transparent_1.5px)] [background-size:12px_12px] opacity-20" />
+        {/* Its banner image, when it has one, over the colour and the dots. */}
+        {bannerUrl && (
+          <img src={bannerUrl} alt="" className="absolute inset-0 size-full object-cover" />
+        )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2.5 px-4 pb-3">
         {/* Its mark over the edge of the banner, in a ring of the card: a tint alone would let the
@@ -87,9 +94,9 @@ export function ProjectCard({
         </span>
         <Heading className="min-w-0 text-base font-semibold">
           <Link {...projectLink(project.slug)} className={cn(lineLink, textLink, "max-w-full")}>
-            <span className="truncate" title={project.name}>
+            <CutText className="truncate" title={project.name}>
               {project.name}
-            </span>
+            </CutText>
           </Link>
         </Heading>
         {project.tags.length > 0 && (
@@ -98,21 +105,26 @@ export function ProjectCard({
             className="flex min-w-0 flex-wrap gap-1.5"
           >
             {project.tags.map((tag) => (
-              <li
+              <CutText
+                as="li"
                 key={tag}
                 title={tag}
                 className="max-w-full truncate rounded-md border border-primary/25 bg-primary/10 px-1.5 text-xs leading-5 font-medium"
               >
                 {tag}
-              </li>
+              </CutText>
             ))}
           </ul>
         )}
         {project.description !== "" && (
           // Two lines of it: the whole in its tooltip.
-          <p className="line-clamp-2 text-sm text-muted-foreground" title={project.description}>
+          <CutText
+            as="p"
+            className="line-clamp-2 text-sm text-muted-foreground"
+            title={project.description}
+          >
             {project.description}
-          </p>
+          </CutText>
         )}
         {project.environments.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("card.noEnvironment")}</p>
@@ -169,9 +181,9 @@ export function ProjectRow({ project }: { project: Project }) {
         <ProjectMark project={project} className="size-8 shrink-0 rounded-lg text-sm" />
         <span className="min-w-0 truncate font-semibold">
           <Link {...projectLink(project.slug)} className={cn(lineLink, textLink, "max-w-full")}>
-            <span className="truncate" title={project.name}>
+            <CutText className="truncate" title={project.name}>
               {project.name}
-            </span>
+            </CutText>
           </Link>
         </span>
       </span>
@@ -181,23 +193,25 @@ export function ProjectRow({ project }: { project: Project }) {
           className="flex min-w-0 flex-wrap gap-1.5"
         >
           {project.tags.map((tag) => (
-            <li
+            <CutText
+              as="li"
               key={tag}
               title={tag}
               className="max-w-full truncate rounded-md border border-primary/25 bg-primary/10 px-1.5 text-xs leading-5 font-medium"
             >
               {tag}
-            </li>
+            </CutText>
           ))}
         </ul>
       )}
       {project.description !== "" && (
-        <p
+        <CutText
+          as="p"
           className="min-w-0 flex-[2_1_14rem] truncate text-sm text-muted-foreground"
           title={project.description}
         >
           {project.description}
-        </p>
+        </CutText>
       )}
       {project.environments.length > 0 && <EnvironmentPills project={project} />}
       <p className="shrink-0 text-xs text-muted-foreground">

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CutText } from "#src/components/ui/cut-text";
 import { formatCount } from "#src/lib/format";
 import { setDrawerWidth, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
@@ -94,7 +95,7 @@ export function DrawerEdge({
   const at = (clientX: number) => start.current!.width + outward * (clientX - start.current!.x);
 
   return (
-    <span
+    <CutText
       ref={edge}
       role="separator"
       aria-orientation="vertical"

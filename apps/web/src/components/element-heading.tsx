@@ -10,6 +10,7 @@ import { Zap } from "lucide-react";
 import { type ReactNode, useDeferredValue, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CutText } from "#src/components/ui/cut-text";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { cn } from "#src/lib/utils";
@@ -127,7 +128,7 @@ export function TriggerChip({
     return trigger.event === undefined
       ? null
       : fits(
-          <span
+          <CutText
             // Its floor: its icon, its padding and its border.
             className={cn(chip, shrinks && "flex-[1_1_calc(0.75rem+14px)]")}
             title={t("trigger.event", { event: trigger.event })}
@@ -137,7 +138,7 @@ export function TriggerChip({
             <span className={cn("truncate", shrinks && "min-w-[3ch] flex-[1_1_3ch]")}>
               {trigger.event}
             </span>
-          </span>,
+          </CutText>,
         );
   }
   // Its floor: three letters, its padding and its border.
@@ -145,16 +146,16 @@ export function TriggerChip({
   if (trigger.type === "http") {
     const route = [trigger.method, trigger.path].filter(Boolean).join(" ");
     return fits(
-      <span className={words} title={route ? t("trigger.route", { route }) : t("trigger.http")}>
+      <CutText className={words} title={route ? t("trigger.route", { route }) : t("trigger.http")}>
         <span className="truncate">{route || "HTTP"}</span>
-      </span>,
+      </CutText>,
     );
   }
   return trigger.type === "manual"
     ? fits(
-        <span className={words} title={t("trigger.manual")}>
+        <CutText className={words} title={t("trigger.manual")}>
           <span className="truncate">{t("trigger.manualShort")}</span>
-        </span>,
+        </CutText>,
       )
     : null;
 }

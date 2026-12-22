@@ -28,6 +28,7 @@ import { ProjectChips, RoleBadge } from "#src/components/people/project-chips";
 import { openRowMenu } from "#src/components/runs/run-row-menu";
 import { SecretOnce } from "#src/components/secret-once";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { formatCount } from "#src/lib/format";
@@ -150,18 +151,18 @@ function PersonRow({
       <Avatar name={person.name} url={person.avatarUrl} />
       <div className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-baseline gap-2">
-          <span title={person.name} className="min-w-0 truncate font-medium">
+          <CutText title={person.name} className="min-w-0 truncate font-medium">
             {person.name}
-          </span>
+          </CutText>
           {you && <span className="shrink-0 text-xs text-muted-foreground">({t("you")})</span>}
           {person.disabled && (
             <span className="shrink-0 text-xs text-destructive">{t("manage.disabled")}</span>
           )}
         </span>
         <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
-          <span title={person.email} className="min-w-0 truncate">
+          <CutText title={person.email} className="min-w-0 truncate">
             {person.email}
-          </span>
+          </CutText>
           <span className="shrink-0 sm:hidden">· {t(`roles.${person.role}`)}</span>
         </span>
       </div>

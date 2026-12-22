@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Tooltip } from "#src/components/ui/tooltip";
@@ -68,5 +69,31 @@ describe("the tooltips and the notch of a popover", () => {
     await userEvent.keyboard("{Escape}");
     expect(await reached).toBe(true);
     await expect.poll(() => screen.getByText("Une aide").query()).toBeNull();
+  });
+
+  it("leaves its child alone when it has nothing to say", async () => {
+    const screen = await render(
+      <Tooltip content={undefined}>
+        <Button>Aide</Button>
+      </Tooltip>,
+    );
+    (screen.getByRole("button").element() as HTMLElement).focus();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(document.querySelector("[data-base-ui-tooltip-trigger]")).toBeNull();
+  });
+
+  it("keeps the whole value of a cut text in its title, and none when empty", async () => {
+    const screen = await render(
+      <>
+        <CutText title="Un très long nom" className="truncate">
+          Un très…
+        </CutText>
+        <CutText as="p" title="">
+          vide
+        </CutText>
+      </>,
+    );
+    await expect.element(screen.getByText("Un très…")).toHaveAttribute("title", "Un très long nom");
+    await expect.element(screen.getByText("vide")).not.toHaveAttribute("title");
   });
 });

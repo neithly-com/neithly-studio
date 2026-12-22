@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Inject,
   Param,
@@ -12,7 +13,9 @@ import {
   Put,
   Query,
   Req,
+  Res,
   SerializeOptions,
+  StreamableFile,
   UseFilters,
 } from "@nestjs/common";
 import {
@@ -25,7 +28,9 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
+  ApiProduces,
   ApiQuery,
+  ApiResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
@@ -69,6 +74,8 @@ import {
   insertRowsSchema,
   hiddenStatsSchema,
   newSavedViewSchema,
+  PROJECT_IMAGE_KINDS,
+  projectImageSchema,
   projectSchema,
   projectsSchema,
   renameApplicationSchema,
@@ -114,6 +121,13 @@ import { refuse } from "#src/refusals";
 const MAX_RUNS_PER_PAGE = 100;
 
 const projectParams = z.object({ projectId: z.uuid() });
+const projectImageParams = projectParams.extend({ kind: z.enum(PROJECT_IMAGE_KINDS) });
+
+/** What the route of an image sets on its answer: no more of Express than that. */
+interface ImageAnswer {
+  setHeader(name: string, value: string): unknown;
+  status(code: number): unknown;
+}
 const environmentParams = projectParams.extend({ environmentId: z.uuid() });
 const applicationParams = projectParams.extend({ applicationId: z.uuid() });
 const runParams = environmentParams.extend({ runId: z.uuid() });
@@ -328,6 +342,53 @@ export class ProjectsController {
   @invalid
   createProject(@Body({ schema: createProjectSchema }) body: z.output<typeof createProjectSchema>) {
     return this.projects.create(body);
+  }
+
+  /** The banner image or the icon image of a project: its bytes, as they were set. */
+  @Get(":projectId/images/:kind")
+  @OnAProject("No such project, or it has no such image", "projectId")
+  @ApiProduces("image/png", "image/jpeg", "image/webp", "image/gif")
+  @ApiResponse({ status: 200, description: "The image" })
+  @ApiResponse({ status: 304, description: "The browser has this image already (its ETag)" })
+  async readProjectImage(
+    @Param({ schema: projectImageParams }) { projectId, kind }: z.output<typeof projectImageParams>,
+    @Headers("if-none-match") seen: string | undefined,
+    @Res({ passthrough: true }) answer: ImageAnswer,
+  ) {
+    const image = await this.projects.image(projectId, kind);
+    const etag = `"${image.updatedAt.getTime()}"`;
+    answer.setHeader("ETag", etag);
+    answer.setHeader("Cache-Control", "private, no-cache");
+    answer.setHeader("X-Content-Type-Options", "nosniff");
+    answer.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    if (seen?.split(",").some((tag) => tag.trim() === etag)) {
+      answer.status(304);
+      return undefined;
+    }
+    return new StreamableFile(image.data, { type: image.contentType, length: image.data.length });
+  }
+
+  /** Sets the banner image or the icon image, replacing the one there was. */
+  @Put(":projectId/images/:kind")
+  @OnAProject("No such project", "projectId")
+  @SerializeOptions({ schema: projectSchema })
+  @ApiOkResponse({ standardSchema: projectSchema })
+  setProjectImage(
+    @Param({ schema: projectImageParams }) { projectId, kind }: z.output<typeof projectImageParams>,
+    @Body({ schema: projectImageSchema }) body: z.output<typeof projectImageSchema>,
+  ) {
+    return this.projects.setImage(projectId, kind, body);
+  }
+
+  /** Takes the banner image or the icon image away. */
+  @Delete(":projectId/images/:kind")
+  @OnAProject("No such project", "projectId")
+  @SerializeOptions({ schema: projectSchema })
+  @ApiOkResponse({ standardSchema: projectSchema })
+  removeProjectImage(
+    @Param({ schema: projectImageParams }) { projectId, kind }: z.output<typeof projectImageParams>,
+  ) {
+    return this.projects.removeImage(projectId, kind);
   }
 
   @Patch(":projectId")

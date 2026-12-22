@@ -8,6 +8,7 @@ export * from "./tables/environments";
 export * from "./tables/hidden-stats";
 export * from "./tables/invitations";
 export * from "./tables/password-resets";
+export * from "./tables/project-images";
 export * from "./tables/project-members";
 export * from "./tables/projects";
 export * from "./tables/repositories";

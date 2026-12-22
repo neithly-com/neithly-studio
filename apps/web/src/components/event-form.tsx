@@ -10,6 +10,7 @@ import type { Constrain } from "#src/components/field-constraints";
 import { type AddField, type EditField, FieldTable } from "#src/components/field-table";
 import { pageColumn } from "#src/components/page-frame";
 import { TabList } from "#src/components/ui/page-tabs";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { cn } from "#src/lib/utils";
 
@@ -137,14 +138,15 @@ function Linked({
                 return (
                   <li key={workflow.path}>
                     {onOpen ? (
-                      <button
-                        type="button"
-                        title={t("event.open", { path: workflow.path })}
-                        onClick={() => onOpen(workflow.path)}
-                        className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {label}
-                      </button>
+                      <Tooltip content={t("event.open", { path: workflow.path })}>
+                        <button
+                          type="button"
+                          onClick={() => onOpen(workflow.path)}
+                          className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {label}
+                        </button>
+                      </Tooltip>
                     ) : (
                       <span className="flex min-w-0 items-center gap-2 px-1.5 py-1">{label}</span>
                     )}

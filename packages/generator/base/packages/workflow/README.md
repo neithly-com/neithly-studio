@@ -67,19 +67,20 @@ To shut down, call `engine.stop()`, then close `db` and `connection` yourself.
 `run(input)` is ordinary code, with its `if`s, its loops and its `try`s. What has an effect goes in a
 step, which the engine records: on replay, a finished step returns its result without running again.
 
-| Primitive                                 | Effect                                                                                  |
-| ----------------------------------------- | --------------------------------------------------------------------------------------- |
-| `@Step(settings)`                         | The method is a step, under its name                                                    |
-| `step(key, fn, settings)`                 | A small step written in place: `step("now", () => new Date())`                          |
-| `sleep(duration, { key })`                | Pauses the run without holding a worker, under the key `sleep`                          |
-| `waitFor(event, { match, timeout, key })` | Waits for an event, under the key `wait:<event>` (dots as `_`); typed by its definition |
-| `emit(event, content)`                    | Emits an event: with the step it is in, or on its own, once                             |
-| `launch(slug, input)`                     | Starts a run of another workflow, whatever starts it, and goes on; once per replay      |
-| `group(name, fn)`                         | Puts the keys of what it contains under its name, and limits what `rollback` undoes     |
-| `rollback({ scope })`                     | In a `catch`: undoes the steps of the nearest `group`, or of the run                    |
-| `stepInfo()`                              | In a step: its idempotency key and the number of the attempt                            |
-| `@WorkflowFunction({ slug })`             | A class shared by workflows: its steps are under its slug                               |
-| `stepAwareDb(db)`                         | The database that writes in the transaction of the current transactional step           |
+| Primitive                                 | Effect                                                                                   |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `@Step(settings)`                         | The method is a step, under its name                                                     |
+| `step(key, fn, settings)`                 | A small step written in place: `step("now", () => new Date())`                           |
+| `sleep(duration, { key })`                | Pauses the run without holding a worker, under the key `sleep`                           |
+| `waitFor(event, { match, timeout, key })` | Waits for an event, under the key `wait:<event>` (dots as `_`); typed by its definition  |
+| `emit(event, content)`                    | Emits an event: with the step it is in, or on its own, once                              |
+| `launch(slug, input)`                     | Starts a run of another workflow, whatever starts it, and goes on; once per replay       |
+| `group(name, fn)`                         | Puts the keys of what it contains under its name, and limits what `rollback` undoes      |
+| `transaction(name, fn)`                   | Its steps write together, or not at all; the keys of what it contains are under its name |
+| `rollback({ scope })`                     | In a `catch`: undoes the steps of the nearest `group`, or of the run                     |
+| `stepInfo()`                              | In a step: its idempotency key and the number of the attempt                             |
+| `@WorkflowFunction({ slug })`             | A class shared by workflows: its steps are under its slug                                |
+| `stepAwareDb(db)`                         | The database that writes in the transaction of the current transactional step            |
 
 Durations are written `300ms`, `5s`, `10m`, `2h` or `7d`, and go up to `36500d` (a hundred years):
 Postgres cannot add much more to a date. The delay between two attempts, which doubles each time,
@@ -327,6 +328,32 @@ flowchart LR
 
 In a transactional step, `stepAwareDb(db)` writes in the transaction of the step, with its emitted
 events; elsewhere, it is the database itself.
+
+To write several steps together, put them in a block:
+
+```ts
+await transaction("validate", async () => {
+  await this.validateInvoice(input.invoiceId);
+  await this.closeSite(input.siteId);
+  await emit(invoiceValidated, { invoiceId: input.invoiceId });
+});
+```
+
+- Its steps, their rows in the journal and its emissions commit at its end. If one fails, none is
+  kept, and the failure goes up from the block: put a `try` around it to handle it.
+- Each step is still a step: on replay it gives back its recorded result. A step whose failure is
+  caught inside the block is undone alone, and the block goes on.
+- A step is tried once in it, whatever its `attempts`: another attempt would keep the transaction
+  open. Cut before its end, the block starts again from its beginning.
+- It refuses `sleep`, `waitFor`, `launch`, `rollback` and another `transaction`.
+- Await each step in it. One left running when the block ends, or started beside the block, fails the
+  run, and nothing of the block is kept.
+- A retry of the run does a block that failed again as a whole. A failure caught in a block that
+  committed stays as it is.
+- Return what the code after it needs. A variable set inside it is lost if the block fails and the
+  run is replayed.
+
+It holds a connection and the rows it changed until its end: keep HTTP calls out of it.
 
 ### Run one at a time
 

@@ -3,6 +3,8 @@ import { createColumnHelper } from "@tanstack/react-table";
 import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
 import { RunStatusLabel } from "#src/components/status";
 import { Elapsed, Time } from "#src/components/time";
+import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { type SOURCE_WORDS } from "#src/i18n/source";
 import { layoutFeatures } from "#src/lib/data/table-layout";
@@ -45,9 +47,9 @@ export const RUN_COLUMNS = helper.columns([
     meta: named("status"),
     // Its word, whole in its tooltip when the column cuts it.
     cell: (info) => (
-      <span title={runStatus(info.getValue()).label}>
+      <CutText title={runStatus(info.getValue()).label}>
         <RunStatusLabel status={info.getValue()} />
-      </span>
+      </CutText>
     ),
   }),
   helper.accessor("workflow", {
@@ -60,7 +62,11 @@ export const RUN_COLUMNS = helper.columns([
       const slug = info.getValue();
       const names = (info.table.options.meta as { names?: ReadonlyMap<string, string> } | undefined)
         ?.names;
-      return <span title={titleOf(slug, names)}>{names?.get(slug) ?? slug}</span>;
+      return (
+        <Tooltip content={titleOf(slug, names)}>
+          <span>{names?.get(slug) ?? slug}</span>
+        </Tooltip>
+      );
     },
   }),
   helper.accessor("createdAt", {
@@ -74,12 +80,12 @@ export const RUN_COLUMNS = helper.columns([
     size: 96,
     meta: named("duration"),
     cell: ({ row }) => (
-      <span
+      <CutText
         className={cn(MONO, row.original.finishedAt === null && "text-muted-foreground")}
         title={row.original.finishedAt === null ? i18n.t("runs:columns.unfinished") : undefined}
       >
         <Elapsed from={row.original.createdAt} to={row.original.finishedAt} />
-      </span>
+      </CutText>
     ),
   }),
   helper.accessor("id", {
@@ -87,9 +93,9 @@ export const RUN_COLUMNS = helper.columns([
     size: 128,
     meta: named("id"),
     cell: (info) => (
-      <code title={info.getValue()} className={cn(MONO, "text-muted-foreground")}>
-        {shortId(info.getValue())}
-      </code>
+      <Tooltip content={info.getValue()}>
+        <code className={cn(MONO, "text-muted-foreground")}>{shortId(info.getValue())}</code>
+      </Tooltip>
     ),
   }),
   helper.accessor("version", {

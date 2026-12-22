@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { useListProjects } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
 import { ProjectMark } from "#src/components/place-mark";
+import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 const CHIP =
@@ -64,10 +66,12 @@ export function ProjectChips({
         <ProjectChip key={project.id} project={project} />
       ))}
       {others.length > 0 && (
-        <Chip title={others.map((project) => project.name).join(", ")}>
-          <span aria-hidden>+{others.length}</span>
-          <span className="sr-only">{others.map((project) => project.name).join(", ")}</span>
-        </Chip>
+        <Tooltip content={others.map((project) => project.name).join(", ")}>
+          <span className={CHIP}>
+            <span aria-hidden>+{others.length}</span>
+            <span className="sr-only">{others.map((project) => project.name).join(", ")}</span>
+          </span>
+        </Tooltip>
       )}
     </>
   );
@@ -75,25 +79,15 @@ export function ProjectChips({
 
 function ProjectChip({ project }: { project: Project }) {
   return (
-    <Chip title={project.name} className="pl-1">
+    <Chip className="pl-1">
       <ProjectMark project={project} className="size-4 text-[0.55rem] [&_svg]:size-3!" />
-      <span className="max-w-40 min-w-0 truncate">{project.name}</span>
+      <CutText title={project.name} className="max-w-40 min-w-0 truncate">
+        {project.name}
+      </CutText>
     </Chip>
   );
 }
 
-function Chip({
-  className,
-  title,
-  children,
-}: {
-  className?: string;
-  title?: string;
-  children: ReactNode;
-}) {
-  return (
-    <span title={title} className={cn(CHIP, className)}>
-      {children}
-    </span>
-  );
+function Chip({ className, children }: { className?: string; children: ReactNode }) {
+  return <span className={cn(CHIP, className)}>{children}</span>;
 }

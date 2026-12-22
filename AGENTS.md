@@ -74,8 +74,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   `pnpm turbo run lint typecheck test build`). Run it before finishing; a task is not done while
   it fails. If you think a failure is unrelated, show that it fails without your change too.
 - The full check leaves out e2e and the generator check. Run `pnpm turbo run e2e` when a change
-  touches the API contract, routing or the app shell, and `check-project` when it touches
-  `packages/generator`; say in the pull request which ones ran.
+  touches the API contract, routing or the app shell. The CI runs `check-project` on a pull
+  request that touches the generator, the definition or the contract of the admin API: run it
+  yourself to find a failure sooner. Say in the pull request which ones ran.
 - Tests: `docs/test-plan/` lists each use case under eight conditions (nominal,
   bounds, invalid input, dependency down, interruption, concurrency, environment, security).
   A new use case or test goes there, in the row that already says the idea or in a short new one;
@@ -272,8 +273,8 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   approves it and CI is green. A task issue closes when its pull request is merged in `dev`
   (the Project status workflow does it when the Roadmap project is set up; close it with
   `gh issue close` if it stayed open). The promotion to `staging` is made by the release agent
-  once its checklist is green; the promotion to `main` and changing a priority stay with the
-  owner.
+  once its checklist is green, with `pnpm promote`, which waits for the CI of `dev`, and never by a
+  push by hand; the promotion to `main` and changing a priority stay with the owner.
 - Naming, structure, typing, errors, tests and comments follow the shared code conventions,
   `resources/dev/conventions-code.md` of the owner's second brain (`G:\Projets\second-brain`),
   where it is present; this file wins where they differ.

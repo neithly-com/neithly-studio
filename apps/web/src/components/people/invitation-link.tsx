@@ -3,6 +3,7 @@ import { type ComponentProps, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { FEEDBACK_MS } from "#src/lib/polling";
 import { copyAndAnnounce } from "#src/lib/ui/clipboard";
 import { cn } from "#src/lib/utils";
@@ -42,9 +43,13 @@ export function InvitationLink({
         className,
       )}
     >
-      <code title={url} className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
+      <CutText
+        as="code"
+        title={url}
+        className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+      >
         {url}
-      </code>
+      </CutText>
       <Button
         size="sm"
         variant={variant}

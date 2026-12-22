@@ -11,6 +11,7 @@ import { SearchField } from "#src/components/list-head";
 import { QueryState } from "#src/components/load-state";
 import { ProjectMark } from "#src/components/place-mark";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { CutText } from "#src/components/ui/cut-text";
 import { cn } from "#src/lib/utils";
 
 /** What someone may do, and where: their role, and the projects they see (ADR 0066). */
@@ -201,9 +202,9 @@ function ProjectBox({
       >
         <Checkbox checked={checked} onChange={(event) => onChange(event.target.checked)} />
         <ProjectMark project={project} />
-        <span title={project.name} className="min-w-0 truncate">
+        <CutText title={project.name} className="min-w-0 truncate">
           {project.name}
-        </span>
+        </CutText>
       </label>
     </li>
   );

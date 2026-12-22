@@ -23,6 +23,7 @@ import {
 } from "#src/components/organigram/part-settings";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { CutText } from "#src/components/ui/cut-text";
 import { FieldError } from "#src/components/ui/field";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -140,14 +141,15 @@ export function Chips({ chips }: { chips: readonly Chip[] }) {
   return (
     <ul className="flex flex-wrap gap-1">
       {chips.map((chip, index) => (
-        <li
+        <CutText
+          as="li"
           // oxlint-disable-next-line react/no-array-index-key -- two rules may share a method
           key={index}
           title={chip.title}
           className="inline-flex h-5 max-w-56 items-center truncate rounded-md border bg-muted px-1.5 font-mono text-[11px] text-foreground/85"
         >
           {chip.label}
-        </li>
+        </CutText>
       ))}
     </ul>
   );
@@ -255,9 +257,13 @@ function TypeWords({ field, type }: { field: SchemaField; type: string | undefin
   return (
     type ?? (
       // What the reader does not read: its zod says what it is.
-      <code title={field.code} className="block max-w-36 truncate font-mono text-muted-foreground">
+      <CutText
+        as="code"
+        title={field.code}
+        className="block max-w-36 truncate font-mono text-muted-foreground"
+      >
         {field.code}
-      </code>
+      </CutText>
     )
   );
 }
@@ -457,12 +463,12 @@ function EditRow({
           {/* As wide in each row: the path of a field of an object takes from its name field. */}
           <span className="flex w-40 items-center gap-0.5">
             {path && (
-              <span
+              <CutText
                 title={path}
                 className="max-w-20 shrink-0 truncate font-mono text-muted-foreground"
               >
                 {path}
-              </span>
+              </CutText>
             )}
             <Input
               ref={nameInput}

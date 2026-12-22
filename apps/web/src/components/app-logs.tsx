@@ -16,6 +16,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { formatCount, formatTenths, perLanguage, shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
@@ -288,14 +289,13 @@ function Lines({
                       {line.time === null || Number.isNaN(Date.parse(line.time)) ? (
                         <span className="text-muted-foreground">—</span>
                       ) : (
-                        <time
-                          dateTime={line.time}
-                          title={absolute(line.time, timeZone, { milliseconds: true })}
-                        >
-                          {clocks()[timeZone === "utc" ? "utc" : "local"].format(
-                            Date.parse(line.time),
-                          )}
-                        </time>
+                        <Tooltip content={absolute(line.time, timeZone, { milliseconds: true })}>
+                          <time dateTime={line.time}>
+                            {clocks()[timeZone === "utc" ? "utc" : "local"].format(
+                              Date.parse(line.time),
+                            )}
+                          </time>
+                        </Tooltip>
                       )}
                     </td>
                     <td className={cn(CELL, "font-mono text-xs uppercase")}>
@@ -332,14 +332,15 @@ function Lines({
                       {(line.traceId !== null || line.runId !== null) && (
                         <span className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                           {line.traceId !== null && (
-                            <button
-                              type="button"
-                              onClick={() => onTrace(line.traceId!)}
-                              className={cn("hit-area", textLink)}
-                              title={t("logs.onlyRequest")}
-                            >
-                              {t("logs.request", { id: shortId(line.traceId) })}
-                            </button>
+                            <Tooltip content={t("logs.onlyRequest")}>
+                              <button
+                                type="button"
+                                onClick={() => onTrace(line.traceId!)}
+                                className={cn("hit-area", textLink)}
+                              >
+                                {t("logs.request", { id: shortId(line.traceId) })}
+                              </button>
+                            </Tooltip>
                           )}
                           {line.runId !== null && (
                             <>

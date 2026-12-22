@@ -38,16 +38,26 @@ export class TestTools {
 
   /**
    * Whether the run stops before the step `key` of its workflow: a breakpoint on it, or a run that
-   * goes step by step. The step it was let go on past, it passes once.
+   * goes step by step. The step it was let go on past, it passes once. `holds`: `key` is a block
+   * that starts again as a whole, so that a breakpoint on a step in it stops before the block.
    */
-  stopsAt(runId: string, workflow: string, key: string): boolean {
+  stopsAt(
+    runId: string,
+    workflow: string,
+    key: string,
+    { holds = false }: { holds?: boolean } = {},
+  ): boolean {
     if (this.passes.delete(`${runId} ${key}`)) {
       return false;
     }
     if (this.stepping.delete(runId)) {
       return true;
     }
-    return this.breakpoints.has(pointOf(workflow, key));
+    if (this.breakpoints.has(pointOf(workflow, key))) {
+      return true;
+    }
+    const inside = pointOf(workflow, `${key}.`);
+    return holds && [...this.breakpoints.keys()].some((point) => point.startsWith(inside));
   }
 
   /**
