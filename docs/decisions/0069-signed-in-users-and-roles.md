@@ -132,8 +132,8 @@ behavior of today.
 - The choice is offered once the project has the code that passes the caller to a workflow, brought
   by "Update the code of the tool" (ADR 0030).
 - The runtime of the extensions also says which module recognised the person. The tool wrote it again
-  only with a change of an extension (ADR 0068). It now does so with the piece above too, and in an
-  update of its code when the project has extensions, so that the guard never meets an older one.
+  only with a change of an extension (ADR 0068). It now does so with the piece above too, which brings
+  the guard, so that the guard never meets an older one.
 - The versions of Basic Auth and GitHub Auth published today work, with no name for the person. Their
   next minor version gives it, and stops recognising a deleted account.
 - Changing the sign-in module changes no route and no role, but people get new accounts, whose roles
