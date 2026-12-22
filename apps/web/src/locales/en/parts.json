@@ -102,6 +102,11 @@
         "does": "Tries its steps; if one fails, the run goes to “On failure” instead of stopping.",
         "when": "to repair, or to warn someone, when a step may fail."
       },
+      "transaction": {
+        "label": "Transaction",
+        "does": "Gathers steps that write to the database: if one fails, nothing they wrote or emitted is kept.",
+        "when": "for writes that only make sense together: an invoice and its site."
+      },
       "group": {
         "label": "Group",
         "does": "Gathers steps under one key: “Undo this block” undoes together what they did.",
@@ -214,6 +219,7 @@
     "fail": "Fail",
     "return": "Return",
     "leave": "Leave the group",
+    "leaveTransaction": "Leave the transaction",
     "block": "Code",
     "http": "HTTP call"
   },
@@ -270,6 +276,7 @@
     "loop": "in the loop",
     "case": "in {{name}}",
     "group": "in the group",
+    "transaction": "in the transaction",
     "try": "in Try",
     "catch": "in On failure",
     "finally": "in Always"
@@ -320,6 +327,7 @@
     "confirmDelete": "Delete <part>{{name}}</part>? The methods and the imports nothing uses any more go with it. Ctrl Z in the Code view puts it back.",
     "in": {
       "group": "In the group",
+      "transaction": "In the transaction",
       "loop": "In the loop",
       "case": "In {{name}}",
       "try": "In Try",
@@ -393,6 +401,7 @@
   "emitsNamed": "emits {{events}}",
   "failStatus": "Fail <status>{{status}}</status>",
   "leaveWith": "Leave the group with <value/>",
+  "leaveTransactionWith": "Leave the transaction with <value/>",
   "returnValue": "Return <value/>",
   "undoes": {
     "run": "undoes the steps of the run",
@@ -559,6 +568,7 @@
   },
   "table": "Table",
   "transactionHint": "In a transaction: its writes and its emissions leave together.",
+  "transactionBlockHint": "All or nothing: if a step fails, nothing this block wrote or emitted is kept. It does not wait: no pause, no wait for an event, no launch of a workflow.",
   "calculation": "Calculation",
   "summed": "Over the column",
   "columnValues": "Values",

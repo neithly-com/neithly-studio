@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { said, type Said } from "./say";
+import { said, type Said, type SayKey } from "./say";
 import { argumentsOf, children, findAll, type Source } from "./syntax";
 import type { Problem } from "./types";
 import {
@@ -64,13 +64,15 @@ function engineCall(node: SyntaxNode, checked: Checked) {
 
 /**
  * The functions defined in `run` whose code is not the code of the workflow as it replays: a step's
- * function, a helper that makes one, a callback kept for later. The body of a `group(…)` is the
- * code of the workflow, run at each replay.
+ * function, a helper that makes one, a callback kept for later. The body of a `group(…)` or of a
+ * `transaction(…)` is the code of the workflow, run at each replay.
  */
 function functionsApart(body: SyntaxNode, checked: Checked) {
   const { source } = checked;
   const replayed = findAll(body, (node) => node.name === "CallExpression").flatMap((call) =>
-    primitiveCall(call, source, checked.imports) === "group" ? argumentsOf(call).slice(1, 2) : [],
+    ["group", "transaction"].includes(primitiveCall(call, source, checked.imports) ?? "")
+      ? argumentsOf(call).slice(1, 2)
+      : [],
   );
   return findAll(body, (node) =>
     ["ArrowFunction", "FunctionExpression", "FunctionDeclaration"].includes(node.name),
@@ -222,6 +224,93 @@ function checkRun(run: SyntaxNode, checked: Checked) {
         said("problem.instanceof", { type: source.of(type) }),
         test,
       );
+    }
+  }
+
+  checkTransactions(body, checked);
+}
+
+/** What the engine refuses in a transaction, each with the sentence that says why (ADR 0062). */
+const REFUSED_IN_TRANSACTION = new Map<string, { code: string; key: SayKey }>([
+  ["sleep", { code: "pause-in-transaction", key: "problem.pauseInTransaction" }],
+  ["waitFor", { code: "pause-in-transaction", key: "problem.waitInTransaction" }],
+  ["launch", { code: "launch-in-transaction", key: "problem.launchInTransaction" }],
+  ["rollback", { code: "rollback-in-transaction", key: "problem.rollbackInTransaction" }],
+  ["transaction", { code: "transaction-in-transaction", key: "problem.nestedTransaction" }],
+]);
+
+/** Whether some code calls a service over HTTP itself. */
+const callsHttp = (node: SyntaxNode, source: Source) =>
+  findAll(node, (candidate) => candidate.name === "CallExpression").some((call) => {
+    const path = pathOf(calleeOf(call), source);
+    return path?.length === 1 && ["httpRequest", "fetch"].includes(path[0] as string);
+  });
+
+/** The step a call makes, when its code is in this file: a method of the class, or in place. */
+function stepHere(call: SyntaxNode, { source, klass, imports }: Checked) {
+  if (primitiveCall(call, source, imports) === "step") {
+    const [key, fn, options] = argumentsOf(call);
+    return {
+      name: source.string(key) ?? "step",
+      body: functionParts(fn, source)?.body,
+      settings: source.properties(options),
+    };
+  }
+  const called = stepCall(call, source, klass);
+  return called && !("field" in called) ? klass.steps.get(called.method) : undefined;
+}
+
+/** The blocks `transaction(…)` of `run`: what cannot be in one, and what has no effect there. */
+function checkTransactions(body: SyntaxNode, checked: Checked) {
+  const { source } = checked;
+  const calls = findAll(body, (node) => node.name === "CallExpression");
+  const blocks = calls.flatMap((call) => {
+    if (primitiveCall(call, source, checked.imports) !== "transaction") return [];
+    const fn = argumentsOf(call)[1];
+    return fn && functionParts(fn, source) ? [fn] : [];
+  });
+  for (const block of blocks) {
+    // A block in a block is refused itself: what it holds is said once, of the inner one.
+    const inner = blocks.filter((other) => other !== block && within(other, block));
+    const ofBlock = (node: SyntaxNode) =>
+      within(node, block) && !inner.some((other) => within(node, other));
+
+    for (const call of calls.filter(ofBlock)) {
+      const refused = REFUSED_IN_TRANSACTION.get(
+        primitiveCall(call, source, checked.imports) ?? "",
+      );
+      if (refused) {
+        report(checked, "error", refused.code, said(refused.key), call);
+        continue;
+      }
+      const step = stepHere(call, checked);
+      if (!step) continue;
+      // A step in a transaction of its own is told so where it is written, by checkSteps.
+      const transactional = source.literal(step.settings.get("transactional")) === true;
+      if (!transactional && step.body && callsHttp(step.body, source)) {
+        const words = said("problem.httpInBlock", { step: step.name });
+        report(checked, "warning", "http-in-transaction", words, call);
+      }
+      const attempts = step.settings.get("attempts");
+      if (attempts && source.literal(attempts) !== 1) {
+        const words = said("problem.attemptsInBlock", { step: step.name });
+        report(checked, "warning", "attempts-in-transaction", words, call);
+      }
+    }
+
+    // A replay of a block that failed does not run it again: the variable would have no value.
+    const own = new Set(
+      findAll(block, (node) => node.name === "VariableDefinition").map((node) => source.of(node)),
+    );
+    for (const node of findAll(block, (candidate) =>
+      ["AssignmentExpression", "PostfixExpression", "UnaryExpression"].includes(candidate.name),
+    ).filter(ofBlock)) {
+      const unary = node.name === "UnaryExpression";
+      if (unary && !/^(\+\+|--)/.test(source.of(node))) continue;
+      const name = pathOf(unary ? node.lastChild : node.firstChild, source)?.[0];
+      if (name === undefined || name === "this" || own.has(name)) continue;
+      const words = said("problem.assignedInTransaction", { name });
+      report(checked, "warning", "assigned-in-transaction", words, node);
     }
   }
 }

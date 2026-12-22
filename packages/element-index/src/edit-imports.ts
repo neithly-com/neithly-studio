@@ -63,6 +63,8 @@ export function importsFor(part: NewPart): [string, string][] {
       return [["WorkflowError", ENGINE_MODULE]];
     case "group":
       return [["group", ENGINE_MODULE]];
+    case "transaction":
+      return [["transaction", ENGINE_MODULE]];
     // A value: Nest reads the class of a constructor parameter when the code runs.
     case "call":
       return [[part.function.local, part.function.from]];

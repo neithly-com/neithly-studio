@@ -99,6 +99,7 @@ export type NewPart =
   | { kind: "launch"; workflow: string }
   | { kind: "fail"; status: number; message: string }
   | { kind: "group"; key: string }
+  | { kind: "transaction"; key: string }
   /** `condition` is code: one expression, refused otherwise. */
   | { kind: "if"; condition: string }
   | { kind: "try" }
@@ -617,6 +618,7 @@ function nameOf(part: NewPart): string | undefined {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return part.key;
     case "for":
       return part.item;
@@ -634,6 +636,7 @@ function named(part: NewPart, name: string): NewPart {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return { ...part, key: name };
     case "for":
       return { ...part, item: name };

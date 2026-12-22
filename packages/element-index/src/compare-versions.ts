@@ -21,7 +21,17 @@ interface Entry {
   id: string;
   block: string;
   /** How the reasons name it: « step label », « an If ». */
-  kind: "step" | "sleep" | "wait" | "group" | "emit" | "launch" | "if" | "for" | "switch";
+  kind:
+    | "step"
+    | "sleep"
+    | "wait"
+    | "group"
+    | "transaction"
+    | "emit"
+    | "launch"
+    | "if"
+    | "for"
+    | "switch";
   name?: string;
   /** What it does that a run already journaled: another value breaks the replay. */
   does: string;
@@ -79,14 +89,17 @@ function entriesOf(nodes: OutlineNode[], block: string, out: Entry[]) {
         });
         break;
       case "group":
+      case "transaction":
         out.push({
           id: node.fullKey,
           block,
-          kind: "group",
+          kind: node.kind,
           name: node.key,
-          does: "group",
+          does: node.kind,
+          // A group made a transaction, or the other way: only the second has a row in the journal.
+          changed: said(`change.${node.kind}.changed`, { name: node.key }),
         });
-        entriesOf(node.body, `${block}/group:${node.fullKey}`, out);
+        entriesOf(node.body, `${node.fullKey}/body`, out);
         break;
       case "emit": {
         const event = eventOf(node.event, node.reference);
