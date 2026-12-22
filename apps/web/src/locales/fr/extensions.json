@@ -15,7 +15,10 @@
   },
   "import": "Importer une extension",
   "noMatch": "Aucune extension ne correspond à ces filtres. <button>Effacer les filtres</button>",
-  "none": "Aucune extension n'est encore installée. Les extensions officielles, comme FastAPI, sont dans le dépôt neithly-com/nocode-platform-extensions : importez-les avec « Importer une extension ».",
+  "none": {
+    "title": "Aucune extension installée",
+    "text": "Les extensions officielles, comme FastAPI, sont dans le dépôt neithly-com/nocode-platform-extensions."
+  },
   "loading": "Chargement des extensions…",
   "failed": "Les extensions n'ont pas pu être chargées.",
   "stale": "Les extensions n'ont pas pu être actualisées : cette liste n'est peut-être plus à jour.",
@@ -138,9 +141,8 @@
     "reading": "Lecture des applications du projet…",
     "unread": "Les applications du projet n'ont pas pu être lues. Réessayez dans un instant.",
     "apps": "Applications ({{targets}})",
-    "appsHint": "Le code du module va dans le dossier packages/ du projet. Les applications cochées sont celles auxquelles il est relié : leurs routes, leurs variables et leur base.",
     "branch": "Branche",
-    "branchHint": "Le module est écrit sur une nouvelle branche faite depuis {{branch}}, pour que vous relisiez ce qu'il change avant de la fusionner dans la vôtre.",
+    "branchHint": "Écrit sur une nouvelle branche créée depuis {{branch}}.",
     "noApps": "Ce projet n'a pas encore d'application.",
     "otherKind": "Une application {{kind}} : ce module n'est pas fait pour elle",
     "settings": "Réglages",
@@ -219,7 +221,10 @@
   },
   "market": {
     "loading": "Lecture de la marketplace…",
-    "failed": "La marketplace n'a pas pu être lue. Une extension peut toujours être importée depuis son dépôt GitHub.",
+    "unreachable": {
+      "title": "Le catalogue est injoignable",
+      "text": "L'outil n'arrive pas à le lire pour l'instant. Vous pouvez importer une extension depuis GitHub."
+    },
     "stale": "La marketplace ne répond pas : voici la liste qu'elle a donnée",
     "search": "Chercher dans la marketplace",
     "shelf": "Rayon",

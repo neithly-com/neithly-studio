@@ -486,14 +486,14 @@ function RequestLaunch({
           <Trans
             t={t}
             i18nKey="request.inRequest"
-            values={{ workflow: workflow.slug }}
+            values={{ workflow: workflow.name }}
             components={{ code: <code className="font-mono" /> }}
           />
         ) : (
           <Trans
             t={t}
             i18nKey="request.leavesRun"
-            values={{ workflow: workflow.slug }}
+            values={{ workflow: workflow.name }}
             components={{ code: <code className="font-mono" /> }}
           />
         )}
@@ -586,7 +586,7 @@ function CutWorkflow({
           <Trans
             t={t}
             i18nKey="disabled.hint"
-            values={{ workflow: workflow.slug, environment: tested.name }}
+            values={{ workflow: workflow.name, environment: tested.name }}
             components={{ code: <code className="font-mono" /> }}
           />
         </span>
@@ -688,9 +688,9 @@ export function LaunchTab({
         <Combobox
           id={id}
           value={workflow.slug}
-          mono
           options={workflows.map((candidate) => ({
             value: candidate.slug,
+            label: candidate.name,
             hint: candidate.api.name,
           }))}
           onValueChange={onChoose}
@@ -714,7 +714,7 @@ export function LaunchTab({
             <Trans
               t={t}
               i18nKey="emit.intro"
-              values={{ workflow: workflow.slug }}
+              values={{ workflow: workflow.name }}
               components={{ code: <code className="font-mono" /> }}
             />
           }
@@ -753,7 +753,7 @@ export function LaunchTab({
             <Trans
               t={t}
               i18nKey="launch.intro"
-              values={{ workflow: workflow.slug }}
+              values={{ workflow: workflow.name }}
               components={{ code: <code className="font-mono" /> }}
             />
           }

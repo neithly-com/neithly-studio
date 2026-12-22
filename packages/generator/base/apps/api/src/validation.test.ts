@@ -1,6 +1,6 @@
 // What a route answers to an input its schema refuses: the field, and why in French, as the
 // refusals of the database are (gardening test of 2026-12-15, K20).
-import { Body, Controller, type INestApplication, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, type INestApplication, Param, Post, Query } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -14,8 +14,21 @@ const booking = z.object({
 
 const open = z.looseObject({ note: z.string() });
 
+const search = z.object({
+  page: z.int().min(1).default(1),
+  price: z.number().nullable().optional(),
+  open: z.boolean().optional(),
+  ids: z.array(z.int()).optional(),
+  label: z.string().optional(),
+});
+
 @Controller("validation-probe")
 class ValidationProbeController {
+  @Get()
+  searchProbe(@Query({ schema: search }) query: z.output<typeof search>) {
+    return query;
+  }
+
   @Post("open")
   probeOpen(@Body({ schema: open }) body: z.output<typeof open>) {
     return body;
@@ -74,5 +87,24 @@ describe("an input its schema refuses", () => {
     expect(wrongType.body.message).toEqual([
       "quantite: Entrée invalide : nombre attendu, chaîne de caractères reçu",
     ]);
+  });
+
+  // A query is text: a GET route refused every number, boolean and list of its input.
+  it("reads a number, a boolean and a list sent in the query", async () => {
+    const { body } = await request(app.getHttpServer())
+      .get("/validation-probe?page=2&price=1.5&open=false&ids=3&label=12")
+      .expect(200);
+    expect(body).toEqual({ page: 2, price: 1.5, open: false, ids: [3], label: "12" });
+    const several = await request(app.getHttpServer())
+      .get("/validation-probe?ids=3&ids=4")
+      .expect(200);
+    expect(several.body).toEqual({ page: 1, ids: [3, 4] });
+  });
+
+  it("refuses a text of the query that does not read as the type asked", async () => {
+    const { body } = await request(app.getHttpServer())
+      .get("/validation-probe?page=&open=yes&ids=a")
+      .expect(400);
+    expect(body.message).toHaveLength(3);
   });
 });

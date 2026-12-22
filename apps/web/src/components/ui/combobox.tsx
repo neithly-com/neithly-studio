@@ -47,6 +47,7 @@ export function Combobox({
   mono = false,
   disabled,
   readOnly,
+  required,
   wrapperClassName,
   popupClassName,
   className,
@@ -65,6 +66,7 @@ export function Combobox({
   mono?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
+  required?: boolean;
   wrapperClassName?: string;
   popupClassName?: string;
   className?: string;
@@ -127,6 +129,7 @@ export function Combobox({
           id={id}
           render={<Input variant={variant} />}
           placeholder={placeholder}
+          required={required}
           aria-label={aria["aria-label"] ?? searchLabel}
           aria-describedby={aria["aria-describedby"]}
           aria-invalid={aria["aria-invalid"]}

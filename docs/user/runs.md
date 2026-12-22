@@ -1,5 +1,7 @@
 # Runs and monitoring
 
+Find what happened in an environment, and act on it.
+
 ## Find a run
 
 **Runs** lists the runs of an environment, live. Filter by workflow, status, version, period,
@@ -58,7 +60,7 @@ On the page of a workflow, **Disable** stops new runs from starting. The runs in
 **Monitoring** shows the runs over time, their durations, the slowest steps and the most frequent
 errors. For each API, it adds the requests, the response times, the memory and the last logs; the page of an API has the same two blocks in its **Monitoring** tab. These
 measurements are kept in memory by the application and start again with it. For a longer history,
-[send them to an OpenTelemetry collector](your-code.md#logs-and-traces).
+[send them to an OpenTelemetry collector](code-reference.md#logs-and-traces).
 
 ## The database
 

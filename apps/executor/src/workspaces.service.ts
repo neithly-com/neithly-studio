@@ -73,6 +73,7 @@ import {
   Repository,
   type Change,
   type ResolutionInput,
+  type ToolAddition,
   type ToolCodeInput,
   type ToolCodeMerge,
   type ToolCodeUpdate,
@@ -1353,6 +1354,17 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       }
       throw error;
     }
+    // TypeScript starts from the root of the branch, so it is there while a package added to a
+    // manifest since the last install is not (the first table gives `packages/db` its drizzle):
+    // it would answer « Cannot find module » at each import, with nothing to say why.
+    if (
+      install !== undefined &&
+      tool === "typescript" &&
+      app === undefined &&
+      (await this.dependenciesOutdated(id, name))
+    ) {
+      throw await this.installForEditor(id, name, install === "retry");
+    }
     // The branch is used: its dependencies are not those of an inactive one (`sweepInactive`).
     void this.touchUse(folder);
     const slots = this.languageServers.get(id) ?? new Set<LanguageServerSlot>();
@@ -1471,6 +1483,33 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       throw error;
     }
     return refusal(CLOSE.installing, "installing");
+  }
+
+  /**
+   * Whether a manifest or the lockfile of the branch changed since the commit its last install
+   * went through: its `node_modules` then lack what they ask. False when nothing says what was
+   * installed (the checks of a branch that never got to it), or when the repository cannot say.
+   */
+  private async dependenciesOutdated(projectId: string, branch: string) {
+    const installed = this.board.list(projectId, branch).find(
+      (job) =>
+        // Its install went through, whatever a later step said (a lint that fails is no reason
+        // to install again).
+        job.commit !== null &&
+        job.steps.some((step) => step.name === "install" && step.status === "passed"),
+    );
+    if (!installed?.commit) return false;
+    try {
+      return await this.locks.read(projectId, async () => {
+        const { repository } = await this.repository(projectId);
+        const head = await repository.head(branch);
+        if (head === null || head === installed.commit) return false;
+        const names = await repository.changedNames(installed.commit!, head);
+        return names.some((name) => MANIFESTS.test(name) || name === LOCKFILE);
+      });
+    } catch {
+      return false;
+    }
   }
 
   /** Marks the dependencies of a branch as used now, for `sweepInactive`. Best effort. */
@@ -2651,6 +2690,24 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       return repository.toolCode(branchName(input.branch), input);
+    });
+  }
+
+  /** Keeps what the tool adds to a branch, for the next update of its code to start from. */
+  recordToolAdditions(
+    projectId: string,
+    input: ToolMarks & {
+      branch: string;
+      files: ToolAddition[];
+      author: { name: string; email: string };
+    },
+  ) {
+    return this.locks.run(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.recordToolAdditions(
+        { ...input, branch: branchName(input.branch) },
+        MAX_FILE_BYTES,
+      );
     });
   }
 

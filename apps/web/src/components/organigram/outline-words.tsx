@@ -421,11 +421,11 @@ export function describe(node: OutlineNode): {
 }
 
 /** What the end of a workflow says, by what starts it: whether someone waits for what it gives. */
-export function endOf(trigger: Trigger): { text: string; title: string } {
+export function endOf(trigger: Trigger, empty = false): { text: string; title: string } {
   switch (trigger.type) {
     case "http":
       return {
-        text: i18n.t("parts:end.http"),
+        text: i18n.t(empty ? "parts:end.httpEmpty" : "parts:end.http"),
         title: i18n.t("parts:end.httpHint"),
       };
     case "event":

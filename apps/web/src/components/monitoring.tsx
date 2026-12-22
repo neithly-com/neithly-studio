@@ -30,6 +30,7 @@ import { Combobox } from "#src/components/ui/combobox";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { ACTIVE, activeFilter } from "#src/components/workflow-view";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { awaitsTheTool } from "#src/lib/applications-read";
 import { connectedDeployments, staleHealth, unverified, upOf } from "#src/lib/environment";
@@ -197,14 +198,16 @@ function Applications({
                     ) : awaited !== undefined ? (
                       <span className="text-muted-foreground">{awaited}</span>
                     ) : (
-                      <Link
-                        {...environmentSettingsLink(place)}
-                        hash={application.slug}
-                        aria-label={t("applications.addAddressOf", { name: application.name })}
-                        className={cn("hit-area whitespace-nowrap", sentenceLink)}
-                      >
-                        {t("applications.addAddress")}
-                      </Link>
+                      <WritersOnly>
+                        <Link
+                          {...environmentSettingsLink(place)}
+                          hash={application.slug}
+                          aria-label={t("applications.addAddressOf", { name: application.name })}
+                          className={cn("hit-area whitespace-nowrap", sentenceLink)}
+                        >
+                          {t("applications.addAddress")}
+                        </Link>
+                      </WritersOnly>
                     );
                   return (
                     <tr key={application.id}>

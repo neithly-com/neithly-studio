@@ -97,7 +97,8 @@
     "branch": "Branch",
     "state": "State",
     "address": "Address",
-    "detail": "Detail"
+    "detail": "Detail",
+    "required": "Required"
   },
   "groupNamed": "Group {{name}}",
   "noGroup": "No group",

@@ -338,7 +338,7 @@ export function RunTimeline({
     requestAnimationFrame(() => find()?.focus());
   };
   // As tall as the field and the axis beside them, on one line each.
-  const chip = "h-7 min-h-[28px] whitespace-nowrap";
+  const chip = "h-8 whitespace-nowrap";
 
   return (
     // `isolate`: the sticky header and the layer of the gaps rise above the rows, never above the
@@ -353,7 +353,6 @@ export function RunTimeline({
           {t("timeline.title")}
         </h2>
         <Segmented
-          size="sm"
           className="@2xl:order-last @2xl:ml-auto"
           label={t("timeline.axis")}
           value={compress}
@@ -375,7 +374,7 @@ export function RunTimeline({
             onChange={(event) => setText(event.target.value)}
             placeholder={t("timeline.filterKeys")}
             aria-label={t("timeline.filterSteps")}
-            className="h-7 min-h-[28px] rounded-md pr-2 pl-7 text-xs md:text-xs @2xl:w-44 pointer-coarse:h-11"
+            className="pr-2 pl-7 text-xs md:text-xs @2xl:w-44"
           />
         </label>
         <div role="group" aria-label={t("timeline.roles")} className="flex flex-wrap gap-1">

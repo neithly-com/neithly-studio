@@ -71,6 +71,13 @@ that pull request writes it for the people who use the tool, in English: a sente
 five points on what matters most, and what to do before updating. Without that section, the notes are
 made all the same.
 
+[ROADMAP.md](../../ROADMAP.md) is brought up to date at the same time, before the owner is asked to
+approve: visitors read it on `main`, so a release is the only moment it can change for them. What
+the release brings leaves the sections of the work to come for "Recently released", and what started
+since moves to "In progress". The change goes through a pull request to `dev`, then `staging`, so
+that it is part of the promotion. The Roadmap project says what is done; the order of what comes
+next is the choice of the owner.
+
 Three jobs follow, none of which waits for another: the image, the installers of the desktop
 application, and the changelog. The last one (`scripts/release-changelog.ts`,
 [ADR 0065](../decisions/0065-changelog-by-pull-request.md)) opens a pull request to `dev` from the
@@ -104,7 +111,7 @@ The first time, make the package public in its settings at GitHub.
 ## Migrations
 
 The API applies the pending migrations when it starts, and there is no way back: make a copy of the
-database before each update, as the [installation guide](../user/installation.md#update) says. A new
+database before each update, as the [guide to updates](../user/updates.md#update) says. A new
 major version of PostgreSQL does not read the data of the one before: dump, then restore on a new
 volume.
 

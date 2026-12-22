@@ -10,6 +10,7 @@ import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf
 import { constraintsOfColumn, readChecks, readIndexes } from "./table-checks";
 import { docAbove, docOf } from "./table-doc";
 import type {
+  EmptyAnswer,
   CodeFlow,
   ElementKind,
   FunctionStep,
@@ -238,6 +239,24 @@ function runMethod(body: SyntaxNode | null, source: Source) {
   });
 }
 
+/** What an HTTP workflow answers when no `return` of `run` gives anything. */
+function emptyAnswerOf(run: SyntaxNode, source: Source): EmptyAnswer | undefined {
+  const body = run.getChild("Block");
+  if (!body || /\breturn\s+[^\s;}]/.test(source.of(body))) return undefined;
+  // Nothing is added after a last statement that leaves `run`: a Return there would not be reached.
+  let node = body.lastChild?.prevSibling;
+  while (node?.name.endsWith("Comment")) node = node.prevSibling;
+  const last = source.of(node ?? body);
+  if (last.startsWith("throw")) return undefined;
+  if (last.startsWith("return")) return {};
+  // The last result `run` itself keeps of a step: what it most likely means to give back.
+  let give: string | undefined;
+  for (let child = body.firstChild; child; child = child.nextSibling) {
+    give = /^const (\w+) = await this\./.exec(source.of(child))?.[1] ?? give;
+  }
+  return give === undefined ? {} : { give };
+}
+
 /** A workflow from its settings (a decorator's, or those of `defineWorkflow`) and its `run`. */
 function workflowFrom(
   found: {
@@ -296,6 +315,8 @@ function workflowFrom(
     (key) => nodes[key]?.name === "Property",
   );
   const trigger = triggerOf(settings, source, imports);
+  const emptyAnswer =
+    trigger.type === "http" && found.run ? emptyAnswerOf(found.run, source) : undefined;
   // A workflow HTTP runs in the request (design, section 4): a pause there would hold it.
   if (trigger.type === "http") {
     walkOutline(outline, (node) => {
@@ -344,6 +365,7 @@ function workflowFrom(
     ...(name === undefined ? {} : { name }),
     version: typeof version === "number" ? version : 1,
     trigger,
+    ...(emptyAnswer ? { emptyAnswer } : {}),
     ...(description === undefined ? {} : { description }),
     ...(rollbackOnFailure === undefined ? {} : { rollbackOnFailure }),
     ...(oneAtATime === undefined ? {} : { oneAtATime }),

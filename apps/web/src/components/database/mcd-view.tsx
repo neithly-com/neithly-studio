@@ -199,7 +199,7 @@ function TableBox({
                   says both in full. */}
               <span className="min-w-0 truncate font-mono">{column.name}</span>
               <span className="ml-auto flex min-w-[4ch] shrink-[100] items-center gap-1 font-mono text-muted-foreground">
-                <TypeIcon type={column.type} />
+                <TypeIcon type={column.type} className="size-3" />
                 <span className="truncate">{short}</span>
               </span>
             </CutText>

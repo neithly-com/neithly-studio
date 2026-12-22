@@ -8,6 +8,8 @@ import { Checkbox } from "#src/components/ui/checkbox";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
+import { WritersOnly } from "#src/components/writers-only";
+import { useCanWrite } from "#src/lib/rights";
 
 // The uniqueness over several columns and the indexes of a table (#532): listed with a trash
 // each, and added by their columns. They are the third argument of the table in the code.
@@ -32,6 +34,7 @@ export function TableIndexes({
   onRemove: (index: TableIndex) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation(["fields", "common"]);
+  const canWrite = useCanWrite();
   const titleId = useId();
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<Kind>("unique");
@@ -55,6 +58,8 @@ export function TableIndexes({
       setIgnoreCase(false);
     }
   };
+  // A reader reads the indexes there are: with none, nothing to say.
+  if (!canWrite && indexes.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <h3 id={titleId} className="text-xs font-medium text-muted-foreground">
@@ -74,12 +79,14 @@ export function TableIndexes({
                   <span className="text-muted-foreground"> · {t("indexes.ignoresCase")}</span>
                 )}
               </span>
-              <RemoveButton
-                type="button"
-                label={t("indexes.remove", { columns: index.columns.join(", ") })}
-                disabled={disabled}
-                onClick={() => void onRemove(index).then(setError)}
-              />
+              <WritersOnly>
+                <RemoveButton
+                  type="button"
+                  label={t("indexes.remove", { columns: index.columns.join(", ") })}
+                  disabled={disabled}
+                  onClick={() => void onRemove(index).then(setError)}
+                />
+              </WritersOnly>
             </li>
           ))}
         </ul>
@@ -130,7 +137,7 @@ export function TableIndexes({
             </Button>
           </div>
         </fieldset>
-      ) : (
+      ) : canWrite ? (
         <Button
           variant="outline"
           size="sm"
@@ -140,7 +147,7 @@ export function TableIndexes({
         >
           <Plus aria-hidden /> {t("indexes.add")}
         </Button>
-      )}
+      ) : null}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );

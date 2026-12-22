@@ -1,9 +1,9 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
-import { createProjectSchema, createRepositorySchema, FIXED_ENVIRONMENTS } from "@repo/schemas";
+import { createProjectSchema, createRepositorySchema } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, FolderGit2, Sparkles, TriangleAlert } from "lucide-react";
+import { ChevronRight, FolderGit2, Sparkles } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -32,6 +32,7 @@ import {
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { RequiredLabel } from "#src/components/ui/required-label";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { formatMs } from "#src/lib/format";
 import { homeLink, projectEditorLink, projectSettingsLink } from "#src/lib/links";
@@ -229,21 +230,25 @@ function NewProjectPage() {
 
   const urlField = (
     <Field data-invalid={errors.url !== undefined}>
-      <FieldLabel htmlFor={`${id}-url`}>{t("new.url")}</FieldLabel>
+      {empty ? (
+        <FieldLabel htmlFor={`${id}-url`}>{t("new.url")}</FieldLabel>
+      ) : (
+        <RequiredLabel htmlFor={`${id}-url`}>{t("new.url")}</RequiredLabel>
+      )}
       <Input
         id={`${id}-url`}
         type="url"
         value={repository.url}
+        required={!empty}
         placeholder="https://…"
         autoComplete="off"
         spellCheck={false}
         aria-invalid={errors.url !== undefined}
-        aria-describedby={`${id}-url-hint`}
+        aria-describedby={empty ? `${id}-url-hint` : undefined}
         onChange={(event) => set({ url: event.target.value })}
       />
-      <FieldDescription id={`${id}-url-hint`}>
-        {empty ? t("new.emptyUrlHint") : t("new.urlHint")}
-      </FieldDescription>
+      {/* What the tool cannot take: said before it is refused. */}
+      {empty && <FieldDescription id={`${id}-url-hint`}>{t("new.emptyUrlHint")}</FieldDescription>}
       {errors.url !== undefined && <FieldError errors={[{ message: errors.url }]} />}
     </Field>
   );
@@ -301,16 +306,12 @@ function NewProjectPage() {
                     value="empty"
                     icon={<Sparkles aria-hidden className="size-4" />}
                     title={t("new.scratch")}
-                  >
-                    {t("new.scratchHint")}
-                  </StartCard>
+                  />
                   <StartCard
                     value="remote"
                     icon={<FolderGit2 aria-hidden className="size-4" />}
                     title={t("new.link")}
-                  >
-                    {t("new.linkHint")}
-                  </StartCard>
+                  />
                 </RadioGroup>
               </section>
             )}
@@ -324,10 +325,11 @@ function NewProjectPage() {
               </h2>
               {created === undefined && (
                 <Field data-invalid={errors.name !== undefined}>
-                  <FieldLabel htmlFor={`${id}-name`}>{t("new.name")}</FieldLabel>
+                  <RequiredLabel htmlFor={`${id}-name`}>{t("new.name")}</RequiredLabel>
                   <Input
                     id={`${id}-name`}
                     value={name}
+                    required
                     placeholder={t("new.namePlaceholder")}
                     autoComplete="off"
                     aria-invalid={errors.name !== undefined}
@@ -347,26 +349,11 @@ function NewProjectPage() {
                       spellCheck={false}
                       className="font-mono"
                       aria-invalid={errors.defaultBranch !== undefined}
-                      aria-describedby={`${id}-branch-hint`}
                       onChange={(event) => set({ defaultBranch: event.target.value })}
                     />
                     {errors.defaultBranch !== undefined && (
                       <FieldError errors={[{ message: errors.defaultBranch }]} />
                     )}
-                    {/* The editor opens on the branch of Local, which the executor makes from
-                        this one when it first needs it (ADR 0020): said before it surprises. */}
-                    <FieldDescription id={`${id}-branch-hint`}>
-                      <Trans
-                        t={t}
-                        i18nKey="new.branchHint"
-                        values={{
-                          dev: branchOf("dev"),
-                          staging: branchOf("staging"),
-                          production: repository.defaultBranch || branchOf("production"),
-                        }}
-                        components={{ code: <code /> }}
-                      />
-                    </FieldDescription>
                   </Field>
                   <details
                     open={remoteOpen}
@@ -393,15 +380,6 @@ function NewProjectPage() {
                       {tokenField}
                     </div>
                   </details>
-                  {repository.url.trim() === "" && (
-                    <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                      <TriangleAlert
-                        aria-hidden
-                        className="mt-0.5 size-4 shrink-0 text-status-waiting"
-                      />
-                      {t("new.noRemoteHint")}
-                    </p>
-                  )}
                 </>
               ) : (
                 <div className="grid gap-4 @lg/page:grid-cols-2">
@@ -493,18 +471,14 @@ function StartCard({
   value,
   icon,
   title,
-  children,
 }: {
   value: RepositoryStart["start"];
   icon: ReactNode;
   title: string;
-  children: ReactNode;
 }) {
-  const id = useId();
   return (
     <Radio.Root
       value={value}
-      aria-describedby={`${id}-hint`}
       className="group flex cursor-pointer items-start gap-3 rounded-lg border bg-background p-3 text-left transition-colors duration-fast outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-primary data-checked:hover:border-primary forced-colors:data-checked:border-[Highlight] data-disabled:cursor-not-allowed"
     >
       <span
@@ -518,15 +492,7 @@ function StartCard({
           <span className="text-muted-foreground group-data-checked:text-primary">{icon}</span>
           {title}
         </span>
-        <span id={`${id}-hint`} className="text-sm text-muted-foreground">
-          {children}
-        </span>
       </span>
     </Radio.Root>
   );
-}
-
-/** The branch an environment of a new project follows, as the project is made with them. */
-function branchOf(slug: (typeof FIXED_ENVIRONMENTS)[number]["slug"]) {
-  return FIXED_ENVIRONMENTS.find((environment) => environment.slug === slug)!.branch;
 }
