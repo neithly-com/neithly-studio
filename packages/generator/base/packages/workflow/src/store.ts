@@ -1101,10 +1101,6 @@ export class Store {
   }
 
   /**
-   * Creates or updates the row of a step. `started_at` stays that of the first write, unless
-   * `startedWithTransaction` replaces it with the start of this transaction.
-   */
-  /**
    * What `guard` then `writeStep` do in a transaction, in one statement: the write of a step of
    * the journal for a run whose lease is held, with the row of the run locked until the commit. A
    * single statement is atomic, so this is the same guarantee for one round trip instead of four
@@ -1154,6 +1150,10 @@ export class Store {
     return row;
   }
 
+  /**
+   * Creates or updates the row of a step. `started_at` stays that of the first write, unless
+   * `startedWithTransaction` replaces it with the start of this transaction.
+   */
   async writeStep(tx: WorkflowDb, runId: string, stepKey: string, write: StepWrite) {
     const { kind = "step", wakeInMs, startedWithTransaction, ...columns } = write;
     const values = {
