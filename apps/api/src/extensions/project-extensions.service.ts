@@ -431,7 +431,7 @@ export class ProjectExtensionsService {
     projectId: string,
     branch: string,
     slug: string,
-    { changes, lock }: InstallResult,
+    { changes, lock, warnings }: InstallResult,
     project: ReadonlyMap<string, string>,
   ) {
     const apps = lock.extensions[slug]?.apps ?? [];
@@ -447,6 +447,13 @@ export class ProjectExtensionsService {
       regex: false,
       drafts: [],
     });
+    // They still run: a search cut short keeps no one from adding the extension. `partial` is not
+    // said: a large image is enough for it, and would warn of nothing on every change.
+    if (found.timedOut || found.truncated) {
+      warnings.push(
+        "some calls of runExtensionNode may keep that form: the search of the project was cut short",
+      );
+    }
     const callers = found.files
       .map((file) => file.path)
       .filter((path) => apps.some((app) => path.startsWith(`apps/${app}/`)))

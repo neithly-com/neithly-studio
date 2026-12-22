@@ -170,7 +170,17 @@ function withOldHello(route: string, files = ["src/hello.route.ts"]) {
   };
 }
 
-function service(project: Record<string, string> = PROJECT, downloads: string[] = []) {
+function service(
+  project: Record<string, string> = PROJECT,
+  {
+    downloads = [],
+    ...searched
+  }: {
+    downloads?: string[];
+    timedOut?: boolean;
+    truncated?: boolean;
+  } = {},
+) {
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
   const branches: { name: string; from: string }[] = [];
   const formatted: string[] = [];
@@ -184,6 +194,7 @@ function service(project: Record<string, string> = PROJECT, downloads: string[] 
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
     }),
     search: async (_: string, { query }: { query: string }) => ({
+      ...searched,
       files: Object.keys(project)
         .filter((path) => project[path]!.includes(query))
         .map((path) => ({ path })),
@@ -359,6 +370,19 @@ describe("adding a module to a project", () => {
     expect(formatted).toContain("apps/api/src/a.workflow.ts");
   });
 
+  it("says when the search of the old calls was cut short, and still adds the module", async () => {
+    for (const cut of [{ timedOut: true }, { truncated: true }]) {
+      const { extensions } = service(PROJECT, cut);
+      const preview = await extensions.preview("p", "alice--hash", {
+        branch: "main",
+        apps: ["api"],
+        settings: {},
+      });
+      expect(preview.problems).toEqual([]);
+      expect(preview.warnings).toEqual([expect.stringContaining("runExtensionNode")]);
+    }
+  });
+
   it("lists the modules of a branch from its lock file", async () => {
     const { extensions, commits } = service();
     await extensions.add("p", "alice--hello", {
@@ -382,7 +406,7 @@ describe("adding a module to a project", () => {
 describe("updating a module of a project", () => {
   it("replaces a file the person left alone with the new version, reading the old one from its release", async () => {
     const downloads: string[] = [];
-    const { extensions, commits } = service(withOldHello("export default 0;\n"), downloads);
+    const { extensions, commits } = service(withOldHello("export default 0;\n"), { downloads });
     const preview = await extensions.preview("p", "alice--hello", {
       branch: "main",
       apps: ["api"],
