@@ -21,6 +21,7 @@ import {
   type WriteProject as Write,
 } from "#src/components/project-writes";
 import { RepositorySection } from "#src/components/repository-settings";
+import { useTakenName } from "#src/components/taken-name";
 import { ToolCodeSection } from "#src/components/tool-code";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
@@ -213,6 +214,8 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const taken = useTakenName(name, project);
+  const nameError = taken.message ?? errors.name;
   const suggestions = otherTagsOf(projects.data?.projects ?? [], project.id);
   // The group of this project stays in the list when no other project holds it.
   const groups = projectGroupsOf([...(projects.data?.projects ?? []), project]);
@@ -273,7 +276,11 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           setNaming(false);
           setSaved(true);
         } catch (failed) {
-          setFailure(refusalOf(failed as Error & { status?: number }));
+          if (taken.refused(failed)) {
+            field.current?.focus();
+          } else {
+            setFailure(refusalOf(failed as Error & { status?: number }));
+          }
         } finally {
           setSending(false);
         }
@@ -287,17 +294,19 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           {t("settings.sections.identity")}
         </h2>
         <div className="grid gap-4 @lg/page:grid-cols-[1fr_auto]">
-          <Field data-invalid={errors.name !== undefined}>
+          <Field data-invalid={nameError !== undefined}>
             <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
             <Input
               ref={field}
               id={`${id}-name`}
               value={name}
               autoComplete="off"
-              aria-invalid={errors.name !== undefined}
-              onChange={(event) => typed(setName)(event.target.value)}
+              aria-invalid={nameError !== undefined}
+              onChange={(event) => {
+                typed(setName)(event.target.value);
+              }}
             />
-            {errors.name !== undefined && <FieldError errors={[{ message: errors.name }]} />}
+            {nameError !== undefined && <FieldError errors={[{ message: nameError }]} />}
           </Field>
           <div className="flex flex-col gap-1.5 @lg/page:min-w-32">
             <span className="text-sm font-medium">{t("settings.slug")}</span>
@@ -415,7 +424,11 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
         <p role="status" className="text-sm text-muted-foreground">
           {saved ? t("common:saved") : ""}
         </p>
-        <Button type="submit" variant="outline" disabled={sending || !changed}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={sending || !changed || taken.message !== undefined}
+        >
           {t("common:actions.save")}
         </Button>
       </div>

@@ -56,6 +56,9 @@ tags that other projects already use are proposed under the field, so that one w
 way; a click or Enter takes one. A group is chosen in a list of the
 groups that exist, or **New group…** opens a field to name another.
 
+Two projects never take one name, whatever its case: the field says which project has it, and
+the project is not saved until another is typed.
+
 ## The project menu
 
 The project menu of the sidebar lists the five projects opened last, those of a group under its name, and opens each on the environment you last used in it. **All projects** leads to the others.

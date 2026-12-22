@@ -186,7 +186,11 @@ describe("the projects an account reaches", () => {
     await api().get(`/projects/${shop}/views`).set("Cookie", reader.cookie).expect(200);
     await api().patch(`/projects/${shop}`).set("Cookie", reader.cookie).send(rename).expect(403);
     await api().patch(`/projects/${shop}`).set("Cookie", developer.cookie).send(rename).expect(200);
-    await api().patch(`/projects/${secret}`).set("Cookie", admin.cookie).send(rename).expect(200);
+    await api()
+      .patch(`/projects/${secret}`)
+      .set("Cookie", admin.cookie)
+      .send({ name: "Renamed too" })
+      .expect(200);
   });
 
   it("reads the projects again at each request: one taken away closes at once", async () => {

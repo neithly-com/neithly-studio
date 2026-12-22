@@ -58,6 +58,9 @@ retire. Pendant la saisie, les tags que d'autres projets utilisent déjà sont p
 pour qu'un mot s'écrive d'une seule façon ; un clic ou Entrée en prend un. Le groupe se choisit dans
 une liste des groupes qui existent, ou **Nouveau groupe…** ouvre un champ pour en nommer un autre.
 
+Deux projets ne prennent jamais le même nom, majuscules ou non : le champ dit quel projet le porte,
+et le projet n'est pas enregistré tant qu'un autre nom n'est pas saisi.
+
 ## Le menu des projets
 
 Le menu des projets de la barre latérale liste les cinq projets ouverts en dernier, ceux d'un groupe sous son nom, et ouvre chacun sur l'environnement que vous y avez utilisé en dernier. **Tous les projets** mène aux autres.
