@@ -12,6 +12,9 @@ on:
   # images already ran on the pull request, and repeating them for each entry kept the queue
   # waiting on the runners for an hour.
   merge_group:
+  # The pull request of the changelog: GitHub does not start the CI of one that a workflow opened
+  # (scripts/release-changelog.ts).
+  workflow_dispatch:
 
 concurrency:
   # A new push to a pull request replaces its run; each commit of main has a group, and a run,

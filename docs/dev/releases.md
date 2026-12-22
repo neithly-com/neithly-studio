@@ -23,10 +23,21 @@ as every point holds; to `main`, it reports and waits for the owner. Anything re
 
 Merging a promotion into `main` makes a release by itself (`.github/workflows/release.yml`): a tag
 named by the day (`v2026.12.19`, then `v2026.12.19.2`), a GitHub Release whose notes list the
-features, fixes, performance and documentation commits it brings, and the same section on top of
-[CHANGELOG.md](../../CHANGELOG.md). Promotions are fast-forwards, so the changelog is committed to
-`dev` and reaches `main` with the next promotion. The subject of each commit is a line of the
-notes: write it for the people who use the tool.
+features, fixes, performance and documentation commits it brings. The subject of each commit is a line
+of the notes: write it for the people who use the tool.
+
+Three jobs follow, none of which waits for another: the image, the installers of the desktop
+application, and the changelog. The last one (`scripts/release-changelog.ts`,
+[ADR 0065](../decisions/0065-changelog-by-pull-request.md)) opens a pull request to `dev` from the
+branch `task/release-changelog`, with the notes of every release that
+[CHANGELOG.md](../../CHANGELOG.md) lacks. It reaches `main` with the next promotion.
+
+- **Merge it** as any other pull request: the reviewer approves it, then auto-merge. Its CI starts by
+  itself.
+- **It needs a setting**: "Allow GitHub Actions to create and approve pull requests", in Settings >
+  Actions > General. Without it the job fails and gives the link that opens the pull request by hand.
+- **If a job fails**, use "Re-run failed jobs". "Re-run all jobs" would make a second release. A
+  changelog left aside is made up for by the next release.
 
 ## The image
 

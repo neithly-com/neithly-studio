@@ -1,10 +1,7 @@
 /**
  * Makes a release when a promotion is merged into `main` (`.github/workflows/release.yml`): a
- * tag named by the date, notes made from the Conventional Commits the promotion brings, a GitHub
- * Release with them, and the same section on top of `CHANGELOG.md`.
- *
- * Promotions are fast-forwards, so a promotion cannot carry a commit of its own: the changelog
- * is committed to `dev`, and reaches `main` with the next promotion.
+ * tag named by the date, notes made from the Conventional Commits the promotion brings, and a GitHub
+ * Release with them. `scripts/release-changelog.ts` then brings the notes to `CHANGELOG.md`.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 
@@ -65,7 +62,8 @@ export function withRelease(changelog: string, tag: string, date: string, notes:
   return `${INTRO}\n${section}${past}`;
 }
 
-async function github<T>(path: string, init: RequestInit = {}) {
+/** Calls the API of GitHub with the token of the workflow. */
+export async function github<T>(path: string, init: RequestInit = {}) {
   const response = await fetch(`https://api.github.com/${path}`, {
     ...init,
     headers: {
@@ -75,7 +73,8 @@ async function github<T>(path: string, init: RequestInit = {}) {
     },
   });
   if (!response.ok) throw new Error(`GitHub ${path}: ${response.status} ${await response.text()}`);
-  return (await response.json()) as T;
+  // No content: the answer to a workflow started by name.
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 async function main() {
@@ -104,8 +103,7 @@ async function main() {
   }
 
   const tags = await github<{ name: string }[]>(`repos/${repository}/tags?per_page=100`);
-  const now = new Date();
-  const tag = nextTag(now, new Set(tags.map((one) => one.name)));
+  const tag = nextTag(new Date(), new Set(tags.map((one) => one.name)));
   const notes = releaseNotes(changes);
   const release = await github<{ html_url: string }>(`repos/${repository}/releases`, {
     method: "POST",
@@ -117,28 +115,8 @@ async function main() {
     }),
   });
   console.log(`Released ${tag}: ${release.html_url}`);
-  // The job that publishes the image of the release reads it (release.yml).
+  // The jobs that publish the release read it (release.yml).
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `tag=${tag}\n`);
-
-  // The file of dev, written through the API: the job needs no clone, and a concurrent change of
-  // dev makes the write fail on its sha rather than lose it.
-  let current: { sha: string; content: string } | undefined;
-  try {
-    current = await github(`repos/${repository}/contents/CHANGELOG.md?ref=dev`);
-  } catch (error) {
-    if (!String(error).includes(": 404")) throw error;
-  }
-  const changelog = current ? Buffer.from(current.content, "base64").toString("utf8") : "";
-  const date = now.toISOString().slice(0, 10);
-  await github(`repos/${repository}/contents/CHANGELOG.md`, {
-    method: "PUT",
-    body: JSON.stringify({
-      message: `docs: add ${tag} to the changelog`,
-      content: Buffer.from(withRelease(changelog, tag, date, notes)).toString("base64"),
-      branch: "dev",
-      ...(current ? { sha: current.sha } : {}),
-    }),
-  });
 }
 
 if (import.meta.main) {
