@@ -19,7 +19,7 @@ import { appEnv, ENV } from "#src/env";
 
 const SECRET = "ab".repeat(32);
 const ada = { name: "Ada", email: "ada@example.com" };
-const tool = { name: "No-code tool", email: "nocode@localhost" };
+const tool = { name: "Neithly Studio", email: "neithly@localhost" };
 const STARTER = "chore: starter monorepo";
 const UPDATE = "chore: code of the tool";
 const SHA = /^[0-9a-f]{40}$/;

@@ -1,4 +1,6 @@
-# Nocode Platform
+# Neithly Studio
+
+**Visual builder. No black box.**
 
 Build backends by drawing workflows, and keep real code.
 
@@ -8,7 +10,7 @@ Build backends by drawing workflows, and keep real code.
 
 ![The editor, with a workflow drawn as a flowchart: it waits for a decision, then approves the order or refunds it](docs/images/editor-flowchart.png)
 
-Nocode Platform is a self-hosted tool. You create a project in the browser, draw its durable
+Neithly Studio is a self-hosted tool. You create a project in the browser, draw its durable
 workflows, declare its tables and events, and watch its runs. Behind each screen there is a plain
 TypeScript repository: NestJS, PostgreSQL and a small workflow engine that lives in your project.
 You can open it in your own editor, change anything, host it anywhere, and stop using the tool

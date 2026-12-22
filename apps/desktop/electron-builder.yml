@@ -1,6 +1,6 @@
 # The installers of the desktop application (ADR 0054). Unsigned for now: no certificate is held.
 appId: com.neithly.nocode
-productName: No-code platform
+productName: Neithly Studio
 executableName: nocode
 directories:
   output: release

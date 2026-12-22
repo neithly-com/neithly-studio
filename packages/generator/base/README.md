@@ -44,7 +44,7 @@ pnpm dev
 `pnpm bootstrap` writes the `.env` files, with the key of the admin API. Run again, it keeps what
 exists. Each API listens on the `PORT` of its `.env` and serves its OpenAPI documentation on
 `/docs`. The database and the workflows come with the first part of the project that needs them:
-the no-code tool adds their files with it.
+Neithly Studio adds their files with it.
 
 <!-- end piece:!database -->
 <!-- piece:database -->
@@ -97,7 +97,7 @@ pnpm install
 ```
 
 The applications, the database and the workflows come with the first part of the project that needs
-them: the no-code tool adds their files with it.
+them: Neithly Studio adds their files with it.
 
 <!-- end piece:!database -->
 <!-- end piece:!api -->
@@ -160,7 +160,7 @@ The package of a submodule joins its path with hyphens (`orders/shipping` →
 
 To add a table: a file in `packages/db/src/tables`, exported by `schema.ts`, then
 `pnpm --filter @repo/db db:generate`. The sample data is in `packages/db/src/seed.ts`: the test mode
-of the no-code tool writes it to the development database, or to that of Dev, when it resets it.
+of Neithly Studio writes it to the development database, or to that of Dev, when it resets it.
 
 <!-- end piece:api -->
 

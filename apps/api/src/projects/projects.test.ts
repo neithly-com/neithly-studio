@@ -7840,7 +7840,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenLastCalledWith(id, {
       branch: "main",
       message: `chore: database migration (${body.commit.slice(0, 7)})`,
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly@localhost" },
       token: undefined,
       hints: [
         {
@@ -7868,7 +7868,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenCalledWith(id, {
       branch: "main",
       message: `chore: database migration (${commit.slice(0, 7)})`,
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly@localhost" },
       token: undefined,
     });
     expect(executor.migrations.slice(before)).toEqual([{ projectId: id, branch: "main" }]);
@@ -7952,7 +7952,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenCalledExactlyOnceWith(id, {
       branch: "main",
       message: `chore: package versions (${commit.slice(0, 7)})`,
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly@localhost" },
       token: undefined,
     });
     // Listed apart from the checks, as the migrations are.
@@ -8028,7 +8028,7 @@ describe("the checks of a project", () => {
       branch: "main",
       message:
         "chore: database migration\n\nRenamed: shipments.shipper → shipments.carrier, parcels → packages\nAdded: shipments.memo",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly@localhost" },
       token: undefined,
       hints,
     });
@@ -8057,7 +8057,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenLastCalledWith(id, {
       branch: "main",
       message: "chore: database migration",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly@localhost" },
       token: undefined,
     });
   });
@@ -8075,7 +8075,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenLastCalledWith(id, {
       branch: "main",
       message: "chore: database migration",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly@localhost" },
       token: undefined,
       repair: { message: "chore: put the migrations in a row" },
     });
@@ -8122,7 +8122,7 @@ describe("the checks of a project", () => {
     expect(asked).toHaveBeenLastCalledWith(id, {
       branch: "dev",
       message: "chore: database migration",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly@localhost" },
       token: undefined,
       remove: {
         message: `chore: remove the migrations that block Dev\n\nNo environment applied them:\n- ${names[0]}\n- ${names[1]}`,
@@ -8161,7 +8161,7 @@ describe("the checks of a project", () => {
     const job = await executor.startMigrations(id, {
       branch: "main",
       message: "chore: database migration",
-      author: { name: "No-code tool", email: "nocode@localhost" },
+      author: { name: "Neithly Studio", email: "neithly@localhost" },
     });
     const path = "packages/db/migrations/20261214120000_reference/migration.sql";
     const warnings = [
