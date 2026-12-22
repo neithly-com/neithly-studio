@@ -57,6 +57,11 @@ the way assistants call tools.
   server deletes or resets by itself; `deploy_dev` (its migrations),
   `call_route` and `send_event` run the code of the project,
   which may, so they are marked destructive.
+- **Second pass** (22 December 2026, #1167): `edit_table` (add a column, unique, optional, index;
+  all or none) and `create_workflows` (up to 30, saying what was already made) use the same
+  generators and writers as the single tools. `write_file` sees a clock or chance read through a
+  helper, one call deep; with `check: true` it also runs the checks on the drafts, since a type
+  error needs the project's own compiler. Off by default: they take time.
 - **Headers for a proxy**: `NOCODE_HEADERS`, a JSON object sent with each call, for a tool behind
   Cloudflare Access or the like. Secrets: never printed, not even in the refusal of a bad value.
 - **A guide for the assistant**: the MCP resource `nocode://guide/build-an-app`, and the tool
