@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 export const CONTEXT = "reviewer-approval";
 
 /** The App that posts the reviews from the owner's machine: no collaborator, but trusted. */
-const REVIEW_BOT = "eunbi[bot]";
+const REVIEW_BOT = "eunbi-the-ferret[bot]";
 
 export type Review = {
   user: { login: string } | null;
