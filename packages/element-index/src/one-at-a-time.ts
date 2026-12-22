@@ -1,6 +1,7 @@
 import { tableOf } from "./resolve";
 import { said } from "./say";
 import type { IndexedWorkflow, Problem, SchemaField, SchemaShape } from "./types";
+import { walkOutline } from "./workflow";
 
 // What the project says of `oneAtATime`, a workflow whose runs go one at a time (ADR 0031): the
 // fields it can go by, the one that is none, and the workflows that would need it (K19).
@@ -81,6 +82,12 @@ export function turnProblems(workflow: IndexedWorkflow, elements: readonly Known
   ) {
     return [];
   }
+  // A workflow that waits for its turn on a value has done what the warning asks (ADR 0078).
+  let locks = false;
+  walkOutline(workflow.outline, (node) => {
+    if (node.kind === "lock") locks = true;
+  });
+  if (locks) return [];
   const seen = new Set<string>();
   return (workflow.decidedWrites ?? []).flatMap((write): Problem[] => {
     const table = tableOf(workflow.path, write.table, elements);

@@ -44,6 +44,7 @@ const PRIMITIVES = new Set([
   "waitFor",
   "emit",
   "launch",
+  "lock",
   "rollback",
   "group",
   "transaction",
@@ -597,6 +598,17 @@ class OutlineReader {
             at,
             ...(workflow === undefined ? {} : { workflow }),
             ...(second ? { payload: fieldsOrCode(second, this.source) } : {}),
+          },
+        ];
+      }
+      case "lock": {
+        const scope = this.source.string(first);
+        return [
+          {
+            kind: "lock",
+            at,
+            ...(scope === undefined ? {} : { scope }),
+            ...(second ? { value: valueOf(second, this.source) } : {}),
           },
         ];
       }

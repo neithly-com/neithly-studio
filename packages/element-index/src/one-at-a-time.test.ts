@@ -170,7 +170,7 @@ describe("a workflow that reads a table, decides, then writes it", () => {
       {
         code: "read-then-write",
         message:
-          "If book is started twice at the same time, both can add a row to bookings. In the step that adds it, read again with a lock on the row the decision depends on (`select … for update`), so that the second one waits and decides on what the first wrote.",
+          "If book is started twice at the same time, both can add a row to bookings. Put its steps in a Transaction block and add “Wait for its turn” on the value the decision depends on (an item, a member) first, so that the second one waits and decides on what the first wrote.",
       },
     ]);
     // The place is the query that writes.
@@ -185,6 +185,16 @@ describe("a workflow that reads a table, decides, then writes it", () => {
       expect(codesOf(BOOKING, { settings }), settings).toEqual([]);
     }
     expect(codesOf(BOOKING, { settings: "oneAtATime: false," })).toEqual(["read-then-write"]);
+  });
+
+  it("is not, once it waits for its turn on the value that decides, in a transaction (ADR 0078)", () => {
+    const locked = `
+    await transaction("book", async () => {
+      await lock("equipment", input.id);
+      ${BOOKING.trim()}
+    });`;
+    expect(codesOf(BOOKING)).toEqual(["read-then-write"]);
+    expect(codesOf(locked)).toEqual([]);
   });
 
   it("is, whatever way its decision is written", () => {
