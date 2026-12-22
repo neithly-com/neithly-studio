@@ -58,6 +58,11 @@ export class BranchCommits {
     return environment?.name;
   }
 
+  /** Whether a protected environment runs the branch. */
+  async isProtected(projectId: string, branch: string) {
+    return (await this.protectedBy(projectId, branch)) !== undefined;
+  }
+
   /** A protected environment's branch is read only in the tool: no draft, no merge, no commit. */
   async refuseProtected(projectId: string, branch: string) {
     const environment = await this.protectedBy(projectId, branch);
@@ -125,15 +130,27 @@ export class BranchCommits {
     return lacks;
   }
 
-  /** A commit of the tool is on a branch: its lockfile, its migration, its checks, and Dev. */
-  async follow(
+  /**
+   * What a change of `paths` on a branch asks of the tool before anything runs on it: its lockfile
+   * when a manifest moved, then the migration of its tables when a table did, or when `migrate`
+   * says one is due (a merge whose tables came without theirs). The migration job writes nothing
+   * when drizzle-kit finds nothing to write, so asking again is harmless.
+   */
+  async settle(
     projectId: string,
     {
       branch,
       commit,
       paths,
       renames,
-    }: { branch: string; commit: string; paths: string[]; renames?: ColumnRename[] },
+      migrate = false,
+    }: {
+      branch: string;
+      commit: string;
+      paths: string[];
+      renames?: ColumnRename[] | undefined;
+      migrate?: boolean;
+    },
   ) {
     // A project made before the tool wrote its first lockfile has none yet: written by the next
     // commit, whatever it changes.
@@ -151,11 +168,24 @@ export class BranchCommits {
         ),
       );
     }
-    if (paths.some((path) => SCHEMA_FILES.test(path))) {
+    if (migrate || paths.some((path) => SCHEMA_FILES.test(path))) {
       // Its tables changed: their migration is written and committed by the tool, as the board
       // V3-nouvel-element said.
       await this.writeMigration(projectId, { branch, commit, renames });
     }
+  }
+
+  /** A commit of the tool is on a branch: its lockfile, its migration, its checks, and Dev. */
+  async follow(
+    projectId: string,
+    {
+      branch,
+      commit,
+      paths,
+      renames,
+    }: { branch: string; commit: string; paths: string[]; renames?: ColumnRename[] },
+  ) {
+    await this.settle(projectId, { branch, commit, paths, renames });
     // The CI of the tool (ADR 0019): the commit is checked in the background; a failure to
     // start it takes nothing from the commit.
     inBackground(this.logger, `Checks of ${projectId} on ${branch} not started`, () =>
