@@ -728,7 +728,7 @@ describe("the test mode of the editor", () => {
 
   // The app dropped it without a word: the request left without what was typed.
   it("refuses a header the request sets itself, and says why", async () => {
-    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await screen.getByRole("button", { name: "Ajouter un en-tête" }).click();
