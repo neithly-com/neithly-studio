@@ -143,6 +143,18 @@ describe("diagnosis", () => {
     ).toBe(
       "Échoué à l'étape label après 3 essais : Des lignes de visits renvoient encore à cette ligne de sites.",
     );
+    // The same, kept by `on delete restrict`: its code and its detail are of their own.
+    expect(
+      says({
+        code: "23001",
+        message:
+          'update or delete on table "sites" violates RESTRICT setting of foreign key constraint "visits_site_id_fk" on table "visits"',
+        detail: 'Key (id)=(0190) is referenced from table "visits".',
+        table: "visits",
+      }),
+    ).toBe(
+      "Échoué à l'étape label après 3 essais : Des lignes de visits renvoient encore à cette ligne de sites.",
+    );
     // Without its detail, from its message, as the tab Données says it.
     expect(
       says({

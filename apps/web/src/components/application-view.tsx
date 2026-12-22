@@ -14,6 +14,7 @@ import { ApplicationSettings } from "#src/components/application-settings";
 import { CopyButton } from "#src/components/copy-button";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { PageHeading } from "#src/components/page-heading";
+import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type Route, routeOf, RoutesSection } from "#src/components/routes";
 import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar-place";
 import { STATUS_TEXT } from "#src/components/status";
@@ -123,6 +124,7 @@ export function ApplicationView({
   const plan = useReadEnvironmentPlan(place.projectId, place.environmentId, {
     query: { retry: false, staleTime: 60_000 },
   });
+  usePlanFollowsDev(place, environment);
   const workflows = useListEnvironmentWorkflows(place.projectId, place.environmentId, {
     query: {
       ...environmentQuery,
