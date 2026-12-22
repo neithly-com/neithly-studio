@@ -525,6 +525,25 @@ describe("Dev and Local", () => {
     expect(tested).toEqual([]);
   });
 
+  it("says a deployed application of Dev is called from the tool only, in place of its address (ADR 0020)", async () => {
+    const deployed: Environment = {
+      ...dev,
+      deployments: [
+        { applicationId: MAIN_API, url: "http://127.0.0.1:4100", connected: true, keySetAt: null },
+      ],
+    };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...boutique, environments: [local, deployed, staging, production] }],
+      }),
+    );
+    const screen = await renderApp(settingsOf(dev));
+
+    await expect.element(screen.getByText("Appelable depuis l'outil seulement")).toBeVisible();
+    await expect.element(screen.getByText(/127\.0\.0\.1/)).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/adresse de chacune/)).not.toBeInTheDocument();
+  });
+
   it("keeps the addresses of Local on this machine: no key, no test", async () => {
     const tested: unknown[] = [];
     const sent: unknown[] = [];

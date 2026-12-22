@@ -197,6 +197,11 @@ export function ColumnRows({
     else box.current?.querySelector<HTMLButtonElement>("[data-add]")?.focus();
   }, [rows]);
 
+  // The list scrolls: the column shown stays in sight, the one just added included.
+  useEffect(() => {
+    box.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }, [rows.length, chosen]);
+
   const addRow = () => {
     nextRow.current += 1;
     const id = nextRow.current;
@@ -218,9 +223,11 @@ export function ColumnRows({
       <span id={titleId} className="text-sm font-medium">
         {t("column.title")}
       </span>
-      <div className="grid min-h-80 shrink-0 grid-cols-1 rounded-lg border sm:grid-cols-[14rem_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-1 border-b p-2 sm:border-r sm:border-b-0">
-          <ul className="flex flex-col gap-0.5">
+      {/* A height of its own, the columns scrolling in it: the buttons under it stay in place. */}
+      <div className="grid min-h-80 shrink-0 grid-cols-1 rounded-lg border sm:h-96 sm:grid-cols-[14rem_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-1 border-b p-2 sm:border-r sm:border-b-0">
+          {/* Room for the focus ring of its buttons, which the scroll would cut. */}
+          <ul className="-m-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto p-0.5">
             {before}
             {rows.map((row, at) => (
               <ColumnItem
@@ -317,7 +324,7 @@ function ColumnRowFields({
         ]),
   ];
   return (
-    <div className="flex min-w-0 flex-col gap-3 p-3">
+    <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-3">
       <div className="flex flex-col gap-1">
         <Above id={`${id}-name`} words="column.nameLabel" name={String(place)} />
         <div className="flex items-center gap-2">

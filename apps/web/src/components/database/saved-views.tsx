@@ -91,7 +91,7 @@ export function SavedViews({
     <PopoverRoot>
       <Popover.Trigger
         render={
-          <Button variant="outline" size="sm">
+          <Button variant="outline">
             <Bookmark aria-hidden />
             {t("views.open")}
             {views.length > 0 && (

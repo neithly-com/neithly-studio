@@ -15,7 +15,10 @@
   },
   "import": "Import an extension",
   "noMatch": "No extension matches these filters. <button>Clear the filters</button>",
-  "none": "No extension is installed yet. The official ones, such as FastAPI, are in the repository neithly-com/nocode-platform-extensions: import them with “Import an extension”.",
+  "none": {
+    "title": "No extension installed",
+    "text": "The official extensions, such as FastAPI, are in the repository neithly-com/nocode-platform-extensions."
+  },
   "loading": "Loading extensions…",
   "failed": "The extensions could not be loaded.",
   "stale": "The extensions could not be refreshed: this list may be out of date.",
@@ -90,7 +93,7 @@
   },
   "importDialog": {
     "title": "Import an extension",
-    "hint": "From a folder of a public GitHub repository that holds an <code>extension.json</code>. An extension imported this way is marked « Not listed ».",
+    "hint": "From a folder of a public GitHub repository that holds an <code>extension.json</code>. An extension imported this way is marked “Not listed”.",
     "repository": "Repository",
     "repositoryPlaceholder": "owner/name or its GitHub address",
     "read": "Read",
@@ -210,7 +213,10 @@
   },
   "market": {
     "loading": "Reading the marketplace…",
-    "failed": "The marketplace could not be read. An extension can still be imported from its GitHub repository.",
+    "unreachable": {
+      "title": "The marketplace cannot be reached",
+      "text": "The tool cannot read it for now. You can import an extension from GitHub."
+    },
     "stale": "The marketplace does not answer: this is the list it gave",
     "search": "Search the marketplace",
     "shelf": "Shelf",
@@ -270,7 +276,7 @@
       "source": "Source"
     },
     "noDocs": "The marketplace does not list it, so it has no documentation here: open its repository on the Source tab.",
-    "bringsKind": "A type of application for « New application ».",
+    "bringsKind": "A type of application for “New application”.",
     "bringsModule": "A module: code that it adds to the applications of a project.",
     "installedVersion": "Installed version:",
     "backToList": "Back to the extensions"

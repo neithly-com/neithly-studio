@@ -149,9 +149,7 @@ function UpdateHint({
         t={t}
         i18nKey="version.update.noButton.updater"
         components={{
-          guide: (
-            <Link {...guideLink("installation", "from-the-console")} className={sentenceLink} />
-          ),
+          guide: <Link {...guideLink("updates", "from-the-console")} className={sentenceLink} />,
         }}
       />
     );

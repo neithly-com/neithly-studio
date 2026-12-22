@@ -1,0 +1,67 @@
+# Branches et dépôt
+
+Un projet est un dépôt git. L'outil en garde sa propre copie, avec ou sans dépôt distant.
+
+## Avec ou sans remote
+
+Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](updates.md#back-up),
+ou téléchargez le code depuis **Réglages du projet › Dépôt**.
+
+Pour relier un remote, créez un dépôt vide chez votre hébergeur, et un jeton qui peut lire et pousser.
+Donnez les deux dans les réglages : l'adresse dans son champ, le jeton une seule fois, dans la fenêtre
+de **Indiquer le jeton**. L'adresse est en `https`, sans identifiants : le jeton est chiffré et n'est
+plus jamais montré ; le formulaire dit seulement qu'il est indiqué. **Remplacer le jeton** ouvre la
+même fenêtre.
+
+Une fois relié, **Connexion** dit si le dépôt répond avec le jeton : connecté, jeton refusé (à
+remplacer), ou dépôt qui ne répond pas. C'est demandé à chaque ouverture de l'onglet, et à nouveau
+avec le bouton à côté. Cela vérifie que le jeton lit le dépôt ; un jeton qui peut lire sans pouvoir
+pousser passe, et le premier push le dit.
+
+Vous pouvez aussi partir d'un dépôt existant, fait par l'outil ou écrit à la main selon ses
+[conventions](your-code.md#conventions).
+
+En haut de chaque page d'un projet, un badge dit si le serveur d'exécution répond, et un autre si un
+remote est relié. Un clic sur le badge du serveur montre la branche par défaut, le nombre de
+branches, le remote et quand il a été lu pour la dernière fois, avec un lien vers les réglages du
+dépôt.
+
+## Branches
+
+| Branche   | Suivie par   | D'où viennent ses changements |
+| --------- | ------------ | ----------------------------- |
+| `dev`     | Local et Dev | Vos commits                   |
+| `staging` | Staging      | Une fusion de `dev`           |
+| `main`    | Production   | Une fusion de `staging`       |
+
+C'est le réglage par défaut. Les branches se créent, se téléchargent et se suppriment dans l'éditeur,
+depuis son menu des branches ([Fusionner des branches](commit.md#merge-branches)), pas dans les
+réglages. Changez la branche d'un environnement dans ses réglages (**Réglages de
+l'environnement**, dans la navigation). La branche d'un environnement **protégé** est en lecture
+seule dans l'éditeur.
+
+Avec un dépôt distant sur GitHub ou GitLab, **Réglages du projet › Dépôt** dit aussi, pour la branche
+de chaque environnement, sous la réponse de l'outil, si l'hébergeur la protège : l'outil interroge l'API de l'hébergeur, avec le
+jeton du dépôt, et n'y change jamais une règle. Une branche que l'outil protège et que l'hébergeur
+laisse ouverte est signalée, puisque c'est chez l'hébergeur qu'un push est refusé. Un jeton qui ne
+peut pas lire les protections affiche « Hébergeur : non lue », avec la raison ; les autres hébergeurs
+n'affichent rien.
+
+## Fusionner des branches
+
+Une branche se fusionne dans une autre depuis l'éditeur : voir [Fusionner des branches](commit.md#merge-branches). L'outil n'a pas de demandes de fusion ; pour une relecture, ouvrez une pull request chez votre hébergeur (GitHub, GitLab…).
+
+Avant de fusionner, l'outil dit :
+
+- ce que la fusion fait aux lignes déjà là ;
+- chaque application qu'elle retire de la cible (sans son `package.json`, l'outil ne la construit ni ne la déploie plus).
+
+Elle attend pendant que l'outil écrit la migration du dernier commit. Quand cette migration ne peut pas être écrite (une colonne a-t-elle été renommée ?), la fusion vers la branche d'un environnement protégé est refusée ; vers une autre branche elle reste possible, et la question y suit le code.
+
+> Une fusion ne déploie rien par elle-même : votre hébergement le fait, puisqu'il suit la branche.
+
+## Mettre à jour le code de l'outil
+
+Un projet a sa propre copie du moteur de workflows et de l'API d'administration. Quand l'outil en apporte une nouvelle version, **Réglages du projet** › **Mise à jour** la propose, comme une branche à relire et fusionner qui garde vos changements.
+
+L'onglet compare la branche que Dev fait tourner (choisissez-en une autre en haut). Il dit quand l'outil y a écrit son code pour la dernière fois et si la branche est à jour. Avant de créer la branche, il liste ce que la mise à jour touche par genre de fichier (moteur de workflows, API d'administration, migrations, configuration, autres), depuis quand le projet n'a pas eu le code de l'outil, et ce que veut dire prendre ou non chaque genre. Il signale un risque plus élevé quand vous et l'outil avez changé les mêmes fichiers, ou quand une migration l'accompagne. Le risque vient en premier, dans un bloc orange ; chaque sorte de fichier est une carte à ouvrir pour lire ce que veut dire prendre la mise à jour ou non ; les fichiers à régler sont des cartes à part, qui disent chacune si elles sont réglées.

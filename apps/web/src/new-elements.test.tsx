@@ -633,6 +633,24 @@ describe("a project that lacks a piece", () => {
 });
 
 describe("a new table", () => {
+  it("keeps « Créer » in place as columns are added, the list scrolling to the new one", async () => {
+    const screen = await renderApp(editor);
+    await fromMenu(screen, "Nouvelle table…");
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
+    const columns = dialog.getByRole("group", { name: "Colonnes" });
+    const add = columns.getByRole("button", { name: "Ajouter une colonne" });
+    const top = () =>
+      dialog.getByRole("button", { name: "Créer" }).element().getBoundingClientRect().top;
+    await add.click();
+    const first = top();
+
+    for (let count = 1; count < 14; count += 1) await add.click();
+
+    expect(top()).toBe(first);
+    await expect.element(columns.getByRole("button", { name: /Colonne 14/ })).toBeInViewport();
+    await expect.element(add).toBeInViewport();
+  });
+
   it("writes its file in the tables of the project with its columns, exported by the schema, then opens it", async () => {
     const screen = await renderApp(editor);
     // From any folder: a table goes in the tables of the project.

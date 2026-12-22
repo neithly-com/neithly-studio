@@ -49,6 +49,36 @@ binaries), which the project's own checks need anyway.
   Isolation between projects comes first, so it is not done. Reflinks would give the same
   saving without sharing a file, but need a file system that has them (not ext4); to be looked at
   if the volume of the tool is XFS or btrfs.
+- **A shared store that is read-only for the projects ("symlinks only").** Tried: a store account
+  installs with `--ignore-scripts --ignore-pnpmfile` and the global virtual store, and the project
+  users only read it. Technically it works: an unprivileged account ran `tsc` 7.1, oxlint, turbo,
+  vitest and rspack from it, and could not write the store, the packages or the root
+  `node_modules` links. But it needs `verify-deps-before-run=false`, the `node_modules` of each
+  sub-package owned by the project's user (jiti and vite write caches there), and above all pnpm
+  then runs as the store account on files the project controls: a project's `.npmrc` with
+  `modules-dir=/other/path` made it write outside the project's folder, and its registry, auth,
+  `cafile` and `pnpm-workspace.yaml` are read the same way. A safe version needs a trusted
+  installer (a scratch copy of the manifests and the lockfile with our own `.npmrc`) used by every
+  job, on an experimental pnpm feature. It would be its own feature, with its own diagram.
+
+## Dependencies that change
+
+TypeScript starts from the root of the branch, so it is there while a package added to a manifest
+since the last install is not (the first table of a project gives `packages/db` its drizzle). The
+editor compares the commit of its last install with the head: a manifest or the lockfile that
+differs installs again, once, before TypeScript starts.
+
+## Measured
+
+On a generated project (the boutique fixture), install as a project's user with its own store:
+
+- The first install is 537 MB of store: build and check tooling is about 270 MB of it (drizzle-kit
+  85, turbo 66, the rspack binding 48, the native TypeScript 30, drizzle-orm 29, TypeScript 6 24,
+  rolldown 24, tsgolint 22, oxfmt 18, oxlint 17, es-toolkit 15 MB).
+- Each other branch of the same project adds 17 MB (hard links into the store).
+- `pnpm install --prod` is 225 MB but leaves out TypeScript and the `@types`: the editor needs them.
+- Removing every `node_modules` then `pnpm store prune`: 537 MB goes back to 6 MB, which is what
+  the sweep and a deleted branch do.
 
 ## Consequences
 
