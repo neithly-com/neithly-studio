@@ -1338,6 +1338,42 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       }
     });
 
+    it("shows after a restart why a job failed before it read its branch", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const base = withDb("v1", "first");
+      const head = await commit(id, "dev", null, {
+        ...base,
+        "packages/db/generate.cjs": `setTimeout(() => {\n${base["packages/db/generate.cjs"]}}, 3_000);\n`,
+      });
+      await call("post", `/v1/projects/${id}/branches`)
+        .send({ name: "other", from: "dev" })
+        .expect(201);
+      const ask = async (branch: string) =>
+        (
+          await request(app.getHttpServer())
+            .post(`/v1/projects/${id}/jobs`)
+            .set("Authorization", `Bearer ${SECRET}`)
+            .send({ kind: "migrations", branch, message: "chore: migration", author })
+            .expect(202)
+        ).body as { id: string };
+      // Waits behind the job of dev, and its branch is gone when its turn comes.
+      await ask("dev");
+      const waiting = await ask("other");
+      await call("post", `/v1/projects/${id}/branch-deletions`)
+        .send({ name: "other", expected: head })
+        .expect(200);
+      expect((await ended(id, waiting.id)).status).toBe("failed");
+
+      await app.close();
+      await start();
+
+      const { body } = await call("get", `/v1/projects/${id}/jobs`)
+        .query({ branch: "other", kind: "migrations" })
+        .expect(200);
+      expect(body.jobs[0].steps[0].output).toContain("No branch other");
+    });
+
     // Each update of the platform is one: the jobs went, and Dev took the next commit (M4).
     it("holds it after a restart of the executor too, and shows what was not written (M4)", async () => {
       const { id, second, port } = await stuck();

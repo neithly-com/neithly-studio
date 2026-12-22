@@ -1026,9 +1026,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     this.board.add(projectId, job);
     // Kept as not written until it ends: a restart forgets it, and the deploy of Dev it makes
     // again would run the code without its migration.
-    await this.devStore.update(() =>
-      this.devStore.keepUnwritten(projectId, interrupted(job, head)),
-    );
+    // A store that cannot be written leaves the job to run all the same: it is on the board.
+    try {
+      await this.devStore.update(() =>
+        this.devStore.keepUnwritten(projectId, interrupted(job, head)),
+      );
+    } catch (error) {
+      this.logger.warn(`Migrations of ${projectId} not kept: ${(error as Error).message}`);
+    }
     const work = this.workFolder(projectId, branch);
     void this.locks.run(`${projectId}#work`, async () => {
       await this.runJob(projectId, job, {
