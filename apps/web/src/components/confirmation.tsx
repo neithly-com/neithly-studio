@@ -63,7 +63,7 @@ export function ConfirmHeading({
   const tone = TONE[risk];
   const Icon = risk === "lost" ? Trash2 : TriangleAlert;
   return (
-    <div className="flex items-start gap-3">
+    <div className="mb-2 flex items-start gap-3">
       <span
         aria-hidden
         className={cn(
@@ -160,7 +160,7 @@ export function Consequences({ children }: { children: ReactNode }) {
 /** The buttons of a confirmation: the way back first (left), the action at the end. */
 export function ConfirmActions({ children }: { children: ReactNode }) {
   return (
-    <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+    <DialogActions className="mt-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
       {children}
     </DialogActions>
   );
