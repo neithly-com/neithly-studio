@@ -131,6 +131,8 @@ function routesOf(path: string, source: Source, owns: (file: string) => boolean)
       if (name && source.of(name) === "constructor") continue;
       const reads = findAll(member, readsName).some((node) => moved.has(source.of(node)));
       const text = source.text.slice(member.from, member.to);
+      // Deliberately conservative: read on the raw text, a `this.x` in a comment or a string, or
+      // `workflows` under another field name, keeps the route where it is (the safe side).
       const uses = [...text.matchAll(/\bthis\.(\w+)/g)].map((match) => match[1]);
       if (reads && uses.every((use) => use === WORKFLOWS_FIELD)) found.push(member);
     }
