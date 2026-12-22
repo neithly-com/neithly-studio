@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { accountsTable, type Db, securityEventsTable } from "@repo/db";
 import type { SecurityEvent } from "@repo/schemas";
-import { desc, eq, lt, sql } from "drizzle-orm";
+import { desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { avatarUrlOf } from "#src/accounts/account-row";
@@ -32,20 +32,29 @@ export class SecurityLog {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async note(event: SecurityNote, db: Db = this.db) {
-    await db.insert(securityEventsTable).values({
-      accountId: event.accountId,
-      email: event.email,
-      kind: event.kind,
-      actorId: event.actorId,
-      detail: event.detail,
-      userAgent: event.userAgent?.slice(0, 300),
-    });
+    const [line] = await db
+      .insert(securityEventsTable)
+      .values({
+        accountId: event.accountId,
+        email: event.email,
+        kind: event.kind,
+        actorId: event.actorId,
+        detail: event.detail,
+        userAgent: event.userAgent?.slice(0, 300),
+      })
+      .returning({ id: securityEventsTable.id });
     // Each sign-in is a good moment to forget the events that are too old.
     if (event.kind === "sign_in") {
       await db
         .delete(securityEventsTable)
         .where(lt(securityEventsTable.createdAt, sql`now() - make_interval(days => ${KEEP_DAYS})`));
     }
+    return line!.id;
+  }
+
+  /** Takes back the lines of a change written before it was sent, and refused: it was not made. */
+  async takeBack(ids: readonly string[]) {
+    await this.db.delete(securityEventsTable).where(inArray(securityEventsTable.id, [...ids]));
   }
 
   /** The newest events, of one account or of all. */

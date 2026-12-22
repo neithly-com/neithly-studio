@@ -318,5 +318,17 @@
     "back": "Revenir à la ligne précédente",
     "openTable": "Ouvrir {{table}}",
     "width": "Largeur du panneau de la ligne"
+  },
+  "access": {
+    "open": "Modifier l'accès",
+    "title": "Modifier l'accès en {{environment}} ?",
+    "role": "Rôle",
+    "none": "aucun",
+    "block": "Bloquer cette personne",
+    "when": "Dès son prochain appel",
+    "roleBecomes": "Rôle : {{before}} devient {{after}}",
+    "blocked": "Accès bloqué",
+    "unblocked": "Accès rétabli",
+    "typeName": "Pour confirmer, tapez le nom de l'environnement : <strong>{{name}}</strong>"
   }
 }

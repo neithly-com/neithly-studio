@@ -189,6 +189,8 @@
     "taken": "The controller already serves {{method}} {{path}}."
   },
   "access": {
+    "rolesInCode": "The roles of the project are not written as a list of names in packages/db/src/roles.ts: change them in the Code view.",
+    "routeRolesInCode": "The roles of this route are written in code: change them in the Code view.",
     "noRoute": "No method of the controller runs the workflow {{workflow}}: change its access in the Code view.",
     "callerRead": "{{name}} is read in the code: remove what reads the signed-in user before the route stops asking for one.",
     "noContract": "The class {{workflow}} does not say that it implements WorkflowRun: give it the signed-in user in the Code view."

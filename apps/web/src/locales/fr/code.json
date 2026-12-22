@@ -189,6 +189,8 @@
     "taken": "Le contrôleur sert déjà {{method}} {{path}}."
   },
   "access": {
+    "rolesInCode": "Les rôles du projet ne sont pas écrits comme une liste de noms dans packages/db/src/roles.ts : changez-les dans la vue Code.",
+    "routeRolesInCode": "Les rôles de cette route sont écrits en code : changez-les dans la vue Code.",
     "noRoute": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez son accès dans la vue Code.",
     "callerRead": "{{name}} est lu dans le code : retirez ce qui lit l'utilisateur connecté avant que la route n'en demande plus.",
     "noContract": "La classe {{workflow}} ne dit pas qu'elle implémente WorkflowRun : donnez-lui l'utilisateur connecté dans la vue Code."

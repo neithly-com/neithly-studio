@@ -50,6 +50,8 @@ const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][]
   ["apps/api/src/admin/data/data.test.ts", ["engine"]],
   ["apps/api/src/admin/data/data.controller.ts", ["database"]],
   ["apps/api/src/admin/data/private-columns.test.ts", ["database"]],
+  ["apps/api/src/admin/data/people.controller.ts", ["users"]],
+  ["apps/api/src/admin/data/people.test.ts", ["users"]],
   ["apps/api/src/admin/process/lean-admin.ts", ["!engine"]],
   ["apps/api/src/admin/process/lean-admin.test.ts", ["!engine"]],
   ["apps/api/src/telemetry.test.ts", ["engine"]],

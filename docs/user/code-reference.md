@@ -65,7 +65,8 @@ A route that a workflow answers is public until you protect it: write `access: "
 A protected route answers only a caller that sends the key of the API in the `x-api-key` header, and
 refuses the others with a 401. The key is `API_KEY`: give it to those who call, and keep it apart
 from `ADMIN_API_KEY`, which only the tool uses. Without `API_KEY`, a protected route refuses every
-call. The OpenAPI of the API says which routes need the key.
+call. The OpenAPI of the API says which routes need the key. A route can also ask for a
+[signed-in user](access.md).
 
 A route written by hand in a workflow also needs its method in the application's controller: without
 it, the application answers 404, and the Problems panel warns of it.

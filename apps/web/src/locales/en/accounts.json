@@ -177,7 +177,11 @@
       "account_disabled": "Account disabled",
       "account_enabled": "Account enabled",
       "admin_handed_over": "Received the admin role",
-      "account_deleted": "Account deleted"
+      "account_deleted": "Account deleted",
+      "app_role_given": "Role given in an application: {{detail}}",
+      "app_role_removed": "Role removed in an application: {{detail}}",
+      "app_person_blocked": "Person blocked in an application: {{detail}}",
+      "app_person_unblocked": "Person unblocked in an application: {{detail}}"
     }
   },
   "danger": {
