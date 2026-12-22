@@ -730,7 +730,7 @@ describe("the test mode of the editor", () => {
   it("refuses a header the request sets itself, and says why", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await screen.getByRole("button", { name: "Ajouter un en-tête" }).click();
     await screen.getByLabelText("Nom de l'en-tête 1").fill("Host");
 
