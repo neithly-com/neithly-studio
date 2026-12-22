@@ -12,10 +12,12 @@ import {
   decoratorPathOf,
   guardPathOf,
   isEngineModule,
+  kindOfPath,
   NEW_COLUMN_TYPES,
   NEW_FIELD_TYPES,
   NEW_ROUTE_ACCESSES,
   NEW_ROUTE_METHODS,
+  readFile,
   type NewColumn,
   type NewEvent,
   type NewFieldType,
@@ -155,11 +157,33 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
     }
   }
 
-  async function elements(project: string, name: string) {
-    const index = (await api.get(`${repository(project)}/index`, { branch: name })) as {
-      elements: IndexElement[];
-    };
-    return index.elements;
+  /**
+   * The tables and events of a branch as the editor shows them. The index reads committed code
+   * only: the files drafted since are read here and take its place, or a table and the relation
+   * that points at it would need a commit between them.
+   */
+  async function elements(project: string, name: string): Promise<IndexElement[]> {
+    const [index, { drafts }] = await Promise.all([
+      api.get(`${repository(project)}/index`, { branch: name }) as Promise<{
+        elements: IndexElement[];
+      }>,
+      api.get(`${repository(project)}/drafts`, { branch: name }) as Promise<{
+        drafts: { path: string }[];
+      }>,
+    ]);
+    const changed = drafts
+      .map((draft) => draft.path)
+      .filter((path) => ["table", "event"].includes(kindOfPath(path) ?? ""));
+    const drafted = await Promise.all(
+      changed.map(async (path) => {
+        const shown = await readShown(api, project, name, path);
+        return shown ? (readFile(path, shown.text).elements as IndexElement[]) : [];
+      }),
+    );
+    return [
+      ...index.elements.filter((element) => !changed.includes(element.path)),
+      ...drafted.flat(),
+    ];
   }
 
   /** Saves what a creation wrote, all or none, formatted: an added file from the head, a changed one from what was read. */
@@ -222,7 +246,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
             type: z.enum(NEW_COLUMN_TYPES),
             optional: z.boolean().optional(),
             default: z
-              .union([z.boolean(), z.string()])
+              .union([z.boolean(), z.string(), z.number()])
               .optional()
               .describe("`now` for a date or datetime"),
             values: z.array(z.string()).optional(),
@@ -244,7 +268,10 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       projectId: string;
       branch: string;
       name: string;
-      columns: (Omit<NewColumn, "references"> & { references?: string })[];
+      columns: (Omit<NewColumn, "references" | "default"> & {
+        references?: string;
+        default?: boolean | string | number;
+      })[];
     }) => {
       const known = await elements(project, name);
       const tables = known.flatMap((element) => {
@@ -259,7 +286,14 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       });
       const spec: NewTable = {
         name: table,
-        columns: columns.map(({ references, ...column }) => {
+        columns: columns.map(({ references, default: given, ...rest }) => {
+          // The generator takes a number as it is typed, in a text.
+          const column: NewColumn = {
+            ...rest,
+            ...(given === undefined
+              ? {}
+              : { default: typeof given === "number" ? String(given) : given }),
+          };
           if (references === undefined) return column;
           const target = tables.find((candidate) => candidate.name === references);
           if (!target) {
