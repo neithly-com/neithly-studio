@@ -742,7 +742,7 @@ export interface TableColumn {
   /** `.defaultNow()` written on it. */
   defaultNow?: true;
   /** What `.references(() => clientsTable.id)` points at: the variable of the table, its column. */
-  references?: { table: string; column: string };
+  references?: { table: string; column: string; onDelete?: string };
   /** `.unique()` written on it: no two rows hold the same value. */
   unique?: true;
   /** What the checks of its table the form writes say of it (J23): its bounds, its pattern… */
@@ -771,6 +771,8 @@ export interface IndexedNode {
   icon?: string;
   /** The fields of its input, read as an event's schema. */
   schema?: SchemaShape;
+  /** What its extension calls these fields, by name: those it labels. */
+  fieldLabels?: Record<string, { en: string; fr: string }>;
   /** The function each application calls it by; none in one written before ADR 0068. */
   calledAs?: { app: string; object: string; function: string }[];
 }

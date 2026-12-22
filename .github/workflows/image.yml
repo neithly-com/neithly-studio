@@ -3,11 +3,13 @@ name: Image
 # The image of the tool, published at ghcr.io/neithly-com/nocode-platform (ADR 0040), so that an
 # instance updates with `docker pull` instead of building on its server:
 # - each release of main (called by release.yml with its tag): `:<tag>` and `:latest`;
-# - each push to staging or dev: `:staging`, `:dev`, for whoever follows those branches.
+# - each push to staging or dev: `:staging`, `:dev`, for whoever follows those branches. The CI of dev
+#   starts it by name on staging: its own push there starts nothing (scripts/promote.ts).
 # The image carries its version, commit and channel, which the API compares with GitHub.
 on:
   push:
     branches: [staging, dev]
+  workflow_dispatch:
   workflow_call:
     inputs:
       tag:
@@ -27,7 +29,10 @@ concurrency:
 jobs:
   publish:
     # A fork publishes nothing under this name.
-    if: github.repository == 'neithly-com/nocode-platform'
+    # By name, on staging only: the tag of the image is the name of the branch.
+    if: >-
+      github.repository == 'neithly-com/nocode-platform' &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/staging')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

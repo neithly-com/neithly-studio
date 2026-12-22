@@ -3,7 +3,7 @@
 Where Nocode Platform stands and where it is going. This page is a direction, not a promise: there
 are no dates, and the order can change with what users report. Ideas and votes are welcome on the
 [Discord server](https://discord.gg/fVkY9T5tPs) or in an
-[issue](https://github.com/NachtTheFerret/nocode-platform/issues).
+[issue](https://github.com/neithly-com/nocode-platform/issues).
 
 Each item says what changes for someone who uses the tool. The decisions behind them are in
 [docs/decisions](docs/decisions), and the full design in [docs/nocode/design.md](docs/nocode/design.md).
@@ -18,125 +18,65 @@ Each item says what changes for someone who uses the tool. The decisions behind 
 
 ## In progress
 
-- **The next release.** Already written, waiting for its test on staging: renaming a column or an
-  event field also renames it in the code that reads it; a project can start without any
-  application; a whole folder can be deleted from the explorer, and an application removed from the
-  settings; an application of Dev that takes more than 1 GB of memory is restarted; a step that
-  crashes its application three times in a row fails with the reason.
+### Written, waiting for the next release
+
+- **Projects and interface.** One layout for every list page, groups of projects and a list view,
+  a real project page, settings for each application, and colors for each environment.
+- **Branches instead of merge requests** ([ADR 0048](docs/decisions/0048-branch-merges.md)). Merge
+  one branch into another from the editor; Dev follows its branch by itself, the other environments
+  are updated by hand, and updates of the tool's code come as a branch to merge.
+- **Editor.** A real code editor, reworked flowchart and stack views, an element explorer, richer
+  steps and presets, API routes without a workflow, workflows that launch workflows, tables with arrays,
+  constraints and indexes, and a reworked test mode.
+- **Accounts and integrations.** User accounts and roles, data types shared between applications,
+  the variables an environment lacks, GitHub and GitLab through their API, generated tests, a guide
+  inside the tool, a desktop application and an MCP connector.
 - **A minimal project** ([ADR 0025](docs/decisions/0025-minimal-project.md)). A new project starts
-  with its core alone, and each piece (an API, the database, the workflow engine) comes with the
-  first part that needs it. The generator can already make the core alone and the core with a
-  database; an API without a database and the console come next.
-- **Applications in any language.** Today an application is a NestJS API. The core of the tool is
-  being reworked so that it can host any language and framework, starting with a Python API.
-- **Small fixes** found in the last tests: changing the type of an existing column in the form, a
-  removed application still shown in the menu, a few pages that keep stale data after a deployment.
-- **Installation tests** on real machines and servers.
-- **Merge requests on GitLab, Gitea and Forgejo**, tested against real servers (today only against
-  fakes).
+  with its core alone, and each piece comes with the first part that needs it.
+- **Extensions and their marketplace** ([ADR 0051](docs/decisions/0051-extensions-v2.md)): anyone
+  can publish an extension, see what it changes before adding it, update it and remove it. Their
+  steps are called as typed functions, with a form of their own.
+- **Applications in any language.** FastAPI, Django and Go, beside NestJS.
+
+### Being built
+
+- **Access by project.** Members see the projects they are given, and admins see all of them.
+- **Signed-in users and roles in generated applications**: a route can ask for a signed-in user,
+  with or without a role.
+- **More for extensions**: they plug into named points of an application, and the fields of their
+  steps get readable labels.
+- **Database screens**: private columns, hidden by default, and changing routes and unique columns
+  from the console.
+- **Settings screens and their dialogs**, laid out again.
+- **The guide as a documentation site**, with a sidebar, a search and a table of contents.
+- **Finishing touches** on project cards, on references to earlier steps and on the Read a row step.
 
 ## Next
 
-### A more consistent interface
-
-- One layout for every list page, on the model of Runs: the title, the search and the views on one
-  line, then compact filters, then the table or the cards.
-- The same status icons, tooltips and menus everywhere; notifications as toasts that can be closed.
-- Colors for each environment (Local green, Dev blue, Staging amber, Production pink), and syntax
-  colors in every block of code, log and chart.
-- Right-click on a row opens the same menu as its "⋯" button; resizable panels; drag and drop that
-  starts after a short press, so that a click never moves anything by mistake.
-
-### Branches instead of merge requests
-
-- Merge requests leave the tool. Branches stay in the editor, with a way to merge one branch into
-  another through git, with or without a remote repository; pull requests are left to GitHub, GitLab
-  and the like.
-- Dev follows its branch by itself; Local, Staging and Production are updated by hand.
-- Updates of the tool's code in a project come as a branch to merge, with what changed and the risk
-  of taking it or not.
-
-### Projects and navigation
-
-- The project switcher shows the most recent projects and remembers the environment used in each.
-- A list view next to the cards, a short description on each card, and groups of projects (a
-  client, "Internal") to filter and separate them.
-- A project page that is a real first step into the project: a banner, and for each application and
-  environment its branch, its status, its last update and commit, and a link to its settings.
-- A settings page for each application (name, icon).
-
-### Editor
-
-- The code view as a real code editor: hover information (types, documentation), autocompletion,
-  and lint errors shown where they are.
-- The flowchart as the default view, also for functions and controllers, with errors and a
-  right-click menu.
-- A second explorer that lists the elements of the project (workflows, functions, tables,
-  events), and a "+" menu to create any of them.
-- A clearer branch picker and commit dialog.
-- One reviewed vocabulary for the whole tool.
-- Steps: a name and documentation for each step; references that show nested fields
-  (`input.customer_id`) and favor the expected type; a condition builder with groups, a single
-  AND/OR switch per group and drag and drop; the fields read by a step chosen in a JSON view.
-- More step presets: aggregates (sum, average, min, max, count), "insert or update",
-  offset or cursor pagination.
-- Tables: change the type of a column, Postgres arrays, display names and documentation for tables
-  and fields, constraints and indexes over several columns, custom formats (regular expressions),
-  constraints that depend on the type of the field.
-- A test mode with colored events and logs, the runs in the same panel, and resizable panels.
-
-### Console pages
-
-- Runs: the error as a tab of its own, shown as an API would return it.
-- Workflows: five key figures at the top of a workflow, and charts for every workflow.
-- Events and Flow: a detail view for an event, and a clearer drawing of the flow.
-- Database: a home page with a card per table, saved views, import from CSV, XLSX or SQL, and an
-  interactive schema that highlights the relations of a table.
-- Dashboard: a clear state when Local is not linked.
-
-### Settings
-
-- A tag field and a group picker for projects.
-- The access token of a repository entered once, then hidden, with the state of the connection.
-- Editor options: default view, formatting, lint, theme.
-
-### Code quality
-
-- A full audit of the code: folders, consistency, factoring, performance, comments.
-- Community files for GitHub: issue and pull request templates, a code of conduct.
+- **Front applications in React and Vite**, with a live preview of each branch.
+- **Stricter lint rules** on the code of the tool.
 
 ## Planned
 
-- **API routes in the editor**, in the manner of Xano: a `GET` or `PATCH` route made of actions,
-  without a workflow, with a choice of access per route (an API key or public).
-- **Workflows that call workflows** directly, with their inputs.
-- **Runs laid on the flowchart** of their workflow.
-- **GitHub and GitLab through their API**: webhooks, protected branches, history. Pull requests stay at the host ([ADR 0048](docs/decisions/0048-branch-merges.md)).
-- **User accounts and roles**, needed before the tool can be exposed to the internet.
-- **Environment variables**: the tool lists which ones an environment lacks, by name, and never holds
-  a value ([ADR 0043](docs/decisions/0043-missing-environment-variables.md)). Setting them stays at
-  the host.
-- **Data types** shared between applications.
-- **Generated tests** for workflows, functions and modules, run from the editor.
-- **Documentation**: project documentation on several pages, and the user guide inside the tool with
-  help buttons.
-- **A desktop application**, an **MCP connector** and an **AI assistant**.
-- **A Discord bot** that posts the news of the repository.
+- **An AI assistant** inside the tool.
+- **Secondary environments** copied from a main one.
+- **More in the editor**: utility steps (round, variable, max), middlewares before or after routes
+  and workflows, and editing controllers from the visual views.
+- **Ratings and download counts** of the extensions.
+- **Installation tests** on real machines and servers.
+- **A performance comparison** of the workflow engine with similar tools.
 
 ## Ideas
 
 These need a discussion before anything is built. Comments are welcome.
 
-- **Add-ons and extensions**: new types of applications, new steps, presets, templates, ready-made
-  modules, and custom step templates.
-- **More application types**: Vite, Express, Next.js, discord.js, Flutter.
-- **Secondary environments** that derive from a main one.
+- **More application types**: Express, Next.js, discord.js, Flutter.
 - **Internal applications** that are deployed but not exposed to the internet: how the tool reaches
   their admin API, and what the console shows for them.
 - **A showcase website** with the latest documentation and examples, and a **public read-only demo**
   kept busy by scripts that simulate real activity.
 - **Data**: import from another database or tool, search indexing, AI features (vectors, RAG).
-- **Live preview**, a **mobile target**, and **error handlers and notifications** for workflows.
+- A **mobile target**, and **error handlers and notifications** for workflows.
 
 ## Recently released
 

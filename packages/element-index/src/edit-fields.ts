@@ -220,7 +220,7 @@ function removeField(writer: Writer, field: FieldAt) {
  * `defineEvent`, or the `input` of a workflow's settings, in place or in a constant of the file.
  * Refused when it is not read field by field: `part` is what would be added to it.
  */
-function schemaOf(writer: Writer, to: SchemaOwner, part: "fields" | "rules" = "fields") {
+export function schemaOf(writer: Writer, to: SchemaOwner, part: "fields" | "rules" = "fields") {
   const { source } = writer;
   let schema: SyntaxNode | null | undefined;
   if ("event" in to) {

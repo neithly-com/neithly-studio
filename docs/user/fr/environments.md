@@ -117,6 +117,11 @@ Chaque API liste les variables qu’elle attend dans son `.env.example`. Une lig
 (`STRIPE_KEY=sk_test_…`) est une variable que l’environnement doit définir ; une ligne sans valeur
 (`ADMIN_API_KEY=`) est facultative.
 
+Certaines sont attendues alors que leur ligne n'a pas de valeur : les secrets d'un module
+(`BASIC_AUTH_SECRET`), les variables d'un module qui n'ont pas de valeur par défaut, et `API_KEY` dès
+qu'une route de l'application demande la clé. Une variable d'un module écrite avec sa valeur par défaut
+est facultative.
+
 Quand une API d’un environnement n’a pas de valeur pour certaines, son tableau de bord dit lesquelles, par
 leur nom, dans une section **Variables**. L’outil lit le `.env.example` de la branche que l’environnement
 fait tourner, et chaque API répond avec les noms qui lui manquent. **L’outil ne lit, ne garde ni n’affiche

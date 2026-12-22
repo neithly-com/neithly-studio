@@ -13,7 +13,14 @@ export const ROOT = "file:///projet/";
  * one the kind of that folder of `apps/` brings, a guest's (ADR 0032). With `tool` "lint", the
  * project's own linter, which tells the lint errors of a file and how to fix them.
  */
-export function languageServerUrl(projectId: string, branch: string, app?: string, tool?: "lint") {
+export function languageServerUrl(
+  projectId: string,
+  branch: string,
+  app?: string,
+  tool?: "lint",
+  /** The type checker of the branch only: `retry` after an install that failed. */
+  install?: "auto" | "retry",
+) {
   const base = new URL(env.VITE_API_URL.replace(/\/*$/, "/"), window.location.href);
   base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
   const url = new URL(`projects/${projectId}/repository/lsp`, base);
@@ -21,6 +28,11 @@ export function languageServerUrl(projectId: string, branch: string, app?: strin
   if (app !== undefined) url.searchParams.set("app", app);
   // The project's linter instead of its type checker.
   if (tool === "lint") url.searchParams.set("server", "lint");
+  // The branch is installed when it has no dependencies yet, for whoever may (the API drops it
+  // for a reader).
+  if (install !== undefined && tool === undefined && app === undefined) {
+    url.searchParams.set("install", install === "retry" ? "retry" : "1");
+  }
   return url.toString();
 }
 
@@ -32,6 +44,8 @@ export type LanguageServerStatus =
   | "connecting"
   | "ready"
   | "not-installed"
+  | "installing"
+  | "install-failed"
   | "busy"
   | "unavailable"
   | "closed";
@@ -40,12 +54,22 @@ export type LanguageServerStatus =
  * The closes of the executor the console tells apart: those of its CLOSE, in
  * apps/executor/src/language-server.ts, whose test pins the numbers.
  */
-const EXECUTOR_CLOSE = { idle: 4408, notInstalled: 4409, busy: 4429 } as const;
+const EXECUTOR_CLOSE = {
+  idle: 4408,
+  notInstalled: 4409,
+  installing: 4410,
+  installFailed: 4411,
+  busy: 4429,
+} as const;
 
 export function statusOfClose(code: number): LanguageServerStatus {
   switch (code) {
     case EXECUTOR_CLOSE.notInstalled:
       return "not-installed";
+    case EXECUTOR_CLOSE.installing:
+      return "installing";
+    case EXECUTOR_CLOSE.installFailed:
+      return "install-failed";
     case EXECUTOR_CLOSE.busy:
       return "busy";
     case 1000:

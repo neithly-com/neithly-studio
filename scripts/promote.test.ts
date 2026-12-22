@@ -1,9 +1,13 @@
+import { readdirSync, readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import {
   type Checklist,
   checkProject,
   checklistText,
+  gatePassed,
+  STAGING_WORKFLOWS,
   statementsToRead,
   titleOfMerge,
   verdict,
@@ -37,6 +41,37 @@ describe("verdict", () => {
     for (const conclusion of ["failure", "cancelled", "timed_out", "skipped", null]) {
       expect(verdict({ ...run, conclusion })).toBe("red");
     }
+  });
+});
+
+describe("gatePassed", () => {
+  const gate = { name: "gate", conclusion: "success" };
+
+  it("lets a run through whose promotion alone failed", () => {
+    expect(gatePassed([gate, { name: "promote", conclusion: "failure" }])).toBe(true);
+  });
+
+  it("refuses a run whose gate failed, was cancelled or never ran", () => {
+    expect(gatePassed([{ ...gate, conclusion: "failure" }])).toBe(false);
+    expect(gatePassed([{ ...gate, conclusion: "cancelled" }])).toBe(false);
+    expect(gatePassed([{ name: "ci", conclusion: "success" }])).toBe(false);
+  });
+});
+
+describe("the workflows started on staging", () => {
+  // A push made by a workflow starts none of them: one left out would stop following staging.
+  // A pull request with no filter is started by a push too: that of the release comes from staging.
+  it("are all those that a push to staging starts, and each can be started by name", () => {
+    const folder = new URL("../.github/workflows/", import.meta.url);
+    const read = (file: string) => readFileSync(new URL(file, folder), "utf8");
+    const onStaging = readdirSync(folder).filter(
+      (file) =>
+        /\n {2}push:\n {4}branches: \[[^\]]*\bstaging\b/.test(read(file)) ||
+        /\n {2}pull_request:\n(?! {4})/.test(read(file)),
+    );
+
+    expect(onStaging.toSorted()).toEqual(STAGING_WORKFLOWS.toSorted());
+    for (const file of STAGING_WORKFLOWS) expect(read(file)).toContain("\n  workflow_dispatch:");
   });
 });
 

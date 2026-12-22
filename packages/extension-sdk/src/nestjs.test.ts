@@ -1,7 +1,17 @@
 import "reflect-metadata";
+import { Logger } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, onTestFinished } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { z } from "zod";
 
 import { defineNode, defineProvider, defineRoute } from "./index";
@@ -206,6 +216,42 @@ describe("the routes of an extension in a NestJS app", () => {
     expect(JSON.stringify(answer.body)).not.toContain("secret detail");
   });
 
+  it("writes why in the log of the app when a handler throws", async () => {
+    const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => written.mockRestore());
+
+    await request((await app([demo()])).getHttpServer()).get("/failing");
+
+    expect(written).toHaveBeenCalledWith(
+      { err: expect.any(Error), route: "GET /failing of demo" },
+      expect.stringContaining("secret detail"),
+    );
+  });
+
+  // The values of a query are those of the caller: an email, a password hash.
+  it("writes what Postgres said of a failed query, never its values", async () => {
+    const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => written.mockRestore());
+    const cause = new Error("relation does not exist");
+    const failed = Object.assign(new Error("Failed query: select ada@b.c", { cause }), {
+      params: ["ada@b.c"],
+    });
+    const throwing = demo();
+    for (const route of throwing.routes ?? []) {
+      if (route.path !== "/failing") continue;
+      route.handle = () => {
+        throw failed;
+      };
+    }
+
+    await request((await app([throwing])).getHttpServer()).get("/failing");
+
+    expect(written).toHaveBeenCalledWith(
+      { err: cause, route: "GET /failing of demo" },
+      "relation does not exist",
+    );
+  });
+
   it("applies the overrides of the person: path, access, rate limit", async () => {
     const overridden = demo({
       overrides: {
@@ -263,6 +309,19 @@ describe("the nodes of an extension in the workflows of a NestJS app", () => {
     input: z.object({}),
     output: z.object({ text: z.string() }),
     run: () => ({ text: 1 }) as unknown as { text: string },
+  });
+
+  it("labels the fields of its input, and only them", () => {
+    const base = { name: { en: "Shout", fr: "Crier" }, category: "text", run: () => undefined };
+    const input = z.object({ text: z.string(), loud: z.boolean().optional() });
+    const labelled = defineNode({
+      ...base,
+      input,
+      fields: { text: { label: { en: "Text", fr: "Texte" } } },
+    });
+    expect(labelled.fields).toEqual({ text: { label: { en: "Text", fr: "Texte" } } });
+    // @ts-expect-error -- the input has no such field
+    defineNode({ ...base, input, fields: { txet: { label: { en: "Text", fr: "Texte" } } } });
   });
 
   it("runs a node with the services the module lends, its input and output checked", async () => {

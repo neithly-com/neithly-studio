@@ -173,6 +173,8 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     category: z.string().optional(),
     /** The name of a Lucide icon, as the extension gives it. */
     icon: z.string().optional(),
+    /** What its extension calls the fields of its input, by name: those it labels. */
+    fieldLabels: z.record(z.string(), textsSchema).optional(),
     /** The function each application calls it by (ADR 0068): `BasicAuth.hashPassword`. */
     calledAs: z
       .array(z.object({ app: z.string(), object: z.string(), function: z.string() }))

@@ -12,7 +12,8 @@ import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state"
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
-import { ProjectCard, ProjectRow } from "#src/components/project-card";
+import { ProjectCard } from "#src/components/project-card";
+import { ProjectTable } from "#src/components/project-table";
 import { buttonVariants } from "#src/components/ui/button";
 import { Segmented } from "#src/components/ui/segmented";
 import { sentenceLink } from "#src/components/ui/text-link";
@@ -277,8 +278,13 @@ function ProjectList({ projects }: { projects: Project[] }) {
             }}
           />
         </p>
+      ) : view === "list" ? (
+        <ProjectTable
+          all={projects}
+          sections={sections ?? [{ name: undefined, projects: shown }]}
+        />
       ) : sections === undefined ? (
-        <CardGrid projects={shown} heading="h2" view={view} create={canCreate} />
+        <CardGrid projects={shown} heading="h2" create={canCreate} />
       ) : (
         sections.map((section, index) => (
           <section
@@ -304,7 +310,6 @@ function ProjectList({ projects }: { projects: Project[] }) {
             <CardGrid
               projects={section.projects}
               heading="h3"
-              view={view}
               create={canCreate && index === sections.length - 1}
             />
           </section>
@@ -322,34 +327,13 @@ function ProjectList({ projects }: { projects: Project[] }) {
 function CardGrid({
   projects,
   heading,
-  view,
   create = false,
 }: {
   projects: Project[];
   heading: "h2" | "h3";
-  view: "cards" | "list";
   create?: boolean;
 }) {
   const { t } = useTranslation("projects");
-  if (view === "list") {
-    return (
-      <ul className="flex min-w-0 flex-col divide-y rounded-xl border bg-card">
-        {projects.map((project) => (
-          <ProjectRow key={project.id} project={project} />
-        ))}
-        {create && (
-          <li className="flex min-w-0">
-            <Link
-              {...newProjectLink()}
-              className="flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Plus aria-hidden /> {t("home.create")}
-            </Link>
-          </li>
-        )}
-      </ul>
-    );
-  }
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
       {projects.map((project) => (

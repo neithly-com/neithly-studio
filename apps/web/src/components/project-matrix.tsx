@@ -476,9 +476,12 @@ function Cell({
           </span>
         </Link>
       </CutText>
-      <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
-        {deployment.url}
-      </code>
+      {/* That of Dev is one of the server of the tool, which nothing else reaches (ADR 0020). */}
+      {!environment.deployedByTool && (
+        <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
+          {deployment.url}
+        </code>
+      )}
       {state?.commit != null && <CommitOf commit={state.commit} remote={remote} dates={dates} />}
       {/* A line kept for what it did, from the start: the cell keeps its height as it comes. */}
       <span className="min-h-4 text-xs text-muted-foreground">

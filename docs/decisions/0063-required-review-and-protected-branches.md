@@ -46,6 +46,8 @@ reviews made on the owner's machine can come from another account, `eunbi-the-fe
   after each one. A run per review would also leave several checks of one name on a commit.
 - **One required approval of GitHub**, by `eunbi-the-ferret[bot]`. The cloud sessions cannot post as the bot. This
   is the better guard, and replaces the text of the comment the day they can.
+  (22 December 2026: ADR 0073 has the App sign the verdicts of the cloud sessions, which lifts this
+  reason.)
 - **A verdict that survives a merge of `dev`.** Telling a harmless merge from one that settles conflicts
   needs a diff of its own. The second pass of the reviewer reads only the new commits.
 
