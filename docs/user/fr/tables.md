@@ -19,7 +19,7 @@ Le crayon à côté du type le change. La valeur par défaut reste quand elle ve
 
 La clé d'une table se change dans la vue Code.
 
-> Si une colonne a pu être renommée plutôt que supprimée puis créée, l'outil vous le demande.
+> Si une colonne a pu être renommée plutôt que supprimée puis créée, l'outil vous le demande. Il ne le demande pas pour une colonne renommée avec l'outil : ses valeurs sont gardées.
 
 ## Unicité, index et règles
 

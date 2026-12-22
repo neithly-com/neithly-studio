@@ -31,7 +31,7 @@ Une extension est connue par son propriétaire et son nom (`neithly-com/basic-au
 Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des tables ou une façon de se connecter.
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
-2. Choisissez la branche, les applications et les réglages. La fenêtre montre ce qu'elle écrirait : fichiers, tables, routes, variables. Vous pouvez renommer ses tables et colonnes à ce moment : seuls les noms dans la base changent.
+2. Choisissez la branche, les applications et les réglages. La fenêtre montre ce qu'elle écrirait : fichiers, tables, routes, variables. Vous pouvez renommer ses tables et colonnes à ce moment : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
 3. L'outil l'écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la dans l'éditeur comme toute branche.
 
 Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes portent une étiquette à son nom.
@@ -39,7 +39,7 @@ Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes porten
 ## Modifier ou retirer un module
 
 - **Mettre à jour ou changer les réglages** : rouvrez le module, sur la branche qui l'a. Un fichier que vous avez changé garde votre changement ; là où les deux ont changé les mêmes lignes, il est écrit avec des marques de conflit à régler avant la fusion.
-- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un champ vide garde ce que dit le module. Ces changements sont dans `nocode.extensions.json`, et une mise à jour les garde.
+- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un champ vide garde ce que dit le module. Ces changements sont dans `nocode.extensions.json`, et une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
 - **Retirer du** projet : une branche `ext/<owner>--<name>-removal` enlève son paquet. Ses tables restent avec leurs lignes ; pour les supprimer aussi, cochez la case et tapez son nom.
 
 ## Mettre à jour ou désinstaller une extension

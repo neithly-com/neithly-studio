@@ -28,5 +28,5 @@ When an API of an environment has no value for some of them, its dashboard says 
 answers with the names it lacks. **The tool never reads, keeps or shows a value**: set them where the
 environment is hosted. The section disappears once nothing is missing.
 
-It says nothing when the environment cannot tell: an API of an old version (see the table below), or one
+It says nothing when the environment cannot tell: an API of an old version (see [When an environment does not respond](environments.md#when-an-environment-does-not-respond)), or one
 that does not respond.

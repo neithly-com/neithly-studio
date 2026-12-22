@@ -31,7 +31,7 @@ An extension is known by its owner and its name (`neithly-com/basic-auth`). One 
 A module adds code to the applications of a kind (NestJS), such as routes, tables or a way to sign in.
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
-2. Pick the branch, the applications and the settings. The dialog shows what it would write: files, tables, routes, variables. You can rename its tables and columns now: only the names in the database change.
+2. Pick the branch, the applications and the settings. The dialog shows what it would write: files, tables, routes, variables. You can rename its tables and columns now: only the names in the database change, and an update keeps yours.
 3. The tool writes it on a new branch, `ext/<owner>--<name>`. Review and merge it in the editor like any branch.
 
 The code goes to `packages/`. Once merged, its tables and routes wear a tag with its name.
@@ -39,7 +39,7 @@ The code goes to `packages/`. Once merged, its tables and routes wear a tag with
 ## Change or remove a module
 
 - **Update or new settings**: open the module again, on the branch that has it. A file you changed keeps your change; where both changed the same lines, it is written with conflict markers for you to settle before merging.
-- **Routes**: change the path, who may call (anyone, the key of the API, a signed-in user) and the rate limit, on a branch `ext/<owner>--<name>-routes`. A blank field keeps what the module says. These changes live in `nocode.extensions.json`, and an update keeps them.
+- **Routes**: change the path, who may call (anyone, the key of the API, a signed-in user) and the rate limit, on a branch `ext/<owner>--<name>-routes`. A blank field keeps what the module says. These changes live in `nocode.extensions.json`, and an update keeps them, but for a route the new version no longer has.
 - **Remove from** the project: a branch `ext/<owner>--<name>-removal` takes its package away. Its tables stay with their rows; to delete them too, tick the box and type its name.
 
 ## Update or uninstall an extension

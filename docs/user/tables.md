@@ -19,7 +19,7 @@ The pencil beside the type changes it. The default stays when it still means the
 
 The key of a table is changed in the Code view.
 
-> If a column may have been renamed rather than deleted and created, the tool asks you.
+> If a column may have been renamed rather than deleted and created, the tool asks you. It does not ask about a column you renamed with the tool: its values are kept.
 
 ## Uniqueness, indexes and rules
 
