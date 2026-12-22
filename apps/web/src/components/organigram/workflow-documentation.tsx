@@ -16,6 +16,7 @@ import { useCommit } from "#src/components/organigram/part-settings";
 import type { MakeWorkflowEdit } from "#src/components/organigram/workflow-settings";
 import { FieldError } from "#src/components/ui/field";
 import { SplitPane } from "#src/components/ui/split-pane";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { fileName } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
@@ -237,77 +238,79 @@ export function WorkflowDocumentation({
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
-      {/* A press in the bar leaves the focus in the source: what it puts in is written once, with
+      <WritersOnly>
+        {/* A press in the bar leaves the focus in the source: what it puts in is written once, with
           what was typed before it. Not in the menu « Lien », in a portal: its search takes the
           mouse, to place the caret or choose the text, and keeps its caret as the focus comes
           back to it from the menu, where the bar would choose all of its text, which the next key
           would replace. */}
-      <Toolbar.Root
-        ref={bar}
-        aria-label={t("documentation.formatting")}
-        aria-controls={id}
-        disabled={disabled}
-        className="flex flex-wrap items-center gap-0.5 border-b px-2 py-1"
-        onMouseDown={(event) => {
-          if (event.currentTarget.contains(event.target as Node)) event.preventDefault();
-        }}
-        onFocus={(event) => {
-          if (!event.currentTarget.contains(event.target as Node)) event.preventBaseUIHandler();
-        }}
-        onBlur={(event) => {
-          // The field is left through its bar (Maj Tab to the tabs, to « Fusionner », to
-          // « Abandonner le brouillon »): what waits is written, as when the source is left, before
-          // anything there can read the code. Not back to the source, nor within the bar, nor into
-          // the menu « Lien », which writes it once it closes.
-          const into = event.relatedTarget;
-          if (linking.current || into === area.current) return;
-          if (into !== null && event.currentTarget.contains(into)) return;
-          if (waits.current) write();
-        }}
-      >
-        <FormatButton label={t("documentation.heading")} onClick={() => prefixLines(() => "## ")}>
-          <Heading aria-hidden />
-        </FormatButton>
-        <BarSeparator />
-        <FormatButton
-          label={t("documentation.bold")}
-          onClick={() => surround("**", "**", t("documentation.boldText"))}
+        <Toolbar.Root
+          ref={bar}
+          aria-label={t("documentation.formatting")}
+          aria-controls={id}
+          disabled={disabled}
+          className="flex flex-wrap items-center gap-0.5 border-b px-2 py-1"
+          onMouseDown={(event) => {
+            if (event.currentTarget.contains(event.target as Node)) event.preventDefault();
+          }}
+          onFocus={(event) => {
+            if (!event.currentTarget.contains(event.target as Node)) event.preventBaseUIHandler();
+          }}
+          onBlur={(event) => {
+            // The field is left through its bar (Maj Tab to the tabs, to « Fusionner », to
+            // « Abandonner le brouillon »): what waits is written, as when the source is left, before
+            // anything there can read the code. Not back to the source, nor within the bar, nor into
+            // the menu « Lien », which writes it once it closes.
+            const into = event.relatedTarget;
+            if (linking.current || into === area.current) return;
+            if (into !== null && event.currentTarget.contains(into)) return;
+            if (waits.current) write();
+          }}
         >
-          <Bold aria-hidden />
-        </FormatButton>
-        <FormatButton
-          label={t("documentation.italic")}
-          onClick={() => surround("*", "*", t("documentation.italicText"))}
-        >
-          <Italic aria-hidden />
-        </FormatButton>
-        <FormatButton label={t("documentation.code")} onClick={() => surround("`", "`", "code")}>
-          <Code aria-hidden />
-        </FormatButton>
-        <LinkMenu targets={targets} field={area} onLink={link} onOpenChange={linkMenu} />
-        <BarSeparator />
-        <FormatButton label={t("documentation.list")} onClick={() => prefixLines(() => "- ")}>
-          <List aria-hidden />
-        </FormatButton>
-        <FormatButton
-          label={t("documentation.numberedList")}
-          onClick={() => prefixLines((line) => `${line + 1}. `)}
-        >
-          <ListOrdered aria-hidden />
-        </FormatButton>
-        <BarSeparator />
-        <FormatButton
-          label={t("documentation.codeBlock")}
-          onClick={() => surround("```\n", "\n```", "code")}
-        >
-          <SquareCode aria-hidden />
-        </FormatButton>
-        {/* Not a live region: the header of the pane says the draft saved, and an error is said
+          <FormatButton label={t("documentation.heading")} onClick={() => prefixLines(() => "## ")}>
+            <Heading aria-hidden />
+          </FormatButton>
+          <BarSeparator />
+          <FormatButton
+            label={t("documentation.bold")}
+            onClick={() => surround("**", "**", t("documentation.boldText"))}
+          >
+            <Bold aria-hidden />
+          </FormatButton>
+          <FormatButton
+            label={t("documentation.italic")}
+            onClick={() => surround("*", "*", t("documentation.italicText"))}
+          >
+            <Italic aria-hidden />
+          </FormatButton>
+          <FormatButton label={t("documentation.code")} onClick={() => surround("`", "`", "code")}>
+            <Code aria-hidden />
+          </FormatButton>
+          <LinkMenu targets={targets} field={area} onLink={link} onOpenChange={linkMenu} />
+          <BarSeparator />
+          <FormatButton label={t("documentation.list")} onClick={() => prefixLines(() => "- ")}>
+            <List aria-hidden />
+          </FormatButton>
+          <FormatButton
+            label={t("documentation.numberedList")}
+            onClick={() => prefixLines((line) => `${line + 1}. `)}
+          >
+            <ListOrdered aria-hidden />
+          </FormatButton>
+          <BarSeparator />
+          <FormatButton
+            label={t("documentation.codeBlock")}
+            onClick={() => surround("```\n", "\n```", "code")}
+          >
+            <SquareCode aria-hidden />
+          </FormatButton>
+          {/* Not a live region: the header of the pane says the draft saved, and an error is said
             under the source. */}
-        <span className="ml-auto px-2 text-xs text-muted-foreground">
-          {busy ? t("documentation.writing") : "Markdown"}
-        </span>
-      </Toolbar.Root>
+          <span className="ml-auto px-2 text-xs text-muted-foreground">
+            {busy ? t("documentation.writing") : "Markdown"}
+          </span>
+        </Toolbar.Root>
+      </WritersOnly>
       <SplitPane
         id="documentation"
         label={t("documentation.previewWidth")}

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { StateBlock } from "#src/components/load-state";
 import { buttonVariants } from "#src/components/ui/button";
 import { type EnvironmentSlugs, environmentSettingsLink, projectEditorLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 
 /** The tabs of the console that read what the APIs of an environment describe or hold. */
 export type NoApiTab = "dashboard" | "workflows" | "flow" | "events" | "database" | "monitoring";
@@ -32,6 +33,7 @@ export function NoApiState({
   applications: number;
 }) {
   const { t } = useTranslation("common");
+  const canWrite = useCanWrite();
   if (applications === 0) {
     return (
       <StateBlock
@@ -41,13 +43,15 @@ export function NoApiState({
           <h2 className="text-lg font-semibold text-foreground">{t("noApiState.noneHeading")}</h2>
         }
         actions={
-          <Link {...projectEditorLink(place.project)} className={buttonVariants()}>
-            {t("noApiState.create")}
-          </Link>
+          canWrite ? (
+            <Link {...projectEditorLink(place.project)} className={buttonVariants()}>
+              {t("noApiState.create")}
+            </Link>
+          ) : undefined
         }
       >
         <p>{t(`noApiState.needs.${tab}`)}</p>
-        <p>{t("noApiState.noneBody")}</p>
+        {canWrite && <p>{t("noApiState.noneBody")}</p>}
       </StateBlock>
     );
   }
@@ -61,7 +65,7 @@ export function NoApiState({
         </h2>
       }
       actions={
-        deployedByTool ? undefined : (
+        deployedByTool || !canWrite ? undefined : (
           <Link {...environmentSettingsLink(place)} className={buttonVariants()}>
             {t("noApiState.action")}
           </Link>
@@ -69,7 +73,7 @@ export function NoApiState({
       }
     >
       <p>{t(`noApiState.needs.${tab}`)}</p>
-      <p>{t(deployedByTool ? "noApiState.byTool" : "noApiState.setup")}</p>
+      {canWrite && <p>{t(deployedByTool ? "noApiState.byTool" : "noApiState.setup")}</p>}
     </StateBlock>
   );
 }

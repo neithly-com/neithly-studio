@@ -75,6 +75,7 @@ import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { fileName, folderOf, isSecondary, readOnlyReason } from "#src/lib/editor/files";
 import { usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
 import { useToast } from "#src/lib/toasts";
 import { copyAndAnnounce } from "#src/lib/ui/clipboard";
 import { usePressToDrag } from "#src/lib/ui/press-to-drag";
@@ -653,6 +654,8 @@ export function FileExplorer({
   const inSource = sourceOf(menuFolder) !== undefined;
   // A table is declared in the code: drizzle-kit writes the folders of the migrations.
   const inMigrations = /(^|\/)migrations(\/|$)/.test(menuFolder);
+  // A reader is offered what reads alone; on a protected branch, the rest stays, greyed.
+  const canWrite = useCanWrite();
   // What to delete, once « Supprimer » asked, with the drafts as they were then: kept while its
   // dialog closes, when those deleted or given up would change what the dialog says.
   const [deleting, setDeleting] = useState<{
@@ -1123,7 +1126,7 @@ export function FileExplorer({
                 return true;
               }}
             >
-              {inSource && (
+              {canWrite && inSource && (
                 <>
                   <MenuItem
                     icon={<Workflow aria-hidden />}
@@ -1154,7 +1157,7 @@ export function FileExplorer({
                   />
                 </>
               )}
-              {!inMigrations && (
+              {canWrite && !inMigrations && (
                 <MenuItem
                   icon={<Table aria-hidden />}
                   label={t("explorer.newTable")}
@@ -1165,61 +1168,65 @@ export function FileExplorer({
                   }}
                 />
               )}
-              <MenuItem
-                icon={<FilePlus aria-hidden />}
-                label={t("explorer.newFile")}
-                disabled={readOnly || !onCreateFile}
-                onClick={() => {
-                  opened.current = "field";
-                  startNaming(menuFolder);
-                }}
-              />
-              <MenuItem
-                icon={<FolderPlus aria-hidden />}
-                label={t("explorer.newFolder")}
-                disabled={readOnly || !onCreateFolder}
-                onClick={() => {
-                  opened.current = "field";
-                  startNaming(menuFolder, "folder");
-                }}
-              />
-              {!isModule && (
-                <MenuItem
-                  icon={<Blocks aria-hidden />}
-                  label={t("explorer.makeModule")}
-                  disabled={!modulable}
-                  onClick={() => {
-                    if (menuOn?.type !== "folder") return;
-                    opened.current = "dialog";
-                    onMakeModule?.(menuOn.path);
-                  }}
-                />
+              {canWrite && (
+                <>
+                  <MenuItem
+                    icon={<FilePlus aria-hidden />}
+                    label={t("explorer.newFile")}
+                    disabled={readOnly || !onCreateFile}
+                    onClick={() => {
+                      opened.current = "field";
+                      startNaming(menuFolder);
+                    }}
+                  />
+                  <MenuItem
+                    icon={<FolderPlus aria-hidden />}
+                    label={t("explorer.newFolder")}
+                    disabled={readOnly || !onCreateFolder}
+                    onClick={() => {
+                      opened.current = "field";
+                      startNaming(menuFolder, "folder");
+                    }}
+                  />
+                  {!isModule && (
+                    <MenuItem
+                      icon={<Blocks aria-hidden />}
+                      label={t("explorer.makeModule")}
+                      disabled={!modulable}
+                      onClick={() => {
+                        if (menuOn?.type !== "folder") return;
+                        opened.current = "dialog";
+                        onMakeModule?.(menuOn.path);
+                      }}
+                    />
+                  )}
+                  <Separator className="my-1" />
+                  <MenuItem
+                    icon={<PencilLine aria-hidden />}
+                    label={t("explorer.rename")}
+                    shortcut="F2"
+                    disabled={!movable(menuOn)}
+                    describedBy={describedBy}
+                    onClick={() => {
+                      if (!menuOn) return;
+                      opened.current = "field";
+                      startRenaming(menuOn.path);
+                    }}
+                  />
+                  <MenuItem
+                    icon={<FolderInput aria-hidden />}
+                    label={t("move.to")}
+                    disabled={!movable(menuOn)}
+                    describedBy={describedBy}
+                    onClick={() => {
+                      if (!menuOn) return;
+                      opened.current = "dialog";
+                      movedTo.current = undefined;
+                      setMoving({ path: menuOn.path, open: true });
+                    }}
+                  />
+                </>
               )}
-              <Separator className="my-1" />
-              <MenuItem
-                icon={<PencilLine aria-hidden />}
-                label={t("explorer.rename")}
-                shortcut="F2"
-                disabled={!movable(menuOn)}
-                describedBy={describedBy}
-                onClick={() => {
-                  if (!menuOn) return;
-                  opened.current = "field";
-                  startRenaming(menuOn.path);
-                }}
-              />
-              <MenuItem
-                icon={<FolderInput aria-hidden />}
-                label={t("move.to")}
-                disabled={!movable(menuOn)}
-                describedBy={describedBy}
-                onClick={() => {
-                  if (!menuOn) return;
-                  opened.current = "dialog";
-                  movedTo.current = undefined;
-                  setMoving({ path: menuOn.path, open: true });
-                }}
-              />
               <MenuItem
                 icon={<Copy aria-hidden />}
                 label={t("explorer.copyPath")}
@@ -1228,23 +1235,27 @@ export function FileExplorer({
                   if (menuOn) void copyAndAnnounce(menuOn.path, t("explorer.pathCopied"));
                 }}
               />
-              <Separator className="my-1" />
-              <MenuItem
-                icon={<Trash2 aria-hidden />}
-                label={t("explorer.delete")}
-                disabled={readOnly || !onDeleteFile || !deletable}
-                describedBy={describedBy}
-                onClick={() => {
-                  if (!menuOn) return;
-                  opened.current = "dialog";
-                  setDeleting({
-                    path: menuOn.path,
-                    folder: menuOn.type === "folder",
-                    drafts: marks,
-                    open: true,
-                  });
-                }}
-              />
+              {canWrite && (
+                <>
+                  <Separator className="my-1" />
+                  <MenuItem
+                    icon={<Trash2 aria-hidden />}
+                    label={t("explorer.delete")}
+                    disabled={readOnly || !onDeleteFile || !deletable}
+                    describedBy={describedBy}
+                    onClick={() => {
+                      if (!menuOn) return;
+                      opened.current = "dialog";
+                      setDeleting({
+                        path: menuOn.path,
+                        folder: menuOn.type === "folder",
+                        drafts: marks,
+                        open: true,
+                      });
+                    }}
+                  />
+                </>
+              )}
               {why !== undefined && (
                 <p id={whyId} className="max-w-60 px-2 py-1 text-xs text-muted-foreground">
                   {why}

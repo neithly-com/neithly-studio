@@ -25,6 +25,7 @@
     },
     "checks": {
       "none": "Not started yet: “Check” starts them, under “Not checked” at the top of the page.",
+      "noneRead": "Not run yet.",
       "running": "In progress",
       "passed": "Passed",
       "failed": "Failed",
@@ -203,6 +204,7 @@
     "panes": "Panes of the explorer",
     "collapseAll": "Collapse all",
     "protectedBranch": "protected branch",
+    "reader": "your role only reads",
     "sides": {
       "files": "Files",
       "search": "Search"

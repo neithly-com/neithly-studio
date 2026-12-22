@@ -97,9 +97,11 @@ import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
 import { TypeBadge } from "#src/components/ui/type-badge";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { soughtById } from "#src/lib/data/sought-by-id";
+import { useCanWrite } from "#src/lib/rights";
 import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
@@ -805,6 +807,12 @@ function NamesField({
   );
 }
 
+/** The values picked of a list, in order: a reader sees them with no cross to take one off. */
+function ValuesPicked(props: ComponentProps<typeof MultiCombobox>) {
+  const canWrite = useCanWrite();
+  return <MultiCombobox {...props} readOnly={!canWrite} />;
+}
+
 /**
  * A value: a reference to a name the code has there (picked in a list, or typed), a fixed value
  * of a type, or an expression. What is typed is written when its field is left or on Entrée, a
@@ -1052,7 +1060,7 @@ export function ValueEditor({
       )}
       {mode === "fixed" && typeof list === "object" && (
         <div className="flex flex-col items-start gap-2">
-          <MultiCombobox
+          <ValuesPicked
             mono
             className="w-full"
             disabled={disabled}
@@ -1066,14 +1074,16 @@ export function ValueEditor({
             onKeyDown={keys}
           />
           {value === undefined && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled || busy}
-              onClick={() => write(inputFrom("fixed", drafts))}
-            >
-              {t("value.confirm")}
-            </Button>
+            <WritersOnly>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={disabled || busy}
+                onClick={() => write(inputFrom("fixed", drafts))}
+              >
+                {t("value.confirm")}
+              </Button>
+            </WritersOnly>
           )}
         </div>
       )}
@@ -1381,7 +1391,7 @@ function ConflictForm({
         {written.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("conflict.noColumn")}</p>
         ) : (
-          <MultiCombobox
+          <ValuesPicked
             mono
             disabled={disabled}
             aria-label={t("conflict.columns")}
@@ -3192,14 +3202,16 @@ function VirtualColumns({
               <span>
                 {each.name} <span className="text-muted-foreground">= {each.expression}</span>
               </span>
-              <RemoveButton
-                type="button"
-                label={t("virtual.remove", { name: each.name })}
-                disabled={locked}
-                onClick={() =>
-                  void onEdit({ kind: "virtual-remove", ...part, name: each.name }).then(setError)
-                }
-              />
+              <WritersOnly>
+                <RemoveButton
+                  type="button"
+                  label={t("virtual.remove", { name: each.name })}
+                  disabled={locked}
+                  onClick={() =>
+                    void onEdit({ kind: "virtual-remove", ...part, name: each.name }).then(setError)
+                  }
+                />
+              </WritersOnly>
             </li>
           ))}
         </ul>
@@ -3410,15 +3422,17 @@ function VirtualColumns({
           </div>
         </fieldset>
       ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          disabled={locked}
-          onClick={() => setAdding(true)}
-        >
-          <Plus aria-hidden /> {t("virtual.add")}
-        </Button>
+        <WritersOnly>
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            disabled={locked}
+            onClick={() => setAdding(true)}
+          >
+            <Plus aria-hidden /> {t("virtual.add")}
+          </Button>
+        </WritersOnly>
       )}
       {error && <FieldError>{error}</FieldError>}
     </div>
@@ -3566,7 +3580,8 @@ function KeptFields({
             aria-label={writes ? t("kept.returned") : t("kept.kept")}
             aria-describedby={`${id}-shape`}
             placeholder={t("kept.pick")}
-            disabled={locked || readOnly}
+            disabled={locked}
+            readOnly={readOnly}
             options={shown.map((column) => ({
               value: column,
               ...(types[column] ? { hint: types[column] } : {}),

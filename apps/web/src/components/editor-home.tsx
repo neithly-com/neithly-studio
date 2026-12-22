@@ -37,11 +37,13 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { Kbd } from "#src/components/ui/kbd";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { fileName, folderOf } from "#src/lib/editor/files";
 import { listOf } from "#src/lib/format";
 import { overviewLink, projectEditorLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
 import { keyLabel, KEYMAP, type Shortcut } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
 
@@ -184,15 +186,17 @@ function DocPages({
           ))}
         </ul>
       )}
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        disabled={creationRefused}
-        onClick={onNewPage}
-      >
-        <BookOpen aria-hidden /> {t("home.docs.new")}
-      </Button>
+      <WritersOnly>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={creationRefused}
+          onClick={onNewPage}
+        >
+          <BookOpen aria-hidden /> {t("home.docs.new")}
+        </Button>
+      </WritersOnly>
     </>
   );
 }
@@ -360,6 +364,7 @@ function DevState({
  */
 function ChecksState({ projectId, branch }: { projectId: string; branch: string }) {
   const { t } = useTranslation("editor");
+  const canWrite = useCanWrite();
   const jobs = useListJobs(projectId, { branch });
   const latest = jobs.data?.jobs[0];
   return (
@@ -383,7 +388,7 @@ function ChecksState({ projectId, branch }: { projectId: string; branch: string 
             <p className="text-muted-foreground">{t("home.reading")}</p>
           )
         ) : latest === undefined ? (
-          <Quiet>{t("home.checks.none")}</Quiet>
+          <Quiet>{t(canWrite ? "home.checks.none" : "home.checks.noneRead")}</Quiet>
         ) : (
           <JobLine
             job={latest}
@@ -438,6 +443,7 @@ export function EditorHome({
   onRetire?: (path: string) => void;
 }) {
   const { t } = useTranslation(["editor", "common"]);
+  const canWrite = useCanWrite();
   const writeProject = useWriteProject();
   const [creatingApplication, setCreatingApplication] = useState(false);
   const opened = usePreference((preferences) => preferences.recentFiles[project.id]) ?? NO_FILES;
@@ -448,7 +454,7 @@ export function EditorHome({
   const notes = [
     branch === workspace.defaultBranch ? t("branch.repositoryDefault") : undefined,
     following.length > 0 ? t("branch.followed", { environments: listOf(following) }) : undefined,
-    protectedBy ? t("branch.locked") : undefined,
+    protectedBy && canWrite ? t("branch.locked") : undefined,
   ].filter((note) => note !== undefined);
   const note = notes.join(" · ");
   const branchId = useId();
@@ -464,7 +470,7 @@ export function EditorHome({
           <p className="text-sm text-muted-foreground">{t("home.hint")}</p>
         </div>
 
-        {project.applications.length === 0 && (
+        {project.applications.length === 0 && canWrite && (
           <Card title={t("home.noApplication.title")}>
             <p className="text-sm text-muted-foreground">{t("home.noApplication.body")}</p>
             <Button
@@ -518,83 +524,91 @@ export function EditorHome({
           />
         </section>
 
-        <GoneBranchDrafts
-          project={project}
-          branches={workspace.branches.map((known) => known.name)}
-          onBranch={onBranch}
-        />
+        <WritersOnly>
+          <GoneBranchDrafts
+            project={project}
+            branches={workspace.branches.map((known) => known.name)}
+            onBranch={onBranch}
+          />
+        </WritersOnly>
 
         {/* Cards side by side share a height: the two columns stay level. */}
         <div className="grid gap-4 @2xl/home:grid-cols-2">
-          <Card
-            title={
-              drafts === undefined
-                ? t("home.changes.title")
-                : t("home.changes.counted", { count: drafts.length })
-            }
-          >
-            {drafts === undefined ? (
-              // Not read is not none.
-              draftsFailed ? (
-                <p className="text-sm text-destructive">{draftsFailed}</p>
+          {(canWrite || drafts === undefined || drafts.length > 0) && (
+            <Card
+              title={
+                drafts === undefined
+                  ? t("home.changes.title")
+                  : t("home.changes.counted", { count: drafts.length })
+              }
+            >
+              {drafts === undefined ? (
+                // Not read is not none.
+                draftsFailed ? (
+                  <p className="text-sm text-destructive">{draftsFailed}</p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t("drafts.reading")}</p>
+                )
+              ) : drafts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("home.changes.none")}</p>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("drafts.reading")}</p>
-              )
-            ) : drafts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("home.changes.none")}</p>
-            ) : (
-              <>
-                <ul className="-mx-2 flex flex-col gap-0.5">
-                  {drafts.map((draft) => (
-                    <li key={draft.path}>
-                      <Link
-                        {...projectEditorLink(project.slug, { branch, path: draft.path })}
-                        title={draft.path}
-                        className={cn(ROW_LINK, "flex-col gap-0.5")}
-                      >
-                        <span className="flex min-w-0 items-center gap-2 text-sm">
-                          <span
-                            aria-hidden
-                            className={cn(
-                              "w-3 shrink-0 font-mono text-xs font-semibold",
-                              LETTER_COLORS[draft.kind],
-                            )}
-                          >
-                            {LETTERS[draft.kind]}
-                          </span>
-                          <span className="sr-only">
-                            {t("common:labelled", {
-                              label: t(`drafts.kinds.${draft.kind}`),
-                              text: "",
-                            })}
-                          </span>
-                          {iconOf(draft.path)}
-                          <span className="min-w-0 truncate font-mono">{fileName(draft.path)}</span>
-                          {(draft.stale || draft.conflicted) && (
-                            <span className="ml-auto shrink-0 text-xs text-destructive">
-                              {draft.stale ? t("drafts.stale") : t("drafts.conflicted")}
+                <>
+                  <ul className="-mx-2 flex flex-col gap-0.5">
+                    {drafts.map((draft) => (
+                      <li key={draft.path}>
+                        <Link
+                          {...projectEditorLink(project.slug, { branch, path: draft.path })}
+                          title={draft.path}
+                          className={cn(ROW_LINK, "flex-col gap-0.5")}
+                        >
+                          <span className="flex min-w-0 items-center gap-2 text-sm">
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "w-3 shrink-0 font-mono text-xs font-semibold",
+                                LETTER_COLORS[draft.kind],
+                              )}
+                            >
+                              {LETTERS[draft.kind]}
                             </span>
-                          )}
-                        </span>
-                        <span className="truncate pl-[2.625rem] font-mono text-xs text-muted-foreground">
-                          {placeOf(draft.path)}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start"
-                  disabled={protectedBy !== undefined}
-                  onClick={onChanges}
-                >
-                  <GitCommitHorizontal aria-hidden /> {t("home.changes.open")}
-                </Button>
-              </>
-            )}
-          </Card>
+                            <span className="sr-only">
+                              {t("common:labelled", {
+                                label: t(`drafts.kinds.${draft.kind}`),
+                                text: "",
+                              })}
+                            </span>
+                            {iconOf(draft.path)}
+                            <span className="min-w-0 truncate font-mono">
+                              {fileName(draft.path)}
+                            </span>
+                            {(draft.stale || draft.conflicted) && (
+                              <span className="ml-auto shrink-0 text-xs text-destructive">
+                                {draft.stale ? t("drafts.stale") : t("drafts.conflicted")}
+                              </span>
+                            )}
+                          </span>
+                          <span className="truncate pl-[2.625rem] font-mono text-xs text-muted-foreground">
+                            {placeOf(draft.path)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <WritersOnly>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="self-start"
+                      disabled={protectedBy !== undefined}
+                      onClick={onChanges}
+                    >
+                      <GitCommitHorizontal aria-hidden /> {t("home.changes.open")}
+                    </Button>
+                  </WritersOnly>
+                </>
+              )}
+            </Card>
+          )}
 
           <Card title={t("common:fields.state")}>
             <dl className="flex flex-col gap-3 text-sm">
@@ -647,38 +661,40 @@ export function EditorHome({
             />
           </Card>
 
-          <Card title={t("home.create.title")}>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={creationRefused}
-                onClick={onNewWorkflow}
-              >
-                <Workflow aria-hidden /> {t("create.workflow")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={creationRefused}
-                onClick={onNewFunction}
-              >
-                <SquareFunction aria-hidden /> {t("create.function")}
-              </Button>
-              <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewEvent}>
-                <Zap aria-hidden /> {t("create.event")}
-              </Button>
-              <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewTable}>
-                <Table aria-hidden /> {t("create.table")}
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">{t("home.create.hint")}</p>
-          </Card>
+          <WritersOnly>
+            <Card title={t("home.create.title")}>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={creationRefused}
+                  onClick={onNewWorkflow}
+                >
+                  <Workflow aria-hidden /> {t("create.workflow")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={creationRefused}
+                  onClick={onNewFunction}
+                >
+                  <SquareFunction aria-hidden /> {t("create.function")}
+                </Button>
+                <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewEvent}>
+                  <Zap aria-hidden /> {t("create.event")}
+                </Button>
+                <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewTable}>
+                  <Table aria-hidden /> {t("create.table")}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("home.create.hint")}</p>
+            </Card>
+          </WritersOnly>
 
           {/* A touch screen has no keyboard to learn. */}
           <Card title={t("home.shortcuts")} className="pointer-coarse:hidden">
             <dl className="flex flex-col gap-2 text-sm">
-              {KEYS.map(({ shortcut, name }) => (
+              {KEYS.filter(({ name }) => canWrite || name !== "save").map(({ shortcut, name }) => (
                 <div
                   key={shortcut.keys}
                   className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3"
@@ -696,7 +712,7 @@ export function EditorHome({
         <ElementIndexPanel
           project={project}
           branch={branch}
-          readOnly={protectedBy !== undefined}
+          readOnly={protectedBy !== undefined || !canWrite}
           onRetire={onRetire}
         />
       </div>

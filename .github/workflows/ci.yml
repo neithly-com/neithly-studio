@@ -157,18 +157,13 @@ jobs:
           # playwright install then downloads only a browser that changed.
           restore-keys: playwright-${{ runner.os }}-
 
-      # The runner lists Microsoft's apt repository, which answered 403 to apt-get update from
-      # 21 Dec 2026 and so failed --with-deps before any test. No dependency of a browser comes
-      # from it: drop it. Remove this step once that repository answers again.
-      - &no-microsoft-apt
-        name: Drop the Microsoft apt source
-        run: |
-          { grep -rslZ packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d || true; } |
-            xargs -0r sudo rm -f
-
       # The Browser Mode of Vitest.
       - name: Install Chromium
-        run: pnpm --filter @repo/web exec playwright install --with-deps chromium
+        uses: ./.github/actions/install-browsers
+        with:
+          workspace: "@repo/web"
+          cli: apps/web/node_modules/playwright/cli.js
+          browsers: chromium
 
       - name: Tests of the console
         run: pnpm turbo run test --filter=@repo/web -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
@@ -207,10 +202,12 @@ jobs:
           key: playwright-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-e2e-${{ runner.os }}-
 
-      - *no-microsoft-apt
-
       - name: Install Chromium, WebKit and Firefox
-        run: pnpm --filter @repo/e2e exec playwright install --with-deps chromium webkit firefox
+        uses: ./.github/actions/install-browsers
+        with:
+          workspace: "@repo/e2e"
+          cli: apps/e2e/node_modules/@playwright/test/cli.js
+          browsers: chromium webkit firefox
 
       # That of the tests, which the e2e writes in.
       - name: Migrate the database

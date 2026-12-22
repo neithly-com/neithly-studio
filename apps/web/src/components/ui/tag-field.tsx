@@ -108,18 +108,19 @@ export function TagField({
             className="inline-flex h-6 items-center gap-0.5 rounded-md border bg-secondary pr-0.5 pl-2 text-xs font-medium text-secondary-foreground"
           >
             {tag}
-            <button
-              type="button"
-              aria-label={words.remove(tag)}
-              disabled={disabled}
-              className="hit-area inline-flex size-5 items-center justify-center rounded text-destructive hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              onClick={(event) => {
-                event.stopPropagation();
-                remove(tag);
-              }}
-            >
-              <Trash2 aria-hidden className="size-3" />
-            </button>
+            {!disabled && (
+              <button
+                type="button"
+                aria-label={words.remove(tag)}
+                className="hit-area inline-flex size-5 items-center justify-center rounded text-destructive hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  remove(tag);
+                }}
+              >
+                <Trash2 aria-hidden className="size-3" />
+              </button>
+            )}
           </span>
         ))}
         <input

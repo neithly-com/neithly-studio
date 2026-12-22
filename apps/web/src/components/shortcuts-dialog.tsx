@@ -9,6 +9,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
 import { keyLabel, KEYMAP, KEYMAP_GROUPS } from "#src/lib/ui/keymap";
 
 /**
@@ -35,6 +36,9 @@ function Keys({ keys }: { keys: string }) {
   );
 }
 
+/** The shortcuts that change a file: they do nothing for a reader, who is not told of them. */
+const WRITING: ReadonlySet<keyof typeof KEYMAP> = new Set(["save", "format", "comment", "rename"]);
+
 /** Every shortcut of the app, from the one keymap. */
 export function ShortcutsDialog({
   open,
@@ -47,6 +51,7 @@ export function ShortcutsDialog({
   finalFocus?: () => HTMLElement | boolean;
 }) {
   const { t } = useTranslation(["shell", "common"]);
+  const canWrite = useCanWrite();
   const shortcuts = usePreference((preferences) => preferences.shortcuts);
   // A sheet to read: it opens with the focus on its title, which a screen reader reads, and no
   // ring on its close button until Tab brings the focus there.
@@ -90,14 +95,16 @@ export function ShortcutsDialog({
           </h2>
           {/* One width for the keys of every group: the descriptions start at one place. */}
           <dl className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm">
-            {group.keys.map((name) => (
-              <div key={name} className="contents">
-                <dt>
-                  <Keys keys={KEYMAP[name].keys} />
-                </dt>
-                <dd className="text-muted-foreground">{t(`shortcuts.names.${name}`)}</dd>
-              </div>
-            ))}
+            {group.keys
+              .filter((name) => canWrite || !WRITING.has(name))
+              .map((name) => (
+                <div key={name} className="contents">
+                  <dt>
+                    <Keys keys={KEYMAP[name].keys} />
+                  </dt>
+                  <dd className="text-muted-foreground">{t(`shortcuts.names.${name}`)}</dd>
+                </div>
+              ))}
           </dl>
         </section>
       ))}
