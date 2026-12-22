@@ -20,20 +20,15 @@ describe("the writes of a step", () => {
     const engine = await t.engine({ workflows: [workflow], roles: false });
     const runId = await engine.trigger(workflow.slug, {});
 
-    const statements: string[] = [];
-    const query = Client.prototype.query;
-    const spy = vi.spyOn(Client.prototype, "query").mockImplementation(function (
-      this: Client,
-      ...args: unknown[]
-    ) {
-      const [first] = args;
-      statements.push(
-        typeof first === "string" ? first : ((first as { text?: string }).text ?? ""),
-      );
-      return (query as (...rest: unknown[]) => unknown).apply(this, args);
-    } as never);
+    // Without an implementation, the spy calls through to the driver.
+    const spy = vi.spyOn(Client.prototype, "query");
+    let statements: string[] = [];
     try {
       expect(await engine.execute(runId)).toBe("completed");
+      // Before the restore, which forgets the calls.
+      statements = spy.mock.calls.map(([first]) =>
+        typeof first === "string" ? first : ((first as { text?: string }).text ?? ""),
+      );
     } finally {
       spy.mockRestore();
     }
@@ -44,8 +39,10 @@ describe("the writes of a step", () => {
     for (const text of stepWrites) {
       expect(text).toContain("for no key update");
     }
-    // No transaction around them: the transactions left are those of the claim and of the end.
-    expect(statements.filter((text) => text === "begin").length).toBeLessThanOrEqual(2);
+    // No transaction around them: nothing begins between the first write and the last.
+    const first = statements.indexOf(stepWrites[0] ?? "");
+    const last = statements.lastIndexOf(stepWrites.at(-1) ?? "");
+    expect(statements.slice(first, last).filter((text) => text === "begin")).toEqual([]);
 
     const steps = await t.stepsOf(runId);
     expect(steps.map((step) => [step.stepKey, step.status, step.attempts, step.output])).toEqual([
