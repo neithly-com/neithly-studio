@@ -1716,15 +1716,16 @@ export class Repository {
     const changes: Change[] = [];
     for (const [index, { path, before, content }] of input.files.entries()) {
       const then = texts[index];
-      changes.push({
-        path,
+      if (typeof then !== "string") {
+        changes.push({ path, content });
+      } else if (before !== undefined) {
         // A file that several pieces share keeps what each brought.
-        content:
-          typeof then === "string" && before !== undefined
-            ? await this.withChanges(then, before, content)
-            : content,
-      });
+        changes.push({ path, content: await this.withChanges(then, before, content) });
+      }
+      // Written already, on another branch: the older text is kept. A newer one as the base would
+      // hide from an older branch what the tool changed in between.
     }
+    if (changes.length === 0) return;
     const commit = await this.commitOf(await this.treeOf(from, changes), [from], {
       author: input.author,
       message: "chore: what the tool added",

@@ -405,11 +405,12 @@ export class ExecutorClient {
     );
   }
 
-  /** What bringing it up to date would change, and the files in conflict: no branch moves. */
+  /** What the tool adds to a branch, kept for the next update of its code. */
   recordToolAdditions(projectId: string, input: ExecutorToolAdditions) {
     return this.call<void>("POST", projectId, "tool-code/additions", { body: input });
   }
 
+  /** What bringing it up to date would change, and the files in conflict: no branch moves. */
   prepareToolCode(projectId: string, input: ExecutorToolCode) {
     return this.call<{
       head: string;

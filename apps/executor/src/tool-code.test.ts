@@ -483,6 +483,17 @@ describe("the code of the tool, brought up to date (K2)", { timeout: 60_000 }, (
       expect(body).toMatchObject({ conflicts: [], files: { total: 0 } });
     });
 
+    it("keeps what it first wrote of a file: an older text never hides a change", async () => {
+      const { id } = await project(shared(1));
+      await additions(id, filesOf(shop()));
+      await commit(id, shop());
+      // The same application, added on another branch by a newer tool.
+      await additions(id, filesOf(model("shop", 2)));
+      await apply(id, await prepare(id, 2, ["shop"], "shop")).expect(201);
+      const admin = "apps/shop/src/admin/admin.ts";
+      expect(await text(id, "outil/mise-a-jour", admin)).toBe(model("shop", 2)[admin]!.trim());
+    });
+
     it("records nothing in a repository the tool did not write", async () => {
       const id = randomUUID();
       await api("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "main" }).expect(201);

@@ -45,7 +45,9 @@ made included.
 
 The tool keeps what it adds, as it wrote it, in commits over its last one, under
 `refs/nocode/additions/<that commit>` of its copy of the repository; the base of the next update
-holds them. No branch reaches these commits, so the history of the project does not change.
+holds them. No branch reaches these commits, so the history of the project does not change. The ref
+is shared by the branches made from that commit, so the first text of a file is kept: a newer one
+would hide from an older branch what the tool changed in between.
 
 - **Not pushed to the host:** a repository linked again elsewhere, and what was added before this
   was kept, ask about these files once, as before.

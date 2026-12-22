@@ -762,7 +762,10 @@ export class FakeExecutor implements Public<ExecutorClient> {
     const { commit } = await this.toolCode(projectId, input);
     if (commit === null) return;
     const added = this.additions.get(commit) ?? new Map<string, string>();
-    for (const file of input.files) added.set(file.path, file.content);
+    for (const file of input.files) {
+      // As the executor keeps the first text of a file the tool brought.
+      if (file.before !== undefined || !added.has(file.path)) added.set(file.path, file.content);
+    }
     this.additions.set(commit, added);
   }
 

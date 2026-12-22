@@ -283,7 +283,7 @@ const toolMarksSchema = indexSchema.extend({
   subjects: z.array(z.string().min(1).max(200)).min(1).max(10),
 });
 
-/** What the tool writes today for a project, over the last commit of its code (K2). */
+/** What the tool adds to a branch, as it wrote it, with how its commits of code are known. */
 const toolAdditionsSchema = toolMarksSchema.extend({
   author: branchMergeSchema.shape.author,
   files: z
@@ -292,6 +292,7 @@ const toolAdditionsSchema = toolMarksSchema.extend({
     .max(5000),
 });
 
+/** What the tool writes today for a project, over the last commit of its code (K2). */
 const toolCodeSchema = z.object({
   branch: z.string().min(1).max(200),
   commit: commitId,
