@@ -6,18 +6,35 @@
 | `staging` | A promotion of `dev`, made as soon as the checklist is green |
 | `main`    | A promotion of `staging`, decided by the owner               |
 
-A promotion is a pull request between two of these branches. It contains no change of its own.
+A promotion moves a branch forward to a commit of the one before it, with no change of its own: to
+`staging`, a fast-forward push made by `pnpm promote`; to `main`, a pull request.
 
 ## Before a promotion
 
 The release agent goes through this list before each promotion. To `staging`, it promotes as soon
 as every point holds; to `main`, it reports and waits for the owner. Anything red stops both.
 
-1. CI is green on the commit to promote.
-2. `pnpm turbo run e2e` passes; `check-project` too if `packages/generator` (its engine included)
-   changed since the last one.
+1. The CI of `dev` has finished, green, on the commit to promote.
+2. `pnpm turbo run e2e` passes: the CI of each pull request ran it. `check-project` passes too if
+   `packages/generator` (its engine included) changed since the last one.
 3. List the migrations it brings, and say which ones touch existing rows.
 4. Say what changes for existing projects: a new `ADMIN_REVISION`, code of the tool to update.
+
+### To `staging`
+
+```bash
+pnpm promote            # the last commit of dev
+pnpm promote <commit>   # another one
+pnpm promote --dry-run  # the checklist only, nothing is pushed
+```
+
+The command (`scripts/promote.ts`, ADR 0064) waits for the CI of `dev` by itself, up to 90 minutes:
+start it once and let it end. It then pushes `staging` and leaves the checklist as a comment on the
+promoted commit. If the CI is red, it promotes nothing: fix `dev`, or run the failed jobs again when
+an unstable test is the cause, and open an issue for that test.
+
+A push by hand is no way around: the rules of `staging` refuse a commit without the status `dev-ci`,
+which the CI of `dev` posts when it is green.
 
 ## The release
 
