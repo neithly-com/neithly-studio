@@ -32,6 +32,7 @@
     "notKnown": "Impossible : {{name}} n'est pas connu à cet endroit.",
     "inItself": "Un bloc ne va pas dans lui-même.",
     "endsBlock": "Rien ne s'exécute après un retour, un échec, un break ou un continue : il reste le dernier de son bloc.",
+    "hidesError": "Impossible : un retour ou un échec dans « Toujours » cacherait l'erreur de son Essayer.",
     "leaves": "Impossible : un retour, un break ou un continue qu'il contient ne quitterait plus la même chose.",
     "apart": "Ces nœuds ne se suivent pas dans un même bloc.",
     "notBlock": "Seuls une Transaction, un Essayer ou un Groupe se retirent en gardant leurs nœuds.",

@@ -103,12 +103,13 @@ function bindingOf(writer: Writer, name: string, scope: SyntaxNode, run: SyntaxN
     among(
       statements.filter((statement) => VALUE_DECLARATIONS.has(statement.name)).flatMap(boundBy),
     );
-  for (let node: SyntaxNode | null = scope; node; node = node.parent) {
+  let inner: SyntaxNode | undefined;
+  for (let node: SyntaxNode | null = scope; node; inner = node, node = node.parent) {
     let found: SyntaxNode | undefined;
     if (node.name === "Block") {
       found = declaredBy(children(node));
-    } else if (node.name === "SwitchStatement") {
-      // Its cases are one block, but for those in braces.
+    } else if (node.name === "SwitchStatement" && inner?.name !== "ParenthesizedExpression") {
+      // Its cases are one block, but for those in braces; what it looks at is out of it.
       found = declaredBy(switchCases(node).flatMap(({ statements }) => statements));
     } else if (node.name === "ForStatement") {
       const spec =
@@ -240,38 +241,41 @@ function leavesTheSame(from: SyntaxNode, to: SyntaxNode, what: "function" | "loo
   return one !== undefined && other !== undefined && same(one, other);
 }
 
+/** The statements after `at` in a block, or in its case of a switch but a `break`. */
+function statementsAfter(block: SyntaxNode, at: number) {
+  const of = block.name === "SwitchBody" ? block.parent! : block;
+  if (of.name !== "SwitchStatement") {
+    return children(block).filter((statement) => statement.from >= at);
+  }
+  const own = switchCases(of).findLast(({ labels }) => labels[0]!.from < at);
+  return (own?.statements ?? []).filter(
+    (statement) => statement.from >= at && statement.name !== "BreakStatement",
+  );
+}
+
 /**
- * Whether something runs after what goes at `to`: what follows in its block, or in its case but a
- * `break`; and what follows a try, once what it tries or always does ends.
+ * Whether something runs after what goes at `to`: what follows in its block or its case, and what
+ * follows a try once what it tries ends.
  */
 function isFollowed(to: Destination, range: Range) {
-  const after = (statements: SyntaxNode[], at: number) =>
-    statements.some((statement) => statement.from >= at && !inside(statement.from, range));
-  if (to.block?.name === "SwitchStatement") {
-    const own = switchCases(to.block).findLast(({ labels }) => labels[0]!.from < to.at);
-    const statements = own?.statements ?? [];
-    return after(
-      statements.filter(({ name }) => name !== "BreakStatement"),
-      to.at,
-    );
-  }
   let { at } = to;
-  let block: SyntaxNode | null = to.block ?? to.scope;
-  // A clause made for them: only a `finally` ends what follows, `to.at` being after its try then.
-  if (!to.block && to.clause !== "finally") return false;
+  let { block } = to;
   while (block) {
-    if (block.name === "Block" && after(children(block), at)) return true;
-    const around: SyntaxNode | null =
-      block.name === "TryStatement"
-        ? block
-        : block.parent?.name === "TryStatement"
-          ? block.parent
-          : block.parent?.name === "FinallyClause"
-            ? block.parent.parent
-            : null;
-    if (!around) return false;
-    at = around.to;
-    block = around.parent;
+    if (statementsAfter(block, at).some((statement) => !inside(statement.from, range))) return true;
+    const tried: SyntaxNode | null = block.parent;
+    if (tried?.name !== "TryStatement") return false;
+    at = tried.to;
+    block = tried.parent ?? undefined;
+  }
+  return false;
+}
+
+/** Whether code at `to` always runs as a try ends: a return or a failure there hides its error. */
+function inFinally(to: Destination) {
+  if (to.clause === "finally") return true;
+  for (let node: SyntaxNode | null = to.scope; node && !FUNCTIONS.has(node.name);) {
+    if (node.name === "FinallyClause") return true;
+    node = node.parent;
   }
   return false;
 }
@@ -311,8 +315,10 @@ export function movePart(writer: Writer, edit: Extract<MoveEdit, { kind: "move" 
   if (!within && leaving(statements, "loop") && !leavesTheSame(block, to.scope, "loop")) {
     refuse(say("move.leaves"));
   }
-  if (ENDS.includes(statements.at(-1)!.name) && isFollowed(to, range)) {
-    refuse(say("move.endsBlock"));
+  const ends = ENDS.includes(statements.at(-1)!.name);
+  if (ends && isFollowed(to, range)) refuse(say("move.endsBlock"));
+  if (!within && (ends || leaving(statements, "function")) && inFinally(to)) {
+    refuse(say("move.hidesError"));
   }
   const transaction = transactionAt(range.workflow, to.at);
   if (transaction && transactionAt(range.workflow, statements[0]!.from) !== transaction) {
@@ -386,10 +392,15 @@ export function unwrapPart(writer: Writer, at: number) {
     (comment) => !inside(comment.from, block),
   );
   if (beside) refuse(say("move.comment"));
-  const lines = linesOf(writer, statement) ?? refuse(say("edit.notHere"));
+  if (!linesOf(writer, statement)) refuse(say("edit.notHere"));
   const inner = writer.text.slice(block.from + 1, block.to - 1);
-  if (inner.trim() === "") removeLines(writer, lines.from, lines.to);
-  else {
+  if (inner.trim() === "") {
+    // The comments above it and after it stay, as they do when it holds something.
+    const from = writer.lineAt(statement.from).from;
+    const { to } = writer.lineAt(statement.to);
+    if (writer.text.slice(statement.to, to).trim() === "") removeLines(writer, from, to);
+    else writer.change(statement.from, statement.to, "");
+  } else {
     const from = block.from + 1 + inner.search(/\S/);
     const to = block.from + 1 + inner.trimEnd().length;
     const indent = indentOf(writer.lineAt(statement.from).text);

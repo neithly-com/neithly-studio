@@ -332,8 +332,72 @@ ${READS}`);
     expect(move({ first: at(text, "switch"), branch: "case:0" })).toMatch(/stays last/);
     expect(move({ first: at(text, "switch"), branch: "case:1" })).toBeUndefined();
     expect(move({ after: at(text, "invoice") })).toMatch(/stays last/);
-    expect(move({ first: at(text, "try"), branch: "finally" })).toMatch(/stays last/);
+    expect(move({ first: at(text, "try"), branch: "finally" })).toMatch(/hides the error/);
     expect(move({ after: at(text, "notify") })).toBeUndefined();
+  });
+
+  it("refuses a return in a finally, and in a try of a case that something follows", () => {
+    const always = file(`    if (input.order_id) {
+      return { done: true };
+    }
+    try {
+      await this.reserve("a");
+    } finally {
+      await this.notify("b");
+    }`);
+    const moved = { kind: "move", at: at(always, "return") } as const;
+    expect(refusal(always, { ...moved, place: { after: at(always, "notify") } })).toMatch(
+      /hides the error/,
+    );
+    const inCase = file(`    switch (input.order_id) {
+      case "a":
+        try {
+          await this.reserve("a");
+        } catch {}
+        await this.notify("b");
+        break;
+    }
+    return { done: true };`);
+    expect(
+      refusal(inCase, {
+        kind: "move",
+        at: at(inCase, "return"),
+        place: { after: at(inCase, "reserve") },
+      }),
+    ).toMatch(/stays last/);
+  });
+
+  it("takes a switch as a part: wrapped, moved, removed, another part added after it", () => {
+    const text = file(`    switch (input.order_id) {
+      default:
+        await this.reserve("a");
+    }
+${NOTIFY}`);
+    const on = { at: at(text, "switch") };
+    expect(bodyOf(edited(text, { kind: "wrap", ...on, in: "group", key: "g" }))).toContain(
+      '    await group("g", async () => {\n      switch (input.order_id) {\n        default:',
+    );
+    expect(bodyOf(edited(text, { kind: "move", ...on, place: { last: "run" } }))).toMatch(
+      /^ {4}await this\.notify.*\n {4}switch/,
+    );
+    expect(bodyOf(edited(text, { kind: "remove", ...on }))).toBe(NOTIFY);
+    const part = { kind: "group", key: "g" } as const;
+    expect(bodyOf(edited(text, { kind: "insert", place: { after: on.at }, part }))).toMatch(
+      /\n {4}\}\n {4}await group\("g"/,
+    );
+  });
+
+  it("reads what a switch looks at out of its cases", () => {
+    const text = file(`    const x = await this.invoice("a");
+    switch (x.id) {
+      case "a":
+        const x = 1;
+        await emit("told", { x });
+    }`);
+    const place = { after: at(text, "switch") };
+    expect(refusal(text, { kind: "move", at: at(text, "invoice"), place })).toMatch(
+      /uses the result of invoice/,
+    );
   });
 
   it("keeps the code after it out of the comment that ends its line", () => {
@@ -382,6 +446,10 @@ describe("taking a block off its parts", () => {
   it("removes an empty one", () => {
     const text = file(`${RESERVE}\n    await group("g", async () => {});`);
     expect(bodyOf(edited(text, { kind: "unwrap", at: at(text, "g") }))).toBe(RESERVE);
+    const said = file(`    // Later.\n    await group("g", async () => {}); // why\n${NOTIFY}`);
+    expect(edited(said, { kind: "unwrap", at: at(said, "g") })).toMatch(
+      /\/\/ Later\.\n\s*\/\/ why\n\s*await this\.notify/,
+    );
   });
 
   it("keeps the comments in it, and refuses to lose one beside it", () => {
