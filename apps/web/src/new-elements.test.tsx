@@ -679,6 +679,26 @@ describe("a new table", () => {
       .toHaveValue("first");
   });
 
+  it("keeps a value of a list of choices typed without Entrée when it is created", async () => {
+    const screen = await renderApp(editor);
+    await fromMenu(screen, "Nouvelle table…");
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("chantiers");
+    const columns = dialog.getByRole("group", { name: "Colonnes" });
+    await columns.getByRole("button", { name: "Ajouter une colonne" }).click();
+    await userEvent.keyboard("statut");
+    await columns
+      .getByRole("combobox", { name: "Type de la colonne statut" })
+      .selectOptions("liste de choix");
+    const values = columns.getByRole("group", { name: "Valeurs de statut" });
+    await values.getByRole("textbox", { name: "Ajouter une valeur à statut" }).fill("prévu");
+
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    await expect.poll(() => batches.length, SOON).toBe(1);
+    expect(batches[0]!.map((draft) => draft.content).join("\n")).toContain('["prévu"]');
+  });
+
   it("writes its file in the tables of the project with its columns, exported by the schema, then opens it", async () => {
     const screen = await renderApp(editor);
     // From any folder: a table goes in the tables of the project.
