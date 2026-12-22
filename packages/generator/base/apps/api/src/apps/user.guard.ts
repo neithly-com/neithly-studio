@@ -127,10 +127,11 @@ export class UserGuard implements CanActivate {
       const { status, message } = caller.refused;
       throw status === 401 ? new UnauthorizedException(message) : new ForbiddenException(message);
     }
-    const roles = this.reflector.get<readonly Role[] | undefined>(
-      ACCEPTED_ROLES,
+    // Those of the route, or of its controller when the route names none.
+    const roles = this.reflector.getAllAndOverride<readonly Role[] | undefined>(ACCEPTED_ROLES, [
       context.getHandler(),
-    );
+      context.getClass(),
+    ]);
     if (roles && (caller.role === null || !roles.includes(caller.role))) {
       throw new ForbiddenException("This account does not have the role this route needs");
     }
@@ -140,7 +141,7 @@ export class UserGuard implements CanActivate {
 }
 
 /**
- * On a route: only a signed-in user gets an answer, whatever the sign-in module. With `roles`, only
+ * On a route, or on a controller for all of its routes: only a signed-in user gets an answer, whatever the sign-in module. With `roles`, only
  * one who has any of them.
  */
 export const ForUser = ({ roles }: { roles?: readonly [Role, ...Role[]] } = {}) =>

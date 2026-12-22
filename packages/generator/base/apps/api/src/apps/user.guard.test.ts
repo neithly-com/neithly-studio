@@ -70,11 +70,29 @@ class ProbeController {
   }
 }
 
+@Controller("probe-managers")
+@ForUser({ roles: [MANAGER] })
+class ManagersController {
+  @Get()
+  all() {
+    return {};
+  }
+
+  @Get("restated")
+  @ForUser()
+  restated() {
+    return {};
+  }
+}
+
 let app: INestApplication;
 let db: Db;
 
 beforeAll(async () => {
-  app = await startApp({ controllers: [ProbeController], imports: [SignInModule] });
+  app = await startApp({
+    controllers: [ProbeController, ManagersController],
+    imports: [SignInModule],
+  });
   db = app.get<Db>(DB);
 });
 beforeEach(() => db.delete(authUsersTable).where(like(authUsersTable.id, id("%"))));
@@ -142,6 +160,18 @@ describe("a route for a signed-in user", () => {
 });
 
 describe("a route for some roles", () => {
+  it("keeps the roles its controller names, though the route asks for a signed-in user alone", async () => {
+    const get = (path: string) =>
+      request(app.getHttpServer())
+        .get(`/probe-managers${path}`)
+        .set("authorization", `Bearer basic ${id("ada")}`);
+    await get("").expect(403);
+    await get("/restated").expect(403);
+    await set("ada", { role: MANAGER });
+    await get("").expect(200);
+    await get("/restated").expect(200);
+  });
+
   it("lets in any of the roles it names, and answers 403 to the others", async () => {
     const ada = `basic ${id("ada")}`;
     await call("manager", ada).expect(403);

@@ -18,7 +18,6 @@ import {
   BaseExceptionFilter,
   DiscoveryModule,
   DiscoveryService,
-  ModuleRef,
   ModulesContainer,
 } from "@nestjs/core";
 import type { Db } from "@repo/db";
@@ -60,6 +59,8 @@ export const WORKFLOW_DB = Symbol("WORKFLOW_DB");
 export interface WorkflowCatalog {
   /** By class: what `Workflows.run` looks up. */
   definitions: Map<Function, WorkflowDefinition>;
+  /** The instance each definition runs, by the same class: there once the app started. */
+  instances: Map<Function, () => CallableWorkflow>;
   /** What each definition does seen from outside: what the admin API says of the app. */
   descriptions: Map<WorkflowDefinition, DescribedWorkflow>;
   events: EventDefinition[];
@@ -86,6 +87,7 @@ export function routesOfModules(modules: ModulesContainer) {
 
 function catalogOf(discovery: DiscoveryService): WorkflowCatalog {
   const definitions = new Map<Function, WorkflowDefinition>();
+  const instances = new Map<Function, () => CallableWorkflow>();
   const descriptions = new Map<WorkflowDefinition, DescribedWorkflow>();
   for (const wrapper of discovery.getProviders({ metadataKey: WorkflowMetadata.KEY })) {
     const options = discovery.getMetadataByDecorator(WorkflowMetadata, wrapper);
@@ -109,6 +111,7 @@ function catalogOf(discovery: DiscoveryService): WorkflowCatalog {
         },
       });
       definitions.set(wrapper.metatype, definition);
+      instances.set(wrapper.metatype, () => wrapper.instance as CallableWorkflow);
       descriptions.set(definition, { route, emits, waits, description, module: filedIn });
     }
   }
@@ -118,7 +121,7 @@ function catalogOf(discovery: DiscoveryService): WorkflowCatalog {
       events.set(event.name, event);
     }
   }
-  return { definitions, descriptions, events: [...events.values()] };
+  return { definitions, instances, descriptions, events: [...events.values()] };
 }
 
 /** A workflow that asks who calls, started by something no one is signed in to. */
@@ -144,7 +147,6 @@ export class Workflows {
   constructor(
     @Inject(ENGINE) private readonly engine: Engine,
     @Inject(WORKFLOW_CATALOG) private readonly catalog: WorkflowCatalog,
-    @Inject(ModuleRef) private readonly modules: ModuleRef,
   ) {}
 
   /**
@@ -158,7 +160,8 @@ export class Workflows {
   ): Promise<Awaited<ReturnType<Run>>> {
     type Output = Awaited<ReturnType<Run>>;
     const definition = this.catalog.definitions.get(workflow);
-    if (!definition) {
+    const instance = this.catalog.instances.get(workflow);
+    if (!definition || !instance) {
       throw new Error(`${workflow.name} is not a provider of a module of this app`);
     }
     // A route whose path gives a part of the input checks it in two pieces, and a rule on the
@@ -172,8 +175,7 @@ export class Workflows {
         ? definition
         : {
             ...definition,
-            run: (_ctx, parsed) =>
-              this.modules.get<CallableWorkflow>(workflow, { strict: false }).run(parsed, caller),
+            run: (_ctx, parsed) => instance().run(parsed, caller),
           };
     return this.engine.runSync(called as WorkflowDefinition<Output>, input, requestKey());
   }
