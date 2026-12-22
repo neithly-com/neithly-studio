@@ -5035,6 +5035,40 @@ export const parcelsTable = snakeCase.table("parcels", {
       ).toEqual([]);
     });
 
+    it("takes none of what the tool added since for a change of the person", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await api()
+        .post(`/projects/${id}/repository/pieces`)
+        .send({ branch: "main", piece: "database" })
+        .expect(201);
+      await commitDrafts(id);
+      // What a new table makes of the schema, and a developer of the module of the app.
+      const paths = ["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"];
+      const changes = await Promise.all(
+        paths.map(async (path) => ({
+          path,
+          content: `${(await executor.file(id, "main", path)).content}// Ada\n`,
+        })),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes,
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
+
     it("gives a second application nothing of a piece the project lacks", async () => {
       const id = await started([]);
       const post = (body: object) =>
@@ -5082,6 +5116,29 @@ export const parcelsTable = snakeCase.table("parcels", {
     }
     const addPiece = (id: string, piece: string) =>
       api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
+
+    it("takes none of an application added beside another for a change of the person", async () => {
+      const id = await withAnApi();
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, slug: "shipping", name: "Shipping", port: 3001, branch: "main" })
+        .expect(201);
+      await commitDrafts(id);
+      const path = "apps/shipping/src/app.module.ts";
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a module",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content: `${(await executor.file(id, "main", path)).content}// Ada\n` }],
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
 
     it("adds the database a project lacks, as drafts, and nothing when it has it", async () => {
       const id = await withAnApi();

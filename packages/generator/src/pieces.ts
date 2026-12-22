@@ -1,10 +1,12 @@
 /**
  * What a project holds besides its core (ADR 0025): a piece comes with the first part that needs
  * it. `api`: an application, its admin module, `pnpm bootstrap`. `database`: `packages/db` and
- * Postgres. `engine`: the durable workflows and Valkey.
+ * Postgres. `engine`: the durable workflows and Valkey. `users`: the people who sign in to the APIs,
+ * and their roles (ADR 0069).
  */
-export type Piece = "api" | "database" | "engine";
+export type Piece = "api" | "database" | "engine" | "users";
 
+/** What a project gets when nothing is said: every piece but `users`, which a route asks for. */
 export const ALL_PIECES: ReadonlySet<Piece> = new Set<Piece>(["api", "database", "engine"]);
 
 /** What each piece cannot do without: the engine writes its runs, and an API runs them. */
@@ -14,6 +16,7 @@ const NEEDS: Record<Piece, readonly Piece[]> = {
   api: [],
   database: [],
   engine: ["api", "database"],
+  users: ["api", "database"],
 };
 
 /** The pieces asked for, and those they bring. */
@@ -50,6 +53,8 @@ const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][]
   ["apps/api/src/admin/process/lean-admin.ts", ["!engine"]],
   ["apps/api/src/admin/process/lean-admin.test.ts", ["!engine"]],
   ["apps/api/src/telemetry.test.ts", ["engine"]],
+  ["apps/api/src/apps/user.guard.ts", ["users"]],
+  ["apps/api/src/apps/user.guard.test.ts", ["users"]],
   ["apps/api/src/valkey.ts", ["engine"]],
   ["apps/api/src/valkey.test.ts", ["engine"]],
   ["apps/api/src/workflows", ["engine"]],
@@ -62,6 +67,8 @@ const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][]
   [".dockerignore", ["api"]],
   ["apps", ["api"]],
   ["docker", ["database"]],
+  ["packages/db/src/roles.ts", ["users"]],
+  ["packages/db/src/tables/auth-users.table.ts", ["users"]],
   ["packages/db", ["database"]],
   ["packages/env", ["api", "database"]],
   ["packages/logger", ["api"]],
@@ -92,7 +99,7 @@ const MARKER = /^\s*(?:\/\/|#|<!--)\s*(end )?piece:([a-z|!]+)\s*(?:-->)?\s*$/;
 function holds(condition: string, pieces: ReadonlySet<Piece>, where: string) {
   return condition.split("|").some((term) => {
     const name = term.replace(/^!/, "");
-    if (!ALL_PIECES.has(name as Piece)) {
+    if (!(name in NEEDS)) {
       throw new Error(`${where}: no piece is named ${name}`);
     }
     return pieces.has(name as Piece) !== term.startsWith("!");
@@ -204,7 +211,8 @@ export function filesWith<File extends { path: string; content: string }>(
   pieces: ReadonlySet<Piece>,
 ): File[] {
   const mine = files.map((file) => {
-    const share = pieces.size === ALL_PIECES.size ? undefined : JSON_SHARES[file.path];
+    const whole = [...ALL_PIECES].every((piece) => pieces.has(piece));
+    const share = whole ? undefined : JSON_SHARES[file.path];
     const content = share
       ? `${JSON.stringify(share(JSON.parse(file.content) as Json, pieces), null, 2)}\n`
       : sharesOf(file.content, pieces, file.path);

@@ -43,7 +43,6 @@ import {
   EventsMetadata,
   type WorkflowOptions,
   WorkflowMetadata,
-  type WorkflowRun,
 } from "#src/workflows/workflow.decorator";
 
 export const ENGINE = Symbol("ENGINE");
@@ -60,6 +59,8 @@ export const WORKFLOW_DB = Symbol("WORKFLOW_DB");
 export interface WorkflowCatalog {
   /** By class: what `Workflows.run` looks up. */
   definitions: Map<Function, WorkflowDefinition>;
+  /** The instance each definition runs, by the same class: there once the app started. */
+  instances: Map<Function, () => CallableWorkflow>;
   /** What each definition does seen from outside: what the admin API says of the app. */
   descriptions: Map<WorkflowDefinition, DescribedWorkflow>;
   events: EventDefinition[];
@@ -86,6 +87,7 @@ export function routesOfModules(modules: ModulesContainer) {
 
 function catalogOf(discovery: DiscoveryService): WorkflowCatalog {
   const definitions = new Map<Function, WorkflowDefinition>();
+  const instances = new Map<Function, () => CallableWorkflow>();
   const descriptions = new Map<WorkflowDefinition, DescribedWorkflow>();
   for (const wrapper of discovery.getProviders({ metadataKey: WorkflowMetadata.KEY })) {
     const options = discovery.getMetadataByDecorator(WorkflowMetadata, wrapper);
@@ -100,9 +102,16 @@ function catalogOf(discovery: DiscoveryService): WorkflowCatalog {
         ...workflow,
         // The instance Nest made, with what it injected: there when a run starts.
         // The code of the class: its steps are methods, the engine is imported.
-        run: (_ctx, input) => (wrapper.instance as WorkflowRun).run(input),
+        run: (_ctx, input) => {
+          const workflow = wrapper.instance as { run(input: unknown): Promise<unknown> };
+          // Only a route gives a caller, through `Workflows.run`. An event, a schedule or `launch`
+          // has none, and no type says so: refused before the first step, not halfway.
+          if (workflow.run.length > 1) throw new WorkflowError(401, NO_CALLER);
+          return workflow.run(input);
+        },
       });
       definitions.set(wrapper.metatype, definition);
+      instances.set(wrapper.metatype, () => wrapper.instance as CallableWorkflow);
       descriptions.set(definition, { route, emits, waits, description, module: filedIn });
     }
   }
@@ -112,11 +121,25 @@ function catalogOf(discovery: DiscoveryService): WorkflowCatalog {
       events.set(event.name, event);
     }
   }
-  return { definitions, descriptions, events: [...events.values()] };
+  return { definitions, instances, descriptions, events: [...events.values()] };
 }
+
+/** A workflow that asks who calls, started by something no one is signed in to. */
+const NO_CALLER = "This workflow needs a signed-in user: only a route can start it";
 
 /** What the routes check their own part of a request with: the same refusal, in the same words. */
 const WHOLE_INPUT = new StandardSchemaValidationPipe({ transform: false });
+
+/** The `run` of any workflow, with or without a caller beside its input. */
+type CallableRun = (input: never, caller: never) => Promise<unknown>;
+type CallableWorkflow = { run(input: unknown, caller: unknown): Promise<unknown> };
+
+/**
+ * What a route gives after the input: the caller a workflow asks for. A route may give one to a
+ * workflow that takes none yet: the editor writes it as soon as the route asks for a signed-in user.
+ */
+type CallerOf<Run extends CallableRun> =
+  Parameters<Run> extends [unknown, infer Caller] ? [caller: Caller] : [caller?: unknown];
 
 /** Runs a workflow of the app in the request: what it returns, or the refusal it throws. */
 @Injectable()
@@ -126,9 +149,19 @@ export class Workflows {
     @Inject(WORKFLOW_CATALOG) private readonly catalog: WorkflowCatalog,
   ) {}
 
-  async run<Output>(workflow: Type<WorkflowRun<never, Output>>, input: unknown): Promise<Output> {
+  /**
+   * `caller`: the signed-in user of the route (`@Caller()`), asked for by the types when the `run`
+   * of the workflow takes one beside its input.
+   */
+  async run<Run extends CallableRun>(
+    workflow: Type<{ run: Run }>,
+    input: unknown,
+    ...[caller]: CallerOf<Run>
+  ): Promise<Awaited<ReturnType<Run>>> {
+    type Output = Awaited<ReturnType<Run>>;
     const definition = this.catalog.definitions.get(workflow);
-    if (!definition) {
+    const instance = this.catalog.instances.get(workflow);
+    if (!definition || !instance) {
       throw new Error(`${workflow.name} is not a provider of a module of this app`);
     }
     // A route whose path gives a part of the input checks it in two pieces, and a rule on the
@@ -136,7 +169,15 @@ export class Workflows {
     // engine, which parses the input itself.
     await WHOLE_INPUT.transform(input, { type: "body", schema: definition.input });
     // The key of the request, when it brings one: a repeat gets the first answer.
-    return this.engine.runSync(definition as WorkflowDefinition<Output>, input, requestKey());
+    // The caller goes with this call alone: the definition the engine keeps has none.
+    const called: WorkflowDefinition =
+      caller === undefined
+        ? definition
+        : {
+            ...definition,
+            run: (_ctx, parsed) => instance().run(parsed, caller),
+          };
+    return this.engine.runSync(called as WorkflowDefinition<Output>, input, requestKey());
   }
 }
 

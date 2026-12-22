@@ -76,7 +76,7 @@ export function configureApp(app: INestApplication) {
 }
 
 export function createOpenApiDocument(app: INestApplication) {
-  // The admin API asks a key, given as a bearer token.
+  // A bearer token: the key of the admin API, or what a signed-in user got (`@ForUser()`).
   const config = new DocumentBuilder()
     .setTitle("API")
     .setVersion("1.0.0")

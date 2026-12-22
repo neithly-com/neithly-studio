@@ -6,14 +6,16 @@ import { HttpAdapterHost, ModuleRef } from "@nestjs/core";
 import {
   type InstalledExtension,
   lendToNodes,
+  type PersonCheck,
   type RawRequest,
   RateLimiter,
   routesToMount,
   runRoute,
-  userOf,
+  signedInOf,
+  checked,
 } from "./runtime";
 
-export type { InstalledExtension, RouteOverride } from "./runtime";
+export type { InstalledExtension, PersonCheck, RouteOverride, SignedIn } from "./runtime";
 export { NodeError, nodeCalls, nodeRunner } from "./runtime";
 
 /**
@@ -70,6 +72,7 @@ function loggable(error: unknown) {
 class ExtensionRoutes implements OnModuleInit {
   private readonly limiter = new RateLimiter();
   private readonly logger = new Logger("Extensions");
+  private check: PersonCheck | undefined;
 
   constructor(
     private readonly extensions: readonly InstalledExtension[],
@@ -107,6 +110,8 @@ class ExtensionRoutes implements OnModuleInit {
             this.extensions,
             services,
             this.limiter,
+            process.env,
+            this.check,
           );
           for (const [name, value] of Object.entries(result.headers ?? {})) {
             adapter.setHeader(response, name, value);
@@ -127,14 +132,33 @@ class ExtensionRoutes implements OnModuleInit {
     }
   }
 
-  /** The user the auth providers of the extensions recognise in a request, for the app's own routes. */
-  userOf(request: IncomingMessage) {
-    return userOf(rawOf(request as Request), this.extensions, this.services());
+  /**
+   * The user the auth providers of the extensions recognise in a request, for the app's own routes:
+   * none when the app refuses that person, as on the routes of the extensions.
+   */
+  async userOf(request: IncomingMessage) {
+    const signedIn = await this.signedInOf(request);
+    const person = signedIn && (await checked(signedIn, this.check));
+    return person && "user" in person ? person.user : null;
+  }
+
+  /** Who the extensions recognise, and which one did, before the app is asked (`checkPeople`). */
+  signedInOf(request: IncomingMessage) {
+    return signedInOf(rawOf(request as Request), this.extensions, this.services());
+  }
+
+  /** From now on, the routes that ask for a user ask `check` too: the app gives it as it starts. */
+  checkPeople(check: PersonCheck) {
+    this.check = check;
   }
 }
 
-/** The token of the service that tells the user of a request: `EXTENSION_USERS.userOf(request)`. */
-export const EXTENSION_USERS = Symbol("EXTENSION_USERS");
+/**
+ * The token of the service that tells the user of a request: `EXTENSION_USERS.userOf(request)`. A
+ * symbol of the process, not of this file: the guard of the app (`user.guard.ts`) finds the service
+ * by it without importing this package, which a project with no extension does not have.
+ */
+export const EXTENSION_USERS = Symbol.for("nocode.extension-users");
 
 export class ExtensionsModule {
   static forRoot(

@@ -11,6 +11,7 @@ import {
   keyBefore,
   kindOfPath,
   namesAt,
+  rowNames,
   type OutlineNode,
   type ScopeName,
   tableOf,
@@ -141,6 +142,7 @@ import {
   STATUS_TEXT,
   type useLanguageServer,
 } from "#src/components/use-language-server";
+import { WritersOnly } from "#src/components/writers-only";
 import { parseCsv } from "#src/lib/data/csv";
 import { wordsOf } from "#src/lib/data/type-words";
 import { isIdentifier } from "#src/lib/editor/code-locations";
@@ -162,6 +164,7 @@ import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { partAtLine } from "#src/lib/editor/part-at";
 import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
 import { useNow } from "#src/lib/time";
 import { useToast } from "#src/lib/toasts";
 import { copyText } from "#src/lib/ui/clipboard";
@@ -297,6 +300,7 @@ export function FilePane({
   );
   // A draft given up, here or in Changements: gone, though the list may still have it a moment.
   // Its read is not waited for again, so the editor stays, with its caret and its history.
+  const canWrite = useCanWrite();
   const [givenUp, setGivenUp] = useState(false);
   if (givenUp && summary === undefined) setGivenUp(false);
   const wantsDraft = summary !== undefined && !givenUp;
@@ -991,11 +995,35 @@ export function FilePane({
       const kind = name.origin === "module" && !name.type ? kinds.get(name.name) : undefined;
       return kind ? { ...name, type: t(`file.elementOf.${kind}`) } : name;
     };
+    // A row read has the columns of its table, without TypeScript to say so.
+    const rows = rowNames(workflow?.kind === "workflow" ? workflow.outline : [], outline.text);
+    const withColumns = (name: ScopeName) => {
+      // A parameter given that row: its type names the step it comes from.
+      const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
+      // By name among what a step or a loop declares: a variable of a step's method may bear it too.
+      const declared = name.origin === "step" || name.origin === "loop";
+      const row = method
+        ? rows.steps.get(method)
+        : declared
+          ? rows.names.get(name.name)
+          : undefined;
+      if (!row || row.many || name.origin === "module") return typed(name);
+      const table = tableOf(path, row.database.table, elements);
+      if (table?.kind !== "table") return typed(name);
+      return {
+        ...name,
+        row: {
+          table: row.database.tableName ?? table.name,
+          fields: table.columns.map((column) => column.name),
+        },
+        fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
+      };
+    };
     return {
       namesAt: (offset, call) =>
         namesAt(outline.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) => (name.whole ? { ...name, fieldTypes } : typed(name))),
+          .map((name) => (name.whole ? { ...name, fieldTypes } : withColumns(name))),
       inputFields: started ? started.fields : input.map((field) => field.name),
       eventFields: (node) =>
         node.kind === "launch"
@@ -1659,7 +1687,7 @@ export function FilePane({
           >
             <Search aria-hidden />
           </IconButton>
-          {language === "typescript" && path.endsWith(".ts") && (
+          {canWrite && language === "typescript" && path.endsWith(".ts") && (
             // Gone from a narrow pane, where the names need the room: its keys and the menu of a
             // right click format the file there.
             <IconButton
@@ -1717,9 +1745,11 @@ export function FilePane({
       <StateBlock
         icon={Trash2}
         actions={
-          <Button onClick={() => void giveUp()}>
-            <Undo2 aria-hidden /> {t("deletion.keep")}
-          </Button>
+          canWrite && (
+            <Button onClick={() => void giveUp()}>
+              <Undo2 aria-hidden /> {t("deletion.keep")}
+            </Button>
+          )
         }
       >
         <p>{t("file.toDelete")}</p>
@@ -1793,6 +1823,13 @@ export function FilePane({
     readOnlyBranch === undefined;
   const conflicted =
     wantsDraft && summary.conflicted && typed === undefined && merged === undefined;
+  /** Adds the Return of an HTTP workflow that answers nothing, last in `run`. */
+  const giveBack = (name: string) =>
+    void visual.edit({
+      kind: "insert",
+      place: { last: "run" },
+      part: { kind: "return", value: name },
+    });
   const chart = workflow && {
     workflow,
     text: outline?.text,
@@ -1813,11 +1850,11 @@ export function FilePane({
             workflows={linkedWorkflows}
             applications={project.applications}
             onOpen={onOpen}
-            onConstrain={onConstrain}
-            onField={onField}
-            onAddField={onAddField}
-            onRule={onRule}
-            onAddRule={onAddRule}
+            onConstrain={canWrite ? onConstrain : undefined}
+            onField={canWrite ? onField : undefined}
+            onAddField={canWrite ? onAddField : undefined}
+            onRule={canWrite ? onRule : undefined}
+            onAddRule={canWrite ? onAddRule : undefined}
             locked={locked}
           />
         </div>
@@ -1838,7 +1875,9 @@ export function FilePane({
                 oldVersionColumns={index.data?.oldVersionColumns}
               />
             ))}
-            <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
+            <WritersOnly>
+              <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
+            </WritersOnly>
           </div>
         </div>
       )}
@@ -1894,6 +1933,7 @@ export function FilePane({
                           {...chart}
                           {...(visual.addInRun && {
                             adds: { near: visual.add, inRun: visual.addInRun },
+                            onGiveBack: giveBack,
                           })}
                           locked={mergeLocked}
                         />
@@ -1902,6 +1942,7 @@ export function FilePane({
                           {...chart}
                           {...(visual.addInRun && {
                             adds: { near: visual.add, inRun: visual.addInRun },
+                            onGiveBack: giveBack,
                             onRename: (node: OutlineNode, name: string) =>
                               visual.edit({ kind: "rename", at: node.at.from, name }),
                           })}
@@ -2067,7 +2108,8 @@ export function FilePane({
   return (
     <>
       {header}
-      {readOnly !== undefined && <Notice info>{`Lecture seule : ${readOnly}.`}</Notice>}
+      {/* A reader is told once, in the header of every page. */}
+      {readOnly !== undefined && canWrite && <Notice info>{`Lecture seule : ${readOnly}.`}</Notice>}
       {migrationNote(path) !== undefined && <Notice info>{migrationNote(path)}</Notice>}
       {why !== undefined && <Notice>{t("save.failed", { reason: why })}</Notice>}
       {editedElsewhere && readOnly === undefined && (
@@ -2196,11 +2238,11 @@ export function FilePane({
                 events={events}
                 locked={locked}
                 onEdit={onWorkflowEdit}
-                onConstrain={onConstrain}
-                onField={onField}
-                onAddField={onAddField}
-                onRule={onRule}
-                onAddRule={onAddRule}
+                onConstrain={canWrite ? onConstrain : undefined}
+                onField={canWrite ? onField : undefined}
+                onAddField={canWrite ? onAddField : undefined}
+                onRule={canWrite ? onRule : undefined}
+                onAddRule={canWrite ? onAddRule : undefined}
                 onOpen={onOpen}
                 route={
                   index.drafts &&

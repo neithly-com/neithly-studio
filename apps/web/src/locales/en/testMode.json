@@ -20,8 +20,8 @@
     "input": "Input",
     "output": "Output",
     "error": "Error",
-    "noneOf": "No run of <code>{{workflow}}</code>.",
-    "noneOfInRequest": "No run of <code>{{workflow}}</code>: it responds in the request, its answer shows on the right."
+    "noneOf": "No run of “{{workflow}}”.",
+    "noneOfInRequest": "No run of “{{workflow}}”: it responds in the request, its answer shows on the right."
   },
   "launch": {
     "panel": "Launch and inspect",
@@ -34,7 +34,7 @@
     "drafts_one": "{{count, number}} file is still a draft: {{environment}} does not have it. Commit it from “Changes”: {{environment}} is redeployed at each commit.",
     "drafts_other": "{{count, number}} files are still drafts: {{environment}} does not have them. Commit them from “Changes”: {{environment}} is redeployed at each commit.",
     "none": "No workflow to launch: the applications of {{environment}} describe none, or are not responding.",
-    "intro": "Starts a run of <code>{{workflow}}</code> with this input."
+    "intro": "Starts a run of “{{workflow}}” with this input."
   },
   "step": {
     "named": "Step {{step}}",
@@ -66,7 +66,7 @@
     "checked": "The schema of the event checks it when it is sent.",
     "last": "Taken from the last emission of {{event}}.",
     "example": "An example taken from the schema of {{event}}: give it your values.",
-    "intro": "Emits the event that starts <code>{{workflow}}</code>, with the payload below."
+    "intro": "Emits the event that starts “{{workflow}}”, with the payload below."
   },
   "json": {
     "cut": "This is not valid JSON: it stops before the end, a brace, a bracket or a quotation mark is missing.",
@@ -91,8 +91,8 @@
     "asIs": "Sent as it is, in JSON.",
     "example": "An example taken from the OpenAPI documentation of the route.",
     "send": "Send the request",
-    "inRequest": "This request starts <code>{{workflow}}</code>, which responds in the request: it leaves no run, only its answer shows here.",
-    "leavesRun": "This request starts <code>{{workflow}}</code>, whose run shows on the left.",
+    "inRequest": "This request starts “{{workflow}}”, which responds in the request: it leaves no run, only its answer shows here.",
+    "leavesRun": "This request starts “{{workflow}}”, whose run shows on the left.",
     "body": "Body (JSON)"
   },
   "toolsHeight": "Height of the tools",
@@ -121,7 +121,7 @@
   "noApi": "{{environment}} deploys no API.",
   "disabled": {
     "failed": "The workflow could not be enabled again.",
-    "hint": "<code>{{workflow}}</code> is disabled in {{environment}}: no run will start, even if its event is emitted.",
+    "hint": "“{{workflow}}” is disabled in {{environment}}: no run will start, even if its event is emitted.",
     "enable": "Enable again",
     "refused": "{{workflow}} is disabled in {{environment}}: enable it again for it to take new runs."
   },

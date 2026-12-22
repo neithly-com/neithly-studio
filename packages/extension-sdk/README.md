@@ -39,6 +39,10 @@ A route says its whole contract, and the runtime (`src/runtime.ts`) keeps it wha
 | `middleware` | Run in order before the handler; each may answer itself                                                    |
 | `output`     | The body of each answer by status: documentation and types                                                 |
 
+An auth provider gives the `id` of the user, and a `name` to show if it has one. In an application with a
+table of the people (`auth_users`, ADR 0069), the role of a user is the one that table holds, whatever
+`roles` the provider gives, and a blocked person is refused.
+
 The person can override the path, the access and the rate limit of a route after install
 (`overrides`, by `METHOD /path`): the tool keeps them in `nocode.extensions.json`, never in the files
 of the extension, so an update keeps them.

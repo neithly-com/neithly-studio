@@ -73,6 +73,7 @@ import {
   Repository,
   type Change,
   type ResolutionInput,
+  type ToolAddition,
   type ToolCodeInput,
   type ToolCodeMerge,
   type ToolCodeUpdate,
@@ -2663,6 +2664,24 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       return repository.toolCode(branchName(input.branch), input);
+    });
+  }
+
+  /** Keeps what the tool adds to a branch, for the next update of its code to start from. */
+  recordToolAdditions(
+    projectId: string,
+    input: ToolMarks & {
+      branch: string;
+      files: ToolAddition[];
+      author: { name: string; email: string };
+    },
+  ) {
+    return this.locks.run(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.recordToolAdditions(
+        { ...input, branch: branchName(input.branch) },
+        MAX_FILE_BYTES,
+      );
     });
   }
 

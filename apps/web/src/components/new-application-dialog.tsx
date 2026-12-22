@@ -2,9 +2,9 @@ import { Dialog } from "@base-ui/react/dialog";
 import { createApplicationSchema, MAX_APPLICATIONS, slugOf } from "@repo/schemas";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppWindow, Check, FolderPlus, Server, Undo2 } from "lucide-react";
+import { FolderPlus, Server, Undo2 } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import {
   createApplication,
@@ -24,10 +24,9 @@ import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
-import { Tooltip } from "#src/components/ui/tooltip";
+import { RequiredLabel } from "#src/components/ui/required-label";
 import { i18n } from "#src/i18n/i18n";
 import { useAppKinds } from "#src/lib/applications-read";
-import { listOf } from "#src/lib/format";
 import { projectEditorLink } from "#src/lib/links";
 
 // « Nouvelle application » (mockup F-application-nouvelle, lot 3 of the big test): the folder
@@ -153,7 +152,7 @@ export function NewApplicationDialog({
   let nextPort = FIRST_PORT;
   while (taken.has(nextPort)) nextPort += 1;
   const port = typedPort ?? (portsRead ? String(nextPort) : "");
-  const takenPorts = [...taken.keys()].toSorted((a, b) => a - b);
+  const portOwner = taken.get(Number(port));
 
   const parsed = createApplicationSchema.safeParse({
     name,
@@ -224,7 +223,6 @@ export function NewApplicationDialog({
   const nameError = errorOf("name");
   // Taken is said as it is typed; what is not a folder name, once « Créer » is pressed.
   const folderState = errorOf("slug") ?? folderTaken;
-  const free = folder !== "" && folders !== undefined && !issues.has("slug");
   const portError = errorOf("port");
   const general = refused?.field === undefined ? refused?.text : undefined;
   return (
@@ -241,13 +239,6 @@ export function NewApplicationDialog({
         <FolderPlus aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-col gap-1">
           <Dialog.Title className="text-base font-semibold">{t("applications.new")}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground">
-            <Trans
-              t={t}
-              i18nKey="newApplication.hint"
-              components={{ code: <code className="font-mono" /> }}
-            />
-          </Dialog.Description>
         </div>
       </div>
       <form
@@ -256,10 +247,11 @@ export function NewApplicationDialog({
         className="flex flex-col gap-4"
       >
         <Field data-invalid={nameError !== undefined || undefined}>
-          <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
+          <RequiredLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</RequiredLabel>
           <Input
             id={`${id}-name`}
             value={name}
+            required
             autoComplete="off"
             placeholder={t("newApplication.namePlaceholder")}
             aria-invalid={nameError !== undefined}
@@ -272,13 +264,7 @@ export function NewApplicationDialog({
           {nameError !== undefined && <FieldError id={`${id}-name-error`}>{nameError}</FieldError>}
         </Field>
         <Field data-invalid={folderState !== undefined || undefined}>
-          <FieldLabel htmlFor={`${id}-folder`}>
-            <Trans
-              t={t}
-              i18nKey="newApplication.folder"
-              components={{ span: <span className="font-normal text-muted-foreground" /> }}
-            />
-          </FieldLabel>
+          <FieldLabel htmlFor={`${id}-folder`}>{t("newApplication.folder")}</FieldLabel>
           <div className="flex items-center gap-2">
             <div className="flex min-w-0 flex-1 items-center rounded-lg border border-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-aria-invalid:border-destructive">
               <span aria-hidden className="pl-2.5 font-mono text-sm text-muted-foreground">
@@ -289,9 +275,9 @@ export function NewApplicationDialog({
                 value={folder}
                 autoComplete="off"
                 spellCheck={false}
-                className="border-0 pl-0.5 font-mono focus-visible:ring-0"
+                className="border-0 !bg-transparent pl-0.5 font-mono focus-visible:ring-0"
                 aria-invalid={folderState !== undefined}
-                aria-describedby={`${id}-folder-state`}
+                aria-describedby={folderState === undefined ? undefined : `${id}-folder-state`}
                 onChange={(changed) => {
                   setTypedFolder(changed.target.value);
                   if (refused?.field === "slug") setRefused(undefined);
@@ -308,17 +294,9 @@ export function NewApplicationDialog({
               </IconButton>
             )}
           </div>
-          <p id={`${id}-folder-state`} role="status" className="text-sm">
-            {folderState !== undefined ? (
-              <span className="text-destructive">{folderState}</span>
-            ) : (
-              free && (
-                <span className="text-status-success flex items-center gap-1">
-                  <Check aria-hidden className="size-3.5" /> {t("newApplication.free")}
-                </span>
-              )
-            )}
-          </p>
+          {folderState !== undefined && (
+            <FieldError id={`${id}-folder-state`}>{folderState}</FieldError>
+          )}
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-branch`}>{t("common:fields.branch")}</FieldLabel>
@@ -330,12 +308,14 @@ export function NewApplicationDialog({
             defaultBranch={workspace?.defaultBranch}
             disabled={branches.length === 0}
             isDisabled={(candidate) => locked.has(candidate)}
-            aria-describedby={`${id}-branch-hint`}
+            aria-describedby={noBranch ? `${id}-branch-hint` : undefined}
             onValueChange={setChosenBranch}
           />
-          <FieldDescription id={`${id}-branch-hint`}>
-            {noBranch ? t("newApplication.allProtected") : t("newApplication.branchHint")}
-          </FieldDescription>
+          {noBranch && (
+            <FieldDescription id={`${id}-branch-hint`}>
+              {t("newApplication.allProtected")}
+            </FieldDescription>
+          )}
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-type`}>{t("common:fields.type")}</FieldLabel>
@@ -355,53 +335,26 @@ export function NewApplicationDialog({
         </Field>
         <Field data-invalid={portError !== undefined || undefined}>
           <FieldLabel htmlFor={`${id}-port`}>{t("newApplication.port")}</FieldLabel>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Input
-              id={`${id}-port`}
-              value={port}
-              inputMode="numeric"
-              autoComplete="off"
-              className="w-28 font-mono"
-              aria-invalid={portError !== undefined}
-              aria-describedby={`${id}-port-hint`}
-              onChange={(changed) => setTypedPort(changed.target.value)}
-            />
-            <Tooltip
-              content={takenPorts
-                .map((each) =>
-                  t("common:labelled", { label: String(each), text: taken.get(each) ?? "" }),
-                )
-                .join(" · ")}
-            >
-              <span id={`${id}-port-hint`} className="text-sm text-muted-foreground">
-                {!portsRead
-                  ? t("newApplication.readingPorts")
-                  : takenPorts.length === 0
-                    ? t("newApplication.noPortTaken")
-                    : t("newApplication.portsTaken", {
-                        count: takenPorts.length,
-                        ports: listOf(takenPorts.map(String)),
-                      })}
-              </span>
-            </Tooltip>
-          </div>
+          <Input
+            id={`${id}-port`}
+            value={port}
+            inputMode="numeric"
+            autoComplete="off"
+            className="font-mono"
+            aria-invalid={portError !== undefined}
+            aria-describedby={portOwner === undefined ? undefined : `${id}-port-taken`}
+            onChange={(changed) => setTypedPort(changed.target.value)}
+          />
+          {/* Said, not refused: two applications may be run one at a time. */}
+          {portOwner !== undefined && (
+            <p id={`${id}-port-taken`} role="status" className="text-sm text-status-waiting">
+              {t("newApplication.portTaken", { name: portOwner })}
+            </p>
+          )}
           {portError !== undefined && <FieldError>{portError}</FieldError>}
         </Field>
-        <div role="note" className="flex items-start gap-2 rounded-lg border p-3 text-sm">
-          <AppWindow aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <p className="min-w-0">
-            <Trans
-              t={t}
-              i18nKey={
-                chosen.extension ? "newApplication.createsFromExtension" : "newApplication.creates"
-              }
-              values={{ folder: folder === "" ? "…" : folder, framework: chosen.label }}
-              components={{ code: <code className="font-mono" /> }}
-            />
-          </p>
-        </div>
         <FormError message={full ? t("newApplication.full", { max: MAX_APPLICATIONS }) : general} />
-        <DialogActions>
+        <DialogActions className="mt-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
