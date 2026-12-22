@@ -358,9 +358,15 @@
   },
   "nodeMenu": {
     "label": "Actions on {{name}}",
+    "labelSeveral_one": "Actions on {{count, number}} node",
+    "labelSeveral_other": "Actions on {{count, number}} nodes",
     "open": "Open",
     "rename": "Rename",
     "showCode": "See in the code",
+    "wrap": "Put in a block",
+    "takeOut": "Take out of {{name}}",
+    "takeOutOfBlock": "Take out of the block",
+    "unwrap": "Take the block off, keep the nodes",
     "delete": "Delete"
   },
   "database": {

@@ -359,9 +359,16 @@
   },
   "nodeMenu": {
     "label": "Actions sur {{name}}",
+    "labelSeveral_one": "Actions sur {{count, number}} nœud",
+    "labelSeveral_many": "Actions sur {{count, number}} nœuds",
+    "labelSeveral_other": "Actions sur {{count, number}} nœuds",
     "open": "Ouvrir",
     "rename": "Renommer",
     "showCode": "Voir dans le code",
+    "wrap": "Mettre dans un bloc",
+    "takeOut": "Sortir de {{name}}",
+    "takeOutOfBlock": "Sortir du bloc",
+    "unwrap": "Retirer le bloc, garder les étapes",
     "delete": "Supprimer"
   },
   "database": {
