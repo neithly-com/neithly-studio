@@ -41,6 +41,7 @@ import {
   MAX_REWRITES,
   type MigrationCheck,
   type ToolCode,
+  MAX_DRAFTS_TOGETHER,
 } from "@repo/schemas";
 import { and, eq, sql } from "drizzle-orm";
 import request from "supertest";
@@ -5097,6 +5098,40 @@ export const parcelsTable = snakeCase.table("parcels", {
       ).toEqual([]);
     });
 
+    it("takes none of what the tool added since for a change of the person", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await api()
+        .post(`/projects/${id}/repository/pieces`)
+        .send({ branch: "main", piece: "database" })
+        .expect(201);
+      await commitDrafts(id);
+      // What a new table makes of the schema, and a developer of the module of the app.
+      const paths = ["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"];
+      const changes = await Promise.all(
+        paths.map(async (path) => ({
+          path,
+          content: `${(await executor.file(id, "main", path)).content}// Ada\n`,
+        })),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes,
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
+
     it("gives a second application nothing of a piece the project lacks", async () => {
       const id = await started([]);
       const post = (body: object) =>
@@ -5144,6 +5179,29 @@ export const parcelsTable = snakeCase.table("parcels", {
     }
     const addPiece = (id: string, piece: string) =>
       api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
+
+    it("takes none of an application added beside another for a change of the person", async () => {
+      const id = await withAnApi();
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, slug: "shipping", name: "Shipping", port: 3001, branch: "main" })
+        .expect(201);
+      await commitDrafts(id);
+      const path = "apps/shipping/src/app.module.ts";
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a module",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content: `${(await executor.file(id, "main", path)).content}// Ada\n` }],
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
 
     it("adds the database a project lacks, as drafts, and nothing when it has it", async () => {
       const id = await withAnApi();
@@ -6520,12 +6578,25 @@ describe("the drafts of a project", () => {
       ]);
     });
 
-    it("refuses no file, the same file twice, more than three files, or a deletion", async () => {
+    it("saves a whole feature of more than three files at once", async () => {
+      const { id, head } = await started();
+      const many = Array.from({ length: 8 }, (_, at) => ({
+        path: `apps/api/src/many/${at}.ts`,
+        content: "x\n",
+        base: head,
+        baseSha: null,
+      }));
+      await saveAll(id, many).expect(200);
+      expect(await listed(id)).toHaveLength(8);
+    });
+
+    it("refuses no file, the same file twice, too many files, or a deletion", async () => {
       const { id, head } = await started();
       const draft = (path: string) => ({ path, content: "x\n", base: head, baseSha: null });
       await saveAll(id, []).expect(400);
       await saveAll(id, [draft("a.ts"), draft("a.ts")]).expect(400);
-      await saveAll(id, [draft("a.ts"), draft("b.ts"), draft("c.ts"), draft("d.ts")]).expect(400);
+      const many = Array.from({ length: MAX_DRAFTS_TOGETHER + 1 }, (_, at) => draft(`${at}.ts`));
+      await saveAll(id, many).expect(400);
       // Deleting a file is not creating an element.
       await saveAll(id, [{ ...draft("a.ts"), content: null }]).expect(400);
       expect(await listed(id)).toEqual([]);

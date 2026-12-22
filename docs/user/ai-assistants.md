@@ -111,7 +111,13 @@ key, and the test mode runs on Dev alone, never on Staging, Production or a prot
 | `call_route`, `send_event` | Calls a route or emits an event on Dev, with its test mode           |
 | `read_rows`                | Rows of a table (also when reading only)                             |
 
-`create_table` also takes `unique` on a column and `indexes` over several.
+`create_table` also takes `unique` on a column and `indexes` over several; `edit_table` adds a
+column, a uniqueness or an index to a table that exists, and `create_workflows` creates several
+workflows in one call.
+
+`write_file` does not check types unless asked: with `check: true` it runs the checks of the branch
+with its drafts and gives their output. It also reports a workflow that reads the clock or draws a
+random value through a helper.
 
 ## Behind a proxy
 

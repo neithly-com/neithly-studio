@@ -75,6 +75,7 @@ import {
   useColumnLayout,
 } from "#src/lib/data/table-layout";
 import { type EnvironmentPlace, projectEditorLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 import { failureOf, retryUnlessEnvironment } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
@@ -275,7 +276,9 @@ function TableRows({
   onSearch: (search: DataSearch) => void;
 }) {
   const { t } = useTranslation("database");
-  const writable = readOnly === undefined;
+  // A reader changes no row, whatever the environment allows: the header says why.
+  const canWrite = useCanWrite();
+  const writable = readOnly === undefined && canWrite;
   const names = table.columns.map((column) => column.name);
   // What the address asks of another table, or of a column gone, is not asked.
   const sort = search.sort !== undefined && names.includes(search.sort) ? search.sort : undefined;
@@ -573,7 +576,7 @@ function TableRows({
           {said}
         </p>
       </div>
-      {readOnly !== undefined && (
+      {readOnly !== undefined && canWrite && (
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
           <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{readOnly}</span>

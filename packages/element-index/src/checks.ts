@@ -67,7 +67,7 @@ function engineCall(node: SyntaxNode, checked: Checked) {
  * function, a helper that makes one, a callback kept for later. The body of a `group(…)` or of a
  * `transaction(…)` is the code of the workflow, run at each replay.
  */
-function functionsApart(body: SyntaxNode, checked: Checked) {
+export function functionsApart(body: SyntaxNode, checked: Pick<Checked, "source" | "imports">) {
   const { source } = checked;
   const replayed = findAll(body, (node) => node.name === "CallExpression").flatMap((call) =>
     ["group", "transaction"].includes(primitiveCall(call, source, checked.imports) ?? "")

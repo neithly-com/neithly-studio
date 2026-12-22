@@ -31,6 +31,7 @@ import {
   firstIn,
   type Into,
 } from "#src/components/organigram/adding";
+import { GiveBack } from "#src/components/organigram/give-back";
 import {
   attemptsOf,
   caseName,
@@ -984,6 +985,7 @@ function Piece({
                   </>
                 )}
               </span>
+              <ProblemMark node={node} className="ml-auto" />
             </>
           }
         >
@@ -1162,6 +1164,7 @@ export function Organigram({
   selectedAction,
   onSelect,
   adds,
+  onGiveBack,
   locked = false,
   marks,
 }: {
@@ -1178,6 +1181,8 @@ export function Organigram({
   onSelect: (node: OutlineNode, action?: number) => void;
   /** None where nothing is written: no « + ». */
   adds?: Adds | undefined;
+  /** Adds the Return of a run that answers nothing; none where it is read only. */
+  onGiveBack?: ((name: string) => void) | undefined;
   /** A merge on its way: the « + » stay where they are, disabled. */
   locked?: boolean;
   /** The run laid on it (#559): where it is at each part. */
@@ -1199,7 +1204,7 @@ export function Organigram({
     element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2;
   }, [shown]);
   const selection = { selected, action: selectedAction, onSelect, text, adds, locked, marks };
-  const end = endOf(workflow.trigger);
+  const end = endOf(workflow.trigger, workflow.emptyAnswer !== undefined);
   const named = workflow.slug ?? workflow.declaredAs;
   const zoomTo = (next: number) =>
     setZoom(Math.min(1.5, Math.max(0.5, Math.round(next * 10) / 10)));
@@ -1233,6 +1238,12 @@ export function Organigram({
             <Flag aria-hidden className="size-3.5" />
             {end.text}
           </CutText>
+          {workflow.emptyAnswer?.give !== undefined && onGiveBack && (
+            <>
+              <Wire />
+              <GiveBack workflow={workflow} disabled={locked} onGiveBack={onGiveBack} />
+            </>
+          )}
         </div>
       </div>
       <div

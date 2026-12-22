@@ -24,6 +24,7 @@ import { buttonVariants } from "#src/components/ui/button";
 import { PageTabs } from "#src/components/ui/page-tabs";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { DaysUnread, useWorkflowDays, WorkflowRows } from "#src/components/workflows-list";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { filedBy } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
@@ -38,6 +39,7 @@ import {
 import { formatCount, listOf } from "#src/lib/format";
 import { type EnvironmentPlace, environmentSettingsLink, runsLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { useCanWrite } from "#src/lib/rights";
 import {
   failuresOf,
   runsAndCalls,
@@ -131,6 +133,7 @@ export function ApplicationView({
   onTab: (tab: ApplicationTab) => void;
 }) {
   const { t } = useTranslation(["application", "dashboard", "common", "workflows"]);
+  const canWrite = useCanWrite();
   const health = useEnvironmentHealth(place);
   const plan = useReadEnvironmentPlan(place.projectId, place.environmentId, {
     query: { retry: false, staleTime: 60_000 },
@@ -256,9 +259,11 @@ export function ApplicationView({
         <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-4">
           <p>{t("notDeployedIn", { name: application.name, environment: environment.name })}</p>
           {awaited === undefined ? (
-            <Link {...settings} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              <Settings aria-hidden /> {t("dashboard:cards.addAddress")}
-            </Link>
+            <WritersOnly>
+              <Link {...settings} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                <Settings aria-hidden /> {t("dashboard:cards.addAddress")}
+              </Link>
+            </WritersOnly>
           ) : (
             <p className="text-sm text-muted-foreground">{awaited}</p>
           )}
@@ -297,7 +302,7 @@ export function ApplicationView({
           onRetry={health.refetch}
           detail={mine.message}
           actions={
-            environment.deployedByTool ? undefined : (
+            environment.deployedByTool || !canWrite ? undefined : (
               <Link {...settings} className={buttonVariants({ variant: "ghost" })}>
                 {mine.state === "refused"
                   ? t("dashboard:cards.replaceKey", { name: application.name })

@@ -29,6 +29,7 @@ import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
 import { shortId } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 import {
   ACTIONS,
   ACTIONS_REVISION,
@@ -110,6 +111,7 @@ export function useOperatorActions({
   /** Once an action is done: a relaunch gives the id of its new run. */
   onDone?: (action: Action, target: ActionTarget, newRunId?: string) => void;
 }) {
+  const allowed = useCanWrite();
   const queryClient = useQueryClient();
   const health = useEnvironmentHealth(ids);
   const plan = useReadEnvironmentPlan(ids.projectId, ids.environmentId, {
@@ -234,6 +236,8 @@ export function useOperatorActions({
   );
 
   return {
+    /** Whether the viewer may act: a reader is offered no action, and no reason for it. */
+    allowed,
     /** The API that receives the actions on `workflow`, and whether it serves them. */
     applicationOf,
     /** Whether the plan and the health are read: before, no API is known to run a workflow. */
@@ -385,7 +389,7 @@ export function ActionsUnavailable({
   environment: Pick<ProjectEnvironmentsItem, "name">;
 }): ReactNode {
   const { t } = useTranslation("run");
-  if (!operator.planned) {
+  if (!operator.planned || !operator.allowed) {
     return null;
   }
   const application = operator.applicationOf(workflow);
@@ -411,10 +415,10 @@ export function ActionsUnavailable({
   return null;
 }
 
-/** Whether the actions of `workflow` can be sent: its API known, and serving them. */
+/** Whether the viewer can send the actions of `workflow`: its API known, and serving them. */
 export function actionable(operator: OperatorActions, workflow: string) {
   const application = operator.applicationOf(workflow);
-  return application !== undefined && application.serves !== false;
+  return operator.allowed && application !== undefined && application.serves !== false;
 }
 
 /**

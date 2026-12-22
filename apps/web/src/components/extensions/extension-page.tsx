@@ -39,6 +39,7 @@ import { Button } from "#src/components/ui/button";
 import { PageTabs } from "#src/components/ui/page-tabs";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
+import { WritersOnly } from "#src/components/writers-only";
 import { extensionsLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -237,33 +238,35 @@ function Loaded({
           <p className="text-xs text-muted-foreground">{t("market.unlistedHint")}</p>
         )}
         {description !== null && <p className="max-w-3xl text-sm">{description}</p>}
-        <div className="flex flex-wrap items-start gap-3">
-          {listed && (
-            <Install
-              item={listed}
-              onInstalled={() => {
-                // Installed or updated: the page now reads it as installed, on the same address.
-              }}
-            />
-          )}
-          {extension?.type === "module" &&
-            (project ? (
-              <>
-                <Button onClick={() => setAdding(true)}>
-                  <Plus aria-hidden />
-                  {t("add.open", { project: project.name })}
-                </Button>
-                <AddModuleDialog
-                  extension={extension}
-                  project={project}
-                  open={adding}
-                  onOpenChange={setAdding}
-                />
-              </>
-            ) : (
-              <p className="text-xs text-muted-foreground">{t("add.openProject")}</p>
-            ))}
-        </div>
+        <WritersOnly>
+          <div className="flex flex-wrap items-start gap-3">
+            {listed && (
+              <Install
+                item={listed}
+                onInstalled={() => {
+                  // Installed or updated: the page now reads it as installed, on the same address.
+                }}
+              />
+            )}
+            {extension?.type === "module" &&
+              (project ? (
+                <>
+                  <Button onClick={() => setAdding(true)}>
+                    <Plus aria-hidden />
+                    {t("add.open", { project: project.name })}
+                  </Button>
+                  <AddModuleDialog
+                    extension={extension}
+                    project={project}
+                    open={adding}
+                    onOpenChange={setAdding}
+                  />
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("add.openProject")}</p>
+              ))}
+          </div>
+        </WritersOnly>
       </header>
       <PageTabs label={t("page.tabs.label", { name })} value={shown} onChange={onTab} tabs={tabs} />
     </>
@@ -479,7 +482,9 @@ function Versions({
         )
       )}
       {extension && listed === undefined && (
-        <Update extension={extension} source={extension.source} />
+        <WritersOnly>
+          <Update extension={extension} source={extension.source} />
+        </WritersOnly>
       )}
     </div>
   );
@@ -519,7 +524,9 @@ function Source({ extension, onRemoved }: { extension: ExtensionItem; onRemoved:
           </Row>
         </dl>
       </Part>
-      <Uninstall extension={extension} onRemoved={onRemoved} />
+      <WritersOnly>
+        <Uninstall extension={extension} onRemoved={onRemoved} />
+      </WritersOnly>
     </div>
   );
 }

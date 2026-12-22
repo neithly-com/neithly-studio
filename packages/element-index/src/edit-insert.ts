@@ -282,6 +282,11 @@ function checkPart(
       siblings(part.key);
       if (part.timeout !== undefined) checkDuration(part.timeout, "delay");
       break;
+    case "return":
+      if (part.value !== undefined && !IDENTIFIER.test(part.value)) {
+        refuse(say("name.identifier", { name: part.value }));
+      }
+      break;
     case "for":
       checkVariable(writer, part.item, scope, run, imported);
       checkExpression(part.over, say("valueName.list"));
@@ -338,7 +343,7 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
     case "launch":
       return [`await launch(${quoted(part.workflow)}, {});`];
     case "return":
-      return ["return {};"];
+      return [`return ${part.value ?? "{}"};`];
     case "fail":
       return [`throw new WorkflowError(${part.status}, ${quoted(part.message)});`];
     case "group":

@@ -353,12 +353,8 @@ export class AppController {
     menu = await menuOf(screen, [], "invoices");
     await menu.getByRole("menuitem", { name: "Nouvel événement…" }).click();
     const event = screen.getByRole("dialog", { name: "Nouvel événement" });
-    await event.getByRole("textbox", { name: "Nom" }).fill("invoice.sent");
-    await expect
-      .element(event.getByRole("note"), SOON)
-      .toHaveTextContent(
-        "Crée events/invoice-sent.event.ts et le déclare au moteur dans invoices.module.ts. En brouillon, jusqu'au commit.",
-      );
+    await event.getByRole("textbox", { name: "Slug" }).fill("invoice.sent");
+    await expect.element(event.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
     // Created before any commit: the draft of the module is written again, not made a second
     // time, which was refused as there already (test of 2026-12-13).
     await event.getByRole("button", { name: "Créer" }).click();

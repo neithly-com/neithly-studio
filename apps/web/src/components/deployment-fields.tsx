@@ -12,8 +12,10 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components
 import { InlineCode } from "#src/components/ui/inline-code";
 import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { perLanguage } from "#src/lib/format";
+import { useCanWrite } from "#src/lib/rights";
 import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
@@ -273,15 +275,17 @@ export function EnvironmentKeyField({
               components={{ hint: <span className="text-muted-foreground" /> }}
             />
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label={t("key.replace")}
-            onClick={() => onChange({ replacing: true, key: "" })}
-          >
-            {t("common:actions.replace")}
-          </Button>
+          <WritersOnly>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={t("key.replace")}
+              onClick={() => onChange({ replacing: true, key: "" })}
+            >
+              {t("common:actions.replace")}
+            </Button>
+          </WritersOnly>
         </div>
       </div>
     );
@@ -359,6 +363,7 @@ export function DeploymentFields({
   disabled?: boolean;
 }) {
   const { t } = useTranslation("environments");
+  const canWrite = useCanWrite();
   const id = useId();
   const Icon = application.type === "web" ? AppWindow : Server;
   const where = environmentName.trim() || t("form.thisEnvironment");
@@ -455,7 +460,7 @@ export function DeploymentFields({
               </p>
             </div>
           </div>
-          {!browser && value.connected && (
+          {canWrite && !browser && value.connected && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Button
                 type="button"

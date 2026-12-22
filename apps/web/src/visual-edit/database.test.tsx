@@ -180,7 +180,9 @@ export class ChargeOrderWorkflow {
     // The method of the step sees `orderId` alone; run has its input and the order read before.
     const field = id.getByRole("combobox");
     await field.fill("ord");
-    await expect.element(screen.getByRole("option", { name: "order", exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole("option", { name: /^order ligne de orders/ }))
+      .toBeVisible();
     await field.fill("inp");
     await expect.element(screen.getByRole("option", { name: /^input/ })).toBeVisible();
     // Its fields come from the schema of its input, which this workflow has none of: typed.
@@ -224,7 +226,9 @@ type Input = z.output<typeof chargeInput>;
         .elements()
         .map((option) => [...option.children].map((part) => part.textContent).join(" "));
     // The names alone: the fields of `input` are under its chevron, shut (R2).
-    await expect.poll(options).toEqual(["orderId string", "input Input", "order", "LIMIT"]);
+    await expect
+      .poll(options)
+      .toEqual(["orderId string", "input Input", "order ligne de orders", "LIMIT"]);
     await screen
       .getByRole("option", { name: /^input/ })
       .getByRole("button", { name: "Afficher les champs de input" })
@@ -236,7 +240,7 @@ type Input = z.output<typeof chargeInput>;
         "input Input",
         "input.id uuid",
         "input.due date",
-        "order",
+        "order ligne de orders",
         "LIMIT",
       ]);
     await screen.getByRole("option", { name: /^input\.id/ }).click();
@@ -1522,19 +1526,19 @@ return orderRow;`);
     const table = preview.getByRole("combobox", { name: "Table" });
     await expect.element(table).toHaveValue("orders");
     expect(codeIn(preview)).toBe(
-      "const row = await this.row();\n\n@Step()\nasync row() {\n  const [row] = await this.db.select().from(ordersTable).limit(1);\n  return row ?? null;\n}",
+      "const order2 = await this.order2();\n\n@Step()\nasync order2() {\n  const [row] = await this.db.select().from(ordersTable).limit(1);\n  return row ?? null;\n}",
     );
-    expect(preview.element().textContent).toContain("Nom donné row");
+    expect(preview.element().textContent).toContain("Nom donné order2");
     await menu.getByRole("option", { name: "Lire une ligne", exact: true }).click();
 
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("    await this.mark(order.id);\n    const row = await this.row();\n  }");
+      .toContain("    await this.mark(order.id);\n    const order2 = await this.order2();\n  }");
     expect(formats.at(-1)).toContain(
-      "  @Step()\n  async row() {\n    const [row] = await this.db.select().from(ordersTable).limit(1);\n    return row ?? null;\n  }\n}",
+      "  @Step()\n  async order2() {\n    const [row] = await this.db.select().from(ordersTable).limit(1);\n    return row ?? null;\n  }\n}",
     );
     // Its drawer, where its conditions are given: none yet, the first row comes.
-    const drawer = screen.getByRole("complementary", { name: "row · Lire une ligne" });
+    const drawer = screen.getByRole("complementary", { name: "order2 · Lire une ligne" });
     await expect.element(drawer, SOON).toBeVisible();
     await expect
       .element(
@@ -1686,11 +1690,13 @@ return orderRow;`);
     // Kept under the step's name, for the steps after it: a list to go through.
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("    await this.mark(order.id);\n    const rows = await this.rows();\n  }");
+      .toContain(
+        "    await this.mark(order.id);\n    const orderList = await this.orderList();\n  }",
+      );
     expect(formats.at(-1)).toContain(
-      "  @Step()\n  async rows() {\n    const rows = await this.db.select().from(ordersTable).limit(100);\n    return rows;\n  }\n}",
+      "  @Step()\n  async orderList() {\n    const rows = await this.db.select().from(ordersTable).limit(100);\n    return rows;\n  }\n}",
     );
-    const drawer = screen.getByRole("complementary", { name: "rows · Lire des lignes" });
+    const drawer = screen.getByRole("complementary", { name: "orderList · Lire des lignes" });
     await expect.element(drawer, SOON).toBeVisible();
     await expect
       .element(drawer.getByRole("group", { name: "Champs gardés" }))
@@ -1727,7 +1733,7 @@ return orderRow;`);
     await screen.getByRole("button", { name: "Ajouter après" }).click();
     const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
     await menu.getByRole("option", { name: "Lire des lignes", exact: true }).click();
-    const drawer = screen.getByRole("complementary", { name: "rows · Lire des lignes" });
+    const drawer = screen.getByRole("complementary", { name: "orderList · Lire des lignes" });
     await expect.element(drawer, SOON).toBeVisible();
     const skipped = drawer.getByRole("textbox", { name: "Lignes à passer" });
     await expect.element(skipped).toHaveAttribute("placeholder", "Aucune");

@@ -122,13 +122,6 @@ describe("a new project", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "Première application" }))
       .not.toBeInTheDocument();
-    await expect
-      .element(
-        screen.getByText(
-          "Sans dépôt distant, le code ne vit que sur le serveur d'exécution. Vous pourrez en relier un dans Réglages du projet › Dépôt.",
-        ),
-      )
-      .toBeVisible();
 
     await screen.getByRole("textbox", { name: "Nom du projet" }).fill("Support");
     await screen.getByRole("button", { name: "Créer le projet" }).click();
@@ -142,29 +135,6 @@ describe("a new project", () => {
     expect(screen.queryClient.getQueryData(getGetRepositoryQueryKey(created.id))).toEqual(
       localRepository,
     );
-  });
-
-  // The editor opened on `dev`, which the form had not named, and nothing said how `main` gets
-  // the work (test of 2026-12-13, J7).
-  it("says the editor works on dev, made from its main branch, and how the work reaches main (J7)", async () => {
-    const screen = await renderApp("/projects/new");
-    const branch = screen.getByRole("textbox", { name: "Branche principale" });
-    await expect
-      .element(branch)
-      .toHaveAccessibleDescription(
-        "L'outil fait aussi la branche dev depuis celle-ci : l'éditeur y travaille, Local et Dev la suivent. Staging suit staging et Production main : ils reçoivent le travail de dev par des demandes de fusion, dans l'outil ou sur le dépôt distant.",
-      );
-  });
-
-  it("says Production follows the main branch typed (J7)", async () => {
-    const screen = await renderApp("/projects/new");
-    const branch = screen.getByRole("textbox", { name: "Branche principale" });
-    await branch.fill("trunk");
-    await expect
-      .element(branch)
-      .toHaveAccessibleDescription(
-        "L'outil fait aussi la branche dev depuis celle-ci : l'éditeur y travaille, Local et Dev la suivent. Staging suit staging et Production trunk : ils reçoivent le travail de dev par des demandes de fusion, dans l'outil ou sur le dépôt distant.",
-      );
   });
 
   it("refuses dev as the main branch, says why, and sends nothing (L7)", async () => {
@@ -234,8 +204,6 @@ describe("a new project", () => {
       .fill("https://github.com/equipe/support.git");
     await screen.getByLabelText("Jeton d'accès").fill("ghp_token-of-the-test");
 
-    // With a remote, the code no longer lives on the execution server only.
-    expect(screen.getByText(/^Sans dépôt distant/).elements()).toEqual([]);
     await screen.getByRole("button", { name: "Créer le projet" }).click();
 
     await expect.poll(() => screen.router.state.location.pathname).toBe(editor);

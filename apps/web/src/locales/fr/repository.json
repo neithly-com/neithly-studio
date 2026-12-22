@@ -37,7 +37,9 @@
     "tooNested": "Ce code est trop imbriqué pour être formaté.",
     "formatterUnavailable": "Le formateur ne répond pas : réessayez dans un instant."
   },
+  "noneRead": "Ce projet n'a pas encore de dépôt.",
   "remote": {
+    "none": "Ce dépôt n'est relié à aucun dépôt distant.",
     "urlOptional": "Adresse du dépôt<optional> (facultatif)</optional>",
     "hostChosen": "{{host}} · choisi",
     "hostRecognised": "{{host}} · reconnu",
