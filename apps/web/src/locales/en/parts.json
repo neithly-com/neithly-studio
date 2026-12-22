@@ -549,10 +549,7 @@
     "noneReturned": "No field picked: pick the ones to return. The write does not change before that.",
     "noneKept": "No field picked: pick the ones to keep. The read does not change before that.",
     "eachRow": "Each row: <code>{{shape}}</code>",
-    "oneRow": "One row: <code>{{shape}}</code>",
-    "add": "Add a field to keep",
-    "addPrompt_one": "+ {{count, number}} more field",
-    "addPrompt_other": "+ {{count, number}} more fields"
+    "oneRow": "One row: <code>{{shape}}</code>"
   },
   "table": "Table",
   "transactionHint": "In a transaction: its writes and its emissions leave together.",
