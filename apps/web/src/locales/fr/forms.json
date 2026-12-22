@@ -22,9 +22,7 @@
     "twice": "Deux tags identiques"
   },
   "image": {
-    "type": "Une image PNG, JPEG, WebP ou GIF",
-    "notAnImage": "Ce fichier n'est pas l'image qu'il dit être",
-    "tooLarge": "{{max}} au plus"
+    "type": "Une image PNG, JPEG, WebP ou GIF"
   },
   "applications": {
     "tooMany": "{{max}} applications au plus",

@@ -24,7 +24,9 @@ own, `project_images`, as `bytea`, and served by `GET /projects/:id/images/:kind
   schemas, not a parser, say what is refused.
 - **PNG, JPEG, WebP and GIF; never SVG.** An SVG can carry a script and is served from the origin of
   the console. The type is read from the first bytes, not trusted from the form; the answer carries
-  `nosniff` and a sandboxing CSP.
+  `nosniff` and a sandboxing CSP. The signature is all that is checked: a file that starts like a
+  PNG and holds something else (a polyglot) passes, and only the stored `Content-Type`, `nosniff` and
+  the CSP sandbox keep it harmless. The image is never decoded or resized by the tool.
 
 ## Consequences
 

@@ -845,9 +845,41 @@ describe("the projects of the platform and their environments", () => {
       await api().get(`/projects/${projectId}/images/icon`).expect(404);
     });
 
+    it("takes a JPEG, a GIF and a WebP by their first bytes, and refuses a type that is not theirs", async () => {
+      const projectId = await project();
+      const put = (contentType: string, bytes: Buffer) =>
+        api()
+          .put(`/projects/${projectId}/images/banner`)
+          .send({ contentType, data: bytes.toString("base64") });
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+      const gif = Buffer.from("GIF89a\u0001\u0000", "latin1");
+      const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP")]);
+      await put("image/jpeg", jpeg).expect(200);
+      await put("image/gif", gif).expect(200);
+      await put("image/webp", webp).expect(200);
+      // The bytes of a real image under another label.
+      await put("image/png", jpeg).expect(400);
+      await put("image/webp", gif).expect(400);
+    });
+
+    it("refuses a banner of more than 2 MB, and answers 200 with the image again for a stale ETag", async () => {
+      const projectId = await project();
+      const big = Buffer.concat([PNG.subarray(0, 8), Buffer.alloc(2 * 1024 * 1024)]);
+      await api()
+        .put(`/projects/${projectId}/images/banner`)
+        .send({ contentType: "image/png", data: big.toString("base64") })
+        .expect(400);
+      await api().put(`/projects/${projectId}/images/banner`).send(png).expect(200);
+      await api()
+        .get(`/projects/${projectId}/images/banner`)
+        .set("If-None-Match", '"stale"')
+        .expect(200);
+    });
+
     it("answers 404 for a project that is not there, and drops the images with the project", async () => {
       const missing = "0198f0b2-0000-7000-8000-00000000dead";
       await api().put(`/projects/${missing}/images/banner`).send(png).expect(404);
+      await api().delete(`/projects/${missing}/images/banner`).expect(404);
       const projectId = await project();
       await api().put(`/projects/${projectId}/images/banner`).send(png).expect(200);
       await api().delete(`/projects/${projectId}`).expect(204);
