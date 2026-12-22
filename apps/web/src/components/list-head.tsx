@@ -18,7 +18,8 @@ export function ListHead({
   filters,
   note,
 }: {
-  title: ReactNode;
+  /** Left out where the page has its heading elsewhere (the tabs of the extensions). */
+  title?: ReactNode;
   /** Next to the title, which has a line of its own on a phone: a control that stays with it. */
   beside?: ReactNode;
   /** The search of the list: a `QueryBar` or a `SearchField`. */
@@ -34,12 +35,16 @@ export function ListHead({
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-start gap-2">
         {/* At the top of the line, as the heading of every page. */}
-        <div className="flex items-center gap-2 self-start max-md:basis-full">
-          <PageHeading className="mr-2">{title}</PageHeading>
-          {beside && <div className="ml-auto">{beside}</div>}
-        </div>
+        {title !== undefined && (
+          <div className="flex items-center gap-2 self-start max-md:basis-full">
+            <PageHeading className="mr-2">{title}</PageHeading>
+            {beside && <div className="ml-auto">{beside}</div>}
+          </div>
+        )}
         {search}
-        {aside && <div className="ml-auto flex items-center gap-2">{aside}</div>}
+        {aside && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{aside}</div>
+        )}
       </div>
       {(filters || note) && (
         <div className="flex flex-wrap items-center gap-2">

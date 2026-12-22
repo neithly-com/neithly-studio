@@ -329,6 +329,12 @@ export async function pick(field: Locator, option: string | RegExp) {
     .click();
 }
 
+/** Chooses an option of a compact filter menu (`FacetMenu`, single): opens it, takes the option. */
+export async function pickFacet(trigger: Locator, option: string) {
+  await trigger.click();
+  await page.getByRole("menuitemradio", { name: option, exact: true }).click();
+}
+
 /** What a list with a search (`Combobox`) offers when opened, in order, as its rows read. */
 export async function optionsOf(field: Locator) {
   await field.click();

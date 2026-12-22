@@ -13,8 +13,7 @@
     "label": "Filter the chains",
     "hint": "Filter by workflow or event",
     "allApplications": "All",
-    "none": "No chain matches.",
-    "clear": "Show all"
+    "none": "No chain matches."
   },
   "group": {
     "unread": "{{problem}}: the flow shows it as it described itself when it was last read (<date/>).",
@@ -79,7 +78,6 @@
     "lastFailure": "Last failure",
     "seeRuns": "See the runs"
   },
-  "noApplication": "No application is deployed in {{name}}.",
   "noApi": "No API is deployed in {{name}}: the flow follows the workflows of the APIs.",
   "unfoldAll": "Expand all",
   "foldAll": "Collapse all",

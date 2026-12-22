@@ -639,7 +639,7 @@ describe("the dashboard of an environment", () => {
       .toBeVisible();
   });
 
-  it("says nothing of runs where no API is deployed", async () => {
+  it("says in the middle of the page that no API is deployed, and where to connect one", async () => {
     worker.use(
       getReadEnvironmentHealthMockHandler({
         ...health,
@@ -648,10 +648,15 @@ describe("the dashboard of an environment", () => {
       }),
     );
     const screen = await renderApp(page);
-    const band = screen.getByRole("region", { name: "Santé" });
 
-    await expect.element(band.getByText("Applications")).toBeVisible();
-    expect(band.getByText("Échecs").elements()).toEqual([]);
+    await expect
+      .element(screen.getByRole("heading", { name: /^Aucune application n'est reliée dans / }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Relier une application" }))
+      .toHaveAttribute("href", expect.stringMatching(/\/environments\/[^/]+\/settings$/));
+    // Nothing of what an API gives: no health band, no runs.
+    expect(screen.getByRole("region", { name: "Santé" }).elements()).toEqual([]);
     expect(screen.getByRole("region", { name: "Runs" }).elements()).toEqual([]);
   });
 });

@@ -18,8 +18,7 @@
     "label": "Filtrer les chaînes",
     "hint": "Filtrer par workflow ou événement",
     "allApplications": "Toutes",
-    "none": "Aucune chaîne ne correspond.",
-    "clear": "Tout afficher"
+    "none": "Aucune chaîne ne correspond."
   },
   "group": {
     "unread": "{{problem}} : le flux la montre telle qu'elle s'est décrite à sa dernière lecture (<date/>).",
@@ -90,7 +89,6 @@
     "lastFailure": "Dernier échec",
     "seeRuns": "Voir les runs"
   },
-  "noApplication": "Aucune application n'est déployée dans {{name}}.",
   "noApi": "Aucune API n'est déployée dans {{name}} : le flux suit les workflows des API.",
   "unfoldAll": "Tout déplier",
   "foldAll": "Tout replier",
