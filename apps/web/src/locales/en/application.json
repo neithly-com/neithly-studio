@@ -3,6 +3,7 @@
   "serves": "Serves {{parts}} · port {{port}}",
   "servesNothing": "Serves nothing yet · port {{port}}",
   "copyAddress": "Copy the address of {{name}}",
+  "fromTheToolOnly": "Callable from the tool only",
   "revision": "Admin API v1, revision {{revision}}",
   "documentation": "Documentation",
   "newTab": "(new tab)",

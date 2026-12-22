@@ -505,6 +505,7 @@ export function EditorWorkspace({
             <MigrationsStatus
               projectId={project.id}
               branch={branch}
+              dev={devHere}
               asked={migration}
               onAsked={onMigration}
               onOpen={onOpen}
