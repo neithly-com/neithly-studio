@@ -25,12 +25,16 @@ Each item says what changes for someone who uses the tool. The decisions behind 
 - **Branches instead of merge requests** ([ADR 0048](docs/decisions/0048-branch-merges.md)). Merge
   one branch into another from the editor; Dev follows its branch by itself, the other environments
   are updated by hand, and updates of the tool's code come as a branch to merge.
-- **Editor.** A real code editor, flowchart and stack views, an element explorer, richer steps and
-  presets, API routes without a workflow, workflows that launch workflows, tables with arrays,
-  constraints and indexes, and a test mode.
+- **Editor.** A real code editor, reworked flowchart and stack views, an element explorer, richer
+  steps and presets, API routes without a workflow, workflows that launch workflows, tables with arrays,
+  constraints and indexes, and a reworked test mode.
 - **Accounts and integrations.** User accounts and roles, data types shared between applications,
   the variables an environment lacks, GitHub and GitLab through their API, generated tests, a guide
   inside the tool, a desktop application and an MCP connector.
+- **A minimal project** ([ADR 0025](docs/decisions/0025-minimal-project.md)). A new project starts
+  with its core alone, and each piece comes with the first part that needs it.
+- **Extensions and their marketplace** ([ADR 0051](docs/decisions/0051-extensions-v2.md)): anyone
+  can publish an extension, see what it changes before adding it, update it and remove it.
 - **Applications in any language.** FastAPI, Django and Go, beside NestJS.
 
 ### Being built
@@ -38,9 +42,11 @@ Each item says what changes for someone who uses the tool. The decisions behind 
 - **Access by project.** Members see the projects they are given, and admins see all of them.
 - **Signed-in users and roles in generated applications**: a route can ask for a signed-in user,
   with or without a role.
-- **Extensions and their marketplace** ([ADR 0051](docs/decisions/0051-extensions-v2.md)): anyone
-  can publish an extension, and see what it changes before adding it. Extensions plug into named
-  points of an application, and their steps are called as typed functions.
+- **More for extensions**: they plug into named points of an application, and their steps are
+  called as typed functions, with a form of their own.
+- **Database screens**: private columns, hidden by default, and changing routes and unique columns
+  from the console.
+- **Settings screens and their dialogs**, laid out again.
 - **The guide as a documentation site**, with a sidebar, a search and a table of contents.
 - **Finishing touches** on project cards, on references to earlier steps and on the Read a row step.
 
