@@ -7,11 +7,29 @@ import { appendFileSync, readFileSync } from "node:fs";
 
 /** The sections of the notes, in their order. The other types concern no one who uses the tool. */
 const SECTIONS = [
-  ["feat", "Features"],
-  ["fix", "Fixes"],
-  ["perf", "Performance"],
-  ["docs", "Documentation"],
+  ["feat", "✨ Features"],
+  ["fix", "🐛 Fixes"],
+  ["perf", "⚡ Performance"],
+  ["docs", "📚 Documentation"],
 ] as const;
+
+/** What the scopes of the commits are called for the people who use the tool, in the order shown. */
+const AREAS: readonly (readonly [name: string, scopes: readonly string[]])[] = [
+  ["Console", ["web"]],
+  ["API", ["api", "db", "schemas"]],
+  ["Generated projects", ["generator"]],
+  ["Reading of the code", ["element-index", "definition"]],
+  ["Extensions", ["extensions", "extension-sdk", "app-kinds"]],
+  ["Execution and updates", ["executor", "supervisor", "updater", "queue"]],
+  ["Command line and MCP", ["cli", "mcp"]],
+  ["Desktop application", ["desktop"]],
+];
+
+/** The area of a change with no scope, or with one that no area holds. */
+const GENERAL = "General";
+
+/** Past this many lines, a section folds them by area. */
+const LINES_IN_VIEW = 10;
 
 const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^()]*)\))?(?<breaking>!)?: (?<subject>\S.*)$/;
 
@@ -63,10 +81,44 @@ export function nextTag(day: Date, existing: ReadonlySet<string>) {
   }
 }
 
-/** The notes of a release, in Markdown: a section per kind, a line per change, said once. */
-export function releaseNotes(changes: readonly Change[]) {
-  const lines = new Map<string, Set<string>>(SECTIONS.map(([type]) => [type, new Set()]));
-  const breaking = new Set<string>();
+function areaOf(scope: string | undefined) {
+  const first = scope?.split(",")[0]!.trim() ?? "";
+  return AREAS.find(([, scopes]) => scopes.includes(first))?.[0] ?? GENERAL;
+}
+
+/** The changes of a section, by area: a line each, or folded lists when there are many. */
+function listed(areas: ReadonlyMap<string, ReadonlySet<string>>) {
+  const named = [...AREAS.map(([name]) => name), GENERAL].flatMap((name) => {
+    const lines = areas.get(name);
+    return lines ? [{ name, lines: [...lines] }] : [];
+  });
+  if (named.reduce((count, { lines }) => count + lines.length, 0) <= LINES_IN_VIEW) {
+    return named
+      .flatMap(({ name, lines }) =>
+        lines.map((line) => (name === GENERAL ? `- ${line}` : `- **${name}**: ${line}`)),
+      )
+      .join("\n");
+  }
+  return named
+    .map(({ name, lines }) => {
+      const list = lines.map((line) => `- ${line}`).join("\n");
+      // GitHub reads the Markdown inside only after a blank line.
+      return `<details>\n<summary><b>${name}</b> (${lines.length})</summary>\n\n${list}\n\n</details>`;
+    })
+    .join("\n\n");
+}
+
+/**
+ * The notes of a release, in Markdown: the summary if there is one, then a section per kind, a line
+ * per change, said once. The numbers are links written out: GitHub makes one of `#12` in a release,
+ * but not in a file.
+ */
+export function releaseNotes(changes: readonly Change[], repository: string, summary?: string) {
+  const kinds = new Map<string, Map<string, Set<string>>>();
+  const add = (kind: string, area: string, line: string) => {
+    const areas = kinds.get(kind) ?? new Map<string, Set<string>>();
+    kinds.set(kind, areas.set(area, (areas.get(area) ?? new Set()).add(line)));
+  };
   for (const { message, pullRequest } of changes) {
     const [header = "", ...body] = message.split(/\r?\n/);
     const parsed = HEADER.exec(header.trim());
@@ -74,20 +126,32 @@ export function releaseNotes(changes: readonly Change[]) {
     const { type, scope, subject } = parsed.groups!;
     const number = pullRequest === undefined ? "" : ` (#${pullRequest})`;
     // The subject of a squashed pull request ends with it already.
-    const link = subject!.endsWith(number) ? "" : number;
-    const line = `- ${scope ? `**${scope}**: ` : ""}${subject}${link}`;
-    lines.get(type!)?.add(line);
+    const line = `${subject}${subject!.endsWith(number) ? "" : number}`.replaceAll(
+      /\(#(\d+)\)/g,
+      `([#$1](https://github.com/${repository}/pull/$1))`,
+    );
+    add(type!, areaOf(scope), line);
     if (parsed.groups!.breaking || body.some((one) => one.startsWith("BREAKING CHANGE:"))) {
-      breaking.add(line);
+      add("breaking", areaOf(scope), line);
     }
   }
-  const sections: string[] = [];
-  if (breaking.size > 0) sections.push(`### Breaking changes\n\n${[...breaking].join("\n")}`);
-  for (const [type, title] of SECTIONS) {
-    const found = lines.get(type)!;
-    if (found.size > 0) sections.push(`### ${title}\n\n${[...found].join("\n")}`);
-  }
-  return sections.length > 0 ? sections.join("\n\n") : "No change for the users of the tool.";
+  const sections = [["breaking", "⚠️ Breaking changes"] as const, ...SECTIONS].flatMap(
+    ([kind, title]) => {
+      const areas = kinds.get(kind);
+      return areas ? [`### ${title}\n\n${listed(areas)}`] : [];
+    },
+  );
+  if (sections.length === 0) sections.push("No change for the users of the tool.");
+  return [...(summary ? [summary] : []), ...sections].join("\n\n");
+}
+
+/** The section `## Summary` of the pull request of a promotion, which opens the notes. */
+export function summaryOf(description: string | null) {
+  const [, after] = (description ?? "")
+    .replaceAll("\r\n", "\n")
+    .replaceAll(/<!--.*?-->/gs, "")
+    .split(/^## Summary *$/m);
+  return after?.split(/^## /m)[0]!.trim() || undefined;
 }
 
 const INTRO =
@@ -159,6 +223,7 @@ async function main() {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8")) as {
     pull_request: {
       number: number;
+      body: string | null;
       merged: boolean;
       merge_commit_sha: string;
       base: { ref: string };
@@ -171,7 +236,7 @@ async function main() {
 
   const tags = await github<{ name: string }[]>(`repos/${repository}/tags?per_page=100`);
   const tag = nextTag(new Date(), new Set(tags.map((one) => one.name)));
-  const notes = releaseNotes(changes);
+  const notes = releaseNotes(changes, repository, summaryOf(promotion.body));
   const release = await github<{ html_url: string }>(`repos/${repository}/releases`, {
     method: "POST",
     body: JSON.stringify({

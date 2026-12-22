@@ -6,6 +6,7 @@ import {
   nextTag,
   pullRequestsByCommit,
   releaseNotes,
+  summaryOf,
   withRelease,
 } from "#scripts/release";
 
@@ -20,32 +21,41 @@ describe("nextTag", () => {
   });
 });
 
+const REPOSITORY = "owner/tool";
+
+function link(number: number) {
+  return `[#${number}](https://github.com/owner/tool/pull/${number})`;
+}
+
 describe("releaseNotes", () => {
   it("groups the changes by kind, with their scope and pull request, each once", () => {
-    const notes = releaseNotes([
-      { message: "fix(web): keep the page when a refetch fails\n\nWhy.", pullRequest: 12 },
-      { message: "feat: run an application in Python", pullRequest: 10 },
-      { message: "feat(api): name the runs", pullRequest: 11 },
-      { message: "fix(web): keep the page when a refetch fails", pullRequest: 12 },
-      { message: "docs: add v2026.12.18 to the changelog" },
-      { message: "perf(executor): index a branch once" },
-    ]);
+    const notes = releaseNotes(
+      [
+        { message: "fix(web): keep the page when a refetch fails\n\nWhy.", pullRequest: 12 },
+        { message: "feat: run an application in Python", pullRequest: 10 },
+        { message: "feat(api): name the runs", pullRequest: 11 },
+        { message: "fix(web): keep the page when a refetch fails", pullRequest: 12 },
+        { message: "docs: add v2026.12.18 to the changelog" },
+        { message: "perf(executor): index a branch once" },
+      ],
+      REPOSITORY,
+    );
     expect(notes).toBe(
       [
-        "### Features",
+        "### ✨ Features",
         "",
-        "- run an application in Python (#10)",
-        "- **api**: name the runs (#11)",
+        `- **API**: name the runs (${link(11)})`,
+        `- run an application in Python (${link(10)})`,
         "",
-        "### Fixes",
+        "### 🐛 Fixes",
         "",
-        "- **web**: keep the page when a refetch fails (#12)",
+        `- **Console**: keep the page when a refetch fails (${link(12)})`,
         "",
-        "### Performance",
+        "### ⚡ Performance",
         "",
-        "- **executor**: index a branch once",
+        "- **Execution and updates**: index a branch once",
         "",
-        "### Documentation",
+        "### 📚 Documentation",
         "",
         "- add v2026.12.18 to the changelog",
       ].join("\n"),
@@ -53,36 +63,89 @@ describe("releaseNotes", () => {
   });
 
   it("puts breaking changes first, and leaves what concerns no user", () => {
-    const notes = releaseNotes([
-      { message: "feat(api)!: rename the routes of the runs" },
-      { message: "fix(db): drop a column\n\nBREAKING CHANGE: the column goes." },
-      { message: "test(web): steady a test" },
-      { message: "refactor(web): move a file" },
-      { message: "Merge dev into feat/12" },
-    ]);
+    const notes = releaseNotes(
+      [
+        { message: "feat(api)!: rename the routes of the runs" },
+        { message: "fix(db): drop a column\n\nBREAKING CHANGE: the column goes." },
+        { message: "test(web): steady a test" },
+        { message: "refactor(web): move a file" },
+        { message: "Merge dev into feat/12" },
+      ],
+      REPOSITORY,
+    );
     expect(notes.split("\n\n").slice(0, 2)).toEqual([
-      "### Breaking changes",
-      "- **api**: rename the routes of the runs\n- **db**: drop a column",
+      "### ⚠️ Breaking changes",
+      "- **API**: rename the routes of the runs\n- **API**: drop a column",
     ]);
     expect(notes).not.toContain("steady");
     expect(notes).not.toContain("move a file");
   });
 
   it("says when a release changes nothing for the users", () => {
-    expect(releaseNotes([{ message: "ci: cache the store" }])).toBe(
+    expect(releaseNotes([{ message: "ci: cache the store" }], REPOSITORY)).toBe(
       "No change for the users of the tool.",
     );
   });
 });
 
+describe("the lines of a section", () => {
+  const many = Array.from({ length: 9 }, (_, index) => ({ message: `feat(web): page ${index}` }));
+
+  it("stay in view up to ten, and fold by area past them", () => {
+    const ten = [{ message: "feat(cli): check" }, ...many];
+    expect(releaseNotes(ten, REPOSITORY)).not.toContain("<details>");
+
+    const notes = releaseNotes([{ message: "feat(mcp): read the logs" }, ...ten], REPOSITORY);
+    expect(notes).toContain(
+      "<details>\n<summary><b>Console</b> (9)</summary>\n\n- page 0\n- page 1\n",
+    );
+    expect(notes).toMatch(
+      /<b>Command line and MCP<\/b> \(2\)<\/summary>\n\n- read the logs\n- check\n\n<\/details>$/,
+    );
+  });
+
+  it("go under General when no area holds their scope, and under the first of two scopes", () => {
+    const notes = releaseNotes(
+      [{ message: "fix(novelty): settle a point" }, { message: "fix(api,web): sort the runs" }],
+      REPOSITORY,
+    );
+    expect(notes).toBe("### 🐛 Fixes\n\n- **API**: sort the runs\n- settle a point");
+  });
+});
+
+describe("the summary", () => {
+  it("is the section of that name in the pull request of the promotion", () => {
+    const description =
+      "Intro\r\n\r\n## Summary\r\n\r\n<!-- For the users. -->\r\nTwo\r\nlines.\r\n\r\n## Why\r\n\r\nBecause.";
+    expect(summaryOf(description)).toBe("Two\nlines.");
+    expect(summaryOf("## Why\n\nBecause.\n\n## Summary\n\nThe last one.")).toBe("The last one.");
+  });
+
+  it("is nothing without that section, or when it is empty", () => {
+    expect(summaryOf(null)).toBeUndefined();
+    expect(summaryOf("## Summary of the work\n\nNo.")).toBeUndefined();
+    expect(summaryOf("## Summary\n\n<!-- To write. -->\n\n## Why")).toBeUndefined();
+  });
+
+  it("opens the notes, which are made without it too", () => {
+    const changes = [{ message: "fix: a fix" }];
+    const without = "### 🐛 Fixes\n\n- a fix";
+    expect(releaseNotes(changes, REPOSITORY, "In short.")).toBe(`In short.\n\n${without}`);
+    expect(releaseNotes(changes, REPOSITORY)).toBe(without);
+  });
+});
+
 describe("the number of a pull request", () => {
   it("is not repeated when the subject ends with it", () => {
-    const notes = releaseNotes([
-      { message: "fix(web): name the settings (#601)", pullRequest: 601 },
-      { message: "fix(web): undo a change (#601)", pullRequest: 602 },
-    ]);
-    expect(notes).toContain("- **web**: name the settings (#601)\n");
-    expect(notes).toContain("- **web**: undo a change (#601) (#602)");
+    const notes = releaseNotes(
+      [
+        { message: "fix(web): name the settings (#601)", pullRequest: 601 },
+        { message: "fix(web): undo a change (#601)", pullRequest: 602 },
+      ],
+      REPOSITORY,
+    );
+    expect(notes).toContain(`- **Console**: name the settings (${link(601)})\n`);
+    expect(notes).toContain(`- **Console**: undo a change (${link(601)}) (${link(602)})`);
   });
 });
 
