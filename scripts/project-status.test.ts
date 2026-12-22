@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  childrenFinish,
   claimsOf,
   defaultStatus,
   fieldsOfLabels,
@@ -116,6 +117,8 @@ describe("plan", () => {
       issues: [30],
       status: STATUS.inReview,
     });
+    const part = pullRequest("dev", "edited", { body: "Part of #30", head: "task/30-topic" });
+    expect(plan("pull_request", part, repository)).toBeUndefined();
     const closed = { ...edited, pull_request: { ...edited.pull_request, state: "closed" } };
     expect(plan("pull_request", closed, repository)).toBeUndefined();
   });
@@ -313,7 +316,23 @@ describe("claimsOf", () => {
       partial: true,
     });
     const again = { mergedAt: "2026-12-22T10:00:00Z", level: STATUS.onDev };
-    expect(claim([pull("Closes #7", again)], reopened)?.close).toBe(true);
+    const finished = { status: STATUS.onDev, close: true, partial: false };
+    expect(claim([pull("Closes #7", again)], reopened)).toEqual(finished);
+    // The merged one that was not enough is still there, in either order.
+    const both = [pull("Closes #7", again), pull("Closes #7", merged)];
+    expect(claim(both, reopened)).toEqual(finished);
+    expect(claim(both.toReversed(), reopened)).toEqual(finished);
+  });
+
+  it("closes an issue whose last pull request finishes it, after merged parts of the work", () => {
+    const pulls = [pull("Part of #7", merged), pull("Closes #7", merged)];
+    expect(claim(pulls, open)?.close).toBe(true);
+    expect(claim(pulls.toReversed(), open)?.close).toBe(true);
+    // Another part still open: not finished yet.
+    expect(claim([...pulls, pull("Part of #7")], open)).toMatchObject({
+      status: STATUS.inProgress,
+      close: false,
+    });
   });
 
   it("places a closed issue by what finished it, never by what is still open", () => {
@@ -328,6 +347,25 @@ describe("claimsOf", () => {
 
   it("says nothing of an issue that is not in the project", () => {
     expect(claimsOf([pull("Closes #8")], new Map([[7, open]]), repository).size).toBe(0);
+  });
+});
+
+describe("childrenFinish", () => {
+  const closed = { closed: true, closedAt: "2026-12-20T10:00:00Z" };
+
+  it("finishes a parent once every sub-issue is closed", () => {
+    expect(childrenFinish([closed, closed], undefined)).toBe(true);
+    expect(childrenFinish([closed, { closed: false }], undefined)).toBe(false);
+    expect(childrenFinish([], undefined)).toBe(false);
+  });
+
+  it("leaves open a parent reopened since, until another sub-issue is closed", () => {
+    const reopened = "2026-12-21T10:00:00Z";
+    expect(childrenFinish([closed, closed], reopened)).toBe(false);
+    const later = { closed: true, closedAt: "2026-12-22T10:00:00Z" };
+    expect(childrenFinish([closed, later], reopened)).toBe(true);
+    // Closed by this very run: it has no date yet.
+    expect(childrenFinish([closed, { closed: true }], reopened)).toBe(true);
   });
 });
 

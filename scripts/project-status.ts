@@ -143,7 +143,8 @@ export function plan(event: string, payload: unknown, repository: string): Plan 
   if (pr.base.ref === "dev") {
     const issues = new Set(issuesClosedBy(pr.body ?? "", repository));
     const ofBranch = issueOfBranch(pr.head.ref);
-    if (ofBranch !== undefined) issues.add(ofBranch);
+    const partOf = issuesPartOf(pr.body ?? "", repository);
+    if (ofBranch !== undefined && !partOf.has(ofBranch)) issues.add(ofBranch);
     if (issues.size === 0) return undefined;
     // A merge is a push to dev: the reconciliation that follows it says On dev.
     if (merged) return undefined;
@@ -338,6 +339,7 @@ type Issue = {
   id: string;
   number: number;
   state: string;
+  stateReason: string | null;
   issueType: { name: string } | null;
   labels: { nodes: { name: string }[] };
   parent: { number: number; subIssuesSummary: { total: number; completed: number } } | null;
@@ -354,6 +356,7 @@ async function readIssue(context: Context, number: number) {
             id
             number
             state
+            stateReason
             issueType {
               name
             }
@@ -458,14 +461,19 @@ async function triage(context: Context, issue: Issue) {
   const option =
     values.Priority && priority?.options.find((name) => simple(name) === simple(values.Priority!));
   if (priority && option) {
-    await rest(
-      context.token,
-      `repos/${context.repository}/issues/${issue.number}/issue-field-values`,
-      {
-        method: "POST",
-        body: JSON.stringify({ issue_field_values: [{ field_id: priority.id, value: option }] }),
-      },
-    );
+    // One field that cannot be written must not stop the reading of the whole project.
+    try {
+      await rest(
+        context.token,
+        `repos/${context.repository}/issues/${issue.number}/issue-field-values`,
+        {
+          method: "POST",
+          body: JSON.stringify({ issue_field_values: [{ field_id: priority.id, value: option }] }),
+        },
+      );
+    } catch (error) {
+      console.log(`#${issue.number}: its Priority cannot be written: ${String(error)}`);
+    }
   }
 }
 
@@ -548,10 +556,12 @@ export type Pull = {
 export type Claim = { status: Status; close: boolean; partial: boolean };
 
 /**
- * What the pull requests to `dev` say of each issue they name, the lowest of them if there are
- * several. One that finishes the issue (`Closes #n`, or the branch of the issue) puts it In review
- * while it is open, then where its code is once merged, and closes it. One that only takes part in
- * it (`Part of #n`), a draft, or one merged before the issue was reopened, says it is In progress.
+ * What the pull requests to `dev` say of each issue they name. One that finishes the issue
+ * (`Closes #n`, or the branch of the issue) puts it In review while it is open, then where its code
+ * is once merged, and closes it. One that only takes part in it (`Part of #n`), or a draft, says it
+ * is In progress. The lowest wins if there are several, but a part already merged, or a pull
+ * request merged before the issue was reopened, only counts when nothing else speaks: it must not
+ * hold back the one that finishes the issue.
  */
 export function claimsOf(
   pulls: Pull[],
@@ -559,6 +569,7 @@ export function claimsOf(
   repository: string,
 ) {
   const claims = new Map<number, Claim>();
+  const started = new Set<number>();
   for (const pull of pulls) {
     const closes = issuesClosedBy(pull.body, repository);
     const partOf = issuesPartOf(pull.body, repository);
@@ -572,17 +583,17 @@ export function claimsOf(
       const closed = issue.state === "CLOSED";
       // An open pull request says nothing of an issue that is closed already.
       if (closed && !pull.mergedAt) continue;
-      const done = closed && issue.reason !== "NOT_PLANNED";
-      const outdated =
-        pull.mergedAt !== undefined &&
-        issue.reopenedAt !== undefined &&
-        Date.parse(pull.mergedAt) < Date.parse(issue.reopenedAt);
       // A series of "Part of" pull requests has no last one that closes the issue, so it is closed
       // by hand: it is done then, and each of them says where its code is.
+      const done = closed && issue.reason !== "NOT_PLANNED";
       const finishes =
         !pull.draft &&
-        !outdated &&
+        !isBefore(pull.mergedAt, issue.reopenedAt) &&
         (closes.has(number) || (number === ofBranch && !partOf.has(number)) || done);
+      if (!finishes && pull.mergedAt !== undefined) {
+        started.add(number);
+        continue;
+      }
       const status = finishes ? (pull.level ?? STATUS.inReview) : STATUS.inProgress;
       const known = claims.get(number);
       claims.set(number, {
@@ -592,7 +603,31 @@ export function claimsOf(
       });
     }
   }
+  for (const number of started) {
+    if (!claims.has(number)) {
+      claims.set(number, { status: STATUS.inProgress, close: false, partial: true });
+    }
+  }
   return claims;
+}
+
+/** Whether both dates are known, and the first one is earlier. */
+function isBefore(date: string | undefined, other: string | undefined) {
+  return date !== undefined && other !== undefined && Date.parse(date) < Date.parse(other);
+}
+
+/**
+ * Whether the sub-issues finish their parent: all are closed, and at least one since the parent was
+ * last reopened. A parent reopened over closed sub-issues has something left that none of them says.
+ */
+export function childrenFinish(
+  children: { closed: boolean; closedAt?: string }[],
+  reopenedAt: string | undefined,
+) {
+  if (children.length === 0 || children.some((child) => !child.closed)) return false;
+  return (
+    reopenedAt === undefined || children.some((child) => !isBefore(child.closedAt, reopenedAt))
+  );
 }
 
 /**
@@ -817,7 +852,7 @@ async function reconcile(context: Context) {
         id: item.id,
         status: item.status,
         state: "OPEN",
-        reason: known?.reason,
+        reason: issue.stateReason ?? undefined,
         type: issue.issueType?.name,
         labels: issue.labels.nodes.map((label) => label.name),
       });
@@ -859,7 +894,12 @@ async function reconcile(context: Context) {
     console.log(`#${number}: closed`);
   };
 
-  type Child = { number: number; state: string; state_reason?: string | null };
+  type Child = {
+    number: number;
+    state: string;
+    state_reason?: string | null;
+    closed_at?: string | null;
+  };
   const childrenOf = new Map<number, Child[]>();
   for (const [number, item] of items) {
     if (item.type !== "Feature" && item.type !== "Epic") continue;
@@ -894,7 +934,13 @@ async function reconcile(context: Context) {
     for (const [number, children] of childrenOf) {
       const item = items.get(number)!;
       if (item.type !== type) continue;
-      const ofChildren = parentStatusPlaced(
+      const states = children.map((child) => ({
+        closed: (items.get(child.number)?.state ?? child.state.toUpperCase()) === "CLOSED",
+        // None for a sub-issue this run has just closed.
+        closedAt: child.closed_at ?? undefined,
+      }));
+      const finished = childrenFinish(states, item.reopenedAt);
+      const placed = parentStatusPlaced(
         children.map((child) => ({
           status: statusOf.get(child.number) ?? items.get(child.number)?.status,
           byHand: byHand.has(child.number),
@@ -903,20 +949,19 @@ async function reconcile(context: Context) {
           givenUp: child.state === "closed" && child.state_reason === "not_planned",
         })),
       );
+      // Reopened over closed sub-issues: they no longer say where the parent is.
+      const ofChildren = finished || states.some((child) => !child.closed) ? placed : undefined;
       const status =
         item.state === "OPEN"
           ? statusOfOpen(item, claims.get(number), ofChildren, true)
           : ofChildren;
       if (status) await set(number, status);
-      if (ofChildren) {
+      if (placed) {
         for (const child of children) {
-          if (byHand.has(child.number)) await set(child.number, ofChildren);
+          if (byHand.has(child.number)) await set(child.number, placed);
         }
       }
-      const open = children.some(
-        (child) => (items.get(child.number)?.state ?? child.state.toUpperCase()) === "OPEN",
-      );
-      if (!open || claims.get(number)?.close) await close(number);
+      if (finished || claims.get(number)?.close) await close(number);
     }
   }
 }
@@ -958,7 +1003,9 @@ async function main() {
   }
   for (const number of todo.issues) {
     const issue = await readIssue(context, number);
-    if (issue) await setStatus(context, issue, todo.status);
+    // A closed issue is placed by what finished it: a text edited later does not take it back.
+    if (!issue || issue.state === "CLOSED") continue;
+    await setStatus(context, issue, todo.status);
     console.log(`#${number}: ${todo.status ?? "in the project"}`);
   }
 }
