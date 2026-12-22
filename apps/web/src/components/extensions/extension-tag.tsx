@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useListProjectExtensions } from "#src/api/generated/api";
 import { tagColorOf } from "#src/components/extensions/extension-look";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { cn } from "#src/lib/utils";
 
@@ -28,18 +29,19 @@ export function ExtensionTag({ id, className }: { id: string; className?: string
   const { t } = useTranslation("extensions");
   const color = tagColorOf(id);
   return (
-    <span
-      title={t("tag.of", { name: extensionName(id) })}
-      className={cn(
-        "inline-flex max-w-full shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium",
-        color.tint,
-        color.text,
-        className,
-      )}
-    >
-      <Blocks aria-hidden className="size-3 shrink-0" />
-      <span className="truncate">{extensionName(id)}</span>
-    </span>
+    <Tooltip content={t("tag.of", { name: extensionName(id) })}>
+      <span
+        className={cn(
+          "inline-flex max-w-full shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium",
+          color.tint,
+          color.text,
+          className,
+        )}
+      >
+        <Blocks aria-hidden className="size-3 shrink-0" />
+        <span className="truncate">{extensionName(id)}</span>
+      </span>
+    </Tooltip>
   );
 }
 

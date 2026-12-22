@@ -5,7 +5,9 @@ import { useTranslation, Trans } from "react-i18next";
 import type { AdminRun } from "#src/api/generated/api.schemas";
 import { LongValue } from "#src/components/copy-button";
 import { Time } from "#src/components/time";
+import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { formatCount, shortId } from "#src/lib/format";
 import { runLink, useEnvironmentSlugs } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
@@ -21,9 +23,13 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-4 @xl:block">
       {/* On one line, so that the values of a row of the grid line up. */}
-      <dt className="shrink-0 text-xs text-muted-foreground @xl:truncate" title={label}>
+      <CutText
+        as="dt"
+        className="shrink-0 text-xs text-muted-foreground @xl:truncate"
+        title={label}
+      >
         {label}
-      </dt>
+      </CutText>
       <dd className="min-w-0 text-right font-mono text-xs @xl:mt-0.5 @xl:text-left">{children}</dd>
     </div>
   );
@@ -39,16 +45,18 @@ function Instant({ value }: { value: string | null }) {
   const space = text.search(/\s(?=\d+:)/);
   return (
     // The tooltip of every date of the console: local, UTC and as the API wrote it.
-    <time dateTime={value} title={describe(value, { dates: "absolute", timeZone }, 0).title}>
-      {space < 0 ? (
-        text
-      ) : (
-        <>
-          <span className="whitespace-nowrap">{text.slice(0, space)}</span>{" "}
-          <span className="whitespace-nowrap">{text.slice(space + 1)}</span>
-        </>
-      )}
-    </time>
+    <Tooltip content={describe(value, { dates: "absolute", timeZone }, 0).title}>
+      <time dateTime={value}>
+        {space < 0 ? (
+          text
+        ) : (
+          <>
+            <span className="whitespace-nowrap">{text.slice(0, space)}</span>{" "}
+            <span className="whitespace-nowrap">{text.slice(space + 1)}</span>
+          </>
+        )}
+      </time>
+    </Tooltip>
   );
 }
 
@@ -65,7 +73,9 @@ function OtherRun({ id }: { id: string }) {
       {short}
     </Link>
   ) : (
-    <span title={id}>{short}</span>
+    <Tooltip content={id}>
+      <span>{short}</span>
+    </Tooltip>
   );
 }
 
@@ -106,7 +116,9 @@ export function RunFacts({ run, now }: { run: AdminRun; now: number }) {
           <Instant value={run.finishedAt} />
         </Fact>
         <Fact label={t("facts.total")}>
-          <span title={t("facts.totalHint")}>{duration(run.createdAt, run.finishedAt, now)}</span>
+          <Tooltip content={t("facts.totalHint")}>
+            <span>{duration(run.createdAt, run.finishedAt, now)}</span>
+          </Tooltip>
         </Fact>
         <Fact label={t("facts.steps")}>
           {atLeast(steps)} · {atLeast(attempts)}
@@ -132,9 +144,11 @@ export function RunFacts({ run, now }: { run: AdminRun; now: number }) {
               />
             </>
           ) : run.trigger?.event ? (
-            <span title={[run.trigger.event, run.trigger.occurrenceId].filter(Boolean).join(" · ")}>
-              {run.trigger.event}
-            </span>
+            <Tooltip
+              content={[run.trigger.event, run.trigger.occurrenceId].filter(Boolean).join(" · ")}
+            >
+              <span>{run.trigger.event}</span>
+            </Tooltip>
           ) : run.trigger?.occurrenceId ? (
             <LongValue value={run.trigger.occurrenceId} label={t("facts.copyEmission")} />
           ) : (

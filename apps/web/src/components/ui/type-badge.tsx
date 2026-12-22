@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { CutText } from "#src/components/ui/cut-text";
 import { cn } from "#src/lib/utils";
 
 // How a type is written wherever one is shown: its icon and its colour, those of the type
@@ -148,7 +149,8 @@ export function TypeBadge({
   );
   const shared = cn("inline-flex min-w-0 items-center gap-1", color, className);
   return onOpen ? (
-    <button
+    <CutText
+      as="button"
       type="button"
       title={type}
       className={cn(
@@ -158,10 +160,10 @@ export function TypeBadge({
       onClick={onOpen}
     >
       {body}
-    </button>
+    </CutText>
   ) : (
-    <span title={type} className={shared}>
+    <CutText title={type} className={shared}>
       {body}
-    </span>
+    </CutText>
   );
 }

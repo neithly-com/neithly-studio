@@ -302,6 +302,8 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
       return [`await emit(${part.event.local}, {});`];
     case "launch":
       return [`await launch(${quoted(part.workflow)}, {});`];
+    case "return":
+      return ["return {};"];
     case "fail":
       return [`throw new WorkflowError(${part.status}, ${quoted(part.message)});`];
     case "group":

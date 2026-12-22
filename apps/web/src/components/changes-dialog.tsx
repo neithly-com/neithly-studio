@@ -38,6 +38,7 @@ import { saveCreation, settledFile } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { StrandedRuns, useStranded } from "#src/components/stranded-runs";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { textLink } from "#src/components/ui/text-link";
@@ -533,11 +534,11 @@ export function ChangesDialog({
         >
           {shown && (
             <div className="flex items-center gap-1 border-b px-3 py-1.5">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs" title={shown.path}>
+              <CutText className="min-w-0 flex-1 truncate font-mono text-xs" title={shown.path}>
                 <span className="text-muted-foreground">{folderOf(shown.path)}</span>
                 {folderOf(shown.path) !== "" && <span className="text-muted-foreground">/</span>}
                 <span className="font-medium">{fileName(shown.path)}</span>
-              </span>
+              </CutText>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                 {t("commit.position", { current: index + 1, total: drafts.drafts.length })}
               </span>

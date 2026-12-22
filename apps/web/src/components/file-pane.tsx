@@ -121,6 +121,7 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { TabList } from "#src/components/ui/page-tabs";
@@ -128,6 +129,7 @@ import { Segmented } from "#src/components/ui/segmented";
 import { SplitPane } from "#src/components/ui/split-pane";
 import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
 import {
   GUEST_LANGUAGE_IDS,
@@ -1457,30 +1459,35 @@ export function FilePane({
         {/* Its whole path on hover, when the folder beside it is gone. It gives way a little faster
             than the trigger of a workflow, which would go under its three letters at the narrowest
             editor with a draft, where the text is drawn wider (Linux). */}
-        <h1 id={titleId} className="shrink-[1.1] truncate text-sm font-semibold" title={path}>
+        <CutText
+          as="h1"
+          id={titleId}
+          className="shrink-[1.1] truncate text-sm font-semibold"
+          title={path}
+        >
           {fileName(path)}
-        </h1>
+        </CutText>
         {binary && formatOf(path) !== undefined && (
           // A file the editor does not open: its format, which no status bar says (V3-fichier-ordinaire).
-          <span
+          <CutText
             title={t("file.format")}
             className="shrink-0 rounded border px-1.5 font-mono text-[11px] leading-4 text-muted-foreground"
           >
             {formatOf(path)}
-          </span>
+          </CutText>
         )}
         {/* The folder takes only the room the names leave: it is in the tree. Grown from nothing
             up to its width, it is cut, then gone, before any name is. Under three letters it goes
             to a second line, out of sight: never a letter alone, which would read as a word. Its
             first line holds a zero-width space, the baseline of the row once the folder is gone. */}
-        <span
+        <CutText
           className="flex h-4 max-w-max min-w-0 grow basis-0 flex-wrap overflow-hidden font-mono text-xs text-muted-foreground before:content-['\200b']"
           title={path}
         >
           <span className="min-w-[3ch] flex-[1_1_3ch] truncate">
             {folderOf(path) || t("files.root")}
           </span>
-        </span>
+        </CutText>
         {elementFile?.elements.map((element) => (
           <ElementHeading key={`${element.kind}:${element.at.from}`} element={element} />
         ))}
@@ -1603,7 +1610,8 @@ export function FilePane({
       )}
       {/* The live region says the state once; the countdown beside it is not read out each
           second (F-editeur-etats). */}
-      <p
+      <CutText
+        as="p"
         role="status"
         className={cn(
           "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap",
@@ -1636,7 +1644,7 @@ export function FilePane({
         ) : (
           ""
         )}
-      </p>
+      </CutText>
       {retryAt !== undefined && save.state !== "saving" && (
         <>
           <RetryCountdown key={retryAt} at={retryAt} />
@@ -2312,9 +2320,11 @@ function FileStatusBar({
         <span>{t("bar.lines", { count: rows })}</span>
       )}
       {readAt !== undefined && (
-        <span className="ml-auto whitespace-nowrap" title={readAt}>
-          {t("bar.readAt", { commit: readAt.slice(0, 7) })}
-        </span>
+        <Tooltip content={readAt}>
+          <span className="ml-auto whitespace-nowrap">
+            {t("bar.readAt", { commit: readAt.slice(0, 7) })}
+          </span>
+        </Tooltip>
       )}
       <Button
         variant="ghost"

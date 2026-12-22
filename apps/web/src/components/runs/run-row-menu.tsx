@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AdminRunsRunsItem } from "#src/api/generated/api.schemas";
 import { ACTION_ICONS, actionable, type OperatorActions } from "#src/components/run/run-actions";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { ACTIONS, actionsOf } from "#src/lib/runs/run-actions";
@@ -130,12 +131,12 @@ export function RowMenu({
             <Menu.Separator className="my-1 h-px bg-border" />
             <Menu.Item className={item} onClick={() => onFilterWorkflow(run.workflow)}>
               <Filter aria-hidden />
-              <span
+              <CutText
                 title={t("rowMenu.only", { workflow: run.workflow })}
                 className="min-w-0 truncate"
               >
                 {t("rowMenu.only", { workflow: run.workflow })}
-              </span>
+              </CutText>
             </Menu.Item>
             {actions.length > 0 && <Menu.Separator className="my-1 h-px bg-border" />}
             {actions.map((action) => {

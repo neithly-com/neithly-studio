@@ -142,6 +142,11 @@
         "does": "Pauses the run until an event, or until the time limit. The run costs nothing while it waits.",
         "when": "to wait for an answer that comes later: a payment, a delivery."
       },
+      "return": {
+        "label": "Return",
+        "does": "Ends the workflow and gives a value: what an HTTP call answers, or what a caller gets back.",
+        "when": "to answer with fields chosen from the input and the steps above."
+      },
       "fail": {
         "label": "Fail",
         "does": "Stops the run as failed, with a code and a message. In a Try, the run goes to “On failure”.",

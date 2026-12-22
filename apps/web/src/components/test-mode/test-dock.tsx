@@ -13,6 +13,7 @@ import { DockEdge } from "#src/components/test-mode/dock-edge";
 import { RunsPanel } from "#src/components/test-mode/runs-panel";
 import { Time } from "#src/components/time";
 import { Combobox } from "#src/components/ui/combobox";
+import { CutText } from "#src/components/ui/cut-text";
 import { useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { PageTabs } from "#src/components/ui/page-tabs";
 import { i18n } from "#src/i18n/i18n";
@@ -102,12 +103,13 @@ function EventsPanel({
                   {directionOf(emission, sent)}
                 </td>
                 <td className="truncate py-1 font-mono text-xs">{emission.event}</td>
-                <td
+                <CutText
+                  as="td"
                   className="truncate py-1 font-mono text-xs"
                   title={JSON.stringify(emission.payload)}
                 >
                   {JSON.stringify(emission.payload)}
-                </td>
+                </CutText>
               </tr>
             ))}
           </tbody>

@@ -18,6 +18,7 @@ import type {
 import { FailureCount, overallOf } from "#src/components/environment-switch";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
+import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { byGroup } from "#src/lib/application-groups";
@@ -288,19 +289,15 @@ function CommitOf({
   const at = Object.entries(dates ?? {}).find(([full]) => full.startsWith(commit))?.[1];
   const sha =
     link === undefined ? (
-      <code title={commit} className="font-mono">
-        {short}
-      </code>
+      <Tooltip content={commit}>
+        <code className="font-mono">{short}</code>
+      </Tooltip>
     ) : (
-      <a
-        href={link}
-        target="_blank"
-        rel="noreferrer"
-        title={commit}
-        className={cn("font-mono", textLink)}
-      >
-        {short}
-      </a>
+      <Tooltip content={commit}>
+        <a href={link} target="_blank" rel="noreferrer" className={cn("font-mono", textLink)}>
+          {short}
+        </a>
+      </Tooltip>
     );
   if (at !== undefined) {
     // The date of the commit it runs: when what it runs was last changed, on the same line.
@@ -392,9 +389,9 @@ function EnvironmentHead({
         </Link>
       </div>
       {environment.branch !== null && (
-        <p className="font-mono text-xs text-muted-foreground" title={t("matrix.branchOf")}>
-          {environment.branch}
-        </p>
+        <Tooltip content={t("matrix.branchOf")}>
+          <p className="font-mono text-xs text-muted-foreground">{environment.branch}</p>
+        </Tooltip>
       )}
     </div>
   );
@@ -463,7 +460,7 @@ function Cell({
   const figures = state?.figures;
   return (
     <div className="flex flex-col gap-1">
-      <span className="flex items-center gap-2" title={state?.message}>
+      <CutText title={state?.message} className="flex items-center gap-2">
         <span aria-hidden className="relative flex shrink-0">
           <Icon className={cn("size-4", look.tone)} />
           <StateDisc disc={look.disc} />
@@ -478,7 +475,7 @@ function Cell({
             {t("matrix.where", { application: application.name, environment: environment.name })}
           </span>
         </Link>
-      </span>
+      </CutText>
       <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
         {deployment.url}
       </code>

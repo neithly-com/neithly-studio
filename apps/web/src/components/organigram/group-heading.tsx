@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CutText } from "#src/components/ui/cut-text";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
 
@@ -44,11 +45,12 @@ export function GroupHeading({
     // from « Champs gardés » to « Essais » (feedback p. 16).
     <div className="flex min-h-6 items-center justify-between gap-2 border-t pt-3">
       <h3 id={`${id}-title`} className="min-w-0 text-xs font-medium text-muted-foreground">
-        <button
+        <CutText
+          as="button"
+          title={open ? t("group.fold") : t("group.unfold")}
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-body`}
-          title={open ? t("group.fold") : t("group.unfold")}
           onClick={onToggle}
           className="group flex min-h-6 max-w-full items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
         >
@@ -60,7 +62,7 @@ export function GroupHeading({
             )}
           />
           <span className="truncate">{children}</span>
-        </button>
+        </CutText>
       </h3>
       {action}
     </div>

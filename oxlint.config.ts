@@ -47,6 +47,9 @@ export default defineConfig({
     // of the history.
     "no-underscore-dangle": ["error", { allow: ["_zod", "__TSR_key"] }],
     "react/hooks": "error",
+    // A native `title` cannot be styled and never shows on a touch screen: `Tooltip`, or `CutText` for
+    // a text cut with an ellipsis (docs/dev/interface.md).
+    "react/forbid-dom-props": ["error", { forbid: ["title"] }],
     // A cell of TanStack Table or a render prop is a function the parent calls, not a component
     // that React mounts, so a new one at each render remounts nothing.
     "react/no-unstable-nested-components": ["error", { allowAsProps: true }],

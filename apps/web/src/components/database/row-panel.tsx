@@ -23,6 +23,7 @@ import { RelationField } from "#src/components/database/relation-field";
 import { type Relation, relationOf } from "#src/components/database/relations";
 import { JsonPreview } from "#src/components/json-preview";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
@@ -555,7 +556,8 @@ export function RowPanel({
     >
       <DrawerEdge label={t("row.width")} size={size} />
       <div className="flex items-start gap-2 border-b p-3">
-        <h2
+        <CutText
+          as="h2"
           ref={heading}
           id="data-row-panel"
           tabIndex={-1}
@@ -563,7 +565,7 @@ export function RowPanel({
           title={title}
         >
           {title}
-        </h2>
+        </CutText>
         {!creating && writable && (
           <RemoveButton size="icon-sm" label={t("delete.action")} onClick={onDelete} />
         )}

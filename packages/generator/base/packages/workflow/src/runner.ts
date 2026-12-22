@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { CallsInFlight } from "./calls-in-flight";
 import { decode, encode, encodedSize, type Json, storableText } from "./codec";
 import type {
   Duration,
@@ -14,10 +15,10 @@ import type {
 import { currentStep, type EngineContext, inPlace } from "./current";
 import { MAX_DURATION_MS, toMilliseconds } from "./duration";
 import type { ExecutionOutcome, EngineLogger } from "./engine";
-import { swallowedStatement, WorkflowError } from "./errors";
+import { leftRunning, notInTransaction, swallowedStatement, WorkflowError } from "./errors";
 import { type FaultPoint, type Faults, SimulatedCrash } from "./faults";
 import type { Registry } from "./registry";
-import { type ClaimedRun, LeaseLost, type StepRow, type Store } from "./store";
+import { type ClaimedRun, LeaseLost, type StepRow, type StepWrite, type Store } from "./store";
 import type { TestTools } from "./test-tools";
 import { turnOf, type Turn } from "./turns";
 import type { WakeUp } from "./wake";
@@ -220,6 +221,8 @@ interface Execution {
   fatal?: Error;
   /** The key of the step whose function runs: no other may start meanwhile. */
   stepping?: string | undefined;
+  /** The transaction block that is open: nothing written outside of it may start meanwhile. */
+  transaction?: TransactionBlock | undefined;
   /** Tells the runner the replay is over, while the code of the workflow waits forever. */
   stop: () => void;
 }
@@ -245,11 +248,25 @@ interface RunningStep {
   emissions?: Map<string, number>;
 }
 
+/** A transaction block the code of the workflow is in. */
+interface TransactionBlock {
+  key: string;
+  /** Its transaction; none in the replay of a block that committed, which writes nothing. */
+  tx?: WorkflowDb;
+  /** Its steps and its emissions that have not ended. */
+  calls: CallsInFlight;
+  /** The last of its steps that failed: `thrown` tells whether the block failed on it. */
+  failedStep?: { key: string; write: StepWrite; thrown: Error };
+}
+
 type Failure = { failed: true; error: unknown };
 
 type Settled<T> = { failed: false; value: T } | Failure;
 
 const runningStep = new AsyncLocalStorage<RunningStep>();
+
+/** The block the calling code was written in, which `Execution.transaction` is checked against. */
+const enclosingBlock = new AsyncLocalStorage<TransactionBlock>();
 
 /** Ends the replay on a failure of the engine, which says nothing of the workflow. */
 function haltOn(execution: Execution, error: unknown): Error {
@@ -287,7 +304,7 @@ class DurableContext implements EngineContext {
   }
 
   get db(): WorkflowDb {
-    return runningStep.getStore()?.tx ?? this.store.db;
+    return runningStep.getStore()?.tx ?? enclosingBlock.getStore()?.tx ?? this.store.db;
   }
 
   /** The same context for the same path: it keeps counting the emissions. */
@@ -320,6 +337,38 @@ class DurableContext implements EngineContext {
     throw error;
   }
 
+  private assertOutsideTransaction(method: string) {
+    const block = enclosingBlock.getStore();
+    if (block) {
+      this.refuse(notInTransaction(`${method}()`, block.key));
+    }
+  }
+
+  /**
+   * Code started beside a block without being awaited would write in its transaction, and code a
+   * block left running would write after its commit.
+   */
+  private assertInOpenBlock(what: string) {
+    const open = this.execution.transaction;
+    const written = enclosingBlock.getStore();
+    if (open !== written) {
+      const { key } = (open ?? written)!;
+      this.refuse(
+        new Error(
+          open
+            ? `${what} started while the transaction ${key} ran: await each step, one at a time`
+            : `${what} started after the end of the transaction ${key} it is in: await each step`,
+        ),
+      );
+    }
+  }
+
+  /** A call the block it is in must not end before. Those inside a step end with the step. */
+  private inFlight<T>(call: () => Promise<T>): Promise<T> {
+    const block = runningStep.getStore() ? undefined : enclosingBlock.getStore();
+    return block ? block.calls.track(call()) : call();
+  }
+
   /** `step`, `sleep` and `waitFor` belong to the workflow, not to the function of a step. */
   private assertOutsideStep(method: string) {
     if (runningStep.getStore()) {
@@ -332,10 +381,10 @@ class DurableContext implements EngineContext {
    * never comes out as an error there: an ordinary `catch` would take it for a failure, and an
    * ordinary `finally` would run at each pause. The call waits forever instead, and the runner,
    * told, ends the replay; nothing refers to the waiting code any more. Inside the function of a
-   * step a halt stays a throw: the transaction of the step must roll back.
+   * step, or in a transaction block, a halt stays a throw: the transaction must roll back.
    */
   private async boundary<T>(work: () => Promise<T>): Promise<T> {
-    if (runningStep.getStore()) {
+    if (runningStep.getStore() || enclosingBlock.getStore()?.tx) {
       return work();
     }
     try {
@@ -369,6 +418,7 @@ class DurableContext implements EngineContext {
     if (seen.has(key)) {
       this.refuse(new Error(`The id ${key} is used twice in this run: use ctx.scope in a loop`));
     }
+    this.assertInOpenBlock(key);
     seen.add(key);
     return { key, known: steps.get(key) };
   }
@@ -509,7 +559,7 @@ class DurableContext implements EngineContext {
     fn: (info: StepInfo) => Promise<T>,
     options: StepOptions<T> = {},
   ): Promise<T> {
-    return this.boundary(() => this.runStep(id, fn, options));
+    return this.inFlight(() => this.boundary(() => this.runStep(id, fn, options)));
   }
 
   private async runStep<T>(
@@ -532,6 +582,10 @@ class DurableContext implements EngineContext {
       attempt: (known?.attempts ?? 0) + 1,
     };
     const input = this.journalInput(options);
+    const block = enclosingBlock.getStore();
+    if (block?.tx) {
+      return this.stepInBlock(key, info, fn, options, input, block, block.tx);
+    }
     const { cuts } = this.execution.run;
     if (known?.status === "running" && cuts >= MAX_CUTS) {
       // For good, whatever attempts it has left: each one would cut the app again. The workflow
@@ -562,6 +616,221 @@ class DurableContext implements EngineContext {
     await this.fault("after-checkpoint", key);
     // `row.output` is what Postgres stored: a first execution sees what its replays will.
     return this.completed(key, row.output, options);
+  }
+
+  /**
+   * A step of a transaction block, in a savepoint: its failure undoes it alone, and the workflow may
+   * catch it and go on. Without one, Postgres would refuse every statement after it. Its row is
+   * written in the transaction of the block. Tried once: another attempt is a pause of the run.
+   */
+  private async stepInBlock<T>(
+    key: string,
+    info: StepInfo,
+    fn: (info: StepInfo) => Promise<T>,
+    options: StepOptions<T>,
+    input: Json | undefined,
+    block: TransactionBlock,
+    tx: WorkflowDb,
+  ): Promise<T> {
+    this.execution.stepping = key;
+    let failure: Failure | undefined;
+    try {
+      // Before its function, for its start in the journal: `now()` is that of the block.
+      await engineCall(this.execution, () => this.writeStarted(tx, key, input));
+      const row = await tx.transaction(async (savepoint) => {
+        const result = await this.callFunction({ key, tx: savepoint }, info, fn);
+        if (result.failed) {
+          failure = result;
+          throw result.error;
+        }
+        await this.fault("before-checkpoint", key);
+        return this.store.writeStep(savepoint, this.runId, key, {
+          status: "completed",
+          attempts: info.attempt,
+          output: result.value,
+          error: null,
+        });
+      });
+      return this.completed(key, row.output, options);
+    } catch (error) {
+      const swallowed = failure ? undefined : swallowedStatement(error);
+      if (!failure && !swallowed) {
+        throw haltOn(this.execution, error);
+      }
+      this.assertRunning();
+      return await this.failInBlock(
+        key,
+        info,
+        options,
+        swallowed ?? failure?.error,
+        input,
+        block,
+        tx,
+      );
+    } finally {
+      this.execution.stepping = undefined;
+    }
+  }
+
+  private async failInBlock<T>(
+    key: string,
+    info: StepInfo,
+    options: StepOptions<T>,
+    thrown: unknown,
+    input: Json | undefined,
+    block: TransactionBlock,
+    tx: WorkflowDb,
+  ): Promise<T> {
+    const error = serializeError(thrown);
+    const write = { attempts: info.attempt, error, input };
+    if (options.onFailure?.action === "skip") {
+      const output = this.checkedOutput(options.onFailure.value);
+      const row = await engineCall(this.execution, () =>
+        this.store.writeStep(tx, this.runId, key, { ...write, status: "skipped", output }),
+      );
+      return decode(row.output) as T;
+    }
+    const failed: StepWrite = { ...write, status: "failed" };
+    // For a workflow that catches it and goes on: the replay of the block throws it again. This row
+    // is kept only if the block commits, and it says so: a retry of the run then leaves it.
+    const caught = { ...(error as Record<string, Json>), caughtIn: block.key };
+    await engineCall(this.execution, () =>
+      this.store.writeStep(tx, this.runId, key, { ...failed, error: caught }),
+    );
+    const failure = stepFailure(error);
+    block.failedStep = { key, write: failed, thrown: failure };
+    throw failure;
+  }
+
+  /**
+   * Several steps in one transaction. Committed, a replay runs its code again and finds
+   * its steps recorded, as in a group; failed, a replay throws what it threw without running it.
+   */
+  transaction<T>(id: string, work: (ctx: EngineContext) => Promise<T>): Promise<T> {
+    return this.boundary(() => this.runTransaction(id, work));
+  }
+
+  private async runTransaction<T>(
+    id: string,
+    work: (ctx: EngineContext) => Promise<T>,
+  ): Promise<T> {
+    this.assertOutsideTransaction("transaction");
+    const { key, known } = this.enter("transaction", id);
+    const block: TransactionBlock = { key, calls: new CallsInFlight() };
+    // Open before anything is awaited: what starts beside it meanwhile is refused.
+    this.execution.transaction = block;
+    try {
+      return await this.runBlock(block, known, id, work);
+    } finally {
+      this.execution.transaction = undefined;
+    }
+  }
+
+  private async runBlock<T>(
+    block: TransactionBlock,
+    known: StepRow | undefined,
+    id: string,
+    work: (ctx: EngineContext) => Promise<T>,
+  ): Promise<T> {
+    const { key } = block;
+    if (known?.status === "completed") {
+      return this.inBlock(block, id, work);
+    }
+    if (known?.status === "failed") {
+      throw stepFailure(known.error);
+    }
+    const { cuts } = this.execution.run;
+    if (known?.status === "running" && cuts >= MAX_CUTS) {
+      return this.failBlock(block, new InterruptedError("step", cuts));
+    }
+    if (
+      this.execution.deps.testTools?.stopsAt(this.runId, this.execution.slug, key, { holds: true })
+    ) {
+      await this.beginStep((tx) => this.store.pause(tx, this.runId, key, undefined));
+      return this.throwSuspend();
+    }
+    // Its own transaction, as for a transactional step: a cut in the block is counted on its row.
+    await this.beginStep((tx) => this.writeStarted(tx, key, undefined));
+
+    const undosFrom = this.execution.undos.length;
+    let failure: Failure | undefined;
+    let committed: { value: T; row: StepRow };
+    try {
+      committed = await this.store.transaction(async (tx) => {
+        block.tx = tx;
+        const result = await this.settle(() => this.inBlock(block, id, work));
+        if (result.failed) {
+          failure = result;
+          throw result.error;
+        }
+        // Only now does anything lock the row of the run: held during the block, that lock would
+        // stop the heartbeat (see Store.guard), and the lease would run out.
+        await this.store.guard(tx, this.runId, this.leaseOwner);
+        const row = await this.store.writeStep(tx, this.runId, key, {
+          status: "completed",
+          attempts: 1,
+          error: null,
+        });
+        await this.wentOn(tx);
+        await this.fault("before-commit", key);
+        return { value: result.value, row };
+      });
+    } catch (error) {
+      // Rolled back, its steps did nothing: there is nothing to undo.
+      this.execution.undos.splice(undosFrom);
+      const { fatal, halt } = this.execution;
+      if (fatal && !halt) {
+        // A misuse of the engine in the block fails the run as it is, not as a failure of the engine.
+        return this.failBlock(block, fatal);
+      }
+      this.assertRunning();
+      const swallowed = failure ? undefined : swallowedStatement(error);
+      if (!failure && !swallowed) {
+        throw haltOn(this.execution, error);
+      }
+      return this.failBlock(block, swallowed ?? failure?.error);
+    }
+    this.execution.steps.set(key, committed.row);
+    await this.fault("after-checkpoint", key);
+    return committed.value;
+  }
+
+  private async inBlock<T>(
+    block: TransactionBlock,
+    id: string,
+    work: (ctx: EngineContext) => Promise<T>,
+  ): Promise<T> {
+    const ended = await enclosingBlock
+      .run(block, () => work(this.scope(id) as DurableContext))
+      .then(
+        (value) => ({ failed: false, value }) as const,
+        (error: unknown) => ({ failed: true, error }) as const,
+      );
+    if (block.calls.some) {
+      this.execution.fatal ??= leftRunning(block.key);
+      await block.calls.ended();
+    }
+    this.assertRunning();
+    if (ended.failed) {
+      throw ended.error;
+    }
+    return ended.value;
+  }
+
+  /** The rollback took the rows of its steps: that of the step it failed on is written again. */
+  private async failBlock(block: TransactionBlock, thrown: unknown): Promise<never> {
+    const { key, failedStep } = block;
+    const error = serializeError(thrown);
+    const row = await this.guarded(async (tx) => {
+      await this.wentOn(tx);
+      if (failedStep && failedStep.thrown === thrown) {
+        await this.store.writeStep(tx, this.runId, failedStep.key, failedStep.write);
+      }
+      return this.store.writeStep(tx, this.runId, key, { status: "failed", attempts: 1, error });
+    });
+    this.execution.steps.set(key, row);
+    this.assertRunning();
+    throw stepFailure(error);
   }
 
   /** What a completed step gives. On a replay too, it puts its undo back on the list. */
@@ -744,6 +1013,7 @@ class DurableContext implements EngineContext {
     return this.boundary(async () => {
       this.assertRunning();
       this.assertOutsideStep("rollback");
+      this.assertOutsideTransaction("rollback");
       const block = this.execution.blocks.at(-1);
       if (!block?.catching) {
         this.refuse(new Error("ctx.rollback belongs in the catch of a ctx.try"));
@@ -761,6 +1031,7 @@ class DurableContext implements EngineContext {
     return this.boundary(async () => {
       this.assertRunning();
       this.assertOutsideStep("rollback");
+      this.assertOutsideTransaction("rollback");
       await this.undoFrom(index);
     });
   }
@@ -811,6 +1082,7 @@ class DurableContext implements EngineContext {
   }
 
   private async runSleep(id: string, duration: Duration): Promise<void> {
+    this.assertOutsideTransaction("sleep");
     const { key, known } = this.enter("sleep", id);
     if (known?.status === "completed") {
       return;
@@ -845,6 +1117,7 @@ class DurableContext implements EngineContext {
   }
 
   private async runWaitFor<T>(id: string, event: string, options: WaitOptions): Promise<T | null> {
+    this.assertOutsideTransaction("waitFor");
     const { key, known } = this.enter("waitFor", id);
     if (known?.status === "completed") {
       return decode(known.output) as T | null;
@@ -885,7 +1158,7 @@ class DurableContext implements EngineContext {
   }
 
   emit(event: string, payload: unknown): Promise<void> {
-    return this.boundary(() => this.runEmit(event, payload));
+    return this.inFlight(() => this.boundary(() => this.runEmit(event, payload)));
   }
 
   private async runEmit(event: string, payload: unknown): Promise<void> {
@@ -893,12 +1166,21 @@ class DurableContext implements EngineContext {
     const encoded = this.execution.deps.registry.encodePayload(event, payload);
     const step = runningStep.getStore();
 
-    if (step?.tx) {
-      // It commits, or rolls back, with its step: nothing to remember.
-      await this.store.insertOccurrence(step.tx, event, encoded, {
+    if (!step) {
+      this.assertInOpenBlock(`The emission of ${event}`);
+    }
+
+    // It commits, or rolls back, with its step or its block: nothing to remember.
+    const within = step ?? enclosingBlock.getStore();
+    if (within?.tx) {
+      await this.store.insertOccurrence(within.tx, event, encoded, {
         runId: this.runId,
-        stepKey: step.key,
+        stepKey: within.key,
       });
+      return;
+    }
+    if (within && !step) {
+      // The replay of a block that committed, and its emissions with it.
       return;
     }
 
@@ -931,6 +1213,7 @@ class DurableContext implements EngineContext {
     // The run it starts would outlive a rollback of the step: an event, which commits with it, is
     // what a transactional step sends.
     if (step?.tx) throw new Error("launch() is not for a transactional step: emit an event");
+    this.assertOutsideTransaction("launch");
     const ranks = step?.emissions ?? this.emissions;
     const name = `launch:${workflow}`;
     const rank = ranks.get(name) ?? 0;

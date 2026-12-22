@@ -11,6 +11,7 @@ import {
   type LucideIcon,
   Moon,
   OctagonX,
+  CornerDownLeft,
   Plus,
   Puzzle,
   Repeat,
@@ -142,6 +143,7 @@ type Kind =
   | "launch"
   | "call"
   | "node"
+  | "return"
   | "fail";
 
 /** The kinds that read or write a row of a table: the menu asks which. */
@@ -255,7 +257,7 @@ const CATALOGUE: readonly { id: Section; kinds: readonly Kind[] }[] = [
   { id: "control", kinds: ["if", "switch", "for", "while", "try", "group", "sleep"] },
   { id: "calls", kinds: ["http", "code", "launch", "call"] },
   { id: "events", kinds: ["emit", "wait"] },
-  { id: "end", kinds: ["fail"] },
+  { id: "end", kinds: ["return", "fail"] },
 ];
 
 const ICONS: Record<Kind, LucideIcon> = {
@@ -281,6 +283,7 @@ const ICONS: Record<Kind, LucideIcon> = {
   node: Puzzle,
   emit: Send,
   wait: Hourglass,
+  return: CornerDownLeft,
   fail: OctagonX,
 };
 
@@ -406,6 +409,8 @@ function partOf(
             fields: node.fields,
           }
         : i18n.t("parts:add.no.node");
+    case "return":
+      return { kind: "return" };
     case "fail":
       return { kind: "fail", status: 500, message: "Failed" };
   }
