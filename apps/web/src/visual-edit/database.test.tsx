@@ -381,7 +381,7 @@ type Input = z.output<typeof chargeInput>;
     // With a message in French, which the client of the route reads: the engine's own is in
     // English (test of 2026-12-13, J20).
     expect(formats.at(-1)).toContain(
-      '.where(eq(ordersTable.id, orderId)).returning();\n    if (rows.length === 0) {\n      throw new WorkflowError(409, "Aucune ligne de orders n\'a été changée.");\n    }',
+      '.where(eq(ordersTable.id, orderId)).returning();\n    if (rows.length === 0) {\n      throw new WorkflowError(404, "Aucune ligne de orders n\'a été changée.");\n    }',
     );
     await expect
       .element(drawer.getByRole("textbox", { name: "Message" }), SOON)
@@ -390,7 +390,7 @@ type Input = z.output<typeof chargeInput>;
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('throw new WorkflowError(409, "Already shipped");');
+      .toContain('throw new WorkflowError(404, "Already shipped");');
 
     await noRow.getByRole("button", { name: "Continuer", exact: true }).click();
     await expect.poll(() => formats.at(-1), SOON).not.toContain("rows.length");
