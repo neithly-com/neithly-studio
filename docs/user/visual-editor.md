@@ -48,6 +48,10 @@ The drawer starts with the **Table**.
 - **Add a computed column**: **Join text**, **Calculate** or **Date**, built from lists. **Advanced** takes an expression (`first_name || ' ' || last_name`, `total_cents * 2`) with `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` and `add_days`.
 - **Aggregate a column** gives the **Sum**, **Average**, **Minimum** or **Maximum** of a column of numbers.
 
+## Extension steps
+
+A step that runs a node of an extension has the name and the icon of that node. Its drawer is a **Form** of what the node asks: a value per field, with its type and its limits, and the word **Required** beside the name of a field you must give. **Code** shows the call instead. A field that is not required is taken off with its red trash can.
+
 ## What starts a workflow
 
 The **Settings** tab shows it. Change an event by choosing another one. For any other start (http, cron, table, discord), use **Kind of start**.

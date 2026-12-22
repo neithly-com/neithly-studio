@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import { CodeBlock } from "#src/components/code-text";
+import { useDescribed, useNodeOfStep } from "#src/components/extension-nodes/known-nodes";
+import { handsOver, NodeForm, NodeSummary } from "#src/components/extension-nodes/node-form";
 import { FormError } from "#src/components/form";
 import { CodeBlockField } from "#src/components/organigram/code-block-field";
 import type { OpenFor } from "#src/components/organigram/node-menu";
-import { caseName, describe, lines } from "#src/components/organigram/outline-words";
+import { caseName, lines } from "#src/components/organigram/outline-words";
 import { type MakeEdit, type PartAt, PartSettings } from "#src/components/organigram/part-settings";
 import { hasValues, PartValues, type ValuesContext } from "#src/components/organigram/part-values";
 import { ActionList, actionRows, hasActions } from "#src/components/organigram/step-actions";
@@ -31,7 +33,7 @@ const SETTINGS = new Set<OutlineNode["kind"]>([
   "code",
 ]);
 
-/** How the drawer shows a database step: the form of its query, or the code of its method. */
+/** How the drawer shows a step with a form, a query or a node: that form, or the code of its method. */
 type View = "form" | "code";
 
 const VIEWS = ["form", "code"] as const satisfies View[];
@@ -156,7 +158,10 @@ export function StepDrawer({
   openFor?: OpenFor | undefined;
 }) {
   const { t } = useTranslation(["parts", "common"]);
-  const { icon: Icon, type, title, detail } = describe(node);
+  const { icon: Icon, type, title, detail } = useDescribed(node);
+  // The node of an extension it runs, whose fields are its form (ADR 0068).
+  const known = useNodeOfStep(node);
+  const call = node.kind === "step" ? node.node : undefined;
   // What a step does, a row each (P11 C): its section says it, in place of its detail.
   const acted = hasActions(node) ? actionRows(node.actions) : undefined;
   // Supprimer asks first; why it could not be removed.
@@ -198,7 +203,7 @@ export function StepDrawer({
   const inside = placesIn(node);
   const disabled = readOnly !== undefined || locked;
   // The code of a step written as a method (F-tiroirs-donnees): a database step shows it in
-  // place of the form of its query, on its « Code » side; a step whose method no form says shows
+  // place of the form of its query, and a node of an extension in place of its fields, on its « Code » side; a step whose method no form says shows
   // it as a block of code. An HTTP step keeps its form alone.
   const methodAt = node.kind === "step" ? node.method : undefined;
   const shown = useMemo(
@@ -210,6 +215,7 @@ export function StepDrawer({
   const noForm =
     node.kind === "step" &&
     shown !== undefined &&
+    !known &&
     node.database === undefined &&
     !(node.request && !node.calls);
   const methodField =
@@ -261,7 +267,8 @@ export function StepDrawer({
               hasValues(node) &&
               !(["if", "for", "switch"].includes(node.kind) && readOnly !== undefined))) && (
             <section aria-label={t("drawer.settings")} className="flex flex-col gap-4">
-              {query && (
+              {known && <NodeSummary node={known} />}
+              {(query || (known && methodField)) && (
                 <Segmented
                   label={t("drawer.view")}
                   size="sm"
@@ -276,17 +283,19 @@ export function StepDrawer({
                   {t("drawer.readOnly", { reason: readOnly })}
                 </p>
               )}
-              {values && hasValues(node) && (
-                <PartValues
-                  node={node}
-                  part={part}
-                  context={values}
-                  readOnly={readOnly !== undefined}
-                  disabled={disabled}
-                  onEdit={onEdit}
-                  queryCode={query && view === "code" ? methodField : undefined}
-                />
-              )}
+              {values &&
+                hasValues(node) &&
+                !(known && node.kind === "step" && handsOver(node.inputs)) && (
+                  <PartValues
+                    node={node}
+                    part={part}
+                    context={values}
+                    readOnly={readOnly !== undefined}
+                    disabled={disabled}
+                    onEdit={onEdit}
+                    queryCode={query && view === "code" ? methodField : undefined}
+                  />
+                )}
               {node.kind === "transaction" && (
                 <p className="text-xs text-muted-foreground">{t("transactionBlockHint")}</p>
               )}
@@ -294,6 +303,21 @@ export function StepDrawer({
               {node.kind === "step" && node.does === "transaction" && !node.database && (
                 <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
               )}
+              {known &&
+                call &&
+                (view === "code" && methodField
+                  ? methodField
+                  : values && (
+                      <NodeForm
+                        node={known}
+                        call={call}
+                        part={part}
+                        context={values}
+                        readOnly={readOnly !== undefined}
+                        disabled={disabled}
+                        onEdit={onEdit}
+                      />
+                    ))}
               {noForm && methodField}
               {node.kind === "code" ? (
                 text !== undefined && (

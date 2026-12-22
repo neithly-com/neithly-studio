@@ -272,6 +272,43 @@ export const ownersTable = pgTable("owners", { id: uuid().primaryKey() });
     expect(workflow.isError).toBeFalsy();
   });
 
+  it("add the uniqueness and the indexes of a new table, refusing an unknown column", async () => {
+    const { client, puts } = await connect();
+    const table = {
+      ...base,
+      name: "pets",
+      columns: [{ name: "chip", type: "string", unique: true }],
+    };
+    const result = await client.callTool({
+      name: "create_table",
+      arguments: { ...table, indexes: [{ kind: "unique", columns: ["chip", "created_at"] }] },
+    });
+    expect(result.isError).toBeFalsy();
+    const written = puts[0]!.drafts.find((item) => item.path.endsWith("pets.table.ts"))!.content;
+    expect(written).toContain(".unique()");
+    expect(written).toMatch(/unique\([^)]*\)\.on\(/);
+    const refused = await client.callTool({
+      name: "create_table",
+      arguments: { ...table, indexes: [{ kind: "index", columns: ["nope"] }] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(puts).toHaveLength(1);
+  });
+
+  it("make a folder a module, imported by the module above", async () => {
+    const { client, puts } = await connect();
+    const result = await client.callTool({
+      name: "create_module",
+      arguments: { ...base, folder: "apps/api/src/orders/shipping" },
+    });
+    expect(result.isError).toBeFalsy();
+    const drafts = puts[0]!.drafts;
+    expect(drafts.find((item) => item.path === MODULE)!.content).toContain("OrdersShippingModule");
+    expect(drafts.map((item) => item.path)).toContain(
+      "apps/api/src/orders/shipping/shipping.module.ts",
+    );
+  });
+
   it("refuse a relation to a table that does not exist, naming those that do", async () => {
     const { client, puts } = await connect();
     const result = await client.callTool({

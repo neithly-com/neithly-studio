@@ -75,6 +75,8 @@ forms; this guide says how they look and respond.
 - A value among a closed list (an enum) is a chip (`ValueChip`), and one to choose among at most
   eight is a group of `ToggleChip` (`ChoiceChips`). What an extension brought into a project wears
   the tag of that extension (`ExtensionTag`).
+- A field that must be given, in a form built from what an extension declares, wears the word "Required"
+  at the right of its name (`tag` of `ValueEditor`); no sentence under it says the same.
 - A segmented switch between two views (form / code) takes the full width of its panel, and so
   does the choice of a setting in the drawer of a step ("If the step fails again", "No row");
   any other switch keeps its own size.

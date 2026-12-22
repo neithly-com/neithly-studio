@@ -48,6 +48,10 @@ Le tiroir commence par la **Table**.
 - **Ajouter une colonne calculée** : **Concaténer**, **Calcul** ou **Date**, construits avec des listes. **Avancé** prend une expression (`prenom || ' ' || nom`, `total_cents * 2`) avec `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` et `add_days`.
 - **Calculer sur une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres.
 
+## Les pas d'extension
+
+Un pas qui lance un nœud d'une extension a le nom et l'icône de ce nœud. Son tiroir est un **Formulaire** de ce que le nœud demande : une valeur par champ, avec son type et ses limites, et le mot **Obligatoire** à côté du nom d'un champ à donner. **Code** montre l'appel à la place. Un champ qui n'est pas obligatoire se retire avec sa poubelle rouge.
+
 ## Ce qui lance un workflow
 
 L'onglet **Réglages** le montre. Changez d'événement en en choisissant un autre. Pour tout autre départ (http, cron, table, discord), utilisez **Type de départ**.
