@@ -14,7 +14,7 @@ const BEFORE = "async function body() {\n";
 const AFTER = "\n}";
 
 /** Whether a line that starts at `offset` starts inside a template, not in what it puts in. */
-function inTemplate(source: Source, offset: number) {
+export function inTemplate(source: Source, offset: number) {
   for (let node: SyntaxNode | null = source.top.resolveInner(offset, 1); node; node = node.parent) {
     if (node.name === "Interpolation") return false;
     if (node.name === "TemplateString") return node.from < offset;
