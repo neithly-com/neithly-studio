@@ -1,0 +1,42 @@
+# Qui peut appeler une route
+
+Chaque workflow HTTP dit qui peut l'appeler, dans **Accès** : dans la fenêtre d'un nouveau workflow, puis dans son onglet **Réglages**.
+
+| Accès                    | Qui peut appeler                                                        |
+| ------------------------ | ----------------------------------------------------------------------- |
+| **Protégée par la clé**  | Un programme qui envoie la clé de l'API, dans `x-api-key`               |
+| **Utilisateur connecté** | Une personne connectée à votre application, ou certains rôles seulement |
+| **Publique**             | Quiconque connaît l'adresse                                             |
+
+La clé est l'`API_KEY` de l'application : [qui la donne](code-reference.md#who-can-call-a-route).
+
+## Un utilisateur connecté
+
+La personne se connecte avec un module de l'application, comme Basic Auth. Sans lui, la route refuse tout le monde : les réglages disent **Aucune méthode de connexion**, et **Ajouter** ouvre les extensions qui en apportent une.
+
+La première route qui demande un utilisateur connecté ajoute, en brouillon, la table `auth_users`, la liste des rôles et la garde. Commitez-les avec le workflow : l'outil écrit la migration.
+
+Les valeurs d'un nœud proposent alors `currentUser.id`, `currentUser.name` et `currentUser.role`. Le nom et le rôle peuvent être vides.
+
+- Une personne qui n'est pas connectée reçoit un 401.
+- Un workflow lancé par un événement, ou par un autre workflow, n'a pas d'utilisateur connecté : donnez-lui l'id de la personne dans son entrée.
+- Le code qui écrit dans `auth_users` est signalé comme une erreur : personne ne doit pouvoir se donner un rôle.
+
+> Si **Accès** ne propose pas l'utilisateur connecté, le projet est plus ancien : commencez par [mettre à jour le code de l'outil](branches.md#updating-the-code-of-the-tool).
+
+## Les rôles
+
+**Rôles**, à côté d'**Accès**, dit quels rôles la route accepte. Tapez un nouveau rôle pour le créer. Avec **Tous**, toute personne connectée peut appeler ; sinon, une personne qui a un autre rôle, ou aucun, reçoit un 403.
+
+Une personne a un seul rôle au plus, et aucun à son premier appel.
+
+## Donner un rôle, ou bloquer une personne
+
+Une personne a une ligne dans `auth_users` dès son premier appel. Ouvrez-la dans la page [Base de données](runs.md#the-database) de l'environnement :
+
+- en Local, en Dev ou dans tout environnement non protégé, changez la ligne ;
+- dans un environnement protégé, un admin de l'outil choisit **Modifier l'accès**, puis tape le nom de l'environnement. L'activité de **Personnes** garde qui l'a fait.
+
+Un rôle retiré, ou une personne bloquée, compte dès son prochain appel.
+
+> Bloquez quelqu'un plutôt que de supprimer sa ligne : une ligne supprimée revient à son prochain appel, sans le blocage.

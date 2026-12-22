@@ -66,7 +66,7 @@ Une route qu'un workflow sert est publique tant que vous ne la protégez pas : �
 l'API dans l'en-tête `x-api-key`, et refuse les autres par un 401. La clé est `API_KEY` : donnez-la
 à ceux qui appellent, et gardez-la à part de `ADMIN_API_KEY`, que seul l'outil utilise. Sans
 `API_KEY`, une route protégée refuse tous les appels. L'OpenAPI de l'API dit quelles routes
-demandent la clé.
+demandent la clé. Une route peut aussi demander un [utilisateur connecté](access.md).
 
 | Où                    | Qui règle `API_KEY` et les secrets qu'un module génère                                      |
 | --------------------- | ------------------------------------------------------------------------------------------- |

@@ -28,7 +28,7 @@ environnements qui suivent `dev` : Local, sur votre machine, et Dev, que l'outil
    **Nouveau workflow**.
 2. Nommez-le, choisissez **Requête HTTP** comme déclencheur, avec la méthode `POST` et un chemin comme
    `/hello`. Dans un projet qui a la clé de l'API, **Accès** dit qui peut l'appeler : la clé (par
-   défaut) ou tout le monde ; l'onglet **Réglages** du workflow la change ensuite.
+   défaut), un [utilisateur connecté](access.md) ou tout le monde ; l'onglet **Réglages** du workflow la change ensuite.
 3. Choisissez **Créer**. Le workflow s'ouvre en organigramme.
 4. Utilisez un **+** de l'organigramme pour ajouter un nœud : une étape de code, une condition, un
    sommeil, un appel HTTP… Sélectionnez un nœud pour le changer dans le tiroir.
