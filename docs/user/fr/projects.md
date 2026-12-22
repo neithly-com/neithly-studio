@@ -91,7 +91,10 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 - Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions
   typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec
   `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et
-  `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas.
+  `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas. Les étapes
+  qui appellent encore `runExtensionNode(…)`, l'ancienne forme, sont converties en ces fonctions
+  dans la même branche quand l'outil est sûr qu'elles disent la même chose ; les autres marchent
+  toujours telles quelles.
 - Avec un projet ouvert, la page d'un module propose **Ajouter aux applications de** ce projet :
   choisissez la branche (celle où s'ouvre l'éditeur, par défaut), les applications (celles d'un
   autre type sont grisées) et ses réglages, et la fenêtre montre ce qu'il écrirait : fichiers,
@@ -140,7 +143,7 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 ## Avec ou sans remote
 
 Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](installation.md#back-up),
-ou téléchargez le code depuis **Réglages du projet › Dépôt** (la branche de Dev, en zip).
+ou téléchargez le code depuis **Réglages du projet › Dépôt**.
 
 Pour relier un remote, créez un dépôt vide chez votre hébergeur, et un jeton qui peut lire et pousser.
 Donnez les deux dans les réglages : l'adresse dans son champ, le jeton une seule fois, dans la fenêtre

@@ -88,7 +88,9 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 - The nodes a module brings are called from the code of a workflow as typed functions, by the name
   of the module: `BasicAuth.hashPassword({ password })`, with
   `import { BasicAuth } from "#src/extensions"`. The tool writes that file and
-  `packages/extension-sdk` again on each change of an extension: do not edit them.
+  `packages/extension-sdk` again on each change of an extension: do not edit them. Steps that still call
+  `runExtensionNode(…)`, the older form, are turned into these functions in the same branch when the
+  tool can tell they mean the same; the others keep working as they are.
 - With a project open, the page of a module offers **Add to the applications of** the project:
   pick the branch (the one the editor opens on, by default), the applications (those of another
   kind are greyed out) and its settings, and the dialog shows what it would write: files, tables,
@@ -135,7 +137,7 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 ## With or without a remote
 
 Without a remote, the code lives only in the tool: [back up its volume](installation.md#back-up),
-or download the code from **Project settings › Repository** (the branch of Dev, as a zip).
+or download the code from **Project settings › Repository**.
 
 To link a remote, create an empty repository at your host, and a token that can read and push. Give
 both in the settings: the address in its field, the token once, in the dialog of **Give the token**.
