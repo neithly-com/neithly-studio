@@ -31,6 +31,9 @@ export interface Api {
   send: (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<unknown>;
 }
 
+/** Longer than the 35 s the API gives the test mode, or a call that acted reads as unanswered. */
+const TIMEOUT_MS = 40_000;
+
 async function messageOf(response: Response) {
   try {
     const body = (await response.json()) as { message?: unknown };
@@ -63,7 +66,7 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
           ...(credentials.key ? { authorization: `Bearer ${credentials.key}` } : {}),
         },
         redirect: "manual",
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
       throw new ApiError(`The tool does not answer at ${base}`);

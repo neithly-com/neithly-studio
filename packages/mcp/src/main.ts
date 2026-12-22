@@ -20,7 +20,7 @@ the tool has no account yet, no key is needed.
 `;
 
 /** The headers `NOCODE_HEADERS` gives: undefined when unset, null when it cannot be sent. */
-function headersFrom(value: string | undefined) {
+export function headersFrom(value: string | undefined) {
   if (!value?.trim()) return undefined;
   try {
     const parsed: unknown = JSON.parse(value);

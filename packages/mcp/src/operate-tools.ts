@@ -127,6 +127,8 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
     "Deploys Dev again from the head of its branch; `anyway: true` deploys even when a migration could not be written. Answers the job: follow it with get_job. Example: {projectId, environmentId}.",
     { projectId, environmentId, anyway: z.boolean().optional() },
     ({ anyway, ...input }) => [`${environment(input)}/dev/deploy`, { anyway }],
+    // Its migrations run on the data of Dev, and may drop a table.
+    { destructive: true },
   );
   const application = { projectId, environmentId, applicationId };
   act(

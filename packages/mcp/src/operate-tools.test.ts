@@ -3,7 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
 
 import { createApi } from "#src/api";
-import { run } from "#src/main";
+import { headersFrom, run } from "#src/main";
 import { createServer } from "#src/server";
 
 const P = "11111111-1111-4111-8111-111111111111";
@@ -74,7 +74,7 @@ describe("the tools that create, check and try", () => {
     const marked = (await client.listTools()).tools
       .filter((tool) => tool.annotations?.destructiveHint === true)
       .map((tool) => tool.name);
-    expect(marked.toSorted()).toEqual(["call_route", "send_event"]);
+    expect(marked.toSorted()).toEqual(["call_route", "deploy_dev", "send_event"]);
   });
 
   it("make a project with its applications, then its repository", async () => {
@@ -121,6 +121,13 @@ describe("the tools that create, check and try", () => {
     await client.callTool({ name: "get_dev", arguments: dev });
     expect(calls[0]!.headers.get("cf-access-client-id")).toBe("abc");
     expect(calls[0]!.headers.get("authorization")).toBe("Bearer nck_s");
+  });
+
+  it("lower cases the names of NOCODE_HEADERS, so that one of the server replaces them", () => {
+    expect(headersFrom('{"Authorization":"x","CF-Access-Client-Id":"abc"}')).toEqual({
+      authorization: "x",
+      "cf-access-client-id": "abc",
+    });
   });
 
   it.each(["not json s3cret", '["s3cret"]', '{"a":1,"b":"s3cret"}', '{"bad name":"s3cret"}'])(
