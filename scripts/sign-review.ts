@@ -5,7 +5,7 @@
  * on the last commit of each open pull request to `dev` as a review of the App: an approval, or a
  * request for changes. It never decides anything itself.
  */
-import { type Review, verdictOn, type Verdict } from "#scripts/review-gate";
+import { type Review, verdictOf, verdictOn, type Verdict } from "#scripts/review-gate";
 
 /** The App that signs. Its reviews are read back, so that a verdict is signed once. */
 export const SIGNER = "eunbi-the-ferret[bot]";
@@ -14,7 +14,9 @@ export type SignEvent = "APPROVE" | "REQUEST_CHANGES";
 
 /**
  * What the App posts on a commit: the last verdict that one of the `admins` gave on it, unless the
- * App already gave the same one. `admins` never holds the App itself.
+ * App already gave the same one. `admins` never holds the App itself. An approval the App signed
+ * whose verdict was then taken back (edited into a plain comment, dismissed) is refused: without it,
+ * the App's approval would keep `reviewer-approval` green on its own.
  */
 export function signatureFor(
   commit: string,
@@ -22,14 +24,18 @@ export function signatureFor(
   admins: ReadonlySet<string>,
 ): SignEvent | undefined {
   const asked = verdictOn(commit, reviews, admins);
-  if (asked === undefined) return undefined;
   const signed: Verdict | undefined = verdictOn(commit, reviews, new Set([SIGNER]));
+  if (asked === undefined) return signed === "approved" ? "REQUEST_CHANGES" : undefined;
   if (signed === asked) return undefined;
   return asked === "approved" ? "APPROVE" : "REQUEST_CHANGES";
 }
 
-/** The text of the App's review: it says whose verdict it signs, in the words the gate reads. */
-export function bodyFor(event: SignEvent, source: string) {
+/**
+ * The text of the App's review, in the words the gate reads: the review it signs, or, with none,
+ * that the verdict it had signed was taken back.
+ */
+export function bodyFor(event: SignEvent, source: string | undefined) {
+  if (source === undefined) return "Blocked by reviewer: the verdict signed here was taken back.";
   const verdict = event === "APPROVE" ? "Approved by reviewer" : "Blocked by reviewer";
   return `${verdict}: signed for the review ${source}.`;
 }
@@ -91,15 +97,19 @@ async function sign(read: string, write: string, repository: string, pull: PullR
   const admins = await adminsAmong(read, repository, authors);
   const event = signatureFor(commit, reviews, admins);
   if (!event) return;
+  // The review whose verdict is signed: the last one that gave a verdict, not a later comment.
   const source = reviews.findLast(
-    (review) => review.commit_id === commit && admins.has(review.user?.login ?? ""),
+    (review) =>
+      review.commit_id === commit &&
+      admins.has(review.user?.login ?? "") &&
+      verdictOf(review) !== undefined,
   );
   await github(write, `repos/${repository}/pulls/${pull.number}/reviews`, {
     method: "POST",
     body: JSON.stringify({
       commit_id: commit,
       event,
-      body: bodyFor(event, source?.html_url ?? `#${pull.number}`),
+      body: bodyFor(event, source?.html_url),
     }),
   });
   console.log(`#${pull.number} ${commit}: ${event}`);

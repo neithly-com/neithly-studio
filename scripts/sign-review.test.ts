@@ -37,6 +37,15 @@ describe("signatureFor", () => {
     expect(signatureFor(HEAD, blockedThenApproved, ADMINS)).toBe("APPROVE");
   });
 
+  it("refuses an approval it signed once the verdict is taken back", () => {
+    const edited = [review("Looks fine"), signed("APPROVED")];
+    expect(signatureFor(HEAD, edited, ADMINS)).toBe("REQUEST_CHANGES");
+    const dismissed = [review(APPROVED, { state: "DISMISSED" }), signed("APPROVED")];
+    expect(signatureFor(HEAD, dismissed, ADMINS)).toBe("REQUEST_CHANGES");
+    // Already refused: nothing more to post.
+    expect(signatureFor(HEAD, [...edited, signed("CHANGES_REQUESTED")], ADMINS)).toBeUndefined();
+  });
+
   it("signs nothing without a verdict on the last commit", () => {
     expect(signatureFor(HEAD, [], ADMINS)).toBeUndefined();
     expect(signatureFor(HEAD, [review("Looks fine")], ADMINS)).toBeUndefined();
@@ -48,8 +57,9 @@ describe("signatureFor", () => {
     const stranger = review(APPROVED, { user: { login: "stranger" } });
     expect(signatureFor(HEAD, [stranger], ADMINS)).toBeUndefined();
     expect(signatureFor(HEAD, [review(APPROVED, { user: null })], ADMINS)).toBeUndefined();
-    // The App's own review is not a verdict to sign: it would approve itself.
-    expect(signatureFor(HEAD, [signed("APPROVED")], ADMINS)).toBeUndefined();
+    // The App's own approval is no verdict to sign: with no administrator's behind it, it is refused.
+    expect(signatureFor(HEAD, [signed("APPROVED")], ADMINS)).toBe("REQUEST_CHANGES");
+    expect(signatureFor(HEAD, [signed("CHANGES_REQUESTED")], ADMINS)).toBeUndefined();
     // A stranger's approval after a refusal changes nothing.
     expect(signatureFor(HEAD, [review(BLOCKED), stranger], ADMINS)).toBe("REQUEST_CHANGES");
   });
@@ -60,5 +70,6 @@ describe("bodyFor", () => {
     const url = "https://github.com/o/r/pull/1#pullrequestreview-2";
     expect(bodyFor("APPROVE", url)).toBe(`Approved by reviewer: signed for the review ${url}.`);
     expect(bodyFor("REQUEST_CHANGES", url)).toMatch(/^Blocked by reviewer: /);
+    expect(bodyFor("REQUEST_CHANGES", undefined)).toMatch(/^Blocked by reviewer: .*taken back/);
   });
 });

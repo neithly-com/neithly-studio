@@ -33,6 +33,8 @@ flowchart LR
    request for changes. It never decides anything itself.
 2. **Once per verdict.** The App's own review wakes `Review`, then this workflow again: it finds the
    verdict already signed and stops. A new verdict of the administrator is signed again.
+   A verdict taken back after it was signed (edited into a plain comment, dismissed) gets a request
+   for changes from the App, so that its approval does not keep the pull request green alone.
 3. **Only an administrator asks for a signature.** The repository is public: a review of someone else,
    a pull request from a fork, or a verdict on a commit that is no longer the last one is ignored.
 4. **The key lives in the environment `eunbi`**, which only `main` may use, as the secret
@@ -59,5 +61,7 @@ flowchart LR
   by the owner's account, not that a review took place (ADR 0063, Consequences).
 - Each pull request to `dev` shows an approval of GitHub by another account than its author. The
   required review of GitHub can then replace the text of the comment, as ADR 0063 foresaw.
+- Any later workflow of `main` that names the environment `eunbi` reaches the key: such a change
+  deserves a careful review.
 - Nothing is signed before the workflow reaches `main`, nor while the environment has no key: the job
   fails, and `reviewer-approval` goes on reading the comments as before.

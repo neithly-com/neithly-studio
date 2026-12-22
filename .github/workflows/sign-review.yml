@@ -40,9 +40,10 @@ jobs:
         with:
           node-version: 26
 
-      # A token of one hour, for this repository and for pull requests only.
+      # A token of one hour, for this repository and for pull requests only. Pinned by commit: the
+      # action receives the private key, and a tag can be moved.
       - id: app
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.EUNBI_APP_ID }}
           private-key: ${{ secrets.EUNBI_PRIVATE_KEY }}
