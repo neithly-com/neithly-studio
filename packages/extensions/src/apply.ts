@@ -234,8 +234,15 @@ function sameNames(lock: Lock, folders: readonly string[]) {
   return [...problems];
 }
 
-/** A path as the requests that match it see it: the names of its parameters change nothing. */
-const shapeOf = (path: string) => path.replace(/:[A-Za-z0-9_]+/g, ":");
+/**
+ * A path as the requests that match it see it: neither the names of its parameters, nor its case,
+ * nor a slash at its end make a difference to Express.
+ */
+const shapeOf = (path: string) =>
+  path
+    .toLowerCase()
+    .replace(/(.)\/$/, "$1")
+    .replace(/:[a-z0-9_]+/g, ":");
 
 /**
  * The routes of `key` another extension of the same application answers already, the paths the person

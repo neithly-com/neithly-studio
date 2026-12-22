@@ -421,10 +421,16 @@ describe("two extensions that answer the same route", () => {
   const second = { extension: other, settings: {} };
   const once = applied(PROJECT, install(PROJECT).changes);
 
-  it("are refused, whatever the names of the parameters, and not on another method or path", () => {
+  it("are refused, whatever the case, the last slash and the names of the parameters, and not on another method or path", () => {
     expect(install(once, { ...second, plan: otherPlan("/auth/login") }).problems).toEqual([
       "alice--passkeys and neithly-com--basic-auth would both answer POST /auth/login: give that route of neithly-com--basic-auth another path first",
     ]);
+    // Express answers these from `/auth/login` too.
+    for (const path of ["/Auth/Login", "/auth/login/"]) {
+      expect(install(once, { ...second, plan: otherPlan(path) }).problems).toEqual([
+        expect.stringContaining(`would both answer POST ${path}`),
+      ]);
+    }
     expect(install(once, { ...second, plan: otherPlan("/auth/passkey") }).problems).toEqual([]);
 
     const byId = applied(
