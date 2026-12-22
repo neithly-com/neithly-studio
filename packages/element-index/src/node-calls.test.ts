@@ -8,12 +8,13 @@ import {
   isIndexSource,
   readFile,
   withDrafts,
+  withTypedNodeCalls,
 } from "./index";
 import type { IndexedWorkflow, NodeCall } from "./types";
 import { walkOutline } from "./workflow";
 
 // The nodes of the extensions as functions of the application (ADR 0068): read in what the tool
-// writes, in the steps that call them and written by the editor.
+// writes, in the steps that call them, written by the editor, and put in place of the old calls.
 
 const EXTENSIONS = {
   path: "apps/api/src/extensions.ts",
@@ -223,5 +224,58 @@ describe("the call of a node, written", () => {
     expect(field(spread, "password", "input.password")).toBe(
       "The input of this node is not written field by field: change it in the Code view.",
     );
+  });
+});
+
+describe("withTypedNodeCalls", () => {
+  const typed = (text: string) =>
+    withTypedNodeCalls([EXTENSIONS, NODE, { path: PATH, text }])[0]?.text;
+
+  it("turns the calls by two names into the functions, with their import, and nothing else", () => {
+    expect(typed(workflowWith(old('{ password: "secret", cost: 2 }'), OLD_IMPORT))).toBe(
+      workflowWith('return BasicAuth.hashPassword({ password: "secret", cost: 2 });'),
+    );
+  });
+
+  it("changes nothing the second time", () => {
+    const once = typed(workflowWith(old('{ password: "" }'), OLD_IMPORT))!;
+    expect(typed(once)).toBeUndefined();
+  });
+
+  it("keeps the calls whose names or input it cannot check", () => {
+    for (const call of [
+      old("{}"),
+      old('{ password: "", salt: "" }'),
+      old("{ ...input }"),
+      old("input"),
+      'return runExtensionNode("neithly-com--basic-auth", "gone", { password: "" });',
+      'return runExtensionNode(extension, "hash-password", { password: "" });',
+      'return runExtensionNode("neithly-com--basic-auth", /* why */ "hash-password", { password: "" });',
+    ]) {
+      expect(typed(workflowWith(call, OLD_IMPORT)), call).toBeUndefined();
+    }
+  });
+
+  it("keeps both imports when a call stays", () => {
+    const text = typed(
+      workflowWith(`if (input) ${old("input")}\n    ${old('{ password: "" }')}`, OLD_IMPORT),
+    );
+    expect(text).toContain('import { BasicAuth, runExtensionNode } from "#src/extensions";');
+    expect(text).toContain('return BasicAuth.hashPassword({ password: "" });');
+    expect(text).toContain(old("input"));
+  });
+
+  it("keeps a file that has something else of the name", () => {
+    const call = old('{ password: "" }');
+    for (const text of [
+      workflowWith(call, `${OLD_IMPORT}\n\nconst BasicAuth = 1;`),
+      workflowWith(`const BasicAuth = 1;\n    ${call}`, OLD_IMPORT),
+      workflowWith(
+        call,
+        `${OLD_IMPORT}\nimport { BasicAuth } from "#src/users/basic-auth.function";`,
+      ),
+    ]) {
+      expect(typed(text)).toBeUndefined();
+    }
   });
 });

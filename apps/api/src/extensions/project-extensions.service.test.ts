@@ -81,7 +81,50 @@ function instance() {
       }),
     );
   }
+  hashModule(join(dir, "hash"));
   return new ExtensionStore(dir);
+}
+
+/** A module `hash` with a node, `hash-text`. */
+function hashModule(folder: string) {
+  mkdirSync(join(folder, "plans"), { recursive: true });
+  mkdirSync(join(folder, "src"));
+  writeFileSync(
+    join(folder, "extension.json"),
+    JSON.stringify({
+      manifest: 2,
+      kind: "module",
+      id: "alice/hash",
+      name: "Hash",
+      version: "1.0.0",
+      targets: ["nestjs"],
+    }),
+  );
+  writeFileSync(
+    join(folder, ".source.json"),
+    JSON.stringify({
+      repository: "alice/extensions",
+      folder: "hash",
+      ref: "v1.0.0",
+      commit: "d".repeat(40),
+      installedAt: "2026-12-20T00:00:00.000Z",
+    }),
+  );
+  writeFileSync(
+    join(folder, "src/hash-text.node.ts"),
+    'import { z } from "zod";\n\nexport default defineNode({ name: "Hash", input: z.object({ text: z.string() }), run });\n',
+  );
+  writeFileSync(
+    join(folder, "plans/default.json"),
+    JSON.stringify({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: ["src/hash-text.node.ts"] },
+        { op: "node", file: "src/hash-text.node.ts", category: "text" },
+      ],
+    }),
+  );
 }
 
 /** GitHub, holding the release of `hello` 0.9.0 at commit b…b, whose route said 0. */
@@ -139,6 +182,11 @@ function service(project: Record<string, string> = PROJECT, downloads: string[] 
     status: async (_: string, { paths }: { paths: string[] }) => ({
       head: "h",
       files: paths.map((path) => ({ path, sha: path in project ? "s" : null })),
+    }),
+    search: async (_: string, { query }: { query: string }) => ({
+      files: Object.keys(project)
+        .filter((path) => project[path]!.includes(query))
+        .map((path) => ({ path })),
     }),
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
@@ -282,6 +330,33 @@ describe("adding a module to a project", () => {
       extensions.preview("p", "nowhere", { branch: "main", apps: ["api"], settings: {} }),
     ).rejects.toThrow(/No extension nowhere/);
     expect(commits).toEqual([]);
+  });
+
+  it("types the calls of its nodes in the workflows of its applications, in the same branch", async () => {
+    const call = (text: string) =>
+      `import { runExtensionNode } from "#src/extensions";\n\nexport const hash = () => ${text};\n`;
+    const old = call('runExtensionNode("alice--hash", "hash-text", { text: "a" })');
+    const { extensions, commits, formatted } = service({
+      ...PROJECT,
+      "apps/api/src/a.workflow.ts": old,
+      // Its names are not known before it runs.
+      "apps/api/src/b.workflow.ts": call('runExtensionNode(extension, "hash-text", { text: "a" })'),
+      // An application the module is not added to.
+      "apps/other/src/c.workflow.ts": old,
+    });
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const preview = await extensions.preview("p", "alice--hash", body);
+    expect(preview.problems).toEqual([]);
+    expect(preview.files.filter((file) => file.path.endsWith(".workflow.ts"))).toEqual([
+      { path: "apps/api/src/a.workflow.ts", change: "changed" },
+    ]);
+    await extensions.add("p", "alice--hash", body);
+    expect(
+      commits[0]!.changes.find((change) => change.path === "apps/api/src/a.workflow.ts")?.content,
+    ).toBe(
+      'import { Hash } from "#src/extensions";\n\nexport const hash = () => Hash.hashText({ text: "a" });\n',
+    );
+    expect(formatted).toContain("apps/api/src/a.workflow.ts");
   });
 
   it("lists the modules of a branch from its lock file", async () => {

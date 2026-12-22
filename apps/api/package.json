@@ -15,12 +15,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@lezer/common": "catalog:",
+    "@lezer/javascript": "catalog:",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@nestjs/swagger": "catalog:",
     "@nestjs/terminus": "catalog:",
     "@repo/db": "workspace:*",
+    "@repo/element-index": "workspace:*",
     "@repo/env": "workspace:*",
     "@repo/environment-reader": "workspace:*",
     "@repo/extension-sdk": "workspace:*",
@@ -48,7 +51,6 @@
   "devDependencies": {
     "@nestjs/cli": "catalog:",
     "@nestjs/testing": "catalog:",
-    "@repo/element-index": "workspace:*",
     "@repo/rspack-config": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@repo/vitest-config": "workspace:*",
