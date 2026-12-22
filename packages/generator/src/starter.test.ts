@@ -122,3 +122,34 @@ describe("guestApplicationFiles", () => {
     expect(files.some((file) => /\.py$|pyproject\.toml$/.test(file.path))).toBe(false);
   });
 });
+
+describe("the pieces of a project that has not all of them", () => {
+  const manifestOf = (files: { path: string; content: string }[]) =>
+    JSON.parse(files.find((file) => file.path === "apps/shop/package.json")!.content) as {
+      dependencies: Record<string, string>;
+    };
+
+  it("gives one more application nothing of a piece the project lacks", async () => {
+    const shop = { id: "shop", port: 3001 };
+    const files = await applicationFiles("Boutique", shop, ["api"], undefined, ["api"]);
+    const paths = files.map((file) => file.path);
+    expect(paths).not.toContain("apps/shop/src/database.ts");
+    expect(paths).not.toContain("apps/shop/src/workflows/workflows.module.ts");
+    for (const name of ["@repo/db", "@repo/workflow", "bullmq", "drizzle-orm"]) {
+      expect(manifestOf(files).dependencies).not.toHaveProperty(name);
+    }
+  });
+
+  it("updates the code of the tool without bringing a piece", async () => {
+    const paths = (
+      await toolFiles("Boutique", [{ id: "api", port: 3000 }], undefined, ["api"])
+    ).map((file) => file.path);
+    expect(paths).toContain("apps/api/src/app.module.ts");
+    expect(paths.filter((path) => /^(packages\/(db|queue|workflow)|docker)\//.test(path))).toEqual(
+      [],
+    );
+    const core = (await toolFiles("Boutique", [], undefined, [])).map((file) => file.path);
+    expect(core).toContain("package.json");
+    expect(core.filter((path) => /^(apps|packages|docker|scripts)\//.test(path))).toEqual([]);
+  });
+});

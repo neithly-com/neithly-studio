@@ -81,6 +81,11 @@ export type TableEdit =
   | { kind: "check-add"; table: number; name: string; expression: string }
   /** One of the checks of the table the form does not read for a column, taken off by where it is. */
   | { kind: "check-remove"; table: number; at: number }
+  /**
+   * Its name, in this file only: the key of its property. What reads the column elsewhere is not
+   * followed: TypeScript renames it where it is ready (the console asks it first).
+   */
+  | { kind: "column-name"; at: number; name: string }
   /** Whether no two rows may hold the same value: `.unique()` written or taken off. */
   | { kind: "column-unique"; table: number; column: string; unique: boolean }
   /** Whether the console hides it by default: `privateColumn(…)` written around it or taken off. */
@@ -202,6 +207,21 @@ function setOptional(writer: Writer, at: number, optional: boolean) {
   }
   // At the end of its chain: wherever it is, Drizzle reads it the same.
   if (notNull.length === 0) writer.change(definition.to, definition.to, ".notNull()");
+}
+
+function setName(writer: Writer, at: number, given: string) {
+  const { table, property, definition, name: was } = columnAt(writer, at);
+  if (isKey(writer, definition)) refuse(KEY());
+  const name = given.trim();
+  if (name === was) return;
+  if (!isSqlName(name)) refuse(say("create.columnName", { name }));
+  if (columnsOf(writer, table).some((each) => each.name === name)) {
+    refuse(say("create.columnExists", { name }));
+  }
+  // A key between quotes is not read as an identifier: left to the Code view.
+  const key = property.getChild("PropertyDefinition");
+  if (!key) refuse(say("table.inCode"));
+  writer.change(key.from, key.to, name);
 }
 
 function removeColumn(writer: Writer, at: number) {
@@ -673,6 +693,9 @@ export function editTable(writer: Writer, edit: TableEdit) {
       break;
     case "column-remove":
       removeColumn(writer, edit.at);
+      break;
+    case "column-name":
+      setName(writer, edit.at, edit.name);
       break;
     case "documentation":
       setDocumentation(writer, edit);

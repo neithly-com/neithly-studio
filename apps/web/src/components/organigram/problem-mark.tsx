@@ -16,7 +16,7 @@ export type NodeProblem = Parameters<typeof saidText>[0] & {
 export const ProblemsContext = createContext<readonly NodeProblem[]>([]);
 
 /** A part that holds other parts is not marked for what is in them: its parts are. */
-const HOLDS = new Set(["if", "switch", "try", "group", "loop"]);
+const HOLDS = new Set(["if", "switch", "try", "group", "transaction", "for"]);
 
 /**
  * An icon on a part of the views for what is wrong in its code, named for a screen reader, its
@@ -25,8 +25,24 @@ const HOLDS = new Set(["if", "switch", "try", "group", "loop"]);
 export function ProblemMark({ node, className }: { node: OutlineNode; className?: string }) {
   const { t } = useTranslation("parts");
   const problems = use(ProblemsContext);
-  // Said on the condition itself, though it holds other parts: it is its own code that is wrong.
-  if ("missing" in node && node.missing) {
+  const within = (range: { from: number; to: number }, at: { from: number; to: number }) =>
+    at.from >= range.from && at.from <= range.to;
+  const method = node.kind === "step" ? node.method : undefined;
+  const here = problems.filter(({ key, at }) => {
+    if (!at) return false;
+    if (!HOLDS.has(node.kind)) return within(node.at, at) || (method && within(method, at));
+    // A transaction in another is itself what is wrong: no part in it can say so.
+    return (
+      node.kind === "transaction" &&
+      key === "problem.nestedTransaction" &&
+      within(node.at, at) &&
+      !node.body.some((part) => within(part.at, at))
+    );
+  });
+  const worst = here.find((problem) => problem.severity === "error") ?? here[0];
+  // A row that may be missing is said on the condition itself, though it holds other parts: it is
+  // its own code that is wrong. An error of the index comes before it.
+  if ("missing" in node && node.missing && worst?.severity !== "error") {
     const text = t("missingRow.mark", { name: node.missing.name });
     return (
       <TriangleAlert
@@ -38,15 +54,6 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
       </TriangleAlert>
     );
   }
-  if (HOLDS.has(node.kind)) return null;
-  const within = (range: { from: number; to: number }, at: { from: number; to: number }) =>
-    at.from >= range.from && at.from <= range.to;
-  const method = node.kind === "step" ? node.method : undefined;
-  const here = problems.filter(
-    (problem) =>
-      problem.at && (within(node.at, problem.at) || (method && within(method, problem.at))),
-  );
-  const worst = here.find((problem) => problem.severity === "error") ?? here[0];
   if (!worst) return null;
   const Icon = worst.severity === "error" ? CircleAlert : TriangleAlert;
   return (

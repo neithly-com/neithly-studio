@@ -1181,7 +1181,7 @@ type Input = z.output<typeof chargeInput>;
     await views.getByRole("button", { name: "Code" }).click();
     await field.fill("console.log(orderId);");
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
-    const code = screen.getByRole("complementary", { name: "mark · Transaction" });
+    const code = screen.getByRole("complementary", { name: "mark · Étape de code" });
     await expect.element(code, SOON).toBeVisible();
     await expect
       .element(code.getByRole("textbox", { name: "Code" }))

@@ -354,8 +354,16 @@ export type OutlineNode =
       cases: SwitchCase[];
     }
   | { kind: "fail"; at: Location; status?: number; message?: string; asCode?: AsCode }
-  /** `leaves`: the key of the group a return in its function leaves; the run goes on after it. */
-  | { kind: "return"; at: Location; value: string; payload?: Fields; leaves?: string }
+  /** `leaves`: the key of the group or transaction a return in its function leaves; the run goes on after it. */
+  | {
+      kind: "return";
+      at: Location;
+      value: string;
+      payload?: Fields;
+      leaves?: string;
+      /** What it leaves is a transaction, which then commits; not a group. */
+      leavesTransaction?: true;
+    }
   | { kind: "code"; at: Location };
 
 /** A case of a `switch`: its labels as written (`"a"`), `default` among them or not. */
@@ -425,6 +433,8 @@ export type KeyedNode = {
     }
   /** `group(name, …)`: its name prefixes the keys of what it holds, and bounds `rollback()`. */
   | { kind: "group"; body: OutlineNode[] }
+  /** `transaction(name, …)`: a group whose steps commit together, or not at all (ADR 0062). */
+  | { kind: "transaction"; body: OutlineNode[] }
 );
 
 /** A setting of a workflow the reader reads as a literal. */

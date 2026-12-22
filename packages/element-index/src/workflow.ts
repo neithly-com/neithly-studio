@@ -35,17 +35,28 @@ import { fieldsOrCode, valueOf } from "./values";
  * other way of writing it, and a call to the engine's own context is code to it.
  */
 export const ENGINE_MODULE = "@repo/workflow";
-const PRIMITIVES = new Set(["step", "sleep", "waitFor", "emit", "launch", "rollback", "group"]);
+const PRIMITIVES = new Set([
+  "step",
+  "sleep",
+  "waitFor",
+  "emit",
+  "launch",
+  "rollback",
+  "group",
+  "transaction",
+]);
 
 /**
- * Where the code is, as keys go: under a group, with what numbers a key that comes back. Static
+ * Where the code is, as keys go: under a group or a transaction, with what numbers a key that comes back. Static
  * numbering follows the engine's along one path of the code; a loop counts one turn.
  */
 interface Place {
   prefix: string;
   counts: Map<string, number>;
-  /** The key of the group whose function this is: a return in it leaves the group. */
+  /** The key of the group or transaction whose function this is: a return in it leaves it. */
   group?: string;
+  /** Whether that is a transaction. */
+  transaction?: boolean;
 }
 
 const rootPlace = (): Place => ({ prefix: "", counts: new Map() });
@@ -459,6 +470,7 @@ class OutlineReader {
             ...(given ? { payload: fieldsOrCode(given, this.source) } : {}),
             // In the function of a group, what the group gives: the run goes on after it.
             ...(place.group === undefined ? {} : { leaves: place.group }),
+            ...(place.transaction ? { leavesTransaction: true as const } : {}),
           },
         ];
       }
@@ -503,7 +515,7 @@ class OutlineReader {
     };
   }
 
-  /** `step`, `sleep`, `waitFor`, `emit`, `rollback` and `group`, imported (ADR 0023). */
+  /** What the engine gives a workflow to call ({@link PRIMITIVES}), imported (ADR 0023). */
   private primitive(node: SyntaxNode | null | undefined, place: Place): OutlineNode[] | undefined {
     const name = primitiveCall(node, this.source, this.imports);
     if (!name || !node) return undefined;
@@ -571,7 +583,8 @@ class OutlineReader {
           },
         ];
       }
-      case "group": {
+      case "group":
+      case "transaction": {
         const groupName = this.source.pattern(first)?.replaceAll(/\$\{[^}]*\}/g, "*");
         const fn = functionParts(second, this.source);
         if (groupName === undefined || !fn) return [{ kind: "code", at }];
@@ -579,11 +592,12 @@ class OutlineReader {
         return [
           {
             ...keyed,
-            kind: "group",
+            kind: name,
             body: this.block(fn.body, {
               prefix: keyed.fullKey,
               counts: new Map(),
               group: keyed.fullKey,
+              transaction: name === "transaction",
             }),
           },
         ];
@@ -993,6 +1007,7 @@ export function walkOutline(outline: OutlineNode[], visit: (node: OutlineNode) =
         for (const one of node.cases) walkOutline(one.body, visit);
         break;
       case "group":
+      case "transaction":
         walkOutline(node.body, visit);
         break;
       default:

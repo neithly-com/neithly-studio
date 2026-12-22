@@ -2,7 +2,13 @@ import type { SyntaxNode } from "@lezer/common";
 
 import type { Imported, NewPart, PartPlace } from "./edit";
 import { ensureImport, importsFor, LINE_WIDTH, syncImports } from "./edit-imports";
-import { checkMethodName, checkSiblings, checkVariable, prefixAt } from "./edit-names";
+import {
+  checkMethodName,
+  checkSiblings,
+  checkVariable,
+  prefixAt,
+  transactionAt,
+} from "./edit-names";
 import {
   checkDuration,
   checkExpression,
@@ -28,13 +34,22 @@ import { functionParts } from "./workflow";
 // Adding a part: its statement, written at the indentation of where it goes, the method of a new
 // step, and what it imports.
 
-/** The branches each part that holds others has: none for a group or a loop, whose block is one. */
+/** The branches each part that holds others has: none for a group, a transaction or a loop, whose block is one. */
 const BRANCHES: Partial<Record<OutlineNode["kind"], readonly string[]>> = {
   group: [],
+  transaction: [],
   for: [],
   try: ["try", "catch", "finally"],
   if: ["then", "else"],
 };
+
+/** Why each part a transaction does not take is refused in one. */
+const IN_TRANSACTION = {
+  sleep: "part.transactionSleep",
+  wait: "part.transactionWait",
+  launch: "part.transactionLaunch",
+  transaction: "part.transactionNested",
+} as const;
 
 export function insertPart(writer: Writer, place: PartPlace, part: NewPart) {
   let workflow: WorkflowIn;
@@ -208,6 +223,16 @@ function checkPart(
   if ((part.kind === "sleep" || part.kind === "wait") && workflow.indexed.trigger.type === "http") {
     refuse(part.kind === "sleep" ? say("part.httpSleep") : say("part.httpWait"));
   }
+  // Nor in a transaction, which stays open while its block runs (ADR 0062).
+  if (
+    (part.kind === "sleep" ||
+      part.kind === "wait" ||
+      part.kind === "launch" ||
+      part.kind === "transaction") &&
+    transactionAt(workflow, at) !== undefined
+  ) {
+    refuse(say(IN_TRANSACTION[part.kind]));
+  }
   switch (part.kind) {
     case "step":
       if (workflow.body) checkMethodName(writer, workflow, part.name);
@@ -239,6 +264,7 @@ function checkPart(
       checkDuration(part.duration, "duration");
       break;
     case "group":
+    case "transaction":
       checkKey(part.key);
       siblings(part.key);
       break;
@@ -312,7 +338,8 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
     case "fail":
       return [`throw new WorkflowError(${part.status}, ${quoted(part.message)});`];
     case "group":
-      return [`await group(${quoted(part.key)}, async () => {});`];
+    case "transaction":
+      return [`await ${part.kind}(${quoted(part.key)}, async () => {});`];
     case "if":
       return [`if (${part.condition}) {`, "}"];
     case "try":
@@ -414,7 +441,8 @@ function blockFor(
     refuse(say("part.noBranch", { branch }));
   }
   switch (node.kind) {
-    case "group": {
+    case "group":
+    case "transaction": {
       const call = writer.syntaxAt(at, "CallExpression");
       const body = functionParts(argumentsOf(call)[1], writer.source)?.body;
       if (body?.name !== "Block") {

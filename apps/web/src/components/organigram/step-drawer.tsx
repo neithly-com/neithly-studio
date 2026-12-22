@@ -27,6 +27,7 @@ const SETTINGS = new Set<OutlineNode["kind"]>([
   "fail",
   "rollback",
   "group",
+  "transaction",
   "code",
 ]);
 
@@ -38,7 +39,7 @@ const VIEWS = ["form", "code"] as const satisfies View[];
 type Branch = Extract<PartPlace, { first: number }>["branch"];
 
 /** A part of a block: one of its branches, or its only body. */
-type Inside = Exclude<Branch, `case:${number}`> | "case" | "group" | "loop";
+type Inside = Exclude<Branch, `case:${number}`> | "case" | "group" | "transaction" | "loop";
 
 /** Where a new part can go in a block: first in each of its parts. */
 function placesIn(
@@ -52,7 +53,8 @@ function placesIn(
         caseName: caseName(one),
       }));
     case "group":
-      return [{ inside: "group" }];
+    case "transaction":
+      return [{ inside: node.kind }];
     case "for":
       return [{ inside: "loop" }];
     case "try":
@@ -284,6 +286,13 @@ export function StepDrawer({
                   onEdit={onEdit}
                   queryCode={query && view === "code" ? methodField : undefined}
                 />
+              )}
+              {node.kind === "transaction" && (
+                <p className="text-xs text-muted-foreground">{t("transactionBlockHint")}</p>
+              )}
+              {/* A step of one query says it with its values. */}
+              {node.kind === "step" && node.does === "transaction" && !node.database && (
+                <p className="text-xs text-muted-foreground">{t("transactionHint")}</p>
               )}
               {noForm && methodField}
               {node.kind === "code" ? (

@@ -34,7 +34,7 @@ flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the 
 | **Emit**                                                | Emits an event, which its drawer can change for another one                                                                                                                                     |
 | **Launch a workflow**                                   | Starts another workflow of the application, without waiting for it                                                                                                                              |
 | **Try**, **Fail**, **Return**                           | Handle a failure, refuse, or end with a value (added from the « + » menu, group End; a Return's drawer is a form: one field per entry of what it gives back)                                    |
-| **Transaction**                                         | Several writes to the database: all of them, or none                                                                                                                                            |
+| **Transaction**                                         | A block of steps that write to the database: all their writes are kept, or none                                                                                                                 |
 | **Group**, **Undo**                                     | Undo the completed steps of a group, or of the whole run                                                                                                                                        |
 
 ### Launching another workflow
@@ -48,6 +48,23 @@ A node of a database read is named after its table (`order`, `orderList`), and w
 offered with the columns of that table. **For each** asks for the list it goes over. A condition on a
 row that may be missing is marked: its drawer adds the failure for that case. The end of a route's
 workflow says when the response is empty, and returns the last result in a click.
+
+### Writing all or nothing
+
+**Transaction** is a block, as **Try** is: add it, then add steps in it. If one of them fails, nothing
+the block wrote or emitted is kept, and the failure goes up to the workflow, or to the **Try** around
+the block. To validate an invoice and close its site together, put both steps in one.
+
+- The database waits while the block runs. So it holds no **Sleep**, no **Wait**, no **Launch a
+  workflow** and no other transaction: the menu does not offer them there, and the editor reports one
+  written in the code. To start something once the writes are kept, **Emit** an event in the block.
+- An HTTP call in it gets a warning: undoing the block does not undo the call. Make it before or after.
+- It holds no **Undo** either: a step that fails already undoes the whole block.
+- A step in it is tried once, whatever its number of attempts.
+- In the code, do not change in it a variable declared outside: a run that resumes after the block
+  failed would not have the value. The editor warns about it; return the value from the block instead.
+
+A step written with `transactional: true` works as before.
 
 ## Rules that matter
 

@@ -183,6 +183,7 @@ export function resolveWorkflow<Workflow extends IndexedWorkflow>(
         case "switch":
           return { ...node, cases: node.cases.map((one) => ({ ...one, body: resolve(one.body) })) };
         case "group":
+        case "transaction":
           return { ...node, body: resolve(node.body) };
         default:
           return node;

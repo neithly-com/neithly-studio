@@ -101,6 +101,7 @@ export type NewPart =
   /** A bare `return {};`: its drawer gives what it returns. */
   | { kind: "return"; value?: string }
   | { kind: "group"; key: string }
+  | { kind: "transaction"; key: string }
   /** `condition` is code: one expression, refused otherwise. */
   | { kind: "if"; condition: string }
   | { kind: "try" }
@@ -519,6 +520,7 @@ function make(writer: Writer, edit: Edit) {
     case "column-add":
     case "column-optional":
     case "column-remove":
+    case "column-name":
     case "documentation":
     case "column-constraints":
     case "column-unique":
@@ -622,6 +624,7 @@ function nameOf(part: NewPart): string | undefined {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return part.key;
     case "for":
       return part.item;
@@ -639,6 +642,7 @@ function named(part: NewPart, name: string): NewPart {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return { ...part, key: name };
     case "for":
       return { ...part, item: name };

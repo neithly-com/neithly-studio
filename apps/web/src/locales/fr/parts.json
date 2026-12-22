@@ -102,6 +102,11 @@
         "does": "Essaie ses étapes ; si l'une échoue, le run passe à « En cas d'échec » au lieu de s'arrêter.",
         "when": "pour réparer, ou prévenir quelqu'un, quand une étape peut échouer."
       },
+      "transaction": {
+        "label": "Transaction",
+        "does": "Réunit des étapes qui écrivent en base : si l'une échoue, rien de ce qu'elles ont écrit ou émis n'est gardé.",
+        "when": "pour des écritures qui n'ont de sens qu'ensemble : une facture et son chantier."
+      },
       "group": {
         "label": "Groupe",
         "does": "Réunit des étapes sous une clé : « Défaire ce bloc » défait ensemble ce qu'elles ont fait.",
@@ -219,6 +224,7 @@
     "fail": "Échouer",
     "return": "Rendre",
     "leave": "Sortir du groupe",
+    "leaveTransaction": "Sortir de la transaction",
     "block": "Code",
     "http": "Appel HTTP"
   },
@@ -283,6 +289,7 @@
     "loop": "dans la boucle",
     "case": "dans {{name}}",
     "group": "dans le groupe",
+    "transaction": "dans la transaction",
     "try": "dans Essayer",
     "catch": "dans En cas d'échec",
     "finally": "dans Toujours"
@@ -334,6 +341,7 @@
     "confirmDelete": "Supprimer <part>{{name}}</part> ? Les méthodes et les imports que plus rien n'utilise partent avec. Ctrl Z dans la vue Code la remet.",
     "in": {
       "group": "Dans le groupe",
+      "transaction": "Dans la transaction",
       "loop": "Dans la boucle",
       "case": "Dans {{name}}",
       "try": "Dans Essayer",
@@ -411,6 +419,7 @@
   "emitsNamed": "émet {{events}}",
   "failStatus": "Échouer <status>{{status}}</status>",
   "leaveWith": "Sortir du groupe avec <value/>",
+  "leaveTransactionWith": "Sortir de la transaction avec <value/>",
   "returnValue": "Rendre <value/>",
   "undoes": {
     "run": "défait les étapes du run",
@@ -578,6 +587,7 @@
   },
   "table": "Table",
   "transactionHint": "En transaction : ses écritures et ses émissions partent ensemble.",
+  "transactionBlockHint": "Tout ou rien : si une étape échoue, rien de ce que ce bloc a écrit ou émis n'est gardé. Il n'attend pas : ni pause, ni attente d'événement, ni lancement de workflow.",
   "calculation": "Calcul",
   "summed": "Sur la colonne",
   "columnValues": "Valeurs",

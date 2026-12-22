@@ -50,6 +50,7 @@ export const nodeId = (node: OutlineNode) =>
 function partsIn(node: OutlineNode): OutlineNode[] {
   switch (node.kind) {
     case "group":
+    case "transaction":
     case "for":
       return node.body;
     case "try":
@@ -264,6 +265,14 @@ export const lines = (at: Location) =>
 export const renamable = (node: OutlineNode): node is Extract<OutlineNode, { key: unknown }> =>
   "key" in node && !(node.kind === "step" && node.calls);
 
+/** What a return does: it answers, or only leaves the group or the transaction it is in. */
+export const returnVerb = (node: Extract<OutlineNode, { kind: "return" }>) =>
+  node.leaves === undefined
+    ? i18n.t("parts:kinds.return")
+    : node.leavesTransaction
+      ? i18n.t("parts:kinds.leaveTransaction")
+      : i18n.t("parts:kinds.leave");
+
 /** What a node is, in the editor's words, and its icon (FINAL-RULES 27, 41). */
 export function describe(node: OutlineNode): {
   icon: LucideIcon;
@@ -287,20 +296,20 @@ export function describe(node: OutlineNode): {
       }
       if (node.actions?.length) {
         // It does more than one thing (P11): an HTTP call among them makes it no « Appel HTTP ».
-        const [icon, type] =
-          node.does === "transaction"
-            ? [Layers, i18n.t("parts:kinds.transaction")]
-            : [Code, i18n.t("parts:kinds.code")];
-        return { icon, type, title: node.key, detail: actionCount(node.actions) };
+        // Nor « Transaction » when it is `transactional`: the word is that of the block (ADR 0062).
+        return {
+          icon: Code,
+          type: i18n.t("parts:kinds.code"),
+          title: node.key,
+          detail: actionCount(node.actions),
+        };
       }
       const [icon, type] =
         node.does === "http"
           ? [Globe, i18n.t("parts:kinds.http")]
           : node.does === "function"
             ? [SquareFunction, i18n.t("parts:kinds.function")]
-            : node.does === "transaction"
-              ? [Layers, i18n.t("parts:kinds.transaction")]
-              : [Code, i18n.t("parts:kinds.code")];
+            : [Code, i18n.t("parts:kinds.code")];
       return { icon, type, title: node.key, ...(node.detail ? { detail: node.detail } : {}) };
     }
     case "sleep": {
@@ -333,6 +342,8 @@ export function describe(node: OutlineNode): {
       return { icon: Shield, type: i18n.t("parts:kinds.try"), title: i18n.t("parts:kinds.try") };
     case "group":
       return { icon: Group, type: i18n.t("parts:kinds.group"), title: node.key };
+    case "transaction":
+      return { icon: Layers, type: i18n.t("parts:kinds.transaction"), title: node.key };
     case "emit":
       return {
         icon: Send,
@@ -395,15 +406,15 @@ export function describe(node: OutlineNode): {
         title: node.status === undefined ? i18n.t("parts:kinds.fail") : String(node.status),
         ...(node.message ? { detail: i18n.t("parts:quoted", { text: node.message }) } : {}),
       };
-    case "return":
+    case "return": {
+      const verb = returnVerb(node);
       return {
         icon: CornerDownLeft,
-        type:
-          node.leaves === undefined ? i18n.t("parts:kinds.return") : i18n.t("parts:kinds.leave"),
-        title:
-          node.leaves === undefined ? i18n.t("parts:kinds.return") : i18n.t("parts:kinds.leave"),
+        type: verb,
+        title: verb,
         detail: node.value || i18n.t("parts:nothing"),
       };
+    }
     case "code":
       return { icon: Code, type: i18n.t("parts:kinds.block"), title: i18n.t("parts:kinds.block") };
   }
@@ -480,6 +491,7 @@ export function stepsIn(nodes: OutlineNode[]): number {
       case "switch":
         return count + node.cases.reduce((sum, one) => sum + stepsIn(one.body), 0);
       case "group":
+      case "transaction":
         return count + stepsIn(node.body);
       default:
         return count + own;
