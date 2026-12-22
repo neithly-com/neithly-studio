@@ -14,6 +14,7 @@ import {
 import type { ReactNode } from "react";
 
 import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 // How a type is written wherever one is shown: its icon and its colour, those of the type
@@ -148,6 +149,26 @@ export function TypeBadge({
     </>
   );
   const shared = cn("inline-flex min-w-0 items-center gap-1", color, className);
+  if (iconOnly) {
+    // No text to cut: the name is the tooltip's, and the accessible name of what has no text.
+    const open = cn(
+      shared,
+      "rounded-sm underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+    );
+    return (
+      <Tooltip content={type}>
+        {onOpen ? (
+          <button type="button" aria-label={type} className={open} onClick={onOpen}>
+            {body}
+          </button>
+        ) : (
+          <span role="img" aria-label={type} className={shared}>
+            {body}
+          </span>
+        )}
+      </Tooltip>
+    );
+  }
   return onOpen ? (
     <CutText
       as="button"

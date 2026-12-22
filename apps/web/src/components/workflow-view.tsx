@@ -30,6 +30,7 @@ import { Organigram } from "#src/components/organigram/organigram";
 import { Pile } from "#src/components/organigram/pile";
 import { REQUESTS_REVISION } from "#src/components/overview/run-charts";
 import { PageHeading } from "#src/components/page-heading";
+import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { RouteDoc, routeOf } from "#src/components/routes";
 import { RestoreVersion } from "#src/components/run/restore-version";
 import {
@@ -334,6 +335,7 @@ export function WorkflowView({
   const plan = useReadEnvironmentPlan(place.projectId, place.environmentId, {
     query: { retry: false, staleTime: 60_000 },
   });
+  usePlanFollowsDev(place, environment);
   const workflows = useListEnvironmentWorkflows(place.projectId, place.environmentId, {
     query: { ...environmentQuery, enabled: upOf(health) !== undefined },
   });

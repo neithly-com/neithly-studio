@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BARE_NAME, ConstantsContext } from "#src/components/organigram/constants";
-import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { styleOf } from "#src/lib/editor/code-tokens";
 import type { FileLanguage } from "#src/lib/editor/files";
 import type { Token } from "#src/lib/editor/highlight-code";
@@ -82,27 +82,27 @@ export function CodeChip({ code, className }: { code: string; className?: string
     line: constant.line,
   });
   return (
-    <CutText
-      as="code"
-      // A name and its value are read together: never cut between them.
-      className={cn(
-        pill,
-        "whitespace-nowrap",
-        open && "cursor-pointer hover:underline hover:decoration-dotted",
-      )}
-      title={[constant.comment, where].filter(Boolean).join(" · ")}
-      onClick={
-        open &&
-        ((event) => {
-          // The pill, not the row it is in.
-          event.stopPropagation();
-          open(constant);
-        })
-      }
-    >
-      <CodeTokens code={code} expression />
-      <span className="text-muted-foreground"> = {constant.value}</span>
-    </CutText>
+    <Tooltip content={[constant.comment, where].filter(Boolean).join(" · ")}>
+      <code
+        // A name and its value are read together: never cut between them.
+        className={cn(
+          pill,
+          "whitespace-nowrap",
+          open && "cursor-pointer hover:underline hover:decoration-dotted",
+        )}
+        onClick={
+          open &&
+          ((event) => {
+            // The pill, not the row it is in.
+            event.stopPropagation();
+            open(constant);
+          })
+        }
+      >
+        <CodeTokens code={code} expression />
+        <span className="text-muted-foreground"> = {constant.value}</span>
+      </code>
+    </Tooltip>
   );
 }
 

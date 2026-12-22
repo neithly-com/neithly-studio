@@ -1,6 +1,7 @@
 import { placeOf, withoutExtension } from "./places";
 import type {
   IndexedWorkflow,
+  NodeCall,
   OutlineNode,
   Reference,
   StepAction,
@@ -18,6 +19,24 @@ export interface KnownElement {
   slug?: string;
   /** A function's steps: the parameters of each name what a call gives it. */
   steps?: readonly { method: string; parameters?: readonly StepParameter[] }[];
+  /** A node's: its extension, and the function each application calls it by. */
+  extension?: string;
+  calledAs?: readonly { app: string; object: string; function: string }[];
+}
+
+/** The node a typed call runs in the application of the file at `path`; the others say it. */
+function namedNode(path: string, call: NodeCall, elements: readonly KnownElement[]): NodeCall {
+  const { calls } = call;
+  if (!calls) return call;
+  const app = /^apps\/([^/]+)\//.exec(path)?.[1];
+  const node = elements.find((element) =>
+    element.calledAs?.some(
+      (each) =>
+        each.app === app && each.object === calls.object && each.function === calls.function,
+    ),
+  );
+  if (node?.extension === undefined || node.slug === undefined) return call;
+  return { ...call, extension: node.extension, node: node.slug };
 }
 
 /**
@@ -86,8 +105,8 @@ export function eventNamer(path: string, elements: readonly KnownElement[]) {
 /**
  * Names in the outline of a workflow what only the project knows (ADR 0023): the events given by
  * their definition (`waitFor(orderDelivered, …)`, or in its decorator), the slug of a function
- * whose step it calls (`this.invoices.send(…)` is under `invoices.send`), and the table of a
- * database step. The workflow given is left as it is.
+ * whose step it calls (`this.invoices.send(…)` is under `invoices.send`), the table of a database
+ * step, and the node a step runs (`BasicAuth.hashPassword(…)`). The workflow given is left as it is.
  */
 export function resolveWorkflow<Workflow extends IndexedWorkflow>(
   workflow: Workflow,
@@ -154,6 +173,7 @@ export function resolveWorkflow<Workflow extends IndexedWorkflow>(
               ? { database: { ...node.database, tableName } }
               : {}),
             ...(actions ? { actions } : {}),
+            ...(node.node ? { node: namedNode(workflow.path, node.node, elements) } : {}),
             ...(inputs ? { inputs } : {}),
             ...(slug !== undefined && asWritten !== undefined
               ? {

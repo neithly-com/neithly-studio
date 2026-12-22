@@ -86,10 +86,11 @@
   },
   "uninstall": {
     "title": "Désinstaller {{name}} ?",
-    "text": "Son dossier est retiré du serveur. Elle pourra être importée de nouveau depuis {{repository}}.",
     "confirm": "Désinstaller",
     "busy": "Désinstallation…",
-    "failed": "La désinstallation a échoué : {{reason}}"
+    "failed": "La désinstallation a échoué : {{reason}}",
+    "lost": "Son dossier est retiré du serveur.",
+    "kept": "Elle pourra être importée de nouveau depuis {{repository}}."
   },
   "importDialog": {
     "title": "Importer une extension",
@@ -130,7 +131,7 @@
     }
   },
   "add": {
-    "pickApps": "Choisir les applications",
+    "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "open": "Ajouter aux applications de {{project}}",
     "openProject": "Ouvrez un projet pour ajouter ce module à ses applications.",
     "title": "Ajouter {{name}} à {{project}}",
@@ -144,7 +145,6 @@
     "otherKind": "Une application {{kind}} : ce module n'est pas fait pour elle",
     "settings": "Réglages",
     "preview": "Ce qu'il écrit",
-    "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "previewing": "Lecture de ce que le module écrirait…",
     "previewFailed": "Ce que le module écrirait n'a pas pu être lu : {{reason}}",
     "files": "{{added}} fichiers ajoutés, {{changed}} modifiés et {{removed}} retirés, sur une nouvelle branche depuis {{branch}}.",
@@ -190,7 +190,12 @@
     "busy": "Retrait…",
     "confirm": "Retirer sur une nouvelle branche",
     "failed": "Le module n'a pas été retiré : {{reason}}",
-    "done": "{{name}} est retiré sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur."
+    "done": "{{name}} est retiré sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur.",
+    "question": "Retirer {{name}} de {{project}} ?",
+    "leaves": "Ce qui part",
+    "stays": "Ce qui reste",
+    "problems": "Ce qui empêche le retrait",
+    "warnings": "À savoir"
   },
   "routes": {
     "open": "Routes",
