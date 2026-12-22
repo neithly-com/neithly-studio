@@ -216,6 +216,7 @@
     "removed": "retirée"
   },
   "combobox": {
-    "noMatch": "Rien ne correspond à « {{query}} »."
+    "noMatch": "Rien ne correspond à « {{query}} ».",
+    "remove": "Retirer {{name}}"
   }
 }

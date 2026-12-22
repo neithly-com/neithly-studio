@@ -494,32 +494,44 @@ ${shape}
     const popover = screen.getByRole("dialog", { name: "Contraintes · gift" });
     const add = popover.getByRole("button", { name: "Contrainte en code" });
     // Échap gives the new rule up, and only it: the popover stays, nothing is written.
+    // One click makes the block with its two fields (R25): no field to open first.
     await add.click();
-    const check = popover.getByRole("textbox", { name: "Nouvelle contrainte en code" });
+    const block = popover.getByRole("group", { name: "Nouvelle contrainte en code" });
+    const check = block.getByRole("textbox", { name: "Vérification" });
     await expect.element(check).toHaveFocus();
+    await expect.element(block.getByRole("textbox", { name: "Message" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
-    await expect.element(check).not.toBeInTheDocument();
+    await expect.element(block).not.toBeInTheDocument();
     await expect.element(add).toHaveFocus();
     expect(served.formatRequests).toBe(0);
 
-    // Written on Entrée, before how the field is given; the focus back on the button.
+    // A block left empty writes nothing: the code stays as it is.
     await add.click();
-    await check.fill("(gift) => gift");
+    await block.getByRole("textbox", { name: "Message" }).fill("Seul");
+    await userEvent.keyboard("{Enter}");
+    expect(served.formatRequests).toBe(0);
+    await block.getByRole("button", { name: "Abandonner la nouvelle contrainte" }).click();
+    await expect.element(block).not.toBeInTheDocument();
+
+    // Written on Entrée, as the body of a function of value; the focus back on the button.
+    await add.click();
+    await check.fill("value");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("gift: z.boolean().refine((gift) => gift),");
+      .toContain("gift: z.boolean().refine((value) => value),");
     const rule = popover.getByRole("group", { name: "Contrainte 1 · refine" });
+    // Shown without its `(value) =>`.
     await expect
       .element(rule.getByRole("textbox", { name: "Vérification" }), SOON)
-      .toHaveValue("(gift) => gift");
+      .toHaveValue("value");
     await expect.element(add).toHaveFocus();
     // Its message, given after.
     await rule.getByRole("textbox", { name: "Message" }).fill("Un cadeau seulement");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('gift: z.boolean().refine((gift) => gift, "Un cadeau seulement"),');
+      .toContain('gift: z.boolean().refine((value) => value, "Un cadeau seulement"),');
     await expect.element(fields.getByText("code : refine"), SOON).toBeVisible();
     // Read again, the message is what the code says: Échap closes the popover. Before, it would put
     // the message back.
@@ -530,13 +542,17 @@ ${shape}
     // On all the fields: under the table, after the schema.
     const whole = screen.getByRole("group", { name: "Contraintes sur l'ensemble" });
     await whole.getByRole("button", { name: "Contrainte sur l'ensemble" }).click();
-    await whole
-      .getByRole("textbox", { name: "Nouvelle contrainte sur l'ensemble" })
-      .fill("(input) => input.to > input.from");
+    const all = whole.getByRole("group", { name: "Nouvelle contrainte sur l'ensemble" });
+    // Its check completes value, then the fields of the schema.
+    await all.getByRole("textbox", { name: "Vérification" }).fill("value.");
+    await expect.element(screen.getByRole("option", { name: "from", exact: true })).toBeVisible();
+    await screen.getByRole("option", { name: "to", exact: true }).click();
+    await all.getByRole("textbox", { name: "Vérification" }).fill("value.to > value.from");
+    await all.getByRole("textbox", { name: "Message" }).fill("La fin suit le début");
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain("}).refine((input) => input.to > input.from);");
+      .toContain('}).refine((value) => value.to > value.from, "La fin suit le début");');
     await expect
       .element(
         screen
@@ -544,7 +560,7 @@ ${shape}
           .getByRole("textbox", { name: "Vérification" }),
         SOON,
       )
-      .toHaveValue("(input) => input.to > input.from");
+      .toHaveValue("value.to > value.from");
   });
 
   it("says why a rule in code cannot be written, and writes nothing (G3)", async () => {
@@ -572,7 +588,9 @@ ${shape}
 
     // A new rule that is no expression: said, its field kept to be corrected.
     await popover.getByRole("button", { name: "Contrainte en code" }).click();
-    const added = popover.getByRole("textbox", { name: "Nouvelle contrainte en code" });
+    const added = popover
+      .getByRole("group", { name: "Nouvelle contrainte en code" })
+      .getByRole("textbox", { name: "Vérification" });
     await added.fill("a; b");
     await userEvent.keyboard("{Enter}");
     await expect
