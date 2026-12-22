@@ -1,5 +1,5 @@
 ---
-description: Build a feature end to end with the shared agents (architect → tests → docs → QA → review → auto-merge).
+description: Build a feature end to end with the shared agents (mockup → architect → tests → docs → QA → review → auto-merge).
 argument-hint: <feature description or issue number>
 ---
 <!-- Generated from the owner's second brain by its scripts/sync-agents.mjs. Do not edit here:
@@ -11,9 +11,10 @@ in your report and go on with the repository's own rules.
 
 You orchestrate the agent chain for: $ARGUMENTS
 
-1. Read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project profile `<second-brain>/projects/<repo>/agents-config.md` (`<repo>` = repo root folder name). Use **Agent chain** from the profile; default chain: architect → test-plan → doc-writer → reviewer.
+1. Read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project profile `<second-brain>/projects/<repo>/agents-config.md` (`<repo>` = repo root folder name). Use **Agent chain** from the profile; default chain: designer (non-minor UI change) → architect → test-plan → doc-writer → reviewer.
 2. If the argument is an issue number, read it (`gh issue view`) and pass it to the architect.
-3. Run the `architect` agent. If it stops on a major-impact decision, relay the question to the owner and wait. If it stops on a UI mockup, show the mockup itself to the owner (not just a description) and wait for explicit approval; no reply is not approval. Rework it until it is approved, then run the agent again with the approved mockup and say that it is approved. Keep the PR number it returns.
+3. **UI mockup.** If the request changes what the user sees and is not minor (`<second-brain>/resources/dev/maquettes-ui.md`), run the `designer` agent first. Show the mockup itself to the owner (not just a description) and wait for explicit approval; no reply is not approval. For each change he asks for, run the `designer` again and show the new version. Then give the approved mockup to the agent that codes, and say that it is approved.
+   Then run the `architect` agent. If it stops on a major-impact decision, relay the question to the owner and wait. If it stops because a UI mockup is needed, do the **UI mockup** part above, then run it again. Keep the PR number it returns.
 4. Run the next agents of the chain one at a time on that PR's branch, giving each the PR number and what the previous agents reported (e.g. `e2e` if a journey changed, `test-plan`, `doc-writer`, project-specific QA agents when their condition in the profile is met).
 5. If an agent opens issues for defects in this PR, run the `fixer` on each, then come back to the chain. Tell it which UI mockup is already approved; if it stops on a new one, handle it as in step 3.
 6. Run the `reviewer`, on Sonnet (its default). Run it on Opus (`model: opus` override) only if the PR changes a migration or the data model, an ADR, or the API contract. If it requests changes, fix them yourself on the branch (or with the agent that owns the area; a UI change beyond the approved mockup, unless minor, needs a new mockup and approval first), push, and run the `reviewer` again. Stop after 3 review rounds and ask the owner.
