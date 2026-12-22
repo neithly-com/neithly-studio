@@ -572,11 +572,11 @@ export const saveDraftSchema = z
   });
 
 /**
- * The most drafts saved together: what creating an element writes (its file, its module, its
- * controller). The API reads their body under the limit of one draft (`MAX_BODY`): together they
- * hold what one long draft does, far more than the files of an element; a longer body gets 413.
+ * The most drafts saved together: an element writes a few, a module those of the controllers it
+ * takes over, an assistant the files of one change. Their size is bounded apart: the API reads
+ * their body under the limit of one draft (`MAX_BODY`), and a longer body gets 413.
  */
-export const MAX_DRAFTS_TOGETHER = 3;
+export const MAX_DRAFTS_TOGETHER = 50;
 
 /**
  * Drafts saved together, all or none: a new element and the files that list it. A draft with no
