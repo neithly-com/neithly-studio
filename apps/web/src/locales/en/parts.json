@@ -616,6 +616,7 @@
   "origins": {
     "row": "row of {{table}}",
     "input": "Input",
+    "user": "Signed-in user",
     "parameter": "Parameters",
     "step": "Steps",
     "wait": "Events received",

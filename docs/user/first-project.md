@@ -43,8 +43,9 @@ deploys Dev again.
 
 Choose **Open the test mode** at the top of the editor, then Dev. Pick your workflow, fill in the request and
 send it. The answer shows under the request. For a route, **Add a header** sends headers of your own.
-The test mode says which commit Dev runs, or that it is deploying. A run you open shows what it was
-given, and what it gave or why it failed.
+The test mode says which commit Dev runs, or that it is deploying; when its branch has moved past
+that commit, it says so, with **Redeploy**. A run you open shows what it was given, and what it gave or why
+it failed.
 
 A workflow that responds in the request leaves no run. To see a durable run, create a workflow
 started by an **event**, then emit that event from the test mode: the run shows step by step, and

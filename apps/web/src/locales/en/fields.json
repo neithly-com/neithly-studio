@@ -66,6 +66,7 @@
     "title": "Constraints · {{name}}",
     "code": "In the code: {{code}}",
     "datesIncluded": "Dates included.",
+    "ignoreCase": "Ignore letter case",
     "byDatabase": "The database checks them at each write: neither a step, the Data tab nor the API can write a row that does not meet them.",
     "formats": {
       "email": "Email",
@@ -112,6 +113,7 @@
     "usedByVersions_other": "The column {{column}} is used by {{versions}}: their unfinished runs would fail. First remove these versions, once no run uses them any more."
   },
   "indexes": {
+    "ignoresCase": "ignoring letter case",
     "discard": "Discard the new uniqueness or index",
     "title": "Uniqueness and indexes",
     "unique": "Unique over",

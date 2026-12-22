@@ -187,9 +187,12 @@
     "taken": "The controller already serves {{method}} {{path}}."
   },
   "access": {
-    "noRoute": "No method of the controller runs the workflow {{workflow}}: change its access in the Code view."
+    "noRoute": "No method of the controller runs the workflow {{workflow}}: change its access in the Code view.",
+    "callerRead": "{{name}} is read in the code: remove what reads the signed-in user before the route stops asking for one.",
+    "noContract": "The class {{workflow}} does not say that it implements WorkflowRun: give it the signed-in user in the Code view."
   },
   "create": {
+    "noUsers": "This application has no signed-in users yet: choose this access in the editor, which adds them.",
     "modulePlace": "A module is created in a folder under the src of an application (apps/<application>/src/…).",
     "moduleName": "The name of the module comes from the folders under src, which are then written in lowercase letters, digits and hyphens: orders/shipping.",
     "eventPlace": "An event is created in the src folder of an application (apps/<application>/src).",
@@ -388,6 +391,10 @@
     "checkExpression": "A constraint is written over value (value.price >= 0), with numbers, text, + - * / %, comparisons, && || and !: « {{text}} » is not read.",
     "indexNoColumn": "A uniqueness or an index covers at least one column.",
     "indexColumn": "The column {{name}} is not in this table.",
+    "indexExists": "The table already has {{name}}.",
+    "ignoreCaseColumn": "Only a text column can ignore letter case: {{name}} is not one.",
+    "ignoreCaseNoText": "Ignoring letter case takes at least one text column.",
+    "ignoreCaseKept": "A uniqueness over {{name}} ignores letter case: remove it before changing its type.",
     "indexName": "{{name}} is not a name an index can have: letters, digits and underscores.",
     "defaultInCode": "The default value of {{name}} is changed in the Code view.",
     "gone": "This table is no longer in the file: read it again.",
@@ -458,6 +465,9 @@
     "itemsMinOverMax": "The minimum number of items is greater than the maximum."
   },
   "problem": {
+    "callerNoRoute": "{{name}} takes the signed-in user, and only a route has one: started otherwise, it fails. Give it the id of the person in its input.",
+    "callerLaunched": "{{name}} takes the signed-in user of its route, which a workflow that launches it does not have: give it the id of the person in its input.",
+    "usersWritten": "Only the tool writes the signed-in users and their role: a role is given from the Database page.",
     "newDate": "In run, new Date() gives another date at each resumption: put it in a step, step(\"now\", () => new Date()).",
     "databaseInRun": "In run, {{name}} reads or writes the database at each resumption: do it in a step.",
     "effectInRun": "In run, {{name}} is done again at each resumption, with another result: put it in a step.",

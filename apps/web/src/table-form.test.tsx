@@ -531,6 +531,23 @@ describe("the form of a table", () => {
     expect(formats.at(-1)).toMatch(/import \{[^}]*\bunique\b[^}]*\} from "drizzle-orm\/pg-core";/);
   });
 
+  it("(#1173) adds a uniqueness over two columns that ignores letter case", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Ajouter une unicité ou un index" }).click(SOON);
+    await screen.getByRole("combobox", { name: "Colonnes" }).click();
+    await screen.getByRole("option", { name: "nom", exact: true }).click();
+    await screen.getByRole("option", { name: "adresse", exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("checkbox", { name: "Ignorer la casse" }).click();
+    await screen.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        'uniqueIndex("chantiers_nom_adresse_lower_unique").on(sql`lower(${table.nom})`, sql`lower(${table.adresse})`),',
+      );
+    await expect.element(screen.getByText("· sans tenir compte de la casse")).toBeVisible();
+  });
+
   it("(#533) adds a column at once, under a name nobody has, optional text", async () => {
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Ajouter une colonne", exact: true }).click(SOON);

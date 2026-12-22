@@ -1,11 +1,12 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { CALLER, CALLER_TYPE } from "./caller-type";
 import type { ValueInput } from "./edit";
 import { codeOf } from "./edit-values";
 import { refuse, type Writer } from "./edit-writer";
 import { say } from "./say";
 import { callsOfStep, passableAt, reachableAt, scopeAt, stepPlaceAt } from "./scope";
-import { children, findAll, Source } from "./syntax";
+import { BINDS, children, findAll, Source, topDeclarations } from "./syntax";
 
 // What a step written as a method is given from `run` (test of 2026-12-13, J13). The engine runs
 // a step with the arguments of its call (`this.row(input.id)`), and its method sees nothing of
@@ -53,7 +54,10 @@ function pass(writer: Writer, code: string, at: number, call: number | undefined
     if (passAs === undefined) {
       refuse(say("pass.noType", { field: what, name }));
     }
-    if (candidate.missing) writer.passes.input = place.run;
+    if (candidate.missing) {
+      writer.passes.run ??= { method: place.run, names: new Set() };
+      writer.passes.run.names.add(name);
+    }
     if (place.method.from === place.run.from) continue;
     const method = place.name ?? "";
     if (candidate.conflict) {
@@ -84,10 +88,23 @@ function freeNames(code: string) {
   return new Set([...named("VariableName")].filter((name) => !bound.has(name)));
 }
 
+/** What `run` takes: the input always comes before the signed-in user (ADR 0069). */
+function addToRun(writer: Writer, method: SyntaxNode, names: ReadonlySet<string>) {
+  const list = method.getChild("ParamList");
+  const typed = topDeclarations(writer.source).some((one) => one.names.includes("Input"));
+  const input = names.has("input") || (names.has(CALLER) && !(list && children(list).some(binds)));
+  addAfterLast(writer, list, [
+    ...(input ? [`input: ${typed ? "Input" : "unknown"}`] : []),
+    ...(names.has(CALLER) ? [`${CALLER}: ${CALLER_TYPE}`] : []),
+  ]);
+}
+
+const binds = (node: SyntaxNode) => BINDS.has(node.name);
+
 /** Writes what the values of the edit pass: the input of `run`, the parameters and arguments. */
 export function writePasses(writer: Writer) {
-  const { input, steps } = writer.passes;
-  if (input) addAfterLast(writer, input.getChild("ParamList"), ["input: Input"]);
+  const { run, steps } = writer.passes;
+  if (run) addToRun(writer, run.method, run.names);
   for (const { method, call, names } of steps.values()) {
     addAfterLast(
       writer,
@@ -107,7 +124,7 @@ export function writePasses(writer: Writer) {
  * Adds `items` at the end of a list of parameters or arguments, after a trailing comma too. A
  * parameter added after one that may be left out would not compile: refused.
  */
-function addAfterLast(
+export function addAfterLast(
   writer: Writer,
   list: SyntaxNode | null,
   items: readonly string[],

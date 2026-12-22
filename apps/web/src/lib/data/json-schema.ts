@@ -259,7 +259,8 @@ export function exampleOf(schema: JsonSchema, depth = 0): unknown {
     case "string":
       switch (schema.format) {
         case "uuid":
-          return "00000000-0000-0000-0000-000000000000";
+          // Of a version, not the nil one: a route that asks for a version refuses that.
+          return "00000000-0000-4000-8000-000000000000";
         case "date-time":
           return "2026-01-01T09:00:00Z";
         case "date":

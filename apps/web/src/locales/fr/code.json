@@ -187,9 +187,12 @@
     "taken": "Le contrôleur sert déjà {{method}} {{path}}."
   },
   "access": {
-    "noRoute": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez son accès dans la vue Code."
+    "noRoute": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez son accès dans la vue Code.",
+    "callerRead": "{{name}} est lu dans le code : retirez ce qui lit l'utilisateur connecté avant que la route n'en demande plus.",
+    "noContract": "La classe {{workflow}} ne dit pas qu'elle implémente WorkflowRun : donnez-lui l'utilisateur connecté dans la vue Code."
   },
   "create": {
+    "noUsers": "Cette application n'a pas encore d'utilisateurs connectés : choisissez cet accès dans l'éditeur, qui les ajoute.",
     "modulePlace": "Un module se crée dans un dossier sous le src d'une application (apps/<application>/src/…).",
     "moduleName": "Le nom du module vient des dossiers sous src, qui s'écrivent alors en minuscules, chiffres et tirets : orders/shipping.",
     "eventPlace": "Un événement se crée dans le dossier src d'une application (apps/<application>/src).",
@@ -380,6 +383,10 @@
     "checkExpression": "Une contrainte s'écrit sur value (value.prix >= 0), avec des nombres, du texte, + - * / %, des comparaisons, && || et ! : « {{text}} » n'est pas lu.",
     "indexNoColumn": "Une unicité ou un index couvre au moins une colonne.",
     "indexColumn": "La colonne {{name}} n'est pas dans cette table.",
+    "indexExists": "La table a déjà {{name}}.",
+    "ignoreCaseColumn": "Seule une colonne de texte peut ignorer la casse : {{name}} n'en est pas une.",
+    "ignoreCaseNoText": "Pour ignorer la casse, il faut au moins une colonne de texte.",
+    "ignoreCaseKept": "Une unicité sur {{name}} ignore la casse : retirez-la avant de changer son type.",
     "indexName": "{{name}} n'est pas un nom que peut avoir un index : lettres, chiffres et tirets bas.",
     "columnMoved": "Cette colonne n'est plus où l'index la lisait : relisez le fichier.",
     "keyInCode": "La clé de la table se change dans la vue Code.",
@@ -454,6 +461,9 @@
     "itemsMinOverMax": "Le minimum d'éléments dépasse le maximum."
   },
   "problem": {
+    "callerNoRoute": "{{name}} prend l'utilisateur connecté, et seule une route en a un : lancé autrement, il échoue. Donnez-lui l'id de la personne dans son entrée.",
+    "callerLaunched": "{{name}} prend l'utilisateur connecté de sa route, que n'a pas un workflow qui le lance : donnez-lui l'id de la personne dans son entrée.",
+    "usersWritten": "Seul l'outil écrit les utilisateurs connectés et leur rôle : un rôle se donne depuis la page Base de données.",
     "newDate": "Dans run, new Date() donne une autre date à chaque reprise : mettez-le dans une étape, step(\"now\", () => new Date()).",
     "databaseInRun": "Dans run, {{name}} lit ou écrit la base à chaque reprise : faites-le dans une étape.",
     "effectInRun": "Dans run, {{name}} se refait à chaque reprise, avec un autre résultat : mettez-le dans une étape.",

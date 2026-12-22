@@ -7,6 +7,7 @@ import { declaredRoute, setRoute } from "./edit-route-setting";
 import type { WorkflowRoute } from "./edit-route-setting";
 import { quoted, Refusal, refuse, type Writer } from "./edit-writer";
 import { methodOf } from "./route-access";
+import { callerIn } from "./route-caller";
 import { type NewRouteMethod, pathParametersOf } from "./route-path";
 import { say } from "./say";
 import { children, findAll, readsName } from "./syntax";
@@ -83,7 +84,14 @@ function rewriteController(
   const code = writer.text.slice(start.from, member.to);
   const field = /\breturn\s+this\.(\w+)\.run\(/.exec(code)?.[1];
   if (field === undefined) refuse(say("route.byHand"));
-  const shape = { handler: source.of(name), className, input, field };
+  const caller = callerIn(writer, member);
+  const shape = {
+    handler: source.of(name),
+    className,
+    input,
+    field,
+    ...(caller && { caller: source.of(caller.binding) }),
+  };
   const unit = writer.unit;
   if (compact(code) !== compact(handlerOf({ ...shape, ...old }, unit).join("\n"))) {
     refuse(say("route.byHand"));

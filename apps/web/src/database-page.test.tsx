@@ -2319,6 +2319,7 @@ describe("the screens of the database, as the owner asked them in the 21 Dec fee
               settings: {},
               tables: ["products"],
               routes: [],
+              providers: [],
               overrides: {},
             },
           ],

@@ -67,3 +67,64 @@ describe("who may call a route, as its controller says it", () => {
     });
   });
 });
+
+describe("a route that asks for a signed-in user (ADR 0069)", () => {
+  const asked = (text: string, workflow = "CheckoutWorkflow") => {
+    const result = withRouteAccess({ path: PATH, text }, workflow, "user");
+    if ("refused" in result) throw new Error(result.refused);
+    return result.text;
+  };
+
+  it("marks it @ForUser(), and gives the caller to its workflow after the input", () => {
+    const text = asked(controller().text);
+
+    expect(text).toContain(
+      `  @Post("/checkout")
+  @ForUser()
+  async checkout(@Body({ schema: checkoutInput }) body: z.output<typeof checkoutInput>, @Caller() currentUser: CurrentUser) {
+    return this.workflows.run(CheckoutWorkflow, body, currentUser);`,
+    );
+    expect(text).toContain(
+      'import { Caller, type CurrentUser, ForUser } from "#src/apps/user.guard";',
+    );
+    expect(text).toContain("return this.workflows.run(OtherWorkflow, body);");
+    expect(routeAccessOf({ path: PATH, text }, "CheckoutWorkflow")).toBe("user");
+  });
+
+  it("takes the place of the key, and gives it back, with nothing left behind", () => {
+    const keyed = controller("@ForKey()").text;
+    const text = asked(keyed);
+
+    expect(text).not.toContain("ForKey");
+    expect(withRouteAccess({ path: PATH, text }, "CheckoutWorkflow", "key")).toEqual({
+      text: keyed,
+    });
+    expect(withRouteAccess({ path: PATH, text }, "CheckoutWorkflow", "public")).toEqual({
+      text: controller().text,
+    });
+  });
+
+  it("keeps the roles of a route that already asks for a user", () => {
+    const text = asked(controller().text).replace("@ForUser()", '@ForUser({ roles: ["Manager"] })');
+
+    expect(asked(text)).toBe(text);
+  });
+
+  it("leaves the imports another route still reads", () => {
+    const both = asked(asked(controller().text), "OtherWorkflow");
+    const result = withRouteAccess({ path: PATH, text: both }, "CheckoutWorkflow", "public");
+
+    expect(result).toEqual({ text: asked(controller().text, "OtherWorkflow") });
+  });
+
+  it("refuses to take away a caller the code of the route reads", () => {
+    const text = asked(controller().text).replace(
+      "    return this.workflows.run(CheckoutWorkflow",
+      "    console.log(currentUser.id);\n    return this.workflows.run(CheckoutWorkflow",
+    );
+
+    expect(withRouteAccess({ path: PATH, text }, "CheckoutWorkflow", "public")).toEqual({
+      refused: expect.stringContaining("currentUser"),
+    });
+  });
+});

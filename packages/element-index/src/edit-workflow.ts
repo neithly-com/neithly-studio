@@ -10,6 +10,7 @@ import { quoted, refuse, type Writer, written } from "./edit-writer";
 import { builtOn, schemaOf, typesOn } from "./event-schema";
 import { resolveImport } from "./places";
 import { givenBefore, importsOf, settingOf, startingEvent, type WorkflowIn } from "./read-file";
+import { takeCaller } from "./route-caller";
 import { say } from "./say";
 import { findAll, readsName, within } from "./syntax";
 import type { WorkflowCodeSetting } from "./types";
@@ -32,6 +33,11 @@ const GIVEN_BEFORE = () => say("workflow.settingBefore");
 export function editWorkflowSetting(writer: Writer, edit: WorkflowEdit) {
   const workflow = writer.workflows[edit.workflow];
   if (!workflow) refuse(say("workflow.goneFromFile"));
+  if (edit.kind === "workflow-caller") {
+    // In its class, not in its settings: `defineWorkflow` has none.
+    takeCaller(writer, workflow.indexed.declaredAs ?? "", edit.takes);
+    return;
+  }
   const settings = settingsOf(workflow);
   switch (edit.kind) {
     case "workflow-name": {

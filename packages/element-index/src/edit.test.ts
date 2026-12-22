@@ -342,6 +342,16 @@ describe("the settings of the other parts", () => {
       );
     }
   });
+
+  it("leaves a failure thrown with an exception of Nest to the code, whose status is its name", () => {
+    const nest = SHIP_ORDER.replace(
+      'throw new WorkflowError(504, "Never delivered");',
+      'throw new ConflictException("Never delivered");',
+    );
+    expect(refused(nest, { kind: "failure", at: at(nest, "fail"), message: "Gone" })).toBe(
+      "This failure is not written as it is: change it in the Code view.",
+    );
+  });
 });
 
 describe("removing a part", () => {

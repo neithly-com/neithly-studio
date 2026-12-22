@@ -29,10 +29,10 @@ export class Writer {
   readonly changes: TextChange[] = [];
   /**
    * What the values of the edit pass from `run` (edit-pass.ts), written once after them: `run`
-   * to give its input, and each step method with the call that gives it the names.
+   * to give its input or the signed-in user, and each step method with the call that gives it the names.
    */
   readonly passes: {
-    input?: SyntaxNode;
+    run?: { method: SyntaxNode; names: Set<string> };
     steps: Map<
       number,
       { method: SyntaxNode; call: SyntaxNode; names: { name: string; type: string }[] }

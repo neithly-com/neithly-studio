@@ -66,6 +66,7 @@
     "title": "Contraintes · {{name}}",
     "code": "Dans le code : {{code}}",
     "datesIncluded": "Dates incluses.",
+    "ignoreCase": "Ignorer la casse",
     "byDatabase": "La base les vérifie à chaque écriture : une étape, l'onglet Données ou l'API ne peuvent pas écrire une ligne qui ne les respecte pas.",
     "formats": {
       "email": "Email",
@@ -113,6 +114,7 @@
     "usedByVersions_other": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise."
   },
   "indexes": {
+    "ignoresCase": "sans tenir compte de la casse",
     "discard": "Abandonner la nouvelle unicité ou le nouvel index",
     "title": "Unicité et index",
     "unique": "Unique sur",
