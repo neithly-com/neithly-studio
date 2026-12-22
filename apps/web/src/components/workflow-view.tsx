@@ -22,6 +22,7 @@ import type {
 import { useBucketLabels } from "#src/components/charts/buckets";
 import { MiniBars } from "#src/components/charts/mini-bars";
 import { CodeTokens } from "#src/components/code-text";
+import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import { type FluxRow, fluxGraph } from "#src/components/flux/graph";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
@@ -29,6 +30,7 @@ import { Organigram } from "#src/components/organigram/organigram";
 import { Pile } from "#src/components/organigram/pile";
 import { REQUESTS_REVISION } from "#src/components/overview/run-charts";
 import { PageHeading } from "#src/components/page-heading";
+import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { RouteDoc, routeOf } from "#src/components/routes";
 import { RestoreVersion } from "#src/components/run/restore-version";
 import {
@@ -312,6 +314,7 @@ export function WorkflowView({
   const plan = useReadEnvironmentPlan(place.projectId, place.environmentId, {
     query: { retry: false, staleTime: 60_000 },
   });
+  usePlanFollowsDev(place, environment);
   const workflows = useListEnvironmentWorkflows(place.projectId, place.environmentId, {
     query: { ...environmentQuery, enabled: upOf(health) !== undefined },
   });
@@ -778,7 +781,7 @@ function WorkflowDocumentation({
                 {route && deployment ? (
                   <RouteDoc
                     route={route}
-                    base={deployment.url}
+                    base={environment.deployedByTool ? undefined : deployment.url}
                     place={place}
                     described={!described?.description}
                   />
@@ -941,6 +944,7 @@ function WorkflowSteps({
           ),
     [path, content, slug],
   );
+  const nodes = useNodesOf(index.data?.elements, path);
   if (branch === undefined) return null;
   if (index.isError || file.isError) {
     return (
@@ -989,23 +993,25 @@ function WorkflowSteps({
       </div>
       {/* « Ouvrir dans l'éditeur » is the main button of the page, at its top. */}
       <p className="text-sm text-muted-foreground">{t("steps.readOnly")}</p>
-      {shown === "organigram" ? (
-        // As tall as a chart reads well in a page; it scrolls inside, as in the editor.
-        <div className="h-[28rem] overflow-hidden rounded-lg border">
-          <Organigram workflow={workflow} text={content} selected={undefined} onSelect={openAt} />
-        </div>
-      ) : shown === "code" ? (
-        <ReadOnlyCode path={path} text={content} label={t("steps.codeOf", { workflow: slug })} />
-      ) : (
-        <Pile
-          workflow={workflow}
-          text={content}
-          label={t("steps.of", { workflow: slug })}
-          inPage
-          selected={undefined}
-          onSelect={openAt}
-        />
-      )}
+      <KnownNodes nodes={nodes}>
+        {shown === "organigram" ? (
+          // As tall as a chart reads well in a page; it scrolls inside, as in the editor.
+          <div className="h-[28rem] overflow-hidden rounded-lg border">
+            <Organigram workflow={workflow} text={content} selected={undefined} onSelect={openAt} />
+          </div>
+        ) : shown === "code" ? (
+          <ReadOnlyCode path={path} text={content} label={t("steps.codeOf", { workflow: slug })} />
+        ) : (
+          <Pile
+            workflow={workflow}
+            text={content}
+            label={t("steps.of", { workflow: slug })}
+            inPage
+            selected={undefined}
+            onSelect={openAt}
+          />
+        )}
+      </KnownNodes>
     </div>
   );
 }

@@ -47,6 +47,11 @@ workflows et donne, champ par champ, l'entrée que ce workflow demande. Le run l
 part : celui-ci ne l'attend pas, et son échec ne fait pas échouer celui-ci. Un workflow qui
 reviendrait à celui-ci n'est pas proposé.
 
+Un nœud de lecture en base porte le nom de sa table (`order`, `orderList`), et ce qu’il lit est
+proposé avec les colonnes de cette table. **Pour chaque** demande la liste à parcourir. Une condition
+sur une ligne qui peut manquer est signalée : son tiroir ajoute l’échec pour ce cas. La fin du
+workflow d’une route dit quand la réponse est vide, et rend le dernier résultat en un clic.
+
 ### Tout écrire, ou rien
 
 **Transaction** est un bloc, comme **Essayer** : ajoutez-le, puis ajoutez-y des étapes. Si l'une
@@ -84,6 +89,13 @@ Une étape écrite avec `transactional: true` marche comme avant.
    avec un verrou (`select … for update`), dans l'étape qui l'ajoute, la ligne dont elle dépend. Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
    prend une colonne unique. Le panneau Problèmes vous prévient quand
    il reconnaît ce cas.
+
+## Ce qu'une route refuse
+
+Une route répond 400 à une entrée non valide, et à un corps avec un champ qu'elle ne prend pas : un
+champ mal écrit n'est jamais perdu sans rien dire. Une route qui reçoit plus qu'elle ne lit, comme le
+webhook d'un autre service, écrit son corps avec `z.looseObject` dans le code. Quand la base ne
+répond pas, ou reste occupée par d'autres demandes après plusieurs essais, la route répond 503.
 
 ## Défaire
 

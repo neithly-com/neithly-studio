@@ -166,6 +166,12 @@
     "optionalCall": "Ce champ est écrit z.optional(…) : ses contraintes se changent dans la vue Code.",
     "typeBounds": "z.{{head}}() borne aussi le nombre : changez-le dans la vue Code."
   },
+  "route": {
+    "gone": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez sa route dans la vue Code.",
+    "byHand": "La méthode qui sert la route a été modifiée à la main : changez la route dans la vue Code.",
+    "differs": "Le workflow et son contrôleur n'annoncent pas la même route : changez-la dans la vue Code.",
+    "taken": "Le contrôleur sert déjà {{method}} {{path}}."
+  },
   "access": {
     "noRoute": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez son accès dans la vue Code."
   },
@@ -190,6 +196,7 @@
     "columnExists": "La table a déjà sa colonne {{name}}.",
     "columnTwice": "Deux colonnes s'appellent {{name}}.",
     "choiceTooLong": "La valeur {{value}} de {{name}} dépasse les {{bytes}} octets que Postgres accepte.",
+    "onDeleteNull": "La colonne {{name}} est obligatoire : elle ne peut pas être vidée quand la ligne qu’elle vise est supprimée. Rendez-la facultative.",
     "relationNoTable": "La relation {{name}} ne dit pas vers quelle table.",
     "arrayOfRelation": "La colonne {{name}} pointe vers une autre table : elle ne peut pas être aussi une liste.",
     "arrayDefault": "La colonne {{name}} est une liste : elle n'a pas de valeur par défaut.",
@@ -353,6 +360,7 @@
     "messageInCode": "Son message est écrit en code : il se change dans la vue Code."
   },
   "table": {
+    "emptiedOnDelete": "La colonne {{name}} est vidée quand la ligne qu’elle vise est supprimée : elle reste facultative. Changez d’abord ce que fait la suppression.",
     "checkName": "Le nom d'une contrainte est fait de lettres, de chiffres et de tirets bas : {{name}}.",
     "checkExpression": "Une contrainte s'écrit sur value (value.prix >= 0), avec des nombres, du texte, + - * / %, des comparaisons, && || et ! : « {{text}} » n'est pas lu.",
     "indexNoColumn": "Une unicité ou un index couvre au moins une colonne.",
@@ -378,6 +386,8 @@
   "value": {
     "callsStep": "Cette valeur appelle une étape : modifiez-la dans la vue Code.",
     "conditionOf": "Une condition est celle d'un Si, d'un Tant que ou d'un Selon.",
+    "listOf": "Une liste à parcourir est celle d'un « Pour chaque ».",
+    "listCallsStep": "Cette liste appelle une étape : modifiez-la dans la vue Code.",
     "noCondition": "Ce Si n'a pas de condition à modifier.",
     "conditionCallsStep": "Cette condition appelle une étape : modifiez-la dans la vue Code.",
     "requestOne": "Donnez à cette requête une méthode, une adresse ou un corps.",
@@ -394,6 +404,8 @@
     "matchInCode": "Cette correspondance n'est pas écrite champ par champ : modifiez-la dans la vue Code.",
     "headersInCode": "Ces en-têtes ne sont pas écrits champ par champ : modifiez-les dans la vue Code.",
     "bodyInCode": "Ce corps n'est pas écrit champ par champ : modifiez-le dans la vue Code.",
+    "notNode": "Cette étape n'exécute pas un nœud d'extension.",
+    "nodeInputInCode": "L'entrée de ce nœud n'est pas écrite champ par champ : modifiez-la dans la vue Code.",
     "requestOf": "Une requête est celle d'une étape HTTP.",
     "notHttp": "Cette étape n'est pas un appel HTTP.",
     "requestInCode": "Cette requête n'est pas écrite option par option : modifiez-la dans la vue Code.",

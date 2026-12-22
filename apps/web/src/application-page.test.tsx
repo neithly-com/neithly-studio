@@ -60,6 +60,20 @@ const boutique: Project = {
   ),
 };
 
+/** Boutique with the environment of these tests deployed by the tool, as Dev is. */
+const onDev: Project = {
+  ...boutique,
+  environments: boutique.environments.map((environment) =>
+    environment.id === LOCAL
+      ? {
+          ...environment,
+          deployedByTool: true,
+          deployments: [{ ...environment.deployments[0]!, url: "http://127.0.0.1:4100" }],
+        }
+      : environment,
+  ),
+};
+
 const local: EnvironmentHealth = {
   ...health,
   applications: [
@@ -146,6 +160,50 @@ describe("the page of an application", () => {
     await expect
       .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
       .toHaveAttribute("href", "http://localhost:3000/docs");
+  });
+
+  it("gives no address for an API of Dev, and its documentation as a page of the tool", async () => {
+    worker.use(getListProjectsMockHandler({ projects: [onDev] }));
+    const screen = await renderApp(api);
+
+    await expect.element(screen.getByText("Appelable depuis l'outil seulement")).toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
+      .toHaveAttribute(
+        "href",
+        `/api/projects/${boutique.id}/environments/${LOCAL}/applications/${MAIN_API}/documentation`,
+      );
+    await expect.element(screen.getByText("http://127.0.0.1:4100")).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: /^Copier l'adresse/ }))
+      .not.toBeInTheDocument();
+  });
+
+  it("has no link to the documentation of an API of Dev that does not answer", async () => {
+    worker.use(
+      getListProjectsMockHandler({ projects: [onDev] }),
+      getReadEnvironmentHealthMockHandler({
+        ...local,
+        applications: [
+          {
+            applicationId: MAIN_API,
+            state: "unreachable",
+            message: "http://127.0.0.1:4100 refused the connection",
+            self: null,
+            revision: null,
+            http: null,
+            figures: null,
+          },
+        ],
+        environment: { state: "unread", message: "No API answers" },
+      }),
+    );
+    const screen = await renderApp(api);
+    await expect.element(screen.getByText("Appelable depuis l'outil seulement")).toBeVisible();
+    await expect.element(screen.getByRole("main").getByText("Injoignable").first()).toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
+      .not.toBeInTheDocument();
   });
 
   it("counts what its workflows did, its tiles leading to the runs of its only workflow", async () => {
@@ -672,6 +730,21 @@ describe("the page of an application", () => {
             .querySelectorAll("span[style]").length,
       )
       .toBeGreaterThan(0);
+  });
+
+  it("documents the routes of an API of Dev with no curl, which would call the visitor's machine (ADR 0020)", async () => {
+    worker.use(
+      getListProjectsMockHandler({ projects: [onDev] }),
+      getReadApplicationRoutesMockHandler(apiRoutes),
+    );
+    const screen = await renderApp(`${api}?tab=routes`);
+    const section = screen.getByRole("region", { name: "Routes" });
+    await section.getByText("/orders/{id}/pay").click();
+
+    await expect
+      .element(section.getByRole("region", { name: "Corps de POST /orders/{id}/pay" }))
+      .toBeVisible();
+    await expect.element(section.getByText(/curl/)).not.toBeInTheDocument();
   });
 
   it("tells a route an extension brought from the project's own, even one it moved (R56)", async () => {

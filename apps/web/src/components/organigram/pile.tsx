@@ -15,6 +15,7 @@ import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState }
 import { useTranslation, Trans } from "react-i18next";
 
 import { CodeChip } from "#src/components/code-text";
+import { useDescribed } from "#src/components/extension-nodes/known-nodes";
 import {
   type AddPlace,
   type Adds,
@@ -23,11 +24,11 @@ import {
   firstIn,
   type Into,
 } from "#src/components/organigram/adding";
+import { GiveBack } from "#src/components/organigram/give-back";
 import {
   attemptsOf,
   caseName,
   conditionSaid,
-  describe,
   endOf,
   firstLine,
   keyOfCondition,
@@ -193,7 +194,7 @@ function HttpDetail({ detail, more }: { detail: string; more: ReactNode[] }) {
 /** What a part says after its type, on its row. */
 function NodeDetail({ node, place }: { node: OutlineNode; place: Place }) {
   const { t } = useTranslation("parts");
-  const { detail } = describe(node);
+  const { detail } = useDescribed(node);
   switch (node.kind) {
     case "step": {
       const more: ReactNode[] = [
@@ -316,7 +317,7 @@ function After({ children }: { children: ReactNode }) {
  */
 function Name({ node }: { node: OutlineNode }) {
   const { t } = useTranslation("parts");
-  const { type, title } = describe(node);
+  const { type, title } = useDescribed(node);
   const key = (text: string) => (
     <CutText className="max-w-[40%] flex-none truncate font-mono font-semibold" title={text}>
       {text}
@@ -484,7 +485,7 @@ function Row({
   lead: ReactNode;
 }) {
   const { t } = useTranslation("parts");
-  const { icon: Icon, title, type } = describe(node);
+  const { icon: Icon, title, type } = useDescribed(node);
   const id = nodeId(node);
   const chosen = context.selected === id;
   const failing = node.kind === "fail";
@@ -1192,6 +1193,7 @@ export function Pile({
   selectedAction,
   onSelect,
   adds,
+  onGiveBack,
   onRename,
   locked = false,
   label,
@@ -1211,6 +1213,8 @@ export function Pile({
   onSelect: (node: OutlineNode, action?: number) => void;
   /** Opens the menu that adds a part, at its « + »; none where it is read only. */
   adds?: Adds | undefined;
+  /** Adds the Return of a run that answers nothing; none where it is read only. */
+  onGiveBack?: ((name: string) => void) | undefined;
   /** Renames a part from its row, on a double-click or F2; none where it is read only. */
   onRename?: ((node: OutlineNode, name: string) => Promise<string | undefined>) | undefined;
   /** A merge on its way: the « + » stay in their place, disabled, as the drawer's buttons. */
@@ -1251,7 +1255,7 @@ export function Pile({
     locked,
     marks,
   };
-  const end = endOf(workflow.trigger);
+  const end = endOf(workflow.trigger, workflow.emptyAnswer !== undefined);
   const named = workflow.slug ?? workflow.declaredAs;
   const pile = (
     <ol
@@ -1277,10 +1281,13 @@ export function Pile({
         bare
       />
       <li className="flex min-h-10 items-center gap-2 pr-2 pl-[30px] text-[13px]">
-        <CutText className="flex items-center gap-2" title={end.title}>
-          <Flag aria-hidden className="size-4 flex-none text-muted-foreground" />
-          {end.text}
-        </CutText>
+        <Tooltip content={end.title}>
+          <span className="flex items-center gap-2">
+            <Flag aria-hidden className="size-4 flex-none text-muted-foreground" />
+            {end.text}
+          </span>
+        </Tooltip>
+        <GiveBack workflow={workflow} disabled={locked} onGiveBack={onGiveBack} />
       </li>
     </ol>
   );

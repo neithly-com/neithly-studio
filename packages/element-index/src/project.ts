@@ -109,10 +109,18 @@ export function combine(read: IndexedFile[]): ProjectIndex {
     return modules ? { modules } : {};
   };
   // What only the project knows in an outline: events given by their definition, function slugs.
-  const elements = found.map((element) => {
+  const nodeFunctions = read.flatMap((file) => file.nodeFunctions ?? []);
+  const known = found.map((element) => {
+    if (element.kind !== "node") return element;
+    const calledAs = nodeFunctions
+      .filter((each) => each.extension === element.extension && each.node === element.slug)
+      .map(({ app, object, function: name }) => ({ app, object, function: name }));
+    return calledAs.length > 0 ? { ...element, calledAs } : element;
+  });
+  const elements = known.map((element) => {
     if (element.kind === "function") return { ...element, ...providing(element) };
     if (element.kind !== "workflow") return element;
-    const resolved = resolveWorkflow(element, found);
+    const resolved = resolveWorkflow(element, known);
     return { ...resolved, trigger: { ...resolved.trigger }, ...providing(element) };
   });
   const problems: Problem[] = read.flatMap((file) => file.problems);
@@ -272,7 +280,14 @@ export function withDrafts<Element extends KnownElement & { modules?: string[] }
     return modules.length > 0 ? { modules } : {};
   };
   const kept = elements.filter((element) => !touched.has(element.path));
-  const read = drafts.flatMap((file) => file.elements);
+  // A node read again from its draft is called as on the branch: another file says it.
+  const calledAs = new Map(elements.map((element) => [element.path, element.calledAs]));
+  const read = drafts
+    .flatMap((file) => file.elements)
+    .map((element) => {
+      const names = element.kind === "node" ? calledAs.get(element.path) : undefined;
+      return names ? { ...element, calledAs: [...names] } : element;
+    });
   const found: readonly KnownElement[] = [...kept, ...read];
   const events = new Map(
     found.flatMap((element) => {

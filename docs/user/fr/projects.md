@@ -19,7 +19,7 @@ d'abord, et dit ce qui est perdu (rouge), ce qu'il faut vérifier (orange) et ce
 
 ## La page des projets
 
-La page d'accueil liste les projets en **Cartes** ou en **Liste**, une ligne chacun avec ses étiquettes, ce à quoi il sert, ses environnements et la date de son ouverture ici. Les environnements tiennent sur une ligne : ceux que le projet déploie, trois au plus (Local, propre à chacun, est laissé de côté), puis **+N** vers la page du projet, qui les montre tous ; chaque marque tourne pendant que son état est demandé, puis le montre. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux affichages.
+La page d'accueil liste les projets en **Cartes** ou en **Liste**. Une carte montre ses environnements sur une ligne : ceux que le projet déploie, trois au plus (Local, propre à chacun, est laissé de côté), puis **+N** vers la page du projet, qui les montre tous ; chaque marque tourne pendant que son état est demandé, puis le montre. La liste est un tableau : un projet par ligne, une colonne par environnement pour que les états s'alignent (un mot et une icône, un tiret quand rien n'y est déployé), la date de son ouverture ici, et les accès à son éditeur, aux runs de son Dev et à ses réglages. Le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux affichages.
 
 ## Applications
 
@@ -91,7 +91,10 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 - Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions
   typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec
   `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et
-  `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas.
+  `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas. Les étapes
+  qui appellent encore `runExtensionNode(…)`, l'ancienne forme, sont converties en ces fonctions
+  dans la même branche quand l'outil est sûr qu'elles disent la même chose ; les autres marchent
+  toujours telles quelles.
 - Avec un projet ouvert, la page d'un module propose **Ajouter aux applications de** ce projet :
   choisissez la branche (celle où s'ouvre l'éditeur, par défaut), les applications (celles d'un
   autre type sont grisées) et ses réglages, et la fenêtre montre ce qu'il écrirait : fichiers,

@@ -44,6 +44,11 @@ event, a route, by hand). Its drawer has a select of the workflows, and gives th
 asks for, field by field. The launched run is a run of its own: this one does not wait for it, and
 its failure does not fail this one. A workflow that would lead back to this one is not offered.
 
+A node of a database read is named after its table (`order`, `orderList`), and what it reads is
+offered with the columns of that table. **For each** asks for the list it goes over. A condition on a
+row that may be missing is marked: its drawer adds the failure for that case. The end of a route's
+workflow says when the response is empty, and returns the last result in a click.
+
 ### Writing all or nothing
 
 **Transaction** is a block, as **Try** is: add it, then add steps in it. If one of them fails, nothing
@@ -77,6 +82,13 @@ A step written with `transactional: true` works as before.
    total, such as a booking against a capacity, read the row it depends on again with a lock
    (`select … for update`) in the step that adds it. A row that must exist only once, such as one
    account per email, takes a unique column. The Problems panel warns you when it recognises the case.
+
+## What a route refuses
+
+A route answers 400 to an input that is not valid, and to a body with a field it does not take: a
+mistyped field is never dropped without a word. A route that receives more than it reads, such as the
+webhook of another service, writes its body with `z.looseObject` in the code. When the database is
+away, or still busy with other requests after several tries, a route answers 503.
 
 ## Undo
 

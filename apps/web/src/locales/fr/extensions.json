@@ -86,10 +86,11 @@
   },
   "uninstall": {
     "title": "Désinstaller {{name}} ?",
-    "text": "Son dossier est retiré du serveur. Elle pourra être importée de nouveau depuis {{repository}}.",
     "confirm": "Désinstaller",
     "busy": "Désinstallation…",
-    "failed": "La désinstallation a échoué : {{reason}}"
+    "failed": "La désinstallation a échoué : {{reason}}",
+    "lost": "Son dossier est retiré du serveur.",
+    "kept": "Elle pourra être importée de nouveau depuis {{repository}}."
   },
   "importDialog": {
     "title": "Importer une extension",
@@ -130,21 +131,19 @@
     }
   },
   "add": {
-    "pickApps": "Choisir les applications",
+    "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "open": "Ajouter aux applications de {{project}}",
     "openProject": "Ouvrez un projet pour ajouter ce module à ses applications.",
     "title": "Ajouter {{name}} à {{project}}",
     "reading": "Lecture des applications du projet…",
     "unread": "Les applications du projet n'ont pas pu être lues. Réessayez dans un instant.",
     "apps": "Applications ({{targets}})",
-    "appsHint": "Le code du module va dans le dossier packages/ du projet. Les applications cochées sont celles auxquelles il est relié : leurs routes, leurs variables et leur base.",
     "branch": "Branche",
-    "branchHint": "Le module est écrit sur une nouvelle branche faite depuis {{branch}}, pour que vous relisiez ce qu'il change avant de la fusionner dans la vôtre.",
+    "branchHint": "Écrit sur une nouvelle branche créée depuis {{branch}}.",
     "noApps": "Ce projet n'a pas encore d'application.",
     "otherKind": "Une application {{kind}} : ce module n'est pas fait pour elle",
     "settings": "Réglages",
     "preview": "Ce qu'il écrit",
-    "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "previewing": "Lecture de ce que le module écrirait…",
     "previewFailed": "Ce que le module écrirait n'a pas pu être lu : {{reason}}",
     "files": "{{added}} fichiers ajoutés, {{changed}} modifiés et {{removed}} retirés, sur une nouvelle branche depuis {{branch}}.",
@@ -190,7 +189,12 @@
     "busy": "Retrait…",
     "confirm": "Retirer sur une nouvelle branche",
     "failed": "Le module n'a pas été retiré : {{reason}}",
-    "done": "{{name}} est retiré sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur."
+    "done": "{{name}} est retiré sur la branche {{branch}}. Relisez-la et fusionnez-la depuis l'éditeur.",
+    "question": "Retirer {{name}} de {{project}} ?",
+    "leaves": "Ce qui part",
+    "stays": "Ce qui reste",
+    "problems": "Ce qui empêche le retrait",
+    "warnings": "À savoir"
   },
   "routes": {
     "open": "Routes",

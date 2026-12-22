@@ -1,0 +1,52 @@
+import type { MissingRow } from "@repo/element-index";
+import { TriangleAlert } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
+
+import type { MakeEdit } from "#src/components/organigram/part-settings";
+import { Button } from "#src/components/ui/button";
+
+/**
+ * In the drawer of a condition that reads a row which may be missing: what is wrong, and the way
+ * out, which has the read fail without a row.
+ */
+export function MissingRowNotice({
+  missing,
+  disabled,
+  onEdit,
+}: {
+  missing: MissingRow;
+  disabled: boolean;
+  onEdit: MakeEdit;
+}) {
+  const { t } = useTranslation("parts");
+  const { name, read, table } = missing;
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+      <p className="flex items-center gap-2">
+        <TriangleAlert aria-hidden className="size-4 flex-none text-amber-500" />
+        <span>
+          <Trans
+            ns="parts"
+            i18nKey="missingRow.text"
+            values={{ name }}
+            components={{ code: <code className="font-mono" /> }}
+          />
+        </span>
+      </p>
+      <Button
+        variant="outline"
+        size="xs"
+        disabled={disabled}
+        onClick={() =>
+          void onEdit({
+            kind: "no-row",
+            at: read,
+            fail: { status: 404, message: t("noRow.readMessage", { table }) },
+          })
+        }
+      >
+        {t("missingRow.fail", { name })}
+      </Button>
+    </div>
+  );
+}

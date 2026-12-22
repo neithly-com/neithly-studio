@@ -2066,7 +2066,9 @@ ${shape}
       .poll(() => formats.at(-1), SOON)
       .toContain("description: `# Payer\n\nVoir [order.shipped](event:order.shipped) ensuite.`,");
     // The preview draws the element, not an address; its headings come under « Aperçu ».
-    await expect.element(screen.getByTitle("Événement order.shipped")).toBeVisible();
+    await expect
+      .element(screen.getByText("Événement order.shipped", { exact: true }))
+      .toBeVisible();
     await expect.element(screen.getByRole("heading", { name: "Payer", level: 3 })).toBeVisible();
     // A route of the branch is offered too.
     await screen.getByRole("button", { name: "Lien" }).click();

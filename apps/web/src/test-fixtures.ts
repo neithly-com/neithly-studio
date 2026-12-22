@@ -531,3 +531,20 @@ export const signedIn = {
     hasPassword: true,
   },
 } satisfies SessionState;
+
+/** A project whose Local is deployed by the tool, as Dev is: its applications listen on its server. */
+export const onTheTool = (of: Project): Project => ({
+  ...of,
+  environments: of.environments.map((environment) =>
+    environment.id === LOCAL
+      ? {
+          ...environment,
+          deployedByTool: true,
+          deployments: environment.deployments.map((deployment, index) => ({
+            ...deployment,
+            url: `http://127.0.0.1:${4100 + index}`,
+          })),
+        }
+      : environment,
+  ),
+});

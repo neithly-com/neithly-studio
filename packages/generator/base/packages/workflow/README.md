@@ -345,6 +345,8 @@ await transaction("validate", async () => {
   caught inside the block is undone alone, and the block goes on.
 - A step is tried once in it, whatever its `attempts`: another attempt would keep the transaction
   open. Cut before its end, the block starts again from its beginning.
+- A block Postgres refuses because of another transaction runs again as a whole (see [A conflict
+  between transactions](#a-conflict-between-transactions)).
 - It refuses `sleep`, `waitFor`, `launch`, `rollback` and another `transaction`.
 - Await each step in it. One left running when the block ends, or started beside the block, fails the
   run, and nothing of the block is kept.
@@ -461,6 +463,17 @@ flowchart TD
 - `rollback()` undoes the steps of the nearest `group`, here `shipping.reserve` and `shipping.ship`;
   `rollback({ scope: "run" })` undoes those of the whole run. It is only used in a `catch`.
 - A `return` in the function of a `group` gives its value to the `group`: the run continues after it.
+
+## A conflict between transactions
+
+Two transactions that lock the same rows in opposite orders end with one refused by Postgres (a
+deadlock, or a serialization failure). A transactional step or a `transaction` block that ends so
+is rolled back whole, then runs again by itself, five times at most, after a short wait drawn at
+random. It does not count as an attempt of the step.
+
+It does not run again once it sent a request with `fetch` or `node:http`, `httpRequest` included:
+the other service would get it twice. A call of another kind (SMTP, a socket) is not seen: keep it
+out of a transaction. What the function changes in memory is changed again.
 
 ## The rules to follow
 

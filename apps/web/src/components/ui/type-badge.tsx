@@ -14,6 +14,7 @@ import {
 import type { ReactNode } from "react";
 
 import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 // How a type is written wherever one is shown: its icon and its colour, those of the type
@@ -106,9 +107,17 @@ const LOOKS: Record<TypeFamily, { icon: LucideIcon; color: string }> = {
  * The icon of a type alone, for what cannot hold more: the option of a list of types (drawn by the
  * page where the browser lets it, else only its words show).
  */
-export function TypeIcon({ type, family = familyOf(type) }: { type: string; family?: TypeFamily }) {
+export function TypeIcon({
+  type,
+  family = familyOf(type),
+  className,
+}: {
+  type: string;
+  family?: TypeFamily;
+  className?: string;
+}) {
   const { icon: Icon, color } = LOOKS[family];
-  return <Icon aria-hidden className={cn("size-3.5 shrink-0", color)} />;
+  return <Icon aria-hidden className={cn("size-3.5 shrink-0", color, className)} />;
 }
 
 /**
@@ -136,18 +145,48 @@ export function TypeBadge({
   if (inline) {
     return (
       <span className={cn(color, className)}>
-        <Icon aria-hidden className="mr-1 inline size-3.5 align-[-0.15em]" />
+        <Icon aria-hidden className="mr-1 inline size-[1em] align-[-0.125em]" />
         <span className="font-mono">{type}</span>
       </span>
     );
   }
   const body: ReactNode = (
     <>
-      <Icon aria-hidden className="size-3.5 shrink-0" />
+      {/* Alone, the icon is all there is to read; beside its name, it takes the size of the text
+          and stays out of the line's baseline, or the name sits off the text around it. */}
+      <Icon
+        aria-hidden
+        className={cn("shrink-0", iconOnly ? "size-3.5" : "size-[1em] self-center")}
+      />
       {!iconOnly && <span className="truncate font-mono">{type}</span>}
     </>
   );
-  const shared = cn("inline-flex min-w-0 items-center gap-1", color, className);
+  const shared = cn(
+    "inline-flex min-w-0 gap-1",
+    iconOnly ? "items-center" : "items-baseline",
+    color,
+    className,
+  );
+  if (iconOnly) {
+    // No text to cut: the name is the tooltip's, and the accessible name of what has no text.
+    const open = cn(
+      shared,
+      "rounded-sm underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+    );
+    return (
+      <Tooltip content={type}>
+        {onOpen ? (
+          <button type="button" aria-label={type} className={open} onClick={onOpen}>
+            {body}
+          </button>
+        ) : (
+          <span role="img" aria-label={type} className={shared}>
+            {body}
+          </span>
+        )}
+      </Tooltip>
+    );
+  }
   return onOpen ? (
     <CutText
       as="button"

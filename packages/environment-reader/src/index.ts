@@ -22,6 +22,13 @@ export {
 } from "./contract";
 export { type Deployed, type EnvironmentParams, EnvironmentReader } from "./environment-reader";
 export { EnvironmentError, RelayRefusal } from "./errors";
-export { routesOf } from "./routes";
+export { type OpenApiDocument, routesOf } from "./routes";
 export { asQuery, needsRevision3 } from "./runs-query";
-export { checkVariables, declaredVariables, type VariablesCheck } from "./variables";
+export {
+  asksApiKey,
+  checkVariables,
+  declaredVariables,
+  expectedVariables,
+  moduleKeyRoutes,
+  type VariablesCheck,
+} from "./variables";

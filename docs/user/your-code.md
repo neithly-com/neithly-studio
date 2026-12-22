@@ -115,9 +115,22 @@ The secret travels in the `x-apps-secret` header, which is never logged.
 
 A route that a workflow answers is public until you protect it: write `access: "key"` in its route.
 A protected route answers only a caller that sends the key of the API in the `x-api-key` header, and
-refuses the others with a 401. The key is `API_KEY` in the `.env` of the application: give it to
-those who call, and keep it apart from `ADMIN_API_KEY`, which only the tool uses. Without `API_KEY`,
-a protected route refuses every call. The OpenAPI of the API says which routes need the key.
+refuses the others with a 401. The key is `API_KEY`: give it to those who call, and keep it apart
+from `ADMIN_API_KEY`, which only the tool uses. Without `API_KEY`, a protected route refuses every
+call. The OpenAPI of the API says which routes need the key.
+
+| Where                  | Who sets `API_KEY` and the secrets a module generates                               |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| Local                  | `pnpm bootstrap`, in the `.env` of each application                                 |
+| Dev                    | The tool, at each deploy                                                            |
+| Staging and Production | You, where the application is hosted: `openssl rand -hex 32` for each, then keep it |
+
+A module may need a secret of its own that nobody has to choose, such as `BASIC_AUTH_SECRET`, which
+signs the tokens of Basic Auth. It keeps the same value from one start to the next, so people stay
+signed in.
+
+**Send the request**, in the test mode, gives a protected route the key of the application: you have
+nothing to copy.
 
 ## The tests of a workflow
 

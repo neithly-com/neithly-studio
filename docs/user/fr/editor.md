@@ -27,7 +27,7 @@ un enregistrement dure un instant, et rien n'est perdu.
 
 L'explorateur montre le projet par ses éléments (workflows, fonctions, événements, tables) ou par ses
 fichiers. Un clic droit sur un dossier permet d'y créer quelque chose ou de le supprimer, sur un
-fichier de le renommer, de le déplacer ou de le supprimer. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier (un `.gitkeep` vide laissé à côté d'autres fichiers part au commit suivant, quoi qu'il change), et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche, et montre chaque ligne trouvée dans les couleurs de son fichier.
+fichier de le renommer, de le déplacer ou de le supprimer. La fenêtre qui crée un workflow, une fonction ou un événement dit le dossier où il va : changez-le là. Le nom d’une fonction devient des mots en minuscules avec des tirets à mesure que vous l’écrivez. Sous les fichiers, **Éléments** liste les workflows, fonctions, événements et tables de la branche, brouillons compris : un clic ouvre le fichier qui le déclare. Tirez son bord bas pour changer sa hauteur. Un dossier que seul un `.gitkeep` vide retient le perd au commit qui y ajoute un fichier (un `.gitkeep` vide laissé à côté d'autres fichiers part au commit suivant, quoi qu'il change), et en retrouve un quand le commit en supprime le dernier fichier, pour que git garde le dossier. **Tout replier**, en tête de l'explorateur, referme tous les dossiers, et le **+** à côté crée un workflow, une fonction, un événement ou une table. La recherche parcourt toute la branche, et montre chaque ligne trouvée dans les couleurs de son fichier.
 Les fichiers système, la configuration des outils et les paquets qui font tourner le moteur, sont
 grisés : le réglage **Fichiers secondaires** les cache ou les montre comme les autres. La page des réglages dit aussi la vue où s'ouvre chaque type de fichier
 (workflows, événements, tables, fichiers CSV et Markdown), tant que vous n'en choisissez pas une autre
@@ -71,6 +71,8 @@ La condition d'un Si a deux côtés, **En code** et **Formulaire** : le formulai
 Une valeur d'un pas est une **Référence** (un nom que le code a à cet endroit), une **Valeur fixe** ou une **Expression**. Quand le champ ou la colonne dit le type d'une valeur fixe (un texte, un nombre), aucun type n'est demandé : vous tapez la valeur seule. **Ajouter une valeur** (ou **Ajouter un champ**) ouvre d'abord la liste des champs ou des colonnes à choisir : un nouveau reçoit sa ligne, où vous donnez sa valeur ; un champ déjà là se modifie à sa place. Chaque valeur prend toute la largeur de sa ligne, sous sa poubelle rouge, qui la retire, ou renonce à un champ en cours d'ajout.
 
 Le tiroir d'un pas qui lit ou écrit la base commence par sa **Table**, une liste sur toute la largeur du tiroir : choisissez-y une autre table. Les colonnes qu'une lecture garde (**Champs gardés**) sont des puces dans une liste avec recherche : retirez-en une avec sa croix, ajoutez-en une en la choisissant dans la liste ; l'objet rendu est redit dessous. Chaque condition de **Où** est une ligne : sa colonne, aussi large que le tiroir le permet, sa comparaison, puis une poubelle rouge qui la retire ; une condition en cours d'ajout a la même ligne, sa poubelle y renonçant, et s'écrit dès qu'elle est complète (une comparaison comme _est vide_ tout de suite, une autre dès que sa valeur est donnée). Les conditions d'un niveau sont toutes reliées par _et_ ou toutes par _ou_, choisi une fois dans **Reliées par**, en haut du niveau : le **Où** lui-même, et chaque groupe, qui n'a pas de nom. **Ajouter un groupe** met un groupe à la fin d'un niveau, et un groupe va dans un groupe, sur trois niveaux au plus, chacun avec une bordure de sa couleur. La poignée à gauche d'une condition ou d'un groupe la glisse, après un appui court, ailleurs : dans son groupe, hors de lui ou dans un autre ; un trait montre où elle ira, et un groupe laissé vide disparaît.
+
+Un pas qui lance un nœud d'une extension a le nom et l'icône de ce nœud. Son tiroir est un **Formulaire** de ce que le nœud demande : une valeur par champ, avec son type et ses limites, et le mot **Obligatoire** à côté du nom d'un champ à donner. Un champ porte le nom que lui donne son extension, dans votre langue, avec son nom dans le code à droite ; sans cela, il montre son nom dans le code. **Code** montre l'appel à la place. Un champ qui n'est pas obligatoire se retire avec sa poubelle rouge.
 
 Un pas qui lit des lignes peut calculer une colonne : sous les colonnes gardées, **Ajouter une colonne calculée** prend un nom et un type : **Concaténer** (des colonnes et des textes, l'un après l'autre) **Calcul** (des colonnes et des nombres, avec `+ - * / %` entre eux) ou **Date** (l'année, le mois ou le jour d'une date, les jours entre deux dates, une date quelques jours plus tard), construits avec des listes, sans code à écrire. **Avancé** prend une expression sur les colonnes de la table (`prenom || ' ' || nom`, `total_cents * 2`), avec du texte, des nombres, `+ - * / %`, `||` et les fonctions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` et `round`, et `year`, `month`, `day`, `days_between` et `add_days` pour les dates. Elle est écrite dans le `select` du pas, et sa corbeille la retire.
 
@@ -145,7 +147,9 @@ Ajoutez une colonne, choisissez son type, sa valeur par défaut et ses contraint
 jamais la migration : après le commit, l'outil la génère avec drizzle-kit et la commite à son tour.
 Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous le demande. Il ne le
 demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
-Code : l'outil garde ses valeurs.
+Code : l'outil garde ses valeurs. Quand TypeScript ne répond pas (la branche n'est pas encore
+installée, ou il ne répond plus), une colonne renommée dans le formulaire l'est dans son fichier
+seulement, et le formulaire le dit : le code qui la lit n'est pas suivi.
 
 **Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un avec son bouton : le bloc montre son genre et une liste des colonnes avec une recherche, dont les choix deviennent des puces ; leur ordre est celui de l'index (glissez une puce, ou déplacez-la avec Alt et les flèches). Retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
 
@@ -161,6 +165,13 @@ Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le cod
 chaque application : chaque fichier changé devient un brouillon. Quand quelque chose doit s'écrire à
 la main, l'outil donne le fichier et la ligne. TypeScript doit être prêt, comme le dit la barre
 d'état.
+
+TypeScript a besoin des paquets de la branche. Quand vous ouvrez une branche qui n'en a pas encore,
+l'éditeur les installe de lui-même : la barre d'état dit « Installation de la branche en cours… », et
+TypeScript démarre dès qu'elle est finie, sans rien presser. Si l'installation échoue, la barre le dit,
+avec **Voir le journal** et **Réessayer** ; elle n'est pas relancée toute seule. Quelqu'un qui ne peut
+que lire ne lance jamais d'installation. Les paquets d'une branche que personne n'a ouverte depuis deux
+semaines sont retirés, et réinstallés quand on l'ouvre.
 
 Le crayon à côté du type d'une colonne le change : choisissez le nouveau type, avec les valeurs d'une
 liste ou la table vers laquelle pointe une relation. Le reste de la colonne reste tel quel ; sa

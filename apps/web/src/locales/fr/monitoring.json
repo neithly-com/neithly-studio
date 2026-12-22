@@ -40,7 +40,8 @@
     "checked": "Vérifiées",
     "application": "Application",
     "addAddressOf": "Ajouter l'adresse {{name, of}}",
-    "addAddress": "Ajouter son adresse"
+    "addAddress": "Ajouter son adresse",
+    "fromTheToolOnly": "Depuis l'outil seulement"
   },
   "now": {
     "unfinishedRuns_one": "{{count, number}} run pas fini",

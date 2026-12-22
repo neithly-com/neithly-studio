@@ -58,6 +58,20 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
     return own && within(node.at, at) && !parts.some((part) => within(part.at, at));
   });
   const worst = here.find((problem) => problem.severity === "error") ?? here[0];
+  // A row that may be missing is said on the condition itself, though it holds other parts: it is
+  // its own code that is wrong. An error of the index comes before it.
+  if ("missing" in node && node.missing && worst?.severity !== "error") {
+    const text = t("missingRow.mark", { name: node.missing.name });
+    return (
+      <TriangleAlert
+        role="img"
+        aria-label={t("problem.warning", { text })}
+        className={cn("size-4 flex-none text-amber-500", className)}
+      >
+        <title>{text}</title>
+      </TriangleAlert>
+    );
+  }
   if (!worst) return null;
   const Icon = worst.severity === "error" ? CircleAlert : TriangleAlert;
   return (

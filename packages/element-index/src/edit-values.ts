@@ -52,6 +52,18 @@ export function editValue(writer: Writer, edit: ValueEdit) {
       writer.change(test.from + 1, test.to - 1, code);
       break;
     }
+    case "over": {
+      const { node, workflow } = writer.part(edit.at, edit.undo);
+      if (node.kind !== "for" || node.list === undefined) refuse(say("value.listOf"));
+      const list = writer.syntaxAt(edit.at, "ForStatement").getChild("ForOfSpec")?.lastChild;
+      // The last child is the parenthesis that closes the head of the loop.
+      const over = list?.prevSibling;
+      if (!over) refuse(say("value.listOf"));
+      if (callsAPart(writer, workflow, over)) refuse(say("value.listCallsStep"));
+      const code = valuesAt(writer, edit.at).code(edit.value, say("valueName.list"));
+      writer.change(over.from, over.to, code);
+      break;
+    }
     case "field":
       setField(writer, edit);
       break;
@@ -211,6 +223,28 @@ function setField(writer: Writer, edit: Extract<ValueEdit, { kind: "field" }>) {
       nested(writer, workflow, call, 0, edit.in, { name, code: value(values), written, adds });
       return;
     }
+    case "input": {
+      const { node, workflow } = writer.partOfKind(edit.at, edit.undo, "step", NOT_NODE());
+      if (!node.node) refuse(NOT_NODE());
+      const { at, calls } = node.node;
+      const call = writer.syntaxAt(at.from, "CallExpression");
+      const args = argumentsOf(call);
+      // Its input is all the function takes, and comes after the two names of the other form.
+      const index = calls ? 0 : 2;
+      const code = value(valuesAt(writer, at.from, edit.undo ? undefined : edit.at));
+      const input = args[index];
+      if (!input) {
+        setOption(writer, call, index, written, code);
+        return;
+      }
+      const object = objectOf(writer, input, NOT_FIELDS.input);
+      freeOf(writer, workflow, object, name);
+      setProperty(writer, object, name, code, () => writer.change(object.from, object.to, "{}"), {
+        written,
+        fields: true,
+      });
+      return;
+    }
   }
 }
 
@@ -343,6 +377,8 @@ function nested(
   });
 }
 
+const NOT_NODE = () => say("value.notNode");
+
 /** Why an object that is not written field by field cannot be edited here. */
 const NOT_FIELDS = {
   get payload() {
@@ -356,6 +392,9 @@ const NOT_FIELDS = {
   },
   get body() {
     return say("value.bodyInCode");
+  },
+  get input() {
+    return say("value.nodeInputInCode");
   },
 };
 

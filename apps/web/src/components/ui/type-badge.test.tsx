@@ -31,9 +31,25 @@ describe("the type of a value", () => {
     await expect.element(screen.getByText("string")).toBeVisible();
   });
 
-  it("keeps its name in the title when it shows the icon alone", async () => {
+  it("keeps its name when it shows the icon alone", async () => {
     const screen = await render(<TypeBadge type="date" iconOnly />);
-    expect(screen.container.querySelector("[title='date']")).not.toBeNull();
+    await expect.element(screen.getByRole("img", { name: "date" })).toBeVisible();
+    expect(screen.container.querySelector("[title]")).toBeNull();
     expect(screen.container.textContent).toBe("");
+  });
+
+  it("draws the icon at the size of the text, the name on the line of what precedes it", async () => {
+    const screen = await render(
+      <div className="flex items-baseline font-mono text-xs">
+        <span>email:</span>
+        <TypeBadge type="text" />
+      </div>,
+    );
+    const field = screen.getByText("email:").element().getBoundingClientRect();
+    const name = screen.getByText("text", { exact: true }).element().getBoundingClientRect();
+    expect(Math.abs(name.top - field.top)).toBeLessThan(1);
+    // The console's root is not 16 px: the size of the text is read, not written here.
+    const size = parseFloat(getComputedStyle(screen.getByText("email:").element()).fontSize);
+    expect(screen.container.querySelector("svg")?.getBoundingClientRect().height).toBe(size);
   });
 });

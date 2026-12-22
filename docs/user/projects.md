@@ -19,7 +19,7 @@ lost (red), what to check (amber) and what stays (green).
 
 ## The projects page
 
-The home page lists the projects as **Cards** or as a **List**, one row each with its tags, what it is for, its environments and when it was opened here. The environments hold on one line: those the project deploys, three at most (Local, each person's own, is left out), then **+N** to the page of the project, which shows them all; each mark turns while its state is asked, then shows it. The choice is kept in this browser. Search, tags and group narrow both views.
+The home page lists the projects as **Cards** or as a **List**. A card shows its environments on one line: those the project deploys, three at most (Local, each person's own, is left out), then **+N** to the page of the project, which shows them all; each mark turns while its state is asked, then shows it. The list is one table: a project per row, a column per environment so that the states line up (a word and an icon, a dash when nothing is deployed there), when it was opened here, and the ways to its editor, the runs of its Dev and its settings. The choice is kept in this browser. Search, tags and group narrow both views.
 
 ## Applications
 
@@ -88,7 +88,9 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 - The nodes a module brings are called from the code of a workflow as typed functions, by the name
   of the module: `BasicAuth.hashPassword({ password })`, with
   `import { BasicAuth } from "#src/extensions"`. The tool writes that file and
-  `packages/extension-sdk` again on each change of an extension: do not edit them.
+  `packages/extension-sdk` again on each change of an extension: do not edit them. Steps that still call
+  `runExtensionNode(…)`, the older form, are turned into these functions in the same branch when the
+  tool can tell they mean the same; the others keep working as they are.
 - With a project open, the page of a module offers **Add to the applications of** the project:
   pick the branch (the one the editor opens on, by default), the applications (those of another
   kind are greyed out) and its settings, and the dialog shows what it would write: files, tables,

@@ -72,11 +72,24 @@ const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
 /** Who commits what the platform writes itself, such as the monorepo a project starts from. */
 export const PLATFORM_AUTHOR = { name: "No-code tool", email: "nocode@localhost" };
 export const STARTER_MESSAGE = "chore: starter monorepo";
+/** The commit of what the tool writes: the next update is known by it in the history. */
+export const TOOL_MESSAGE = "chore: code of the tool";
+
+/**
+ * The subjects that tell the code of the tool in the history of a project: the French ones are
+ * those of the projects made before the tool spoke English.
+ */
+export const TOOL_SUBJECTS = [
+  TOOL_MESSAGE,
+  STARTER_MESSAGE,
+  "chore: code de l'outil",
+  "chore: monorepo de départ",
+];
 const MIGRATION_MESSAGE = "chore: first database migration";
 
 type Row = typeof repositoriesTable.$inferSelect;
 
-const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
+export const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
   ["api", "tooling/rspack-config/package.json"],
   ["database", "packages/db/package.json"],
   ["engine", "packages/workflow/package.json"],
@@ -277,15 +290,49 @@ export class RepositoryService {
       if (branch !== undefined && pieces !== undefined && !pieces.includes("api")) {
         return await this.apiPieceFiles(projectId, branch, title, app, pieces);
       }
-      return (await applicationFiles(title, app, others, { base: this.base }, pieces)).map(
-        (file) => ({ ...file, baseSha: null }),
-      );
+      const files = await applicationFiles(title, app, others, { base: this.base }, pieces);
+      if (branch !== undefined) {
+        // As an update writes them: without the order of the tests, which is the project's.
+        const own = await this.toolFiles(title, [app], pieces);
+        const folder = `apps/${app.id}/`;
+        await this.recordToolAdditions(
+          projectId,
+          branch,
+          own.filter((file) => file.path.startsWith(folder)),
+        );
+      }
+      return files.map((file) => ({ ...file, baseSha: null }));
     } catch (error) {
       if (error instanceof DefinitionError) {
         throw new ExecutorError(400, "invalid", error.message);
       }
       throw error;
     }
+  }
+
+  /**
+   * Keeps what the tool adds to a branch, as it wrote it, for the next update of its code (ADR
+   * 0030). Without it the update only asks about more files, so its failure stops nothing.
+   */
+  async recordToolAdditions(
+    projectId: string,
+    branch: string,
+    files: readonly { path: string; content: string; before?: string | undefined }[],
+  ) {
+    if (files.length === 0) return;
+    await bestEffort(this.logger, `Code added to ${projectId} not recorded`, () =>
+      this.executor.recordToolAdditions(projectId, {
+        branch,
+        email: PLATFORM_AUTHOR.email,
+        subjects: TOOL_SUBJECTS,
+        author: PLATFORM_AUTHOR,
+        files: files.map(({ path, content, before }) => ({
+          path,
+          content,
+          ...(before === undefined ? {} : { before }),
+        })),
+      }),
+    );
   }
 
   /** The pieces a branch has (ADR 0025), each known by a file it always brings. */
@@ -333,7 +380,31 @@ export class RepositoryService {
       }
       written.push({ path: file.path, content: file.content, baseSha });
     }
+    await this.recordToolAdditions(projectId, branch, files);
     return written;
+  }
+
+  /**
+   * The files of a monorepo with these applications and these pieces, by path: each application
+   * as `applicationFiles` writes it, its tests after those of the ones before.
+   */
+  async filesOf(
+    title: string,
+    apps: readonly { id: string; port: number }[],
+    pieces: readonly Piece[],
+  ) {
+    const options = { base: this.base };
+    const [first, ...others] = apps;
+    const files = await toolFiles(title, first ? [first] : [], options, pieces);
+    const all = new Map(files.map((file) => [file.path, file.content]));
+    const before = first ? [first.id] : [];
+    for (const app of others) {
+      for (const file of await applicationFiles(title, app, before, options, pieces)) {
+        all.set(file.path, file.content);
+      }
+      before.push(app.id);
+    }
+    return all;
   }
 
   /**
@@ -343,7 +414,7 @@ export class RepositoryService {
   toolFiles(
     title: string,
     apps: readonly { id: string; port: number }[],
-    pieces: readonly Piece[],
+    pieces?: readonly Piece[],
   ) {
     return toolFiles(title, apps, { base: this.base }, pieces);
   }
@@ -450,13 +521,7 @@ export class RepositoryService {
         // after the starter, in the background. Dev needs it to build. Answered once the job
         // is started, not done: the page that made the project follows its install at once.
         await bestEffort(this.logger, `First migration of ${projectId} not started`, () =>
-          this.executor.startMigrations(projectId, {
-            branch: body.defaultBranch,
-            name: "init",
-            message: MIGRATION_MESSAGE,
-            author: PLATFORM_AUTHOR,
-            token: body.remote?.token,
-          }),
+          this.startFirstMigration(projectId, body.defaultBranch, body.remote?.token),
         );
       }
       return this.view(await this.recognizeQuietly(row), workspace);
@@ -694,6 +759,37 @@ export class RepositoryService {
       ...(hints.length > 0 ? { hints } : {}),
       ...(repair ? { repair } : {}),
       ...(remove ? { remove } : {}),
+    });
+  }
+
+  /**
+   * Writes the first migration of a project again when the tool tried and failed, before Dev
+   * deploys `devBranch`: its build needs one, and no commit of a table may come to write it
+   * (#1154). Nothing while a job runs, once one passed, or once the branch has a migration.
+   */
+  async retryFirstMigration(projectId: string, devBranch: string) {
+    const { branches, defaultBranch } = await this.executor.describeWorkspace(projectId);
+    // Dev's own branch is made from the default one by its first deploy, built or not.
+    const branch = branches.some((known) => known.name === devBranch) ? devBranch : defaultBranch;
+    const { jobs } = await this.executor.jobs(projectId, undefined, "migrations");
+    const tried = jobs.filter((job) => job.branch === branch || job.branch === defaultBranch);
+    if (tried.length === 0 || tried.some((job) => job.status !== "failed")) return;
+    try {
+      await this.executor.tree(projectId, branch, "packages/db/migrations");
+      return;
+    } catch (error) {
+      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
+    }
+    await this.startFirstMigration(projectId, branch, this.token(await this.existing(projectId)));
+  }
+
+  private startFirstMigration(projectId: string, branch: string, token: string | undefined) {
+    return this.executor.startMigrations(projectId, {
+      branch,
+      name: "init",
+      message: MIGRATION_MESSAGE,
+      author: PLATFORM_AUTHOR,
+      token,
     });
   }
 

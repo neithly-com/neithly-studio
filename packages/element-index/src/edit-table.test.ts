@@ -497,3 +497,104 @@ describe("a private column (#953, R52)", () => {
     );
   });
 });
+
+// A column renamed where TypeScript does not answer (not installed, not responding): the key of
+// its property alone, which is all a column added a moment ago has to rename.
+describe("a column renamed in its file only", () => {
+  it("changes the key of its property and nothing else", () => {
+    const withNew = edited(chantiers, {
+      kind: "column-add",
+      table: 0,
+      column: { name: "column_1", type: "string" },
+    });
+    expect(
+      edited(withNew, { kind: "column-name", at: at(withNew, "column_1"), name: "location" }),
+    ).toBe(withNew.replace("column_1:", "location:"));
+  });
+
+  it("refuses a name another column has, a name SQL cannot take, and the key", () => {
+    expect(
+      refusal(chantiers, { kind: "column-name", at: at(chantiers, "adresse"), name: "nom" }),
+    ).toBe("The table already has its column nom.");
+    expect(
+      refusal(chantiers, { kind: "column-name", at: at(chantiers, "adresse"), name: "a b" }),
+    ).toContain("a b");
+    expect(refusal(chantiers, { kind: "column-name", at: at(chantiers, "id"), name: "uid" })).toBe(
+      "The key of the table is changed in the Code view.",
+    );
+  });
+});
+
+describe("a relation and what a delete does", () => {
+  const added = (more: object) =>
+    edited(chantiers, {
+      kind: "column-add",
+      table: 0,
+      column: { name: "client_id", type: "relation", references: clients, ...more },
+    });
+
+  it.each([
+    [
+      { onDelete: "cascade" as const },
+      '.references(() => clientsTable.id, { onDelete: "cascade" })',
+    ],
+    [{ onDelete: "set null" as const, optional: true }, '{ onDelete: "set null" }'],
+    [{ unique: true }, "uuid().notNull().unique().references(() => clientsTable.id),"],
+  ])("writes %o in the column", (more, code) => {
+    expect(added(more)).toContain(code);
+  });
+
+  it("changes what a delete does, the table it points at unchanged, and reads it back", () => {
+    const text = added({ onDelete: "cascade" });
+    const change = { kind: "column-type" as const, table: 0, column: "client_id" };
+    const after = edited(text, { ...change, type: "relation", references: clients });
+    expect(after).toContain("client_id: uuid().notNull().references(() => clientsTable.id),");
+    const [table] = readFile(PATH, text).elements as IndexedTable[];
+    expect(table!.columns.find((column) => column.name === "client_id")!.references).toEqual({
+      table: "clientsTable",
+      column: "id",
+      onDelete: "cascade",
+    });
+  });
+
+  it("keeps an optional column that a delete empties from being required", () => {
+    const text = added({ onDelete: "set null", optional: true });
+    expect(
+      refusal(text, { kind: "column-optional", at: at(text, "client_id"), optional: false }),
+    ).toContain("it stays optional");
+  });
+
+  it("keeps what the code says of a relation beside what a delete does", () => {
+    const text = added({}).replace(
+      "clientsTable.id)",
+      'clientsTable.id, { onUpdate: "cascade", onDelete: "restrict" })',
+    );
+    const change = { kind: "column-type" as const, table: 0, column: "client_id" };
+    const relation = { ...change, type: "relation" as const, references: clients };
+    expect(edited(text, relation)).toContain('{ onUpdate: "cascade", onDelete: "restrict" })');
+    expect(edited(text, { ...relation, onDelete: "cascade" })).toContain(
+      '{ onDelete: "cascade", onUpdate: "cascade" })',
+    );
+  });
+
+  it("refuses to empty a column that is required, when it is added or changed", () => {
+    const column = { name: "client_id", type: "relation" as const, references: clients };
+    expect(
+      refusal(chantiers, {
+        kind: "column-add",
+        table: 0,
+        column: { ...column, onDelete: "set null" },
+      }),
+    ).toContain("is required");
+    expect(
+      refusal(added({}), {
+        kind: "column-type",
+        table: 0,
+        column: "client_id",
+        type: "relation",
+        references: clients,
+        onDelete: "set null",
+      }),
+    ).toContain("is required");
+  });
+});

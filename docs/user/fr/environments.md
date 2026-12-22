@@ -31,6 +31,11 @@ code précédent continue de tourner.
 Une API de Dev peut prendre 1 Go de mémoire au plus. Au-delà, l'outil arrête l'API et la relance, et
 la page le dit. Une étape qui remplit la mémoire trois fois de suite échoue.
 
+Une API de Dev n’a pas d’adresse à elle : elle s’appelle depuis l’outil seulement, avec le mode test de
+l’éditeur. **Documentation**, sur la page de l’API, ouvre ses routes dans une page de l’outil, pour les
+personnes connectées. Pour qu’un autre programme ou un site appelle votre API, déployez-la en
+[Staging](environments.md#staging-and-production).
+
 Dev contient des données de test : le mode test peut les remettre à zéro.
 
 Un projet n'a qu'un seul Dev, partagé par toutes les personnes qui le modifient : le serveur fait
@@ -111,6 +116,11 @@ chaîne, groupées par l'API où elles commencent, chaque chaîne repliable.
 Chaque API liste les variables qu’elle attend dans son `.env.example`. Une ligne avec une valeur
 (`STRIPE_KEY=sk_test_…`) est une variable que l’environnement doit définir ; une ligne sans valeur
 (`ADMIN_API_KEY=`) est facultative.
+
+Certaines sont attendues alors que leur ligne n'a pas de valeur : les secrets d'un module
+(`BASIC_AUTH_SECRET`), les variables d'un module qui n'ont pas de valeur par défaut, et `API_KEY` dès
+qu'une route de l'application demande la clé. Une variable d'un module écrite avec sa valeur par défaut
+est facultative.
 
 Quand une API d’un environnement n’a pas de valeur pour certaines, son tableau de bord dit lesquelles, par
 leur nom, dans une section **Variables**. L’outil lit le `.env.example` de la branche que l’environnement

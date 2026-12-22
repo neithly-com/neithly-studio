@@ -18,6 +18,10 @@ forms; this guide says how they look and respond.
   The filters are always `FacetMenu` chips (single or several values), never a select, a group of
   toggle chips or a "Show all" button: each chip has its own cross. The views switch beside the
   search is a default-size `Segmented`, as tall as the search and the action.
+- A list whose items are compared on the same facts (the list view of Projects) is one table: a
+  column per fact, so that states line up, a row per group with its name and count, a word and an
+  icon per state and a dash where there is nothing. Below 64rem of the page, each row wraps and
+  every state names itself (`components/project-table.tsx`).
 - A console tab with no API to read in its environment says it in the middle of the page with
   `NoApiState` (`components/no-api-state.tsx`): what the tab needs, and the way to connect an
   application (the settings of the environment, or the editor when the project has none).
@@ -47,7 +51,14 @@ forms; this guide says how they look and respond.
   `Select`. A branch is always a `BranchSelect` (`components/branch-select.tsx`), the list of the
   editor's branch menu; never a `Select` of branch names.
 - Several choices among a list that grows with the project (the columns of an index, the values to keep, the applications of an extension) are a `MultiCombobox` (`components/ui/multi-combobox.tsx`): a search bar whose picks are chips, movable when their order means something. A list of loose boxes to tick is for a few fixed options, never for names of the code.
+- The projects of a person or of an invitation are a list of boxes under a search (`components/people/access-fields.tsx`): whoever gives access must see what is given and what is not.
+- An action the viewer may never do is not shown (their own removal, a project to create when they are not an admin). One that is only blocked for now stays, disabled, and says why.
 - A block that needs several fields (a rule, a constraint, an index) appears at once when its button is clicked, with all its fields; nothing is written while it is incomplete. It is given up with a red trash icon button. A check written in code is a code block over `value`, without `(value) =>`, that completes `value`.
+- A window that creates something has no help text under its fields, and no box that lists what it
+  writes. A field the viewer must fill carries the **Required** tag (`RequiredLabel`). A text stays
+  only when it says what cannot be guessed (what else is added to the project). An error is said
+  under its field, once, never before something is typed or sent. The buttons sit 24 px under the
+  last field (`DialogActions className="mt-2"`).
 - A dialog is never taller than the screen: its content scrolls inside it, and its buttons
   (`DialogActions`, `components/ui/dialog.tsx`) stay stuck to its bottom edge, so "Create" is never out
   of reach on a laptop screen. Every dialog is a `DialogShell` with `p-5`.
@@ -70,6 +81,8 @@ forms; this guide says how they look and respond.
 - A value among a closed list (an enum) is a chip (`ValueChip`), and one to choose among at most
   eight is a group of `ToggleChip` (`ChoiceChips`). What an extension brought into a project wears
   the tag of that extension (`ExtensionTag`).
+- A field that must be given, in a form built from what an extension declares, wears the word "Required"
+  at the right of its name (`tag` of `ValueEditor`); no sentence under it says the same.
 - A segmented switch between two views (form / code) takes the full width of its panel, and so
   does the choice of a setting in the drawer of a step ("If the step fails again", "No row");
   any other switch keeps its own size.

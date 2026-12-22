@@ -4,7 +4,11 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import { getListProjectsQueryKey, getReadEnvironmentPlanQueryKey } from "#src/api/generated/api";
+import {
+  getListProjectsQueryKey,
+  getReadDevQueryKey,
+  getReadEnvironmentPlanQueryKey,
+} from "#src/api/generated/api";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type {
   AdminMeta,
@@ -643,7 +647,7 @@ describe("the test mode of the editor", () => {
     await expect
       .element(screen.getByText(/Un workflow qui répond dans la requête n'en laisse pas/))
       .toBeVisible();
-    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await expect
       .element(screen.getByText(/il ne laisse pas de run, seule sa réponse s'affiche ici/))
       .toBeVisible();
@@ -690,7 +694,7 @@ describe("the test mode of the editor", () => {
   it("sends a request to the route of a workflow, with the example of its OpenAPI, and shows the answer", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     await expect
       .element(screen.getByLabelText("Corps (JSON)"))
       .toHaveValue(JSON.stringify({ quantity: 2 }, null, 2));
@@ -702,12 +706,63 @@ describe("the test mode of the editor", () => {
     await expect.element(screen.getByText("HTTP 201")).toBeVisible();
   });
 
+  it("sends the headers added to a request, and none for a row left empty", async () => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+    const add = screen.getByRole("button", { name: "Ajouter un en-tête" });
+    await add.click();
+    await add.click();
+    await screen.getByLabelText("Nom de l'en-tête 1").fill("Authorization");
+    await screen.getByLabelText("Valeur de l'en-tête 1").fill("Bearer abc");
+    await screen.getByLabelText("Nom de l'en-tête 2").fill("Not a name");
+    await expect.element(screen.getByRole("button", { name: "Envoyer la requête" })).toBeDisabled();
+    await screen.getByRole("button", { name: "Retirer l'en-tête 2" }).click();
+    await add.click();
+    await screen.getByRole("button", { name: "Envoyer la requête" }).click();
+
+    await expect
+      .poll(() => asked.find((call) => call.path === "request")?.body)
+      .toMatchObject({ headers: { Authorization: "Bearer abc" } });
+  });
+
+  // The run of another workflow stayed, and what a run was given read only in the console.
+  it("shows what the run was given, and no run of another workflow once one is chosen", async () => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByRole("region", { name: "Entrée" }))
+      .toMatchTextContent('"order_id": "o-1"');
+
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+    await expect
+      .element(screen.getByText(/^Aucun run de « Créer une commande » : il répond dans la requête/))
+      .toBeVisible();
+    expect(screen.getByRole("region", { name: "Entrée" }).query()).toBeNull();
+  });
+
+  it.each([
+    ["Sortie", { status: "completed", output: { sent: true } }, '"sent": true'],
+    ["Erreur", { status: "failed" }, "answered 500"],
+  ] as const)("shows the %s of a run", async (title, given, text) => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const shown: AdminRun = { ...run, workflow: "ship-order", ...given };
+    worker.use(
+      http.get(`${ADMIN}/runs`, () => HttpResponse.json({ runs: [shown], next: null })),
+      http.get(`${ADMIN}/runs/:runId`, () => HttpResponse.json(shown)),
+    );
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByRole("region", { name: title, exact: true }))
+      .toMatchTextContent(text);
+  });
+
   // Under a request refused before it was sent, the green « HTTP 201 » of the one before read as its
   // own (test of 2026-12-15, K20).
   it("says an answer is of the request before once the request changes (K20)", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
-    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
     const body = screen.getByLabelText("Corps (JSON)");
     const example = JSON.stringify({ quantity: 2 }, null, 2);
     await expect.element(body).toHaveValue(example);
@@ -778,7 +833,7 @@ describe("the test mode of the editor", () => {
       ),
     );
     const screen = await renderApp(page);
-    await pick(screen.getByLabelText("Workflow"), /^ship-parcel/);
+    await pick(screen.getByLabelText("Workflow"), /^Expédier un colis/);
     const id = screen.getByLabelText(":id");
     await expect
       .element(id)
@@ -811,12 +866,12 @@ describe("the test mode of the editor", () => {
     indexed = boutiqueCode;
     const screen = await renderApp(`${page}&path=${encodeURIComponent(CREATE_ORDER)}`);
     const workflow = screen.getByLabelText("Workflow");
-    await expect.element(workflow).toHaveValue("create-order");
+    await expect.element(workflow).toHaveValue("Créer une commande");
     await expect.element(screen.getByLabelText("Corps (JSON)")).toBeVisible();
 
-    await pick(workflow, /^ship-order/);
+    await pick(workflow, /^Expédier(?! un)/);
     await expect.element(screen.getByLabelText("Charge utile de order.created")).toBeVisible();
-    await expect.element(workflow).toHaveValue("ship-order");
+    await expect.element(workflow).toHaveValue("Expédier");
   });
 
   // An event never emitted was offered `{}`, its schema known all the same (J40).
@@ -850,21 +905,21 @@ describe("the test mode of the editor", () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
     const screen = await renderApp(page);
     const workflow = screen.getByLabelText("Workflow");
-    await pick(workflow, /^create-order/);
+    await pick(workflow, /^Créer une commande/);
     await screen.getByLabelText("Chemin").fill("/orders/42");
     await screen.getByLabelText("Corps (JSON)").fill('{ "quantity": 5 }');
-    await pick(workflow, /^ship-order/);
+    await pick(workflow, /^Expédier(?! un)/);
     await screen.getByLabelText("Charge utile de order.created").fill('{ "order_id": "o-9" }');
 
-    await pick(workflow, /^create-order/);
+    await pick(workflow, /^Créer une commande/);
     await expect.element(screen.getByLabelText("Chemin")).toHaveValue("/orders/42");
     await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue('{ "quantity": 5 }');
-    await pick(workflow, /^ship-order/);
+    await pick(workflow, /^Expédier(?! un)/);
     await expect
       .element(screen.getByLabelText("Charge utile de order.created"))
       .toHaveValue('{ "order_id": "o-9" }');
 
-    await pick(workflow, /^create-order/);
+    await pick(workflow, /^Créer une commande/);
     await screen.getByRole("button", { name: "Envoyer la requête" }).click();
     await expect
       .poll(() => asked.find((call) => call.path === "request")?.body)
@@ -1039,7 +1094,7 @@ describe("the test mode of the editor", () => {
     );
     const screen = await renderApp(page);
     const launch = screen.getByRole("complementary", { name: "Lancer et inspecter" });
-    const notice = launch.getByText(/^ship-order est suspendu dans Local : aucun run ne partira/);
+    const notice = launch.getByText(/^« Expédier » est suspendu dans Local : aucun run ne partira/);
     await expect.element(notice).toBeVisible();
 
     await screen.getByRole("button", { name: "Relancer avec la même entrée" }).click();
@@ -1300,6 +1355,132 @@ describe("the test mode of Dev, through the tool", () => {
       .toBeVisible();
     // Local, which this browser reads, is not asked.
     expect(asked).toEqual([]);
+  });
+
+  // The workflows committed stayed missing until the page was reloaded (demo apps, 2026-12-22).
+  it("reads the workflows and the routes again once Dev runs another commit", async () => {
+    let deployed = false;
+    const added = {
+      ...app.workflows[1]!,
+      slug: "cancel-order",
+      name: "Annuler",
+      versions: [
+        {
+          ...app.workflows[1]!.versions[0]!,
+          trigger: { type: "http" as const, method: "POST", path: "/cancellations" },
+        },
+      ],
+    };
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: (deployed ? "b" : "a").repeat(40),
+          commit: (deployed ? "b" : "a").repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: null,
+          applications: [
+            {
+              applicationId: MAIN_API,
+              name: "API",
+              status: "running",
+              restarts: 0,
+              startedAt: null,
+              output: "",
+            },
+          ],
+        }),
+      ),
+      http.get(`*/projects/:projectId/environments/${DEV}/plan`, () =>
+        HttpResponse.json({
+          applications: [
+            {
+              applicationId: MAIN_API,
+              source: "live",
+              readAt: "2026-12-09T10:00:00.000Z",
+              plan: deployed ? { ...app, workflows: [...app.workflows, added] } : app,
+            },
+          ],
+        }),
+      ),
+      http.get(`*/projects/:projectId/environments/${DEV}/applications/${MAIN_API}/routes`, () =>
+        HttpResponse.json({
+          routes: deployed
+            ? [
+                {
+                  method: "POST",
+                  path: "/cancellations",
+                  operationId: "cancel",
+                  summary: null,
+                  description: null,
+                  parameters: [],
+                  body: {
+                    required: true,
+                    schema: { type: "object", properties: { reason: { type: "string" } } },
+                  },
+                  responses: [],
+                },
+              ]
+            : [],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    const chosen = screen.getByRole("combobox", { name: "Workflow" });
+    await chosen.click();
+    await expect.element(screen.getByRole("option", { name: /Créer une commande/ })).toBeVisible();
+    expect(screen.getByRole("option", { name: /^Annuler/ }).query()).toBeNull();
+    // A workflow with a route: the routes are read, and kept, before the deploy.
+    await screen.getByRole("option", { name: /Créer une commande/ }).click();
+    await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue("");
+
+    deployed = true;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
+    await chosen.click();
+    await screen.getByRole("option", { name: /^Annuler/ }).click();
+    await expect
+      .element(screen.getByLabelText("Corps (JSON)"))
+      .toHaveValue(JSON.stringify({ reason: "texte" }, null, 2));
+  });
+
+  it("says which commit Dev runs, and which one it is deploying", async () => {
+    let deploying = false;
+    let queued = false;
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: "c".repeat(40),
+          commit: "a".repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: deploying
+            ? {
+                id: "0198f0b2-0000-7000-8000-0000000000bc",
+                kind: "dev",
+                branch: "dev",
+                commit: queued ? null : "c".repeat(40),
+                status: queued ? "queued" : "running",
+                createdAt: "2026-12-09T10:00:00.000Z",
+                startedAt: "2026-12-09T10:00:00.000Z",
+                endedAt: null,
+                steps: [],
+              }
+            : null,
+          applications: [],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText(/^Code de Dev : dev · aaaaaaa/)).toBeVisible();
+
+    deploying = true;
+    queued = true;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
+    await expect.element(screen.getByText(/^Dev se déploie : dev · ccccccc/)).toBeVisible();
+
+    queued = false;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
+    await expect.element(screen.getByText(/^Dev se déploie : dev · ccccccc/)).toBeVisible();
   });
 
   // « Aucun workflow à lancer » for a workflow still in drafts (test of 2026-12-13).

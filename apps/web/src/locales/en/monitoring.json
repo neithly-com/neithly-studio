@@ -39,7 +39,8 @@
     "checked": "Checked",
     "application": "Application",
     "addAddressOf": "Add the address of {{name}}",
-    "addAddress": "Add its address"
+    "addAddress": "Add its address",
+    "fromTheToolOnly": "From the tool only"
   },
   "now": {
     "unfinishedRuns_one": "{{count, number}} unfinished run",

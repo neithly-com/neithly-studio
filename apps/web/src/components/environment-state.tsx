@@ -52,6 +52,8 @@ export interface EnvironmentSummary {
   problem: EnvironmentProblem | undefined;
   /** All of it in a sentence: « 3 échoués en 24 h, 2 en cours ». */
   text: string;
+  /** In a word, for a column: « Disponible », « Injoignable ». */
+  short: string;
   /** Its runs that failed, in the last `hours` when it counts them so, else since its start. */
   failed: number;
   hours: number | undefined;
@@ -72,6 +74,7 @@ export function summaryOf(
       kind: "none",
       problem: undefined,
       text: i18n.t("environments:summary.noApi"),
+      short: i18n.t("environments:summary.noApi"),
       failed: 0,
       hours: undefined,
     };
@@ -83,6 +86,7 @@ export function summaryOf(
       kind: look.kind,
       problem: look.kind === "problem" && state && state.state !== "up" ? state.state : undefined,
       text: look.text,
+      short: look.short,
       failed: 0,
       hours: undefined,
     };
@@ -105,6 +109,7 @@ export function summaryOf(
     kind: "up",
     problem: undefined,
     text: parts.length > 0 ? parts.join(", ") : i18n.t("environments:summary.quiet"),
+    short: look.short,
     failed,
     hours,
   };

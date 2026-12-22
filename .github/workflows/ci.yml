@@ -18,9 +18,15 @@ on:
 
 concurrency:
   # A new push to a pull request replaces its run; each commit of main has a group, and a run,
-  # of its own.
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: true
+  # of its own. dev has one group, never cancelled: the run in progress ends, and GitHub keeps only
+  # the newest of those that wait. The merges in between were tested in the queue, and the newest
+  # holds them all (ADR 0064). A newer promotion replaces the run of staging.
+  group: >-
+    ci-${{ github.event_name == 'pull_request' && github.ref
+    || github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dev'
+    || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/staging' && 'staging'
+    || github.sha }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/dev' }}
 
 permissions:
   contents: read
@@ -37,7 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      code: ${{ steps.plan.outputs.code }}
+      image: ${{ steps.plan.outputs.image }}
+      bootstrap: ${{ steps.plan.outputs.bootstrap }}
       web: ${{ steps.plan.outputs.web }}
       e2e: ${{ steps.plan.outputs.e2e }}
       generator: ${{ steps.plan.outputs.generator }}
@@ -49,7 +56,10 @@ jobs:
 
       - uses: ./.github/actions/setup-pnpm
 
+      # bash, named, runs with pipefail: a script that crashes fails the job, where the default
+      # shell would keep the status of tee, leave every output empty and skip the jobs.
       - id: plan
+        shell: bash
         run: node scripts/ci-changes.ts | tee -a "$GITHUB_OUTPUT"
 
   ci:
@@ -167,8 +177,10 @@ jobs:
 
   # Every page of the console in Chromium, WebKit and Firefox (apps/e2e/README.md): about 32 minutes
   # of tests on one of these machines, so each of several runs its part, in 4 to 7 minutes.
+  # After `ci`: a pull request that does not lint, compile or pass its tests does not take six
+  # runners for this. A red `ci` skips these parts, and `gate` still fails on `ci` itself.
   e2e:
-    needs: changes
+    needs: [changes, ci]
     # Not on dev: what reaches dev passed it in its pull request.
     if: needs.changes.outputs.e2e == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
@@ -213,7 +225,7 @@ jobs:
   # secrets of its own, starts the infrastructure and migrates. Nothing comes from the job.
   bootstrap:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
+    if: needs.changes.outputs.bootstrap == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -245,7 +257,7 @@ jobs:
   # serves the app through Caddy.
   images:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
+    if: needs.changes.outputs.image == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -377,3 +389,31 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
             -f state=success -f context=dev-ci -f description="The CI of dev is green" \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  # Brings staging to this commit, now that it is green (ADR 0064), and leaves the checklist on it.
+  # In this run rather than in a workflow that follows it: GitHub starts one of those only from the
+  # default branch, which is main. If it fails, see docs/dev/releases.md.
+  promote:
+    needs: mark-dev
+    if: ${{ !cancelled() && needs.mark-dev.result == 'success' && github.repository == 'neithly-com/nocode-platform' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # To push staging and to comment on the commit.
+      contents: write
+      # To read the jobs of this run, and to start what a push to staging would.
+      actions: write
+    steps:
+      # The whole history: the script asks which branch holds a commit.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Promote this commit to staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/promote.ts "$GITHUB_SHA" --run "$GITHUB_RUN_ID"

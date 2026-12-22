@@ -1,5 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { createEvent } from "@repo/element-index";
 import { describe, expect, it } from "vitest";
 
 import { createApi } from "#src/api";
@@ -90,7 +91,7 @@ const addressOf = (input: Parameters<typeof fetch>[0]) =>
   typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 
 /** The server over a fake project: a module, its controller, the schema, one table, one event. */
-async function connect() {
+async function connect(drafted: Record<string, string> = {}) {
   const puts: Put[] = [];
   const fetchImpl: typeof fetch = async (input, init) => {
     const url = new URL(addressOf(input));
@@ -103,8 +104,15 @@ async function connect() {
         workspace: { defaultBranch: "main", branches: [{ name: "feature/x", head: HEAD }] },
       });
     }
-    if (route === `GET ${REPO}/drafts`) return json({ drafts: [] });
-    if (route === `GET ${REPO}/drafts/file`) return json({ message: "No draft" }, 404);
+    if (route === `GET ${REPO}/drafts`) {
+      return json({ drafts: Object.keys(drafted).map((at) => ({ path: at, kind: "added" })) });
+    }
+    if (route === `GET ${REPO}/drafts/file`) {
+      const content = drafted[path];
+      return content === undefined
+        ? json({ message: "No draft" }, 404)
+        : json({ content, encoding: "utf-8", updatedAt: "t", base: HEAD, baseSha: null });
+    }
     if (route === `GET ${REPO}/file`) {
       const text = files[path];
       return text === undefined
@@ -221,6 +229,143 @@ describe("the tools that create elements", () => {
     expect(puts[0]!.drafts.find((item) => item.path === SCHEMA)!.content).toContain(
       "shipments.table",
     );
+  });
+
+  it("see a table and an event that are not committed yet", async () => {
+    const made = createEvent(
+      { folder: "apps/api/src/orders", name: "order.lost", fields: [] },
+      { path: MODULE, text: ordersModule },
+    );
+    const lostEvent = "files" in made ? made.files[0]!.text : "";
+    const { client, puts } = await connect({
+      "packages/db/src/tables/owners.table.ts": `import { pgTable, uuid } from "drizzle-orm/pg-core";
+
+export const ownersTable = pgTable("owners", { id: uuid().primaryKey() });
+`,
+      "apps/api/src/orders/events/order-lost.event.ts": lostEvent,
+    });
+    const table = await client.callTool({
+      name: "create_table",
+      arguments: {
+        ...base,
+        name: "pets",
+        columns: [
+          { name: "owner_id", type: "relation", references: "owners" },
+          { name: "visits", type: "int", default: 0 },
+        ],
+      },
+    });
+    expect(table.isError).toBeFalsy();
+    const written = puts[0]!.drafts.find((item) => item.path.endsWith("pets.table.ts"))!.content;
+    expect(written).toContain("ownersTable");
+    expect(written).toContain(".default(0)");
+    const workflow = await client.callTool({
+      name: "create_workflow",
+      arguments: {
+        ...base,
+        folder: "apps/api/src/orders",
+        name: "Find order",
+        trigger: { type: "event", event: "order.lost" },
+      },
+    });
+    expect(textOf(workflow)).not.toContain("No event named");
+    expect(workflow.isError).toBeFalsy();
+  });
+
+  it("add the uniqueness and the indexes of a new table, refusing an unknown column", async () => {
+    const { client, puts } = await connect();
+    const table = {
+      ...base,
+      name: "pets",
+      columns: [{ name: "chip", type: "string", unique: true }],
+    };
+    const result = await client.callTool({
+      name: "create_table",
+      arguments: { ...table, indexes: [{ kind: "unique", columns: ["chip", "created_at"] }] },
+    });
+    expect(result.isError).toBeFalsy();
+    const written = puts[0]!.drafts.find((item) => item.path.endsWith("pets.table.ts"))!.content;
+    expect(written).toContain(".unique()");
+    expect(written).toMatch(/unique\([^)]*\)\.on\(/);
+    const refused = await client.callTool({
+      name: "create_table",
+      arguments: { ...table, indexes: [{ kind: "index", columns: ["nope"] }] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(puts).toHaveLength(1);
+  });
+
+  it("make a folder a module, imported by the module above", async () => {
+    const { client, puts } = await connect();
+    const result = await client.callTool({
+      name: "create_module",
+      arguments: { ...base, folder: "apps/api/src/orders/shipping" },
+    });
+    expect(result.isError).toBeFalsy();
+    const drafts = puts[0]!.drafts;
+    expect(drafts.find((item) => item.path === MODULE)!.content).toContain("OrdersShippingModule");
+    expect(drafts.map((item) => item.path)).toContain(
+      "apps/api/src/orders/shipping/shipping.module.ts",
+    );
+  });
+
+  it("change a table that exists, all the changes or none", async () => {
+    const { client, puts } = await connect({
+      "packages/db/src/tables/pets.table.ts": `import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const petsTable = snakeCase.table("pets", {
+  id: uuid().primaryKey(),
+  chip: text().notNull(),
+});
+`,
+    });
+    const table = { ...base, table: "pets" };
+    const result = await client.callTool({
+      name: "edit_table",
+      arguments: {
+        ...table,
+        changes: [
+          { kind: "add-column", column: { name: "visits", type: "int", default: 0 } },
+          { kind: "set-unique", column: "chip", unique: true },
+          { kind: "set-optional", column: "chip", optional: true },
+          { kind: "add-index", index: { kind: "index", columns: ["chip", "visits"] } },
+        ],
+      },
+    });
+    expect(textOf(result)).toContain("pets.table.ts");
+    const written = puts[0]!.drafts[0]!.content;
+    expect(written).toContain(".default(0)");
+    expect(written).toContain("chip: text().unique(),");
+    expect(written).toMatch(/index\([^)]*\)\.on\(/);
+    const refused = await client.callTool({
+      name: "edit_table",
+      arguments: { ...table, changes: [{ kind: "set-unique", column: "nope", unique: true }] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(puts).toHaveLength(1);
+  });
+
+  it("create several workflows, saying which were made before one is refused", async () => {
+    const { client, puts } = await connect();
+    const route = (name: string, path: string) => ({
+      folder: "apps/api/src/orders",
+      name,
+      trigger: { type: "http", method: "GET", path },
+    });
+    const made = await client.callTool({
+      name: "create_workflows",
+      arguments: { ...base, workflows: [route("List orders", "/orders")] },
+    });
+    expect(made.isError).toBeFalsy();
+    const refused = await client.callTool({
+      name: "create_workflows",
+      arguments: {
+        ...base,
+        workflows: [route("Find order", "/orders/:id"), route("Bad", "no-slash")],
+      },
+    });
+    expect(textOf(refused)).toContain("Already made: Find order");
+    expect(puts).toHaveLength(2);
   });
 
   it("refuse a relation to a table that does not exist, naming those that do", async () => {

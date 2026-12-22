@@ -153,11 +153,12 @@ environments run committed code. The editor's own checks read every file you wri
 
 ## The loop
 
+0. For a new project: \`create_project\` with every API it needs (it brings the database and the engine).
 1. \`list_projects\`, then \`list_branches\`. Work on a branch of your own: \`create_branch\` from the
    default branch (name it \`mcp/<topic>\`). A branch an environment runs as protected refuses writes.
 2. \`read_index\` shows what the project holds: workflows (with their steps), events, functions, tables,
    routes, and the **problems** of the code. \`list_files\`, \`list_directory\` and \`read_file\` read the code.
-3. Make elements with \`create_table\`, \`create_event\`, \`create_function\`, \`create_workflow\`: they write
+3. Make elements with \`create_table\`, \`create_event\`, \`create_function\`, \`create_workflow\`, and \`create_module\` for a folder of its own (\`create_workflows\` for several at once): they write
    the file and everything that must list it (module, controller, schema) as the editor does. Do not
    write these boilerplate files by hand.
 4. Fill the steps of a workflow, or change any file, with \`write_file\` (the whole text of the file).
@@ -166,8 +167,11 @@ environments run committed code. The editor's own checks read every file you wri
 5. \`commit_changes\` (the drafts of the branch, with a conventional message such as \`feat: add the
    shipments table\`). Committing a table also writes its migration.
 6. \`read_index\` again: its problems must be empty or understood. \`compare_branches\`, then
-   \`merge_branches\` into the branch the owner names.
-7. \`list_runs\`, \`get_run\`, \`read_logs\` tell how an environment runs the code.
+   \`merge_branches\` into the branch the owner names. Dev runs the branch its environment follows (\`branch\`
+   in \`list_projects\`, \`dev\` unless changed): merge there to try your work.
+7. \`get_dev\` says what Dev runs and why an application stopped; \`deploy_dev\` deploys it again.
+   \`call_route\` and \`send_event\` try the code on Dev, \`read_rows\` shows what it wrote;
+   \`list_runs\`, \`get_run\`, \`read_logs\` tell how it ran.
 
 ## Files and names
 
@@ -179,6 +183,33 @@ environments run committed code. The editor's own checks read every file you wri
   method of the controller of that module (the generator writes both).
 - Names: slugs and branches use lowercase words and dashes; events are \`words.separated.by.dots\`; tables
   and columns are \`snake_case\`.
+
+## Modules
+
+Nest loads only what a module imports. The elements made by \`create_*\` go in the nearest
+\`*.module.ts\` above their folder. A module you write yourself runs only once another module lists
+its class in \`imports\`, up to \`apps/<application>/src/app.module.ts\`; \`read_index\` warns about the
+ones nothing imports.
+
+## What a route takes and gives
+
+The input of an HTTP workflow is the \`z.object\` exported above its class: the body for POST, PUT and
+PATCH, the query for the other methods, and the parameters of the path as fields of it. Fill that
+object with the fields the route takes. The route runs the workflow within the request: what \`run\`
+returns is the answer, \`throw new WorkflowError(404, "message")\` answers that status, and \`sleep\` and
+\`waitFor\` are refused (use an event trigger for work that waits).
+
+## Constraints of a table
+
+\`create_table\` writes the columns (\`optional\`, \`default\`, \`unique\`, relations) and, with
+\`indexes\`, a uniqueness or an index over several columns. On a table that exists, use
+\`edit_table\`.
+
+## Checking the work
+
+\`write_file\` and \`read_index\` read each file as the editor does: they check neither the types nor the
+imports. \`write_file\` with \`check: true\`, or \`run_checks\` (\`drafts: true\` before a commit) does, as a job: call \`get_job\` until it has
+ended, and fix what a failed step wrote. Then deploy and try the routes.
 
 ## What the generators write
 

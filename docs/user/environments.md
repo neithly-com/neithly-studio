@@ -30,6 +30,11 @@ keeps running.
 An API of Dev may take 1 GB of memory at most. Over it, the tool stops the API and starts it again,
 and the page says so. A step that fills the memory three times in a row fails.
 
+An API of Dev has no address of its own: it is callable from the tool only, with the test mode of the
+editor. **Documentation**, on the page of the API, opens its routes in a page of the tool, for the
+people signed in. To let another program or a site call your API, deploy it as
+[Staging](environments.md#staging-and-production).
+
 Dev holds test data: the test mode can reset it.
 
 A project has a single Dev, shared by everyone who edits it: the server runs one copy of the
@@ -107,6 +112,10 @@ per chain, grouped by the API it begins in, each chain folded on its own.
 
 Each API lists the variables it expects in its `.env.example`. A line with a value (`STRIPE_KEY=sk_test_…`) is
 a variable the environment must set; a line with no value (`ADMIN_API_KEY=`) is optional.
+
+Some are expected although their line has no value: the secrets of a module (`BASIC_AUTH_SECRET`), the
+variables of a module that have no default, and `API_KEY` once a route of the application asks the key.
+A variable of a module written with its default is optional.
 
 When an API of an environment has no value for some of them, its dashboard says which, by name, in a
 **Variables** section. The tool reads the `.env.example` of the branch the environment runs, and each API

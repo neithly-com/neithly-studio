@@ -1,4 +1,4 @@
-import type { FieldType, Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
+import type { Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
 import {
   Code,
   Database,
@@ -7,8 +7,6 @@ import {
   Group,
   Hourglass,
   Layers,
-  KeyRound,
-  Lock,
   type LucideIcon,
   Moon,
   OctagonX,
@@ -20,11 +18,9 @@ import {
   Search,
   Send,
   Shield,
-  ShieldCheck,
   Split,
   SquareFunction,
   Type,
-  UserRound,
   Workflow,
 } from "lucide-react";
 import {
@@ -40,11 +36,11 @@ import { useTranslation, Trans } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { CodeText } from "#src/components/code-text";
+import { type KnownNode, useDescribed } from "#src/components/extension-nodes/known-nodes";
 import { FormError } from "#src/components/form";
 import { NewEventDialog } from "#src/components/new-event-dialog";
 import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
-import { describe } from "#src/components/organigram/outline-words";
 import { writeFailed } from "#src/components/organigram/part-settings";
 import type { KnownTable } from "#src/components/organigram/part-values";
 import type { AddPreview } from "#src/components/organigram/use-visual-edits";
@@ -93,28 +89,6 @@ export interface KnownFunctionStep extends Imported {
   /** The file of its function: what the menu creates is found by it. */
   path?: string;
 }
-
-/**
- * A node of a module of the project (ADR 0051): `hash-password` of `neithly-com--basic-auth`, its
- * name and what it does in the language shown, its category, and the fields of its input.
- */
-export interface KnownNode {
-  extension: string;
-  slug: string;
-  label: string;
-  does: string;
-  category: string;
-  icon?: string;
-  fields: readonly { name: string; type: FieldType }[];
-}
-
-/** The icons a node may name, as Lucide names them: another shows a piece of puzzle. */
-const NODE_ICONS: Record<string, LucideIcon> = {
-  "key-round": KeyRound,
-  lock: Lock,
-  "shield-check": ShieldCheck,
-  "user-round": UserRound,
-};
 
 /** The step a node is in the workflow: its name, camelCased (`hashPassword`). */
 const stepOfNode = (node: KnownNode) =>
@@ -218,7 +192,7 @@ const running = (node: KnownNode): Item => ({
   id: `node:${node.extension}/${node.slug}`,
   node,
   label: node.label,
-  icon: (node.icon && NODE_ICONS[node.icon]) || Puzzle,
+  icon: node.icon,
   does: node.does,
   when: i18n.t("parts:add.kinds.node.when", { extension: node.extension }),
 });
@@ -301,6 +275,31 @@ const itemOf = (kind: Kind): Item => ({
   when: i18n.t(`parts:add.kinds.${kind}.when`),
 });
 
+/** Words no variable can be named: a table of `classes` keeps `row`. */
+const RESERVED = new Set(
+  "break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield".split(
+    " ",
+  ),
+);
+
+/**
+ * What one row of a table is called, from the table's name: `order_lines` gives `orderLine`.
+ * English plurals only, as far as their common endings go; none where no name comes out of it.
+ */
+export function rowOf(table: string) {
+  const [first = "", ...rest] = table.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const name = [
+    first.charAt(0).toLowerCase() + first.slice(1),
+    ...rest.map((word) => word.charAt(0).toUpperCase() + word.slice(1)),
+  ]
+    .join("")
+    .replace(/(?<!^mov|^cook|^ser|^spec|Mov|Cook|Ser|Spec)ies$/, "y")
+    .replace(/([Cc]ache|[Nn]iche)s$/, "$1")
+    .replace(/(ss|[^aeiou]us|x|ch|sh)es$/, "$1")
+    .replace(/(?<![siu]|[Ss]erie|[Ss]pecie)s$|(?<=[aeo]u)s$/, "");
+  return /^[A-Za-z]/.test(name) && !RESERVED.has(name) ? name : undefined;
+}
+
 /**
  * The part a kind adds, before it is named: what the writer needs, each value one the drawer then
  * changes (a condition, an address, a duration), or the code (a list to go through). An event to
@@ -321,7 +320,7 @@ function partOf(
     case "read":
       return typeof row === "string"
         ? row
-        : { kind: "step", name: "row", does: "read", table: row };
+        : { kind: "step", name: rowOf(table?.name ?? "") ?? "row", does: "read", table: row };
     case "insert":
       return typeof row === "string"
         ? row
@@ -338,7 +337,12 @@ function partOf(
     case "list":
       return typeof row === "string"
         ? row
-        : { kind: "step", name: "rows", does: "list", table: row };
+        : {
+            kind: "step",
+            name: `${rowOf(table?.name ?? "") ?? "row"}List`,
+            does: "list",
+            table: row,
+          };
     case "count":
       return typeof row === "string"
         ? row
@@ -413,6 +417,7 @@ function partOf(
             does: "node",
             extension: node.extension,
             node: node.slug,
+            ...(node.call ? { call: node.call } : {}),
             fields: node.fields,
           }
         : i18n.t("parts:add.no.node");
@@ -506,7 +511,7 @@ const CREATED_READ_MS = 15_000;
 
 /** A row of the preview, as the pile draws it: its icon, its key, its type, what it does. */
 function PreviewRow({ node, added = false }: { node: OutlineNode; added?: boolean }) {
-  const { icon: Icon, type, title, detail } = describe(node);
+  const { icon: Icon, type, title, detail } = useDescribed(node);
   const keyed = "key" in node;
   return (
     <div
@@ -903,6 +908,18 @@ export function AddPartMenu({
   }, [words, catalogue, events, tables, event, table, workflow, step, preview]);
   const offerOf = (item: Item) => previews.get(idOf(item)) ?? named.offers.get(idOf(item));
 
+  // How close an item's name is to the words: 0 when it is them, more when only what it does holds
+  // them. The closest comes first, so that Enter adds the node that was typed.
+  const distance = (item: Item) => {
+    if (words === "") return 0;
+    const label = folded(item.label);
+    // An item made for an event or a table is also called by that name.
+    const name = folded(item.event?.name ?? item.table?.name ?? item.label);
+    if (label === words || name === words) return 0;
+    if (label.startsWith(words)) return 1;
+    return label.includes(words) ? 2 : 3;
+  };
+  const closest = (items: readonly Item[]) => Math.min(...items.map(distance));
   // The items that go here, those the field finds.
   const groups = catalogue
     .filter((group) => !group.byName || words !== "")
@@ -917,7 +934,12 @@ export function AddPartMenu({
         return [...(kept ? [item] : []), ...(named.items.get(idOf(item)) ?? [])];
       }),
     }))
-    .filter((group) => group.items.length > 0);
+    .filter((group) => group.items.length > 0)
+    .map((group) => ({
+      ...group,
+      items: group.items.toSorted((a, b) => distance(a) - distance(b)),
+    }))
+    .toSorted((a, b) => closest(a.items) - closest(b.items));
   const shown = groups.flatMap((group) => group.items);
   const current = shown.find((item) => idOf(item) === active) ?? shown[0];
   const currentPreview = current && offerOf(current);
@@ -1090,7 +1112,8 @@ export function AddPartMenu({
           initialFocus={field}
           // Back to what opened it, while it is still in the page.
           finalFocus={() => (anchor?.isConnected ? anchor : true)}
-          className="flex w-[min(42.5rem,calc(100vw-1rem))] flex-col p-0"
+          // No taller than the room left on its side: its list and its preview scroll instead.
+          className="flex max-h-(--available-height) w-[min(42.5rem,calc(100vw-1rem))] flex-col p-0"
         >
           <div className="border-b p-2">
             <label className="flex h-8 items-center gap-2 rounded-lg border border-input px-2.5 text-muted-foreground focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/14 pointer-coarse:h-11">

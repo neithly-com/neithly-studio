@@ -10,6 +10,7 @@ import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf
 import { constraintsOfColumn, readChecks, readIndexes } from "./table-checks";
 import { docAbove, docOf } from "./table-doc";
 import type {
+  EmptyAnswer,
   CodeFlow,
   ElementKind,
   FunctionStep,
@@ -20,6 +21,7 @@ import type {
   IndexedNode,
   IndexedTable,
   IndexedWorkflow,
+  NodeFunction,
   Problem,
   TableColumn,
   WorkflowCodeSetting,
@@ -237,6 +239,24 @@ function runMethod(body: SyntaxNode | null, source: Source) {
   });
 }
 
+/** What an HTTP workflow answers when no `return` of `run` gives anything. */
+function emptyAnswerOf(run: SyntaxNode, source: Source): EmptyAnswer | undefined {
+  const body = run.getChild("Block");
+  if (!body || /\breturn\s+[^\s;}]/.test(source.of(body))) return undefined;
+  // Nothing is added after a last statement that leaves `run`: a Return there would not be reached.
+  let node = body.lastChild?.prevSibling;
+  while (node?.name.endsWith("Comment")) node = node.prevSibling;
+  const last = source.of(node ?? body);
+  if (last.startsWith("throw")) return undefined;
+  if (last.startsWith("return")) return {};
+  // The last result `run` itself keeps of a step: what it most likely means to give back.
+  let give: string | undefined;
+  for (let child = body.firstChild; child; child = child.nextSibling) {
+    give = /^const (\w+) = await this\./.exec(source.of(child))?.[1] ?? give;
+  }
+  return give === undefined ? {} : { give };
+}
+
 /** A workflow from its settings (a decorator's, or those of `defineWorkflow`) and its `run`. */
 function workflowFrom(
   found: {
@@ -295,6 +315,8 @@ function workflowFrom(
     (key) => nodes[key]?.name === "Property",
   );
   const trigger = triggerOf(settings, source, imports);
+  const emptyAnswer =
+    trigger.type === "http" && found.run ? emptyAnswerOf(found.run, source) : undefined;
   // A workflow HTTP runs in the request (design, section 4): a pause there would hold it.
   if (trigger.type === "http") {
     walkOutline(outline, (node) => {
@@ -343,6 +365,7 @@ function workflowFrom(
     ...(name === undefined ? {} : { name }),
     version: typeof version === "number" ? version : 1,
     trigger,
+    ...(emptyAnswer ? { emptyAnswer } : {}),
     ...(description === undefined ? {} : { description }),
     ...(rollbackOnFailure === undefined ? {} : { rollbackOnFailure }),
     ...(oneAtATime === undefined ? {} : { oneAtATime }),
@@ -584,6 +607,31 @@ function labelOf(node: SyntaxNode | undefined, source: Source) {
   return en === undefined || fr === undefined ? undefined : { en, fr };
 }
 
+/** What the tool lists of the extensions in an application: how its code calls their nodes. */
+export const EXTENSIONS_FILE = /^apps\/([^/]+)\/src\/extensions\.ts$/;
+
+/**
+ * The functions of the nodes in a `src/extensions.ts` the tool wrote (ADR 0068):
+ * `export const BasicAuth = nodeCalls(EXTENSIONS, "neithly-com--basic-auth", { hashPassword: x })`,
+ * `x` the default import of `@repo/neithly-com--basic-auth/src/hash-password.node`.
+ */
+function readNodeFunctions(path: string, source: Source): NodeFunction[] {
+  const app = EXTENSIONS_FILE.exec(path)?.[1];
+  if (app === undefined) return [];
+  const imports = importsOf(source);
+  return constants(source).flatMap(({ name: object, value }) => {
+    if (value.name !== "CallExpression") return [];
+    if (source.path(calleeOf(value))?.join(".") !== "nodeCalls") return [];
+    const [, key, functions] = argumentsOf(value);
+    const extension = source.string(key);
+    if (extension === undefined) return [];
+    return [...source.properties(functions)].flatMap(([name, node]) => {
+      const file = /([^/]+)\.node$/.exec(imports[source.of(node)] ?? "")?.[1];
+      return file === undefined ? [] : [{ app, object, function: name, extension, node: file }];
+    });
+  });
+}
+
 /** The node of a `*.node.ts`, `export default defineNode({ … })`: none when written otherwise. */
 function readNodes(path: string, source: Source): IndexedNode[] {
   const exported = source.top
@@ -597,6 +645,10 @@ function readNodes(path: string, source: Source): IndexedNode[] {
   const category = source.string(settings.get("category"));
   const icon = source.string(settings.get("icon"));
   const schema = shapeOf(settings.get("input"), source);
+  const fieldLabels = [...source.properties(settings.get("fields"))].flatMap(([name, field]) => {
+    const label = labelOf(source.properties(field).get("label"), source);
+    return label ? [[name, label] as const] : [];
+  });
   return [
     {
       kind: "node",
@@ -611,6 +663,7 @@ function readNodes(path: string, source: Source): IndexedNode[] {
       ...(category === undefined ? {} : { category }),
       ...(icon === undefined ? {} : { icon }),
       ...(schema ? { schema } : {}),
+      ...(fieldLabels.length === 0 ? {} : { fieldLabels: Object.fromEntries(fieldLabels) }),
     },
   ];
 }
@@ -675,6 +728,7 @@ function columnOf(
   const methods = new Set<string>();
   // What its methods are given: `.default(…)`, `.references(…)`.
   const given = new Map<string, SyntaxNode | undefined>();
+  let referenceOptions: SyntaxNode | undefined;
   while (head && (head.name === "CallExpression" || head.name === "MemberExpression")) {
     if (head.name === "CallExpression") call = head;
     else if (head.lastChild?.name === "PropertyName") {
@@ -684,6 +738,7 @@ function columnOf(
       // The call just above calls this method: Lezer gives a new node at each read.
       if (call && call.firstChild?.from === head.from && call.firstChild.to === head.to) {
         given.set(method, argumentsOf(call)[0]);
+        if (method === "references") referenceOptions = argumentsOf(call)[1];
       }
     }
     head = head.firstChild;
@@ -704,7 +759,9 @@ function columnOf(
   const filled = SERIALS.has(type) || [...methods].some((method) => FILLS.has(method));
   const required = !filled && (methods.has("notNull") || methods.has("primaryKey"));
   const fallback = given.get("default");
-  const references = referenceOf(given.get("references"), source);
+  const target = referenceOf(given.get("references"), source);
+  const onDelete = source.string(source.properties(referenceOptions).get("onDelete"));
+  const references = target && onDelete ? { ...target, onDelete } : target;
   return {
     type,
     ...(wrapped.private ? { private: true as const } : {}),
@@ -892,6 +949,11 @@ export function readFile(path: string, text: string): IndexedFile {
       routes: readRoutes(path, source),
       flows: readRouteFlows(path, source, importsOf(source)),
     };
+  }
+  if (kind === undefined && EXTENSIONS_FILE.test(path)) {
+    const source = sourceOf(text);
+    const nodeFunctions = readNodeFunctions(path, source);
+    return { path, elements: [], modules: [], imports: importsOf(source), problems, nodeFunctions };
   }
   if (kind === undefined) return { path, elements: [], modules: [], imports: {}, problems };
   const source = sourceOf(text);

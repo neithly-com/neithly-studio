@@ -22,6 +22,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import { CodeChip } from "#src/components/code-text";
+import { useDescribed } from "#src/components/extension-nodes/known-nodes";
 import {
   type AddPlace,
   type Adds,
@@ -30,11 +31,11 @@ import {
   firstIn,
   type Into,
 } from "#src/components/organigram/adding";
+import { GiveBack } from "#src/components/organigram/give-back";
 import {
   attemptsOf,
   caseName,
   conditionSaid,
-  describe,
   endOf,
   firstLine,
   keyOfCondition,
@@ -44,6 +45,7 @@ import {
   Sentence,
   stepsIn,
   stops,
+  describe,
 } from "#src/components/organigram/outline-words";
 import { ProblemMark } from "#src/components/organigram/problem-mark";
 import { PartMark, type RunMarks } from "#src/components/organigram/run-mark";
@@ -233,7 +235,7 @@ const NODE =
 function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection }) {
   const { t } = useTranslation("parts");
   const [unfolded, setUnfolded] = useState(false);
-  const { icon, type, title, detail } = describe(node);
+  const { icon, type, title, detail } = useDescribed(node);
   const chosen = selection.selected === nodeId(node);
   // What a step does, a box each: folded at once beyond three (P11 C), until it is folded by hand.
   const acted = hasActions(node) ? actionRows(node.actions) : undefined;
@@ -1162,6 +1164,7 @@ export function Organigram({
   selectedAction,
   onSelect,
   adds,
+  onGiveBack,
   locked = false,
   marks,
 }: {
@@ -1178,6 +1181,8 @@ export function Organigram({
   onSelect: (node: OutlineNode, action?: number) => void;
   /** None where nothing is written: no « + ». */
   adds?: Adds | undefined;
+  /** Adds the Return of a run that answers nothing; none where it is read only. */
+  onGiveBack?: ((name: string) => void) | undefined;
   /** A merge on its way: the « + » stay where they are, disabled. */
   locked?: boolean;
   /** The run laid on it (#559): where it is at each part. */
@@ -1199,7 +1204,7 @@ export function Organigram({
     element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2;
   }, [shown]);
   const selection = { selected, action: selectedAction, onSelect, text, adds, locked, marks };
-  const end = endOf(workflow.trigger);
+  const end = endOf(workflow.trigger, workflow.emptyAnswer !== undefined);
   const named = workflow.slug ?? workflow.declaredAs;
   const zoomTo = (next: number) =>
     setZoom(Math.min(1.5, Math.max(0.5, Math.round(next * 10) / 10)));
@@ -1233,6 +1238,12 @@ export function Organigram({
             <Flag aria-hidden className="size-3.5" />
             {end.text}
           </CutText>
+          {workflow.emptyAnswer?.give !== undefined && onGiveBack && (
+            <>
+              <Wire />
+              <GiveBack workflow={workflow} disabled={locked} onGiveBack={onGiveBack} />
+            </>
+          )}
         </div>
       </div>
       <div

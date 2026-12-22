@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FolderPlus, LayoutGrid, List, Plus, Rocket, Workflow } from "lucide-react";
+import { FolderLock, FolderPlus, LayoutGrid, List, Plus, Rocket, Workflow } from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -12,7 +12,8 @@ import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state"
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
-import { ProjectCard, ProjectRow } from "#src/components/project-card";
+import { ProjectCard } from "#src/components/project-card";
+import { ProjectTable } from "#src/components/project-table";
 import { buttonVariants } from "#src/components/ui/button";
 import { Segmented } from "#src/components/ui/segmented";
 import { sentenceLink } from "#src/components/ui/text-link";
@@ -20,6 +21,7 @@ import { shownLanguage } from "#src/i18n/i18n";
 import { formatCount } from "#src/lib/format";
 import { newProjectLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
+import { useCanCreateProjects } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 /** The filters of the home page, in its address: a link or a reload keeps them. */
@@ -37,6 +39,7 @@ export const Route = createFileRoute("/")({
 function ProjectsPage() {
   const { t } = useTranslation(["projects", "common"]);
   const projects = useListProjects();
+  const canCreate = useCanCreateProjects();
   return (
     <>
       <PageTitle parts={[t("common:nav.projects")]} />
@@ -57,7 +60,11 @@ function ProjectsPage() {
           >
             {(data) =>
               data.projects.length === 0 ? (
-                <FirstLaunch />
+                canCreate ? (
+                  <FirstLaunch />
+                ) : (
+                  <NoneGiven />
+                )
               ) : (
                 <ProjectList projects={data.projects} />
               )
@@ -113,6 +120,24 @@ function FirstLaunch() {
   );
 }
 
+/** Someone no admin gave a project to yet (ADR 0066): who to ask, and nothing they cannot do. */
+function NoneGiven() {
+  const { t } = useTranslation("projects");
+  const heading = useId();
+  return (
+    <section
+      aria-labelledby={heading}
+      className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-5 py-14 text-center text-balance"
+    >
+      <FolderLock aria-hidden className="size-7 text-muted-foreground" />
+      <h2 id={heading} className="text-base font-semibold">
+        {t("home.noneGiven")}
+      </h2>
+      <p className="max-w-sm text-sm text-muted-foreground">{t("home.noneGivenHint")}</p>
+    </section>
+  );
+}
+
 /** Without its accents and its case: « Église » is found by « eglise ». */
 function plain(text: string) {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -149,6 +174,7 @@ const sameTag = (a: string, b: string) => plain(a) === plain(b);
  */
 function ProjectList({ projects }: { projects: Project[] }) {
   const { t } = useTranslation(["projects", "common"]);
+  const canCreate = useCanCreateProjects();
   const filters = Route.useSearch();
   const navigate = Route.useNavigate();
   // What is typed, at once: the address follows it.
@@ -210,9 +236,11 @@ function ProjectList({ projects }: { projects: Project[] }) {
               ]}
               onChange={(next) => setPreferences({ projectsView: next })}
             />
-            <Link {...newProjectLink()} className={buttonVariants()}>
-              <Plus aria-hidden /> {t("common:actions.newProject")}
-            </Link>
+            {canCreate && (
+              <Link {...newProjectLink()} className={buttonVariants()}>
+                <Plus aria-hidden /> {t("common:actions.newProject")}
+              </Link>
+            )}
           </>
         }
         filters={
@@ -250,8 +278,13 @@ function ProjectList({ projects }: { projects: Project[] }) {
             }}
           />
         </p>
+      ) : view === "list" ? (
+        <ProjectTable
+          all={projects}
+          sections={sections ?? [{ name: undefined, projects: shown }]}
+        />
       ) : sections === undefined ? (
-        <CardGrid projects={shown} heading="h2" view={view} create />
+        <CardGrid projects={shown} heading="h2" create={canCreate} />
       ) : (
         sections.map((section, index) => (
           <section
@@ -277,8 +310,7 @@ function ProjectList({ projects }: { projects: Project[] }) {
             <CardGrid
               projects={section.projects}
               heading="h3"
-              view={view}
-              create={index === sections.length - 1}
+              create={canCreate && index === sections.length - 1}
             />
           </section>
         ))
@@ -295,34 +327,13 @@ function ProjectList({ projects }: { projects: Project[] }) {
 function CardGrid({
   projects,
   heading,
-  view,
   create = false,
 }: {
   projects: Project[];
   heading: "h2" | "h3";
-  view: "cards" | "list";
   create?: boolean;
 }) {
   const { t } = useTranslation("projects");
-  if (view === "list") {
-    return (
-      <ul className="flex min-w-0 flex-col divide-y rounded-xl border bg-card">
-        {projects.map((project) => (
-          <ProjectRow key={project.id} project={project} />
-        ))}
-        {create && (
-          <li className="flex min-w-0">
-            <Link
-              {...newProjectLink()}
-              className="flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Plus aria-hidden /> {t("home.create")}
-            </Link>
-          </li>
-        )}
-      </ul>
-    );
-  }
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
       {projects.map((project) => (

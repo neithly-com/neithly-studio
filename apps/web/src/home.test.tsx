@@ -9,7 +9,7 @@ import {
 } from "#src/api/generated/api.msw";
 import type { Project } from "#src/api/generated/api.schemas";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
-import { healthFrom, PROJECT, project, up } from "#src/test-fixtures";
+import { healthFrom, PROJECT, project, signedIn, up } from "#src/test-fixtures";
 import { resetTestPreferences } from "#src/test-language";
 import { mockApi, pickFacet, renderApp } from "#src/testing";
 
@@ -355,7 +355,7 @@ describe("the projects of the home page", () => {
 describe("the list view (PRJ-1)", () => {
   /** The names of the rows shown, in their order. */
   const rows = () =>
-    [...document.querySelectorAll("main li > span a")].map((link) => link.textContent);
+    [...document.querySelectorAll("main [role=rowheader] > div a")].map((link) => link.textContent);
 
   it("shows the projects as rows beside the cards, and keeps the choice", async () => {
     const screen = await renderApp("/");
@@ -370,10 +370,35 @@ describe("the list view (PRJ-1)", () => {
     expect(cards()).toEqual([]);
     expect(getPreferences().projectsView).toBe("list");
     await expect.element(screen.getByText(boutique.description)).toBeVisible();
-    await expect
-      .element(screen.getByRole("list", { name: "Environnements de Boutique" }))
-      .toBeVisible();
     await expect.element(screen.getByRole("list", { name: "Tags de Boutique" })).toBeVisible();
+  });
+
+  it("gives each environment a column of its own, Local left out", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/", { keepPreferences: true });
+    await expect.poll(rows).toHaveLength(3);
+
+    const table = screen.getByRole("table", { name: "Projets" });
+    expect(
+      table
+        .getByRole("columnheader")
+        .elements()
+        .map((head) => head.textContent),
+    ).toEqual(["Projet", "Production", "Dev", "Staging", "Recette", "Ouvert", "Raccourcis"]);
+    // Each state is a link to its dashboard, which says it in a word, then its whole sentence.
+    const state = table.getByRole("link", { name: /^Dev.*échecs.*3 échoués en 24 h/ });
+    await expect.element(state).toBeVisible();
+    await expect.element(state).toHaveAttribute("href", "/projects/boutique/environments/dev");
+    // The list has no line to create a project: the button by the search does.
+    expect(screen.getByRole("link", { name: "Créer un projet" }).elements()).toEqual([]);
+  });
+
+  it("keeps its columns when a search leaves one project", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/?q=ecole", { keepPreferences: true });
+    await expect.poll(rows).toEqual(["École"]);
+
+    expect(screen.getByRole("columnheader").elements()).toHaveLength(7);
   });
 
   it("opens in the list once chosen, and goes back to the cards", async () => {
@@ -418,5 +443,47 @@ describe("the new project", () => {
     expect(place.querySelector("a")?.textContent).toBe("Créer un projet");
     expect(place.querySelector("a")?.getAttribute("href")).toBe("/projects/new");
     expect(cards()).toEqual(["Boutique", "Atelier", "École"]);
+  });
+
+  describe("for someone who is not an admin", () => {
+    const member = { ...signedIn, account: { ...signedIn.account, role: "developer" } };
+
+    it("is offered nowhere on the home page, in cards or in a list, nor in the sidebar", async () => {
+      worker.use(http.get("*/session", () => HttpResponse.json(member)));
+      const screen = await renderApp("/");
+      await expect.element(screen.getByRole("heading", { name: "Boutique" })).toBeVisible();
+      const offers = () =>
+        [...document.querySelectorAll("a[href='/projects/new']")].map((link) => link.textContent);
+      expect(offers()).toEqual([]);
+      await screen.getByRole("button", { name: /Projet, choisir|Choisir un projet/ }).click();
+      await expect
+        .element(screen.getByRole("menuitem", { name: "Tous les projets" }))
+        .toBeVisible();
+      expect(offers()).toEqual([]);
+      await userEvent.keyboard("{Escape}");
+      await screen.getByText("Liste", { exact: true }).click();
+      await expect.element(screen.getByText("Boutique").first()).toBeVisible();
+      expect(offers()).toEqual([]);
+    });
+
+    it("says who to ask when no project was given", async () => {
+      worker.use(
+        http.get("*/session", () => HttpResponse.json(member)),
+        getListProjectsMockHandler({ projects: [] }),
+      );
+      const screen = await renderApp("/");
+      await expect
+        .element(screen.getByRole("heading", { name: "Aucun projet pour l'instant" }))
+        .toBeVisible();
+      await expect.element(screen.getByText(/^Un admin doit vous donner accès/)).toBeVisible();
+      await expect.element(screen.getByText("Créer un projet")).not.toBeInTheDocument();
+    });
+
+    it("has no form at its address", async () => {
+      worker.use(http.get("*/session", () => HttpResponse.json(member)));
+      const screen = await renderApp("/projects/new");
+      await expect.element(screen.getByText("Seul un admin peut créer un projet.")).toBeVisible();
+      await expect.element(screen.getByRole("textbox")).not.toBeInTheDocument();
+    });
   });
 });

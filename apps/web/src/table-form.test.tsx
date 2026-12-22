@@ -391,13 +391,13 @@ describe("the form of a table", () => {
     const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
     await expect.element(columns, SOON).toBeVisible();
     expect(rowsOf(columns.element())).toEqual([
-      ["id", "uuid", false, "faite par la base"],
+      ["id", "uuid", false, "automatique"],
       ["nom", "texte", false, ""],
       ["adresse", "texte", true, ""],
       ["urgent", "booléen", false, "Non"],
       ["statut", "liste de choixprévufait", false, "prévu"],
-      ["client_id", "relation vers clients", true, ""],
-      ["created_at", "date et heure", false, "l'heure de l'écriture"],
+      ["client_id", "→ clients", true, ""],
+      ["created_at", "date et heure", false, "maintenant"],
     ]);
     // The key stays to the code: its name and « Facultatif » do not change, it is not taken off.
     await expect
@@ -626,7 +626,7 @@ describe("the form of a table", () => {
     await expect.poll(() => drafts.get(CHANTIERS), SOON).toContain("  intitule: text().notNull(),");
   });
 
-  it("says why a column is not renamed while TypeScript starts, and puts its name back", async () => {
+  it("renames a column in its file only while TypeScript does not answer, and says so, rather than putting its name back", async () => {
     starting = true;
     const screen = await renderApp(editor);
     const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
@@ -634,14 +634,24 @@ describe("the form of a table", () => {
     await name.fill("intitule");
     await userEvent.keyboard("{Enter}");
     await expect
-      .element(screen.getByRole("alert"), SOON)
-      .toHaveTextContent("TypeScript n'est pas prêt : réessayez dans un instant.");
-    await expect.element(name).toHaveValue("nom");
-    expect(drafts.size).toBe(0);
-    // Échap puts back what is typed, and writes nothing.
-    await name.fill("autre");
+      .element(
+        screen.getByText(
+          "nom devient intitule dans ce fichier seulement : TypeScript n'est pas prêt à chercher le code qui le lit.",
+        ),
+        SOON,
+      )
+      .toBeVisible();
+    await expect
+      .element(columns.getByRole("textbox", { name: "Nom de la colonne intitule" }), SOON)
+      .toHaveValue("intitule");
+    // Only the table's own file is written: no code that reads it is touched.
+    await expect.poll(() => drafts.get(CHANTIERS), SOON).toContain("  intitule: text().notNull(),");
+    expect([...drafts.keys()]).toEqual([CHANTIERS]);
+    // Échap still puts back what is typed, and writes nothing.
+    const again = columns.getByRole("textbox", { name: "Nom de la colonne intitule" });
+    await again.fill("autre");
     await userEvent.keyboard("{Escape}");
-    await expect.element(name).toHaveValue("nom");
+    await expect.element(again).toHaveValue("intitule");
   });
 
   it("shows its code from the switch, a choice that stays, and when it is opened at a place", async () => {
@@ -794,8 +804,16 @@ describe("the width of the form", () => {
     const scroller = columns.element().parentElement!;
     expect(scroller.scrollWidth).toBe(scroller.clientWidth);
 
-    // In a narrow window: scrolled to its end, the last buttons and the names are both in sight.
+    // In a narrower window, its rows hold in the card: their buttons are one menu.
     await page.viewport(1100, 900);
+    await expect
+      .element(columns.getByRole("button", { name: "Actions de nom" }), SOON)
+      .toBeVisible();
+    await expect.poll(() => scroller.scrollWidth - scroller.clientWidth, SOON).toBe(0);
+
+    // Should a row still be wider than the card (long constraints), scrolled to its end, the last
+    // buttons and the names are both in sight.
+    scroller.style.maxWidth = "24rem";
     await expect.poll(() => scroller.scrollWidth - scroller.clientWidth, SOON).toBeGreaterThan(40);
     scroller.scrollLeft = scroller.scrollWidth;
     const name = columns.getByRole("textbox", { name: "Nom de la colonne nom" }).element();

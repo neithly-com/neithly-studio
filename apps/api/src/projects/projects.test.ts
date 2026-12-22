@@ -39,6 +39,7 @@ import {
   MAX_REWRITES,
   type MigrationCheck,
   type ToolCode,
+  MAX_DRAFTS_TOGETHER,
 } from "@repo/schemas";
 import { and, eq, sql } from "drizzle-orm";
 import request from "supertest";
@@ -47,6 +48,7 @@ import { WebSocket, WebSocketServer } from "ws";
 
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
+import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
 import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
@@ -1615,6 +1617,49 @@ describe("the projects of the platform and their environments", () => {
     expect(received).toEqual([{ path: "/docs-json", query: "", authorization: undefined }]);
   });
 
+  it("shows the documentation of an API as a page of the tool, which nothing it serves can script", async () => {
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+    const openApi = vi.spyOn(app.get(AdminClient), "openApi").mockResolvedValueOnce({
+      ...OPENAPI,
+      info: { title: "</script><script>alert(1)</script><!--", version: "1" },
+    });
+    onTestFinished(() => openApi.mockRestore());
+
+    const { text, headers } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/documentation`,
+      )
+      .expect(200)
+      .expect("Content-Type", "text/html; charset=utf-8");
+
+    // What the document says stays data: it closes no script and opens none.
+    expect(text).toContain("/orders/{id}");
+    expect(text).not.toContain("alert(1)</script>");
+    expect(text.match(/<script/g)).toHaveLength(2);
+    // Its scripts are the tool's, by the nonce of this answer, and it sends no request.
+    const policy = headers["content-security-policy"];
+    const nonce = /'nonce-([^']+)'/.exec(policy!)?.[1];
+    expect(text).toContain(`<script nonce="${nonce}">`);
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).not.toContain("connect-src");
+    expect(headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("gives no documentation page for an API that serves no OpenAPI", async () => {
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+    mode = "no-docs";
+
+    const { body } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/documentation`,
+      )
+      .expect(424);
+
+    expect(body).toMatchObject({ statusCode: 424, problem: "outdated" });
+  });
+
   it.each([
     ["serves no OpenAPI", "no-docs", "outdated"],
     ["serves something else", "not-openapi", "incompatible"],
@@ -2581,14 +2626,6 @@ describe("the projects of the platform and their environments", () => {
   });
 
   describe("the health of each application, the reader of the runs, the kept descriptions", () => {
-    /** An address where nothing listens: a server closed as soon as it had its port. */
-    async function closedUrl() {
-      const server = createServer();
-      const url = await listen(server);
-      await promisify(server.close.bind(server))();
-      return url;
-    }
-
     /** A project whose Staging deploys these applications at these addresses. */
     async function deployedAt(
       applications: { slug: string; type?: "api" | "web"; url: string; connected?: boolean }[],
@@ -2694,7 +2731,7 @@ describe("the projects of the platform and their environments", () => {
 
     it("reads the runs through the next API when one fails, and the state tells it", async () => {
       const { projectId, environmentId, idOf } = await deployedAt([
-        { slug: "api", url: await closedUrl() },
+        { slug: "api", url: `http://${nowhere}` },
         { slug: "shipping", url: adminUrl },
       ]);
       const base = `/projects/${projectId}/environments/${environmentId}`;
@@ -4998,6 +5035,40 @@ export const parcelsTable = snakeCase.table("parcels", {
       ).toEqual([]);
     });
 
+    it("takes none of what the tool added since for a change of the person", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await api()
+        .post(`/projects/${id}/repository/pieces`)
+        .send({ branch: "main", piece: "database" })
+        .expect(201);
+      await commitDrafts(id);
+      // What a new table makes of the schema, and a developer of the module of the app.
+      const paths = ["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"];
+      const changes = await Promise.all(
+        paths.map(async (path) => ({
+          path,
+          content: `${(await executor.file(id, "main", path)).content}// Ada\n`,
+        })),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes,
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
+
     it("gives a second application nothing of a piece the project lacks", async () => {
       const id = await started([]);
       const post = (body: object) =>
@@ -5024,6 +5095,161 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect((manifest.body as { content: string }).content).not.toMatch(
         /@repo\/(db|workflow|queue)|drizzle-orm|bullmq/,
       );
+    });
+
+    /** A project started from its core, with one API committed. */
+    async function withAnApi() {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await commitDrafts(id);
+      return id;
+    }
+    async function commitDrafts(id: string) {
+      const drafts = await draftsOf(id, "main");
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "feat: more", paths: drafts.map((draft) => draft.path) })
+        .expect(201);
+    }
+    const addPiece = (id: string, piece: string) =>
+      api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
+
+    it("takes none of an application added beside another for a change of the person", async () => {
+      const id = await withAnApi();
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, slug: "shipping", name: "Shipping", port: 3001, branch: "main" })
+        .expect(201);
+      await commitDrafts(id);
+      const path = "apps/shipping/src/app.module.ts";
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a module",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content: `${(await executor.file(id, "main", path)).content}// Ada\n` }],
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
+
+    it("adds the database a project lacks, as drafts, and nothing when it has it", async () => {
+      const id = await withAnApi();
+      const { body } = await addPiece(id, "database").expect(201);
+      const files = body.files as string[];
+
+      expect(files).toEqual(
+        expect.arrayContaining(["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"]),
+      );
+      expect(files.filter((path) => path.startsWith("packages/workflow/"))).toEqual([]);
+      await commitDrafts(id);
+      expect((await addPiece(id, "database").expect(201)).body).toEqual({ files: [] });
+    });
+
+    it("adds the engine with the database it needs, and keeps the tables of the schema", async () => {
+      const id = await withAnApi();
+      await addPiece(id, "database").expect(201);
+      await commitDrafts(id);
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [
+          {
+            path: "packages/db/src/schema.ts",
+            content: 'export {};\nexport * from "./tables/notes.table";\n',
+          },
+        ],
+      });
+      const { body } = await addPiece(id, "engine").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const schema = drafts.find((draft) => draft.path === "packages/db/src/schema.ts")!.content;
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["apps/billing/src/workflows/workflows.module.ts"]),
+      );
+      expect(schema).toContain('export * from "./tables/notes.table";');
+      expect(schema).toContain('export * from "@repo/workflow/tables";');
+      expect(schema).not.toContain("export {};");
+      // What only an API with no engine holds goes.
+      expect(body.files).toContain("apps/billing/src/admin/process/lean-admin.ts");
+    });
+
+    /** A commit made outside the tool's drafts, on main. */
+    const byHand = (id: string, path: string, content: string) =>
+      executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content }],
+      });
+    const textOn = async (id: string, path: string) =>
+      (await executor.file(id, "main", path)).content!;
+
+    it("deletes nothing the branch never had, for an application not committed yet", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await addPiece(id, "engine").expect(201);
+      const drafts = await draftsOf(id, "main");
+
+      expect(drafts.filter((draft) => draft.content === null)).toEqual([]);
+      expect(drafts.map((draft) => draft.path)).not.toContain(
+        "apps/billing/src/admin/process/lean-admin.ts",
+      );
+      await commitDrafts(id);
+    });
+
+    it("merges what was changed by hand in a shared file, and keeps a README in conflict", async () => {
+      const id = await withAnApi();
+      const manifest = await textOn(id, "package.json");
+      await byHand(id, "package.json", manifest.replace("{", '{\n  "description": "mine",'));
+      await byHand(id, "README.md", "# Mine\n");
+      // The fake executor merges no lines, as git does in the real one (executor tests): here,
+      // what the platform asks it to merge, and what it does with the answer.
+      const fake = executor.mergeTexts.bind(executor);
+      const merges = vi.spyOn(executor, "mergeTexts").mockImplementation((project, input) =>
+        input.ours.includes('"description": "mine"')
+          ? Promise.resolve({
+              content: input.theirs.replace("{", '{\n  "description": "mine",'),
+              conflicts: 0,
+            })
+          : fake(project, input),
+      );
+      onTestFinished(() => merges.mockRestore());
+      await addPiece(id, "database").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const merged = drafts.find((draft) => draft.path === "package.json")!.content;
+
+      expect(merged).toContain('"description": "mine"');
+      expect(merged).toContain('"infra:up"');
+      expect(drafts.map((draft) => draft.path)).not.toContain("README.md");
+    });
+
+    it("refuses a piece that conflicts with a change by hand, naming the file, and writes no draft", async () => {
+      const id = await withAnApi();
+      await byHand(id, "turbo.json", "{}\n");
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: "turbo.json" });
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
+    it("refuses the engine to a project with no API, and writes no draft", async () => {
+      const id = await started([]);
+      await addPiece(id, "engine").expect(409);
+      expect(await draftsOf(id, "main")).toEqual([]);
     });
 
     it("refuses to add the API piece to a shared file changed since the project was made", async () => {
@@ -6289,12 +6515,25 @@ describe("the drafts of a project", () => {
       ]);
     });
 
-    it("refuses no file, the same file twice, more than three files, or a deletion", async () => {
+    it("saves a whole feature of more than three files at once", async () => {
+      const { id, head } = await started();
+      const many = Array.from({ length: 8 }, (_, at) => ({
+        path: `apps/api/src/many/${at}.ts`,
+        content: "x\n",
+        base: head,
+        baseSha: null,
+      }));
+      await saveAll(id, many).expect(200);
+      expect(await listed(id)).toHaveLength(8);
+    });
+
+    it("refuses no file, the same file twice, too many files, or a deletion", async () => {
       const { id, head } = await started();
       const draft = (path: string) => ({ path, content: "x\n", base: head, baseSha: null });
       await saveAll(id, []).expect(400);
       await saveAll(id, [draft("a.ts"), draft("a.ts")]).expect(400);
-      await saveAll(id, [draft("a.ts"), draft("b.ts"), draft("c.ts"), draft("d.ts")]).expect(400);
+      const many = Array.from({ length: MAX_DRAFTS_TOGETHER + 1 }, (_, at) => draft(`${at}.ts`));
+      await saveAll(id, many).expect(400);
       // Deleting a file is not creating an element.
       await saveAll(id, [{ ...draft("a.ts"), content: null }]).expect(400);
       expect(await listed(id)).toEqual([]);
@@ -8251,6 +8490,27 @@ describe("the Dev of a project", () => {
     expect(deploys(id)).toBe(2);
   });
 
+  it("deploys once more when the addresses cannot be written, then stops", async () => {
+    const { id } = await project();
+    await devOf(id);
+    const before = deploys(id);
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+    const write = vi
+      .spyOn(app.get(DevService) as unknown as { write: () => Promise<void> }, "write")
+      .mockRejectedValue(new Error("cannot write"));
+    onTestFinished(() => {
+      write.mockRestore();
+      warn.mockRestore();
+    });
+
+    await commit(id, "dev");
+
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    // Long enough for a loop to show: it asked the executor again at once.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(deploys(id)).toBe(before + 2);
+  });
+
   it("answers everything else while the executor takes its time over a deploy", async () => {
     const { id } = await project();
     const environment = await devOf(id);
@@ -8275,6 +8535,80 @@ describe("the Dev of a project", () => {
     expect(deploys(id)).toBe(11);
     expect((await devIn(id)).deployments).toEqual(environment.deployments);
   }, 15_000);
+
+  it("writes the first migration again at the next deploy when it failed (#1154)", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const redeploy = () =>
+      api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+    const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
+
+    // The one of the repository is still being written: no second one.
+    await redeploy();
+    expect(asked()).toHaveLength(1);
+
+    for (const job of executor.jobsOf.get(id)!) {
+      if (job.kind === "migrations") job.status = "failed";
+    }
+    executor.calls.length = 0;
+    await redeploy();
+
+    expect(asked()).toHaveLength(2);
+    expect(asked()[1]).toMatchObject({ branch: "dev", name: "init" });
+    const order = executor.calls.map((call) => call.action);
+    expect(order.indexOf("startMigrations")).toBeLessThan(order.indexOf("deployDev"));
+  });
+
+  it("writes it on the default branch while Dev has no branch yet, and nothing with no job kept", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const redeploy = () =>
+      api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+    const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
+    executor.workspaces.get(id)!.branches.delete("dev");
+
+    // A repository the tool never tried to migrate, an imported one say: left as it is.
+    const jobs = executor.jobsOf.get(id)!;
+    executor.jobsOf.delete(id);
+    await redeploy();
+    expect(asked()).toHaveLength(1);
+
+    for (const job of jobs) job.status = "failed";
+    executor.jobsOf.set(id, jobs);
+    executor.workspaces.get(id)!.branches.delete("dev");
+    await redeploy();
+    expect(asked()[1]).toMatchObject({ branch: "main" });
+  });
+
+  it("writes no migration again on a branch that has one, whatever failed since", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    for (const job of executor.jobsOf.get(id)!) job.status = "failed";
+    const branch = executor.workspaces.get(id)!.branches.get("dev")!;
+    await api()
+      .put(`/projects/${id}/repository/drafts`)
+      .send({
+        branch: "dev",
+        path: "packages/db/migrations/0001_init/migration.sql",
+        content: "CREATE TABLE notes;\n",
+        base: branch,
+        baseSha: null,
+      })
+      .expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "dev",
+        message: "m",
+        paths: ["packages/db/migrations/0001_init/migration.sql"],
+      })
+      .expect(201);
+    const before = executor.migrations.length;
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    expect(executor.migrations).toHaveLength(before);
+  });
 
   it("gives Dev one key when its first deploys come together", async () => {
     const { id } = await project({ repository: false });
@@ -8858,6 +9192,23 @@ describe("the language server of the editor", () => {
     expect(seen.map((each) => each.url)).toEqual([`/v1/projects/${id}/lsp?branch=main&app=py`]);
     editor.socket.close();
     await editor.closed;
+  });
+
+  it("tells the executor to install the branch when the editor asks, and drops what it does not know", async () => {
+    const id = await withRepository();
+    for (const value of ["1", "retry", "yes"]) {
+      const editor = open(`/projects/${id}/repository/lsp?branch=main&install=${value}`);
+      await once(editor.socket, "open");
+      editor.socket.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }));
+      await vi.waitFor(() => expect(editor.messages).toHaveLength(1));
+      editor.socket.close();
+      await editor.closed;
+    }
+    expect(seen.map((each) => each.url)).toEqual([
+      `/v1/projects/${id}/lsp?branch=main&install=1`,
+      `/v1/projects/${id}/lsp?branch=main&install=retry`,
+      `/v1/projects/${id}/lsp?branch=main`,
+    ]);
   });
 
   it("passes the closes of the executor on, and says a project without repository", async () => {

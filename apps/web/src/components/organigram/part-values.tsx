@@ -17,7 +17,14 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
-import { codeOf, flatConditions, MAX_GROUP_DEPTH, Refusal, valueOfCode } from "@repo/element-index";
+import {
+  codeOf,
+  flatConditions,
+  MAX_GROUP_DEPTH,
+  Refusal,
+  startingName,
+  valueOfCode,
+} from "@repo/element-index";
 import { Braces, ChevronDown, GripVertical, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
@@ -48,6 +55,7 @@ import {
   ParameterGroup,
   useGroupOpen,
 } from "#src/components/organigram/group-heading";
+import { MissingRowNotice } from "#src/components/organigram/missing-row";
 import { DB_CONNECTIVES, DB_SYMBOLS, tableOfStep } from "#src/components/organigram/outline-words";
 import {
   ChoiceSelect,
@@ -91,6 +99,7 @@ import { Textarea } from "#src/components/ui/textarea";
 import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { soughtById } from "#src/lib/data/sought-by-id";
 import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
@@ -99,7 +108,11 @@ import { cn } from "#src/lib/utils";
 // there, a fixed value, or an expression; the writer checks it and writes it in the code.
 
 /** A name the code has; the whole input with what each of its fields holds, in words. */
-export type OfferedName = ScopeName & { fieldTypes?: Readonly<Record<string, string>> };
+export type OfferedName = ScopeName & {
+  fieldTypes?: Readonly<Record<string, string>>;
+  /** The table it holds a row of, and its columns. */
+  row?: { table: string; fields: readonly string[] };
+};
 
 /** What the drawer knows of the file around a part, for its values. */
 export interface ValuesContext {
@@ -180,8 +193,8 @@ type ListType = "choices" | "texts" | "numbers";
  */
 type ListOf = { values: readonly string[] } | "texts" | "numbers" | "none";
 
-/** What a list compared with a column holds, by the type of the column. */
-function listOfColumn(column: ValueType | undefined): ListOf {
+/** What a list holds, by the type of its field, or of the column it is compared with. */
+export function listOfColumn(column: ValueType | undefined): ListOf {
   if (column?.type === "enum" && column.values && column.values.length > 0) {
     return { values: column.values };
   }
@@ -345,6 +358,8 @@ const DATE_OF = /^new Date\(\s*(["'])(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)
 const dateField = (code: string) => momentField(DATE_OF.exec(code.trim())?.[2] ?? "");
 
 const MODES: readonly Mode[] = ["reference", "fixed", "expression"];
+/** The ways to give the list of a loop. */
+const LIST_MODES: readonly Mode[] = ["reference", "expression"];
 
 /** Where a name comes from, as its group in the list of references. */
 const ORIGINS: Record<ScopeName["origin"], string> = wordsOf(
@@ -391,15 +406,19 @@ function referenceGroups(
 ) {
   const groups = new Map<string, Suggestion[]>();
   for (const name of names) {
-    const group = ORIGINS[name.origin];
+    // A row has a group of its own, named after it: its columns read under it.
+    const of = name.row && i18n.t("parts:origins.row", name.row);
+    const group = of ? `${name.name} · ${of}` : ORIGINS[name.origin];
     const items = groups.get(group) ?? [];
-    const head: Suggestion = { value: name.name, hint: name.type };
+    const head: Suggestion = { value: name.name, hint: of ?? name.type };
     items.push(head);
     const listed = new Set<string>();
     const indexed = name.origin === "input" && name.whole ? inputFields : [];
     // A text, a number or a list has no field of its own: `id.length` is no data of the run.
     const known = hasOwnFields(name.type) ? (fields.get(name.name) ?? []) : [];
-    for (const reference of [...indexed.map((field) => `${name.name}.${field}`), ...known]) {
+    const columns = name.row?.fields ?? [];
+    const own = [...indexed, ...columns].map((field) => `${name.name}.${field}`);
+    for (const reference of [...own, ...known]) {
       if (listed.has(reference)) continue;
       listed.add(reference);
       head.expandable = true;
@@ -797,9 +816,11 @@ function NamesField({
  */
 export function ValueEditor({
   label,
+  tag,
   value,
   expected,
   list,
+  modes = MODES,
   names,
   inputFields,
   hint: given,
@@ -810,6 +831,8 @@ export function ValueEditor({
   action,
 }: {
   label: string;
+  /** A word on it at the right of its label: « Obligatoire ». */
+  tag?: string | undefined;
   /** At the end of its head, after the kind of value: the trash can that takes it off. */
   action?: ReactNode;
   /** What the code says; none for a value still to give. */
@@ -822,6 +845,8 @@ export function ValueEditor({
   expected?: ValueType | undefined;
   /** What the list holds, when the value is one: given as fixed values, they are checked or typed. */
   list?: ListOf | undefined;
+  /** The kinds of value offered; all of them by default. */
+  modes?: readonly Mode[];
   names: readonly OfferedName[];
   inputFields: readonly string[];
   hint?: ReactNode;
@@ -976,7 +1001,12 @@ export function ValueEditor({
           htmlFor={id}
           className="text-xs font-medium text-muted-foreground"
         >
-          {label}
+          {label}{" "}
+          {tag !== undefined && (
+            <span className="ml-0.5 rounded-md border bg-muted px-1.5 py-px text-[0.6875rem] text-foreground">
+              {tag}
+            </span>
+          )}
         </label>
         {action}
       </div>
@@ -986,10 +1016,12 @@ export function ValueEditor({
         label={t("value.kindOf", { name: label })}
         size="sm"
         value={mode}
-        options={MODES.filter((one) => list !== "none" || one !== "fixed").map((value) => ({
-          value,
-          label: t(`value.modes.${value}`),
-        }))}
+        options={modes
+          .filter((one) => list !== "none" || one !== "fixed")
+          .map((value) => ({
+            value,
+            label: t(`value.modes.${value}`),
+          }))}
         disabled={disabled}
         onChange={(next) => {
           setMode(next);
@@ -1024,7 +1056,7 @@ export function ValueEditor({
             mono
             className="w-full"
             disabled={disabled}
-            aria-label={label}
+            aria-label={tag === undefined ? label : `${label} ${tag}`}
             aria-invalid={field["aria-invalid"]}
             aria-describedby={field["aria-describedby"]}
             placeholder={t("value.chooseSome")}
@@ -1206,6 +1238,7 @@ function IfCondition({
   complete,
   onShowCode,
   onWrite,
+  notice,
 }: {
   test: Value;
   disabled: boolean;
@@ -1217,6 +1250,8 @@ function IfCondition({
   names: readonly OfferedName[];
   inputFields: readonly string[];
   onWrite: (code: string) => Promise<string | undefined>;
+  /** What is wrong with the condition, above it. */
+  notice?: ReactNode;
 }) {
   const { t } = useTranslation("parts");
   const form = canBeAForm(test.code);
@@ -1226,6 +1261,7 @@ function IfCondition({
     return (
       <div className="flex flex-col gap-2">
         {form && <ViewSwitch view={view} onChange={setView} />}
+        {notice}
         {editor}
       </div>
     );
@@ -1233,9 +1269,11 @@ function IfCondition({
   return (
     <div className="flex flex-col gap-2">
       <ViewSwitch view={view} onChange={setView} />
+      {notice}
       <span className="text-xs text-muted-foreground">{t("conditionHint")}</span>
       <ConditionForm
         code={test.code}
+        start={startingName(names)}
         disabled={disabled}
         onWrite={onWrite}
         side={({ label, code, onCode }) => (
@@ -1366,7 +1404,7 @@ function ConflictForm({
 }
 
 /** The red trash can that takes a field off, or gives up the one being added. */
-function TrashButton({
+export function TrashButton({
   label,
   disabled,
   onClick,
@@ -1810,7 +1848,11 @@ function InsertHint({ missing }: { missing: readonly string[] }) {
  * name HTTP would not take), so that its value is still completed. And the way to the value of a
  * field in the Code view, by its name.
  */
-const fieldsPlaced = ({ completeAt, showAt }: ValuePlaces, part: PartAt, where: FieldsIn) => ({
+export const fieldsPlaced = (
+  { completeAt, showAt }: ValuePlaces,
+  part: PartAt,
+  where: FieldsIn,
+) => ({
   completeFor:
     completeAt &&
     ((name: string) =>
@@ -2169,6 +2211,20 @@ function inputHint(input: StepInput): ReactNode {
  * its method, each with the control of its type when it is written as one (P15). A function's
  * are in its own file: named when the index knows them, by their place else.
  */
+/** Scrolls by what `added` takes, when it came in above the focused field of its panel. */
+function keepInPlace(added: HTMLElement | null) {
+  const next = added?.nextElementSibling;
+  const focused = document.activeElement;
+  if (!added || !next || !focused) return;
+  if (!(added.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+  let panel = added.parentElement;
+  while (panel && !/auto|scroll/.test(getComputedStyle(panel).overflowY)) {
+    panel = panel.parentElement;
+  }
+  if (!panel?.contains(focused)) return;
+  panel.scrollTop += next.getBoundingClientRect().top - added.getBoundingClientRect().top;
+}
+
 function CallInputs({
   inputs,
   ofFunction,
@@ -2192,8 +2248,12 @@ function CallInputs({
   const { t } = useTranslation("parts");
   const id = useId();
   const [open, toggle] = useGroupOpen("inputs");
+  const section = useRef<HTMLElement>(null);
+  // The group appears above the field being filled, once its value reads a name the step is not
+  // given yet: the panel scrolls by as much, so that the field stays where it is (C8).
+  useLayoutEffect(() => keepInPlace(section.current), []);
   return (
-    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
+    <section ref={section} aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
       <GroupHeading id={id} open={open} onToggle={toggle}>
         {t("inputs.title")}
       </GroupHeading>
@@ -2968,7 +3028,8 @@ function WhereEditor({
 /**
  * What a read, an update or a delete does when no row comes back: the run goes on, or fails with
  * a status and a message, as a Échouer does. Chosen, the failure starts with a status that says
- * it: 404 for a row not found or none to delete, 409 for a row an update could not change.
+ * it: 404 for a row not found, none to delete or none with the id to update, 409 for a row an
+ * update could not change.
  */
 function NoRowSettings({
   database,
@@ -2991,7 +3052,9 @@ function NoRowSettings({
       ? {
           label: t("noRow.update"),
           go: t("noRow.goOn"),
-          status: 409,
+          // Sought by its id alone, no row changed means the row is not there. With another
+          // condition (a stock high enough, a state), it may be there and refuse the change.
+          status: soughtById(database) ? 404 : 409,
           message: t("noRow.updateMessage", { table }),
         }
       : operation === "delete"
@@ -3837,7 +3900,7 @@ const placeOfValues = (node: OutlineNode) =>
  */
 export const hasValues = (node: OutlineNode) =>
   (node.kind === "if" && node.test !== undefined && node.checks.length === 0 && !node.calls) ||
-  (node.kind === "for" && node.test !== undefined && !node.calls) ||
+  (node.kind === "for" && (node.test !== undefined || node.list !== undefined) && !node.calls) ||
   (node.kind === "switch" && node.test !== undefined && !node.calls) ||
   node.kind === "emit" ||
   node.kind === "launch" ||
@@ -3883,11 +3946,16 @@ export function PartValues({
     [context, names, call, offset],
   );
   const { inputFields } = context;
+  const notice =
+    "missing" in node && node.missing && !readOnly ? (
+      <MissingRowNotice missing={node.missing} disabled={disabled} onEdit={onEdit} />
+    ) : undefined;
   if (!hasValues(node)) return null;
   switch (node.kind) {
     case "if":
       return node.test ? (
         <IfCondition
+          notice={notice}
           test={node.test}
           disabled={disabled}
           editor={
@@ -3909,8 +3977,25 @@ export function PartValues({
         />
       ) : null;
     case "for":
+      if (node.list) {
+        return (
+          <ValueEditor
+            label={t("drawer.loopList")}
+            // The empty list of a new loop is a list still to choose.
+            value={node.list.code === "[]" ? undefined : node.list}
+            // A list written in place would be no list of the run: it is named or computed.
+            modes={LIST_MODES}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            {...placed(context, (value) => ({ kind: "over", ...part, value }))}
+            onCommit={(value) => onEdit({ kind: "over", ...part, value })}
+          />
+        );
+      }
       return node.test ? (
         <IfCondition
+          notice={notice}
           test={node.test}
           disabled={disabled}
           editor={
@@ -3935,15 +4020,18 @@ export function PartValues({
     // not fit it.
     case "switch":
       return node.test ? (
-        <ValueEditor
-          label={t("drawer.switchOn")}
-          value={node.test}
-          names={names}
-          inputFields={inputFields}
-          disabled={disabled}
-          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
-          onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
-        />
+        <div className="flex flex-col gap-2">
+          {notice}
+          <ValueEditor
+            label={t("drawer.switchOn")}
+            value={node.test}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+            onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
+          />
+        </div>
       ) : null;
     case "emit":
       return (

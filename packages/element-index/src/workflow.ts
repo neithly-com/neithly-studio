@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { dbOperationOf, dbQueryOf, dbSyntaxOf, plainReturn } from "./database";
+import { markMissingRows } from "./missing-rows";
 import {
   argumentsOf,
   awaited,
@@ -18,6 +19,7 @@ import type {
   HttpRequest,
   KeyedNode,
   Location,
+  NodeCall,
   OutlineNode,
   Reference,
   StepAction,
@@ -34,6 +36,8 @@ import { fieldsOrCode, valueOf } from "./values";
  * other way of writing it, and a call to the engine's own context is code to it.
  */
 export const ENGINE_MODULE = "@repo/workflow";
+/** The nodes of the extensions of an application, as the tool lists them in it (ADR 0051). */
+export const EXTENSIONS_MODULE = "#src/extensions";
 const PRIMITIVES = new Set([
   "step",
   "sleep",
@@ -245,8 +249,58 @@ function calledIn(statement: SyntaxNode): SyntaxNode | undefined {
   return call?.name === "CallExpression" ? call : undefined;
 }
 
-/** What a body does, read from its calls: an HTTP call, a function, or code. */
-function workOf(body: SyntaxNode | undefined | null, source: Source) {
+/**
+ * What a call to a node of an extension runs: `BasicAuth.hashPassword({ … })`, or
+ * `runExtensionNode("neithly-com--basic-auth", "hash-password", { … })`; none for another call.
+ */
+export function nodeCallOf(
+  call: SyntaxNode,
+  source: Source,
+  imports: Record<string, string>,
+): NodeCall | undefined {
+  const callee = source.path(calleeOf(call));
+  const [object, name] = callee ?? [];
+  if (object === undefined || imports[object] !== EXTENSIONS_MODULE) return undefined;
+  const args = argumentsOf(call);
+  if (callee?.length === 2 && name !== undefined && !NOT_NODES.has(object)) {
+    return {
+      at: source.at(call),
+      calls: { object, function: name },
+      ...(args[0] ? { input: fieldsOrCode(args[0], source) } : {}),
+    };
+  }
+  if (callee?.length !== 1 || object !== "runExtensionNode") return undefined;
+  const [extension, node] = [source.string(args[0]), source.string(args[1])];
+  return {
+    at: source.at(call),
+    ...(extension === undefined ? {} : { extension }),
+    ...(node === undefined ? {} : { node }),
+    ...(args[2] ? { input: fieldsOrCode(args[2], source) } : {}),
+  };
+}
+
+/** What `src/extensions.ts` exports that is no extension: its lists. */
+const NOT_NODES = new Set(["EXTENSIONS", "EXTENSION_SERVICES"]);
+
+/**
+ * Whether a body only gives or runs one expression: a form of the node it calls would hide any
+ * other statement, a check of what the node gave or a second call.
+ */
+function saysOneThing(body: SyntaxNode) {
+  if (body.name !== "Block") return true;
+  const [statement, ...rest] = children(body);
+  return (
+    rest.length === 0 &&
+    (statement?.name === "ReturnStatement" || statement?.name === "ExpressionStatement")
+  );
+}
+
+/** What a body does, read from its calls: an HTTP call, a function, or code, a node's among it. */
+function workOf(
+  body: SyntaxNode | undefined | null,
+  source: Source,
+  imports: Record<string, string>,
+) {
   if (!body) return { does: "code" as const };
   const calls = findAll(body, (node) => node.name === "CallExpression");
   for (const call of calls) {
@@ -261,6 +315,11 @@ function workOf(body: SyntaxNode | undefined | null, source: Source) {
         detail: [method, url].filter(Boolean).join(" ") || undefined,
         request: requestOf(source.at(call), given, options, source),
       };
+    }
+    const node = nodeCallOf(call, source, imports);
+    if (node) {
+      const others = calls.filter((each) => nodeCallOf(each, source, imports)).length > 1;
+      return { does: "code" as const, ...(others || !saysOneThing(body) ? {} : { node }) };
     }
     // A block the generator calls: `sendInvoiceBlock.run(…)`.
     if (callee?.length === 2 && callee[1] === "run") {
@@ -305,8 +364,8 @@ function requestOf(
 }
 
 /** What a step's function does, read from the calls in its body. */
-function stepWork(fn: SyntaxNode | undefined, source: Source) {
-  return workOf(functionParts(fn, source)?.body, source);
+function stepWork(fn: SyntaxNode | undefined, source: Source, imports: Record<string, string>) {
+  return workOf(functionParts(fn, source)?.body, source, imports);
 }
 
 /** `onFailure: { action: "skip", value }`: the value the run goes on with, as written. */
@@ -647,7 +706,7 @@ class OutlineReader {
     const work =
       this.source.literal(settings.get("transactional")) === true
         ? { does: "transaction" as const }
-        : workOf(method.body, this.source);
+        : workOf(method.body, this.source, this.imports);
     const query = dbSyntaxOf(method.body, this.source, this.klass, this.imports);
     const database = query ? dbOperationOf(query, this.source, this.imports) : undefined;
     const actions = this.actions(method.body);
@@ -772,7 +831,7 @@ class OutlineReader {
     const work =
       this.source.literal(settings.get("transactional")) === true
         ? { does: "transaction" as const }
-        : stepWork(fn, this.source);
+        : stepWork(fn, this.source, this.imports);
     const attempts = this.source.literal(settings.get("attempts"));
     return {
       ...keyed,
@@ -910,6 +969,17 @@ class OutlineReader {
     };
   }
 
+  /** Whether an expression calls a step or the engine: written over, the call would go with it. */
+  private callsAPart(node: SyntaxNode) {
+    const calls = node.name === "CallExpression" ? [node] : [];
+    calls.push(...findAll(node, (candidate) => candidate.name === "CallExpression"));
+    return calls.some(
+      (call) =>
+        primitiveCall(call, this.source, this.imports) !== undefined ||
+        stepCall(call, this.source, this.klass) !== undefined,
+    );
+  }
+
   private loop(node: SyntaxNode, place: Place): OutlineNode {
     const at = this.source.at(node);
     const body = this.block(node.getChild("Block"), place);
@@ -918,7 +988,17 @@ class OutlineReader {
       const over = children(each)
         .filter((child) => child.name !== "const" && child.name !== "let")
         .at(-1);
-      return { kind: "for", at, over: over ? this.source.of(over) : "", body };
+      // The keys of a `for…in` are no list to choose.
+      const list = over && node.getChild("ForOfSpec") ? valueOf(over, this.source) : undefined;
+      const calls = over ? this.callsAPart(over) : false;
+      return {
+        kind: "for",
+        at,
+        over: over ? this.source.of(over) : "",
+        ...(list ? { list } : {}),
+        ...(calls ? { calls: true as const } : {}),
+        body,
+      };
     }
     // `for (let i = 0; i < n; i++)`, `while (…)`, `do … while (…)`: a loop that repeats while its
     // condition holds, said by it. A `for` with no condition repeats until it is left: `true`.
@@ -926,13 +1006,7 @@ class OutlineReader {
       node.name === "ForStatement" ? forCondition(node.getChild("ForSpec")) : parenthesized(node);
     // The editor writes only the condition of a `while`, whose parentheses hold it whole.
     const written = node.name === "WhileStatement" && condition ? condition : undefined;
-    const calls = written
-      ? findAll(written, (candidate) => candidate.name === "CallExpression").some(
-          (call) =>
-            primitiveCall(call, this.source, this.imports) !== undefined ||
-            stepCall(call, this.source, this.klass) !== undefined,
-        )
-      : false;
+    const calls = written ? this.callsAPart(written) : false;
     return {
       kind: "for",
       at,
@@ -1012,7 +1086,9 @@ export function outlineOf(
   // Its parameters say nothing to the reader: `run(input)`, or `run(_ctx, input)` in defineWorkflow.
   const body = method.getChild("Block");
   if (!body) return [];
-  return new OutlineReader(source, klass, imports).block(body, rootPlace());
+  const outline = new OutlineReader(source, klass, imports).block(body, rootPlace());
+  markMissingRows(outline, source.of(body));
+  return outline;
 }
 
 /**

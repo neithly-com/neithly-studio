@@ -202,6 +202,8 @@ export type NodeDefinition<I extends z.ZodType, O extends z.ZodType> = {
   category: string;
   icon?: string;
   input: I;
+  /** How the form of its step names the fields of its input: by their own names without it. */
+  fields?: { [Field in keyof z.input<NoInfer<I>>]?: { label: Label } };
   output?: O;
   run: (input: z.output<I>, context: ExtensionContext) => Promise<z.input<O>> | z.input<O>;
 };

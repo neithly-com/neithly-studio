@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  childrenFinish,
+  claimsOf,
   defaultStatus,
   fieldsOfLabels,
   issueOfBranch,
@@ -10,7 +12,10 @@ import {
   parentStatus,
   parentStatusPlaced,
   plan,
+  type Pull,
+  startingStatus,
   STATUS,
+  statusOfOpen,
 } from "#scripts/project-status";
 
 const repository = "neithly-com/nocode-platform";
@@ -103,6 +108,19 @@ describe("plan", () => {
       issues: [12],
       status: STATUS.inReview,
     });
+  });
+
+  it("puts in review an issue named once the pull request is open, unless it is closed", () => {
+    const edited = pullRequest("dev", "edited", { body: "Closes #30", head: "claude/topic" });
+    expect(plan("pull_request", edited, repository)).toEqual({
+      kind: "issues",
+      issues: [30],
+      status: STATUS.inReview,
+    });
+    const part = pullRequest("dev", "edited", { body: "Part of #30", head: "task/30-topic" });
+    expect(plan("pull_request", part, repository)).toBeUndefined();
+    const closed = { ...edited, pull_request: { ...edited.pull_request, state: "closed" } };
+    expect(plan("pull_request", closed, repository)).toBeUndefined();
   });
 
   it("reads the project again after a push to dev, staging or main, a promotion included", () => {
@@ -232,5 +250,160 @@ describe("parentStatusPlaced", () => {
 
   it("follows the sub-issues closed by hand when there is no other", () => {
     expect(parentStatusPlaced([{ status: "On dev", byHand: true }])).toBe(STATUS.onDev);
+  });
+});
+
+describe("startingStatus", () => {
+  it("gives the status of its type to an issue the project left with none or in Idea", () => {
+    expect(startingStatus(undefined, "Bug")).toBe(STATUS.ready);
+    expect(startingStatus(STATUS.idea, "Task")).toBe(STATUS.ready);
+    expect(startingStatus(STATUS.idea, "Feature")).toBe(STATUS.planned);
+    expect(startingStatus(undefined, null)).toBe(STATUS.idea);
+  });
+
+  it("leaves an idea with no type, and an issue placed already", () => {
+    expect(startingStatus(STATUS.idea, null)).toBeUndefined();
+    expect(startingStatus(STATUS.planned, "Bug")).toBeUndefined();
+    expect(startingStatus(STATUS.inProgress, "Feature")).toBeUndefined();
+  });
+});
+
+describe("claimsOf", () => {
+  const open = { state: "OPEN" };
+  const pull = (body: string, more: Partial<Pull> = {}): Pull => ({
+    body,
+    branch: "claude/topic",
+    draft: false,
+    ...more,
+  });
+  const merged = { mergedAt: "2026-12-20T10:00:00Z", level: STATUS.onStaging };
+  const claim = (pulls: Pull[], issue: { state: string; reason?: string; reopenedAt?: string }) =>
+    claimsOf(pulls, new Map([[7, issue]]), repository).get(7);
+
+  it("puts in review the issue of an open pull request, from its text or its branch", () => {
+    const inReview = { status: STATUS.inReview, close: false, partial: false };
+    expect(claim([pull("Closes #7")], open)).toEqual(inReview);
+    expect(claim([pull("", { branch: "task/7-topic" })], open)).toEqual(inReview);
+  });
+
+  it("closes the issue of a merged pull request, where its code is", () => {
+    expect(claim([pull("Closes #7", merged)], open)).toEqual({
+      status: STATUS.onStaging,
+      close: true,
+      partial: false,
+    });
+  });
+
+  it("keeps in progress an issue that a draft or a part of the work names", () => {
+    const inProgress = { status: STATUS.inProgress, close: false, partial: true };
+    expect(claim([pull("Closes #7", { draft: true })], open)).toEqual(inProgress);
+    expect(claim([pull("Part of #7", merged)], open)).toEqual(inProgress);
+    expect(claim([pull("Part of #7", { branch: "task/7-topic" })], open)).toEqual(inProgress);
+  });
+
+  it("takes the lowest of several, and does not close while one is open", () => {
+    const pulls = [pull("Closes #7", merged), pull("Fixes #7")];
+    const inReview = { status: STATUS.inReview, close: false, partial: false };
+    expect(claim(pulls, open)).toEqual(inReview);
+    expect(claim(pulls.toReversed(), open)).toEqual(inReview);
+  });
+
+  it("does not close again an issue reopened after the merge, but does after a new one", () => {
+    const reopened = { state: "OPEN", reason: "REOPENED", reopenedAt: "2026-12-21T10:00:00Z" };
+    expect(claim([pull("Closes #7", merged)], reopened)).toEqual({
+      status: STATUS.inProgress,
+      close: false,
+      partial: true,
+    });
+    const again = { mergedAt: "2026-12-22T10:00:00Z", level: STATUS.onDev };
+    const finished = { status: STATUS.onDev, close: true, partial: false };
+    expect(claim([pull("Closes #7", again)], reopened)).toEqual(finished);
+    // The merged one that was not enough is still there, in either order.
+    const both = [pull("Closes #7", again), pull("Closes #7", merged)];
+    expect(claim(both, reopened)).toEqual(finished);
+    expect(claim(both.toReversed(), reopened)).toEqual(finished);
+  });
+
+  it("closes an issue whose last pull request finishes it, after merged parts of the work", () => {
+    const pulls = [pull("Part of #7", merged), pull("Closes #7", merged)];
+    expect(claim(pulls, open)?.close).toBe(true);
+    expect(claim(pulls.toReversed(), open)?.close).toBe(true);
+    // Another part still open: not finished yet.
+    expect(claim([...pulls, pull("Part of #7")], open)).toMatchObject({
+      status: STATUS.inProgress,
+      close: false,
+    });
+  });
+
+  it("places a closed issue by what finished it, never by what is still open", () => {
+    const done = { state: "CLOSED", reason: "COMPLETED" };
+    expect(claim([pull("Closes #7", merged), pull("Closes #7")], done)?.status).toBe(
+      STATUS.onStaging,
+    );
+    expect(claim([pull("Part of #7", merged)], done)).toBeUndefined();
+    const byBranch = pull("Part of #7", { ...merged, branch: "task/7-topic" });
+    expect(claim([byBranch], done)?.status).toBe(STATUS.onStaging);
+  });
+
+  it("says nothing of an issue that is not in the project", () => {
+    expect(claimsOf([pull("Closes #8")], new Map([[7, open]]), repository).size).toBe(0);
+  });
+});
+
+describe("childrenFinish", () => {
+  const closed = { closed: true, closedAt: "2026-12-20T10:00:00Z" };
+
+  it("finishes a parent once every sub-issue is closed", () => {
+    expect(childrenFinish([closed, closed], undefined)).toBe(true);
+    expect(childrenFinish([closed, { closed: false }], undefined)).toBe(false);
+    expect(childrenFinish([], undefined)).toBe(false);
+  });
+
+  it("leaves open a parent reopened since, until another sub-issue is closed", () => {
+    const reopened = "2026-12-21T10:00:00Z";
+    expect(childrenFinish([closed, closed], reopened)).toBe(false);
+    const later = { closed: true, closedAt: "2026-12-22T10:00:00Z" };
+    expect(childrenFinish([closed, later], reopened)).toBe(true);
+    // Closed by this very run: it has no date yet.
+    expect(childrenFinish([closed, { closed: true }], reopened)).toBe(true);
+  });
+});
+
+describe("statusOfOpen", () => {
+  const claim = (status: Pull["level"] & string, partial = false) => ({
+    status,
+    close: false,
+    partial,
+  });
+
+  it("follows the pull requests, down as well as up", () => {
+    const inReview = claim(STATUS.inReview);
+    expect(statusOfOpen({ status: STATUS.idea }, inReview, undefined, false)).toBe(STATUS.inReview);
+    expect(statusOfOpen({ status: STATUS.onDev }, inReview, undefined, false)).toBe(
+      STATUS.inReview,
+    );
+  });
+
+  it("puts back in progress an issue whose pull request was closed without a merge", () => {
+    const issue = { status: STATUS.inReview, type: "Bug" };
+    expect(statusOfOpen(issue, undefined, undefined, false)).toBe(STATUS.inProgress);
+  });
+
+  it("starts an issue with no pull request by its type, and leaves one already started", () => {
+    expect(statusOfOpen({ status: STATUS.idea, type: "Bug" }, undefined, undefined, false)).toBe(
+      STATUS.ready,
+    );
+    const started = { status: STATUS.inProgress, type: "Bug" };
+    expect(statusOfOpen(started, undefined, undefined, false)).toBeUndefined();
+  });
+
+  it("follows the sub-issues of a parent, unless its own pull request is further", () => {
+    const parent = { status: STATUS.onDev, type: "Feature" };
+    const partial = claim(STATUS.inProgress, true);
+    expect(statusOfOpen(parent, partial, STATUS.onStaging, true)).toBe(STATUS.onStaging);
+    expect(statusOfOpen(parent, undefined, STATUS.inProgress, true)).toBe(STATUS.inProgress);
+    expect(statusOfOpen(parent, claim(STATUS.inReview), STATUS.inProgress, true)).toBe(
+      STATUS.inReview,
+    );
   });
 });

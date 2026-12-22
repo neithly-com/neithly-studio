@@ -8,20 +8,23 @@ import {
   type NewEvent,
 } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, FilePlus, Zap } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
-import { useTranslation, Trans } from "react-i18next";
+import { Zap } from "lucide-react";
+import { type FormEvent, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
+import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
 import { type FieldRow, FieldRows, type FieldWords } from "#src/components/field-rows";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { saveCreation, settledFile, useNearestModule } from "#src/components/new-element";
+import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
+import { saveCreation, settledFile, useNearestModule, sourceOf } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
+import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { RequiredLabel } from "#src/components/ui/required-label";
 import { i18n } from "#src/i18n/i18n";
 import { fileName } from "#src/lib/editor/files";
 
@@ -72,12 +75,16 @@ export function NewEventDialog({
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const elementFolder = useElementFolder({ projectId, branch, folder, drafts, open });
+  const { place } = elementFolder;
+  const nameRef = useRef<HTMLInputElement>(null);
+  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
 
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
   const { entries, modulePath, module, placeProblem } = useNearestModule({
     projectId,
     branch,
-    folder,
+    folder: place,
     drafts,
     open,
     nothing: t("event.nothing"),
@@ -85,7 +92,7 @@ export function NewEventDialog({
 
   const name = typedName ?? eventNameOf(label);
   const event: NewEvent = {
-    folder,
+    folder: place,
     name: name.trim(),
     description: label.trim(),
     fields: rows.map((row) => ({
@@ -117,6 +124,7 @@ export function NewEventDialog({
     setRows([]);
     setTried(false);
     setFailure(undefined);
+    elementFolder.reset();
   };
 
   const submit = async (formEvent: FormEvent) => {
@@ -126,6 +134,13 @@ export function NewEventDialog({
     if (placeProblem !== undefined || problem !== undefined || modulePath === undefined) return;
     setSending(true);
     try {
+      // First: the files of the element are written over what the piece brings.
+      try {
+        await pieces.add();
+      } catch (error) {
+        setFailure(t("failed", { reason: pieceRefusal(error) }));
+        return;
+      }
       // Read again as it is now, once what its pane saves is saved.
       const settled = await settledFile(projectId, branch, modulePath);
       if ("failure" in settled) {
@@ -158,7 +173,15 @@ export function NewEventDialog({
     }
   };
 
-  const shown = placeProblem ?? (tried ? problem : undefined) ?? failure;
+  // A name taken or wrong is said under its field, once.
+  const shown =
+    (elementFolder.placed ? placeProblem : undefined) ??
+    (elementFolder.noApplication ? t("pieces.noApi") : undefined) ??
+    (elementFolder.failure !== undefined
+      ? t("failed", { reason: repositoryRefusal(elementFolder.failure) })
+      : undefined) ??
+    (tried && !takenBy && !badName ? problem : undefined) ??
+    failure;
   return (
     <DialogShell
       open={open}
@@ -170,24 +193,14 @@ export function NewEventDialog({
         onOpenChange(next);
       }}
       placement="top"
+      // Its name first, the folder being filled: the folder first when it is still to choose.
+      initialFocus={() => (sourceOf(folder) === undefined ? true : nameRef.current)}
       className="flex w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5"
     >
       <div className="flex items-start gap-3">
         <Zap aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-col gap-1">
           <Dialog.Title className="text-base font-semibold">{t("event.title")}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground">
-            {folder === "" ? (
-              t("inRoot")
-            ) : (
-              <Trans
-                t={t}
-                i18nKey="in"
-                values={{ path: `${folder}/` }}
-                components={{ path: <code className="font-mono break-all" /> }}
-              />
-            )}
-          </Dialog.Description>
         </div>
       </div>
       <form
@@ -195,20 +208,21 @@ export function NewEventDialog({
         onSubmit={(formEvent) => void submit(formEvent)}
         className="flex flex-col gap-4"
       >
+        <ElementFolderField folder={elementFolder} disabled={sending} />
         <Field>
-          <FieldLabel htmlFor={labelId}>{t("event.label")}</FieldLabel>
+          <RequiredLabel htmlFor={labelId}>{t("name")}</RequiredLabel>
           <Input
             id={labelId}
+            ref={nameRef}
             value={label}
+            required
             autoComplete="off"
             placeholder={t("event.labelExample")}
-            aria-describedby={`${labelId}-hint`}
             onChange={(changed) => setLabel(changed.target.value)}
           />
-          <FieldDescription id={`${labelId}-hint`}>{t("event.labelHint")}</FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor={nameId}>{t("name")}</FieldLabel>
+          <FieldLabel htmlFor={nameId}>{t("slug")}</FieldLabel>
           <Input
             id={nameId}
             value={name}
@@ -216,29 +230,14 @@ export function NewEventDialog({
             autoComplete="off"
             spellCheck={false}
             placeholder={t("event.nameExample")}
-            aria-describedby={`${nameId}-hint`}
+            aria-invalid={takenBy !== undefined || badName}
             onChange={(changed) => setTypedName(changed.target.value)}
           />
-          <FieldDescription
-            id={`${nameId}-hint`}
-            className="flex flex-wrap justify-between gap-x-3"
-          >
-            <span>{typedName === undefined ? t("event.nameFromLabel") : t("event.nameHint")}</span>
-            {takenBy ? (
-              <span className="text-destructive">
-                {t("nameOf", { file: fileName(takenBy.path) })}
-              </span>
-            ) : badName ? (
-              <span className="text-destructive">{t("event.badName")}</span>
-            ) : (
-              event.name !== "" &&
-              index.data && (
-                <span className="text-status-success flex items-center gap-1">
-                  <Check aria-hidden className="size-3.5" /> {t("free")}
-                </span>
-              )
-            )}
-          </FieldDescription>
+          {takenBy ? (
+            <FieldError>{t("nameOf", { file: fileName(takenBy.path) })}</FieldError>
+          ) : (
+            badName && <FieldError>{t("event.badName")}</FieldError>
+          )}
         </Field>
         <FieldRows
           words={PAYLOAD}
@@ -247,32 +246,22 @@ export function NewEventDialog({
           // A field just added has no name yet: said on Créer, not before it is typed.
           onAdd={() => setTried(false)}
         />
-        {/* Its file once it has a name: « events/.event.ts » said nothing (J6). */}
-        {modulePath && module.data && isEventName(event.name) && (
-          <div role="note" className="flex items-start gap-2 rounded-lg border p-3 text-sm">
-            <FilePlus aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <p className="min-w-0">
-              <Trans
-                t={t}
-                i18nKey="event.creates"
-                values={{
-                  file: file.slice(folder.length + 1),
-                  module: fileName(modulePath),
-                }}
-                components={{
-                  file: <code className="font-mono break-all" />,
-                  module: <code className="font-mono" />,
-                }}
-              />
-            </p>
-          </div>
-        )}
+        {pieces.note}
         <FormError message={shown} />
-        <DialogActions>
+        <DialogActions className="mt-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
-          <Button type="submit" disabled={sending || placeProblem !== undefined || !module.data}>
+          <Button
+            type="submit"
+            disabled={
+              sending ||
+              takenBy !== undefined ||
+              badName ||
+              placeProblem !== undefined ||
+              !module.data
+            }
+          >
             {sending ? t("common:creating") : t("create")}
           </Button>
         </DialogActions>

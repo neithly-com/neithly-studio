@@ -229,7 +229,14 @@
     "http": "Appel HTTP"
   },
   "ifSentence": "Si {{sentence}}",
+  "missingRow": {
+    "text": "<code>{{name}}</code> peut être absente.",
+    "fail": "Échouer sur {{name}} si absente",
+    "mark": "{{name}} peut être absente : la condition ne compile pas."
+  },
   "end": {
+    "httpEmpty": "Fin · la réponse est vide",
+    "giveBack": "Rendre {{name}}",
     "http": "Fin · la réponse part",
     "httpHint": "Lancé par HTTP : la réponse est ce que le workflow rend.",
     "event": "Fin · pas de réponse (lancé par un événement)",
@@ -315,6 +322,7 @@
     "attempts": "Essais",
     "emits": "Émet",
     "condition": "Condition",
+    "loopList": "Liste à parcourir",
     "forEach": "Pour chaque élément de",
     "repeatWhile": "Répéter tant que",
     "switchOn": "Selon",
@@ -612,6 +620,7 @@
     "hide": "Masquer les champs de {{name}}"
   },
   "origins": {
+    "row": "ligne de {{table}}",
     "input": "Entrée",
     "parameter": "Paramètres",
     "step": "Étapes",
@@ -709,6 +718,8 @@
     "ifFails": "Si le run échoue",
     "identity": "Identité",
     "route": "Route",
+    "routeMethod": "Méthode",
+    "routePath": "Chemin",
     "routePartly": "Elle n'est pas lue en entier dans ses réglages : elle se lit dans la vue Code. ",
     "routeHint": "La route se change dans la vue Code, dans ce workflow et dans le contrôleur de son module, qui la sert : changée d'un seul côté, celle que dit la console répondrait 404.",
     "eventNotIndexed": "L'événement qui le lance n'est pas dans l'index de la branche.",
@@ -850,5 +861,21 @@
     "key": "Colonne qui retrouve la ligne",
     "columns": "Colonnes à mettre à jour",
     "noColumn": "Les colonnes que cette étape écrit sont listées ici : donnez-en une valeur plus haut pour la mettre à jour."
+  },
+  "extensionNode": {
+    "required": "Obligatoire",
+    "unknownField": "Ce champ n'existe pas dans le nœud : retirez-le.",
+    "length": {
+      "exactly_one": "{{count, number}} caractère",
+      "exactly_many": "{{count, number}} caractères",
+      "exactly_other": "{{count, number}} caractères",
+      "between": "de {{min, number}} à {{max, number}} caractères",
+      "atLeast_one": "{{count, number}} caractère au moins",
+      "atLeast_many": "{{count, number}} caractères au moins",
+      "atLeast_other": "{{count, number}} caractères au moins",
+      "atMost_one": "{{count, number}} caractère au plus",
+      "atMost_many": "{{count, number}} caractères au plus",
+      "atMost_other": "{{count, number}} caractères au plus"
+    }
   }
 }

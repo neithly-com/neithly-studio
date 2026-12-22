@@ -11,9 +11,9 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 | `list_projects`     | Les projets, avec leurs applications et leurs environnements            |
 | `list_applications` | Les applications d'un projet                                            |
 | `list_workflows`    | Les workflows d'un environnement, et combien de runs sont actifs        |
-| `list_routes`       | Les routes qu'une API d'un environnement sert                           |
+| `list_routes`       | Les routes de l'application (celles du système sur demande)             |
 | `list_runs`         | Les runs d'un environnement, par workflow ou statut, une page à la fois |
-| `get_run`           | Un run, avec ses étapes et son erreur                                   |
+| `get_run`           | Un run, avec ses étapes, ce que chacune a rendu, et son erreur          |
 | `read_logs`         | Les dernières lignes d'une API, par niveau, mots ou run                 |
 
 ## Le mettre en place
@@ -43,8 +43,8 @@ Gardez la clé hors des fichiers que vous commitez.
 ## Le laisser agir
 
 Par défaut, l'assistant lit seulement. Mettez `NOCODE_ALLOW_WRITES=true` dans le même environnement
-pour lui donner les outils qui agissent sur les runs et les workflows, les mêmes actions que les
-boutons d'un run :
+pour lui donner les outils qui agissent. Ceux sur les runs et les workflows sont les mêmes actions
+que les boutons d'un run (les autres sont plus bas) :
 
 | Outil                  | Ce qu'il fait                                                  |
 | ---------------------- | -------------------------------------------------------------- |
@@ -76,7 +76,9 @@ branche sauf celles d'un environnement protégé, que l'outil refuse.
 
 Chaque `write_file` est relu par les vérifications de l'éditeur et répond avec leurs problèmes, avec
 l'endroit et la phrase que vous verriez : l'assistant peut les corriger. Un code qui ne se lit même
-pas est refusé avec le message du formateur, et rien n'est enregistré.
+pas est refusé avec le message du formateur, et rien n'est enregistré. `read_index` signale aussi un
+module que rien n'importe. Ni l'un ni l'autre ne vérifie les types ou les imports : lancez pour cela
+les vérifications de la branche.
 
 ## Créer des éléments
 
@@ -93,6 +95,38 @@ l'éditeur, s'il y en a.
 | `create_workflow` | Un workflow lancé par une requête (avec sa route) ou par un événement  |
 
 Ensuite l'assistant remplit les étapes d'un workflow avec `write_file`, puis commite.
+
+## Construire, vérifier et essayer un projet
+
+Avec les écritures permises, un projet peut être construit sans la console. Ces outils agissent avec
+les droits de la clé, et le mode test ne tourne que sur Dev, jamais sur Staging, Production ou un
+environnement protégé. `call_route` et `send_event` agissent pour de bon sur les données de Dev.
+
+| Outil                      | Ce qu'il fait                                                               |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `create_project`           | Un projet, ses applications, ses environnements et son dépôt                |
+| `create_application`       | Une API de plus, en brouillons sur une branche                              |
+| `create_module`            | Un module pour un dossier, importé par celui du dessus                      |
+| `run_checks`, `run_tests`  | Lancent les vérifications ou les tests d'une branche                        |
+| `list_jobs`, `get_job`     | Les tâches, et une avec ce qu'a écrit chaque étape (aussi en lecture seule) |
+| `get_dev`                  | Ce que Dev exécute et l'état de ses applications (aussi en lecture seule)   |
+| `deploy_dev`               | Redéploie Dev                                                               |
+| `call_route`, `send_event` | Appellent une route ou émettent un événement sur Dev, par son mode test     |
+| `read_rows`                | Les lignes d'une table (aussi en lecture seule)                             |
+
+`create_table` accepte aussi `unique` sur une colonne et des `indexes` sur plusieurs ; `edit_table`
+ajoute une colonne, une unicité ou un index à une table qui existe, et `create_workflows` crée
+plusieurs workflows en un appel.
+
+`write_file` ne vérifie les types que sur demande : avec `check: true`, il lance les vérifications de
+la branche avec ses brouillons et rend leur sortie. Il signale aussi un workflow qui lit l'heure ou
+tire un nombre au hasard par une fonction d'aide.
+
+## Derrière un proxy
+
+Quand un proxy protège l'outil (Cloudflare Access, par exemple), donnez les en-têtes qu'il demande
+dans `NOCODE_HEADERS`, un objet JSON : `{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}`.
+Le serveur les envoie à chaque appel et ne les affiche jamais. Gardez-les aussi secrets que la clé.
 
 ## Le guide
 
