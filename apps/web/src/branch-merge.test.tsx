@@ -153,6 +153,8 @@ describe("merging the branch worked on from its menu", () => {
     await merge.click();
 
     await expect.element(dialog).not.toBeInTheDocument();
+    // Nothing said it was done (demo apps).
+    await expect.element(screen.getByText("dev fusionnée dans main.")).toBeVisible();
     expect(sent).toHaveLength(1);
     expect(sent[0]!.query.get("source")).toBe("dev");
     expect(sent[0]!.query.get("target")).toBe("main");

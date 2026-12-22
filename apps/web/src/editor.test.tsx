@@ -2736,6 +2736,23 @@ describe("the tests of the branch", () => {
       .toBeVisible();
   });
 
+  // « Tests en échec » on a project whose code was fine (demo apps): the tool gives no database.
+  it("says tests stopped for want of a database, not that they failed", async () => {
+    resetDrafts();
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", () =>
+        HttpResponse.json({
+          jobs: [testJob("failed", "❌ Invalid environment variables: path: [ 'DATABASE_URL' ]")],
+        }),
+      ),
+    );
+    const screen = await renderApp(editor);
+
+    await expect
+      .element(screen.getByRole("button", { name: /^Non lancés/ }))
+      .toHaveTextContent("Tests sans base");
+  });
+
   it("does not take the checks for the tests when the list is not filtered", async () => {
     resetDrafts();
     worker.use(

@@ -19,6 +19,19 @@ const failedAt = (job: Job, name: (step: Job["steps"][number]["name"]) => string
 };
 
 /**
+ * Tests that could not run for want of a database: the tool gives them none (ADR 0042), so this
+ * says nothing wrong of the code, and read as « Tests failed ».
+ */
+const noDatabase = (job: Job) =>
+  job.steps.some(
+    (step) =>
+      step.name === "tests" &&
+      step.status === "failed" &&
+      step.output.includes("Invalid environment variables") &&
+      step.output.includes("DATABASE_URL"),
+  );
+
+/**
  * The tests of the branch (ADR 0042), next to its checks in the header of the editor: the latest
  * job, read again while it runs, a button to run them, and its steps with what they wrote in a
  * dialog. They run on what is committed, which the popover says.
@@ -96,12 +109,19 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                 icon: <FlaskConical aria-hidden />,
                 message: t("tests.passed"),
               }
-            : {
-                tone: "danger" as const,
-                icon: <CircleX aria-hidden />,
-                word: t("tests.failed.word"),
-                message: t("tests.failed.at", { step: failedAt(latest, stepNames) ?? "" }),
-              };
+            : noDatabase(latest)
+              ? {
+                  tone: "neutral" as const,
+                  icon: <FlaskConical aria-hidden />,
+                  word: t("tests.noDatabase.word"),
+                  message: t("tests.noDatabase.message"),
+                }
+              : {
+                  tone: "danger" as const,
+                  icon: <CircleX aria-hidden />,
+                  word: t("tests.failed.word"),
+                  message: t("tests.failed.at", { step: failedAt(latest, stepNames) ?? "" }),
+                };
 
   return (
     <>
@@ -150,6 +170,8 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                     {t("tests.passed")} <Time value={latest.endedAt} />
                   </span>
                 </>
+              ) : noDatabase(latest) ? (
+                <span className="text-muted-foreground">{badge.message}</span>
               ) : (
                 <>
                   <JobStatusIcon state="failed" className="size-3.5" />

@@ -1,12 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import {
   getListEnvironmentWorkflowsQueryKey,
   getReadApplicationRoutesQueryKey,
+  getReadDevQueryKey,
   getReadEnvironmentPlanQueryKey,
   useReadDev,
 } from "#src/api/generated/api";
+import type { Project } from "#src/api/generated/api.schemas";
 import { running } from "#src/components/checks-status";
 import { i18n } from "#src/i18n/i18n";
 import { listOf } from "#src/lib/format";
@@ -69,6 +71,23 @@ export function usePlanFollowsDev(
   return state && running(state.job)
     ? { starting: state.applications.map((application) => application.name) }
     : { starting: undefined };
+}
+
+/**
+ * The Dev of a project read again now, after a commit or a merge that deploys it: its badge said
+ * nothing until its next read, up to 15 s later.
+ */
+export function readDevAgain(
+  queryClient: QueryClient,
+  project: Pick<Project, "id" | "environments">,
+) {
+  for (const environment of project.environments) {
+    if (environment.deployedByTool) {
+      void queryClient.invalidateQueries({
+        queryKey: getReadDevQueryKey(project.id, environment.id),
+      });
+    }
+  }
 }
 
 /**
