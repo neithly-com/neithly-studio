@@ -776,7 +776,7 @@ export class ShipOrderWorkflow {
     failing = false;
     await alert.getByRole("button", { name: "Réessayer" }).click();
     await expect
-      .element(screen.getByRole("heading", { level: 1, name: "fulfill-order" }))
+      .element(screen.getByRole("heading", { level: 1, name: "Préparer la commande" }))
       .toBeVisible();
     await expect
       .element(screen.getByRole("region", { name: "Activité" }).getByText("Lancés en 24 h"))
@@ -849,7 +849,7 @@ export class ShipOrderWorkflow {
     const screen = await renderApp(`${local}/workflows/fulfill-order`);
 
     await expect
-      .element(screen.getByRole("heading", { level: 1, name: "fulfill-order" }))
+      .element(screen.getByRole("heading", { level: 1, name: "Préparer la commande" }))
       .toBeVisible();
     await expect
       .element(screen.getByRole("region", { name: "Ce qu'il fait" }).getByRole("alert"))
