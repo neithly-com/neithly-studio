@@ -842,7 +842,14 @@ export function ValueEditor({
   onShowCode,
   onCommit,
   action,
+  listOnClick = true,
 }: {
+  /**
+   * A click in the field of a reference opens its whole list. A side of a comparison turns it off:
+   * the list would cover the comparison under it, and the first click on that would only land on
+   * the list.
+   */
+  listOnClick?: boolean;
   label: string;
   /** A word on it at the right of its label: « Obligatoire ». */
   tag?: string | undefined;
@@ -1049,7 +1056,7 @@ export function ValueEditor({
           value={drafts.reference}
           placeholder={t("value.choose")}
           className="font-mono"
-          openOnClick
+          openOnClick={listOnClick}
           onChange={(next) => draft({ reference: next })}
           onPick={(next) => write({ reference: next })}
           onKeyDown={keys}
@@ -1299,6 +1306,7 @@ function IfCondition({
             inputFields={inputFields}
             disabled={disabled}
             complete={complete}
+            listOnClick={false}
             onShowCode={onShowCode}
             onCommit={async (input) => {
               // Checked as the writer checks a value: a name known there, an expression.
