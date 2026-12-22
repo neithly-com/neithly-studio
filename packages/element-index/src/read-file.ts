@@ -243,7 +243,9 @@ function emptyAnswerOf(run: SyntaxNode, source: Source): EmptyAnswer | undefined
   const body = run.getChild("Block");
   if (!body || /\breturn\s+[^\s;}]/.test(source.of(body))) return undefined;
   // Nothing is added after a last statement that leaves `run`: a Return there would not be reached.
-  const last = source.of(body.lastChild?.prevSibling ?? body);
+  let node = body.lastChild?.prevSibling;
+  while (node?.name.endsWith("Comment")) node = node.prevSibling;
+  const last = source.of(node ?? body);
   if (last.startsWith("throw")) return undefined;
   if (last.startsWith("return")) return {};
   // The last result `run` itself keeps of a step: what it most likely means to give back.

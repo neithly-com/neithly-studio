@@ -115,6 +115,7 @@ describe("a run that answers nothing", () => {
   it("offers its last result, unless its last statement leaves it", () => {
     expect(answer("")).toEqual({ give: "order" });
     expect(answer("    return;")).toEqual({});
+    expect(answer("    return; // done")).toEqual({});
     expect(answer("    throw new WorkflowError(400, 'No');")).toBeUndefined();
   });
 });

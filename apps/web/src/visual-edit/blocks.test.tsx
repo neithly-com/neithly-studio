@@ -6,6 +6,7 @@ import { http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { rowOf } from "#src/components/organigram/add-part-menu";
 import {
   AT,
   CHARGE_ORDER,
@@ -165,4 +166,17 @@ describe("the block editor on rows and lists", () => {
     await expect.poll(first).toContain("orders");
     expect(first()).not.toContain("ordersArchive");
   });
+});
+
+it.each([
+  ["orders", "order"],
+  ["order_lines", "orderLine"],
+  ["categories", "category"],
+  ["movies", "movie"],
+  ["series", "series"],
+  ["caches", "cache"],
+  ["matches", "match"],
+  ["statuses", "status"],
+])("calls one row of %s %s", (table, name) => {
+  expect(rowOf(table)).toBe(name);
 });

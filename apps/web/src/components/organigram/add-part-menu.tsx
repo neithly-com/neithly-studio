@@ -312,16 +312,17 @@ const RESERVED = new Set(
  * What one row of a table is called, from the table's name: `order_lines` gives `orderLine`.
  * English plurals only, as far as their common endings go; none where no name comes out of it.
  */
-function rowOf(table: string) {
+export function rowOf(table: string) {
   const [first = "", ...rest] = table.split(/[^A-Za-z0-9]+/).filter(Boolean);
   const name = [
     first.charAt(0).toLowerCase() + first.slice(1),
     ...rest.map((word) => word.charAt(0).toUpperCase() + word.slice(1)),
   ]
     .join("")
-    .replace(/(?<!^mov|^cook|Mov|Cook)ies$/, "y")
+    .replace(/(?<!^mov|^cook|^ser|^spec|Mov|Cook|Ser|Spec)ies$/, "y")
+    .replace(/([Cc]ache|[Nn]iche)s$/, "$1")
     .replace(/(ss|[^aeiou]us|x|ch|sh)es$/, "$1")
-    .replace(/(?<![siu])s$|(?<=[aeo]u)s$/, "");
+    .replace(/(?<![siu]|[Ss]erie|[Ss]pecie)s$|(?<=[aeo]u)s$/, "");
   return /^[A-Za-z]/.test(name) && !RESERVED.has(name) ? name : undefined;
 }
 
