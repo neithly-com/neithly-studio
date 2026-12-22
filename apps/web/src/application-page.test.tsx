@@ -718,7 +718,7 @@ describe("the page of an application", () => {
     await expect
       .element(section.getByLabelText("Appel de POST /orders/{id}/pay avec curl"))
       .toHaveTextContent(
-        `curl -X POST 'http://localhost:3000/orders/00000000-0000-0000-0000-000000000000/pay' \\ -H 'content-type: application/json' \\ -d '{"method":"card"}'`,
+        `curl -X POST 'http://localhost:3000/orders/00000000-0000-4000-8000-000000000000/pay' \\ -H 'content-type: application/json' \\ -d '{"method":"card"}'`,
       );
     // In colours, as the editor draws a command (R63), not as plain text.
     await expect

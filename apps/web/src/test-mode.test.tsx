@@ -726,6 +726,20 @@ describe("the test mode of the editor", () => {
       .toMatchObject({ headers: { Authorization: "Bearer abc" } });
   });
 
+  // The app dropped it without a word: the request left without what was typed.
+  it("refuses a header the request sets itself, and says why", async () => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+    await screen.getByRole("button", { name: "Ajouter un en-tête" }).click();
+    await screen.getByLabelText("Nom de l'en-tête 1").fill("Host");
+
+    await expect
+      .element(screen.getByText("L'en-tête Host est posé à l'envoi de la requête : retirez-le."))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Envoyer la requête" })).toBeDisabled();
+  });
+
   // The run of another workflow stayed, and what a run was given read only in the console.
   it("shows what the run was given, and no run of another workflow once one is chosen", async () => {
     localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
@@ -883,7 +897,7 @@ describe("the test mode of the editor", () => {
     await expect.element(screen.getByLabelText("Charge utile de order.created")).toHaveValue(
       JSON.stringify(
         {
-          order_id: "00000000-0000-0000-0000-000000000000",
+          order_id: "00000000-0000-4000-8000-000000000000",
           quantity: 1,
           paid: true,
           status: "new",
@@ -1450,7 +1464,7 @@ describe("the test mode of Dev, through the tool", () => {
       http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
         HttpResponse.json({
           branch: "dev",
-          head: "c".repeat(40),
+          head: (deploying ? "c" : "a").repeat(40),
           commit: "a".repeat(40),
           deployedAt: "2026-12-09T10:00:00.000Z",
           job: deploying
@@ -1481,6 +1495,68 @@ describe("the test mode of Dev, through the tool", () => {
     queued = false;
     await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
     await expect.element(screen.getByText(/^Dev se déploie : dev · ccccccc/)).toBeVisible();
+  });
+
+  // The old code was run without a word once Dev had not deployed a commit (demo apps).
+  it("says Dev is behind its branch, and deploys it again", async () => {
+    let asked: unknown;
+    let head = "c";
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: head.repeat(40),
+          commit: "a".repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: null,
+          applications: [],
+        }),
+      ),
+      http.post(`*/projects/:projectId/environments/${DEV}/dev/deploy`, async ({ request }) => {
+        asked = await request.json();
+        head = "a";
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByText(/^Dev exécute encore aaaaaaa\. dev a avancé depuis : ccccccc/))
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Redéployer" }).click();
+
+    await expect.element(screen.getByText(/^Code de Dev : dev · aaaaaaa/)).toBeVisible();
+    expect(asked).toEqual({ anyway: false });
+    expect(screen.getByRole("button", { name: "Redéployer" }).query()).toBeNull();
+  });
+
+  it("offers no redeploy of a deploy held back: the dashboard says what holds it", async () => {
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: "c".repeat(40),
+          commit: "a".repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: {
+            id: "0198f0b2-0000-7000-8000-0000000000bd",
+            kind: "dev",
+            branch: "dev",
+            commit: "c".repeat(40),
+            status: "failed",
+            held: "migration",
+            createdAt: "2026-12-09T10:00:00.000Z",
+            startedAt: "2026-12-09T10:00:00.000Z",
+            endedAt: "2026-12-09T10:01:00.000Z",
+            steps: [],
+          },
+          applications: [],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText(/^Dev exécute encore aaaaaaa/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Redéployer" }).query()).toBeNull();
   });
 
   // « Aucun workflow à lancer » for a workflow still in drafts (test of 2026-12-13).

@@ -110,6 +110,21 @@ describe("the descriptions an environment reader keeps", () => {
     expect(keepPlan).toHaveBeenCalledTimes(3);
   });
 
+  // A workflow deployed stayed missing from the list of the test mode until the page was reloaded.
+  it.each([
+    { where: "Dev, deployed by the tool", dev: true, reads: 2 },
+    { where: "an environment deployed outside it", dev: false, reads: 1 },
+  ])("reads the plan of $where again within the minute: $reads", async ({ dev, reads }) => {
+    const { asked, reader } = environment({
+      target: async () => ({ url: API, key: "key", ...(dev ? { dev } : {}) }),
+    });
+
+    await reader.plan(params);
+    await reader.plan(params);
+
+    expect(asked.filter((path) => path === "app")).toHaveLength(reads);
+  });
+
   it("forgets the reads it kept once it no longer holds them: a deployment made again", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { deployments, keepPlan, reader } = environment();
