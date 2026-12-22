@@ -518,184 +518,179 @@ export function EditorHome({
           />
         </section>
 
-        <div className="grid items-start gap-4 @2xl/home:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-4">
-            <Card
-              title={
-                drafts === undefined
-                  ? t("home.changes.title")
-                  : t("home.changes.counted", { count: drafts.length })
-              }
-            >
-              {drafts === undefined ? (
-                // Not read is not none.
-                draftsFailed ? (
-                  <p className="text-sm text-destructive">{draftsFailed}</p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">{t("drafts.reading")}</p>
-                )
-              ) : drafts.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("home.changes.none")}</p>
-              ) : (
-                <>
-                  <ul className="-mx-2 flex flex-col gap-0.5">
-                    {drafts.map((draft) => (
-                      <li key={draft.path}>
-                        <Link
-                          {...projectEditorLink(project.slug, { branch, path: draft.path })}
-                          title={draft.path}
-                          className={cn(ROW_LINK, "flex-col gap-0.5")}
-                        >
-                          <span className="flex min-w-0 items-center gap-2 text-sm">
-                            <span
-                              aria-hidden
-                              className={cn(
-                                "w-3 shrink-0 font-mono text-xs font-semibold",
-                                LETTER_COLORS[draft.kind],
-                              )}
-                            >
-                              {LETTERS[draft.kind]}
-                            </span>
-                            <span className="sr-only">
-                              {t("common:labelled", {
-                                label: t(`drafts.kinds.${draft.kind}`),
-                                text: "",
-                              })}
-                            </span>
-                            {iconOf(draft.path)}
-                            <span className="min-w-0 truncate font-mono">
-                              {fileName(draft.path)}
-                            </span>
-                            {(draft.stale || draft.conflicted) && (
-                              <span className="ml-auto shrink-0 text-xs text-destructive">
-                                {draft.stale ? t("drafts.stale") : t("drafts.conflicted")}
-                              </span>
-                            )}
-                          </span>
-                          <span className="truncate pl-[2.625rem] font-mono text-xs text-muted-foreground">
-                            {placeOf(draft.path)}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="self-start"
-                    disabled={protectedBy !== undefined}
-                    onClick={onChanges}
-                  >
-                    <GitCommitHorizontal aria-hidden /> {t("home.changes.open")}
-                  </Button>
-                </>
-              )}
-            </Card>
+        <GoneBranchDrafts
+          project={project}
+          branches={workspace.branches.map((known) => known.name)}
+          onBranch={onBranch}
+        />
 
-            <GoneBranchDrafts
-              project={project}
-              branches={workspace.branches.map((known) => known.name)}
-              onBranch={onBranch}
-            />
-
-            <Card title={t("home.recent.title")}>
-              {recent.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("home.recent.none")}</p>
+        {/* Cards side by side share a height: the two columns stay level. */}
+        <div className="grid gap-4 @2xl/home:grid-cols-2">
+          <Card
+            title={
+              drafts === undefined
+                ? t("home.changes.title")
+                : t("home.changes.counted", { count: drafts.length })
+            }
+          >
+            {drafts === undefined ? (
+              // Not read is not none.
+              draftsFailed ? (
+                <p className="text-sm text-destructive">{draftsFailed}</p>
               ) : (
+                <p className="text-sm text-muted-foreground">{t("drafts.reading")}</p>
+              )
+            ) : drafts.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("home.changes.none")}</p>
+            ) : (
+              <>
                 <ul className="-mx-2 flex flex-col gap-0.5">
-                  {recent.map((file) => {
-                    const kind = kindOfPath(file);
-                    return (
-                      <li key={file}>
-                        <Link
-                          {...projectEditorLink(project.slug, { branch, path: file })}
-                          title={file}
-                          className={cn(ROW_LINK, "items-center gap-2")}
-                        >
-                          {iconOf(file)}
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate font-mono text-sm">{fileName(file)}</span>
-                            <span className="truncate font-mono text-xs text-muted-foreground">
-                              {placeOf(file)}
-                            </span>
+                  {drafts.map((draft) => (
+                    <li key={draft.path}>
+                      <Link
+                        {...projectEditorLink(project.slug, { branch, path: draft.path })}
+                        title={draft.path}
+                        className={cn(ROW_LINK, "flex-col gap-0.5")}
+                      >
+                        <span className="flex min-w-0 items-center gap-2 text-sm">
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "w-3 shrink-0 font-mono text-xs font-semibold",
+                              LETTER_COLORS[draft.kind],
+                            )}
+                          >
+                            {LETTERS[draft.kind]}
                           </span>
-                          {kind !== undefined && kind !== "module" && (
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              {KIND_WORDS[kind]}
+                          <span className="sr-only">
+                            {t("common:labelled", {
+                              label: t(`drafts.kinds.${draft.kind}`),
+                              text: "",
+                            })}
+                          </span>
+                          {iconOf(draft.path)}
+                          <span className="min-w-0 truncate font-mono">{fileName(draft.path)}</span>
+                          {(draft.stale || draft.conflicted) && (
+                            <span className="ml-auto shrink-0 text-xs text-destructive">
+                              {draft.stale ? t("drafts.stale") : t("drafts.conflicted")}
                             </span>
                           )}
-                        </Link>
-                      </li>
-                    );
-                  })}
+                        </span>
+                        <span className="truncate pl-[2.625rem] font-mono text-xs text-muted-foreground">
+                          {placeOf(draft.path)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
-              )}
-            </Card>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-4">
-            <Card title={t("common:fields.state")}>
-              <dl className="flex flex-col gap-3 text-sm">
-                {dev && <DevState project={project} environment={dev} />}
-                <ChecksState projectId={project.id} branch={branch} />
-              </dl>
-            </Card>
-
-            <Card title={t("home.docs.title")}>
-              <DocPages
-                project={project}
-                branch={branch}
-                drafts={drafts}
-                creationRefused={creationRefused}
-                onNewPage={onNewPage}
-              />
-            </Card>
-
-            <Card title={t("home.create.title")}>
-              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={creationRefused}
-                  onClick={onNewWorkflow}
+                  className="self-start"
+                  disabled={protectedBy !== undefined}
+                  onClick={onChanges}
                 >
-                  <Workflow aria-hidden /> {t("create.workflow")}
+                  <GitCommitHorizontal aria-hidden /> {t("home.changes.open")}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={creationRefused}
-                  onClick={onNewFunction}
-                >
-                  <SquareFunction aria-hidden /> {t("create.function")}
-                </Button>
-                <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewEvent}>
-                  <Zap aria-hidden /> {t("create.event")}
-                </Button>
-                <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewTable}>
-                  <Table aria-hidden /> {t("create.table")}
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">{t("home.create.hint")}</p>
-            </Card>
+              </>
+            )}
+          </Card>
 
-            {/* A touch screen has no keyboard to learn. */}
-            <Card title={t("home.shortcuts")} className="pointer-coarse:hidden">
-              <dl className="flex flex-col gap-2 text-sm">
-                {KEYS.map(({ shortcut, name }) => (
-                  <div
-                    key={shortcut.keys}
-                    className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3"
-                  >
-                    <dt>
-                      <Kbd>{keyLabel(shortcut.keys)}</Kbd>
-                    </dt>
-                    <dd>{t(`home.keys.${name}`)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Card>
-          </div>
+          <Card title={t("common:fields.state")}>
+            <dl className="flex flex-col gap-3 text-sm">
+              {dev && <DevState project={project} environment={dev} />}
+              <ChecksState projectId={project.id} branch={branch} />
+            </dl>
+          </Card>
+
+          <Card title={t("home.recent.title")}>
+            {recent.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("home.recent.none")}</p>
+            ) : (
+              <ul className="-mx-2 flex flex-col gap-0.5">
+                {recent.map((file) => {
+                  const kind = kindOfPath(file);
+                  return (
+                    <li key={file}>
+                      <Link
+                        {...projectEditorLink(project.slug, { branch, path: file })}
+                        title={file}
+                        className={cn(ROW_LINK, "items-center gap-2")}
+                      >
+                        {iconOf(file)}
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate font-mono text-sm">{fileName(file)}</span>
+                          <span className="truncate font-mono text-xs text-muted-foreground">
+                            {placeOf(file)}
+                          </span>
+                        </span>
+                        {kind !== undefined && kind !== "module" && (
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {KIND_WORDS[kind]}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
+          <Card title={t("home.docs.title")}>
+            <DocPages
+              project={project}
+              branch={branch}
+              drafts={drafts}
+              creationRefused={creationRefused}
+              onNewPage={onNewPage}
+            />
+          </Card>
+
+          <Card title={t("home.create.title")}>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={creationRefused}
+                onClick={onNewWorkflow}
+              >
+                <Workflow aria-hidden /> {t("create.workflow")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={creationRefused}
+                onClick={onNewFunction}
+              >
+                <SquareFunction aria-hidden /> {t("create.function")}
+              </Button>
+              <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewEvent}>
+                <Zap aria-hidden /> {t("create.event")}
+              </Button>
+              <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewTable}>
+                <Table aria-hidden /> {t("create.table")}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("home.create.hint")}</p>
+          </Card>
+
+          {/* A touch screen has no keyboard to learn. */}
+          <Card title={t("home.shortcuts")} className="pointer-coarse:hidden">
+            <dl className="flex flex-col gap-2 text-sm">
+              {KEYS.map(({ shortcut, name }) => (
+                <div
+                  key={shortcut.keys}
+                  className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3"
+                >
+                  <dt>
+                    <Kbd>{keyLabel(shortcut.keys)}</Kbd>
+                  </dt>
+                  <dd>{t(`home.keys.${name}`)}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
         </div>
 
         <ElementIndexPanel

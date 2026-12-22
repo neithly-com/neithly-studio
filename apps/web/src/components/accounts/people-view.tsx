@@ -157,7 +157,8 @@ function PersonRow({
       <Avatar name={person.name} url={person.avatarUrl} />
       <div className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-baseline gap-2">
-          <CutText title={person.name} className="min-w-0 truncate font-medium">
+          {/* Whole on a phone: beside the buttons, a cut name no longer says who it is. */}
+          <CutText title={person.name} className="min-w-0 font-medium wrap-anywhere sm:truncate">
             {person.name}
           </CutText>
           {you && <span className="shrink-0 text-xs text-muted-foreground">({t("you")})</span>}
@@ -165,8 +166,8 @@ function PersonRow({
             <span className="shrink-0 text-xs text-destructive">{t("manage.disabled")}</span>
           )}
         </span>
-        <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
-          <CutText title={person.email} className="min-w-0 truncate">
+        <span className="flex min-w-0 flex-wrap gap-x-1 text-xs text-muted-foreground">
+          <CutText title={person.email} className="min-w-0 wrap-anywhere sm:truncate">
             {person.email}
           </CutText>
           <span className="shrink-0 sm:hidden">· {t(`roles.${person.role}`)}</span>
