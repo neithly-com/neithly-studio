@@ -30,6 +30,10 @@ Les valeurs d'un nœud proposent alors `currentUser.id`, `currentUser.name` et `
 
 Une personne a un seul rôle au plus, et aucun à son premier appel.
 
+## L'essayer dans le mode test
+
+Une route qui demande un utilisateur connecté a un champ **En tant que** : choisissez une personne qui s'est déjà connectée à cet environnement. Aucun mot de passe n'est demandé. Avec **Personne**, la route refuse la requête.
+
 ## Donner un rôle, ou bloquer une personne
 
 Une personne a une ligne dans `auth_users` dès son premier appel. Ouvrez-la dans la page [Base de données](runs.md#the-database) de l'environnement :
