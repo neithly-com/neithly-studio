@@ -131,9 +131,12 @@ const WHOLE_INPUT = new StandardSchemaValidationPipe({ transform: false });
 type CallableRun = (input: never, caller: never) => Promise<unknown>;
 type CallableWorkflow = { run(input: unknown, caller: unknown): Promise<unknown> };
 
-/** What a route gives after the input: the caller, if the workflow asks for one. */
+/**
+ * What a route gives after the input: the caller a workflow asks for. A route may give one to a
+ * workflow that takes none yet: the editor writes it as soon as the route asks for a signed-in user.
+ */
 type CallerOf<Run extends CallableRun> =
-  Parameters<Run> extends [unknown, infer Caller] ? [caller: Caller] : [caller?: undefined];
+  Parameters<Run> extends [unknown, infer Caller] ? [caller: Caller] : [caller?: unknown];
 
 /** Runs a workflow of the app in the request: what it returns, or the refusal it throws. */
 @Injectable()
