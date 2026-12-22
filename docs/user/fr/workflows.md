@@ -47,6 +47,11 @@ workflows et donne, champ par champ, l'entrée que ce workflow demande. Le run l
 part : celui-ci ne l'attend pas, et son échec ne fait pas échouer celui-ci. Un workflow qui
 reviendrait à celui-ci n'est pas proposé.
 
+Un nœud de lecture en base porte le nom de sa table (`order`, `orderList`), et ce qu’il lit est
+proposé avec les colonnes de cette table. **Pour chaque** demande la liste à parcourir. Une condition
+sur une ligne qui peut manquer est signalée : son tiroir ajoute l’échec pour ce cas. La fin du
+workflow d’une route dit quand la réponse est vide, et rend le dernier résultat en un clic.
+
 ### Tout écrire, ou rien
 
 **Transaction** est un bloc, comme **Essayer** : ajoutez-le, puis ajoutez-y des étapes. Si l'une
