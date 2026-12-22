@@ -10,6 +10,9 @@ forms; this guide says how they look and respond.
 
 ## Pages
 
+- The user guide is read as a documentation site: its contents and search at the left (a drawer on a
+  phone), the page in the 720 px column, its sections at the right, previous and next under it
+  (`components/guide/`).
 - A list page has three rows, each aligned on one grid: the title, the search (it takes the free
   width) and the views; then the filters, as chips, as on the runs page; then the data (table,
   cards or anything else). The runs page is the model, and `ListHead` and `SearchField`

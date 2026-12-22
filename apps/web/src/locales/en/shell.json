@@ -129,7 +129,8 @@
       "rename": "Rename the symbol",
       "cut": "Cut",
       "copyCode": "Copy",
-      "paste": "Paste"
+      "paste": "Paste",
+      "guideSearch": "Search the guide, on one of its pages"
     }
   },
   "keys": {
@@ -171,10 +172,26 @@
   "help": {
     "title": "Help",
     "versions": {
-      "name": "Versions",
       "title": "How versions work"
     },
-    "open": "Open the help of this page"
+    "open": "Open the help of this page",
+    "home": "Home",
+    "contents": "Contents of the guide",
+    "onThisPage": "On this page",
+    "previous": "← Previous",
+    "next": "Next →",
+    "groups": {
+      "start": "Get started",
+      "build": "Build",
+      "run": "Run",
+      "more": "Go further"
+    },
+    "search": {
+      "button": "Search…",
+      "label": "Search the guide",
+      "placeholder": "Search the guide…",
+      "none": "No section of the guide holds these words."
+    }
   },
   "account": {
     "unreadable": "The tool cannot say whether you are signed in.",

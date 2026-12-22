@@ -1,0 +1,61 @@
+# Extensions
+
+An extension teaches the tool something new: another kind of application (FastAPI), or code to add to your applications. It is installed once for the whole instance, and every project can use it.
+
+## Extensions of your instance
+
+**Extensions**, at the bottom of the sidebar, shows each one as a card: official or community, what it brings, its version, and how many applications use it. With a project open, those it uses come first. A card opens the page of the extension: documentation, screenshots, versions, applications that use it, source and removal.
+
+The tool comes with none: NestJS and Vite are its own. The official extensions are in `neithly-com/nocode-platform-extensions`.
+
+## Install from the marketplace
+
+**Discover** lists the public registry `neithly-com/nocode-registry`. Search by word, or by who stands behind an extension (official, verified, community).
+
+1. Open an extension: what it asks for (tables, routes, variables, addresses), its versions, screenshots and README.
+2. Choose **Install**. It takes the newest version your tool accepts; when the newest needs a newer tool, the page says so.
+
+A version the registry revokes is marked on its card, and its page asks you to update it.
+
+## Import from GitHub
+
+1. Choose **Import an extension** and give a public GitHub repository, at its latest version or one you choose.
+2. Pick an extension in the list (each is named by its folder, such as `app-kinds/fastapi`), then install it.
+
+> An imported extension is marked **Not listed**: nobody checked it.
+
+An extension is known by its owner and its name (`neithly-com/basic-auth`). One that needs a newer tool, or brings an application type whose name another one has, cannot be installed: the list says why, and offers an earlier version when one works.
+
+## Add a module to a project
+
+A module adds code to the applications of a kind (NestJS), such as routes, tables or a way to sign in.
+
+1. With the project open, open the module and choose **Add to the applications of** the project.
+2. Pick the branch, the applications and the settings. The dialog shows what it would write: files, tables, routes, variables. You can rename its tables and columns now: only the names in the database change, and an update keeps yours.
+3. The tool writes it on a new branch, `ext/<owner>--<name>`. Review and merge it in the editor like any branch.
+
+The code goes to `packages/`. Once merged, its tables and routes wear a tag with its name.
+
+The nodes a module brings are called from the code of a workflow as typed functions, by the name of the module: `BasicAuth.hashPassword({ password })`, with `import { BasicAuth } from "#src/extensions"`. The tool writes that file and `packages/extension-sdk` again on each change of an extension: do not edit them. Steps that still call `runExtensionNode(…)`, the older form, are turned into these functions in the same branch when the tool can tell they mean the same; the others keep working as they are.
+
+## Change or remove a module
+
+- **Update or new settings**: open the module again, on the branch that has it. A file you changed keeps your change; where both changed the same lines, it is written with conflict markers for you to settle before merging.
+- **Routes**: change the path, who may call (anyone, the key of the API, a signed-in user) and the rate limit, on a branch `ext/<owner>--<name>-routes`. A blank field keeps what the module says. These changes live in `nocode.extensions.json`, and an update keeps them, but for a route the new version no longer has.
+- **Remove from** the project: a branch `ext/<owner>--<name>-removal` takes its package away. Its tables stay with their rows; to delete them too, tick the box and type its name.
+
+## Update or uninstall an extension
+
+- **Update** installs a newer version from its repository. Applications already made keep their code.
+- **Uninstall** is refused while an application uses it. The tools it downloaded (Python, uv…) go with it, unless another extension uses them.
+- An application whose extension is not installed is named by its family only, and Dev does not start it. Import the extension again.
+
+## Write your own
+
+```bash
+pnpm nocode extension init <folder> --id <owner>/<name>
+pnpm nocode extension build
+pnpm nocode extension check
+```
+
+`build` writes its plans from `extension.ts`; `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon, plans out of date, a permission not declared.

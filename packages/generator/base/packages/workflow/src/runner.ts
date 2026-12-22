@@ -19,7 +19,14 @@ import type { ExecutionOutcome, EngineLogger } from "./engine";
 import { leftRunning, notInTransaction, swallowedStatement, WorkflowError } from "./errors";
 import { type FaultPoint, type Faults, SimulatedCrash } from "./faults";
 import type { Registry } from "./registry";
-import { type ClaimedRun, LeaseLost, type StepRow, type StepWrite, type Store } from "./store";
+import {
+  type ClaimedRun,
+  type HeldStepWrite,
+  LeaseLost,
+  type StepRow,
+  type StepWrite,
+  type Store,
+} from "./store";
 import type { TestTools } from "./test-tools";
 import { turnOf, type Turn } from "./turns";
 import type { WakeUp } from "./wake";
@@ -523,6 +530,73 @@ class DurableContext implements EngineContext {
     });
   }
 
+  /**
+   * `beginStep` with the write of a step that starts, in one statement (see `writeStepHeld`). A
+   * run that is not `running`, or whose lease is lost, writes nothing there: the long way then
+   * finds which, and gives the lease back.
+   */
+  private async startStep(key: string, input: Json | undefined) {
+    const known = this.execution.steps.get(key);
+    const row = await engineCall(this.execution, () =>
+      this.store.writeStepHeld(
+        this.runId,
+        this.leaseOwner,
+        key,
+        {
+          status: "running",
+          input,
+          ...(known?.status === "running" && { interruptions: known.interruptions + 1 }),
+        },
+        { onlyRunning: true },
+      ),
+    );
+    if (!row) {
+      await this.beginStep((tx) => this.writeStarted(tx, key, input));
+    }
+  }
+
+  /**
+   * The checkpoint of a step whose function ran outside of any transaction, in one statement.
+   * A run with cuts to forget needs a second write: it takes the transaction.
+   */
+  private async checkpoint(key: string, attempts: number, output: Json): Promise<StepRow> {
+    if (this.execution.run.cuts > 0) {
+      return this.guarded((tx) => this.writeCheckpoint(tx, key, attempts, output));
+    }
+    // What a transaction would have written and not yet committed: the same as not writing.
+    await this.fault("before-commit", key);
+    const row = await engineCall(this.execution, () =>
+      this.store.writeStepHeld(this.runId, this.leaseOwner, key, {
+        status: "completed",
+        attempts,
+        output,
+        error: null,
+      }),
+    );
+    if (!row) {
+      // Not held: the guard says so, as it did before.
+      return this.guarded((tx) => this.writeCheckpoint(tx, key, attempts, output));
+    }
+    return row;
+  }
+
+  /** A step that ended without an output of its function, in one statement when it can be. */
+  private async recordEnded(key: string, write: HeldStepWrite): Promise<StepRow> {
+    if (this.execution.run.cuts === 0) {
+      const row = await engineCall(this.execution, () =>
+        this.store.writeStepHeld(this.runId, this.leaseOwner, key, write),
+      );
+      if (row) {
+        return row;
+      }
+    }
+    // With cuts to forget, or not held: the transaction forgets them, or says the lease is lost.
+    return this.guarded(async (tx) => {
+      await this.wentOn(tx);
+      return this.store.writeStep(tx, this.runId, key, write);
+    });
+  }
+
   /** Something is recorded since the last cut: the next is the first in a row again. */
   private async wentOn(tx: WorkflowDb) {
     if (this.execution.run.cuts > 0) {
@@ -863,7 +937,7 @@ class DurableContext implements EngineContext {
     input: Json | undefined,
   ): Promise<Settled<StepRow>> {
     // For the journal, and to check the lease before the effect.
-    await this.beginStep((tx) => this.writeStarted(tx, key, input));
+    await this.startStep(key, input);
 
     const result = await this.callFunction({ key, emissions: new Map() }, info, fn);
     if (result.failed) {
@@ -871,9 +945,7 @@ class DurableContext implements EngineContext {
     }
 
     await this.fault("before-checkpoint", key);
-    const row = await this.guarded((tx) =>
-      this.writeCheckpoint(tx, key, info.attempt, result.value),
-    );
+    const row = await this.checkpoint(key, info.attempt, result.value);
     return { failed: false, value: row };
   }
 
@@ -957,29 +1029,18 @@ class DurableContext implements EngineContext {
     if (options.onFailure?.action === "skip") {
       // Outside `guarded`: a value the codec refuses is a failure of the workflow.
       const output = this.checkedOutput(options.onFailure.value);
-      const row = await this.guarded(async (tx) => {
-        await this.wentOn(tx);
-        return this.store.writeStep(tx, this.runId, key, {
-          status: "skipped",
-          attempts,
-          output,
-          error,
-          input,
-        });
+      const row = await this.recordEnded(key, {
+        status: "skipped",
+        attempts,
+        output,
+        error,
+        input,
       });
       this.execution.steps.set(key, row);
       return decode(row.output) as T;
     }
 
-    const row = await this.guarded(async (tx) => {
-      await this.wentOn(tx);
-      return this.store.writeStep(tx, this.runId, key, {
-        status: "failed",
-        attempts,
-        error,
-        input,
-      });
-    });
+    const row = await this.recordEnded(key, { status: "failed", attempts, error, input });
     this.execution.steps.set(key, row);
     throw stepFailure(error);
   }
