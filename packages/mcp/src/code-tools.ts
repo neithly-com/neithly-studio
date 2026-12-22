@@ -2,7 +2,15 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { ApiError, type Api } from "#src/api";
-import { type DraftRead, type FileRead, orMissing, problemsOf, repository } from "#src/files";
+import {
+  checkDrafts,
+  type DraftRead,
+  type FileRead,
+  hiddenEffectsOf,
+  orMissing,
+  problemsOf,
+  repository,
+} from "#src/files";
 import { unloadedModules } from "#src/modules";
 import { respond } from "#src/respond";
 
@@ -172,18 +180,26 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
 
   write(
     "write_file",
-    'Writes a file on a branch, as a draft (create it, or replace its whole text). TypeScript is formatted by the project\'s formatter first; a file the formatter cannot parse is refused with the formatter\'s exact message and nothing is saved. The editor\'s own checks then read it: the answer lists their problems (errors and warnings, with the place), which you must fix by writing the file again. The answer does not check types nor imports: an unresolved import or a type error shows only when the project is checked. Nothing is committed: call commit_changes. Example: {projectId, branch: "feature/x", path: "apps/api/src/orders/orders.table.ts", content: "…"}.',
-    { projectId, branch, path, content: text },
+    'Writes a file on a branch, as a draft (create it, or replace its whole text). TypeScript is formatted by the project\'s formatter first; a file the formatter cannot parse is refused with the formatter\'s exact message and nothing is saved. The editor\'s own checks then read it: the answer lists their problems (errors and warnings, with the place), which you must fix by writing the file again. `problems` does not include type errors nor unresolved imports: pass `check: true` (on the last file of a change) to run the checks of the branch with its drafts and get their output, which takes up to 45 s. Nothing is committed: call commit_changes. Example: {projectId, branch: "feature/x", path: "apps/api/src/orders/orders.table.ts", content: "…"}.',
+    {
+      projectId,
+      branch,
+      path,
+      content: text,
+      check: z.boolean().optional().describe("Also run the types, lint and tests, with the drafts"),
+    },
     async ({
       projectId: project,
       branch: name,
       path: at,
       content,
+      check = false,
     }: {
       projectId: string;
       branch: string;
       path: string;
       content: string;
+      check?: boolean;
     }) => {
       let body = content;
       if (at.endsWith(".ts")) {
@@ -221,7 +237,11 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         branch: name,
         path: at,
         formatted: body !== content,
-        problems: problemsOf(at, body),
+        problems: [
+          ...problemsOf(at, body),
+          ...(await hiddenEffectsOf(api, project, name, at, body)),
+        ],
+        ...(check ? { checks: await checkDrafts(api, project, name) } : { typesChecked: false }),
       };
     },
   );

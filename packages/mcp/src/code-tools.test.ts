@@ -255,4 +255,57 @@ export class AWorkflow {
     expect(post.query).toEqual({ source: "feature/x", target: "main" });
     expect(post.body).toMatchObject({ expected: { source: HEAD, target: SHA } });
   });
+
+  it("sees the clock behind a helper of another file, and runs the checks when asked", async () => {
+    const workflow = `import { today } from "#src/time";
+
+export class AWorkflow {
+  async run() {
+    today();
+  }
+}
+`;
+    const { client, seen } = await connect({
+      [`POST ${REPO}/format`]: (call) =>
+        json({ content: (call.body as { content: string }).content }),
+      [`GET ${REPO}`]: repository,
+      [`GET ${REPO}/file`]: (call) =>
+        call.query.path === "apps/api/src/time.ts"
+          ? json({
+              content: "export const today = () => new Date();\n",
+              encoding: "utf-8",
+              commit: HEAD,
+              sha: SHA,
+            })
+          : json({ message: "No such file" }, 404),
+      [`PUT ${REPO}/drafts`]: () => json({}),
+      [`POST ${REPO}/checks`]: () =>
+        json({
+          id: "j1",
+          status: "failed",
+          steps: [{ name: "checks", status: "failed", output: "TS2451: Cannot redeclare" }],
+        }),
+    });
+    const result = await client.callTool({
+      name: "write_file",
+      arguments: {
+        projectId: P,
+        branch: "feature/x",
+        path: "apps/api/src/a.workflow.ts",
+        content: workflow,
+        check: true,
+      },
+    });
+    const answer = JSON.parse(textOf(result)) as {
+      problems: { code: string }[];
+      checks: { status: string; output: string };
+    };
+    expect(answer.problems.map((problem) => problem.code)).toContain("effect-outside-step");
+    expect(answer.checks).toMatchObject({ status: "failed", step: "checks" });
+    expect(answer.checks.output).toContain("TS2451");
+    expect(seen.find((call) => call.path.endsWith("/checks"))?.body).toEqual({
+      branch: "feature/x",
+      drafts: true,
+    });
+  });
 });
