@@ -6,40 +6,60 @@
     "reader": "Lecteur"
   },
   "roleHints": {
-    "admin": "Fait tout, et gère les personnes.",
-    "developer": "Construit : modifie le code, déploie, agit sur les runs.",
-    "reader": "Lit tout et ne change rien."
+    "admin": "Voit tous les projets, en crée et gère les personnes.",
+    "developer": "Modifie le code, déploie et agit sur les runs de ses projets.",
+    "reader": "Lit ses projets et ne change rien."
   },
-  "role": "Rôle de {{name}}",
   "you": "vous",
   "loading": "Chargement des personnes…",
   "failed": "Les personnes n'ont pas pu être lues.",
   "list": "Membres",
-  "since": "Depuis le {{date}}",
   "remove": {
-    "label": "Retirer {{name}}",
+    "label": "Retirer de l'outil",
     "title": "Retirer {{name}} ?",
     "body": "{{name}} est déconnecté tout de suite et ne peut plus se connecter. Ce qu'il a fait dans les projets reste.",
     "confirm": "Retirer",
     "failed": "{{name}} n'a pas pu être retiré : {{reason}}"
   },
-  "roleFailed": "Le rôle de {{name}} n'a pas pu être changé : {{reason}}",
+  "access": {
+    "edit": "Changer l'accès de {{name}}",
+    "title": "Accès de {{name}}",
+    "role": "Rôle",
+    "projects": "Projets",
+    "chosen_one": "{{count, number}} choisi",
+    "chosen_many": "{{count, number}} choisis",
+    "chosen_other": "{{count, number}} choisis",
+    "adminSeesAll": "Un admin voit tous les projets, y compris les prochains.",
+    "search": "Rechercher un projet",
+    "noMatch": "Aucun projet n'a ce nom.",
+    "noneYet": "L'outil n'a pas encore de projet.",
+    "everyProject": "Tous les projets",
+    "noProject": "Aucun projet",
+    "failed": "L'accès de {{name}} n'a pas pu être changé : {{reason}}"
+  },
   "invite": {
     "title": "Inviter quelqu'un",
-    "hint": "Faites un lien pour un rôle et donnez-le à la personne comme vous voulez : aucun e-mail n'est envoyé. Il ne sert qu'une fois, pendant {{days}} jours.",
-    "role": "Rôle de la personne",
-    "create": "Faire un lien",
-    "failed": "Le lien n'a pas pu être fait : {{reason}}",
-    "link": "Le lien, montré cette seule fois",
+    "hint": "La personne ne verra que ces projets. Aucun e-mail n'est envoyé : vous donnez le lien vous-même.",
+    "hintNoProject": "Sans projet choisi, la personne n'en verra aucun. Aucun e-mail n'est envoyé : vous donnez le lien vous-même.",
+    "hintAdmin": "Aucun e-mail n'est envoyé : vous donnez le lien vous-même.",
+    "create": "Créer le lien",
+    "failed": "Le lien n'a pas pu être créé : {{reason}}",
+    "ready": "Le lien est prêt",
     "copy": "Copier le lien",
-    "shownOnce": "Le lien n'est montré que maintenant : copiez-le, l'outil n'en garde aucune copie. Fermer ce cadre le cache pour de bon."
+    "until": "Il sert une fois, jusqu'au {{date}}. Vous le retrouverez dans « Invitations en attente »."
   },
   "pending": {
-    "title": "Liens en attente",
-    "none": "Aucun lien n'attend.",
-    "entry": "{{role}}, jusqu'au {{date}}",
-    "revoke": "Révoquer le lien de {{role}}, jusqu'au {{date}}",
-    "failed": "Le lien n'a pas pu être révoqué : {{reason}}"
+    "title": "Invitations en attente",
+    "hint": "Un lien sert une fois, pendant {{days}} jours. Seuls les admins voient cette page.",
+    "loading": "Chargement des invitations…",
+    "unread": "Les invitations n'ont pas pu être lues.",
+    "none": "Aucune invitation n'attend.",
+    "entry": "Invitation {{role}}",
+    "made": "Créée par {{name}} le {{date}} · expire {{when}}",
+    "copy": "Copier le lien de l'invitation {{role}} du {{date}}",
+    "unreadable": "Ce lien date d'avant la mise à jour : il fonctionne toujours, mais ne peut plus être affiché.",
+    "revoke": "Révoquer l'invitation {{role}} du {{date}}",
+    "failed": "L'invitation n'a pas pu être révoquée : {{reason}}"
   },
   "accept": {
     "title": "Rejoindre l'outil",
@@ -173,7 +193,7 @@
     "disabled": "Désactivé",
     "actions": "Actions pour {{name}}",
     "reset": {
-      "label": "Réinitialiser le mot de passe de {{name}}",
+      "label": "Réinitialiser le mot de passe",
       "title": "Réinitialiser le mot de passe de {{name}}",
       "body": "Faites un lien qui permet à {{name}} de choisir un nouveau mot de passe. Il ne sert qu'une fois, pendant {{minutes}} minutes. Aucun e-mail n'est envoyé : donnez-le comme vous voulez.",
       "make": "Faire un lien",
@@ -186,22 +206,22 @@
       "failed": "Le lien n'a pas pu être fait : {{reason}}"
     },
     "disable": {
-      "label": "Désactiver {{name}}",
+      "label": "Désactiver le compte",
       "title": "Désactiver {{name}} ?",
       "body": "{{name}} est déconnecté tout de suite et ne peut plus se connecter, ni par mot de passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous réactiviez le compte. Rien de ce qu'il a fait n'est perdu.",
       "confirm": "Désactiver",
       "failed": "{{name}} n'a pas pu être désactivé : {{reason}}"
     },
     "enable": {
-      "label": "Réactiver {{name}}",
+      "label": "Réactiver le compte",
       "failed": "{{name}} n'a pas pu être réactivé : {{reason}}"
     },
     "handOver": {
-      "label": "Passer le rôle d'admin à {{name}}",
-      "title": "Passer le rôle d'admin à {{name}} ?",
+      "label": "Transmettre le rôle d'admin",
+      "title": "Transmettre le rôle d'admin à {{name}} ?",
       "body": "{{name}} devient admin et vous devenez développeur, tout de suite. Vous ne pourrez pas l'annuler seul.",
-      "confirm": "Passer le rôle",
-      "failed": "Le rôle n'a pas pu être passé : {{reason}}"
+      "confirm": "Transmettre le rôle",
+      "failed": "Le rôle n'a pas pu être transmis : {{reason}}"
     }
   }
 }

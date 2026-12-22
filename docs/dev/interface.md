@@ -41,6 +41,8 @@ forms; this guide says how they look and respond.
   `Select`. A branch is always a `BranchSelect` (`components/branch-select.tsx`), the list of the
   editor's branch menu; never a `Select` of branch names.
 - Several choices among a list that grows with the project (the columns of an index, the values to keep, the applications of an extension) are a `MultiCombobox` (`components/ui/multi-combobox.tsx`): a search bar whose picks are chips, movable when their order means something. A list of loose boxes to tick is for a few fixed options, never for names of the code.
+- The projects of a person or of an invitation are a list of boxes under a search (`components/people/access-fields.tsx`): whoever gives access must see what is given and what is not.
+- An action the viewer may never do is not shown (their own removal, a project to create when they are not an admin). One that is only blocked for now stays, disabled, and says why.
 - A block that needs several fields (a rule, a constraint, an index) appears at once when its button is clicked, with all its fields; nothing is written while it is incomplete. It is given up with a red trash icon button. A check written in code is a code block over `value`, without `(value) =>`, that completes `value`.
 - Deleting or removing is a red trash icon button (`IconButton`), never a cross, and never with a
   "Cancel" beside it.

@@ -2,6 +2,9 @@
   "home": {
     "first": "Create your first project",
     "create": "Create a project",
+    "adminsCreate": "Only an admin can create a project.",
+    "noneGiven": "No project yet",
+    "noneGivenHint": "An admin has to give you access to a project. It will show here as soon as they do.",
     "view": "View of the projects",
     "viewCards": "Cards",
     "viewList": "List",

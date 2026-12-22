@@ -55,6 +55,7 @@ import {
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
+import { useCanCreateProjects } from "#src/lib/rights";
 import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { rememberPlace } from "#src/lib/runs/test-mode";
 import { useNow } from "#src/lib/time";
@@ -213,6 +214,7 @@ function ProjectPicker({
   projects: Project[];
   rail: boolean;
 }) {
+  const canCreate = useCanCreateProjects();
   const { t } = useTranslation("shell");
   const name = project?.name ?? t("place.chooseProject");
   const opened = usePreference((preferences) => preferences.opened);
@@ -279,10 +281,12 @@ function ProjectPicker({
           <List aria-hidden className="size-4" />
           {t("place.allProjects")}
         </Menu.Item>
-        <Menu.Item className={menuItem} render={<Link {...newProjectLink()} />}>
-          <Plus aria-hidden className="size-4" />
-          {t("place.newProject")}
-        </Menu.Item>
+        {canCreate && (
+          <Menu.Item className={menuItem} render={<Link {...newProjectLink()} />}>
+            <Plus aria-hidden className="size-4" />
+            {t("place.newProject")}
+          </Menu.Item>
+        )}
       </MenuPopup>
     </MenuRoot>
   );

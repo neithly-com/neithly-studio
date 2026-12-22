@@ -132,32 +132,45 @@ que l'outil tourne, et après la mise à jour d'un outil qui n'avait pas encore 
 
 ## 5. Inviter des personnes
 
-Un admin ouvre **Personnes** dans la barre latérale. Chaque personne a un rôle, qu'un admin change
-là :
+Un admin ouvre **Personnes** dans la barre latérale. Chaque personne a un rôle :
 
-- **Admin** fait tout, et gère les personnes. Il en reste toujours un au moins.
-- **Développeur** construit : modifie le code, déploie, agit sur les runs.
-- **Lecteur** lit tout et ne change rien.
+- **Admin** voit tous les projets, en crée et gère les personnes. Il en reste toujours un au moins.
+- **Développeur** modifie le code, déploie et agit sur les runs de ses projets.
+- **Lecteur** lit ses projets et ne change rien.
 
-Pour inviter quelqu'un, choisissez un rôle et **Faire un lien**, puis donnez le lien à la personne
-comme vous voulez : aucun e-mail n'est envoyé. Le lien n'est montré qu'une fois, ne sert qu'une fois
-et prend fin après 7 jours. La personne l'ouvre, donne un nom, une adresse e-mail et un mot de passe,
-et se retrouve connectée. **Liens en attente** liste les liens qui attendent, et chacun peut être
-révoqué. **Retirer** déconnecte une personne tout de suite et ferme son compte ; ce qu'elle a fait
-dans les projets reste.
+Un développeur ou un lecteur ne voit que les projets qu'un admin lui donne : les autres ne sont nulle
+part dans sa console. Seul un admin crée un projet.
 
-Autres choses qu'un admin fait à une personne, dans **Personnes** :
+Pour inviter quelqu'un, choisissez **Inviter quelqu'un**, prenez un rôle et cochez les projets, puis
+**Créer le lien** et donnez-le à la personne comme vous voulez : aucun e-mail n'est envoyé. Le lien ne
+sert qu'une fois et prend fin après 7 jours. La personne l'ouvre, donne un nom, une adresse e-mail et
+un mot de passe, et se retrouve connectée, avec ses projets. **Invitations en attente** liste les liens
+qui n'ont pas servi, avec leur rôle, leurs projets, qui les a faits et quand : copiez-y un lien de
+nouveau, ou révoquez-le.
+
+Le crayon d'une personne change son rôle et ses projets.
+
+Après la mise à jour d'une version où chacun voyait tous les projets, les développeurs et les lecteurs
+n'en voient aucun tant qu'un admin ne leur a pas donné les leurs : **Personnes** les marque
+**Aucun projet**. Un lien fait avant cette mise à jour fonctionne toujours, mais ne peut plus être
+affiché : révoquez-le et faites-en un autre si vous l'avez perdu.
+
+Autres choses qu'un admin fait à quelqu'un d'autre, depuis le **…** de sa ligne dans **Personnes** :
 
 - **Réinitialiser le mot de passe** : fait un lien pour quelqu'un qui a oublié le sien. Il ne sert qu'une
   fois et prend fin au bout d'une heure. Cocher **Arrêter le mot de passe actuel** déconnecte aussi la
   personne partout, tout de suite, pour un compte qui pourrait être en d'autres mains. Aucun e-mail
   n'est envoyé : donnez le lien comme vous voulez, il n'est montré qu'une fois.
-- **Désactiver** : la personne est déconnectée tout de suite et ne peut plus se connecter, ni par mot de
-  passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous la **Réactiviez**. Rien de ce qu'elle a
-  fait n'est perdu. Vous ne pouvez pas vous désactiver vous-même, ni le dernier admin.
-- **Passer le rôle d'admin** : elle devient admin et vous devenez développeur, en un seul geste.
-- **Activité** : les connexions et changements sensibles de tous les comptes (mot de passe, adresse,
-  rôle, clés d'accès, GitHub, appareils déconnectés), gardés 180 jours.
+- **Désactiver le compte** : la personne est déconnectée tout de suite et ne peut plus se connecter, ni par mot de
+  passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous le **Réactiviez**. Rien de ce qu'elle a
+  fait n'est perdu.
+- **Transmettre le rôle d'admin** : elle devient admin et vous devenez développeur, en un seul geste.
+  Vous gardez tous les projets.
+- **Retirer de l'outil** : la personne est déconnectée tout de suite et son compte est fermé ; ce
+  qu'elle a fait dans les projets reste.
+
+**Activité**, en bas de la page, liste les connexions et changements sensibles de tous les comptes (mot de passe, adresse,
+rôle, clés d'accès, GitHub, appareils déconnectés), gardés 180 jours.
 
 Un nouveau mot de passe fait 8 caractères au moins, n'est pas de ceux que tout le monde essaie
 (`password123`, `12345678`…) et n'est pas fait du nom ou de l'adresse e-mail de la personne.
