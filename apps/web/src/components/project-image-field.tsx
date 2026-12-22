@@ -213,6 +213,7 @@ export function ProjectBannerField({ project }: { project: Project }) {
       {url === undefined && (
         <Picker
           legend={t("projects:banner.color")}
+          twoRows
           name={`${id}-banner-color`}
           value={project.banner}
           options={PLACE_COLORS.map((key) => ({

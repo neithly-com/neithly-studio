@@ -30,7 +30,7 @@ The project page shows each application in each environment:
 - the head of an environment: its name (a link to its dashboard), its state in a badge, the branch it follows, and a lock when it is protected;
 - for an API: the commit it runs, linked to its page at the host of the remote, and when that commit was made.
 
-Each environment starts with its own colour and icon: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings.
+Each environment starts with its own colour and icon: Local green with a laptop, Dev blue with code, Staging amber with a flask, Production pink with a rocket. Change them in its settings. When the environments do not all fit across the page, an arrow at the right of the table brings the next one.
 
 ### Change an application
 

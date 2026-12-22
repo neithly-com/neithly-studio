@@ -434,6 +434,47 @@ describe("the view of a project", () => {
     expect(application.getBoundingClientRect().left).toBe(left);
   });
 
+  it("brings the next environment with an arrow, gone once the last one shows", async () => {
+    const more = Array.from({ length: 2 }, (_, index) => ({
+      ...boutique.environments[1]!,
+      id: `0198f0b2-0000-7000-8000-00000000010${index}`,
+      slug: `staging-${index + 1}`,
+      name: `Staging ${index + 1}`,
+    }));
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...boutique, environments: [...boutique.environments, ...more] }],
+      }),
+    );
+    const screen = await renderApp(page);
+    const region = screen.getByRole("region", { name: "Applications et environnements" });
+    const arrow = region.getByRole("button", { name: "Voir l’environnement suivant" });
+    await expect.element(arrow).toBeVisible();
+    const scroller = region.getByRole("table").element().parentElement!;
+
+    // On top of the cells it covers. Clicked in the page: the runner aims a few pixels off a
+    // target this small at the right edge of its scaled frame.
+    const button = arrow.element() as HTMLButtonElement;
+    const box = button.getBoundingClientRect();
+    expect(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)).toBe(button);
+    button.click();
+    await expect.poll(() => scroller.scrollLeft).toBeGreaterThan(0);
+    scroller.scrollLeft = scroller.scrollWidth;
+    await expect.element(arrow).not.toBeInTheDocument();
+    scroller.scrollLeft = 0;
+    await expect.element(arrow).toBeVisible();
+  });
+
+  it("shows no arrow when every environment fits", async () => {
+    const screen = await renderApp(page);
+    const region = screen.getByRole("region", { name: "Applications et environnements" });
+
+    await expect.element(region.getByRole("table")).toBeVisible();
+    expect(region.getByRole("button", { name: "Voir l’environnement suivant" }).elements()).toEqual(
+      [],
+    );
+  });
+
   it("draws the bottom of the table once, by its frame", async () => {
     const screen = await renderApp(page);
     const table = screen

@@ -30,7 +30,7 @@ La page du projet montre chaque application dans chaque environnement :
 - l'en-tête d'un environnement : son nom (un lien vers son tableau de bord), son état dans un badge, la branche qu'il suit, et un cadenas s'il est protégé ;
 - pour une API : le commit qui tourne, relié à sa page chez l'hébergeur du dépôt distant, et la date de ce commit.
 
-Chaque environnement commence avec sa couleur et son icône : Local vert avec un ordinateur, Dev bleu avec du code, Staging orange avec une fiole, Production rose avec une fusée. Changez-les dans ses réglages.
+Chaque environnement commence avec sa couleur et son icône : Local vert avec un ordinateur, Dev bleu avec du code, Staging orange avec une fiole, Production rose avec une fusée. Changez-les dans ses réglages. Quand les environnements ne tiennent pas tous dans la page, une flèche à droite du tableau amène le suivant.
 
 ### Modifier une application
 
