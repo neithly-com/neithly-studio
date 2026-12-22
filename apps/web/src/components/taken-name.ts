@@ -26,7 +26,10 @@ export function useTakenName(name: string, own?: { id: string; name: string }) {
       : undefined;
   const refused = (error: unknown) => {
     const failed = error as Error & { status?: number; info?: { problem?: string } };
-    const taken = failed.info?.problem === "project_name_taken";
+    // Without its name when the viewer does not reach it.
+    const taken =
+      failed.info?.problem === "project_name_taken" ||
+      failed.info?.problem === "project_name_unavailable";
     if (taken) {
       setAnswer({ name, message: errorMessage(failed) });
     }

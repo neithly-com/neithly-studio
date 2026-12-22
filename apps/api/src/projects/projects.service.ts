@@ -106,9 +106,13 @@ async function withSlug<T>(
  * Refuses a name another project has: the lists could not tell them apart. Not a unique index,
  * which the projects made before this rule, two of them of one name, would break; the lock makes
  * two requests made together check one after the other. A project keeps the name it has, even one
- * of those.
+ * of those. The project that has the name is said only to who reaches it (ADR 0066).
  */
-async function refuseTakenName(tx: Tx, name: string, projectId?: string) {
+async function refuseTakenName(
+  tx: Tx,
+  name: string,
+  { projectId, reach }: { projectId?: string; reach?: Reach } = {},
+) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('project_name'))`);
   const named = await tx
     .select({ id: projectsTable.id, name: projectsTable.name, slug: projectsTable.slug })
@@ -120,6 +124,9 @@ async function refuseTakenName(tx: Tx, name: string, projectId?: string) {
   const taken = named.find(
     (project) => project.id !== projectId && sameProjectName(project.name, name),
   );
+  if (taken && reach && !reach.has(taken.id)) {
+    throw refuse.conflict("project_name_unavailable", "This name is already taken");
+  }
   if (taken) {
     throw refuse.conflict("project_name_taken", `A project is already called ${taken.name}`, {
       name: taken.name,
@@ -373,9 +380,10 @@ export class ProjectsService {
   async rename(
     projectId: string,
     { name, icon, color, description, tags, group, banner }: z.output<typeof renameProjectSchema>,
+    reach?: Reach,
   ): Promise<Project> {
     const renamed = await this.db.transaction(async (tx) => {
-      await refuseTakenName(tx, name, projectId);
+      await refuseTakenName(tx, name, { projectId, reach });
       return tx
         .update(projectsTable)
         .set({

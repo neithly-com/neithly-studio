@@ -743,17 +743,15 @@ function NotFound({
       </LoadError>
     );
   }
-  if (!workflows.data) {
-    return workflows.isError ? (
-      <LoadError onRetry={workflows.refetch}>{t("databaseUnread")}</LoadError>
-    ) : health.isError ? (
-      // Not read while the check fails: the check is what to try again.
-      <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
-    ) : (
-      <Loading>{t("loading")}</Loading>
-    );
-  }
-  return <Loading>{t("loading")}</Loading>;
+  // What is left: the workflows of the database, not read yet or not at all.
+  return workflows.isError ? (
+    <LoadError onRetry={workflows.refetch}>{t("databaseUnread")}</LoadError>
+  ) : health.isError ? (
+    // Not read while the check fails: the check is what to try again.
+    <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
+  ) : (
+    <Loading>{t("loading")}</Loading>
+  );
 }
 
 /**

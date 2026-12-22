@@ -44,6 +44,10 @@ projects, and that a link that waits can be read again, by the admins alone.
   reaches the projects of its account and no other. The role asked is the one of the account, not of
   the request: a read only key of an admin acts as a reader, and still reads every project.
 - **The executor does not know the members.** Only the API calls it, with its secret (0020).
+- **A name is taken once, over all projects**, or the lists could not tell them apart. Renaming
+  to the name of a project someone does not reach is therefore refused, which tells them that one
+  has it: accepted, as the price of the rule. The refusal gives neither its identifier nor its
+  name as it is written; who reaches it is told both.
 - **It is read from the database at each request**, as the role is: a change applies at the next
   one. An editor already open keeps its language server until it is closed, as after a sign-out.
 - While the tool has no account, nothing is asked, as in 0039.

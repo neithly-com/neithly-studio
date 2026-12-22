@@ -45,7 +45,7 @@ describe("the document of the routes of the projects", () => {
       readDev: ["200", "400", "404", "503"],
       deployDev: ["202", "400", "404", "503"],
       createProject: ["201", "400", "403", "409"],
-      renameProject: ["200", "400", "404"],
+      renameProject: ["200", "400", "404", "409"],
       readProjectImage: ["200", "304", "400", "404"],
       setProjectImage: ["200", "400", "404"],
       removeProjectImage: ["200", "400", "404"],

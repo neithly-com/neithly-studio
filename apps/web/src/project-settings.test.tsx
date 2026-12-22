@@ -496,6 +496,25 @@ describe("the settings of a project", () => {
     await expect.element(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
   });
 
+  it("says under the name the refusal of a name the list does not show", async () => {
+    worker.use(
+      http.patch("*/projects/:projectId", () =>
+        HttpResponse.json(
+          { statusCode: 409, problem: "project_name_unavailable", message: "Taken" },
+          { status: 409 },
+        ),
+      ),
+    );
+    const screen = await renderApp(settings);
+    const name = screen.getByRole("textbox", { name: "Nom", exact: true });
+
+    await name.fill("Caché");
+    await screen.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect.element(screen.getByText("Un autre projet porte déjà ce nom.")).toBeVisible();
+    await expect.element(name).toHaveFocus();
+  });
+
   it("refuses an empty name before asking", async () => {
     let patches = 0;
     worker.use(
