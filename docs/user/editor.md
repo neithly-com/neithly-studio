@@ -78,6 +78,16 @@ menu key on it, to **Open** it, **Rename** it, **See in the code** where it is w
 **Delete** it. Renaming and deleting open its drawer on its name or on the question that asks you to
 confirm the deletion.
 
+The same menu moves nodes that exist. **Put in a block** surrounds the node with a new Transaction,
+Try or Group; to put several in one block, click the first, hold Shift and click the last, then
+right-click one of them: they follow each other in the same list. **Take out of save** puts a node
+just after the block it is in, and **Take the block off, keep the nodes** removes a Transaction, a
+Try or a Group without what it holds. You can also press a node for a moment and drag it, in the
+flowchart as in the stack: a line shows where it goes, in a block, out of it or higher up. Where the
+line is red, the node cannot go there, and the reason is written next to it: most often, another
+node uses its result, and the two move together. Press Escape to give up a drag. **Ctrl Z** takes
+back the last change, and **Ctrl Shift Z** makes it again.
+
 When an edit is refused, the tool says why. The most common reasons are a name already taken, a
 value used further down, and code that only exists in the Code view.
 

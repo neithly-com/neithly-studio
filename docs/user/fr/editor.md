@@ -82,6 +82,17 @@ nœud, ou appuyez sur la touche menu dessus, pour l'**Ouvrir**, le **Renommer**,
 code** là où il est écrit, ou le **Supprimer**. Renommer et supprimer ouvrent son tiroir sur son nom
 ou sur la question qui vous demande de confirmer la suppression.
 
+Le même menu déplace des nœuds qui existent. **Mettre dans un bloc** entoure le nœud d'une nouvelle
+Transaction, d'un Essayer ou d'un Groupe ; pour en mettre plusieurs dans un même bloc, cliquez sur le
+premier, puis sur le dernier avec la touche Maj, et faites un clic droit sur l'un d'eux : ils se
+suivent dans la même liste. **Sortir de save** place un nœud juste après le bloc où il est, et
+**Retirer le bloc, garder les étapes** enlève une Transaction, un Essayer ou un Groupe sans ce qu'il
+contient. Vous pouvez aussi appuyer un instant sur un nœud et le glisser, dans l'organigramme comme
+dans la pile : un trait montre où il ira, dans un bloc, hors d'un bloc ou plus haut. Quand le trait
+est rouge, le nœud ne peut pas aller là, et la raison est écrite à côté : le plus souvent, un autre
+nœud utilise son résultat, et les deux se déplacent ensemble. Échap abandonne un glisser. **Ctrl Z**
+annule la dernière modification, et **Ctrl Maj Z** la refait.
+
 Quand une modification est refusée, l'outil dit pourquoi. Les raisons les plus courantes sont un nom
 déjà pris, une valeur utilisée plus bas, et du code qui n'existe que dans la vue Code.
 
