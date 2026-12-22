@@ -656,6 +656,8 @@
       "truthy": "is true",
       "falsy": "is false"
     },
+    "sameAsEmpty": "Equal to nothing is the same as “is empty”: the title says so.",
+    "sameAsNotEmpty": "Different from nothing is the same as “is not empty”: the title says so.",
     "always": "Always true: add a condition to choose the branch.",
     "comparisons": {
       "eq": "is equal to",

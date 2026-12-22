@@ -129,6 +129,18 @@ export function ConditionForm({
                   </option>
                 ))}
               </Select>
+              {/* The node is titled by what the code says: equal to nothing reads « is empty ». */}
+              {comparesTwo(item) &&
+                item.right === "null" &&
+                (item.operator === "===" || item.operator === "!==") && (
+                  <span className="text-xs text-muted-foreground">
+                    {t(
+                      item.operator === "==="
+                        ? "conditionForm.sameAsEmpty"
+                        : "conditionForm.sameAsNotEmpty",
+                    )}
+                  </span>
+                )}
             </label>
             {comparesTwo(item) &&
               side({

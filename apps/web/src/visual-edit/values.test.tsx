@@ -185,6 +185,28 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toBeVisible();
   });
 
+  it("explains under the comparison that equal to nothing is « est vide », until the right side is given", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    const hint = "Égal à rien revient à « est vide » : le titre le dit.";
+    // `=== ""` is a value given: no help. A condition added compares with nothing.
+    expect(drawer.getByText(/revient à/).elements()).toHaveLength(0);
+    await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
+    await expect.element(drawer.getByText(hint)).toBeVisible();
+    // The comparison the help is under, found from its text: the first row is a value given.
+    const added = drawer.getByText(hint).element().closest("label")?.querySelector("select");
+    await userEvent.selectOptions(added!, "!==");
+    await expect
+      .element(
+        drawer.getByText("Différent de rien revient à « n'est pas vide » : le titre le dit."),
+      )
+      .toBeVisible();
+    // Only the two comparisons that read as « est vide » have the help.
+    await userEvent.selectOptions(added!, ">");
+    await expect.poll(() => drawer.getByText(/revient à/).elements().length, SOON).toBe(0);
+  });
+
   it("(#518) shows the form first, says a name tested false, and leaves true once it is empty", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
