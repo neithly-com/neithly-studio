@@ -57,7 +57,8 @@ export const BasicAuth = nodeCalls(EXTENSIONS, "neithly-com--basic-auth", {
 - **An author changes nothing.** `defineNode`, the manifest and the plan stay as they are: the plan
   still names the file of the node, and `build` still makes the JSON from the `define…()` calls.
 - **A name JavaScript already has** (`Date`, `Map`) takes the suffix `Extension`, so that importing
-  it hides nothing. Two names that would be the same in one application are refused at the install.
+  it hides nothing, and one that would start with a digit takes a `_` before it. Two names that
+  would be the same in one application, or in one extension, are refused at the install.
 - **The element index reads this file** to know how each application calls each node. The rule that
   makes the names is written in one place, and the editor offers the typed call only where the
   application has it.
@@ -76,8 +77,10 @@ export const BasicAuth = nodeCalls(EXTENSIONS, "neithly-com--basic-auth", {
   Without it, a field shows its name. `secret` says that a fixed value would be written in clear in
   the code: the form warns of it. It does not encrypt nor hide anything.
 
-- **A new step gives each required field an empty value**, as today, and the form says that it is
-  still to give.
+- **A new step gives the required fields an empty value** where their type has one (a text, a
+  number, a boolean, a list, an object), and leaves the optional ones out. A choice, a date or a
+  type the reader does not know has none: the field is left out, so the call does not type check
+  until it is given. The form says of each that it is still to give.
 - **A value is read and written as that of an HTTP step**: a reference, a fixed value or an
   expression, what it reads of `run` passed to the method of the step. An input that is not an
   object written field by field is left to the code.
@@ -88,20 +91,25 @@ The screen follows a mockup approved by the owner before any code of the interfa
 
 - **The code already written keeps running.** `runExtensionNode` stays exported, with no end
   planned, and the editor reads both forms: an old step gets its form without being rewritten.
-- **A project gets the typed functions the next time the tool writes `src/extensions.ts`**: an
-  extension added, updated or removed, or a route changed. Until then the editor writes
-  `runExtensionNode` there, since the other form would not compile.
+- **An application gets the typed functions the next time the tool writes its
+  `src/extensions.ts`**: when one of its extensions is added, updated or removed, or has a route
+  changed. Until then the editor writes `runExtensionNode` there, since the other form would not
+  compile.
 - **Migration**: installing or updating an extension also turns the calls
   `runExtensionNode("…", "…", { … })` of the workflows of its applications into the typed ones, in
-  the same branch, whose diff shows them. Only calls whose two names are plain strings of an
-  installed node are changed. The keys of the steps stay, so the runs under way go on and no new
-  version of the workflow is needed (ADR 0022).
-- **A call that did not type check shows after the migration**, a missing field for example. It
-  would have failed when it ran; the check of the branch says it before the merge.
+  the same branch, whose diff shows them. Only a call whose two names are plain strings of an
+  installed node is changed, and only when its input is an object written field by field, with
+  every required field and no other than those of the node. The keys of the steps stay, so the runs
+  under way go on and no new version of the workflow is needed (ADR 0022).
+- **A migrated call may fail the type check although it ran**: a value typed `unknown`, or wider
+  than the field, was accepted before and checked at run time. The tool does not run TypeScript to
+  install, so it cannot tell; the check of the branch says it before the merge, and
+  `runExtensionNode` can be put back for that call.
 - **The runtime follows.** `packages/extension-sdk` was copied into a project once and never
   again, so a project made before would lack `nodeCalls`, and any extension using something newer
   of the SDK would not build. The tool now owns it whole, as it does the lists, and writes it again
-  with them. A change made in it by hand is replaced, which the diff of the branch shows.
+  with them, a removal and a change of a route included. A change made in it by hand is replaced,
+  which the diff of the branch shows.
 - **Published extensions work as they are**: Basic Auth 1.1.0 gets typed functions and a form with
   no new version. A version that uses `fields` needs a tool that knows it, and says so in its
   `engines.nocode`.
