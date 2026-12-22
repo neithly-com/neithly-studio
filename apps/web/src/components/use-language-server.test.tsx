@@ -80,6 +80,33 @@ describe("the language server and the checks that install the branch", () => {
     expect(other).not.toHaveBeenCalled();
   });
 
+  // A table that adds the database commits `packages/db` after TypeScript started: the install of
+  // that commit brings `drizzle-orm`, which the server running does not see (live, 2026-12-22).
+  it("connects again a ready server when a later commit's install passes, not for the ones before", async () => {
+    let jobs = [job("passed")];
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs })),
+    );
+    const reconnect = vi.fn();
+    const client = createQueryClient();
+    const { rerender } = await render(
+      <QueryClientProvider client={client}>
+        <Probe status="ready" reconnect={reconnect} />
+      </QueryClientProvider>,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(reconnect).not.toHaveBeenCalled();
+
+    jobs = [job("passed"), { ...job("passed"), id: "0198f0b2-0000-7000-8000-0000000000d3" }];
+    await client.invalidateQueries();
+    await rerender(
+      <QueryClientProvider client={client}>
+        <Probe status="ready" reconnect={reconnect} />
+      </QueryClientProvider>,
+    );
+    await expect.poll(() => reconnect.mock.calls.length).toBe(1);
+  });
+
   // The editor starts the install of a branch that has none (C14): the server answers
   // « installing », and goes when its job ends, whatever the way it ends.
   describe("the install the editor starts", () => {

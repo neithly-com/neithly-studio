@@ -22,8 +22,8 @@ import {
 } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { type ColumnOption, ColumnOptions } from "#src/components/column-options";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { Combobox } from "#src/components/ui/combobox";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -283,34 +283,6 @@ function Above({ id, words, name }: { id: string; words: ParseKeys<"fields">; na
   );
 }
 
-/** A box ticked about a column, the column said to a screen reader. */
-function Ticked({
-  words,
-  name,
-  checked,
-  onChange,
-}: {
-  words: ParseKeys<"fields">;
-  name: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  const { t } = useTranslation("fields");
-  return (
-    <label className="flex min-h-6 cursor-pointer items-center gap-2 text-sm">
-      <Checkbox checked={checked} onChange={(changed) => onChange(changed.target.checked)} />
-      <span>
-        <Trans
-          t={t}
-          i18nKey={words}
-          values={{ name }}
-          components={{ hidden: <span className="sr-only" /> }}
-        />
-      </span>
-    </label>
-  );
-}
-
 /** The column chosen in a new table: its name, its type, what its type needs, its options. */
 function ColumnRowFields({
   row,
@@ -332,6 +304,25 @@ function ColumnRowFields({
   const note = TYPE_NOTES[row.type];
   const kind = NEW_DEFAULTS[row.type];
   const choices = kind && defaultChoicesOf(kind, row.values);
+  const options: ColumnOption[] = [
+    { key: "optional", label: t("options.optional"), on: row.optional },
+    {
+      key: "unique",
+      label: t("options.unique"),
+      on: row.unique,
+      unavailable: row.array ? t("options.notWithList") : undefined,
+    },
+    ...(row.type === "relation"
+      ? []
+      : [
+          {
+            key: "array" as const,
+            label: t("options.array"),
+            on: row.array,
+            unavailable: row.unique ? t("options.notWithUnique") : undefined,
+          },
+        ]),
+  ];
   return (
     <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-3">
       <div className="flex flex-col gap-1">
@@ -420,34 +411,26 @@ function ColumnRowFields({
           onChange={(value) => onChange({ default: value })}
         />
       )}
-      <div className="flex flex-wrap gap-x-5 gap-y-1">
-        {/* A column is required unless it is said optional (J2). */}
-        <Ticked
-          words="column.optionalOf"
+      <div className="flex flex-col gap-1">
+        <span aria-hidden className="text-xs font-medium text-muted-foreground">
+          {t("options.label")}
+        </span>
+        <ColumnOptions
+          field
           name={said}
-          checked={row.optional}
-          onChange={(optional) =>
-            onChange({
-              optional,
-              // Only an optional column can be emptied.
-              ...(!optional && row.onDelete === "set null" ? { onDelete: "" } : {}),
-            })
-          }
+          options={options}
+          onToggle={(option, on) => {
+            if (option === "optional") {
+              // A column is required unless it is said optional (J2), and only an optional one
+              // can be emptied.
+              onChange({
+                optional: on,
+                ...(!on && row.onDelete === "set null" ? { onDelete: "" } : {}),
+              });
+            } else if (option === "unique") onChange({ unique: on });
+            else if (option === "array") onChange({ array: on, ...(on ? { default: "" } : {}) });
+          }}
         />
-        <Ticked
-          words="column.uniqueOf"
-          name={said}
-          checked={row.unique}
-          onChange={(unique) => onChange({ unique })}
-        />
-        {row.type !== "relation" && (
-          <Ticked
-            words="column.arrayOf"
-            name={said}
-            checked={row.array}
-            onChange={(array) => onChange({ array, ...(array ? { default: "" } : {}) })}
-          />
-        )}
       </div>
     </div>
   );

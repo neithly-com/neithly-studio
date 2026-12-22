@@ -18,6 +18,14 @@ Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisi
 
 Quand une modification est refusée, l'outil dit pourquoi : le plus souvent un nom déjà pris, une valeur utilisée plus bas, ou du code qui n'existe que dans la vue Code.
 
+## Déplacer des nœuds
+
+- **Clic droit** sur un nœud, puis **Mettre dans un bloc**, pour l'entourer d'une nouvelle Transaction, d'un Essayer ou d'un Groupe.
+- Pour plusieurs nœuds : cliquez sur le premier, puis sur le dernier avec la touche Maj, et faites un clic droit sur l'un d'eux. Ils doivent se suivre.
+- **Sortir de save** place un nœud juste après son bloc. **Retirer le bloc, garder les étapes** enlève une Transaction, un Essayer ou un Groupe sans ce qu'il contient.
+- **Glissez** un nœud après un court appui, dans l'organigramme ou la pile : un trait montre où il ira. Un trait rouge dit qu'il ne peut pas aller là, avec la raison à côté : souvent, un autre nœud utilise son résultat, et les deux se déplacent ensemble. Échap abandonne.
+- **Ctrl Z** annule la dernière modification, **Ctrl Maj Z** la refait.
+
 ## Les valeurs
 
 Une valeur d'un pas est de trois sortes :

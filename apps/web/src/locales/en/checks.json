@@ -39,6 +39,9 @@
   "job": {
     "started": "Commit <code>{{commit}}</code>, started <when/>.",
     "startedWithDrafts": "Commit <code>{{commit}}</code> with {{drafts}}, started <when/>.",
+    "errors": "Errors of the step “{{step}}”",
+    "failedAt": "failed at {{step}}",
+    "fullLog": "Full log",
     "waiting": "Waiting for the execution server.",
     "step": "<name>{{step}}</name>: <state>{{state}}</state>",
     "stepWithCode": "<name>{{step}}</name>: <state>{{state}}</state> (code {{code}})"

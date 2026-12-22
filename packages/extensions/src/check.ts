@@ -1,5 +1,6 @@
 import { type BuildDefinition, buildPlans } from "./build";
 import { extensionSchema, slugOf } from "./extension";
+import { missingHookPoints } from "./hook-points";
 import { planSchema, problemsOfPlan } from "./plan";
 
 /**
@@ -117,6 +118,11 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     }
     for (const problem of problemsOfPlan(plan, slugOf(extension.id))) {
       problems.push(`${path}: ${problem}`);
+    }
+    for (const target of extension.targets ?? []) {
+      for (const problem of missingHookPoints(plan, target, target)) {
+        problems.push(`${path}: ${problem}`);
+      }
     }
     // What it touches is asked before it is installed: nothing it does is left out of that.
     for (const operation of plan.operations) {

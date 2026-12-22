@@ -353,8 +353,8 @@ function ColumnField({
 }
 
 /**
- * The JSON side of a row: read, the row with its objects folded at will, as the runs show a value;
- * written, its text, which must stay an object. Its draft is the form's: a change on one side is
+ * The JSON side of a row: read only, the row with its objects folded at will, as the runs show a
+ * value; where it is written, its text at once, which must stay an object. Its draft is the form's: a change on one side is
  * on the other.
  */
 function JsonSide({
@@ -368,29 +368,12 @@ function JsonSide({
 }) {
   const { t } = useTranslation("database");
   const id = useId();
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => JSON.stringify(draft, null, 2));
   const [invalid, setInvalid] = useState<string>();
-  if (!writable || !editing) {
+  if (!writable) {
     return (
-      <div className="flex flex-col gap-2">
-        <div className="overflow-auto rounded-lg border bg-background p-2 font-mono text-xs">
-          <JsonPreview value={draft} wrap />
-        </div>
-        {writable && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => {
-              setText(JSON.stringify(draft, null, 2));
-              setInvalid(undefined);
-              setEditing(true);
-            }}
-          >
-            {t("row.editJson")}
-          </Button>
-        )}
+      <div className="overflow-auto rounded-lg border bg-background p-2 font-mono text-xs">
+        <JsonPreview value={draft} wrap />
       </div>
     );
   }

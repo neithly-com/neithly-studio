@@ -5,7 +5,7 @@ Cette page crée un projet, lui ajoute un workflow et le lance. L'outil doit êt
 
 ## 1. Créer le projet
 
-Seul un admin crée un projet ; les autres voient ceux qu'un admin leur donne.
+Seul un administrateur crée un projet ; les autres voient ceux qu'un administrateur leur donne.
 
 1. Sur la page d'accueil, choisissez **Nouveau projet**, à droite de la recherche (ou la dernière
    carte, **Créer un projet**), et donnez-lui un nom.

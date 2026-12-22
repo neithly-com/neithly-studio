@@ -10,7 +10,6 @@ import { useTranslation, Trans } from "react-i18next";
 
 import {
   Bounds,
-  CheckboxSetting,
   countTyped,
   numberTyped,
   patternTyped,
@@ -26,7 +25,7 @@ import { formatCount } from "#src/lib/format";
 
 // The popover « Contraintes · <colonne> » of a table's form (gardening test of 2026-12-13, J23):
 // the constraints of a field (G3) on a column, those its type takes, written by element-index as
-// checks of its table, and « Sans doublon » as `.unique()`. The database meets them at every
+// checks of its table. The database meets them at every
 // write, a step, the tab Données or the API alike, where a field's are met by one input only.
 
 /**
@@ -38,7 +37,7 @@ export type ConstrainColumn = (
   from: ColumnConstraints,
 ) => Promise<string | undefined>;
 
-/** The constraints of a column as chips, in the order of the popover, its unique values last. */
+/** The constraints of a column as chips, in the order of the popover. */
 export function columnChipsOf(column: TableColumn): Chip[] {
   const chips: Chip[] = [];
   const { min, max, multipleOf, pattern, after, before, items } = column.constraints ?? {};
@@ -56,31 +55,22 @@ export function columnChipsOf(column: TableColumn): Chip[] {
   if (pattern) chips.push({ label: i18n.t("fields:chips.pattern"), title: pattern });
   const count = range(items?.min, items?.max, "items");
   if (count) chips.push({ label: count });
-  if (column.unique) chips.push({ label: i18n.t("fields:chips.unique") });
-  if (column.private) chips.push({ label: i18n.t("fields:chips.private") });
   return chips;
 }
 
-/**
- * What the popover sets on a column: the constraints of its type, then whether its values are
- * unique, which a list does not offer, its elements being what « Sans doublon » says of a field.
- */
+/** Whether the popover has anything to set on a column: the bounds its type takes. */
 export function columnConstrainable(column: TableColumn) {
-  return column.primaryKey !== true && (!column.array || constraintKeysOf(column).length > 0);
+  return column.primaryKey !== true && constraintKeysOf(column).length > 0;
 }
 
 function ColumnConstraintsForm({
   column,
   disabled,
   onConstrain,
-  onUnique,
-  onPrivate,
 }: {
   column: TableColumn;
   disabled: boolean;
   onConstrain: ConstrainColumn;
-  onUnique: (unique: boolean) => Promise<string | undefined>;
-  onPrivate: (isPrivate: boolean) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("fields");
   const keys = new Set(constraintKeysOf(column));
@@ -227,26 +217,6 @@ function ColumnConstraintsForm({
           />
         </Bounds>
       )}
-      {!column.array && (
-        <div className="flex flex-col gap-0.5">
-          <CheckboxSetting
-            label={t("constraints.unique")}
-            checked={column.unique === true}
-            disabled={disabled}
-            onChoose={onUnique}
-          />
-          <p className="pl-6 text-xs text-muted-foreground">{t("constraints.uniqueRows")}</p>
-        </div>
-      )}
-      <div className="flex flex-col gap-0.5">
-        <CheckboxSetting
-          label={t("constraints.private")}
-          checked={column.private === true}
-          disabled={disabled}
-          onChoose={onPrivate}
-        />
-        <p className="pl-6 text-xs text-muted-foreground">{t("constraints.privateHint")}</p>
-      </div>
     </>
   );
 }
@@ -256,14 +226,10 @@ export function ColumnConstraintsButton({
   column,
   disabled,
   onConstrain,
-  onUnique,
-  onPrivate,
 }: {
   column: TableColumn;
   disabled: boolean;
   onConstrain: ConstrainColumn;
-  onUnique: (unique: boolean) => Promise<string | undefined>;
-  onPrivate: (isPrivate: boolean) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("fields");
   return (
@@ -290,13 +256,7 @@ export function ColumnConstraintsButton({
             components={{ name: <span className="font-mono" /> }}
           />
         </h3>
-        <ColumnConstraintsForm
-          column={column}
-          disabled={disabled}
-          onConstrain={onConstrain}
-          onUnique={onUnique}
-          onPrivate={onPrivate}
-        />
+        <ColumnConstraintsForm column={column} disabled={disabled} onConstrain={onConstrain} />
         <p className="text-xs text-muted-foreground">{t("constraints.byDatabase")}</p>
       </PopoverPopup>
     </PopoverRoot>
