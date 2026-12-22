@@ -91,7 +91,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
         return;
       }
       // As every route: a session, once the tool has accounts (ADR 0039), and a project the
-      // account reaches (ADR 0062). No guard sees an upgrade.
+      // account reaches (ADR 0066). No guard sees an upgrade.
       this.refusalOf(request, match[1]!).then(
         (refusal) => {
           if (refusal) {

@@ -124,7 +124,7 @@ export class ExtensionsService {
   /**
    * The applications of every project, by the kind of their folder. A project whose applications
    * cannot be read (no executor answering) counts in `unread`. `reach` leaves out the projects the
-   * person asking does not reach (ADR 0062).
+   * person asking does not reach (ADR 0066).
    */
   protected async uses(reach?: Reach) {
     const projects = await this.db
@@ -412,7 +412,7 @@ export class ExtensionsService {
 
   /**
    * Removes an imported extension that no application needs, in any project: one that the person
-   * does not reach holds it too, and is not named to them (ADR 0062).
+   * does not reach holds it too, and is not named to them (ADR 0066).
    */
   async remove(id: string, reach?: Reach) {
     const installed = this.store.find(id);

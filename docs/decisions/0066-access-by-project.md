@@ -1,4 +1,4 @@
-# 0062. Access by project, and invitation links that can be read again
+# 0066. Access by project, and invitation links that can be read again
 
 Date: 22 December 2026. Status: accepted, built (#1041). Changes two points of 0039: a member no
 longer reaches every project, and the link of an invitation is no longer shown only once.

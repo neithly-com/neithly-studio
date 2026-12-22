@@ -4,7 +4,7 @@ import { accountsTable } from "./accounts";
 import { projectsTable } from "./projects";
 
 /**
- * A project a developer or a reader reaches (ADR 0062). An admin reaches them all with no row;
+ * A project a developer or a reader reaches (ADR 0066). An admin reaches them all with no row;
  * a row an admin still has serves again if they stop being one. It holds no role: the role is the
  * one of the account.
  */

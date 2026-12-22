@@ -317,7 +317,7 @@ export class ProjectsController {
   /**
    * A project, its applications if the form gives them, and its four environments (Local, Dev,
    * Staging, Production), in one transaction. Without an identifier, the platform computes one from
-   * the name. For the admins (ADR 0062), with a key too.
+   * the name. For the admins (ADR 0066), with a key too.
    */
   @Post()
   @AdminRole()

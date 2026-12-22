@@ -13,7 +13,7 @@ import { ProjectMark } from "#src/components/place-mark";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { cn } from "#src/lib/utils";
 
-/** What someone may do, and where: their role, and the projects they see (ADR 0062). */
+/** What someone may do, and where: their role, and the projects they see (ADR 0066). */
 export type Access = { role: Role; projectIds: string[] };
 
 const ROLE_ICON: Record<Role, LucideIcon> = { admin: Shield, developer: Code, reader: Eye };

@@ -94,7 +94,7 @@ export function repositoryBinding(projectId: string, url: string): Binding {
   return { deploymentId: `repository/${projectId}`, url };
 }
 
-/** The binding of the token of an invitation (ADR 0062), which no address goes with. */
+/** The binding of the token of an invitation (ADR 0066), which no address goes with. */
 export function invitationBinding(invitationId: string): Binding {
   return { deploymentId: `invitation/${invitationId}`, url: "" };
 }

@@ -92,7 +92,7 @@ test("an admin invites a developer and a reader by a link each; the three work a
   await forget([who.developer.email, who.reader.email]);
   const contexts: BrowserContext[] = [];
   try {
-    // The links, made by the admin: each works once. The developer's gives one project (ADR 0062).
+    // The links, made by the admin: each works once. The developer's gives one project (ADR 0066).
     const all = await call<{ projects: { id: string }[] }>("GET", "/projects");
     const [given, other] = all.projects;
     const developerLink = await call<Invitation>("POST", "/invitations", {

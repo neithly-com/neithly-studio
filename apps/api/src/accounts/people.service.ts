@@ -118,7 +118,7 @@ export class PeopleService {
   }
 
   /**
-   * Their role, and with `projectIds` the projects that replace theirs (ADR 0062), in one move:
+   * Their role, and with `projectIds` the projects that replace theirs (ADR 0066), in one move:
    * nobody is left with the new role on the old projects.
    */
   async setRole(
@@ -199,7 +199,7 @@ export class PeopleService {
   /**
    * Hands the admin role to someone, and steps down to developer, in one move: the tool keeps
    * its one admin at all times. It does not touch the other admins. The one who steps down keeps
-   * every project there is, so as not to lose sight of their own work (ADR 0062).
+   * every project there is, so as not to lose sight of their own work (ADR 0066).
    */
   async handOver(accountId: string, by: Account) {
     if (accountId === by.id) {
@@ -297,7 +297,7 @@ export class PeopleService {
     return this.vault.canSeal ? this.vault.seal(token, invitationBinding(invitationId)) : null;
   }
 
-  /** Null for a link of before ADR 0062, or sealed with a secret that changed: it still works. */
+  /** Null for a link of before ADR 0066, or sealed with a secret that changed: it still works. */
   private open({ id, token }: typeof invitationsTable.$inferSelect) {
     if (token === null) return null;
     try {

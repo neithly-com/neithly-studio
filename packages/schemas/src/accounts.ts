@@ -68,7 +68,7 @@ export const personSchema = accountSchema.omit({ hasPassword: true }).extend({
   createdAt: z.iso.datetime(),
   /** An admin turned it off (ADR 0061): it signs in nowhere. */
   disabled: z.boolean(),
-  /** The projects they are assigned to (ADR 0062); an admin reaches the others too. */
+  /** The projects they are assigned to (ADR 0066); an admin reaches the others too. */
   projectIds: z.array(z.uuid()),
 });
 export const peopleSchema = z.object({ people: z.array(personSchema) });
@@ -79,7 +79,7 @@ export const personParams = z.object({ accountId: z.uuid() });
 /** The projects someone is assigned to, as a form sends them: a bound, not a limit of the tool. */
 const projectIdsSchema = z.array(z.uuid()).max(1000);
 
-/** A role, and the projects that replace theirs, both at once (ADR 0062); none sent: kept. */
+/** A role, and the projects that replace theirs, both at once (ADR 0066); none sent: kept. */
 export const newRoleSchema = z.object({
   role: roleSchema,
   projectIds: projectIdsSchema.optional(),
@@ -94,7 +94,7 @@ export const newInvitationSchema = z.object({
   projectIds: projectIdsSchema.default([]),
 });
 
-/** A pending invitation, as the admins see it (ADR 0062). */
+/** A pending invitation, as the admins see it (ADR 0066). */
 export const invitationSchema = z.object({
   id: z.uuid(),
   role: roleSchema,

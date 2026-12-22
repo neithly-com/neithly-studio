@@ -1,5 +1,5 @@
 // The people and their invitations in the console (ADR 0039): the page of an admin, the role of
-// each person and their projects (ADR 0062), their removal, the links to invite, and the page of an
+// each person and their projects (ADR 0066), their removal, the links to invite, and the page of an
 // invitation, alone.
 import "./styles.css";
 import { http, HttpResponse } from "msw";

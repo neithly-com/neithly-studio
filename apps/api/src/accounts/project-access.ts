@@ -14,7 +14,7 @@ export type Reach = ReadonlySet<string> | undefined;
 type Who = Pick<Account, "id" | "role"> | undefined;
 
 /**
- * Which projects an account reaches (ADR 0062): an admin all of them, the others those they are
+ * Which projects an account reaches (ADR 0066): an admin all of them, the others those they are
  * assigned to. Read again at each request, so that a change applies at the next one.
  *
  * The role asked is the one of the account in the database, not the one of the request: a key that

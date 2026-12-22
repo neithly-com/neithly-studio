@@ -30,7 +30,7 @@ export const Open = () => SetMetadata(OPEN, true);
 export const AdminOnly = () => SetMetadata(ADMIN, true);
 
 /**
- * A route that asks the role of an admin, and nothing more (making a project, ADR 0062): unlike
+ * A route that asks the role of an admin, and nothing more (making a project, ADR 0066): unlike
  * `@AdminOnly()`, an admin's API key may call it, and so may anyone before the first account.
  */
 export const AdminRole = () => SetMetadata(ADMIN_ROLE, true);
@@ -98,7 +98,7 @@ export class SessionReader {
  * routes marked `@ForReaders()`), a developer does all but `@AdminOnly()`, an admin does all.
  *
  * Last, the project: a route whose path holds `:projectId` answers, to an account that does not
- * reach it, the 404 of a project that does not exist (ADR 0062). It is asked here, from the name of
+ * reach it, the 404 of a project that does not exist (ADR 0066). It is asked here, from the name of
  * the parameter, so that no controller has to think of it.
  */
 @Injectable()

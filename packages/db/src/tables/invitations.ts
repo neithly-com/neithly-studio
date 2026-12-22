@@ -16,7 +16,7 @@ export const invitationsTable = snakeCase.table("invitations", {
   tokenHash: text().notNull().unique(),
   /**
    * The token again, sealed with ENVIRONMENT_KEYS_SECRET for this invitation, so that an admin can
-   * read the link while it waits (ADR 0062). Null: made before that, or without the secret.
+   * read the link while it waits (ADR 0066). Null: made before that, or without the secret.
    */
   token: text(),
   role: text().notNull(),
@@ -28,7 +28,7 @@ export const invitationsTable = snakeCase.table("invitations", {
   expiresAt: timestamp({ withTimezone: true }).notNull(),
 });
 
-/** The projects the account of an invitation is assigned to when it is made (ADR 0062). */
+/** The projects the account of an invitation is assigned to when it is made (ADR 0066). */
 export const invitationProjectsTable = snakeCase.table(
   "invitation_projects",
   {

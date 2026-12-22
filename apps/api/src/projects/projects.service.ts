@@ -253,7 +253,7 @@ export class ProjectsService {
     return environment;
   }
 
-  /** Those someone reaches (ADR 0062): all of them for an admin. */
+  /** Those someone reaches (ADR 0066): all of them for an admin. */
   list(reach?: Reach): Promise<Project[]> {
     return this.read(reach && [...reach]);
   }

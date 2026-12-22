@@ -129,7 +129,7 @@ function FirstLaunch() {
   );
 }
 
-/** Someone no admin gave a project to yet (ADR 0062): who to ask, and nothing they cannot do. */
+/** Someone no admin gave a project to yet (ADR 0066): who to ask, and nothing they cannot do. */
 function NoneGiven() {
   const { t } = useTranslation("projects");
   const heading = useId();

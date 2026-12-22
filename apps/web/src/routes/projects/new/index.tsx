@@ -52,7 +52,7 @@ type Phase = "idle" | "project" | "repository" | "failed" | "started";
 /** A project with its repository: what its first start follows, and how long the requests took. */
 type Started = { project: Project; branch: string; from: string; took: number };
 
-/** For whoever may create a project (ADR 0062): the API refuses the others, and so does this page. */
+/** For whoever may create a project (ADR 0066): the API refuses the others, and so does this page. */
 function NewProjectRoute() {
   const { t } = useTranslation(["projects", "common"]);
   const title = t("common:actions.newProject");

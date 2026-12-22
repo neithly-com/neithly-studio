@@ -22,7 +22,7 @@ export function RoleBadge({ role, className }: { role: Role; className?: string 
 }
 
 /**
- * The projects someone sees (ADR 0062), or will see with a link: every one for an admin, else each
+ * The projects someone sees (ADR 0066), or will see with a link: every one for an admin, else each
  * by its mark and name. Past `max`, the others are counted, and named in the tooltip of the count.
  */
 export function ProjectChips({
