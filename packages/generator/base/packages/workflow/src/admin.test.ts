@@ -78,7 +78,7 @@ describe("the reads of the admin API", () => {
     expect(meta).toEqual({
       api: "admin",
       version: 1,
-      revision: 24,
+      revision: 25,
       features: [
         "meta",
         "workflows.counts",
@@ -127,7 +127,11 @@ describe("the reads of the admin API", () => {
       startedAt: expect.any(Date),
       instance: { id: expect.stringMatching(/^[0-9a-f-]{36}$/) },
     });
-    expect([ADMIN_REVISION, ADMIN_FEATURES.length]).toEqual([24, 37]);
+    expect([ADMIN_REVISION, ADMIN_FEATURES.length]).toEqual([25, 37]);
+    // The access of a person, only in a project people sign in to.
+    expect(
+      (await adminOf(t.db, { app: { id: "shipping" }, people: true }).meta()).features,
+    ).toEqual([...ADMIN_FEATURES, "people"]);
     // The commit the app runs, as it was told at its start.
     expect(
       (await adminOf(t.db, { app: { id: "shipping" }, commit: "4e1f0c2a9b" }).meta()).commit,

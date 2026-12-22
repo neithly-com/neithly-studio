@@ -34,6 +34,9 @@ import { describeApp } from "#src/admin/app-description";
 import { createData, tablesOf } from "#src/admin/data/data";
 import { AdminDataController, DATA } from "#src/admin/data/data.controller";
 // end piece:database
+// piece:users
+import { AdminPeopleController } from "#src/admin/data/people.controller";
+// end piece:users
 // piece:!engine
 import { createLeanAdmin } from "#src/admin/process/lean-admin";
 // end piece:!engine
@@ -108,6 +111,9 @@ export function dataWritesOpen(env: Pick<ApiEnv, "ADMIN_DATA_WRITES" | "NODE_ENV
     // piece:database
     AdminDataController,
     // end piece:database
+    // piece:users
+    AdminPeopleController,
+    // end piece:users
     AdminProcessController,
     // piece:engine
     AdminActionsController,
@@ -159,6 +165,9 @@ export function dataWritesOpen(env: Pick<ApiEnv, "ADMIN_DATA_WRITES" | "NODE_ENV
           commit,
           test: testModeOpen(env),
           instance: INSTANCE,
+          // piece:users
+          people: true,
+          // end piece:users
         }),
     },
     // end piece:engine
@@ -177,6 +186,9 @@ export function dataWritesOpen(env: Pick<ApiEnv, "ADMIN_DATA_WRITES" | "NODE_ENV
           // piece:!database
           tables: false,
           // end piece:!database
+          // piece:users
+          people: true,
+          // end piece:users
         }),
     },
     // end piece:!engine

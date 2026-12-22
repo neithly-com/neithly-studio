@@ -94,6 +94,8 @@ describe("projectFiles", () => {
     const users = await projectFiles("Boutique", { pieces: ["users"], apps: api });
     const added = pathsOf(users).filter((path) => !pathsOf(without).includes(path));
     expect(added.toSorted()).toEqual([
+      "apps/api/src/admin/data/people.controller.ts",
+      "apps/api/src/admin/data/people.test.ts",
       "apps/api/src/apps/user.guard.test.ts",
       "apps/api/src/apps/user.guard.ts",
       "packages/db/src/roles.ts",

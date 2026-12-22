@@ -329,8 +329,11 @@ describe("the admin API, as the platform reads it", () => {
     const engine = adminEngineSchema.parse((await get("/admin/v1/engine")).body);
     const run = adminRunSchema.parse((await get(`/admin/v1/runs/${runId}`)).body);
 
-    expect(meta.revision).toBe(24);
-    expect(meta.features).toEqual([...ADMIN_FEATURES]);
+    expect(meta.revision).toBe(25);
+    // `people` only where someone signs in to the APIs of the project.
+    expect(meta.features.filter((name) => name !== "people")).toEqual(
+      ADMIN_FEATURES.filter((name) => name !== "people"),
+    );
     expect(meta.app).toEqual({ id: IDENTITY.id });
     // The project of check-project runs on a branch, or a commit checked out: never a production.
     expect(meta.branch === null || typeof meta.branch === "string").toBe(true);

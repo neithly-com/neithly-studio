@@ -1,8 +1,7 @@
 # 0069. A route can ask for a signed-in user, with roles
 
-Date: 22 December 2026. Status: accepted, built in part (#1130): the code of
-the generated projects, the modules and the access of a route in the editor are, the roles in the
-console (#1135) and the test mode (#1136) are not. Adds a third access to the two of
+Date: 22 December 2026. Status: accepted, built in part (#1130): the test mode (#1136) does not say
+yet who calls. Adds a third access to the two of
 ADR 0041, gives ADR 0060 the identity it lacked to scope a key, makes one exception to the read-only
 environments of ADR 0024, and changes who answers for a user in ADR 0051 and ADR 0068.
 
@@ -69,7 +68,7 @@ started by anything but a route, and a run that would start without one fails be
 - **On Local and Dev**, in the Database page, on the row of the person.
 - **On Staging and Production**, protected, where that page only reads: by one action kept to the
   Admins of the tool, which changes the role and blocks or unblocks. It is confirmed, and written in
-  the security log. Its screen needs a mockup approved first.
+  the security log. The name of the environment is typed first.
 
 That action is the one exception to ADR 0024. It has a route of its own in the admin API of the
 application (a new revision), behind the admin key as the others, which takes the id of a person and
@@ -78,6 +77,13 @@ every table to change one role would be the greater risk. The API of the tool re
 but an Admin. That holds for the calls made through the tool: whoever has the admin key of the
 environment, which the person who deploys sets, can call the route directly and give a role. The key
 is to be kept as the password of the database is, and the guide says so.
+
+The route is `PATCH /admin/v1/people`, listed as `people` by the projects that have the table
+(revision 25). It takes what changes only, so that two admins who change the role and the block of
+one person at once undo nothing of each other. The tool writes the line of its log before it sends
+the change, in one transaction: a refusal leaves no line, an answer that got lost keeps it, as the
+change may have been made. The line says the id of the person, not their name: it stays 180 days in
+the tool, which has no other copy of the people of a project. An API key of the tool cannot do it.
 
 ### Who does what
 

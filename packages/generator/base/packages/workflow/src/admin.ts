@@ -34,7 +34,7 @@ export const MAX_RUNS = 100;
  * The revision of version 1 this engine serves. A revision only adds: a client reads `features`
  * before it asks for what an older project would not know, and would answer as if unasked.
  */
-export const ADMIN_REVISION = 24;
+export const ADMIN_REVISION = 25;
 
 /** What each revision adds to the one before, by name: revision 1, then 2, 3, 4, 5, 6, 7, 8, 9 and 10. */
 export const ADMIN_FEATURES = [
@@ -109,6 +109,12 @@ export const ADMIN_FEATURES = [
   // Revision 24: the filters of the rows may be grouped (`{ "any": [...] }`, `{ "all": [...] }`).
   "rows.groups",
 ] as const;
+
+/**
+ * Revision 25: the route that changes the role of a person who signs in to the APIs, or blocks them
+ * (`/admin/v1/people`): served, and listed, only where the project has such people.
+ */
+export const PEOPLE_FEATURES = ["people"] as const;
 
 /** Revision 8: the sizes of the buckets the statistics count in, in seconds. */
 export const STAT_BUCKETS = { "5m": 300, "1h": 3600, "1d": 86_400 } as const;
@@ -425,6 +431,7 @@ export function createAdmin(
     commit = null,
     test = false,
     instance = { id: randomUUID(), startedAt: new Date() },
+    people = false,
   }: {
     app: AdminApp;
     branch?: string | null;
@@ -438,6 +445,8 @@ export function createAdmin(
      * sends its breakpoints again after it.
      */
     instance?: { id: string; startedAt: Date };
+    /** Revision 25: whether people sign in to the APIs, whose access the app then changes. */
+    people?: boolean;
   },
 ) {
   const { startedAt } = instance;
@@ -449,7 +458,7 @@ export function createAdmin(
         api: "admin" as const,
         version: 1 as const,
         revision: ADMIN_REVISION,
-        features: [...ADMIN_FEATURES],
+        features: [...ADMIN_FEATURES, ...(people ? PEOPLE_FEATURES : [])],
         limits: { runs: MAX_RUNS, steps: MAX_STEPS },
         now: clock,
         app: { id: app.id },
