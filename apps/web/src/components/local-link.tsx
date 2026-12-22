@@ -8,6 +8,7 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { Shown } from "#src/components/ui/shown";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { DESKTOP_APP_URL, desktopLocal } from "#src/lib/desktop";
 import { listOf, listOfNodes } from "#src/lib/format";
 import { keepLocalKey, localKey, onLocalKeys } from "#src/lib/local/key";
@@ -137,27 +138,31 @@ export function LocalLink({
   return (
     <section aria-label={t("local.yours")} className="flex flex-col gap-2 text-sm">
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground">
-        <span title={t("local.readAtHint", { addresses: listOf(applications.map((a) => a.url)) })}>
-          <Trans
-            t={t}
-            i18nKey="local.readAt"
-            components={{
-              addresses: (
-                <Shown
-                  what={listOfNodes(applications).map((part, index) =>
-                    typeof part === "string" ? (
-                      <Fragment key={index}>{part}</Fragment>
-                    ) : (
-                      <code key={part.url} className="font-mono">
-                        {part.url}
-                      </code>
-                    ),
-                  )}
-                />
-              ),
-            }}
-          />
-        </span>
+        <Tooltip
+          content={t("local.readAtHint", { addresses: listOf(applications.map((a) => a.url)) })}
+        >
+          <span>
+            <Trans
+              t={t}
+              i18nKey="local.readAt"
+              components={{
+                addresses: (
+                  <Shown
+                    what={listOfNodes(applications).map((part, index) =>
+                      typeof part === "string" ? (
+                        <Fragment key={index}>{part}</Fragment>
+                      ) : (
+                        <code key={part.url} className="font-mono">
+                          {part.url}
+                        </code>
+                      ),
+                    )}
+                  />
+                ),
+              }}
+            />
+          </span>
+        </Tooltip>
       </p>
       <div className="overflow-hidden rounded-xl border bg-card">
         <DesktopLocalControl local={local} projectId={projectId} onKey={keyFromDesktop} />

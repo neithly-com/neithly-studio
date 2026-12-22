@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { getReadRepositoryRawUrl } from "#src/api/generated/api";
 import { StateBlock } from "#src/components/load-state";
 import { Button, buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { fileName, formatOf, imageTypeOf } from "#src/lib/editor/files";
 import { sizeOf } from "#src/lib/format";
 
@@ -48,14 +49,15 @@ export function DownloadFile({
   const { t } = useTranslation("editor");
   const name = fileName(path);
   return (
-    <a
+    <CutText
+      as="a"
       href={href ?? getReadRepositoryRawUrl(projectId, { branch, path, download: "1" })}
       download={name}
       title={t("binary.downloadNamed", { name })}
       className={buttonVariants({ variant: "outline" })}
     >
       <Download aria-hidden /> {t("binary.download")}
-    </a>
+    </CutText>
   );
 }
 

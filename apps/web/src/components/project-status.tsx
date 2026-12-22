@@ -16,6 +16,7 @@ import { useGetRepository, useListProjects } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { useLocalKey } from "#src/components/local-link";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
+import { CutText } from "#src/components/ui/cut-text";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
@@ -346,9 +347,13 @@ function FactsBadge({ badge, worded }: { badge: Badge; worded: boolean }) {
           {badge.facts?.map((fact) => (
             <div key={fact.term} className="contents">
               <dt className="text-muted-foreground">{fact.term}</dt>
-              <dd title={fact.value} className={cn("truncate", fact.mono && "font-mono")}>
+              <CutText
+                as="dd"
+                title={fact.value}
+                className={cn("truncate", fact.mono && "font-mono")}
+              >
                 {fact.value}
-              </dd>
+              </CutText>
             </div>
           ))}
         </dl>

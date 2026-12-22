@@ -6,6 +6,7 @@ import type { ElementIndex } from "#src/api/generated/api.schemas";
 import { ExtensionTag, extensionOfPath } from "#src/components/extensions/extension-tag";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { useDrawerWidth } from "#src/components/ui/drawer-edge";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 type Element = ElementIndex["elements"][number];
@@ -64,60 +65,61 @@ export function ElementsExplorer({
   const at = (clientY: number) => start.current!.height + (start.current!.y - clientY);
   return (
     <details open className="group/elements relative border-t">
-      <span
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label={t("workspace.elementsHeight")}
-        aria-valuenow={Math.round(height)}
-        aria-valuemin={HEIGHT_MIN}
-        title={t("common:drawer.resizeHeight")}
-        tabIndex={0}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          event.preventDefault();
-          event.currentTarget.setPointerCapture(event.pointerId);
-          start.current = {
-            y: event.clientY,
-            height: body.current?.getBoundingClientRect().height ?? height,
-            moved: false,
-          };
-          setActive(true);
-        }}
-        onPointerMove={(event) => {
-          if (!start.current) return;
-          start.current.moved = true;
-          size.drag(clamp(at(event.clientY)));
-        }}
-        onPointerUp={(event) => {
-          if (!start.current) return;
-          if (start.current.moved) size.save(clamp(at(event.clientY)));
-          start.current = undefined;
-          setActive(false);
-        }}
-        onPointerCancel={() => {
-          start.current = undefined;
-          setActive(false);
-          size.drag(undefined);
-        }}
-        onDoubleClick={() => size.save(undefined)}
-        onKeyDown={(event) => {
-          const by =
-            event.key === "ArrowUp"
-              ? HEIGHT_STEP
-              : event.key === "ArrowDown"
-                ? -HEIGHT_STEP
-                : undefined;
-          if (by === undefined) return;
-          event.preventDefault();
-          size.save(clamp(height + by));
-        }}
-        className={cn(
-          "absolute inset-x-0 top-0 z-30 h-3 -translate-y-1/2 cursor-row-resize touch-none outline-none pointer-coarse:pointer-events-none",
-          "after:absolute after:inset-x-0 after:top-1/2 after:h-0.5 after:-translate-y-1/2 after:bg-primary/60 after:opacity-0 after:transition-opacity after:duration-fast",
-          "hover:after:opacity-100 focus-visible:bg-primary/15 focus-visible:after:bg-primary focus-visible:after:opacity-100",
-          active && "after:bg-primary after:opacity-100",
-        )}
-      />
+      <Tooltip content={t("common:drawer.resizeHeight")}>
+        <span
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={t("workspace.elementsHeight")}
+          aria-valuenow={Math.round(height)}
+          aria-valuemin={HEIGHT_MIN}
+          tabIndex={0}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            start.current = {
+              y: event.clientY,
+              height: body.current?.getBoundingClientRect().height ?? height,
+              moved: false,
+            };
+            setActive(true);
+          }}
+          onPointerMove={(event) => {
+            if (!start.current) return;
+            start.current.moved = true;
+            size.drag(clamp(at(event.clientY)));
+          }}
+          onPointerUp={(event) => {
+            if (!start.current) return;
+            if (start.current.moved) size.save(clamp(at(event.clientY)));
+            start.current = undefined;
+            setActive(false);
+          }}
+          onPointerCancel={() => {
+            start.current = undefined;
+            setActive(false);
+            size.drag(undefined);
+          }}
+          onDoubleClick={() => size.save(undefined)}
+          onKeyDown={(event) => {
+            const by =
+              event.key === "ArrowUp"
+                ? HEIGHT_STEP
+                : event.key === "ArrowDown"
+                  ? -HEIGHT_STEP
+                  : undefined;
+            if (by === undefined) return;
+            event.preventDefault();
+            size.save(clamp(height + by));
+          }}
+          className={cn(
+            "absolute inset-x-0 top-0 z-30 h-3 -translate-y-1/2 cursor-row-resize touch-none outline-none pointer-coarse:pointer-events-none",
+            "after:absolute after:inset-x-0 after:top-1/2 after:h-0.5 after:-translate-y-1/2 after:bg-primary/60 after:opacity-0 after:transition-opacity after:duration-fast",
+            "hover:after:opacity-100 focus-visible:bg-primary/15 focus-visible:after:bg-primary focus-visible:after:opacity-100",
+            active && "after:bg-primary after:opacity-100",
+          )}
+        />
+      </Tooltip>
       <summary className="cursor-pointer list-none px-3 py-1.5 text-xs font-medium text-muted-foreground uppercase outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         {t("elements.title")}
       </summary>
@@ -143,19 +145,20 @@ export function ElementsExplorer({
                   <ul>
                     {ofKind.map((element) => (
                       <li key={`${element.path}:${element.at.from}`}>
-                        <button
-                          type="button"
-                          title={element.path}
-                          aria-current={element.path === selected || undefined}
-                          onClick={() => onOpen(element.path)}
-                          className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent"
-                        >
-                          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                          <span className="min-w-0 flex-1 truncate">{nameOf(element)}</span>
-                          {extensionOfPath(element.path) !== undefined && (
-                            <ExtensionTag id={extensionOfPath(element.path)!} />
-                          )}
-                        </button>
+                        <Tooltip content={element.path}>
+                          <button
+                            type="button"
+                            aria-current={element.path === selected || undefined}
+                            onClick={() => onOpen(element.path)}
+                            className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent aria-[current=true]:bg-accent"
+                          >
+                            <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                            <span className="min-w-0 flex-1 truncate">{nameOf(element)}</span>
+                            {extensionOfPath(element.path) !== undefined && (
+                              <ExtensionTag id={extensionOfPath(element.path)!} />
+                            )}
+                          </button>
+                        </Tooltip>
                       </li>
                     ))}
                   </ul>

@@ -29,8 +29,10 @@ import type { Environment, EnvironmentHealth, Project } from "#src/api/generated
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { ProjectMark } from "#src/components/place-mark";
 import { useWriteProject } from "#src/components/project-writes";
+import { CutText } from "#src/components/ui/cut-text";
 import { MenuPopup, MenuRoot, menuItem, PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { byGroup, filedBy } from "#src/lib/application-groups";
 import { useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
@@ -233,7 +235,7 @@ function ProjectPicker({
           <FolderOpen aria-hidden className="text-muted-foreground" />
         )}
         {/* Cut in a narrow sidebar: whole in its tooltip. */}
-        <span
+        <CutText
           title={name}
           className={cn(
             "min-w-0 flex-1 truncate",
@@ -242,7 +244,7 @@ function ProjectPicker({
           )}
         >
           {name}
-        </span>
+        </CutText>
         {!rail && <ChevronsUpDown aria-hidden className="text-muted-foreground" />}
       </Menu.Trigger>
       <MenuPopup className="w-60">
@@ -264,9 +266,9 @@ function ProjectPicker({
                 render={<Link {...projectPlaceLink(item, environments[item.slug])} />}
               >
                 <ProjectMark project={item} />
-                <span title={item.name} className="min-w-0 flex-1 truncate">
+                <CutText title={item.name} className="min-w-0 flex-1 truncate">
                   {item.name}
-                </span>
+                </CutText>
                 {item.id === project?.id && (
                   <Check aria-label={t("place.currentProject")} className="size-4" />
                 )}
@@ -343,12 +345,12 @@ function EnvironmentPicker({
       >
         <EnvironmentIcon environment={environment} />
         {/* Cut in a narrow sidebar: whole in its tooltip. */}
-        <span
+        <CutText
           title={environment.name}
           className={cn("min-w-0 flex-1 truncate text-foreground", rail && "sr-only")}
         >
           {environment.name}
-        </span>
+        </CutText>
         {!rail && <ChevronsUpDown aria-hidden className="text-muted-foreground" />}
       </Menu.Trigger>
       <MenuPopup className="w-60">
@@ -364,9 +366,9 @@ function EnvironmentPicker({
             <span className={cn("flex [&_svg]:size-4", accentOf(item)?.text)}>
               <EnvironmentIcon environment={item} />
             </span>
-            <span title={item.name} className="min-w-0 flex-1 truncate">
+            <CutText title={item.name} className="min-w-0 flex-1 truncate">
               {item.name}
-            </span>
+            </CutText>
             {item.id === environment.id && (
               <Check aria-label={t("place.currentEnvironment")} className="size-4" />
             )}
@@ -476,9 +478,13 @@ function EnvironmentGroup({
                 (rail ? (
                   <Separator className="my-1" />
                 ) : (
-                  <p className="mt-2 truncate px-2 text-xs text-muted-foreground" title={group}>
+                  <CutText
+                    as="p"
+                    className="mt-2 truncate px-2 text-xs text-muted-foreground"
+                    title={group}
+                  >
                     {group}
-                  </p>
+                  </CutText>
                 ))}
               <ul
                 aria-label={
@@ -519,15 +525,16 @@ function EnvironmentGroup({
         </>
       )}
       {canCreate && (
-        <button
-          type="button"
-          title={rail ? t("projects:applications.new") : undefined}
-          onClick={() => setCreating(true)}
-          className={cn(ROW, rail ? RAIL_ITEM : "px-2 py-1.5", "mt-1 text-muted-foreground")}
-        >
-          <Plus aria-hidden />
-          <span className={cn(rail && "sr-only")}>{t("projects:applications.new")}</span>
-        </button>
+        <Tooltip content={rail ? t("projects:applications.new") : undefined}>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className={cn(ROW, rail ? RAIL_ITEM : "px-2 py-1.5", "mt-1 text-muted-foreground")}
+          >
+            <Plus aria-hidden />
+            <span className={cn(rail && "sr-only")}>{t("projects:applications.new")}</span>
+          </button>
+        </Tooltip>
       )}
       <NewApplicationDialog
         project={project}
@@ -713,9 +720,9 @@ function ApplicationRow({
           <StateDisc disc={look.disc} className="ring-2 ring-sidebar" />
         </span>
         <span className={cn("flex min-w-0 flex-1 flex-col", rail && "sr-only")}>
-          <span title={application.name} className="truncate">
+          <CutText title={application.name} className="truncate">
             {application.name}
-          </span>
+          </CutText>
           {/* A touch screen has no tooltip: why it does not answer, under its name. */}
           {look.disc !== null && (
             <span
@@ -813,9 +820,13 @@ function NotConnectedRow({
             {facts.map((fact) => (
               <div key={fact.term} className="contents">
                 <dt className="text-muted-foreground">{fact.term}</dt>
-                <dd title={fact.value} className={cn("truncate", fact.mono && "font-mono")}>
+                <CutText
+                  as="dd"
+                  title={fact.value}
+                  className={cn("truncate", fact.mono && "font-mono")}
+                >
                   {fact.value}
-                </dd>
+                </CutText>
               </div>
             ))}
           </dl>

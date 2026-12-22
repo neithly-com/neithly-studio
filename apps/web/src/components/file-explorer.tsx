@@ -69,6 +69,7 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { Input } from "#src/components/ui/input";
 import { menuItem } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
+import { Tooltip } from "#src/components/ui/tooltip";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
@@ -992,103 +993,105 @@ export function FileExplorer({
         const secondary = secondaryFiles !== "normal" && isSecondary(entry.path);
         const draggable = movable(entry);
         return (
-          <div
-            key={entry.path}
-            role="treeitem"
-            data-path={entry.path}
-            aria-level={row.level}
-            aria-setsize={row.setSize}
-            aria-posinset={row.position}
-            aria-expanded={isFolder ? isOpen : undefined}
-            aria-selected={entry.path === selected}
-            aria-disabled={submodule || undefined}
-            // Its name and its marks, said whole: a row's text alone leaves the marks out.
-            aria-label={[
-              entry.name,
-              locked && t("explorer.readOnly"),
-              mark && WORDS[mark.kind],
-              mark?.attention && t("drafts.stale"),
-              errorCount > 0 && t("explorer.errors", { count: errorCount }),
-              submodule && t("explorer.submoduleMark"),
-            ]
-              .filter(Boolean)
-              .join(", ")}
-            // Greyed, it says so to a screen reader too, apart from its name.
-            aria-description={secondary ? t("explorer.secondary") : undefined}
-            tabIndex={entry.path === current ? 0 : -1}
-            title={submodule ? t("explorer.submodule") : entry.path}
-            style={indent}
-            draggable={draggable || undefined}
-            onPointerDown={draggable ? press.onPointerDown : undefined}
-            onDragStart={
-              draggable
-                ? (event) => {
-                    if (!press.allows(event)) return;
-                    event.dataTransfer.effectAllowed = "move";
-                    event.dataTransfer.setData("text/plain", entry.path);
-                    setDragging(entry.path);
-                  }
-                : undefined
-            }
-            onDragEnd={() => {
-              setDragging(undefined);
-              setDropOn(undefined);
-            }}
-            onClick={() => {
-              setFocused(entry.path);
-              activate(entry);
-            }}
-            onFocus={() => {
-              setFocused(entry.path);
-              onPlace?.(isFolder ? entry.path : folderOf(entry.path));
-            }}
-            className={cn(
-              "flex cursor-default items-center gap-1.5 py-1 pr-2 outline-none select-none hover:bg-row-hover focus-visible:bg-row-focus focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset pointer-coarse:min-h-11",
-              entry.path === selected && "bg-selected font-medium",
-              isFolder && dropOn === entry.path && "bg-row-hover ring-2 ring-primary/60 ring-inset",
-              dragging === entry.path && "opacity-60",
-              (submodule || (secondary && entry.path !== selected)) && "text-muted-foreground",
-            )}
-          >
-            <ChevronRight
-              aria-hidden
+          <Tooltip key={entry.path} content={submodule ? t("explorer.submodule") : entry.path}>
+            <div
+              role="treeitem"
+              data-path={entry.path}
+              aria-level={row.level}
+              aria-setsize={row.setSize}
+              aria-posinset={row.position}
+              aria-expanded={isFolder ? isOpen : undefined}
+              aria-selected={entry.path === selected}
+              aria-disabled={submodule || undefined}
+              // Its name and its marks, said whole: a row's text alone leaves the marks out.
+              aria-label={[
+                entry.name,
+                locked && t("explorer.readOnly"),
+                mark && WORDS[mark.kind],
+                mark?.attention && t("drafts.stale"),
+                errorCount > 0 && t("explorer.errors", { count: errorCount }),
+                submodule && t("explorer.submoduleMark"),
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              // Greyed, it says so to a screen reader too, apart from its name.
+              aria-description={secondary ? t("explorer.secondary") : undefined}
+              tabIndex={entry.path === current ? 0 : -1}
+              style={indent}
+              draggable={draggable || undefined}
+              onPointerDown={draggable ? press.onPointerDown : undefined}
+              onDragStart={
+                draggable
+                  ? (event) => {
+                      if (!press.allows(event)) return;
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", entry.path);
+                      setDragging(entry.path);
+                    }
+                  : undefined
+              }
+              onDragEnd={() => {
+                setDragging(undefined);
+                setDropOn(undefined);
+              }}
+              onClick={() => {
+                setFocused(entry.path);
+                activate(entry);
+              }}
+              onFocus={() => {
+                setFocused(entry.path);
+                onPlace?.(isFolder ? entry.path : folderOf(entry.path));
+              }}
               className={cn(
-                "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base",
-                !isFolder && "invisible",
-                isOpen && "rotate-90",
+                "flex cursor-default items-center gap-1.5 py-1 pr-2 outline-none select-none hover:bg-row-hover focus-visible:bg-row-focus focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset pointer-coarse:min-h-11",
+                entry.path === selected && "bg-selected font-medium",
+                isFolder &&
+                  dropOn === entry.path &&
+                  "bg-row-hover ring-2 ring-primary/60 ring-inset",
+                dragging === entry.path && "opacity-60",
+                (submodule || (secondary && entry.path !== selected)) && "text-muted-foreground",
               )}
-            />
-            <Icon
-              aria-hidden
-              className={cn(
-                "size-4 shrink-0",
-                entry.path === selected ? "text-primary" : "text-muted-foreground",
-              )}
-            />
-            <span className="min-w-0 flex-1 truncate">{entry.name}</span>
-            {locked && <Lock aria-hidden className="size-3 shrink-0 text-muted-foreground" />}
-            {errorCount > 0 && (
-              <span
-                aria-hidden
-                className="flex shrink-0 items-center gap-0.5 font-mono text-xs text-destructive"
-              >
-                <CircleX className="size-3" />
-                {errorCount}
-              </span>
-            )}
-            {mark && (
-              <span
+            >
+              <ChevronRight
                 aria-hidden
                 className={cn(
-                  "shrink-0 font-mono text-xs",
-                  mark.attention ? "text-destructive" : "text-status-waiting",
+                  "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base",
+                  !isFolder && "invisible",
+                  isOpen && "rotate-90",
                 )}
-              >
-                {LETTERS[mark.kind]}
-                {mark.attention && "!"}
-              </span>
-            )}
-          </div>
+              />
+              <Icon
+                aria-hidden
+                className={cn(
+                  "size-4 shrink-0",
+                  entry.path === selected ? "text-primary" : "text-muted-foreground",
+                )}
+              />
+              <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+              {locked && <Lock aria-hidden className="size-3 shrink-0 text-muted-foreground" />}
+              {errorCount > 0 && (
+                <span
+                  aria-hidden
+                  className="flex shrink-0 items-center gap-0.5 font-mono text-xs text-destructive"
+                >
+                  <CircleX className="size-3" />
+                  {errorCount}
+                </span>
+              )}
+              {mark && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "shrink-0 font-mono text-xs",
+                    mark.attention ? "text-destructive" : "text-status-waiting",
+                  )}
+                >
+                  {LETTERS[mark.kind]}
+                  {mark.attention && "!"}
+                </span>
+              )}
+            </div>
+          </Tooltip>
         );
       })}
     </div>

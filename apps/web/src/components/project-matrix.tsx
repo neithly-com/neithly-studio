@@ -288,19 +288,15 @@ function CommitOf({
   const at = Object.entries(dates ?? {}).find(([full]) => full.startsWith(commit))?.[1];
   const sha =
     link === undefined ? (
-      <code title={commit} className="font-mono">
-        {short}
-      </code>
+      <Tooltip content={commit}>
+        <code className="font-mono">{short}</code>
+      </Tooltip>
     ) : (
-      <a
-        href={link}
-        target="_blank"
-        rel="noreferrer"
-        title={commit}
-        className={cn("font-mono", textLink)}
-      >
-        {short}
-      </a>
+      <Tooltip content={commit}>
+        <a href={link} target="_blank" rel="noreferrer" className={cn("font-mono", textLink)}>
+          {short}
+        </a>
+      </Tooltip>
     );
   if (at !== undefined) {
     // The date of the commit it runs: when what it runs was last changed, on the same line.
@@ -392,9 +388,9 @@ function EnvironmentHead({
         </Link>
       </div>
       {environment.branch !== null && (
-        <p className="font-mono text-xs text-muted-foreground" title={t("matrix.branchOf")}>
-          {environment.branch}
-        </p>
+        <Tooltip content={t("matrix.branchOf")}>
+          <p className="font-mono text-xs text-muted-foreground">{environment.branch}</p>
+        </Tooltip>
       )}
     </div>
   );
@@ -463,22 +459,24 @@ function Cell({
   const figures = state?.figures;
   return (
     <div className="flex flex-col gap-1">
-      <span className="flex items-center gap-2" title={state?.message}>
-        <span aria-hidden className="relative flex shrink-0">
-          <Icon className={cn("size-4", look.tone)} />
-          <StateDisc disc={look.disc} />
-        </span>
-        <Link
-          {...applicationLink(place, application.slug)}
-          className={cn("hit-area font-medium underline-offset-4 hover:underline", look.tone)}
-        >
-          {/* Its visible word first in its name, as a voice control reads it. */}
-          {look.short}{" "}
-          <span className="sr-only">
-            {t("matrix.where", { application: application.name, environment: environment.name })}
+      <Tooltip content={state?.message}>
+        <span className="flex items-center gap-2">
+          <span aria-hidden className="relative flex shrink-0">
+            <Icon className={cn("size-4", look.tone)} />
+            <StateDisc disc={look.disc} />
           </span>
-        </Link>
-      </span>
+          <Link
+            {...applicationLink(place, application.slug)}
+            className={cn("hit-area font-medium underline-offset-4 hover:underline", look.tone)}
+          >
+            {/* Its visible word first in its name, as a voice control reads it. */}
+            {look.short}{" "}
+            <span className="sr-only">
+              {t("matrix.where", { application: application.name, environment: environment.name })}
+            </span>
+          </Link>
+        </span>
+      </Tooltip>
       <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
         {deployment.url}
       </code>

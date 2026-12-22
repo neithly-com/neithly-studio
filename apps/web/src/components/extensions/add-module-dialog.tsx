@@ -24,6 +24,7 @@ import { RouteOverridesForm } from "#src/components/extensions/route-overrides-f
 import { errorMessage } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
+import { CutText } from "#src/components/ui/cut-text";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
@@ -594,13 +595,14 @@ function TableNames({
               <ul className="mt-1.5 flex flex-col gap-1.5">
                 {table.columns.map((column) => (
                   <li key={column.key} className="flex items-center gap-2">
-                    <label
+                    <CutText
+                      as="label"
                       htmlFor={`${id}-${table.original}-${column.key}`}
                       className="w-32 shrink-0 truncate font-mono text-muted-foreground"
                       title={column.key}
                     >
                       {column.key}
-                    </label>
+                    </CutText>
                     <Input
                       id={`${id}-${table.original}-${column.key}`}
                       value={renames[table.original]?.columns?.[column.key] ?? column.name}

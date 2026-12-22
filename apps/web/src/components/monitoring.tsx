@@ -27,6 +27,7 @@ import { lookOf, StateDisc, type useEnvironmentHealth } from "#src/components/si
 import { Time } from "#src/components/time";
 import { Combobox } from "#src/components/ui/combobox";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { ACTIVE, activeFilter } from "#src/components/workflow-view";
 import { i18n } from "#src/i18n/i18n";
 import { awaitsTheTool } from "#src/lib/applications-read";
@@ -235,9 +236,9 @@ function Applications({
                               {state.commit !== undefined && (
                                 <>
                                   {" · commit "}
-                                  <code title={state.commit} className="font-mono">
-                                    {state.commit.slice(0, 7)}
-                                  </code>
+                                  <Tooltip content={state.commit}>
+                                    <code className="font-mono">{state.commit.slice(0, 7)}</code>
+                                  </Tooltip>
                                 </>
                               )}
                               {/* Revision 12: its processes seen within 30 s, as wf.instances says. */}
@@ -301,9 +302,9 @@ function Now({ place, up }: { place: EnvironmentPlace; up: UpState }) {
           <dt className="text-xs text-muted-foreground">{t("now.late")}</dt>
           <dd className="font-mono text-xl font-semibold tabular-nums">
             {late === null ? (
-              <span className="text-muted-foreground" title={t("now.lateUnknown")}>
-                —
-              </span>
+              <Tooltip content={t("now.lateUnknown")}>
+                <span className="text-muted-foreground">—</span>
+              </Tooltip>
             ) : late === 0 ? (
               <span className="text-muted-foreground">0</span>
             ) : (

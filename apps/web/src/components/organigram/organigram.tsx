@@ -54,6 +54,8 @@ import {
   FOLDED_BEYOND,
   hasActions,
 } from "#src/components/organigram/step-actions";
+import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 // The organigramme of the final mockup (V2-organigramme, FINAL-RULES 24 to 27): 300 px nodes, an
@@ -92,31 +94,32 @@ function AddGap({
 }) {
   const live = !locked && "group-hover/add:opacity-100 group-focus-visible/add:opacity-100";
   return (
-    <button
-      type="button"
-      aria-label={place.label}
-      title={place.label}
-      aria-hidden={shown ? undefined : true}
-      tabIndex={shown ? 0 : -1}
-      disabled={locked}
-      onClick={(click) => place.open(click.currentTarget)}
-      className={cn(
-        "group/add absolute left-1/2 z-10 flex h-4 w-10 -translate-x-1/2 items-center justify-center outline-none",
-        edge === "middle" && "top-1/2 -translate-y-1/2",
-        edge === "top" && "bottom-full",
-        edge === "bottom" && "top-full",
-      )}
-    >
-      <span
+    <Tooltip content={place.label}>
+      <button
+        type="button"
+        aria-label={place.label}
+        aria-hidden={shown ? undefined : true}
+        tabIndex={shown ? 0 : -1}
+        disabled={locked}
+        onClick={(click) => place.open(click.currentTarget)}
         className={cn(
-          "flex size-4 items-center justify-center rounded-full border border-primary bg-card text-primary opacity-0 group-focus-visible/add:ring-2 group-focus-visible/add:ring-ring",
-          live,
-          shown && (locked ? "opacity-50" : "opacity-100"),
+          "group/add absolute left-1/2 z-10 flex h-4 w-10 -translate-x-1/2 items-center justify-center outline-none",
+          edge === "middle" && "top-1/2 -translate-y-1/2",
+          edge === "top" && "bottom-full",
+          edge === "bottom" && "top-full",
         )}
       >
-        <Plus aria-hidden className="size-3" />
-      </span>
-    </button>
+        <span
+          className={cn(
+            "flex size-4 items-center justify-center rounded-full border border-primary bg-card text-primary opacity-0 group-focus-visible/add:ring-2 group-focus-visible/add:ring-ring",
+            live,
+            shown && (locked ? "opacity-50" : "opacity-100"),
+          )}
+        >
+          <Plus aria-hidden className="size-3" />
+        </span>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -133,16 +136,17 @@ function EmptyAdd({
   locked: boolean;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={locked}
-      onClick={(click) => open(click.currentTarget)}
-      className="inline-flex h-[34px] w-max items-center gap-1.5 rounded-[10px] border border-dashed border-primary/60 px-3 text-xs whitespace-nowrap text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-    >
-      <Plus aria-hidden className="size-3.5" /> {text}
-    </button>
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        disabled={locked}
+        onClick={(click) => open(click.currentTarget)}
+        className="inline-flex h-[34px] w-max items-center gap-1.5 rounded-[10px] border border-dashed border-primary/60 px-3 text-xs whitespace-nowrap text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      >
+        <Plus aria-hidden className="size-3.5" /> {text}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -174,7 +178,7 @@ function Line({
   title?: string;
 }) {
   return (
-    <span
+    <CutText
       title={title}
       className={cn(
         "truncate pl-[30px] text-xs whitespace-nowrap text-muted-foreground",
@@ -182,7 +186,7 @@ function Line({
       )}
     >
       {children}
-    </span>
+    </CutText>
   );
 }
 
@@ -196,9 +200,9 @@ function HttpLine({ detail }: { detail: string }) {
       <span className="h-[18px] flex-none rounded bg-secondary px-[5px] font-mono text-[10.5px] leading-[18px] font-semibold text-foreground">
         {method}
       </span>
-      <span className="truncate" title={url}>
+      <CutText className="truncate" title={url}>
         {url}
-      </span>
+      </CutText>
     </span>
   );
 }
@@ -256,7 +260,7 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
     >
       <span className="flex items-center gap-2">
         <IconSquare icon={icon} chosen={chosen} />
-        <span
+        <CutText
           className={cn(
             inWords ? "line-clamp-2" : "truncate",
             keyed && !inWords && "font-mono",
@@ -265,7 +269,7 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
           title={node.kind === "if" ? node.condition : title}
         >
           {inWords && words ? <Sentence words={words} strong /> : title}
-        </span>
+        </CutText>
         {keyed && (
           <span className="ml-auto flex-none text-[11.5px] text-muted-foreground">{type}</span>
         )}
@@ -392,30 +396,31 @@ function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection
           </>
         )}
         {undo && (
-          <button
-            type="button"
-            aria-expanded={unfolded}
-            title={`${t("undo.named", { name: undoKey })}${undoDetail}${undoAttempts}`}
-            onClick={() => setUnfolded(!unfolded)}
-            className={cn(
-              "flex h-[30px] w-full items-center gap-1.5 border-t px-3 text-left text-xs whitespace-nowrap text-muted-foreground hover:bg-accent",
-              chosen ? "border-primary/40" : "border-border",
-            )}
-          >
-            {unfolded ? (
-              <ChevronDown aria-hidden className="size-3" />
-            ) : (
-              <ChevronRight aria-hidden className="size-3" />
-            )}
-            <Undo2 aria-hidden className="size-3" />
-            <Trans
-              t={t}
-              i18nKey="undo.of"
-              values={{ name: undoKey }}
-              components={{ step: <span className="font-mono text-foreground/85" /> }}
-            />
-            {undoAttempts}
-          </button>
+          <Tooltip content={`${t("undo.named", { name: undoKey })}${undoDetail}${undoAttempts}`}>
+            <button
+              type="button"
+              aria-expanded={unfolded}
+              onClick={() => setUnfolded(!unfolded)}
+              className={cn(
+                "flex h-[30px] w-full items-center gap-1.5 border-t px-3 text-left text-xs whitespace-nowrap text-muted-foreground hover:bg-accent",
+                chosen ? "border-primary/40" : "border-border",
+              )}
+            >
+              {unfolded ? (
+                <ChevronDown aria-hidden className="size-3" />
+              ) : (
+                <ChevronRight aria-hidden className="size-3" />
+              )}
+              <Undo2 aria-hidden className="size-3" />
+              <Trans
+                t={t}
+                i18nKey="undo.of"
+                values={{ name: undoKey }}
+                components={{ step: <span className="font-mono text-foreground/85" /> }}
+              />
+              {undoAttempts}
+            </button>
+          </Tooltip>
         )}
       </div>
       {/* Unfolded, it leaves the card: a frame of its own under the step, as wide as it needs. */}
@@ -473,12 +478,12 @@ function ActionBox({
         />
         <span className="flex-none">{row.label}</span>
         {row.detail && (
-          <span
+          <CutText
             className={cn("min-w-0 truncate text-muted-foreground", row.mono && "font-mono")}
             title={row.detail}
           >
             {row.detail}
-          </span>
+          </CutText>
         )}
         {row.kind === "code" && (
           <span className="ml-auto flex-none pl-2 text-muted-foreground">{lines(row.at)}</span>
@@ -557,47 +562,48 @@ function ReturnNode({
   const chosen = selection.selected === nodeId(node);
   const verb = node.leaves === undefined ? t("kinds.return") : t("kinds.leave");
   return (
-    <button
-      type="button"
-      aria-pressed={chosen}
-      data-node={nodeId(node)}
-      title={node.value ? `${verb} ${node.value}` : undefined}
-      onClick={() => selection.onSelect(node)}
-      className={cn(
-        PILL_BUTTON,
-        "border-node-border bg-card hover:bg-accent",
-        chosen && "border-primary bg-selected ring-1 ring-primary",
-      )}
-    >
-      <CornerDownLeft aria-hidden className="size-3.5 flex-none text-muted-foreground" />
-      {node.leaves === undefined ? (
-        <span className="truncate">
-          <Trans
-            t={t}
-            i18nKey="returnValue"
-            components={{
-              value: node.value ? (
-                <CodeChip code={node.value} />
-              ) : (
-                <span className="text-muted-foreground">{t("nothing")}</span>
-              ),
-            }}
-          />
-        </span>
-      ) : (
-        <span className="truncate">
-          {node.value ? (
+    <Tooltip content={node.value ? `${verb} ${node.value}` : undefined}>
+      <button
+        type="button"
+        aria-pressed={chosen}
+        data-node={nodeId(node)}
+        onClick={() => selection.onSelect(node)}
+        className={cn(
+          PILL_BUTTON,
+          "border-node-border bg-card hover:bg-accent",
+          chosen && "border-primary bg-selected ring-1 ring-primary",
+        )}
+      >
+        <CornerDownLeft aria-hidden className="size-3.5 flex-none text-muted-foreground" />
+        {node.leaves === undefined ? (
+          <span className="truncate">
             <Trans
               t={t}
-              i18nKey="leaveWith"
-              components={{ value: <CodeChip code={node.value} /> }}
+              i18nKey="returnValue"
+              components={{
+                value: node.value ? (
+                  <CodeChip code={node.value} />
+                ) : (
+                  <span className="text-muted-foreground">{t("nothing")}</span>
+                ),
+              }}
             />
-          ) : (
-            t("kinds.leave")
-          )}
-        </span>
-      )}
-    </button>
+          </span>
+        ) : (
+          <span className="truncate">
+            {node.value ? (
+              <Trans
+                t={t}
+                i18nKey="leaveWith"
+                components={{ value: <CodeChip code={node.value} /> }}
+              />
+            ) : (
+              t("kinds.leave")
+            )}
+          </span>
+        )}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -1211,13 +1217,13 @@ export function Organigram({
               <Wire />
             </>
           ) : null}
-          <span
+          <CutText
             title={end.title}
             className={cn(PILL, "border-node-border bg-card text-muted-foreground")}
           >
             <Flag aria-hidden className="size-3.5" />
             {end.text}
-          </span>
+          </CutText>
         </div>
       </div>
       <div
@@ -1225,32 +1231,35 @@ export function Organigram({
         aria-label={t("zoom.label")}
         className="absolute bottom-4 left-4 inline-flex items-center gap-0.5 rounded-[9px] border bg-popover p-0.5"
       >
-        <button
-          type="button"
-          aria-label={t("zoom.out")}
-          title={t("zoom.out")}
-          onClick={() => zoomTo(zoom - 0.1)}
-          className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent"
-        >
-          <Minus aria-hidden className="size-4" />
-        </button>
-        <button
-          type="button"
-          title={t("zoom.reset")}
-          onClick={() => setZoom(1)}
-          className="h-7 rounded-[7px] px-1.5 font-mono text-xs tabular-nums hover:bg-accent"
-        >
-          {t("zoom.level", { percent: Math.round(zoom * 100) })}
-        </button>
-        <button
-          type="button"
-          aria-label={t("zoom.in")}
-          title={t("zoom.in")}
-          onClick={() => zoomTo(zoom + 0.1)}
-          className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent"
-        >
-          <Plus aria-hidden className="size-4" />
-        </button>
+        <Tooltip content={t("zoom.out")}>
+          <button
+            type="button"
+            aria-label={t("zoom.out")}
+            onClick={() => zoomTo(zoom - 0.1)}
+            className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent"
+          >
+            <Minus aria-hidden className="size-4" />
+          </button>
+        </Tooltip>
+        <Tooltip content={t("zoom.reset")}>
+          <button
+            type="button"
+            onClick={() => setZoom(1)}
+            className="h-7 rounded-[7px] px-1.5 font-mono text-xs tabular-nums hover:bg-accent"
+          >
+            {t("zoom.level", { percent: Math.round(zoom * 100) })}
+          </button>
+        </Tooltip>
+        <Tooltip content={t("zoom.in")}>
+          <button
+            type="button"
+            aria-label={t("zoom.in")}
+            onClick={() => zoomTo(zoom + 0.1)}
+            className="flex size-7 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent"
+          >
+            <Plus aria-hidden className="size-4" />
+          </button>
+        </Tooltip>
       </div>
     </div>
   );

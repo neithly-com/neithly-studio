@@ -25,6 +25,7 @@ import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { Time } from "#src/components/time";
 import { Combobox } from "#src/components/ui/combobox";
+import { CutText } from "#src/components/ui/cut-text";
 import { Segmented } from "#src/components/ui/segmented";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
@@ -671,13 +672,14 @@ function Errors({ scope, className }: { scope: StatWindow; className?: string })
                   <tbody className="[&>tr+tr]:border-t">
                     {data.errors.map((error) => (
                       <tr key={`${error.workflow} ${error.step} ${error.name} ${error.message}`}>
-                        <th
+                        <CutText
+                          as="th"
                           scope="row"
                           className={cn(CELL, "max-w-80 truncate font-normal")}
                           title={t("common:labelled", { label: error.name, text: error.message })}
                         >
                           {error.message}
-                        </th>
+                        </CutText>
                         <td
                           className={cn(
                             CELL,

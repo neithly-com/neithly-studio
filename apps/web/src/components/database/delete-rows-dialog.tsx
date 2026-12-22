@@ -11,6 +11,7 @@ import {
 } from "#src/components/confirmation";
 import { type Pointing, pointingSaid, refuses } from "#src/components/database/pointing-rows";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { DialogShell } from "#src/components/ui/dialog";
 import { sentenceLink } from "#src/components/ui/text-link";
 
@@ -99,9 +100,9 @@ export function DeleteRowsDialog({
           {[
             <span key="keys" className="flex flex-col gap-0.5 font-mono text-xs">
               {keys.slice(0, NAMED).map((key) => (
-                <span key={key} className="truncate" title={key}>
+                <CutText key={key} className="truncate" title={key}>
                   {key}
-                </span>
+                </CutText>
               ))}
               {count > NAMED && (
                 <span className="font-sans">{t("delete.more", { count: count - NAMED })}</span>

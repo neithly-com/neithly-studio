@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useListProjects, useReadEnvironmentHealth } from "#src/api/generated/api";
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { type ApplicationLook, StateDisc } from "#src/components/sidebar-place";
+import { CutText } from "#src/components/ui/cut-text";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
@@ -126,9 +127,9 @@ export function EnvironmentSwitch({ place }: { place: EnvironmentSlugs }) {
         // Chromium scroll the page as it takes the focus.
         className="hit-area flex items-center gap-1 rounded-md border px-2 py-0.5 text-sm leading-6 font-medium [&_svg]:size-3.5"
       >
-        <span title={current.name} className="max-w-[8rem] truncate">
+        <CutText title={current.name} className="max-w-[8rem] truncate">
           {current.name}
-        </span>
+        </CutText>
         <ChevronsUpDown aria-hidden className="text-muted-foreground" />
       </Menu.Trigger>
       <MenuPopup className="w-56">
@@ -209,9 +210,9 @@ function Segment({
       </span>
       {/* Its name is its visible text, then what a screen reader also says: the visible text
           comes first in it, whole, as a voice control reads it. */}
-      <span title={environment.name} className="truncate">
+      <CutText title={environment.name} className="truncate">
         {environment.name}
-      </span>
+      </CutText>
       {!current && failing && <FailureCount failed={failing.failed} hours={failing.hours} />}
       <span className="sr-only">: {look.words}</span>
     </>
@@ -287,9 +288,9 @@ function SwitchItem({
       disabled={desktopOnly}
       render={<Link {...overviewLink(placeOf(project, environment))} />}
     >
-      <span title={environment.name} className="min-w-0 flex-1 truncate">
+      <CutText title={environment.name} className="min-w-0 flex-1 truncate">
         {environment.name}
-      </span>
+      </CutText>
       {current && <Check aria-label={t("switch.current")} className="size-4" />}
     </Menu.Item>
   );

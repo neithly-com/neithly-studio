@@ -9,6 +9,7 @@ import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { RunStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
+import { CutText } from "#src/components/ui/cut-text";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
 import { useRun } from "#src/lib/runs/run-queries";
@@ -108,7 +109,7 @@ function FailureLine({ ids, run }: { ids: EnvironmentPlace; run: AdminRunsRunsIt
         </span>
         {/* Last on its own line while the row is narrow, past the icon; between the workflow and
             the time when it is wide, cut to the room it has. */}
-        <span
+        <CutText
           className="order-last min-w-0 basis-full truncate pl-7 text-muted-foreground @2xl:order-none @2xl:flex-1 @2xl:basis-0 @2xl:pl-0"
           title={message}
         >
@@ -116,7 +117,7 @@ function FailureLine({ ids, run }: { ids: EnvironmentPlace; run: AdminRunsRunsIt
               the same baseline, as once its error comes. The list does not move under the viewer
               as each error comes. */}
           {message ?? <span aria-hidden>{"\u200b"}</span>}
-        </span>
+        </CutText>
         <span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
           <Time value={run.finishedAt ?? run.createdAt} />
         </span>

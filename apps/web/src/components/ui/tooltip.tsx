@@ -14,10 +14,13 @@ export function Tooltip({
   content,
   children,
 }: {
-  content: ReactNode;
+  /** Nothing to say (a text that is not there yet, a hint that does not apply): the child alone. */
+  content: ReactNode | undefined;
   children: ReactElement<Record<string, unknown>>;
 }) {
   const [open, setOpen] = useState(false);
+  if (content === undefined || content === null || content === "" || content === false)
+    return children;
   return (
     <TooltipPrimitive.Root
       open={open}

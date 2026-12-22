@@ -15,9 +15,11 @@ import { keySaid } from "#src/components/database/row-panel";
 import { JsonPreview } from "#src/components/json-preview";
 import { LoadError } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { IconButton } from "#src/components/ui/icon-button";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { ValueChip } from "#src/components/ui/value-chip";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { failureOf, retryUnlessEnvironment } from "#src/lib/runs/runs";
@@ -118,7 +120,8 @@ export function RelatedRowPanel({
             <ArrowLeft aria-hidden />
           </IconButton>
         )}
-        <h2
+        <CutText
+          as="h2"
           ref={heading}
           id="data-related-row"
           tabIndex={-1}
@@ -126,7 +129,7 @@ export function RelatedRowPanel({
           title={title}
         >
           {title}
-        </h2>
+        </CutText>
         <IconButton size="icon-sm" label={t("common:actions.close")} onClick={onClose}>
           <X aria-hidden />
         </IconButton>
@@ -195,21 +198,24 @@ function ValueLine({
     shown = <span className="text-muted-foreground italic">null</span>;
   } else if (relation !== undefined && typeof value !== "object") {
     shown = (
-      <button
-        type="button"
-        title={t("relation.rowIn", {
+      <Tooltip
+        content={t("relation.rowIn", {
           value: name === undefined ? text : `${name} · ${text}`,
           table: relation.table.name,
         })}
-        onClick={() => onOpen({ table: relation.table, column: relation.column, value: text })}
-        className={cn(
-          "hit-area flex max-w-full text-left",
-          textLink,
-          name !== undefined && "font-sans",
-        )}
       >
-        <span className="truncate">{name ?? text}</span>
-      </button>
+        <button
+          type="button"
+          onClick={() => onOpen({ table: relation.table, column: relation.column, value: text })}
+          className={cn(
+            "hit-area flex max-w-full text-left",
+            textLink,
+            name !== undefined && "font-sans",
+          )}
+        >
+          <span className="truncate">{name ?? text}</span>
+        </button>
+      </Tooltip>
     );
   } else if ((column.values ?? []).length > 0 && typeof value === "string") {
     shown = <ValueChip>{value}</ValueChip>;

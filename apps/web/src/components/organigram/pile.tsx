@@ -49,6 +49,8 @@ import {
   FOLDED_BEYOND,
   hasActions,
 } from "#src/components/organigram/step-actions";
+import { CutText } from "#src/components/ui/cut-text";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 // The pile of the final mockup (F-pile): the workflow one part under the other, as its code reads,
@@ -315,9 +317,9 @@ function Name({ node }: { node: OutlineNode }) {
   const { t } = useTranslation("parts");
   const { type, title } = describe(node);
   const key = (text: string) => (
-    <span className="max-w-[40%] flex-none truncate font-mono font-semibold" title={text}>
+    <CutText className="max-w-[40%] flex-none truncate font-mono font-semibold" title={text}>
       {text}
-    </span>
+    </CutText>
   );
   switch (node.kind) {
     case "step":
@@ -335,9 +337,9 @@ function Name({ node }: { node: OutlineNode }) {
       return (
         <>
           {checked === undefined ? (
-            <span className="min-w-0 truncate" title={node.condition}>
+            <CutText className="min-w-0 truncate" title={node.condition}>
               <Sentence words={conditionSaid(node.condition)} strong />
-            </span>
+            </CutText>
           ) : (
             key(checked)
           )}
@@ -389,41 +391,42 @@ function Gap({
   const { label } = place;
   const live = !locked && "group-hover/gap:opacity-100 group-focus-visible/gap:opacity-100";
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      // Elsewhere it is for the pointer only: the keyboard and a screen reader have those of the
-      // chosen row, not one between every two rows.
-      aria-hidden={shown ? undefined : true}
-      tabIndex={shown ? 0 : -1}
-      disabled={locked}
-      onClick={(click) => place.open(click.currentTarget)}
-      className={cn(
-        "group/gap absolute right-0 outline-none",
-        shown ? "h-[18px]" : "h-2.5 pointer-coarse:h-4",
-        edge === "top" ? "top-0 -translate-y-1/2" : "bottom-0 translate-y-1/2",
-      )}
-      style={{ left: 8 + depth * INDENT - 2, zIndex: depth + 1 }}
-    >
-      <span
-        aria-hidden
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        // Elsewhere it is for the pointer only: the keyboard and a screen reader have those of the
+        // chosen row, not one between every two rows.
+        aria-hidden={shown ? undefined : true}
+        tabIndex={shown ? 0 : -1}
+        disabled={locked}
+        onClick={(click) => place.open(click.currentTarget)}
         className={cn(
-          "absolute top-1/2 right-2 left-5 h-0.5 -translate-y-1/2 rounded-full bg-primary opacity-0",
-          live,
+          "group/gap absolute right-0 outline-none",
+          shown ? "h-[18px]" : "h-2.5 pointer-coarse:h-4",
+          edge === "top" ? "top-0 -translate-y-1/2" : "bottom-0 translate-y-1/2",
         )}
-      />
-      <span
-        aria-hidden
-        className={cn(
-          "absolute top-1/2 left-0 flex size-[18px] -translate-y-1/2 items-center justify-center rounded-full border border-primary bg-background text-primary opacity-0 group-focus-visible/gap:ring-2 group-focus-visible/gap:ring-ring",
-          live,
-          shown && (locked ? "opacity-50" : "opacity-100"),
-        )}
+        style={{ left: 8 + depth * INDENT - 2, zIndex: depth + 1 }}
       >
-        <Plus className="size-3" />
-      </span>
-    </button>
+        <span
+          aria-hidden
+          className={cn(
+            "absolute top-1/2 right-2 left-5 h-0.5 -translate-y-1/2 rounded-full bg-primary opacity-0",
+            live,
+          )}
+        />
+        <span
+          aria-hidden
+          className={cn(
+            "absolute top-1/2 left-0 flex size-[18px] -translate-y-1/2 items-center justify-center rounded-full border border-primary bg-background text-primary opacity-0 group-focus-visible/gap:ring-2 group-focus-visible/gap:ring-ring",
+            live,
+            shown && (locked ? "opacity-50" : "opacity-100"),
+          )}
+        >
+          <Plus className="size-3" />
+        </span>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -1270,10 +1273,10 @@ export function Pile({
         bare
       />
       <li className="flex min-h-10 items-center gap-2 pr-2 pl-[30px] text-[13px]">
-        <span className="flex items-center gap-2" title={end.title}>
+        <CutText className="flex items-center gap-2" title={end.title}>
           <Flag aria-hidden className="size-4 flex-none text-muted-foreground" />
           {end.text}
-        </span>
+        </CutText>
       </li>
     </ol>
   );

@@ -19,6 +19,7 @@ import type { MarketplaceItem } from "#src/components/extensions/listing";
 import { QueryState } from "#src/components/load-state";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { Input } from "#src/components/ui/input";
 import { textLink } from "#src/components/ui/text-link";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
@@ -253,9 +254,13 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
           <ListedBadges item={item} />
         </div>
         {item.description !== null && (
-          <p className="line-clamp-2 text-sm text-muted-foreground" title={item.description}>
+          <CutText
+            as="p"
+            className="line-clamp-2 text-sm text-muted-foreground"
+            title={item.description}
+          >
             {item.description}
-          </p>
+          </CutText>
         )}
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
           <span className="flex-1 truncate">

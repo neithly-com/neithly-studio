@@ -10,8 +10,10 @@ import { CodeTokens } from "#src/components/code-text";
 import { CopyButton } from "#src/components/copy-button";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
+import { CutText } from "#src/components/ui/cut-text";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { filedBy } from "#src/lib/application-groups";
@@ -151,9 +153,11 @@ function Fields({ fields, label }: { fields: SchemaField[]; label: string }) {
               <td className="px-3 py-1.5 font-mono text-xs whitespace-nowrap">
                 {field.path}
                 {field.required && (
-                  <span className="ml-1 font-sans text-destructive" title={t("fields.required")}>
-                    *<span className="sr-only"> {t("fields.requiredAside")}</span>
-                  </span>
+                  <Tooltip content={t("fields.required")}>
+                    <span className="ml-1 font-sans text-destructive">
+                      *<span className="sr-only"> {t("fields.requiredAside")}</span>
+                    </span>
+                  </Tooltip>
                 )}
               </td>
               <td className="px-3 py-1.5 text-xs whitespace-nowrap">{field.type}</td>
@@ -435,12 +439,12 @@ function RouteItems({
               <MethodBadge method={route.method} />
               <span className="min-w-0 font-mono text-[0.8rem] wrap-anywhere">{route.path}</span>
               {route.summary && (
-                <span
+                <CutText
                   className="ml-auto truncate text-xs text-muted-foreground"
                   title={route.summary}
                 >
                   {route.summary}
-                </span>
+                </CutText>
               )}
             </summary>
             <div className="border-t px-3 py-3">

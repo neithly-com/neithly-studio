@@ -7,7 +7,9 @@ import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { buttonVariants } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import {
   BOX_WIDTH,
@@ -137,9 +139,14 @@ function TableBox({
         style={{ height: HEADER_HEIGHT }}
       >
         {/* The name alone names the box: its count of columns follows it. */}
-        <h3 id={id} className="truncate font-mono text-sm font-semibold" title={table.name}>
+        <CutText
+          as="h3"
+          id={id}
+          className="truncate font-mono text-sm font-semibold"
+          title={table.name}
+        >
           {table.name}
-        </h3>
+        </CutText>
         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
           {extension !== undefined && <ExtensionTag id={extension} />}
           {t("schema.columns", { count: table.columns.length })}
@@ -153,7 +160,8 @@ function TableBox({
           ].filter((key): key is string => key !== false);
           const short = shortType(column.type);
           return (
-            <li
+            <CutText
+              as="li"
               key={column.name}
               onPointerEnter={() => onHover({ table: table.name, column: column.name })}
               className={cn(
@@ -173,16 +181,16 @@ function TableBox({
             >
               <span className="flex w-9 shrink-0 gap-0.5">
                 {keys.map((key) => (
-                  <abbr
-                    key={key}
-                    title={key === "PK" ? t("primaryKey") : t("foreignKey")}
-                    className={cn(
-                      "rounded px-1 font-mono text-[0.625rem] font-semibold no-underline",
-                      key === "PK" ? "bg-primary/12 text-primary" : "bg-muted text-foreground",
-                    )}
-                  >
-                    {key}
-                  </abbr>
+                  <Tooltip key={key} content={key === "PK" ? t("primaryKey") : t("foreignKey")}>
+                    <abbr
+                      className={cn(
+                        "rounded px-1 font-mono text-[0.625rem] font-semibold no-underline",
+                        key === "PK" ? "bg-primary/12 text-primary" : "bg-muted text-foreground",
+                      )}
+                    >
+                      {key}
+                    </abbr>
+                  </Tooltip>
                 ))}
               </span>
               {/* The name has the room first: the type, written short, gives up its own before
@@ -192,7 +200,7 @@ function TableBox({
               <span className="ml-auto min-w-[4ch] shrink-[100] truncate font-mono text-muted-foreground">
                 {short}
               </span>
-            </li>
+            </CutText>
           );
         })}
       </ul>

@@ -14,6 +14,7 @@ import { Key } from "#src/components/overview/run-charts";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { Time } from "#src/components/time";
 import { Segmented } from "#src/components/ui/segmented";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { formatCount, formatMs, formatTenths, shortId } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
@@ -364,10 +365,14 @@ function Routes({ data }: { data: AdminMetrics }) {
                   {t(`window.buckets.${window}`)}
                 </th>
                 <th scope="col" className={cn(HEAD, "text-right")}>
-                  <abbr title={t("performance.clientErrors")}>4xx</abbr>
+                  <Tooltip content={t("performance.clientErrors")}>
+                    <abbr>4xx</abbr>
+                  </Tooltip>
                 </th>
                 <th scope="col" className={cn(HEAD, "text-right")}>
-                  <abbr title={t("performance.serverErrors")}>5xx</abbr>
+                  <Tooltip content={t("performance.serverErrors")}>
+                    <abbr>5xx</abbr>
+                  </Tooltip>
                 </th>
                 <th scope="col" className={cn(HEAD, WIDE, "text-right")}>
                   p50

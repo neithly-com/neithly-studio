@@ -6,10 +6,12 @@ import { useTranslation } from "react-i18next";
 
 import type { AdminRun, AdminRunStepsItem } from "#src/api/generated/api.schemas";
 import { statusClass, StepRoleIcon, StepStatusIcon } from "#src/components/status";
+import { CutText } from "#src/components/ui/cut-text";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { type Change, useChanges } from "#src/lib/editor/changes";
 import { formatMs } from "#src/lib/format";
 import { usePreference } from "#src/lib/preferences";
@@ -447,9 +449,11 @@ export function RunTimeline({
                 // a total longer than the run (test of 2026-12-13).
                 children:
                   !run.finishedAt && axis.end > now ? (
-                    <span className="font-mono" title={t("timeline.wakeHint")}>
-                      {t("timeline.wakeAt", { duration: formatMs(axis.end - axis.start) })}
-                    </span>
+                    <Tooltip content={t("timeline.wakeHint")}>
+                      <span className="font-mono">
+                        {t("timeline.wakeAt", { duration: formatMs(axis.end - axis.start) })}
+                      </span>
+                    </Tooltip>
                   ) : (
                     <span className="font-mono">{formatMs(axis.end - axis.start)}</span>
                   ),
@@ -638,29 +642,30 @@ function StepRow({
       <span role="cell" className="flex min-w-0 items-center gap-1.5">
         <StepStatusIcon status={step.status} className="size-3.5" />
         <StepRoleIcon step={step} />
-        <span
+        <CutText
           className={cn("truncate font-mono", role !== "step" && "text-muted-foreground")}
           title={step.key}
         >
           {step.key}
+        </CutText>
+      </span>
+      <Tooltip content={again > 0 ? t("timeline.doneAgain", { count: again }) : undefined}>
+        <span
+          role="cell"
+          className={cn(
+            "flex items-center gap-1 font-mono",
+            (step.attempts > 1 || again > 0) && "text-status-waiting",
+          )}
+        >
+          {kind === "step" ? step.attempts : "—"}
+          {again > 0 && (
+            <>
+              <RotateCcw aria-hidden className="size-3" />
+              <span className="sr-only">{t("timeline.doneAgain", { count: again })}</span>
+            </>
+          )}
         </span>
-      </span>
-      <span
-        role="cell"
-        className={cn(
-          "flex items-center gap-1 font-mono",
-          (step.attempts > 1 || again > 0) && "text-status-waiting",
-        )}
-        title={again > 0 ? t("timeline.doneAgain", { count: again }) : undefined}
-      >
-        {kind === "step" ? step.attempts : "—"}
-        {again > 0 && (
-          <>
-            <RotateCcw aria-hidden className="size-3" />
-            <span className="sr-only">{t("timeline.doneAgain", { count: again })}</span>
-          </>
-        )}
-      </span>
+      </Tooltip>
       <span role="cell" className="font-mono text-muted-foreground">
         {duration(step.startedAt, stepEnd(step), now)}
       </span>
@@ -692,13 +697,14 @@ function StepRow({
           />
         )}
         {!step.finishedAt && started !== null && (
-          <span
-            aria-hidden
-            // Centred on the time it marks, set off from the bar by a ring of the card.
-            className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-foreground ring-2 ring-card transition-[left] duration-slow ease-move motion-reduce:transition-none"
-            style={{ left: `${axis.x(now)}%` }}
-            title={t("timeline.now")}
-          />
+          <Tooltip content={t("timeline.now")}>
+            <span
+              aria-hidden
+              // Centred on the time it marks, set off from the bar by a ring of the card.
+              className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-foreground ring-2 ring-card transition-[left] duration-slow ease-move motion-reduce:transition-none"
+              style={{ left: `${axis.x(now)}%` }}
+            />
+          </Tooltip>
         )}
       </span>
     </div>
