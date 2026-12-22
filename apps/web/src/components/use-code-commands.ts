@@ -320,11 +320,22 @@ export function useCodeCommands({
    * the code (the form of a table): why it did not, which that view says, or nothing. `name` is the
    * name that view read there: a text changed since is not renamed by a guess.
    */
-  const renameAt = async (offset: number, name: string, next: string) => {
+  const renameAt = async (
+    offset: number,
+    name: string,
+    next: string,
+    /**
+     * What to do when TypeScript does not link the name (no dependencies installed, a type it
+     * cannot read, a text it has not read yet): the view renames it in its file alone, rather than
+     * keeping a name the code does not hold.
+     */
+    unlinked?: () => Promise<string | undefined>,
+  ) => {
     if (readOnly !== undefined) return t("code.renameReadOnly", { reason: readOnly });
     const handle = editor.current;
     if (!handle) return t("code.codeReading");
     if (server !== "ready") {
+      if (unlinked) return unlinked();
       return server === "none" ? t("code.notRenamedHere") : t("code.notReady");
     }
     setNotice(undefined);
@@ -336,6 +347,7 @@ export function useCodeCommands({
     const range =
       answer && "start" in answer ? answer : answer && "range" in answer ? answer.range : undefined;
     if (!range || textAt(text, range) !== name) {
+      if (unlinked) return unlinked();
       return t("code.renameInCode", { name });
     }
     return renameTo(handle, position, name, next);

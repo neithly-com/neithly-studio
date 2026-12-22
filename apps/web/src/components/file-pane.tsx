@@ -639,14 +639,19 @@ export function FilePane({
     // What the field table refuses: a name another field has, a schema in code.
     const checked = editWorkflow(path, text, edit);
     if ("refused" in checked) return checked.refused;
+    // TypeScript does not answer, or does not link the name (a branch with no dependencies): the
+    // name changes in this file alone and says so, rather than staying in the form only.
+    const inFileOnly = async () => {
+      const refused = await visual.edit(edit);
+      if (refused === undefined) {
+        commands.say(t("code.fieldNotFollowed", { name: key.name, next: edit.name }));
+      }
+      return refused;
+    };
     if (languageServer?.status === "ready") {
-      return commands.renameAt(key.from, key.name, edit.name);
+      return commands.renameAt(key.from, key.name, edit.name, inFileOnly);
     }
-    const refused = await visual.edit(edit);
-    if (refused === undefined) {
-      commands.say(t("code.fieldNotFollowed", { name: key.name, next: edit.name }));
-    }
-    return refused;
+    return inFileOnly();
   };
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
@@ -668,17 +673,20 @@ export function FilePane({
       const text = elementFile?.text ?? "";
       const key = keyOffset(text, column.name, column.at.from);
       if (key === undefined) return Promise.resolve(t("file.columnInCode"));
-      if (languageServer?.status === "ready") return commands.renameAt(key, column.name, next);
-      // TypeScript does not answer (the branch is not installed, or it is not responding): the
-      // name changes in this file, as a field's does, rather than going back to the old one.
-      return visual
-        .edit({ kind: "column-name", at: column.at.from, name: next })
-        .then((refused) => {
+      // TypeScript does not answer or does not link the name (the branch is not installed, or it
+      // is not responding): the name changes in this file, as a field's does, rather than going
+      // back to the old one.
+      const inFileOnly = () =>
+        visual.edit({ kind: "column-name", at: column.at.from, name: next }).then((refused) => {
           if (refused === undefined) {
             commands.say(t("code.fieldNotFollowed", { name: column.name, next }));
           }
           return refused;
         });
+      if (languageServer?.status === "ready") {
+        return commands.renameAt(key, column.name, next, inFileOnly);
+      }
+      return inFileOnly();
     },
   };
   const onAddField: AddField = (name) =>
