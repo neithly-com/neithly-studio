@@ -147,6 +147,31 @@ async function openDialog(screen: Screen) {
 }
 
 describe("merging the branch worked on from its menu", () => {
+  it("proposes the default branch, not another work branch listed before it", async () => {
+    reset("fast_forward");
+    worker.use(
+      http.get("*/projects/:projectId/repository", () =>
+        HttpResponse.json({
+          ...linkedRepository,
+          workspace: {
+            defaultBranch: "dev",
+            branches: ["bug/other", "dev", "main", "release"].map((name) => ({ name, head: HEAD })),
+          },
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/editor?branch=release");
+    await screen.getByRole("button", { name: "Branche : release" }).click();
+    await screen
+      .getByRole("listbox", { name: "Branches" })
+      .getByRole("option", { name: "Fusionner dans une autre branche…" })
+      .click();
+
+    await expect
+      .element(screen.getByRole("button", { name: "Dans la branche" }))
+      .toHaveTextContent("dev");
+  });
+
   it("compares the two branches, asks the name of a protected environment, and merges on the heads read", async () => {
     reset("fast_forward");
     const screen = await renderApp("/projects/boutique/editor");
