@@ -198,7 +198,7 @@ describe("the database of an environment", () => {
     await expect.element(grid.getByRole("columnheader", { name: /quantity/ })).toBeVisible();
 
     await screen.getByRole("button", { name: /^Colonnes/ }).click();
-    await screen.getByRole("checkbox", { name: /status/ }).click();
+    await screen.getByRole("button", { name: /^status/, pressed: false }).click();
     await expect.element(grid.getByRole("columnheader", { name: /status/ })).toBeVisible();
   });
 

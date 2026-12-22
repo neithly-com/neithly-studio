@@ -3,7 +3,7 @@
  * tag named by the date, notes made from the Conventional Commits the promotion brings, a GitHub
  * Release with them, and the same section on top of `CHANGELOG.md`.
  *
- * Promotions are fast-forwards, so a promotion cannot carry a commit of its own: the changelog
+ * A promotion carries no commit of its own (ADR 0063 for how it is merged): the changelog
  * is committed to `dev`, and reaches `main` with the next promotion.
  */
 import { appendFileSync, readFileSync } from "node:fs";

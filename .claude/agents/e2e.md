@@ -23,6 +23,6 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 5. **Flaky test**: find the cause (missing wait, shared data, run order) and fix the test; never add a fixed sleep and never disable it. If the flakiness comes from application code, open an issue (`gh issue create`, **profile: labels**) for the `fixer`.
 6. Keep the suite fast: reuse fixtures and prepared state instead of rebuilding everything through the UI.
 7. Commits `test(e2e): …`, on the current branch (the feature's PR), or on a `test/<slug>` branch with its own PR when fixing flaky tests outside a feature.
-8. Report: specs added or changed, result, duration, issues opened.
+8. Report: specs added or changed, result, duration, issues opened. If a journey on screen changed or a UI test fails, also give a short GIF or the screenshot of the failure for the test report, taken from the run you already made, or from that one test run again with temporary captures, never committed, and stored as `<second-brain>/resources/dev/visuels-pr.md` says (its Markdown goes in your report, not in a comment).
 
 Language: report to the owner in French. Everything you write in the repo or on GitHub (code, comments, tests, docs, commits, PRs, issues, reviews) is in English.

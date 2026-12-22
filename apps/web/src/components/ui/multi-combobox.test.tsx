@@ -85,4 +85,26 @@ describe("a multiple choice with a search", () => {
     await userEvent.keyboard("{Alt>}{ArrowLeft}{/Alt}");
     expect(seen.at(-1)).toEqual(["id", "nom"]);
   });
+
+  it("takes the Escape that closes its list, so what is around it stays open", async () => {
+    const escapes: boolean[] = [];
+    const listen = (event: KeyboardEvent) => {
+      if (event.key === "Escape") escapes.push(event.defaultPrevented);
+    };
+    window.addEventListener("keydown", listen);
+    try {
+      const screen = await render(<Columns />);
+      await screen.getByRole("combobox", { name: "Columns" }).click();
+      await expect.element(screen.getByRole("option", { name: "nom" })).toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      await expect.element(screen.getByRole("option", { name: "nom" })).not.toBeInTheDocument();
+      // Taken: it never reaches a drawer that listens on the window. A second one, the list
+      // closed, does.
+      expect(escapes).toEqual([]);
+      await userEvent.keyboard("{Escape}");
+      expect(escapes).toEqual([false]);
+    } finally {
+      window.removeEventListener("keydown", listen);
+    }
+  });
 });

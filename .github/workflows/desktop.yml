@@ -4,8 +4,12 @@ name: Desktop
 # its own system, then the packaged application started there and driven by Playwright
 # (apps/desktop/launch). Called by release.yml, which attaches the installers to the GitHub Release
 # of its tag; on a pull request or run by hand, it keeps them as artifacts of the run, to try an
-# installer before a release.
+# installer before a release. A push to dev or staging replaces the installers of the rolling
+# pre-release `desktop-<branch>`, which the console links for an instance that follows that branch
+# (a pre-release is never `releases/latest`, which stays the last stable version).
 on:
+  push:
+    branches: [dev, staging]
   # A change to the application is built and launched on the three systems before it is merged;
   # the installers are kept as artifacts of the run, to try them by hand.
   pull_request:
@@ -19,6 +23,13 @@ on:
         description: The tag of the release to attach the installers to.
         required: true
         type: string
+
+# One build per branch at a time, never cancelled: a run stopped between the delete and the
+# creation of the pre-release would leave the branch with none. A waiting run is replaced by a
+# newer one, so pushes in a row cost at most two builds.
+concurrency:
+  group: desktop-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   installers:
@@ -74,9 +85,21 @@ jobs:
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7
-        if: inputs.tag == ''
+        if: inputs.tag == '' && github.event_name != 'push'
         with:
           name: installers-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.AppImage
+          if-no-files-found: error
+
+      # A push to dev or staging: the installers go to the next job, which publishes them once all
+      # three systems have built.
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: branch-installers-${{ matrix.os }}
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
@@ -92,3 +115,37 @@ jobs:
         run: |
           shopt -s nullglob
           gh release upload "$TAG" apps/desktop/release/*.{exe,dmg,AppImage} --clobber
+
+  # The rolling pre-release of the branch: deleted and made again at the pushed commit, so that its
+  # tag follows the branch and holds only the installers of that commit. Nothing is published when
+  # a system failed to build: the previous installers stay.
+  branch:
+    needs: installers
+    if: github.event_name == 'push' && github.repository == 'neithly-com/nocode-platform'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      # To download the artifacts of this run.
+      actions: read
+    steps:
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="desktop-$BRANCH"
+          # Each system's artifact in a folder of its own, the installers all in `installers/`.
+          gh run download "${{ github.run_id }}" --pattern 'branch-installers-*' --dir artifacts
+          mkdir installers
+          find artifacts -type f -exec mv {} installers/ \;
+          # Only a missing release is ignored: any other failure (rights, API) stops here.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --cleanup-tag --yes
+          fi
+          gh release create "$tag" installers/* \
+            --prerelease --target "$SHA" \
+            --title "Desktop application, $BRANCH" \
+            --notes "Unsigned installers of the desktop application, built from \`$BRANCH\` at ${SHA:0:7}. Replaced at each push to the branch; for an instance that follows \`$BRANCH\`."

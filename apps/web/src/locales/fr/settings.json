@@ -233,13 +233,15 @@
     "results": {
       "linked": "GitHub est relié.",
       "taken": "Ce compte GitHub est relié à un autre compte.",
-      "refused": "GitHub n'a pas abouti. Réessayez."
+      "refused": "GitHub n'a pas abouti. Réessayez.",
+      "disabled": "Ce compte est désactivé."
     }
   },
   "desktop": {
     "title": "Application de bureau",
     "download": "Télécharger l'app de bureau",
     "hint": "La même console dans une fenêtre à part. C'est aussi là que tourne Local, votre projet sur votre ordinateur. Les installeurs ne sont pas encore signés : votre système prévient la première fois.",
+    "none": "Aucun installeur n'est encore publié pour cette version. Réessayez quand sa construction sera finie.",
     "releases": "Toutes les versions",
     "systems": {
       "windows": "Windows",

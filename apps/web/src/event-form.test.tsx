@@ -493,6 +493,8 @@ describe("the form of an event", () => {
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain("amount: z.int().positive().describe(`Le montant, en centimes\nTTC`),");
+    // The same wait: with " !" lost, the first Échap would close the popover.
+    await expect.element(text).not.toHaveAttribute("readonly");
     // The first Échap puts back what is typed, the next closes the popover.
     const written = formats.length;
     await userEvent.keyboard(" !{Escape}");

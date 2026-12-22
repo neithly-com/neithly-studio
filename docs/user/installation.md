@@ -143,6 +143,21 @@ opens it, gives a name, an email address and a password, and is signed in. **Pen
 the links that wait, and each can be revoked. **Remove** signs a person out at once and closes their
 account; what they did in the projects stays.
 
+Other things an admin does to a person, in **People**:
+
+- **Reset the password**: makes a link for someone who forgot theirs. It works once and ends after an
+  hour. Choosing **Stop the current password** also signs them out everywhere now, for an account that
+  may be in other hands. No email is sent: give the link as you like, it is shown only once.
+- **Disable**: the person is signed out at once and cannot sign in again, by password, passkey, GitHub
+  or API key, until you **Enable** them. Nothing they made is lost. You cannot disable yourself, nor the
+  last admin.
+- **Hand the admin role over**: they become an admin and you become a developer, in one move.
+- **Activity**: the sign-ins and sensitive changes of every account (password, address, role,
+  passkeys, GitHub, devices signed out), kept for 180 days.
+
+A new password must be 8 characters at least, not one that everybody tries first (`password123`,
+`12345678`…), and not made of the person's name or email address.
+
 ## 6. Sign in with a passkey
 
 In **Account**, **Passkeys** lists the passkeys of your account. Give one a name (the device, say)
@@ -175,7 +190,8 @@ the same console, in a window: it holds no server, so the tool must run first (s
    top bar (it goes once pressed; a browser cannot tell that the application is installed), in the
    tool, **Preferences**, **Desktop application**, or
    the [last release](https://github.com/neithly-com/nocode-platform/releases/latest): `.exe` for
-   Windows, `.dmg` for macOS, `.AppImage` for Linux (`chmod +x` it, then run it).
+   Windows, `.dmg` for macOS, `.AppImage` for Linux (`chmod +x` it, then run it). A tool that
+   follows `staging` or `dev` offers the installers of that branch, rebuilt at each push.
 2. Open it. The installers are not signed yet, so the system warns the first time: on Windows,
    **More info** then **Run anyway**; on macOS, right-click the application, **Open**.
 3. The application opens `http://localhost:8080`. If your tool is elsewhere, or does not answer, it
