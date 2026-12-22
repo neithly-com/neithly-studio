@@ -355,7 +355,7 @@ describe("the projects of the home page", () => {
 describe("the list view (PRJ-1)", () => {
   /** The names of the rows shown, in their order. */
   const rows = () =>
-    [...document.querySelectorAll("main li > span a")].map((link) => link.textContent);
+    [...document.querySelectorAll("main [role=rowheader] > div a")].map((link) => link.textContent);
 
   it("shows the projects as rows beside the cards, and keeps the choice", async () => {
     const screen = await renderApp("/");
@@ -370,10 +370,35 @@ describe("the list view (PRJ-1)", () => {
     expect(cards()).toEqual([]);
     expect(getPreferences().projectsView).toBe("list");
     await expect.element(screen.getByText(boutique.description)).toBeVisible();
-    await expect
-      .element(screen.getByRole("list", { name: "Environnements de Boutique" }))
-      .toBeVisible();
     await expect.element(screen.getByRole("list", { name: "Tags de Boutique" })).toBeVisible();
+  });
+
+  it("gives each environment a column of its own, Local left out", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/", { keepPreferences: true });
+    await expect.poll(rows).toHaveLength(3);
+
+    const table = screen.getByRole("table", { name: "Projets" });
+    expect(
+      table
+        .getByRole("columnheader")
+        .elements()
+        .map((head) => head.textContent),
+    ).toEqual(["Projet", "Production", "Dev", "Staging", "Recette", "Ouvert", "Raccourcis"]);
+    // Each state is a link to its dashboard, which says it in a word, then its whole sentence.
+    const state = table.getByRole("link", { name: /^Dev.*échecs.*3 échoués en 24 h/ });
+    await expect.element(state).toBeVisible();
+    await expect.element(state).toHaveAttribute("href", "/projects/boutique/environments/dev");
+    // The list has no line to create a project: the button by the search does.
+    expect(screen.getByRole("link", { name: "Créer un projet" }).elements()).toEqual([]);
+  });
+
+  it("keeps its columns when a search leaves one project", async () => {
+    setPreferences({ projectsView: "list" });
+    const screen = await renderApp("/?q=ecole", { keepPreferences: true });
+    await expect.poll(rows).toEqual(["École"]);
+
+    expect(screen.getByRole("columnheader").elements()).toHaveLength(7);
   });
 
   it("opens in the list once chosen, and goes back to the cards", async () => {

@@ -9,7 +9,8 @@
     "typeCapitals_other": "Type {{name}}, with its capital letters.",
     "commits_one": "{{count, number}} commit goes into {{target}}.",
     "commits_other": "{{count, number}} commits go into {{target}}.",
-    "confirm": "{{target}} is the branch of {{environment}}. To confirm, type the name of the environment: <b>{{environment}}</b>"
+    "confirm": "{{target}} is the branch of {{environment}}. To confirm, type the name of the environment: <b>{{environment}}</b>",
+    "done": "{{source}} merged into {{target}}."
   },
   "compare": {
     "loading": "Reading the two branches…",

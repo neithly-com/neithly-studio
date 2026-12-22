@@ -270,6 +270,19 @@ describe("the nodes of an extension in the workflows of a NestJS app", () => {
     run: () => ({ text: 1 }) as unknown as { text: string },
   });
 
+  it("labels the fields of its input, and only them", () => {
+    const base = { name: { en: "Shout", fr: "Crier" }, category: "text", run: () => undefined };
+    const input = z.object({ text: z.string(), loud: z.boolean().optional() });
+    const labelled = defineNode({
+      ...base,
+      input,
+      fields: { text: { label: { en: "Text", fr: "Texte" } } },
+    });
+    expect(labelled.fields).toEqual({ text: { label: { en: "Text", fr: "Texte" } } });
+    // @ts-expect-error -- the input has no such field
+    defineNode({ ...base, input, fields: { txet: { label: { en: "Text", fr: "Texte" } } } });
+  });
+
   it("runs a node with the services the module lends, its input and output checked", async () => {
     const extensions = [demo({ routes: [], nodes: { shout, broken } })];
     const run = nodeRunner(extensions);

@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import { CallsInFlight } from "./calls-in-flight";
 import { decode, encode, encodedSize, type Json, storableText } from "./codec";
+import { isConflict, replayingConflicts } from "./conflicts";
 import type {
   Duration,
   RollbackOptions,
@@ -698,6 +699,8 @@ class DurableContext implements EngineContext {
       this.store.writeStep(tx, this.runId, key, { ...failed, error: caught }),
     );
     const failure = stepFailure(error);
+    // The block is replayed on what Postgres said, which the journal's copy of the error lacks.
+    if (isConflict(thrown)) failure.cause = thrown;
     block.failedStep = { key, write: failed, thrown: failure };
     throw failure;
   }
@@ -755,8 +758,9 @@ class DurableContext implements EngineContext {
     const undosFrom = this.execution.undos.length;
     let failure: Failure | undefined;
     let committed: { value: T; row: StepRow };
-    try {
-      committed = await this.store.transaction(async (tx) => {
+    const seen = new Set(this.execution.seen);
+    const run = () =>
+      this.store.transaction(async (tx) => {
         block.tx = tx;
         const result = await this.settle(() => this.inBlock(block, id, work));
         if (result.failed) {
@@ -774,6 +778,15 @@ class DurableContext implements EngineContext {
         await this.wentOn(tx);
         await this.fault("before-commit", key);
         return { value: result.value, row };
+      });
+    try {
+      committed = await replayingConflicts(this.execution.deps.logger, key, run, () => {
+        // As if the block had not run: its keys are free again, its rows were rolled back.
+        this.execution.seen = new Set(seen);
+        this.execution.undos.splice(undosFrom);
+        this.scopes.delete(id);
+        block.failedStep = undefined;
+        failure = undefined;
       });
     } catch (error) {
       // Rolled back, its steps did nothing: there is nothing to undo.
@@ -877,19 +890,25 @@ class DurableContext implements EngineContext {
     // What the function threw, told apart from a failure of the checkpoint or of the commit.
     let failure: Failure | undefined;
     try {
-      const row = await this.store.transaction(async (tx) => {
-        const result = await this.callFunction({ key, tx }, info, fn);
-        if (result.failed) {
-          failure = result;
-          throw result.error;
-        }
-        await this.fault("before-checkpoint", key);
-        // Only now: held during the function, its lock would stop the heartbeat (see Store.guard).
-        await this.store.guard(tx, this.runId, this.leaseOwner);
-        return this.writeCheckpoint(tx, key, info.attempt, result.value, {
-          startedWithTransaction: true,
-          input,
+      const run = () =>
+        this.store.transaction(async (tx) => {
+          const result = await this.callFunction({ key, tx }, info, fn);
+          if (result.failed) {
+            failure = result;
+            throw result.error;
+          }
+          await this.fault("before-checkpoint", key);
+          // Only now: held during the function, its lock would stop the heartbeat (see
+          // Store.guard).
+          await this.store.guard(tx, this.runId, this.leaseOwner);
+          return this.writeCheckpoint(tx, key, info.attempt, result.value, {
+            startedWithTransaction: true,
+            input,
+          });
         });
+      // Refused for another transaction, it did nothing: not an attempt of the step.
+      const row = await replayingConflicts(this.execution.deps.logger, key, run, () => {
+        failure = undefined;
       });
       return { failed: false, value: row };
     } catch (error) {

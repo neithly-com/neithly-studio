@@ -17,3 +17,6 @@ which `pnpm turbo run openapi --filter={{APP_NAME}}` writes to `openapi.json`.
 
 `/admin/v1` is the admin API the no-code tool reads, behind the key `ADMIN_API_KEY` of the `.env`:
 its routes are described in `/docs`, under "admin".
+
+A request it cannot serve says why: 400, 409, 422, or 503 when the database is away or too busy.
+A body with a field its schema does not have is refused, unless the schema is a `z.looseObject`.

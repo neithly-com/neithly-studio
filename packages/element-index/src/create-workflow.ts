@@ -16,17 +16,22 @@ import {
 import { quoted, Refusal, refuse, Writer } from "./edit-writer";
 import { resolveImport } from "./places";
 import { classes, importsOf } from "./read-file";
+import {
+  checkRoutePath,
+  NEW_ROUTE_METHODS,
+  type NewRouteMethod,
+  parameterZod,
+  pathParametersOf,
+} from "./route-path";
 import { say } from "./say";
 import { children } from "./syntax";
+
+export { checkRoutePath, NEW_ROUTE_METHODS, type NewRouteMethod, pathParametersOf };
 
 // A new workflow, written where the project's conventions want it (V3-nouvel-element, lot 8 of
 // the big test): its file, its class in the providers of its module, and, for an HTTP trigger, its
 // route in the controller of that module, created and listed when the module has none. In a
 // generated app `route` only describes the workflow to the admin API: the controller serves it.
-
-/** The methods the route of a new workflow answers. */
-export const NEW_ROUTE_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
-export type NewRouteMethod = (typeof NEW_ROUTE_METHODS)[number];
 
 /**
  * The codes the route of a new workflow may answer. Nest answers 201 to a POST and 200 to the
@@ -97,19 +102,8 @@ const KEY_GUARD = "#src/apps/api-key.guard";
 /** The methods whose input comes in the body; the others take it from the query. */
 const WITH_BODY = new Set<NewRouteMethod>(["POST", "PUT", "PATCH"]);
 
-/** A parameter of a path, as Nest and the engine write it: `:id`, alone between two `/`. */
-const PARAMETER = /^:[A-Za-z_]\w*$/;
-
 /** Whether a text is written as the engine wants a slug. */
 export const isSlug = (text: string) => SLUG.test(text);
-
-/** The parameters of a route's path, in their order: `/orders/:id/lines/:line` gives `id`, `line`. */
-export function pathParametersOf(path: string) {
-  return path
-    .split("/")
-    .filter((segment) => PARAMETER.test(segment))
-    .map((segment) => segment.slice(1));
-}
 
 /** The slug a name suggests: `Prévenir le transporteur` gives `prevenir-le-transporteur`. */
 export function slugOf(name: string) {
@@ -154,18 +148,7 @@ export function checkNewWorkflow(workflow: NewWorkflow): string | undefined {
     if (status !== undefined && !(NEW_ROUTE_STATUSES as readonly number[]).includes(status)) {
       return say("create.status", { status, statuses: NEW_ROUTE_STATUSES.join(", ") });
     }
-    if (!path.startsWith("/")) return say("create.pathStart");
-    const segments = path.split("/");
-    if (segments.some((segment) => segment.includes(":") && !PARAMETER.test(segment))) {
-      return say("create.pathParameter");
-    }
-    const parameters = pathParametersOf(path);
-    const twice = parameters.find((name, at) => parameters.indexOf(name) !== at);
-    if (twice !== undefined) return say("create.pathTwice", { name: twice });
-    const plain = segments.filter((segment) => !PARAMETER.test(segment)).join("/");
-    if (!/^[\w\-.~/]*$/.test(plain)) {
-      return say("create.pathCharacters");
-    }
+    return checkRoutePath(path);
   } else if (
     APP_SOURCE.exec(workflow.trigger.event.path)?.[1] !==
     APP_SOURCE.exec(`${workflow.folder}/`)?.[1]
@@ -191,9 +174,7 @@ function workflowSource(workflow: NewWorkflow) {
     // Exported: the controller validates the request with it. A parameter of the path is a field
     // of it, an uuid when it names a row (`:id`, `:orderId`), as the keys of the tables are: a
     // malformed one is refused before the database. Its type is changed in the fields of the input.
-    const fields = pathParametersOf(path).map(
-      (name) => `${name}: ${/^id$|Id$/.test(name) ? "z.uuid()" : "z.string()"}`,
-    );
+    const fields = pathParametersOf(path).map((name) => `${name}: ${parameterZod(name)}`);
     declarations.push(
       `export const ${input} = z.object(${fields.length > 0 ? `{ ${fields.join(", ")} }` : "{}"});`,
       `type Input = z.output<typeof ${input}>;`,
@@ -376,6 +357,51 @@ function httpCodeOf(trigger: NewTrigger) {
 }
 
 /**
+ * The method of a controller that serves the route of a workflow, its decorators aside: what it
+ * takes from the request, by the method and the path, and the run it asks of `Workflows`.
+ */
+export function handlerOf(
+  route: {
+    handler: string;
+    className: string;
+    input: string;
+    method: NewRouteMethod;
+    path: string;
+    /** The field of the controller that holds `Workflows`. */
+    field: string;
+  },
+  unit: string,
+) {
+  const { handler, className, input, method, path, field } = route;
+  const from = WITH_BODY.has(method) ? "Body" : "Query";
+  const value = from === "Body" ? "body" : "query";
+  const parameters = pathParametersOf(path);
+  if (parameters.length === 0) {
+    return [
+      `async ${handler}(@${from}({ schema: ${input} }) ${value}: z.output<typeof ${input}>) {`,
+      `${unit}return this.${field}.run(${className}, ${value});`,
+      "}",
+    ];
+  }
+  // The path gives its parameters, the body or the query the rest of the input: both are
+  // derived from the input, so a field added to it later reaches the route without a change.
+  // From its fields alone, as zod cuts no object that has a rule of its own (« Contrainte sur
+  // l'ensemble »): the app would not start. `Workflows.run` checks the whole, rules included.
+  const fields = `z.object(${input}.shape)`;
+  const picked = `{ ${parameters.map((name) => `${name}: true`).join(", ")} }`;
+  const names = parameters.map((name) => quoted(name)).join(" | ");
+  const output = `z.output<typeof ${input}>`;
+  return [
+    `async ${handler}(`,
+    `${unit}@Param({ schema: ${fields}.pick(${picked}) }) params: Pick<${output}, ${names}>,`,
+    `${unit}@${from}({ schema: ${fields}.omit(${picked}) }) ${value}: Omit<${output}, ${names}>,`,
+    ") {",
+    `${unit}return this.${field}.run(${className}, { ...${value}, ...params });`,
+    "}",
+  ];
+}
+
+/**
  * The route of `workflow` at the end of the class of a controller, which receives `Workflows` in
  * its constructor, one made when it has none: whether it was made. Its imports are not written:
  * the caller writes them.
@@ -426,9 +452,6 @@ function routeIn(
     const open = body.firstChild!;
     writer.change(open.to, open.to, `\n${made}\n`);
   }
-  const from = WITH_BODY.has(method) ? "Body" : "Query";
-  const value = from === "Body" ? "body" : "query";
-  const parameters = pathParametersOf(path);
   const code = httpCodeOf(workflow.trigger);
   const decorators = [
     // Its name and its documentation, read in the decorator of the workflow when the app starts:
@@ -438,33 +461,10 @@ function routeIn(
     ...(code === undefined ? [] : [`@HttpCode(${code})`]),
     ...(guardsRoute(workflow, keyed) ? ["@ForKey()"] : []),
   ];
-  let route: string[];
-  if (parameters.length === 0) {
-    route = [
-      ...decorators,
-      `async ${handler}(@${from}({ schema: ${input} }) ${value}: z.output<typeof ${input}>) {`,
-      `${unit}return this.${field}.run(${className}, ${value});`,
-      "}",
-    ];
-  } else {
-    // The path gives its parameters, the body or the query the rest of the input: both are
-    // derived from the input, so a field added to it later reaches the route without a change.
-    // From its fields alone, as zod cuts no object that has a rule of its own (« Contrainte sur
-    // l'ensemble »): the app would not start. `Workflows.run` checks the whole, rules included.
-    const fields = `z.object(${input}.shape)`;
-    const picked = `{ ${parameters.map((name) => `${name}: true`).join(", ")} }`;
-    const names = parameters.map((name) => quoted(name)).join(" | ");
-    const output = `z.output<typeof ${input}>`;
-    route = [
-      ...decorators,
-      `async ${handler}(`,
-      `${unit}@Param({ schema: ${fields}.pick(${picked}) }) params: Pick<${output}, ${names}>,`,
-      `${unit}@${from}({ schema: ${fields}.omit(${picked}) }) ${value}: Omit<${output}, ${names}>,`,
-      ") {",
-      `${unit}return this.${field}.run(${className}, { ...${value}, ...params });`,
-      "}",
-    ];
-  }
+  let route = [
+    ...decorators,
+    ...handlerOf({ handler, className, input, method, path, field }, unit),
+  ];
   route = route.map((line) => `${unit}${line}`);
   // After the last member, a blank line between; in an empty class, after the constructor made.
   const close = body.lastChild!;

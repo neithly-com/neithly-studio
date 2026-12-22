@@ -415,9 +415,12 @@ export function ApplicationCards({
                 <>
                   <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
                     <span className={look.tone}>{look.short}</span>
-                    <code className="min-w-0 font-mono text-xs wrap-anywhere text-muted-foreground">
-                      {deployment.url}
-                    </code>
+                    {/* That of Dev is one of the server of the tool, which nothing else reaches. */}
+                    {environment?.deployedByTool !== true && (
+                      <code className="min-w-0 font-mono text-xs wrap-anywhere text-muted-foreground">
+                        {deployment.url}
+                      </code>
+                    )}
                   </p>
                   {state && state.state !== "up" ? (
                     <div className="flex flex-col gap-1 text-sm">

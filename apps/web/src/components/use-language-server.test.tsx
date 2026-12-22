@@ -79,4 +79,57 @@ describe("the language server and the checks that install the branch", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(other).not.toHaveBeenCalled();
   });
+
+  // The editor starts the install of a branch that has none (C14): the server answers
+  // « installing », and goes when its job ends, whatever the way it ends.
+  describe("the install the editor starts", () => {
+    const installJob = (status: "running" | "passed" | "failed") => ({
+      ...job("passed"),
+      kind: "install",
+      status,
+      endedAt: status === "running" ? null : "2026-12-22T06:01:00Z",
+    });
+    const jobsOf = (install: unknown[]) =>
+      http.get("*/projects/:projectId/repository/jobs", ({ request }) =>
+        HttpResponse.json({
+          jobs: new URL(request.url).searchParams.get("kind") === "install" ? install : [],
+        }),
+      );
+
+    it("waits while the install runs, then connects again when it passed or failed", async () => {
+      let jobs: unknown[] = [installJob("running")];
+      worker.use(
+        http.get("*/projects/:projectId/repository/jobs", ({ request }) =>
+          HttpResponse.json({
+            jobs: new URL(request.url).searchParams.get("kind") === "install" ? jobs : [],
+          }),
+        ),
+      );
+      const reconnect = vi.fn();
+      await render(probe("installing", reconnect));
+      // Past the pause it takes once the jobs are quiet, and the two seconds between two reads.
+      await new Promise((resolve) => setTimeout(resolve, 3_500));
+      expect(reconnect).not.toHaveBeenCalled();
+
+      jobs = [installJob("failed")];
+      await expect.poll(() => reconnect.mock.calls.length, { timeout: 6_000 }).toBeGreaterThan(0);
+    }, 20_000);
+
+    it("connects again a server told « installing » when no job of the branch runs", async () => {
+      worker.use(jobsOf([installJob("passed")]));
+      const reconnect = vi.fn();
+      await render(probe("installing", reconnect));
+      await expect.poll(() => reconnect.mock.calls.length, { timeout: 5_000 }).toBeGreaterThan(0);
+    });
+
+    it("does not connect again a server that is ready, nor one that failed to install", async () => {
+      worker.use(jobsOf([installJob("failed")]));
+      const reconnect = vi.fn();
+      for (const status of ["ready", "install-failed"] as const) {
+        await render(probe(status, reconnect));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2_500));
+      expect(reconnect).not.toHaveBeenCalled();
+    });
+  });
 });

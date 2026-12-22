@@ -24,6 +24,8 @@ If **profile: promotion command** names one for this target, it does parts 1 to 
 - It stops because a check is missing: run that check on the commit, and use the option that says it passed only if it did.
 - It stops (red CI, branches that diverged): report why, with the link to the run. Never push the target branch by hand instead. Run the failed jobs again only when the cause is a known unstable test, once, and say so.
 
+If the profile says that the CI promotes to this target by itself, do nothing unless that failed.
+
 ## 1. Prepare
 1. Read the release checklist (**profile: release checklist**) and follow it over anything below.
 2. List commits and PRs between source and target (`git log target..source`, PRs merged into the source), following **profile: branches**.

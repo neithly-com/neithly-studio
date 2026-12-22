@@ -76,19 +76,20 @@ import { CsvTable } from "#src/components/csv-table";
 import { ElementHeading, useElementFile, withKnownTrigger } from "#src/components/element-heading";
 import { linkTargets } from "#src/components/element-links";
 import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
+import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import type { Constrain } from "#src/components/field-constraints";
 import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { InstallFailure } from "#src/components/install-failure";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
 import { MarkdownPreview, pageLinks } from "#src/components/markdown-preview";
 import {
   AddPartMenu,
   type KnownEvent,
   type KnownFunctionStep,
-  type KnownNode,
   type KnownWorkflow,
 } from "#src/components/organigram/add-part-menu";
 import { ConstantsContext, useConstants } from "#src/components/organigram/constants";
@@ -105,6 +106,7 @@ import type { KnownTable, ValuesContext } from "#src/components/organigram/part-
 import { Pile } from "#src/components/organigram/pile";
 import { ProblemsContext } from "#src/components/organigram/problem-mark";
 import { RouteAccess } from "#src/components/organigram/route-access";
+import { RouteField } from "#src/components/organigram/route-field";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { columnValueType, summable } from "#src/components/organigram/value-types";
@@ -286,7 +288,7 @@ export function FilePane({
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
   onErrors?: ((path: string, errors: number) => void) | undefined;
 }) {
-  const { t, i18n } = useTranslation(["editor", "workflows", "common", "repository"]);
+  const { t } = useTranslation(["editor", "workflows", "common", "repository"]);
   const queryClient = useQueryClient();
   const titleId = useId();
   const draftKey = useMemo(
@@ -898,32 +900,9 @@ export function FilePane({
       .toSorted((a, b) => `${a.slug}.${a.method}`.localeCompare(`${b.slug}.${b.method}`));
   }, [index.data, path, appSource]);
 
-  // The nodes of the modules of the project (ADR 0051), in the language shown: a step runs one
-  // through `src/extensions.ts` of the app, which the tool writes when a module is added.
-  const nodes = useMemo(() => {
-    const french = i18n.language.startsWith("fr");
-    return (index.data?.elements ?? [])
-      .flatMap((element): KnownNode[] => {
-        if (element.kind !== "node" || element.extension === undefined) return [];
-        const label = element.label?.[french ? "fr" : "en"] ?? element.slug;
-        const call = element.calledAs?.find((each) => appSource === `apps/${each.app}/src/`);
-        return [
-          {
-            extension: element.extension,
-            slug: element.slug,
-            label,
-            does: element.description?.[french ? "fr" : "en"] ?? label,
-            category: element.category ?? element.extension,
-            ...(element.icon === undefined ? {} : { icon: element.icon }),
-            fields: (element.schema?.fields ?? [])
-              .filter((field) => field.parent === undefined)
-              .map(({ name, type, array, optional }) => ({ name, type, array, optional })),
-            ...(call ? { call: { object: call.object, function: call.function } } : {}),
-          },
-        ];
-      })
-      .toSorted((a, b) => a.label.localeCompare(b.label));
-  }, [index.data, i18n.language, appSource]);
+  // The nodes of the modules of the project (ADR 0051): a step runs one through
+  // `src/extensions.ts` of the app, which the tool writes when a module is added.
+  const nodes = useNodesOf(index.data?.elements, path);
 
   // The tables a database step can name, as the file would import them: a package's from the
   // package (`@repo/db`, as the reader resolves it), its application's from their file.
@@ -1877,104 +1856,108 @@ export function FilePane({
       )}
       {flowView && elementFile && (
         <div className="relative min-h-0 flex-1">
-          <FlowCharts
-            path={path}
-            text={elementFile.text}
-            flows={flows}
-            view={flowView}
-            workflows={allWorkflows}
-            onShowCode={showCode}
-            onOpen={(other) => onOpen?.(other)}
-          />
+          <KnownNodes nodes={nodes}>
+            <FlowCharts
+              path={path}
+              text={elementFile.text}
+              flows={flows}
+              view={flowView}
+              workflows={allWorkflows}
+              onShowCode={showCode}
+              onOpen={(other) => onOpen?.(other)}
+            />
+          </KnownNodes>
         </div>
       )}
       {codeHidden && chart && (
-        <div className="relative min-h-0 flex-1">
-          {/* Behind another tab, the chart waits: each write of a setting or of the documentation
+        <KnownNodes nodes={nodes}>
+          <div className="relative min-h-0 flex-1">
+            {/* Behind another tab, the chart waits: each write of a setting or of the documentation
               moves the whole outline, which it would draw again for nobody to see. */}
-          <Activity mode={stepsHidden ? "hidden" : "visible"}>
-            <ProblemsContext value={elementFile?.problems ?? []}>
-              <ConstantsContext value={named}>
-                <NodeMenu
-                  outline={chart.workflow.outline}
-                  writes={readOnly === undefined}
-                  locked={mergeLocked}
-                  isUndo={(node) => undoesStep(chart.workflow.outline, node)}
-                  onOpen={(node, why) => {
-                    const serial = visual.open(node);
-                    setOpenFor(why && { serial, why });
-                  }}
-                  onShowCode={showCode}
-                >
-                  <div className="h-full">
-                    {organigram ? (
-                      <Organigram
-                        {...chart}
-                        {...(visual.addInRun && {
-                          adds: { near: visual.add, inRun: visual.addInRun },
-                        })}
-                        locked={mergeLocked}
-                      />
-                    ) : (
-                      <Pile
-                        {...chart}
-                        {...(visual.addInRun && {
-                          adds: { near: visual.add, inRun: visual.addInRun },
-                          onRename: (node: OutlineNode, name: string) =>
-                            visual.edit({ kind: "rename", at: node.at.from, name }),
-                        })}
-                        locked={mergeLocked}
-                      />
-                    )}
-                  </div>
-                </NodeMenu>
-              </ConstantsContext>
-            </ProblemsContext>
-          </Activity>
-          {visual.adding && (
-            <AddPartMenu
-              open={visual.adding.open}
-              onOpenChange={(open) => {
-                if (open) visual.reopenAdding();
-                else visual.stopAdding();
-              }}
-              anchor={visual.adding.opener}
-              where={visual.adding.where}
-              events={events}
-              tables={tables}
-              workflows={workflows}
-              functions={functions}
-              nodes={nodes}
-              indexed={indexed}
-              create={creatingHere}
-              // While it merges, adding waits, as for an edit on its way: no part is refused for
-              // it, and no refusal stays once it ends.
-              waiting={visual.editing || mergeLocked}
-              preview={visual.previewAdd}
-              onAdd={visual.submitAdd}
-            />
-          )}
-          {chosen && workflow && (
-            <StepDrawer
-              key={visual.serial}
-              node={chosen}
-              undoing={undoesStep(workflow.outline, chosen)}
-              onClose={visual.close}
-              onShowCode={showCode}
-              onEdit={visual.edit}
-              onAdd={visual.add}
-              busy={visual.editing}
-              hidden={stepsHidden}
-              readOnly={readOnly}
-              locked={mergeLocked}
-              values={values}
-              text={outline?.text}
-              path={path}
-              action={visual.action}
-              openFor={openFor && openFor.serial === visual.serial ? openFor.why : undefined}
-            />
-          )}
-        </div>
+            <Activity mode={stepsHidden ? "hidden" : "visible"}>
+              <ProblemsContext value={elementFile?.problems ?? []}>
+                <ConstantsContext value={named}>
+                  <NodeMenu
+                    outline={chart.workflow.outline}
+                    writes={readOnly === undefined}
+                    locked={mergeLocked}
+                    isUndo={(node) => undoesStep(chart.workflow.outline, node)}
+                    onOpen={(node, why) => {
+                      const serial = visual.open(node);
+                      setOpenFor(why && { serial, why });
+                    }}
+                    onShowCode={showCode}
+                  >
+                    <div className="h-full">
+                      {organigram ? (
+                        <Organigram
+                          {...chart}
+                          {...(visual.addInRun && {
+                            adds: { near: visual.add, inRun: visual.addInRun },
+                          })}
+                          locked={mergeLocked}
+                        />
+                      ) : (
+                        <Pile
+                          {...chart}
+                          {...(visual.addInRun && {
+                            adds: { near: visual.add, inRun: visual.addInRun },
+                            onRename: (node: OutlineNode, name: string) =>
+                              visual.edit({ kind: "rename", at: node.at.from, name }),
+                          })}
+                          locked={mergeLocked}
+                        />
+                      )}
+                    </div>
+                  </NodeMenu>
+                </ConstantsContext>
+              </ProblemsContext>
+            </Activity>
+            {visual.adding && (
+              <AddPartMenu
+                open={visual.adding.open}
+                onOpenChange={(open) => {
+                  if (open) visual.reopenAdding();
+                  else visual.stopAdding();
+                }}
+                anchor={visual.adding.opener}
+                where={visual.adding.where}
+                events={events}
+                tables={tables}
+                workflows={workflows}
+                functions={functions}
+                nodes={nodes}
+                indexed={indexed}
+                create={creatingHere}
+                // While it merges, adding waits, as for an edit on its way: no part is refused for
+                // it, and no refusal stays once it ends.
+                waiting={visual.editing || mergeLocked}
+                preview={visual.previewAdd}
+                onAdd={visual.submitAdd}
+              />
+            )}
+            {chosen && workflow && (
+              <StepDrawer
+                key={visual.serial}
+                node={chosen}
+                undoing={undoesStep(workflow.outline, chosen)}
+                onClose={visual.close}
+                onShowCode={showCode}
+                onEdit={visual.edit}
+                onAdd={visual.add}
+                busy={visual.editing}
+                hidden={stepsHidden}
+                readOnly={readOnly}
+                locked={mergeLocked}
+                values={values}
+                text={outline?.text}
+                path={path}
+                action={visual.action}
+                openFor={openFor && openFor.serial === visual.serial ? openFor.why : undefined}
+              />
+            )}
+          </div>
+        </KnownNodes>
       )}
       <div
         className={cn(
@@ -2065,6 +2048,8 @@ export function FilePane({
       )}
       {(!codeHidden || csvTable) && (
         <FileStatusBar
+          projectId={project.id}
+          branch={branch}
           text={text}
           table={csvTable}
           language={language}
@@ -2217,6 +2202,20 @@ export function FilePane({
                 onRule={onRule}
                 onAddRule={onAddRule}
                 onOpen={onOpen}
+                route={
+                  index.drafts &&
+                  workflow.trigger.type === "http" && (
+                    <RouteField
+                      projectId={project.id}
+                      branch={branch}
+                      drafts={index.drafts}
+                      workflow={workflow}
+                      trigger={workflow.trigger}
+                      locked={locked}
+                      onEdit={onWorkflowEdit}
+                    />
+                  )
+                }
                 routeAccess={
                   index.drafts && (
                     <RouteAccess
@@ -2255,6 +2254,8 @@ export function FilePane({
 
 /** The bar under the editor: the language and its server, the line endings, the caret, the lines. */
 function FileStatusBar({
+  projectId,
+  branch,
   text,
   table = false,
   language,
@@ -2265,6 +2266,8 @@ function FileStatusBar({
   readAt,
   onReread,
 }: {
+  projectId: string;
+  branch: string;
   text: string;
   /** A CSV shown as its table: its rows are counted, and there is no caret to say. */
   table?: boolean;
@@ -2295,15 +2298,28 @@ function FileStatusBar({
       <span>{LANGUAGE_NAMES[language]}</span>
       {languageServer && (
         <span role="status" className="flex items-center gap-1 font-sans">
-          <span>
-            {(language === "python" ? PYTHON_STATUS_TEXT : STATUS_TEXT)[languageServer.status]}
-          </span>
+          {languageServer.status === "install-failed" ? (
+            <InstallFailure
+              projectId={projectId}
+              branch={branch}
+              onRetry={() => languageServer.reconnect(true)}
+            />
+          ) : languageServer.status === "installing" ? (
+            <span className="flex items-center gap-1.5">
+              <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+              {STATUS_TEXT.installing}
+            </span>
+          ) : (
+            <span>
+              {(language === "python" ? PYTHON_STATUS_TEXT : STATUS_TEXT)[languageServer.status]}
+            </span>
+          )}
           {RECONNECTS[languageServer.status] && (
             <Button
               variant="ghost"
               size="sm"
               className="h-6 px-1.5 text-xs"
-              onClick={languageServer.reconnect}
+              onClick={() => languageServer.reconnect()}
             >
               {t("bar.reconnect")}
             </Button>

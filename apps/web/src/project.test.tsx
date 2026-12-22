@@ -12,7 +12,7 @@ import {
   getReadEnvironmentHealthMockHandler,
 } from "#src/api/generated/api.msw";
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
-import { health, LOCAL, linkedRepository, MAIN_API, project } from "#src/test-fixtures";
+import { health, LOCAL, linkedRepository, MAIN_API, onTheTool, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const SITE = "0198f0b2-0000-7000-8000-0000000000d1";
@@ -116,6 +116,19 @@ describe("the view of a project", () => {
     await expect.element(api.getByText("http://localhost:3000")).toBeVisible();
     await expect.element(api.getByText(/^2 échecs en 24 h, dernier/)).toBeVisible();
     await expect.element(cellOf(screen, 2, 0).getByText("HTTP 200")).toBeVisible();
+  });
+
+  it("gives no address for an application of Dev, and those of the other environments (ADR 0020)", async () => {
+    worker.use(getListProjectsMockHandler({ projects: [onTheTool(boutique)] }));
+    const screen = await renderApp(page);
+
+    await expect
+      .element(cellOf(screen, 1, 0).getByRole("link", { name: /^Répond :/ }))
+      .toBeVisible();
+    await expect.element(screen.getByText(/127\.0\.0\.1/)).not.toBeInTheDocument();
+    await expect
+      .element(cellOf(screen, 1, 1).getByText("https://api.boutique.example"))
+      .toBeVisible();
   });
 
   it("tells a refused key, and leads to where it is replaced", async () => {

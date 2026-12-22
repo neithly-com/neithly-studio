@@ -51,6 +51,10 @@ export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
       // What runs the tests of a project once installed, after `pnpm`: the generated tests and
       // those the project wrote (ADR 0042).
       TEST_ARGS: z.string().default("turbo run test --output-logs=errors-only"),
+      // The days after which the dependencies of a branch nobody opened or ran are removed, and
+      // the packages no branch uses any more with them (0: never). Installed again, in seconds,
+      // when the branch is opened.
+      INACTIVE_BRANCH_DAYS: z.coerce.number().int().min(0).default(14),
       // The longest a step of a job (an install, the checks) may run.
       JOB_STEP_TIMEOUT_MS: z.coerce
         .number()
