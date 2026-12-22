@@ -271,6 +271,10 @@
     },
     "seeDeployment": "See the deployment",
     "settings": "Environment settings",
-    "openEditor": "Open the editor"
+    "openEditor": "Open the editor",
+    "noApi": {
+      "heading": "No API in {{name}}",
+      "body": "This page reads the APIs, and a website has none."
+    }
   }
 }

@@ -156,13 +156,12 @@ export function OutageCard({
     environment.deployedByTool && !deploymentShown ? (
       <Deployment project={project} place={place} />
     ) : undefined;
-  // Local's address is this machine's: nothing to mend in its settings from here.
-  const settings =
-    environment.deployedByTool || environment.readByBrowser ? undefined : (
-      <Link {...environmentSettingsLink(place)} className={buttonVariants({ variant: "outline" })}>
-        {t("outage.settings")}
-      </Link>
-    );
+  // Where an address or a key is mended; not Dev's, which are the tool's.
+  const settings = environment.deployedByTool ? undefined : (
+    <Link {...environmentSettingsLink(place)} className={buttonVariants({ variant: "outline" })}>
+      {t("outage.settings")}
+    </Link>
+  );
   // A retry where the state may change by itself: no answer, an error of the API, and Local,
   // mended on this machine.
   const retries =
@@ -189,6 +188,11 @@ export function OutageCard({
       </>
     );
   const cause = "problem" in outage ? causeOf(outage) : undefined;
+  // Web apps alone are there and answer: what these pages lack is an API, not an application.
+  // Read by the page already: the same query, not another one.
+  const health = useEnvironmentHealth(place);
+  const webOnly =
+    outage.kind === "none" && health.data?.applications.some((one) => one.http !== null) === true;
   return (
     // A failure is said at once; a deploy under way or an empty environment is not one.
     <div role={outage.kind === "offline" || outage.kind === "unreadable" ? "alert" : "status"}>
@@ -199,7 +203,9 @@ export function OutageCard({
         className="mx-auto my-12 max-w-lg"
         heading={
           <h2 className="text-lg font-semibold text-foreground">
-            {t(`outage.${outage.kind}.heading`, { name })}
+            {webOnly
+              ? t("outage.noApi.heading", { name })
+              : t(`outage.${outage.kind}.heading`, { name })}
           </h2>
         }
         actions={actions}
@@ -212,7 +218,9 @@ export function OutageCard({
             : outage.kind === "offline" && outage.problem === "blocked"
               ? // The tool refuses to connect there: not the application that is silent.
                 `${problemSaid(outage.problem, environment)}.`
-              : t(`outage.${outage.kind}.body`)}
+              : webOnly
+                ? t("outage.noApi.body")
+                : t(`outage.${outage.kind}.body`)}
         </p>
         {cause !== undefined && <p className="font-mono text-xs wrap-anywhere">{cause}</p>}
       </StateBlock>

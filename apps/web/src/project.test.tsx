@@ -131,6 +131,27 @@ describe("the view of a project", () => {
       .toBeVisible();
   });
 
+  // With no API, the web apps say how an environment does: never « checking » for ever.
+  it.each([
+    ["answers", { state: "up" as const, http: { status: 200 } }, /Production : Joignable/],
+    ["does not answer", { state: "unreachable" as const, http: null }, /Production : Hors ligne/],
+  ])("says on the list how web apps alone do when one %s", async (_, site, name) => {
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+        HttpResponse.json({
+          ...health,
+          applications: [
+            { applicationId: SITE, self: null, revision: null, figures: null, ...site },
+          ],
+          environment: { state: "none" },
+        }),
+      ),
+    );
+    const screen = await renderApp("/");
+
+    await expect.element(screen.getByRole("link", { name })).toBeVisible();
+  });
+
   it("tells a refused key, and leads to where it is replaced", async () => {
     const screen = await renderApp(page);
     const cell = cellOf(screen, 1, 1);

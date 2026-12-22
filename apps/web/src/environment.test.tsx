@@ -216,6 +216,24 @@ describe("the overview of an environment", () => {
     await expect.element(screen.getByRole("heading", { name: / ne répond pas$/ })).toBeVisible();
   });
 
+  it("says an environment of web apps alone has no API, not that it has no application", async () => {
+    const down = healthFrom({ state: "unreachable", message: "no answer within 5 s" });
+    const site = { ...down.applications[0]!, state: "up" as const, http: { status: 200 } };
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        applications: [site],
+        notices: down.notices,
+        checkedAt: down.checkedAt,
+        environment: { state: "none" },
+      }),
+    );
+    const screen = await renderApp(`${page}/monitoring`);
+
+    await expect.element(screen.getByRole("heading", { name: /^Aucune API dans / })).toBeVisible();
+    // The web app keeps its row: it is there.
+    await expect.element(screen.getByRole("region", { name: "Applications" })).toBeVisible();
+  });
+
   it("says an environment the project does not have, with the way home", async () => {
     const screen = await renderApp(
       `/projects/boutique/environments/0198f0b2-0000-7000-8000-0000000000ff`,

@@ -91,7 +91,19 @@ export function summaryOf(
     };
   }
   const found = stateOf(health);
-  if (found === "none" && !isError && (health?.applications.length ?? 0) === 0) {
+  // With no API, the web apps say how the environment does: they answer, or they are its outage.
+  if (found === "none" && !isError && health && health.applications.length > 0) {
+    const short = outage && outage.kind !== "none" ? outageWord(outage.kind) : undefined;
+    return {
+      kind: short === undefined ? "up" : "problem",
+      outage: short === undefined ? undefined : outage!.kind,
+      text: short ?? i18n.t("environments:health.up"),
+      short: short ?? i18n.t("environments:health.up"),
+      failed: 0,
+      hours: undefined,
+    };
+  }
+  if (found === "none" && !isError) {
     return {
       kind: "none",
       outage: "none",

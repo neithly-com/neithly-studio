@@ -443,6 +443,23 @@ describe("the code Dev runs", () => {
     expect(card.getByRole("button", { name: "Réessayer" }).query()).toBeNull();
   });
 
+  it("keeps the deploy of Dev under the card when no application is deployed there", async () => {
+    worker.use(
+      getReadDevMockHandler({ ...failed, job: deploy("passed", [step("start", "passed")]) }),
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: [],
+        environment: { state: "none" },
+      }),
+    );
+    const screen = await renderApp(page);
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucune application dans Dev" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Redéployer" })).toBeVisible();
+  });
+
   // Under « Dernier déploiement réussi », « Clé refusée : vérifiez la clé ADMIN_API_KEY », and a
   // link to replace a key nobody but the tool has; green by itself 15 s later (test of 2026-12-15,
   // K3).
