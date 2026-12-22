@@ -455,6 +455,7 @@ export function ApplicationView({
                 routes={routes}
                 base={deployment.url}
                 place={place}
+                branch={environment.branch}
                 workflowOf={workflowOf}
               />
             ),

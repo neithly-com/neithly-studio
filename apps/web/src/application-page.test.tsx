@@ -674,6 +674,48 @@ describe("the page of an application", () => {
       .toBeGreaterThan(0);
   });
 
+  it("tells a route an extension brought from the project's own, even one it moved (R56)", async () => {
+    worker.use(
+      getReadApplicationRoutesMockHandler(apiRoutes),
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...boutique,
+            environments: boutique.environments.map((environment) => ({
+              ...environment,
+              branch: "dev",
+            })),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "dev",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: {},
+              tables: [],
+              // Written `:id`, as the code does; the page of the API says `{id}`.
+              routes: [{ method: "POST", path: "/orders/:id/pay" }],
+              overrides: {},
+            },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp(`${api}?tab=routes`);
+    const section = screen.getByRole("region", { name: "Routes" });
+
+    await expect.element(section.getByText("/orders/{id}/pay")).toBeVisible();
+    const row = (path: string) => section.getByText(path).element().closest("summary")!;
+    await expect.poll(() => row("/orders/{id}/pay").textContent).toContain("basic-auth");
+    expect(row("/health").textContent).not.toContain("basic-auth");
+  });
+
   it("lists the routes of the admin API apart, last, marked « système », and counts only the project's (ADR 0022)", async () => {
     worker.use(
       getReadApplicationRoutesMockHandler({
