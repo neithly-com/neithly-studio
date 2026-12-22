@@ -1,4 +1,11 @@
-import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  isolateHistory,
+  redo,
+  undo,
+} from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
@@ -128,6 +135,9 @@ export interface FileEditorHandle {
    * Ctrl Z takes back as it does typing.
    */
   replace: (text: string) => void;
+  /** Takes back the last change, or makes it again, from a view that hides the editor. */
+  undo: () => void;
+  redo: () => void;
   /**
    * Puts the caret on a line, at a character of it (its start by default), in the middle of the
    * view.
@@ -417,6 +427,8 @@ export default function FileEditor({
           userEvent: "input.visual",
         });
       },
+      undo: () => void undo(editor),
+      redo: () => void redo(editor),
       measure: () => editor.requestMeasure(),
       goTo: (line, character = 0, endLine) => {
         const { doc } = editor.state;

@@ -358,9 +358,15 @@
   },
   "nodeMenu": {
     "label": "Actions on {{name}}",
+    "labelSeveral_one": "Actions on {{count, number}} node",
+    "labelSeveral_other": "Actions on {{count, number}} nodes",
     "open": "Open",
     "rename": "Rename",
     "showCode": "See in the code",
+    "wrap": "Put in a block",
+    "takeOut": "Take out of {{name}}",
+    "takeOutOfBlock": "Take out of the block",
+    "unwrap": "Take the block off, keep the nodes",
     "delete": "Delete"
   },
   "database": {
@@ -580,7 +586,7 @@
     "all": "All",
     "none": "None",
     "unknown": "All the columns: the project does not say which its table has.",
-    "noneReturned": "No field picked: pick the ones to return. The write does not change before that.",
+    "noneReturned": "No field picked: the step returns nothing.",
     "noneKept": "No field picked: pick the ones to keep. The read does not change before that.",
     "eachRow": "Each row: <code>{{shape}}</code>",
     "oneRow": "One row: <code>{{shape}}</code>"

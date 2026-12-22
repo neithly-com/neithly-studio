@@ -1172,7 +1172,7 @@ export function FileExplorer({
                 <>
                   <MenuItem
                     icon={<FilePlus aria-hidden />}
-                    label={t("create.file")}
+                    label={t("explorer.newFile")}
                     disabled={readOnly || !onCreateFile}
                     onClick={() => {
                       opened.current = "field";

@@ -64,12 +64,11 @@
       "file": "Fichier",
       "page": "Page",
       "project": "Projet",
-      "overview": "Vue d'ensemble",
       "openRun": "Ouvrir ce run ici",
       "noEnvironment": "Ouvrez d'abord un environnement"
     },
     "placeholderWithRun": "Projet, action, id de run…",
-    "runsOf": "{{project}} / {{environment}} › Runs",
+    "pageOf": "{{project}} › {{environment}} › {{page}}",
     "groups": {
       "run": "Run",
       "elements": "Éléments",
@@ -107,6 +106,9 @@
       "home": "Aller à l'accueil",
       "overview": "Aller au tableau de bord de l'environnement",
       "flux": "Aller au flux de l'environnement",
+      "monitoring": "Aller au monitoring",
+      "database": "Aller à la base de données",
+      "events": "Aller aux événements de l'environnement",
       "workflows": "Aller aux workflows de l'environnement",
       "runs": "Aller aux runs de l'environnement",
       "settings": "Aller aux préférences",
@@ -202,7 +204,7 @@
     "password": "Mot de passe",
     "first": {
       "title": "Créer le premier compte",
-      "hint": "Cet outil n'a pas encore de compte. Celui-ci en sera l'admin : ensuite, chacun se connecte.",
+      "hint": "Cet outil n'a pas encore de compte. Celui-ci en sera l'administrateur : ensuite, chacun se connecte.",
       "passwordHint": "{{min}} caractères au moins.",
       "create": "Créer le compte"
     },
@@ -217,15 +219,14 @@
       "passkeyUnknown": "Aucune clé d'accès de cet outil n'a répondu. Connectez-vous avec votre mot de passe.",
       "passkeyFailed": "La clé d'accès n'a pas pu servir.",
       "github": "Se connecter avec GitHub",
-      "forgot": "Mot de passe oublié ? Demandez un lien de réinitialisation à un admin."
+      "forgot": "Mot de passe oublié ? Demandez un lien de réinitialisation à un administrateur."
     },
-    "signOut": "Se déconnecter du compte de {{name}}",
     "signOutShort": "Se déconnecter",
     "signOutFailed": "La déconnexion a échoué : réessayez.",
     "githubResults": {
       "unknown": "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans votre compte.",
       "refused": "La connexion avec GitHub n'a pas abouti. Réessayez, ou connectez-vous avec votre mot de passe.",
-      "disabled": "Ce compte est désactivé. Demandez à un admin."
+      "disabled": "Ce compte est désactivé. Demandez à un administrateur."
     }
   },
   "desktop": {

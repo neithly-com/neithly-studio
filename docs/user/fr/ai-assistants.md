@@ -55,7 +55,7 @@ que les boutons d'un run (les autres sont plus bas) :
 | `relaunch_run`         | Lance un nouveau run avec la même entrée                       |
 | `set_workflow_enabled` | Coupe un workflow (plus de nouveau run) ou le laisse reprendre |
 
-La clé doit être celle d'un compte Développeur ou Admin, et pas en lecture seule : un Lecteur est refusé par l'outil, quoi que demande
+La clé doit être celle d'un compte Développeur ou Administrateur, et pas en lecture seule : un Lecteur est refusé par l'outil, quoi que demande
 l'assistant. Ces actions changent un environnement qui tourne : ne les donnez qu'à un assistant à qui
 vous faites confiance pour cela.
 

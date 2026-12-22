@@ -101,6 +101,9 @@ import {
   useExpressionDocument,
   valueStart,
 } from "#src/components/organigram/expression-completion";
+import { MovableParts } from "#src/components/organigram/moving/movable-parts";
+import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
+import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
 import { NodeMenu, type OpenFor } from "#src/components/organigram/node-menu";
 import { Organigram } from "#src/components/organigram/organigram";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
@@ -617,6 +620,19 @@ export function FilePane({
     commands.notice === undefined
       ? undefined
       : { text: commands.notice, closeLabel: closeNotice, onClose: commands.clearNotice },
+  );
+  const moves = useChosenParts({
+    outline: outline?.nodes,
+    chosen,
+    onClose: visual.close,
+    onEdit: visual.edit,
+    onCheck: visual.check,
+    closeNotice,
+  });
+  useUndoKeys(
+    codeHidden && !stepsHidden && workflow !== undefined && readOnly === undefined && !mergeLocked,
+    () => handle.current?.undo(),
+    () => handle.current?.redo(),
   );
   // The copy of the file the drawer asks TypeScript about as an expression is typed (ADR 0019):
   // closed with the drawer, on another part, and on the Code view.
@@ -1874,6 +1890,7 @@ export function FilePane({
     inputFields: triggerFields,
     drawerOpen: chosen !== undefined,
     selected: chosen ? nodeId(chosen) : undefined,
+    together: moves.ids,
     selectedAction: visual.action,
     onSelect: visual.choose,
   };
@@ -1958,6 +1975,7 @@ export function FilePane({
                     outline={chart.workflow.outline}
                     writes={readOnly === undefined}
                     locked={mergeLocked}
+                    moves={moves}
                     isUndo={(node) => undoesStep(chart.workflow.outline, node)}
                     onOpen={(node, why) => {
                       const serial = visual.open(node);
@@ -1966,27 +1984,33 @@ export function FilePane({
                     onShowCode={showCode}
                   >
                     <div className="h-full">
-                      {organigram ? (
-                        <Organigram
-                          {...chart}
-                          {...(visual.addInRun && {
-                            adds: { near: visual.add, inRun: visual.addInRun },
-                            onGiveBack: giveBack,
-                          })}
-                          locked={mergeLocked}
-                        />
-                      ) : (
-                        <Pile
-                          {...chart}
-                          {...(visual.addInRun && {
-                            adds: { near: visual.add, inRun: visual.addInRun },
-                            onGiveBack: giveBack,
-                            onRename: (node: OutlineNode, name: string) =>
-                              visual.edit({ kind: "rename", at: node.at.from, name }),
-                          })}
-                          locked={mergeLocked}
-                        />
-                      )}
+                      <MovableParts
+                        outline={chart.workflow.outline}
+                        moves={moves}
+                        disabled={readOnly !== undefined || mergeLocked}
+                      >
+                        {organigram ? (
+                          <Organigram
+                            {...chart}
+                            {...(visual.addInRun && {
+                              adds: { near: visual.add, inRun: visual.addInRun },
+                              onGiveBack: giveBack,
+                            })}
+                            locked={mergeLocked}
+                          />
+                        ) : (
+                          <Pile
+                            {...chart}
+                            {...(visual.addInRun && {
+                              adds: { near: visual.add, inRun: visual.addInRun },
+                              onGiveBack: giveBack,
+                              onRename: (node: OutlineNode, name: string) =>
+                                visual.edit({ kind: "rename", at: node.at.from, name }),
+                            })}
+                            locked={mergeLocked}
+                          />
+                        )}
+                      </MovableParts>
                     </div>
                   </NodeMenu>
                 </ConstantsContext>

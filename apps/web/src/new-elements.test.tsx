@@ -4,7 +4,7 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { ElementIndex, Repository } from "#src/api/generated/api.schemas";
@@ -794,16 +794,32 @@ describe("a new table", () => {
         ),
       )
       .toBeVisible();
-    await columns.getByRole("checkbox", { name: "Facultatif : surface" }).click();
+    const addOption = async (column: string, option: string) => {
+      await columns.getByRole("button", { name: `Ajouter une option à ${column}` }).click();
+      await page.getByRole("menuitem", { name: option }).click();
+    };
+    await addOption("surface", "Facultatif");
+    // What cannot go with an option that is on is greyed, and says why.
+    await addOption("surface", "Unique");
+    await columns.getByRole("button", { name: "Ajouter une option à surface" }).click();
+    await expect
+      .element(page.getByRole("menuitem", { name: /Liste de valeurs/ }))
+      .toHaveAttribute("aria-disabled", "true");
+    await expect.element(page.getByText("pas avec Unique")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await columns.getByRole("button", { name: "Retirer Unique de surface" }).click();
     await add("urgent", "booléen");
     // Every row says it is required until it is said optional.
     await expect
-      .element(columns.getByRole("checkbox", { name: "Facultatif : urgent" }))
-      .not.toBeChecked();
+      .element(columns.getByRole("button", { name: "Ajouter une option à urgent" }))
+      .toBeVisible();
+    expect(
+      columns.getByRole("button", { name: "Retirer Facultatif de urgent" }).query(),
+    ).toBeNull();
     await columns.getByRole("combobox", { name: "Par défaut pour urgent" }).selectOptions("Non");
     // One column is edited at a time, chosen in the list, which says each in short.
     await columns.getByRole("button", { name: /^commande_id/ }).click();
-    await columns.getByRole("checkbox", { name: "Unique : commande_id" }).click();
+    await addOption("commande_id", "Unique");
     await columns
       .getByRole("combobox", { name: "À la suppression pour commande_id" })
       .selectOptions("Supprimer aussi ces lignes");

@@ -91,7 +91,7 @@ describe("the version of the tool", () => {
 
     serve({ ...release, check: "current", latest: null });
     screen = await renderApp("/");
-    await expect.element(screen.getByRole("link", { name: "Préférences" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Ada Lovelace/ })).toBeVisible();
     expect(screen.getByRole("link", { name: /Nouvelle version/ }).elements()).toHaveLength(0);
   });
 

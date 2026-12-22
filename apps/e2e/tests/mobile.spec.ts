@@ -140,9 +140,9 @@ test.describe("the navigation, below 1024 px", BELOW_1024, () => {
     await page.getByRole("button", { name: "Ouvrir la navigation" }).tap();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
     await expect(drawer.getByRole("link", { name: "Vue du projet" })).toBeVisible();
-    await expect(drawer.getByRole("link", { name: "Préférences", exact: true })).toHaveText(
-      /Préférences/,
-    );
+    // The pages of the person are in the menu of their name, at the foot.
+    await drawer.getByRole("button", { name: /Administrateur/ }).tap();
+    await expect(page.getByRole("menuitem", { name: "Préférences", exact: true })).toBeVisible();
   });
 
   // A phone turned sideways stays under 1024 px.

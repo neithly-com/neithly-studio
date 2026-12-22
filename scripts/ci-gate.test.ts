@@ -44,6 +44,14 @@ describe("gate", () => {
     expect(job("gate")).toMatch(/needs: \[changes, ci, web-tests, e2e,/);
   });
 
+  it("has the image built once ci passed, from the layers the published images left", () => {
+    expect(job("images")).toContain("needs: [changes, ci]");
+    expect(job("images")).toContain("cache-from: type=gha");
+    // Writing them from each pull request would push the caches of turbo out.
+    expect(job("images")).not.toContain("cache-to");
+    expect(job("bootstrap")).toContain("needs: [changes, ci]");
+  });
+
   // On Linux only: the script is that of the runner.
   it.runIf(process.platform === "linux")("fails when ci is red and the e2e are skipped", () => {
     expect(gate("success failure success skipped success success skipped skipped")).toBe(1);
