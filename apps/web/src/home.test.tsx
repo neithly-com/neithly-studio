@@ -11,7 +11,7 @@ import type { Project } from "#src/api/generated/api.schemas";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
 import { healthFrom, PROJECT, project, signedIn, up } from "#src/test-fixtures";
 import { resetTestPreferences } from "#src/test-language";
-import { mockApi, pick, renderApp } from "#src/testing";
+import { mockApi, pickFacet, renderApp } from "#src/testing";
 
 // The cards of the home page and what finds a project among them (P2 C of the big test).
 
@@ -257,8 +257,8 @@ describe("the projects of the home page", () => {
     expect(name.element().tagName).toBe("H2");
     expect(screen.getByRole("region", { name: /^Groupe / }).elements()).toEqual([]);
     // Nothing to choose a group from.
-    expect(screen.getByRole("combobox", { name: "Groupe" }).elements()).toEqual([]);
-    expect(screen.getByRole("group", { name: "Filtrer par tag" }).elements()).toEqual([]);
+    expect(screen.getByRole("button", { name: /^Groupe / }).elements()).toEqual([]);
+    expect(screen.getByRole("button", { name: /^Tags / }).elements()).toEqual([]);
   });
 
   it("finds a project by its name, what it is for, a tag or its group, whatever the accents and the case", async () => {
@@ -286,39 +286,38 @@ describe("the projects of the home page", () => {
 
   it("narrows to the projects that have every tag chosen", async () => {
     const screen = await renderApp("/");
-    const chips = screen.getByRole("group", { name: "Filtrer par tag" });
-    await expect.element(chips).toBeVisible();
+    const tags = screen.getByRole("button", { name: "Tags tous" });
+    await expect.element(tags).toBeVisible();
+    await tags.click();
     // Each tag once, whatever its case.
     expect(
-      chips
-        .getByRole("button")
+      screen
+        .getByRole("menuitemcheckbox")
         .elements()
-        .map((chip) => chip.textContent),
+        .map((item) => item.textContent),
     ).toEqual(["client", "e-commerce", "Interne"]);
 
-    const client = chips.getByRole("button", { name: "client" });
-    await client.click();
-    await expect.element(client).toHaveAttribute("aria-pressed", "true");
+    await screen.getByRole("menuitemcheckbox", { name: "client" }).click();
     await expect.poll(cards).toEqual(["Boutique", "École"]);
 
-    await chips.getByRole("button", { name: "Interne" }).click();
+    await screen.getByRole("menuitemcheckbox", { name: "Interne" }).click();
     await expect.poll(cards).toEqual(["École"]);
     expect(screen.router.state.location.search).toEqual({ tags: ["client", "Interne"] });
 
-    await client.click();
+    await screen.getByRole("menuitemcheckbox", { name: "client" }).click();
     await expect.poll(cards).toEqual(["Atelier", "École"]);
   });
 
   it("narrows to a group", async () => {
     const screen = await renderApp("/");
-    const group = screen.getByRole("combobox", { name: "Groupe" });
+    const group = screen.getByRole("button", { name: "Groupe Tous" });
     await expect.element(group).toBeVisible();
 
-    await pick(group, "Interne");
+    await pickFacet(group, "Interne");
     await expect.poll(cards).toEqual(["Atelier"]);
     expect(screen.getByRole("region", { name: /^Groupe / }).elements()).toHaveLength(1);
 
-    await pick(group, "Tous");
+    await pickFacet(screen.getByRole("button", { name: "Groupe Interne" }), "Tous");
     await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
   });
 
@@ -327,14 +326,14 @@ describe("the projects of the home page", () => {
 
     await expect.poll(cards).toEqual(["Boutique"]);
     await expect.element(screen.getByRole("searchbox")).toHaveValue("bout");
-    await expect.element(screen.getByRole("combobox", { name: "Groupe" })).toHaveValue("Clients");
+    await expect.element(screen.getByRole("button", { name: "Groupe Clients" })).toBeVisible();
   });
 
   it("ignores a group of its address that no project has", async () => {
     const screen = await renderApp("/?group=Disparu");
 
     await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
-    await expect.element(screen.getByRole("combobox", { name: "Groupe" })).toHaveValue("Tous");
+    await expect.element(screen.getByRole("button", { name: "Groupe Tous" })).toBeVisible();
   });
 
   it("says when no project matches, and takes the filters back", async () => {
@@ -349,9 +348,7 @@ describe("the projects of the home page", () => {
     await screen.getByRole("button", { name: "Retirer les filtres" }).click();
     await expect.poll(cards).toEqual(["Boutique", "Atelier", "École"]);
     await expect.element(search).toHaveValue("");
-    await expect
-      .element(screen.getByRole("button", { name: "client", exact: true }))
-      .toHaveAttribute("aria-pressed", "false");
+    await expect.element(screen.getByRole("button", { name: "Tags tous" })).toBeVisible();
   });
 });
 

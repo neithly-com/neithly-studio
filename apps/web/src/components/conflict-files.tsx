@@ -1,5 +1,6 @@
 import { hasConflictMarks } from "@repo/schemas";
 import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
+import { Check, CircleAlert } from "lucide-react";
 import { lazy, Suspense, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -139,23 +140,29 @@ export function ConflictFiles({
                   aria-pressed={file.path === shown?.path}
                   onClick={() => setSelected(file.path)}
                   className={cn(
-                    "flex w-full min-w-0 flex-col items-start rounded-lg border p-2 text-left",
-                    file.path === shown?.path && "border-primary",
+                    "flex w-full min-w-0 flex-col items-start rounded-lg border p-3 text-left hover:bg-accent/50",
+                    file.path === shown?.path &&
+                      "border-primary bg-primary/5 inset-ring-1 inset-ring-primary",
                   )}
                 >
                   <span className="w-full truncate text-sm font-medium">{fileName(file.path)}</span>
                   <span className="w-full truncate font-mono text-xs text-muted-foreground">
                     {folderOf(file.path) || t("conflicts.root")}
                   </span>
-                  <span className="text-xs">{kindOf(file)}</span>
+                  <span className="mt-1 text-xs text-muted-foreground">{kindOf(file)}</span>
                   <span
                     className={cn(
-                      "text-xs font-medium",
+                      "mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
                       isSettled(file, choices, sides)
-                        ? "text-status-completed"
-                        : "text-destructive",
+                        ? "border-status-completed/30 bg-status-completed/10 text-status-completed"
+                        : "border-status-failed/30 bg-status-failed/10 text-status-failed",
                     )}
                   >
+                    {isSettled(file, choices, sides) ? (
+                      <Check aria-hidden className="size-3" />
+                    ) : (
+                      <CircleAlert aria-hidden className="size-3" />
+                    )}
                     {statusOf(file)}
                   </span>
                 </button>

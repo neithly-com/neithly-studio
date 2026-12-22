@@ -57,6 +57,7 @@ export function columnChipsOf(column: TableColumn): Chip[] {
   const count = range(items?.min, items?.max, "items");
   if (count) chips.push({ label: count });
   if (column.unique) chips.push({ label: i18n.t("fields:chips.unique") });
+  if (column.private) chips.push({ label: i18n.t("fields:chips.private") });
   return chips;
 }
 
@@ -73,11 +74,13 @@ function ColumnConstraintsForm({
   disabled,
   onConstrain,
   onUnique,
+  onPrivate,
 }: {
   column: TableColumn;
   disabled: boolean;
   onConstrain: ConstrainColumn;
   onUnique: (unique: boolean) => Promise<string | undefined>;
+  onPrivate: (isPrivate: boolean) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("fields");
   const keys = new Set(constraintKeysOf(column));
@@ -235,6 +238,15 @@ function ColumnConstraintsForm({
           <p className="pl-6 text-xs text-muted-foreground">{t("constraints.uniqueRows")}</p>
         </div>
       )}
+      <div className="flex flex-col gap-0.5">
+        <CheckboxSetting
+          label={t("constraints.private")}
+          checked={column.private === true}
+          disabled={disabled}
+          onChoose={onPrivate}
+        />
+        <p className="pl-6 text-xs text-muted-foreground">{t("constraints.privateHint")}</p>
+      </div>
     </>
   );
 }
@@ -245,11 +257,13 @@ export function ColumnConstraintsButton({
   disabled,
   onConstrain,
   onUnique,
+  onPrivate,
 }: {
   column: TableColumn;
   disabled: boolean;
   onConstrain: ConstrainColumn;
   onUnique: (unique: boolean) => Promise<string | undefined>;
+  onPrivate: (isPrivate: boolean) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("fields");
   return (
@@ -281,6 +295,7 @@ export function ColumnConstraintsButton({
           disabled={disabled}
           onConstrain={onConstrain}
           onUnique={onUnique}
+          onPrivate={onPrivate}
         />
         <p className="text-xs text-muted-foreground">{t("constraints.byDatabase")}</p>
       </PopoverPopup>

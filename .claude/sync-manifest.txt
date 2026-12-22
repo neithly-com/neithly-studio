@@ -1,4 +1,5 @@
 .claude/agents/architect.md
+.claude/agents/designer.md
 .claude/agents/doc-writer.md
 .claude/agents/e2e.md
 .claude/agents/fixer.md

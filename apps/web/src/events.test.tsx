@@ -1,7 +1,7 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { page as browser } from "vitest/browser";
+import { page as browser, userEvent } from "vitest/browser";
 
 import { getReadDevQueryKey } from "#src/api/generated/api";
 import {
@@ -151,10 +151,13 @@ describe("the events of an environment", () => {
     await expect.element(screen.getByText("Aucun événement ne correspond.")).toBeVisible();
     await screen.getByRole("searchbox", { name: "Chercher dans les événements" }).fill("");
 
-    await screen.getByRole("button", { name: "Émis par aucun workflow" }).click();
+    await screen.getByRole("button", { name: "Montrer seulement tous" }).click();
+    await screen.getByRole("menuitemcheckbox", { name: "Émis par aucun workflow" }).click();
     // order.delivered and order.refunded: nothing emits them.
     await expect.poll(() => table.getByRole("row").elements().length).toBe(3);
-    await screen.getByRole("button", { name: "Émis par aucun workflow" }).click();
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("button", { name: "Retirer le filtre Montrer seulement" }).click();
+    await expect.poll(() => table.getByRole("row").elements().length).toBe(4);
 
     await screen.getByRole("button", { name: "Ouvrir l'événement order.paid" }).click();
     const drawer = screen.getByRole("region", { name: /^order\.paid/ });
@@ -239,7 +242,12 @@ describe("the events of an environment", () => {
       }),
     );
     screen = await renderApp(events);
-    await expect.element(screen.getByText("Aucune API n'est déployée dans Local.")).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucune application n'est reliée dans Local" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Relier une application" }))
+      .toHaveAttribute("href", "/projects/boutique/environments/local/settings");
   });
 
   it("says when the descriptions cannot be read, and reads them again on demand", async () => {

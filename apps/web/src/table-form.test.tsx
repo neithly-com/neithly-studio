@@ -849,6 +849,18 @@ describe("the constraints of a column", () => {
       .toEqual(["≥ 0", "multiple de 0,25", "sans doublon"]);
   });
 
+  it("hides a column from the console by default, written as privateColumn(…) around it (R52)", async () => {
+    const screen = await renderApp(heuresEditor);
+    const columns = screen.getByRole("table", { name: "Colonnes de heures" });
+    await columns.getByRole("button", { name: "Contraintes de heures" }).click(SOON);
+    const popover = screen.getByRole("dialog", { name: "Contraintes · heures" });
+    await popover.getByRole("checkbox", { name: "Colonne privée" }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('heures: privateColumn(numeric({ mode: "number" }).notNull()),');
+    await expect.poll(() => chipsOf(columns.element(), "heures"), SOON).toEqual(["privée"]);
+  });
+
   // The first one still on its way when the second is typed: composed from the column before the
   // first, the second keeps it (J24 of a field, on a column).
   it("keeps two bounds typed one after the other", async () => {

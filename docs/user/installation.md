@@ -202,7 +202,8 @@ the same console, in a window: it holds no server, so the tool must run first (s
    top bar (it goes once pressed; a browser cannot tell that the application is installed), in the
    tool, **Preferences**, **Desktop application**, or
    the [last release](https://github.com/neithly-com/nocode-platform/releases/latest): `.exe` for
-   Windows, `.dmg` for macOS, `.AppImage` for Linux (`chmod +x` it, then run it).
+   Windows, `.dmg` for macOS, `.AppImage` for Linux (`chmod +x` it, then run it). A tool that
+   follows `staging` or `dev` offers the installers of that branch, rebuilt at each push.
 2. Open it. The installers are not signed yet, so the system warns the first time: on Windows,
    **More info** then **Run anyway**; on macOS, right-click the application, **Open**.
 3. The application opens `http://localhost:8080`. If your tool is elsewhere, or does not answer, it

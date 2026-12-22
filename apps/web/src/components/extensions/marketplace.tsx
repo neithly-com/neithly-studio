@@ -1,27 +1,18 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import {
-  BadgeCheck,
-  Blocks,
-  Filter,
-  PackagePlus,
-  Search,
-  Server,
-  ShieldCheck,
-  TriangleAlert,
-} from "lucide-react";
-import { useId, useState } from "react";
+import { BadgeCheck, Blocks, PackagePlus, Server, ShieldCheck, TriangleAlert } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useListMarketplace } from "#src/api/generated/api";
 import type { Marketplace, Project } from "#src/api/generated/api.schemas";
 import { colorOf } from "#src/components/extensions/extension-look";
 import type { MarketplaceItem } from "#src/components/extensions/listing";
+import { FacetMenu } from "#src/components/facet-menu";
+import { ListHead, SearchField } from "#src/components/list-head";
 import { QueryState } from "#src/components/load-state";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { Input } from "#src/components/ui/input";
 import { textLink } from "#src/components/ui/text-link";
-import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -82,7 +73,6 @@ function Shelves({
   onImport: () => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
-  const id = useId();
   const [query, setQuery] = useState("");
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const words = plain(query).split(/\s+/).filter(Boolean);
@@ -105,48 +95,25 @@ function Shelves({
           </span>
         </p>
       )}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="relative flex max-w-full min-w-0 flex-[1_1_18rem] items-center">
-          <label htmlFor={`${id}-search`} className="sr-only">
-            {t("market.search")}
-          </label>
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+      <ListHead
+        search={<SearchField label={t("market.search")} value={query} onChange={setQuery} />}
+        aside={
+          <Button variant="outline" onClick={onImport}>
+            <PackagePlus aria-hidden /> {t("market.importUnlisted")}
+          </Button>
+        }
+        filters={
+          <FacetMenu
+            label={t("market.shelf")}
+            values={shelves}
+            options={SHELVES.map((shelf) => ({
+              value: shelf,
+              label: t(`market.shelves.${shelf}`),
+            }))}
+            onChange={(values) => setShelves(SHELVES.filter((shelf) => values.includes(shelf)))}
           />
-          <Input
-            id={`${id}-search`}
-            type="search"
-            value={query}
-            placeholder={t("market.search")}
-            autoComplete="off"
-            spellCheck={false}
-            className="pl-8"
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-        <Button variant="outline" className="ml-auto" onClick={onImport}>
-          <PackagePlus aria-hidden /> {t("market.importUnlisted")}
-        </Button>
-      </div>
-      <div
-        role="group"
-        aria-label={t("filters.label")}
-        className="flex min-w-0 flex-wrap items-center gap-1.5"
-      >
-        <Filter aria-hidden className="size-3.5 text-muted-foreground" />
-        {SHELVES.map((shelf) => (
-          <ToggleChip
-            key={shelf}
-            pressed={shelves.includes(shelf)}
-            onPressedChange={(pressed) =>
-              setShelves(pressed ? [...shelves, shelf] : shelves.filter((other) => other !== shelf))
-            }
-          >
-            {t(`market.shelves.${shelf}`)}
-          </ToggleChip>
-        ))}
-      </div>
+        }
+      />
       {data.extensions.length === 0 ? (
         <p className="text-muted-foreground">{t("market.none")}</p>
       ) : shown.length === 0 ? (

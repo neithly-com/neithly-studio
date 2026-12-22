@@ -7,7 +7,8 @@
   },
   "search": "Rechercher une extension",
   "filters": {
-    "label": "Filtrer les extensions",
+    "type": "Type",
+    "tier": "Origine",
     "appKinds": "Types d'application",
     "official": "Officielles",
     "community": "Communautaires"
@@ -216,6 +217,7 @@
     "failed": "La marketplace n'a pas pu être lue. Une extension peut toujours être importée depuis son dépôt GitHub.",
     "stale": "La marketplace ne répond pas : voici la liste qu'elle a donnée",
     "search": "Chercher dans la marketplace",
+    "shelf": "Rayon",
     "importUnlisted": "Importer depuis GitHub",
     "none": "La marketplace ne liste encore aucune extension.",
     "noMatch": "Aucune extension de la marketplace ne correspond.",

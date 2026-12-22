@@ -22,13 +22,12 @@ import { useTranslation } from "react-i18next";
 import { ListHead, SearchField } from "#src/components/list-head";
 import { STATUS_TEXT } from "#src/components/status";
 import { Button } from "#src/components/ui/button";
-import { Combobox } from "#src/components/ui/combobox";
 import { IconButton } from "#src/components/ui/icon-button";
 import { formatCount } from "#src/lib/format";
 import { cn } from "#src/lib/utils";
 
 import { type FluxChains, matchOf, startText } from "./chains";
-import { EVENT_ICON, StartLabel } from "./chains-view";
+import { ApplicationFacet, EVENT_ICON, StartLabel } from "./chains-view";
 import type { FluxGraph } from "./graph";
 import { type GraphEdge, graphLayout, type PlacedNode } from "./graph-layout";
 
@@ -190,22 +189,7 @@ export function FluxGraphView({
           />
         }
         aside={views}
-        filters={
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">{t("common:words.application")}</span>
-            <Combobox
-              value={application ?? ""}
-              onValueChange={(next) => onApplication(next || undefined)}
-              options={[
-                { value: "", label: t("filter.allApplications") },
-                ...model.groups.map((group) => ({
-                  value: group.application.slug,
-                  label: group.application.name,
-                })),
-              ]}
-            />
-          </label>
-        }
+        filters={<ApplicationFacet model={model} value={application} onChange={onApplication} />}
         note={summary}
       />
       {(searching || application !== undefined) && (
@@ -214,17 +198,7 @@ export function FluxGraphView({
             <span>
               {found.size === 0 ? t("filter.none") : t("graph.found", { count: found.size })}
             </span>
-          )}{" "}
-          <button
-            type="button"
-            className="hit-area font-medium text-primary underline-offset-4 hover:underline"
-            onClick={() => {
-              onWords("");
-              onApplication(undefined);
-            }}
-          >
-            {t("filter.clear")}
-          </button>
+          )}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

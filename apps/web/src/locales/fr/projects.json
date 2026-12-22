@@ -9,7 +9,7 @@
     "viewCards": "Cartes",
     "viewList": "Liste",
     "search": "Chercher un projet",
-    "filterByTag": "Filtrer par tag",
+    "tags": "Tags",
     "allGroups": "Tous",
     "noMatch": "Aucun projet ne répond à ces filtres. <button>Retirer les filtres</button>",
     "noGroupLabel": "Groupe sans groupe",

@@ -66,6 +66,8 @@
     "code": "In the code: {{code}}",
     "datesIncluded": "Dates included.",
     "uniqueRows": "Two rows never have the same value.",
+    "private": "Private column",
+    "privateHint": "The console hides it by default; the Columns panel shows it. Nothing is withheld by the API.",
     "byDatabase": "The database checks them at each write: neither a step, the Data tab nor the API can write a row that does not meet them.",
     "formats": {
       "email": "Email",
@@ -211,6 +213,7 @@
     "multipleOf": "multiple of {{value, number}}",
     "pattern": "pattern",
     "unique": "no duplicates",
+    "private": "private",
     "default": "default: {{code}}",
     "code": "code: {{name}}"
   },

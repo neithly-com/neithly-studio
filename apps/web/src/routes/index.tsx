@@ -1,20 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  FolderLock,
-  FolderPlus,
-  LayoutGrid,
-  List,
-  Plus,
-  Rocket,
-  Tag,
-  Workflow,
-} from "lucide-react";
+import { FolderLock, FolderPlus, LayoutGrid, List, Plus, Rocket, Workflow } from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { useListProjects } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
+import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead, SearchField } from "#src/components/list-head";
 import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
@@ -22,10 +14,8 @@ import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { ProjectCard, ProjectRow } from "#src/components/project-card";
 import { buttonVariants } from "#src/components/ui/button";
-import { Combobox } from "#src/components/ui/combobox";
 import { Segmented } from "#src/components/ui/segmented";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { shownLanguage } from "#src/i18n/i18n";
 import { formatCount } from "#src/lib/format";
 import { newProjectLink } from "#src/lib/links";
@@ -183,7 +173,6 @@ const sameTag = (a: string, b: string) => plain(a) === plain(b);
  */
 function ProjectList({ projects }: { projects: Project[] }) {
   const { t } = useTranslation(["projects", "common"]);
-  const id = useId();
   const canCreate = useCanCreateProjects();
   const filters = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -205,10 +194,6 @@ function ProjectList({ projects }: { projects: Project[] }) {
 
   const filter = (change: z.infer<typeof search>) =>
     void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true });
-  const toggleTag = (tag: string, pressed: boolean) => {
-    const next = pressed ? [...chosen, tag] : chosen.filter((other) => !sameTag(other, tag));
-    filter({ tags: next.length > 0 ? next : undefined });
-  };
   const clear = () => {
     setQuery("");
     void navigate({ search: {}, replace: true });
@@ -244,7 +229,6 @@ function ProjectList({ projects }: { projects: Project[] }) {
             <Segmented
               label={t("home.view")}
               value={view}
-              size="sm"
               options={[
                 { value: "cards", label: t("home.viewCards"), icon: <LayoutGrid aria-hidden /> },
                 { value: "list", label: t("home.viewList"), icon: <List aria-hidden /> },
@@ -262,38 +246,22 @@ function ProjectList({ projects }: { projects: Project[] }) {
           tags.length > 0 || groups.length > 0 ? (
             <>
               {tags.length > 0 && (
-                <div
-                  role="group"
-                  aria-label={t("home.filterByTag")}
-                  className="flex min-w-0 flex-wrap items-center gap-1.5"
-                >
-                  <Tag aria-hidden className="size-3.5 text-muted-foreground" />
-                  {tags.map((tag) => (
-                    <ToggleChip
-                      key={tag}
-                      pressed={chosen.some((other) => sameTag(other, tag))}
-                      onPressedChange={(pressed) => toggleTag(tag, pressed)}
-                    >
-                      {tag}
-                    </ToggleChip>
-                  ))}
-                </div>
+                <FacetMenu
+                  label={t("home.tags")}
+                  values={chosen}
+                  options={tags.map((tag) => ({ value: tag, label: tag }))}
+                  onChange={(next) => filter({ tags: next.length > 0 ? next : undefined })}
+                />
               )}
               {groups.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <label htmlFor={`${id}-group`} className="text-sm text-muted-foreground">
-                    {t("common:fields.group")}
-                  </label>
-                  <Combobox
-                    id={`${id}-group`}
-                    value={group ?? ""}
-                    options={[
-                      { value: "", label: t("home.allGroups") },
-                      ...groups.map((name) => ({ value: name })),
-                    ]}
-                    onValueChange={(next) => filter({ group: next === "" ? undefined : next })}
-                  />
-                </div>
+                <FacetMenu
+                  single
+                  label={t("common:fields.group")}
+                  empty={t("home.allGroups")}
+                  values={group === undefined ? [] : [group]}
+                  options={groups.map((name) => ({ value: name, label: name }))}
+                  onChange={([next]) => filter({ group: next })}
+                />
               )}
             </>
           ) : undefined

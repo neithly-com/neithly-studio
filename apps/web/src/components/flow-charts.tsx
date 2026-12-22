@@ -81,7 +81,8 @@ export function FlowCharts({
   const size = useDrawerWidth("flows");
   const flow = flows[Math.min(chosen, flows.length - 1)];
   const workflow = useMemo(() => (flow ? asWorkflow(path, flow) : undefined), [path, flow]);
-  // The workflow a route runs: `this.workflows.run(Name, …)` in its method.
+  // The workflow a route runs: `this.workflows.run(Name, …)` in its method. A heuristic on the
+  // text: it misses `run<T>(Name` and a name held in a variable, and then says there is none.
   const documented = useMemo(() => {
     if (!flow || flow.trigger.type !== "http") return undefined;
     const name = /\.run\(\s*([A-Za-z_$][\w$]*)/.exec(text.slice(flow.at.from, flow.at.to))?.[1];
