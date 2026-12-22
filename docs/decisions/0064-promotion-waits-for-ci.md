@@ -15,7 +15,9 @@ The checklist was not kept either.
 ## Decision
 
 - **One command promotes**: `pnpm promote` waits for the CI of `dev` on the commit, stops unless it
-  is green, fast-forwards `staging`, and writes the checklist as a comment on the commit.
+  is green, writes the checklist as a comment on the commit, and fast-forwards `staging`. When the
+  generator changed, it also stops unless `check-project` passed in that CI, or was said to pass by
+  hand.
 - **The CI of `dev` posts a status, `dev-ci`**, on a commit once it is green there, and only there.
 - **The rules of `staging` require `dev-ci`**, with no one allowed around them, so that a push by hand
   is held to the same.

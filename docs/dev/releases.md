@@ -33,6 +33,10 @@ start it once and let it end. It then pushes `staging` and leaves the checklist 
 promoted commit. If the CI is red, it promotes nothing: fix `dev`, or run the failed jobs again when
 an unstable test is the cause, and open an issue for that test.
 
+When the generator changed, it looks for a job `check-project` that passed in that CI. If there is
+none, it stops: run `pnpm --filter @repo/generator check-project` on the commit, then
+`pnpm promote <commit> --check-project-passed`.
+
 A push by hand is no way around: the rules of `staging` refuse a commit without the status `dev-ci`,
 which the CI of `dev` posts when it is green.
 

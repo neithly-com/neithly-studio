@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { type Checklist, checklistText, riskyStatements, verdict } from "#scripts/promote";
+import {
+  type Checklist,
+  checkProject,
+  checklistText,
+  statementsToRead,
+  titleOfMerge,
+  verdict,
+} from "#scripts/promote";
 
 const run = { id: 7, status: "completed", conclusion: "success", html_url: "https://ci/7" };
 
@@ -15,7 +22,7 @@ const checklist: Checklist = {
   pullRequests: ["feat(web): a page (#12)"],
   migrations: [],
   revision: { before: "24", after: "24" },
-  generatorChanged: false,
+  checkProject: "not needed",
 };
 
 describe("verdict", () => {
@@ -33,23 +40,54 @@ describe("verdict", () => {
   });
 });
 
-describe("riskyStatements", () => {
+describe("statementsToRead", () => {
   it("keeps what can change, lose or refuse existing rows", () => {
     const sql = `
       ALTER TABLE "a" DROP COLUMN "b";--> statement-breakpoint
       UPDATE "a" SET "c" = 1;
       ALTER TABLE "a" ALTER COLUMN "c" SET DATA TYPE text;
-      ALTER TABLE "a" ADD COLUMN "d" text NOT NULL;`;
-    expect(riskyStatements(sql)).toHaveLength(4);
+      ALTER TABLE "a" ADD COLUMN "d" text NOT NULL;
+      CREATE UNIQUE INDEX "i" ON "a" ("c");
+      ALTER TABLE "a" ADD CONSTRAINT "u" UNIQUE ("c");
+      ALTER TABLE "a" ADD CONSTRAINT "k" CHECK ("c" > 0);
+      ALTER TABLE "a" ALTER COLUMN "c" TYPE bigint;`;
+    expect(statementsToRead(sql)).toHaveLength(8);
   });
 
   it("leaves out what only adds", () => {
     const sql = `
       CREATE TABLE "a" ("id" text NOT NULL);
+      CREATE INDEX "i" ON "a" ("id");
+      ALTER TABLE "a" ALTER COLUMN "b" DROP NOT NULL;
       ALTER TABLE "a" ADD COLUMN "b" text;
       ALTER TABLE "a" ADD COLUMN "c" text DEFAULT 'x' NOT NULL;
       ALTER TABLE "a" ADD CONSTRAINT "f" FOREIGN KEY ("b") REFERENCES "z"("id") ON DELETE cascade ON UPDATE no action;`;
-    expect(riskyStatements(sql)).toEqual([]);
+    expect(statementsToRead(sql)).toEqual([]);
+  });
+});
+
+describe("titleOfMerge", () => {
+  it("takes the title of the pull request, or the subject of another commit", () => {
+    expect(titleOfMerge("Merge pull request #12 from a/b", "feat: a page\n\nMore")).toBe(
+      "feat: a page (#12)",
+    );
+    expect(titleOfMerge("fix: a typo", "")).toBe("fix: a typo");
+  });
+});
+
+describe("checkProject", () => {
+  const passed = { name: "check-project (1)", conclusion: "success" };
+
+  it("is asked only when the generator changed", () => {
+    expect(checkProject(false, [], false)).toBe("not needed");
+    expect(checkProject(true, [], false)).toBe("missing");
+  });
+
+  it("is known from every part of the job in the CI, or said by hand", () => {
+    expect(checkProject(true, [passed], false)).toBe("passed in CI");
+    const skipped = { name: "check-project (2)", conclusion: "skipped" };
+    expect(checkProject(true, [passed, skipped], false)).toBe("missing");
+    expect(checkProject(true, [], true)).toBe("passed by hand");
   });
 });
 
@@ -73,7 +111,7 @@ describe("checklistText", () => {
       revision: { before: "24", after: "25" },
     });
     expect(text).toContain("`1_add`: only adds");
-    expect(text).toContain("`2_drop`: touches existing rows");
+    expect(text).toContain("`2_drop`: can touch existing rows");
     expect(text).toContain("from 24 to 25");
   });
 });
