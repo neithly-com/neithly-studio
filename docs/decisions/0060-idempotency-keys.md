@@ -1,6 +1,6 @@
 # 0060. Idempotency keys on the routes of workflows
 
-Date: 21 December 2026. Status: accepted, built in part (the key on routes and in the engine are built; the key sent by a generated front waits for the front apps, #931). Replaces the « one at a time » setting of ADR 0031 as the
+Date: 21 December 2026. Status: accepted, built in part (the key on routes and in the engine are built; the key sent by a generated front waits for the front apps, #931). ADR 0069 scopes a key by the signed-in user. Replaces the « one at a time » setting of ADR 0031 as the
 answer to doubled requests (the setting stays for the projects that use it, see Consequences).
 
 ## Context
@@ -82,7 +82,7 @@ workflow run in the request has no run row, so it has nothing to hold a key.
 - Limit: a key protects against _repeats_, not against two real requests that carry two keys and
   touch the same row. Only 9 does, which is why it is part of the same decision.
 - Migration note: a project made before takes the table with its own `db:generate` and migration after it updates the engine. Until then a request with a key fails at the claim and each catch-up pass logs a warning from the cleanup of expired keys.
-- Scope of a key: the sender is the hash of the credential headers (`authorization`, `x-api-key`, `cookie`). A rotating cookie changes the scope, so a browser retry after a rotation runs again; scoping by the identity of the app, when it has one, is a later improvement. Requests with no credentials share one scope, which is fine because keys are random.
+- Scope of a key: the sender is the hash of the credential headers (`authorization`, `x-api-key`, `cookie`). A rotating cookie changes the scope, so a browser retry after a rotation runs again; scoping by the identity of the app, when it has one, is decided in ADR 0069. Requests with no credentials share one scope, which is fine because keys are random.
 - Data model: one table in the generated project (additive, no existing rows). API contract: an
   optional header on the routes that start a workflow, three new answers (replay header, 409, 422).
 

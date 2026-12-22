@@ -225,8 +225,9 @@ function NodeDetail({ node, place }: { node: OutlineNode; place: Place }) {
       );
     }
     case "group":
+    case "transaction":
     case "try": {
-      const count = stepsIn(node.kind === "group" ? node.body : node.try);
+      const count = stepsIn(node.kind === "try" ? node.try : node.body);
       return <Detail>{t("stepCount", { count })}</Detail>;
     }
     case "if": {
@@ -326,6 +327,7 @@ function Name({ node }: { node: OutlineNode }) {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return (
         <>
           {key(title)}
@@ -877,6 +879,7 @@ function Item({
   const acted = acting && actionRows(acting.actions);
   const holds =
     node.kind === "group" ||
+    node.kind === "transaction" ||
     node.kind === "try" ||
     node.kind === "for" ||
     node.kind === "if" ||
@@ -898,6 +901,7 @@ function Item({
     if (!open) return row;
     switch (node.kind) {
       case "group":
+      case "transaction":
         return (
           <>
             {row}
@@ -905,7 +909,7 @@ function Item({
               nodes={node.body}
               place={{ ...inner, group: node.key }}
               context={context}
-              into={{ block: node, label: t("in.group") }}
+              into={{ block: node, label: t(`in.${node.kind}`) }}
             />
           </>
         );

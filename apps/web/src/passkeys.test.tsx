@@ -112,7 +112,7 @@ describe("the passkeys of the account", () => {
     const screen = await renderApp("/account");
 
     await expect.element(screen.getByText("Laptop")).toBeVisible();
-    await screen.getByLabelText("Nom de la clé d'accès").fill("Phone");
+    await screen.getByLabelText("Nom de la clé").fill("Phone");
     await screen.getByRole("button", { name: "Faire une clé d'accès" }).click();
     await expect.element(screen.getByText("Phone")).toBeVisible();
     expect(sent).toEqual([{ challengeId: "c-1", name: "Phone", response: { id: "cred-3" } }]);
@@ -129,7 +129,7 @@ describe("the passkeys of the account", () => {
     );
     const screen = await renderApp("/account");
 
-    await screen.getByLabelText("Nom de la clé d'accès").fill("Phone");
+    await screen.getByLabelText("Nom de la clé").fill("Phone");
     await screen.getByRole("button", { name: "Faire une clé d'accès" }).click();
 
     await expect

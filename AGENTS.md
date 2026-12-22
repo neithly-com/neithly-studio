@@ -194,6 +194,12 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   what the user can do (a reworded text, a color, an icon, a spacing, a display bug put back to the
   intended look). The pull request then says "Minor UI change, no mockup" and what changes. In
   doubt, make the mockup.
+- Before a major technical decision (data model, API contract, structural dependency, infrastructure
+  or deployment, anything hard to undo, or a new system), show the owner a diagram and write no code
+  that depends on it until they approve it: before / after when it changes what exists, process when
+  it creates a system. Show it drawn, as an image, and readable without knowing the code. No reply is
+  not approval. The approved diagram stays in the decision record, as a Mermaid block, and in the
+  "Decision diagram" section of the pull request.
 
 ## Communication
 

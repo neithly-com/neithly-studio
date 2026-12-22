@@ -20,7 +20,7 @@ import type { WriteProject } from "#src/components/project-writes";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -401,14 +401,14 @@ export function NewApplicationDialog({
           </p>
         </div>
         <FormError message={full ? t("newApplication.full", { max: MAX_APPLICATIONS }) : general} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending || full || noBranch}>
             {sending ? t("common:creating") : t("newApplication.create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

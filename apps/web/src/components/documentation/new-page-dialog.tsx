@@ -10,7 +10,7 @@ import { pagePathOf, pageTextOf } from "#src/components/documentation/pages";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 
@@ -132,14 +132,14 @@ export function NewPageDialog({
           </FieldDescription>
         </Field>
         <FormError message={(tried ? refusal : undefined) ?? failure} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending}>
             {sending ? t("common:creating") : t("page.create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

@@ -4,7 +4,11 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import { getListProjectsQueryKey, getReadEnvironmentPlanQueryKey } from "#src/api/generated/api";
+import {
+  getListProjectsQueryKey,
+  getReadDevQueryKey,
+  getReadEnvironmentPlanQueryKey,
+} from "#src/api/generated/api";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type {
   AdminMeta,
@@ -1300,6 +1304,92 @@ describe("the test mode of Dev, through the tool", () => {
       .toBeVisible();
     // Local, which this browser reads, is not asked.
     expect(asked).toEqual([]);
+  });
+
+  // The workflows committed stayed missing until the page was reloaded (demo apps, 2026-12-22).
+  it("reads the workflows and the routes again once Dev runs another commit", async () => {
+    let deployed = false;
+    const added = {
+      ...app.workflows[1]!,
+      slug: "cancel-order",
+      name: "Annuler",
+      versions: [
+        {
+          ...app.workflows[1]!.versions[0]!,
+          trigger: { type: "http" as const, method: "POST", path: "/cancellations" },
+        },
+      ],
+    };
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: (deployed ? "b" : "a").repeat(40),
+          commit: (deployed ? "b" : "a").repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: null,
+          applications: [
+            {
+              applicationId: MAIN_API,
+              name: "API",
+              status: "running",
+              restarts: 0,
+              startedAt: null,
+              output: "",
+            },
+          ],
+        }),
+      ),
+      http.get(`*/projects/:projectId/environments/${DEV}/plan`, () =>
+        HttpResponse.json({
+          applications: [
+            {
+              applicationId: MAIN_API,
+              source: "live",
+              readAt: "2026-12-09T10:00:00.000Z",
+              plan: deployed ? { ...app, workflows: [...app.workflows, added] } : app,
+            },
+          ],
+        }),
+      ),
+      http.get(`*/projects/:projectId/environments/${DEV}/applications/${MAIN_API}/routes`, () =>
+        HttpResponse.json({
+          routes: deployed
+            ? [
+                {
+                  method: "POST",
+                  path: "/cancellations",
+                  operationId: "cancel",
+                  summary: null,
+                  description: null,
+                  parameters: [],
+                  body: {
+                    required: true,
+                    schema: { type: "object", properties: { reason: { type: "string" } } },
+                  },
+                  responses: [],
+                },
+              ]
+            : [],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    const chosen = screen.getByRole("combobox", { name: "Workflow" });
+    await chosen.click();
+    await expect.element(screen.getByRole("option", { name: /create-order/ })).toBeVisible();
+    expect(screen.getByRole("option", { name: /cancel-order/ }).query()).toBeNull();
+    // A workflow with a route: the routes are read, and kept, before the deploy.
+    await screen.getByRole("option", { name: /create-order/ }).click();
+    await expect.element(screen.getByLabelText("Corps (JSON)")).toHaveValue("");
+
+    deployed = true;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
+    await chosen.click();
+    await screen.getByRole("option", { name: /cancel-order/ }).click();
+    await expect
+      .element(screen.getByLabelText("Corps (JSON)"))
+      .toHaveValue(JSON.stringify({ reason: "texte" }, null, 2));
   });
 
   // « Aucun workflow à lancer » for a workflow still in drafts (test of 2026-12-13).

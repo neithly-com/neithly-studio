@@ -7,6 +7,7 @@ import {
   Flag,
   Globe,
   Group,
+  Layers,
   type LucideIcon,
   Minus,
   OctagonX,
@@ -39,10 +40,12 @@ import {
   keyOfCondition,
   lines,
   nodeId,
+  returnVerb,
   Sentence,
   stepsIn,
   stops,
 } from "#src/components/organigram/outline-words";
+import { ProblemMark } from "#src/components/organigram/problem-mark";
 import { PartMark, type RunMarks } from "#src/components/organigram/run-mark";
 import {
   ActionButton,
@@ -560,7 +563,7 @@ function ReturnNode({
 }) {
   const { t } = useTranslation("parts");
   const chosen = selection.selected === nodeId(node);
-  const verb = node.leaves === undefined ? t("kinds.return") : t("kinds.leave");
+  const verb = returnVerb(node);
   return (
     <CutText
       as="button"
@@ -595,11 +598,11 @@ function ReturnNode({
           {node.value ? (
             <Trans
               t={t}
-              i18nKey="leaveWith"
+              i18nKey={node.leavesTransaction ? "leaveTransactionWith" : "leaveWith"}
               components={{ value: <CodeChip code={node.value} /> }}
             />
           ) : (
-            t("kinds.leave")
+            verb
           )}
         </span>
       )}
@@ -993,7 +996,8 @@ function Piece({
           </div>
         </Frame>
       );
-    case "group": {
+    case "group":
+    case "transaction": {
       const count = stepsIn(node.body);
       return (
         <Frame
@@ -1006,12 +1010,16 @@ function Piece({
               onClick={() => selection.onSelect(node)}
               className="-mx-3 flex h-full flex-1 items-center gap-2 rounded-t-[11px] px-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <IconSquare icon={Group} chosen={selection.selected === nodeId(node)} />
+              <IconSquare
+                icon={node.kind === "group" ? Group : Layers}
+                chosen={selection.selected === nodeId(node)}
+              />
               <span className="truncate font-mono font-medium">{node.key}</span>
-              <span className="text-[11.5px] text-muted-foreground">{t("kinds.group")}</span>
+              <span className="text-[11.5px] text-muted-foreground">{t(`kinds.${node.kind}`)}</span>
               <span className="ml-auto flex-none text-[11.5px] text-muted-foreground">
                 {t("stepCount", { count })}
               </span>
+              <ProblemMark node={node} />
             </button>
           }
         >
@@ -1020,7 +1028,7 @@ function Piece({
               nodes={node.body}
               selection={selection}
               insideTry={insideTry}
-              into={{ block: node, label: t("in.group") }}
+              into={{ block: node, label: t(`in.${node.kind}`) }}
             />
           </div>
         </Frame>

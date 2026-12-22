@@ -17,7 +17,7 @@ import { projectsOf } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { errorMessage } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { textLink } from "#src/components/ui/text-link";
 import { projectLink } from "#src/lib/links";
@@ -283,14 +283,14 @@ export function Uninstall({
             {failure}
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button variant="destructive" disabled={busy} onClick={() => void remove()}>
             {busy ? t("uninstall.busy") : t("uninstall.confirm")}
           </Button>
-        </div>
+        </DialogActions>
       </DialogShell>
     </div>
   );

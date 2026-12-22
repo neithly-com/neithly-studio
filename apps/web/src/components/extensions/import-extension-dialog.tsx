@@ -14,7 +14,7 @@ import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { cn } from "#src/lib/utils";
@@ -282,7 +282,7 @@ export function ImportExtensionDialog({
       )}
 
       <FormError message={refused} />
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -294,7 +294,7 @@ export function ImportExtensionDialog({
               ? t("importDialog.update")
               : t("importDialog.install")}
         </Button>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }

@@ -1,7 +1,8 @@
 # 0024. The data of a project, read and written through its admin API
 
 Date: 8 December 2026. Status: accepted (batch 9 of the big test, board F-base-de-donnees). Adds
-revisions 6, 7 and 15 of the admin API (`docs/nocode/design.md`, section 7, stage 10).
+revisions 6, 7 and 15 of the admin API (`docs/nocode/design.md`, section 7, stage 10). ADR 0069 makes one exception to its
+read-only environments: the role of a person, and whether they are blocked.
 
 ## Context
 

@@ -215,6 +215,8 @@ The rules, which the checks enforce:
    required; it returns \`null\` when it ran out). Durations are \`500ms\`, \`5s\`, \`10m\`, \`2h\`, \`7d\`.
 6. \`emit(event, content)\` emits an event: list it in \`emits\`; \`waits\` lists the events it waits for.
    \`group(name, fn)\` and \`rollback()\` undo the completed steps of a group (or of the run).
+   \`transaction(name, async () => { … })\` runs its steps in one database transaction: if one fails, nothing
+   they wrote or emitted is kept. It holds no pause, wait, launch, rollback or other transaction.
 7. Refuse a request with \`throw new WorkflowError(404, "message")\`.
 8. Two runs that read a row, decide, then write it can decide on the same value: set the workflow to run
    one at a time (the checks warn about it).
