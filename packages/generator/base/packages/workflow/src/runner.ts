@@ -691,8 +691,12 @@ class DurableContext implements EngineContext {
       return decode(row.output) as T;
     }
     const failed: StepWrite = { ...write, status: "failed" };
-    // For a workflow that catches it and goes on: the replay of the block throws it again.
-    await engineCall(this.execution, () => this.store.writeStep(tx, this.runId, key, failed));
+    // For a workflow that catches it and goes on: the replay of the block throws it again. This row
+    // is kept only if the block commits, and it says so: a retry of the run then leaves it.
+    const caught = { ...(error as Record<string, Json>), caughtIn: block.key };
+    await engineCall(this.execution, () =>
+      this.store.writeStep(tx, this.runId, key, { ...failed, error: caught }),
+    );
     const failure = stepFailure(error);
     block.failedStep = { key, write: failed, thrown: failure };
     throw failure;

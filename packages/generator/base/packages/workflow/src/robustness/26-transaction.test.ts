@@ -456,6 +456,21 @@ describe("a retry of a run with a transaction block", () => {
     expect(await t.effectsOf("after")).toHaveLength(before.length + 1);
     expect((await t.stepOf(runId, "validate.optional")).status).toBe("failed");
   });
+
+  it("does again a step whose key only starts as that of another", async () => {
+    let refuse = true;
+    const workflow = workflowOf("retry-dotted", async () => {
+      await write("import");
+      return refuse ? failing("import.rows", new Error("Later")) : write("import.rows");
+    });
+    const engine = await t.engine({ workflows: [workflow], roles: false });
+    const runId = await engine.trigger(workflow.slug, {});
+    expect(await engine.execute(runId)).toBe("failed");
+
+    refuse = false;
+    await engine.actions.retry(runId);
+    expect(await engine.execute(runId)).toBe("completed");
+  });
 });
 
 describe("a transaction block in test mode", () => {
