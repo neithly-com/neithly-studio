@@ -23,7 +23,7 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
 export const LOCK_FILE = "nocode.extensions.json";
 /** Where the tables of a module removed without its data are kept, by slug. */
 export const KEPT_FOLDER = "packages/db/src/kept";
-/** Where the runtime of the extensions lives in a project, copied from the tool on first need. */
+/** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
 export const SDK_FOLDER = "packages/extension-sdk";
 
 const routeOverride = z.object({

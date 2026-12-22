@@ -415,6 +415,9 @@ describe("the names of the nodes of an extension (ADR 0068)", () => {
     expect(nodesObject("neithly-com--basic-auth")).toBe("BasicAuth");
     // JavaScript has it: importing it would hide the other.
     expect(nodesObject("ada--date")).toBe("DateExtension");
+    expect(nodesObject("ada--crypto")).toBe("CryptoExtension");
+    // The type the file of an application imports beside the objects.
+    expect(nodesObject("ada--installed-extension")).toBe("InstalledExtensionExtension");
     expect(nodesObject("ada--2fa")).toBe("_2fa");
     expect(nodeFunction("src/deep/hash-password.node.ts")).toBe("hashPassword");
     expect(nodeFunction("src/2fa.node.ts")).toBe("_2fa");

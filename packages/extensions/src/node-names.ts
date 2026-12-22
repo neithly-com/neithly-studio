@@ -18,15 +18,30 @@ export const nodeName = (file: string) =>
 export const nodeFunction = (file: string) => safe(camel(nodeName(file)));
 
 /**
- * The names of JavaScript and of Node an extension could take. Written here rather than asked of
+ * The names of JavaScript and of Node an extension could take, and the type the written file
+ * imports (`InstalledExtension`). Written here rather than asked of
  * `globalThis`: a name a later version adds would rename the object, and break the code that has it.
  */
 const TAKEN = new Set(
   (
-    "Array ArrayBuffer Atomics Blob Boolean Buffer DataView Date Error Event EventTarget File " +
-    "FormData Function Headers Infinity Intl Iterator JSON Map Math NaN Navigator Number Object " +
-    "Performance Promise Proxy Reflect RegExp Request Response Set Storage String Symbol Temporal " +
-    "WeakMap WeakRef WeakSet WebSocket Worker"
+    "AbortController AbortSignal AggregateError Array ArrayBuffer Atomics BigInt " +
+    "BigInt64Array BigUint64Array Blob Boolean BroadcastChannel Buffer " +
+    "ByteLengthQueuingStrategy CloseEvent CompressionStream CountQueuingStrategy Crypto " +
+    "CryptoKey CustomEvent DOMException DataView Date DecompressionStream Error EvalError " +
+    "Event EventSource EventTarget File FinalizationRegistry Float16Array Float32Array " +
+    "Float64Array FormData Function Headers Infinity InstalledExtension Int16Array " +
+    "Int32Array Int8Array Intl Iterator JSON Map Math MessageChannel MessageEvent " +
+    "MessagePort NaN Navigator Number Object Performance PerformanceEntry PerformanceMark " +
+    "PerformanceMeasure PerformanceObserver PerformanceObserverEntryList " +
+    "PerformanceResourceTiming Promise Proxy RangeError ReadableByteStreamController " +
+    "ReadableStream ReadableStreamBYOBReader ReadableStreamBYOBRequest " +
+    "ReadableStreamDefaultController ReadableStreamDefaultReader ReferenceError Reflect " +
+    "RegExp Request Response Set SharedArrayBuffer Storage String SubtleCrypto Symbol " +
+    "SyntaxError Temporal TextDecoder TextDecoderStream TextEncoder TextEncoderStream " +
+    "TransformStream TransformStreamDefaultController TypeError URIError URL URLSearchParams " +
+    "Uint16Array Uint32Array Uint8Array Uint8ClampedArray WeakMap WeakRef WeakSet " +
+    "WebAssembly WebSocket Worker WritableStream WritableStreamDefaultController " +
+    "WritableStreamDefaultWriter"
   ).split(" "),
 );
 
