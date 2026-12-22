@@ -3919,6 +3919,7 @@ export const hasValues = (node: OutlineNode) =>
   (node.kind === "switch" && node.test !== undefined && !node.calls) ||
   node.kind === "emit" ||
   node.kind === "launch" ||
+  (node.kind === "lock" && node.value !== undefined) ||
   (node.kind === "return" && node.payload !== undefined) ||
   node.kind === "wait" ||
   (node.kind === "step" &&
@@ -4093,6 +4094,19 @@ export function PartValues({
           />
         </div>
       );
+    case "lock":
+      return node.value ? (
+        <ValueEditor
+          label={t("lock.value")}
+          value={node.value}
+          names={names}
+          inputFields={inputFields}
+          hint={t("lock.valueHint")}
+          disabled={disabled}
+          {...placed(context, (value) => ({ kind: "lock-value", ...part, value }))}
+          onCommit={(value) => onEdit({ kind: "lock-value", ...part, value })}
+        />
+      ) : null;
     case "launch":
       return (
         <div className="flex flex-col gap-4">
