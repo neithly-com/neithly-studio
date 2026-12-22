@@ -83,7 +83,7 @@ export function DeleteRowsDialog({
       onOpenChange={(next) => {
         if (!sending) onOpenChange(next);
       }}
-      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-3 p-5"
+      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
     >
       <ConfirmHeading
         title={

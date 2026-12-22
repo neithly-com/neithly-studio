@@ -142,6 +142,7 @@ import {
   STATUS_TEXT,
   type useLanguageServer,
 } from "#src/components/use-language-server";
+import { WritersOnly } from "#src/components/writers-only";
 import { parseCsv } from "#src/lib/data/csv";
 import { wordsOf } from "#src/lib/data/type-words";
 import { isIdentifier } from "#src/lib/editor/code-locations";
@@ -163,6 +164,7 @@ import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { partAtLine } from "#src/lib/editor/part-at";
 import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
 import { useNow } from "#src/lib/time";
 import { useToast } from "#src/lib/toasts";
 import { copyText } from "#src/lib/ui/clipboard";
@@ -298,6 +300,7 @@ export function FilePane({
   );
   // A draft given up, here or in Changements: gone, though the list may still have it a moment.
   // Its read is not waited for again, so the editor stays, with its caret and its history.
+  const canWrite = useCanWrite();
   const [givenUp, setGivenUp] = useState(false);
   if (givenUp && summary === undefined) setGivenUp(false);
   const wantsDraft = summary !== undefined && !givenUp;
@@ -640,14 +643,19 @@ export function FilePane({
     // What the field table refuses: a name another field has, a schema in code.
     const checked = editWorkflow(path, text, edit);
     if ("refused" in checked) return checked.refused;
+    // TypeScript does not answer, or does not link the name (a branch with no dependencies): the
+    // name changes in this file alone and says so, rather than staying in the form only.
+    const inFileOnly = async () => {
+      const refused = await visual.edit(edit);
+      if (refused === undefined) {
+        commands.say(t("code.fieldNotFollowed", { name: key.name, next: edit.name }));
+      }
+      return refused;
+    };
     if (languageServer?.status === "ready") {
-      return commands.renameAt(key.from, key.name, edit.name);
+      return commands.renameAt(key.from, key.name, edit.name, inFileOnly);
     }
-    const refused = await visual.edit(edit);
-    if (refused === undefined) {
-      commands.say(t("code.fieldNotFollowed", { name: key.name, next: edit.name }));
-    }
-    return refused;
+    return inFileOnly();
   };
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
@@ -669,17 +677,20 @@ export function FilePane({
       const text = elementFile?.text ?? "";
       const key = keyOffset(text, column.name, column.at.from);
       if (key === undefined) return Promise.resolve(t("file.columnInCode"));
-      if (languageServer?.status === "ready") return commands.renameAt(key, column.name, next);
-      // TypeScript does not answer (the branch is not installed, or it is not responding): the
-      // name changes in this file, as a field's does, rather than going back to the old one.
-      return visual
-        .edit({ kind: "column-name", at: column.at.from, name: next })
-        .then((refused) => {
+      // TypeScript does not answer or does not link the name (the branch is not installed, or it
+      // is not responding): the name changes in this file, as a field's does, rather than going
+      // back to the old one.
+      const inFileOnly = () =>
+        visual.edit({ kind: "column-name", at: column.at.from, name: next }).then((refused) => {
           if (refused === undefined) {
             commands.say(t("code.fieldNotFollowed", { name: column.name, next }));
           }
           return refused;
         });
+      if (languageServer?.status === "ready") {
+        return commands.renameAt(key, column.name, next, inFileOnly);
+      }
+      return inFileOnly();
     },
   };
   const onAddField: AddField = (name) =>
@@ -1684,7 +1695,7 @@ export function FilePane({
           >
             <Search aria-hidden />
           </IconButton>
-          {language === "typescript" && path.endsWith(".ts") && (
+          {canWrite && language === "typescript" && path.endsWith(".ts") && (
             // Gone from a narrow pane, where the names need the room: its keys and the menu of a
             // right click format the file there.
             <IconButton
@@ -1742,9 +1753,11 @@ export function FilePane({
       <StateBlock
         icon={Trash2}
         actions={
-          <Button onClick={() => void giveUp()}>
-            <Undo2 aria-hidden /> {t("deletion.keep")}
-          </Button>
+          canWrite && (
+            <Button onClick={() => void giveUp()}>
+              <Undo2 aria-hidden /> {t("deletion.keep")}
+            </Button>
+          )
         }
       >
         <p>{t("file.toDelete")}</p>
@@ -1845,11 +1858,11 @@ export function FilePane({
             workflows={linkedWorkflows}
             applications={project.applications}
             onOpen={onOpen}
-            onConstrain={onConstrain}
-            onField={onField}
-            onAddField={onAddField}
-            onRule={onRule}
-            onAddRule={onAddRule}
+            onConstrain={canWrite ? onConstrain : undefined}
+            onField={canWrite ? onField : undefined}
+            onAddField={canWrite ? onAddField : undefined}
+            onRule={canWrite ? onRule : undefined}
+            onAddRule={canWrite ? onAddRule : undefined}
             locked={locked}
           />
         </div>
@@ -1870,7 +1883,9 @@ export function FilePane({
                 oldVersionColumns={index.data?.oldVersionColumns}
               />
             ))}
-            <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
+            <WritersOnly>
+              <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
+            </WritersOnly>
           </div>
         </div>
       )}
@@ -2101,7 +2116,8 @@ export function FilePane({
   return (
     <>
       {header}
-      {readOnly !== undefined && <Notice info>{`Lecture seule : ${readOnly}.`}</Notice>}
+      {/* A reader is told once, in the header of every page. */}
+      {readOnly !== undefined && canWrite && <Notice info>{`Lecture seule : ${readOnly}.`}</Notice>}
       {migrationNote(path) !== undefined && <Notice info>{migrationNote(path)}</Notice>}
       {why !== undefined && <Notice>{t("save.failed", { reason: why })}</Notice>}
       {editedElsewhere && readOnly === undefined && (
@@ -2230,11 +2246,11 @@ export function FilePane({
                 events={events}
                 locked={locked}
                 onEdit={onWorkflowEdit}
-                onConstrain={onConstrain}
-                onField={onField}
-                onAddField={onAddField}
-                onRule={onRule}
-                onAddRule={onAddRule}
+                onConstrain={canWrite ? onConstrain : undefined}
+                onField={canWrite ? onField : undefined}
+                onAddField={canWrite ? onAddField : undefined}
+                onRule={canWrite ? onRule : undefined}
+                onAddRule={canWrite ? onAddRule : undefined}
                 onOpen={onOpen}
                 route={
                   index.drafts &&
