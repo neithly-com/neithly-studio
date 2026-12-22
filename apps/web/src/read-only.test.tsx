@@ -190,18 +190,20 @@ const refused = () =>
     ),
   );
 
-/** The greyed buttons, aside those of a choice, a field that keeps its value, and of the pages. */
+/** Greyed for a reader and rightly so: the branch chosen, a field, and the first page has none before. */
+const GREYED = ["Aucune branche", "Page précédente"];
+
+/** The other greyed buttons, those of a choice aside: it is a field, which keeps its value. */
 const greyed = (screen: Screen) =>
   screen
     .getByRole("button")
     .elements()
     .filter(
       (button) =>
-        button.matches(":disabled, [aria-disabled=true]") &&
-        !button.matches("[aria-pressed], [aria-haspopup]"),
+        button.matches(":disabled, [aria-disabled=true]") && !button.hasAttribute("aria-pressed"),
     )
     .map((button) => button.getAttribute("aria-label") ?? button.textContent)
-    .filter((name) => name !== "Page précédente");
+    .filter((name) => name === null || !GREYED.includes(name));
 
 const link = (name: string | RegExp) => (screen: Screen) =>
   screen.getByRole("link", { name }).first();
