@@ -18,12 +18,21 @@ const MAX_MESSAGE = 500;
 const SERVER_ERROR = 500;
 
 /**
- * The refusals of the caller's values Postgres makes, by the status the API answers them with
- * (`refusalOf` of its `database-errors.ts`): kept the same there, or the console would count as a
- * failure what the caller read as a refusal.
+ * The statements Postgres refuses, by the status the API answers them with (`refusalOf` of its
+ * `database-errors.ts`): kept the same there, or the console would count as a failure what the
+ * caller read as a refusal, or show another status than the one answered.
  */
 function refusedStatus({ code, detail }: { code: string; detail?: unknown }) {
   switch (code) {
+    case "22P02":
+    case "22007":
+    case "22008":
+    case "22003":
+    case "22001":
+    case "22021":
+    case "22P05":
+      return 400;
+    case "23001":
     case "23505":
       return 409;
     case "23503":
@@ -31,6 +40,9 @@ function refusedStatus({ code, detail }: { code: string; detail?: unknown }) {
     case "23502":
     case "23514":
       return 422;
+    case "40001":
+    case "40P01":
+      return 503;
     default:
       return undefined;
   }

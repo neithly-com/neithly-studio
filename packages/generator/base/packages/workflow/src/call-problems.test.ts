@@ -39,6 +39,14 @@ describe("why a call run in the request did not succeed", () => {
     ],
     ["a value missing", queryError({ code: "23502", message: "null value" }), 422],
     ["a check broken", queryError({ code: "23514", message: "violates check" }), 422],
+    ["a delete that is restricted", queryError({ code: "23001", message: "restrict" }), 409],
+    ...["22P02", "22007", "22008", "22003", "22001", "22021", "22P05"].map(
+      (code): [string, Error, number] => [
+        `a value Postgres cannot read (${code})`,
+        queryError({ code, message: "invalid" }),
+        400,
+      ],
+    ),
   ])("counts %s as a refusal", (_what, error, status) => {
     const problem = problemOf(error);
     expect(problem.status).toBe(status);
@@ -51,6 +59,8 @@ describe("why a call run in the request did not succeed", () => {
     ["an HttpException of 502", new HttpLike("Bad gateway", 502), 502],
     ["a table that is not there", queryError({ code: "42P01", message: "no relation" }), 500],
     ["a database that is down", queryError({ message: "connect ECONNREFUSED" }), 500],
+    ["a deadlock", queryError({ code: "40P01", message: "deadlock detected" }), 503],
+    ["a serialization failure", queryError({ code: "40001", message: "could not serialize" }), 503],
     ["what is no error", "boom", 500],
   ])("counts %s as a failure", (_what, error, status) => {
     const problem = problemOf(error);

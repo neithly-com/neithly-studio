@@ -24,7 +24,7 @@ flowchart LR
 
 - **A refusal is not a failure.** The engine tells them apart by the status the call answers: 4xx is
   refused, anything else that throws is failed. The status is that of a `WorkflowError` or of an
-  `HttpException` of Nest, or the one the API gives a refusal of Postgres (23505, 23503, 23502, 23514);
+  `HttpException` of Nest, or the one the API gives a refusal of Postgres (class 22 values, 23001, 23505, 23503, 23502, 23514, 40001, 40P01);
   any other error is a 500. `call-problems.ts` holds the rule. A refusal is never in a failure rate.
 - **`wf.sync_counts.refused`**, 0 by default. The rows written before keep their refusals in `failed`:
   nothing says which were which.

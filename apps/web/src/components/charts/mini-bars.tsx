@@ -9,8 +9,8 @@ const HEIGHT = 32;
 
 /**
  * The runs of each bucket of a window, drawn small: the finished ones at the bottom, the calls
- * refused over them where the app counts them, the failed ones at the top, for P6 A and P13 A of the big test. Drawn in SVG, not ECharts: a page holds one a
- * row. It takes the width of its box. Each bar tells its bucket and its counts on hover; the whole
+ * refused over them where the app counts them, the failed ones at the top, for P6 A and P13 A of
+ * the big test. Drawn in SVG, not ECharts: a page holds one a row. It takes the width of its box. Each bar tells its bucket and its counts on hover; the whole
  * of it is read as `label`.
  */
 export function MiniBars({
