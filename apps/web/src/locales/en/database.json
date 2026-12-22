@@ -49,7 +49,6 @@
     "takesDefault": "{{name}} takes its default value",
     "byDefault": "Default",
     "isNull": "{{name}} is null",
-    "editJson": "Edit the JSON",
     "inJson": "The row in JSON",
     "notObject": "A row is written as an object: { \"column\": value }.",
     "notJson": "This is not JSON: the row keeps its last valid form.",

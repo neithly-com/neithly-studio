@@ -50,7 +50,6 @@
     "takesDefault": "{{name}} prend sa valeur par défaut",
     "byDefault": "Par défaut",
     "isNull": "{{name}} vaut null",
-    "editJson": "Modifier le JSON",
     "inJson": "La ligne en JSON",
     "notObject": "Une ligne s'écrit en objet : { \"colonne\": valeur }.",
     "notJson": "Ce n'est pas du JSON : la ligne garde sa dernière forme valide.",
