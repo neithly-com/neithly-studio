@@ -127,6 +127,16 @@ describe("applyMigrations", () => {
     expect(rows.map((row) => row.column_name)).toEqual(["id", "name", "size"]);
   });
 
+  it("has nothing to apply before the first table, with no folder of migrations", async () => {
+    const run = await applyMigrations(first, {
+      ...options,
+      migrationsFolder: join(pending, "none"),
+      migrationsSchema: `migrate_none_${process.pid}`,
+    });
+
+    expect(run).toEqual({ ok: true, lines: ["No migration to apply: 0 already applied"] });
+  });
+
   it("says why when Postgres cannot be reached", async () => {
     const nowhere = createDb("postgres://probe:probe@127.0.0.1:1/probe");
     try {
