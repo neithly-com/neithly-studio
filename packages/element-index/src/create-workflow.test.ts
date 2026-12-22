@@ -11,6 +11,7 @@ import {
   guardPathOf,
   type NewWorkflow,
   servesKey,
+  servesSchedules,
   servesOperations,
   slugOf,
   type WrittenFile,
@@ -619,6 +620,70 @@ export class NotifyCarrierWorkflow implements WorkflowRun<Input> {
       },
       inputOf: "event",
     });
+  });
+});
+
+describe("a new scheduled workflow (ADR 0077)", () => {
+  const cron = (schedule: string, timezone = "Europe/Paris"): NewWorkflow["trigger"] => ({
+    type: "cron",
+    schedule,
+    timezone,
+  });
+
+  it("writes its schedule and its zone, an empty input, and is only provided by its module", () => {
+    const files = written(
+      notify(cron(" 0 6 * * * ")),
+      { path: ORDERS, text: ordersModule },
+      undefined,
+      { scheduled: true },
+    );
+    expect(files.map((file) => file.path)).toEqual([
+      "apps/api/src/orders/workflows/notify-carrier.workflow.ts",
+      ORDERS,
+    ]);
+    expect(files[0]!.text).toBe(`import { z } from "zod";
+
+import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
+
+const notifyCarrierInput = z.object({});
+type Input = z.output<typeof notifyCarrierInput>;
+
+@Workflow({
+  slug: "notify-carrier",
+  name: "Prévenir le transporteur",
+  trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+  input: notifyCarrierInput,
+})
+export class NotifyCarrierWorkflow implements WorkflowRun<Input> {
+  async run() {}
+}
+`);
+    expect(readFile(files[0]!.path, files[0]!.text).problems).toEqual([]);
+  });
+
+  it.each(["", "0 6 * *", "0 0 6 * * *"])("refuses %j, which is not five fields", (schedule) => {
+    expect(
+      refusal(notify(cron(schedule)), { path: ORDERS, text: ordersModule }, undefined, {
+        scheduled: true,
+      }),
+    ).toContain("five fields");
+  });
+
+  it("refuses a time zone that does not exist", () => {
+    expect(
+      refusal(notify(cron("0 6 * * *", "Europe/Nowhere")), { path: ORDERS, text: ordersModule }),
+    ).toContain("Europe/Nowhere");
+  });
+
+  it("is refused where the engine does not start workflows on a schedule", () => {
+    expect(refusal(notify(cron("0 6 * * *")), { path: ORDERS, text: ordersModule })).toContain(
+      "Update the code of the tool",
+    );
+  });
+
+  it("knows an engine that starts workflows on a schedule", () => {
+    expect(servesSchedules('| { type: "cron"; schedule?: string; timezone?: string }')).toBe(true);
+    expect(servesSchedules('| { type: "http" | "cron" | "table" | "discord" };')).toBe(false);
   });
 });
 

@@ -626,6 +626,77 @@ describe("a new workflow", () => {
     expect(workflow).toContain('trigger: { type: "event", event: orderPaidEvent.name },');
   });
 
+  describe("started on a schedule (ADR 0077)", () => {
+    const REGISTRY = "packages/workflow/src/registry.ts";
+
+    /** The window on « Planifié », its name typed; the engine of the project as `registry` says. */
+    async function scheduled(registry: string) {
+      files[REGISTRY] = registry;
+      onTestFinished(() => {
+        delete files[REGISTRY];
+      });
+      const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+      await newWorkflow(screen);
+      const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
+      await dialog.getByRole("textbox", { name: "Nom" }).fill("Statistiques du jour");
+      await dialog.getByRole("button", { name: "Planifié" }).click();
+      await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
+      return { screen, dialog };
+    }
+    const RECENT = '| { type: "cron"; schedule?: string; timezone?: string }';
+
+    it("says what the schedule does, and writes it with no route", async () => {
+      const { screen, dialog } = await scheduled(RECENT);
+      await pick(dialog.getByRole("combobox", { name: "Fuseau horaire" }), "Europe/Paris");
+      const note = dialog.getByRole("note");
+      await expect.element(note).toMatchTextContent(/Chaque jour à 06:00, heure de Paris\./);
+      await expect.element(note).toMatchTextContent(/0 6 \* \* \*/);
+      await expect.element(note).toMatchTextContent(/Prochains départs : .*06:00 · .*06:00/);
+      await expect.element(dialog.getByRole("textbox", { name: "Chemin" })).not.toBeInTheDocument();
+
+      await dialog.getByRole("button", { name: "Créer" }).click();
+      await expect
+        .element(
+          screen.getByRole("heading", { level: 1, name: "statistiques-du-jour.workflow.ts" }),
+          SOON,
+        )
+        .toBeVisible();
+      expect(batches[0]!.map((draft) => draft.path)).toEqual([
+        "apps/api/src/orders/workflows/statistiques-du-jour.workflow.ts",
+        MODULE,
+      ]);
+      expect(batches[0]![0]!.content).toContain(
+        'trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },',
+      );
+    });
+
+    it("keeps the chosen schedule to write by hand, and creates nothing while it cannot be read", async () => {
+      const { dialog } = await scheduled(RECENT);
+      await pick(dialog.getByRole("combobox", { name: "Fréquence" }), "Chaque semaine");
+      await pick(dialog.getByRole("combobox", { name: "Jour" }), "vendredi");
+      await pick(dialog.getByRole("combobox", { name: "Fréquence" }), "Personnalisée (cron)");
+      const expression = dialog.getByRole("textbox", { name: "Expression" });
+      await expect.element(expression).toHaveValue("0 6 * * 5");
+
+      await expression.fill("every friday");
+      await expect.element(dialog.getByRole("note")).not.toBeInTheDocument();
+      await dialog.getByRole("button", { name: "Créer" }).click();
+      await expect
+        .element(dialog.getByRole("alert"))
+        .toMatchTextContent(/Illisible, ou ne tombe jamais/);
+      expect(batches).toHaveLength(0);
+    });
+
+    it("creates nothing where the engine does not start workflows on a schedule", async () => {
+      const { dialog } = await scheduled('| { type: "http" | "cron" };');
+      await dialog.getByRole("button", { name: "Créer" }).click();
+      await expect
+        .element(dialog.getByRole("alert"), SOON)
+        .toMatchTextContent(/Mettez à jour le code de l'outil/);
+      expect(batches).toHaveLength(0);
+    });
+  });
+
   // « Nouvel événement », then « Nouveau workflow », nothing committed: its application had no
   // event, while the add menu of the steps knew it (test of 2026-12-13).
   it("starts on an event still in draft", async () => {
