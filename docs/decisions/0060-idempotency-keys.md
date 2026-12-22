@@ -1,6 +1,6 @@
 # 0060. Idempotency keys on the routes of workflows
 
-Date: 21 December 2026. Status: accepted, built in part (the key on routes and in the engine are built; the key sent by a generated front waits for the front apps, #931). Replaces the « one at a time » setting of ADR 0031 as the
+Date: 21 December 2026. Status: accepted, built in part (the key on routes and in the engine are built; the key sent by a generated front waits for the front apps, #931). ADR 0069 scopes a key by the signed-in user. Replaces the « one at a time » setting of ADR 0031 as the
 answer to doubled requests (the setting stays for the projects that use it, see Consequences).
 
 ## Context
