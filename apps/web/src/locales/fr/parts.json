@@ -765,6 +765,7 @@
     "unreached": "Pas atteint"
   },
   "virtual": {
+    "discard": "Abandonner la nouvelle colonne calculée",
     "title": "Colonnes calculées",
     "add": "Ajouter une colonne calculée",
     "name": "Nom de la colonne",

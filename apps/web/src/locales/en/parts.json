@@ -757,6 +757,7 @@
     "unreached": "Not reached"
   },
   "virtual": {
+    "discard": "Discard the new computed column",
     "title": "Computed columns",
     "add": "Add a computed column",
     "name": "Name of the column",

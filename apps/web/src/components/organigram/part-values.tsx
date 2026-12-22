@@ -3277,9 +3277,7 @@ function VirtualColumns({
             </div>
           )}
           <div className="flex justify-end gap-2 border-t pt-3">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
-              {t("common:actions.cancel")}
-            </Button>
+            <TrashButton label={t("virtual.discard")} onClick={() => setAdding(false)} />
             <Button
               type="button"
               size="sm"
