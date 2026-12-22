@@ -11,9 +11,9 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 | `list_projects`     | Les projets, avec leurs applications et leurs environnements            |
 | `list_applications` | Les applications d'un projet                                            |
 | `list_workflows`    | Les workflows d'un environnement, et combien de runs sont actifs        |
-| `list_routes`       | Les routes qu'une API d'un environnement sert                           |
+| `list_routes`       | Les routes de l'application (celles du système sur demande)             |
 | `list_runs`         | Les runs d'un environnement, par workflow ou statut, une page à la fois |
-| `get_run`           | Un run, avec ses étapes et son erreur                                   |
+| `get_run`           | Un run, avec ses étapes, ce que chacune a rendu, et son erreur          |
 | `read_logs`         | Les dernières lignes d'une API, par niveau, mots ou run                 |
 
 ## Le mettre en place
@@ -76,7 +76,9 @@ branche sauf celles d'un environnement protégé, que l'outil refuse.
 
 Chaque `write_file` est relu par les vérifications de l'éditeur et répond avec leurs problèmes, avec
 l'endroit et la phrase que vous verriez : l'assistant peut les corriger. Un code qui ne se lit même
-pas est refusé avec le message du formateur, et rien n'est enregistré.
+pas est refusé avec le message du formateur, et rien n'est enregistré. `read_index` signale aussi un
+module que rien n'importe. Ni l'un ni l'autre ne vérifie les types ou les imports : lancez pour cela
+les vérifications de la branche.
 
 ## Créer des éléments
 

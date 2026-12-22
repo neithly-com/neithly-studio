@@ -11,9 +11,9 @@ with the rights of the account you give it. By default it writes nothing.
 | `list_projects`     | The projects, with their applications and their environments        |
 | `list_applications` | The applications of a project                                       |
 | `list_workflows`    | The workflows an environment runs, and how many runs are active     |
-| `list_routes`       | The routes an API of an environment serves                          |
+| `list_routes`       | The routes of the application (the system ones when asked)          |
 | `list_runs`         | The runs of an environment, by workflow or status, a page at a time |
-| `get_run`           | One run, with its steps and its error                               |
+| `get_run`           | One run, with its steps, what each returned, and its error          |
 | `read_logs`         | The last lines an API wrote, by level, words or run                 |
 
 ## Set it up
@@ -74,7 +74,8 @@ environment, which the tool refuses.
 
 Each `write_file` is read again by the checks of the editor and answers with their problems, with
 the place and the sentence you would see: the assistant can correct them. Code that cannot even be
-parsed is refused with the formatter's message, and nothing is saved.
+parsed is refused with the formatter's message, and nothing is saved. `read_index` also warns about a
+module that nothing imports. Neither checks types or imports: run the checks of the branch for that.
 
 ## Creating elements
 
