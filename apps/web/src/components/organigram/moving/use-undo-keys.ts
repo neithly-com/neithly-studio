@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent } from "react";
 
-/** What takes the keys itself: a field takes back its own typing, a menu or a dialog holds them. */
-const TAKES_KEYS =
-  'input, textarea, select, [contenteditable="true"], .cm-editor, [role="dialog"], [role="menu"]';
+/** What takes the keys itself: a field takes back its own typing. */
+const FIELD = 'input, textarea, select, [contenteditable="true"], .cm-editor';
+/** What lies over the views and holds the keys while it is open. */
+const OVER = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
 
 /**
  * Ctrl Z, and Ctrl Shift Z or Ctrl Y, on the pile and the organigramme (#1106): they take back the
@@ -14,7 +15,8 @@ export function useUndoKeys(active: boolean, onUndo: () => void, onRedo: () => v
     if (!active || event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey)) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest(TAKES_KEYS)) return;
+    if (event.target instanceof Element && event.target.closest(FIELD)) return;
+    if (document.querySelector(OVER)) return;
     const key = event.key.toLowerCase();
     if (key !== "z" && key !== "y") return;
     event.preventDefault();

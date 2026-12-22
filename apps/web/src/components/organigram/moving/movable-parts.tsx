@@ -41,6 +41,8 @@ interface Target {
 
 interface Drag {
   parts: OutlineNode[];
+  /** The reading they are of: their places in the text are wrong in another. */
+  outline: OutlineNode[];
   /** What is dragged, in the page. */
   sources: HTMLElement[];
   x: number;
@@ -151,25 +153,32 @@ export function MovableParts({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag>();
-  const press = useRef<{ x: number; y: number; at: number; node: OutlineNode } | undefined>(
-    undefined,
-  );
+  // By its id: the file may change before the press is a drag.
+  const press = useRef<{ x: number; y: number; at: number; id: string } | undefined>(undefined);
+  // The file changed under the drag (an edit on its way landed): given up, or another part would
+  // move, the one that is now where this one was.
+  if (drag && drag.outline !== outline) setDrag(undefined);
   // What each place would do to the parts dragged: read once, a drag goes over it many times.
   const checked = useRef(new Map<string, ReturnType<Moves["check"]>>());
 
-  const nodeAt = (target: EventTarget | null) => {
-    const id =
-      target instanceof Element ? target.closest<HTMLElement>("[data-node]")?.dataset.node : "";
+  const nodeOf = (id: string | undefined) => {
     const node = id ? findChosen(outline, { id, kind: "step", path: [] }, false) : undefined;
     return node && moves.spotOf(node) ? node : undefined;
   };
+  const nodeAt = (target: EventTarget | null) =>
+    nodeOf(
+      target instanceof Element
+        ? target.closest<HTMLElement>("[data-node]")?.dataset.node
+        : undefined,
+    );
 
   const targetAt = (parts: OutlineNode[], sources: HTMLElement[], x: number, y: number) => {
     const view = root.current;
-    const box = view?.getBoundingClientRect();
-    if (!view || !box || x < box.left || x > box.right || y < box.top || y > box.bottom) {
-      return undefined;
-    }
+    // Over what lies on the view (the drawer) or beside it, the drag aims at nothing.
+    const under = document
+      .elementsFromPoint(x, y)
+      .find((element) => !element.closest("[data-dragging]"));
+    if (!view || !under || !view.contains(under)) return undefined;
     const check = (button: HTMLElement) => {
       if (sources.some((source) => source.contains(button))) return "same" as const;
       const key = button.dataset.place ?? "";
@@ -200,7 +209,9 @@ export function MovableParts({
     if (!from || Math.hypot(x - from.x, y - from.y) < SLACK) return;
     press.current = undefined;
     if (event.timeStamp - from.at < pressToDrag.delay) return;
-    const parts = moves.with(from.node);
+    const node = nodeOf(from.id);
+    if (!node) return;
+    const parts = moves.with(node);
     const sources = parts.flatMap((part) => {
       const id = CSS.escape(nodeId(part));
       return [...(root.current?.querySelectorAll<HTMLElement>(`[data-part="${id}"]`) ?? [])].slice(
@@ -210,7 +221,7 @@ export function MovableParts({
     });
     if (sources.length === 0) return;
     checked.current.clear();
-    setDrag({ parts, sources, x, y, target: targetAt(parts, sources, x, y) });
+    setDrag({ parts, outline, sources, x, y, target: targetAt(parts, sources, x, y) });
   });
   const onEnd = useEffectEvent((dropped: boolean) => {
     press.current = undefined;
@@ -219,31 +230,34 @@ export function MovableParts({
     const { target } = drag;
     if (dropped && target && target.refused === undefined) moves.move(drag.parts, target.place);
   });
-  const onEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (drag) {
-      // Its own: the drawer stays open.
+      // The keys wait for its end: Escape gives it up and leaves the drawer open.
       event.preventDefault();
       event.stopPropagation();
-      onEnd(false);
-    } else if (moves.parts.length > 0) moves.clear();
+      if (event.key === "Escape") onEnd(false);
+      return;
+    }
+    // With a menu open, Escape closes the menu, and what it was opened on stays chosen.
+    if (event.key !== "Escape" || document.querySelector('[role="menu"]')) return;
+    if (moves.parts.length > 0) moves.clear();
   });
   useEffect(() => {
     const move = (event: PointerEvent) => onMove(event);
-    const up = () => onEnd(true);
+    const up = (event: PointerEvent) => onEnd(event.button === 0);
     const cancel = () => onEnd(false);
-    const escape = (event: KeyboardEvent) => onEscape(event);
+    const key = (event: KeyboardEvent) => onKey(event);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
     window.addEventListener("blur", cancel);
-    window.addEventListener("keydown", escape, true);
+    window.addEventListener("keydown", key, true);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("blur", cancel);
-      window.removeEventListener("keydown", escape, true);
+      window.removeEventListener("keydown", key, true);
     };
   }, []);
 
@@ -283,7 +297,7 @@ export function MovableParts({
     if (disabled || event.button !== 0 || event.shiftKey || event.pointerType === "touch") return;
     const node = nodeAt(event.target);
     if (!node) return;
-    press.current = { x: event.clientX, y: event.clientY, at: event.timeStamp, node };
+    press.current = { x: event.clientX, y: event.clientY, at: event.timeStamp, id: nodeId(node) };
   };
   const onClick = (event: MouseEvent) => {
     const node = event.shiftKey && !disabled ? nodeAt(event.target) : undefined;

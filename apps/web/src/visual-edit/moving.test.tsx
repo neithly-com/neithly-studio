@@ -5,10 +5,21 @@ import "../styles.css";
 import { beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import { setPreferences } from "#src/lib/preferences";
 import { pressToDrag } from "#src/lib/ui/press-to-drag";
+import { project } from "#src/test-fixtures";
 import { renderApp } from "#src/testing";
-import { code, pause, served, SHIP_ORDER, SOON } from "#src/visual-edit/fixtures";
+import {
+  code,
+  holdFormat,
+  pause,
+  served,
+  SHIP_ORDER,
+  SOON,
+  staleDraft,
+  worker,
+} from "#src/visual-edit/fixtures";
 
 const file = (run: string) => `import { emit, Step, transaction, Workflow } from "@repo/workflow";
 import { invoicesTable, stockTable } from "@repo/db";
@@ -185,6 +196,16 @@ describe("the menu that moves parts", () => {
     await expect.element(part(screen, "invoice")).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("keeps the parts chosen when Escape closes their menu", async () => {
+    const screen = await opened(FLAT);
+    await part(screen, "reserve").click({ modifiers: ["Shift"] });
+    await part(screen, "invoice").click({ modifiers: ["Shift"] });
+    await menuOf(screen, "invoice");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await expect.element(part(screen, "reserve")).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("takes a part out of its block, just after it", async () => {
     const screen = await opened(FULL);
     await menuOf(screen, "reserve");
@@ -210,6 +231,19 @@ describe("the menu that moves parts", () => {
     expect(run()).toEqual(before);
   });
 });
+
+/** Neither Shift and a click, nor a drag, nor Ctrl Z does anything. */
+const nothingMoves = async (screen: Screen) => {
+  const before = run();
+  await part(screen, "invoice").click({ modifiers: ["Shift"] });
+  const first = boxOf(screen, "reserve");
+  await hold(screen, "notify", first.left + 60, first.top);
+  expect(document.querySelector("[data-dragging]")).toBeNull();
+  fire("pointerup", 0, 0);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await pause(200);
+  expect(run()).toEqual(before);
+};
 
 describe("a part dragged", () => {
   it.each(["pile", "organigram"] as const)("goes in a block, lit (%s)", async (view) => {
@@ -293,5 +327,122 @@ describe("a part dragged", () => {
     fire("pointerup", 0, 0);
     await pause(300);
     expect(run()).toEqual([RESERVE, INVOICE, NOTIFY]);
+  });
+
+  it("is given up when the file changes under it: another part would move", async () => {
+    const screen = await opened(FULL);
+    const release = holdFormat();
+    await menuOf(screen, "save");
+    await choose("Retirer le bloc, garder les étapes");
+    const last = boxOf(screen, "notify");
+    await hold(screen, "reserve", last.left + 60, last.bottom);
+    expect(landing()).toBe("moves");
+    // Its keys wait: Ctrl Z would change the file under it.
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(landing()).toBe("moves");
+    release();
+    await expect.poll(() => document.querySelector("[data-dragging]"), SOON).toBeNull();
+    fire("pointerup", 0, 0);
+    await pause(300);
+    expect(run()).toEqual([RESERVE, INVOICE, NOTIFY]);
+  });
+
+  it("goes nowhere over the drawer, nor when another button is released", async () => {
+    const screen = await opened(FLAT);
+    await part(screen, "notify").click();
+    const drawer = screen.getByRole("complementary", { name: /^notify/ });
+    await expect.element(drawer).toBeVisible();
+    await pause(300);
+    const first = boxOf(screen, "reserve");
+    await hold(screen, "notify", drawer.element().getBoundingClientRect().left + 20, first.top);
+    expect(document.querySelector("[data-dragging]")).not.toBeNull();
+    expect(landing()).toBeUndefined();
+    fire("pointerup", 0, 0);
+
+    await hold(screen, "notify", first.left + 60, first.top);
+    expect(landing()).toBe("moves");
+    window.dispatchEvent(new PointerEvent("pointerup", { button: 2 }));
+    await pause(300);
+    expect(document.querySelector("[data-dragging]")).toBeNull();
+    expect(run()).toEqual([RESERVE, INVOICE, NOTIFY]);
+  });
+});
+
+describe("a For each in the flowchart", () => {
+  it("has the menu of the others", async () => {
+    const loop = `for (const item of ["a", "b"]) {\n      await this.reserve(item);\n    }`;
+    const screen = await opened(file(`    ${loop}\n    ${NOTIFY}`), "organigram");
+    await screen
+      .getByText(/^Pour chaque/)
+      .first()
+      .click({ button: "right" });
+    await expect.element(page.getByRole("menu", { name: /Pour chaque/ })).toBeVisible();
+    await wrapIn("Groupe");
+    await expect
+      .poll(run, SOON)
+      .toEqual([
+        'await group("group", async () => {',
+        'for (const item of ["a", "b"]) {',
+        "await this.reserve(item);",
+        "});",
+        NOTIFY,
+      ]);
+  });
+});
+
+describe("the keys that take back", () => {
+  it("make it again with Ctrl Y, and leave a field its own typing", async () => {
+    const screen = await opened(FULL);
+    await menuOf(screen, "save");
+    await choose("Retirer le bloc, garder les étapes");
+    await expect.poll(run, SOON).toEqual([RESERVE, INVOICE, NOTIFY]);
+    await userEvent.keyboard("{Control>}z{/Control}");
+    await expect.element(part(screen, "save")).toBeVisible();
+    await userEvent.keyboard("{Control>}y{/Control}");
+    await expect.poll(run, SOON).toEqual([RESERVE, INVOICE, NOTIFY]);
+
+    await part(screen, "notify").click();
+    await screen
+      .getByRole("complementary", { name: /^notify/ })
+      .getByRole("textbox", { name: "Identifiant" })
+      .click();
+    await userEvent.keyboard("{Control>}z{/Control}");
+    await pause(300);
+    expect(run()).toEqual([RESERVE, INVOICE, NOTIFY]);
+  });
+});
+
+describe("where nothing is written", () => {
+  it("moves nothing on a protected branch", async () => {
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment) =>
+              environment.name === "Production"
+                ? { ...environment, branch: "main", protected: true }
+                : environment,
+            ),
+          },
+        ],
+      }),
+    );
+    const screen = await opened(FLAT);
+    await nothingMoves(screen);
+    await menuOf(screen, "reserve");
+    expect(items()).toEqual(["Ouvrir", "Voir dans le code"]);
+  });
+
+  it("waits for the end of a merge", async () => {
+    const draft = staleDraft(4000, { path: SHIP_ORDER, text: FLAT });
+    const screen = await opened(FLAT);
+    await screen.getByRole("button", { name: "Fusionner" }).click();
+    await nothingMoves(screen);
+    await menuOf(screen, "reserve");
+    await expect
+      .element(page.getByRole("menuitem", { name: "Mettre dans un bloc" }))
+      .toHaveAttribute("aria-disabled", "true");
+    expect(draft.merged).toHaveLength(0);
   });
 });

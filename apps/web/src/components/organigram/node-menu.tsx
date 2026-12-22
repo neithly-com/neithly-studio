@@ -139,7 +139,12 @@ export function NodeMenu({
   onShowCode: (line: number) => void;
 }) {
   const { t } = useTranslation("parts");
-  const [node, setNode] = useState<OutlineNode>();
+  // By its id: the file may change while the menu is open, and what it does is written in the text
+  // as it is then. A part that goes closes it.
+  const [open, setOpen] = useState(false);
+  const [id, setId] = useState<string>();
+  const node =
+    id === undefined ? undefined : findChosen(outline, { id, kind: "step", path: [] }, false);
   // Closed, the focus stays where an item put it: in the drawer, on its name or its question.
   const intoDrawer = useRef(false);
   const name = node && describe(node).title;
@@ -151,14 +156,20 @@ export function NodeMenu({
   const place = node && (node.kind === "step" && node.method ? node.method : node.at);
   return (
     <ContextMenu.Root
-      onOpenChange={(open, details) => {
-        if (!open) return;
+      open={open && node !== undefined}
+      onOpenChange={(opens, details) => {
+        if (!opens) {
+          setOpen(false);
+          return;
+        }
         const target = details.event.target;
         const button =
           target instanceof Element ? target.closest<HTMLElement>("[data-node]") : null;
-        const id = button?.dataset.node;
+        const pressed = button?.dataset.node;
         const found =
-          id === undefined ? undefined : findChosen(outline, { id, kind: "step", path: [] }, false);
+          pressed === undefined
+            ? undefined
+            : findChosen(outline, { id: pressed, kind: "step", path: [] }, false);
         if (!found) {
           details.cancel();
           return;
@@ -166,7 +177,8 @@ export function NodeMenu({
         intoDrawer.current = false;
         // On another part, the menu is of that one alone.
         if (moves.with(found).length < 2) moves.clear();
-        setNode(found);
+        setId(pressed);
+        setOpen(true);
       }}
     >
       <ContextMenu.Trigger render={children} />

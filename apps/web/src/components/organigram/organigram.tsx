@@ -984,7 +984,11 @@ function Piece({
           chosen={selection.together?.has(nodeId(node)) === true}
           width={360}
           header={
-            <>
+            // Not a button, but a part as the others: right-clicked, dragged, chosen with Shift.
+            <div
+              data-node={nodeId(node)}
+              className="-mx-3 flex h-full flex-1 items-center gap-2 px-3"
+            >
               <IconSquare icon={Repeat} chosen={false} />
               <span className="truncate text-[11.5px] whitespace-nowrap text-muted-foreground">
                 {node.while === undefined ? (
@@ -1006,7 +1010,7 @@ function Piece({
                 )}
               </span>
               <ProblemMark node={node} className="ml-auto" />
-            </>
+            </div>
           }
         >
           <div className="flex flex-col items-center px-3 py-4">
