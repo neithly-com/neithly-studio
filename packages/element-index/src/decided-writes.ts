@@ -88,8 +88,10 @@ function equalityColumns(database: DbOperation) {
   if (!database.where || !("conditions" in database.where) || database.where.connective !== "and") {
     return [];
   }
-  const all = comparisons(database);
-  return all.every((condition) => condition.operator === "eq")
+  // A group in parentheses (`or(…)` inside the `and`) is more than equality too.
+  const { conditions } = database.where;
+  const all = conditions.flatMap((condition) => ("conditions" in condition ? [] : [condition]));
+  return all.length === conditions.length && all.every((condition) => condition.operator === "eq")
     ? all.map((condition) => condition.column)
     : [];
 }

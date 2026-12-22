@@ -53,6 +53,12 @@ const STEPS = `
   }
 
   @Step()
+  async eitherClient(email: string, name: string) {
+    const [eitherRow] = await this.db.select().from(clientsTable).where(and(eq(clientsTable.name, name), or(eq(clientsTable.email, email), eq(clientsTable.name, "Ada")))).limit(1);
+    return eitherRow ?? null;
+  }
+
+  @Step()
   async client(email: string) {
     const [clientRow] = await this.db.select().from(clientsTable).where(eq(clientsTable.email, email)).limit(1);
     return clientRow ?? null;
@@ -126,7 +132,7 @@ const workflow = (
 import { bookingsTable, clientsTable, type Db, equipmentTable } from "@repo/db";
 import { Step, WorkflowError } from "@repo/workflow";
 import { httpRequest } from "@repo/workflow/runtime";
-import { and, eq, gt, sum } from "drizzle-orm";
+import { and, eq, gt, or, sum } from "drizzle-orm";
 import { z } from "zod";
 
 import { Workflow } from "#src/workflows/workflow.decorator";
@@ -273,6 +279,13 @@ describe("a workflow that reads a table, decides, then writes it", () => {
     expect(said?.code).toBe("read-then-write");
     expect(said?.message).toContain("select … for update");
     expect(said?.message).not.toContain("unique");
+    // A group inside the `and` is not equality alone either: the unique email in it does not
+    // answer the read, which is still told.
+    const grouped = saidOf(`
+      const client = await this.eitherClient(input.email, "Ada");
+      if (client) { throw new WorkflowError(409, "Déjà client"); }
+      await this.register(input.email, "Ada");`);
+    expect(grouped.map(({ code }) => code)).toEqual(["read-then-write"]);
   });
 
   it("is not when an event starts it, nor in the old code kept for its runs", () => {
