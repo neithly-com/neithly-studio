@@ -22,7 +22,7 @@ import { CLOSE } from "#src/language-servers/language-server";
 import { InvalidRequest } from "#src/names";
 import { RemoteFailure } from "#src/repository";
 import { alive } from "#src/test-processes";
-import { WorkspacesService } from "#src/workspaces.service";
+import { exePathScript, WorkspacesService } from "#src/workspaces.service";
 
 // The indexings of a branch, counted.
 vi.mock(import("@repo/element-index"), async (importOriginal) => {
@@ -1825,4 +1825,44 @@ describe("the end of the executor", () => {
       "Stopped: The command was asked to stop",
     );
   }, 120_000);
+});
+
+// The program that finds the binary of the project's TypeScript (« TypeScript is not responding »
+// on a branch installed with 7.1, whose getExePath takes the Node modules it needs).
+describe("the binary of the project's TypeScript", () => {
+  const run = async (lib: string) => {
+    const { execFile } = await import("node:child_process");
+    const { pathToFileURL } = await import("node:url");
+    return new Promise<string>((resolve, reject) => {
+      execFile(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          exePathScript(pathToFileURL(join(lib, "getExePath.js")).href),
+        ],
+        (error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
+      );
+    });
+  };
+  const fake = async (source: string) => {
+    const lib = join(root, `exe-${randomUUID()}`, "lib");
+    await mkdir(lib, { recursive: true });
+    await writeFile(join(lib, "getExePath.js"), source);
+    return lib;
+  };
+
+  it("is found by a getExePath that takes no argument (TypeScript 7.0)", async () => {
+    const lib = await fake('export default function getExePath() { return "/bin/tsc-7.0"; }\n');
+    await expect(run(lib)).resolves.toBe("/bin/tsc-7.0");
+  });
+
+  it("is found by a getExePath that takes the Node modules it needs (TypeScript 7.1)", async () => {
+    const lib = await fake(
+      "export default function getExePath({ fs, module, path, url }) {\n" +
+        '  return [typeof fs.existsSync, typeof module.createRequire, typeof path.join, typeof url.fileURLToPath].join(",");\n' +
+        "}\n",
+    );
+    await expect(run(lib)).resolves.toBe("function,function,function,function");
+  });
 });

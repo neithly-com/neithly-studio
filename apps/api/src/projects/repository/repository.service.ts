@@ -76,6 +76,12 @@ const MIGRATION_MESSAGE = "chore: first database migration";
 
 type Row = typeof repositoriesTable.$inferSelect;
 
+const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
+  ["api", "tooling/rspack-config/package.json"],
+  ["database", "packages/db/package.json"],
+  ["engine", "packages/workflow/package.json"],
+];
+
 /** What a row keeps, read back; a pattern lost meanwhile reads as no convention. */
 const conventionOf = (row: Row): CommitConvention =>
   row.commitConvention === "conventional"
@@ -267,14 +273,12 @@ export class RepositoryService {
         }
         return guestApplicationFiles(title, model, app).map((file) => ({ ...file, baseSha: null }));
       }
-      const piece =
-        branch === undefined ? undefined : await this.apiPieceFiles(projectId, branch, title, app);
-      return (
-        piece ??
-        (await applicationFiles(title, app, others, { base: this.base })).map((file) => ({
-          ...file,
-          baseSha: null,
-        }))
+      const pieces = branch === undefined ? undefined : await this.piecesOn(projectId, branch);
+      if (branch !== undefined && pieces !== undefined && !pieces.includes("api")) {
+        return await this.apiPieceFiles(projectId, branch, title, app, pieces);
+      }
+      return (await applicationFiles(title, app, others, { base: this.base }, pieces)).map(
+        (file) => ({ ...file, baseSha: null }),
       );
     } catch (error) {
       if (error instanceof DefinitionError) {
@@ -284,31 +288,34 @@ export class RepositoryService {
     }
   }
 
+  /** The pieces a branch has (ADR 0025), each known by a file it always brings. */
+  async piecesOn(projectId: string, branch: string): Promise<Piece[]> {
+    const found = await Promise.all(
+      PIECE_MARKS.map(async ([piece, path]) => {
+        try {
+          await this.executor.file(projectId, branch, path);
+          return [piece];
+        } catch (error) {
+          if (error instanceof ExecutorError && error.problem === "not_found") return [];
+          throw error;
+        }
+      }),
+    );
+    return found.flat();
+  }
+
   /**
    * The first application of a project whose branch has no API piece (a core alone, ADR 0025) also
    * brings the files of that piece: those the project lacks, and the shared ones it has not
-   * changed. One changed by hand is not merged yet: a 409 names it. Undefined where the branch has
-   * the piece already.
+   * changed. One changed by hand is not merged yet: a 409 names it.
    */
   private async apiPieceFiles(
     projectId: string,
     branch: string,
     title: string,
     app: { id: string; port: number },
+    pieces: readonly Piece[],
   ) {
-    const exists = async (path: string) => {
-      try {
-        await this.executor.file(projectId, branch, path);
-        return true;
-      } catch (error) {
-        if (error instanceof ExecutorError && error.problem === "not_found") return false;
-        throw error;
-      }
-    };
-    if (await exists("tooling/rspack-config/package.json")) return undefined;
-    const pieces: Piece[] = [];
-    if (await exists("packages/db/package.json")) pieces.push("database");
-    if (await exists("packages/workflow/package.json")) pieces.push("engine");
     const files = await pieceFiles(title, "api", { pieces }, [app], { base: this.base });
     const written: { path: string; content: string; baseSha: string | null }[] = [];
     for (const file of files) {
@@ -329,9 +336,16 @@ export class RepositoryService {
     return written;
   }
 
-  /** What the tool writes today for a monorepo it named `title`, with these applications (K2). */
-  toolFiles(title: string, apps: readonly { id: string; port: number }[]) {
-    return toolFiles(title, apps, { base: this.base });
+  /**
+   * What the tool writes today for a monorepo it named `title`, with these applications and these
+   * pieces (K2).
+   */
+  toolFiles(
+    title: string,
+    apps: readonly { id: string; port: number }[],
+    pieces: readonly Piece[],
+  ) {
+    return toolFiles(title, apps, { base: this.base }, pieces);
   }
 
   /**

@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { getReadDraftQueryOptions } from "#src/api/generated/api";
+import { getReadDraftQueryOptions, useListJobs } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { drafted } from "#src/components/index-with-drafts";
 import { errorsCounted } from "#src/components/language-server";
@@ -121,6 +121,30 @@ export function useLanguageServer(
   }, [session, projectId, branch, app, tool, started, attempt]);
 
   return { client, status, reconnect: () => setAttempt((count) => count + 1) };
+}
+
+/**
+ * Connects again the servers that found the branch not installed, once checks have installed it:
+ * a client never reconnects by itself (`LanguageServerClient`), so a server that answered « not
+ * installed » before the first checks stayed so after them, until « Reconnecter » was pressed, and
+ * no expression of the drawer was completed meanwhile.
+ */
+export function useReconnectWhenInstalled(
+  projectId: string,
+  branch: string,
+  servers: readonly { status: LanguageServerStatus; reconnect: () => void }[],
+) {
+  // The same read as the checks badge, which keeps it fresh while a job runs.
+  const jobs = useListJobs(projectId, { branch });
+  const installs = (jobs.data?.jobs ?? []).filter((job) =>
+    job.steps.some((step) => step.name === "install" && step.status === "passed"),
+  ).length;
+  const reconnectWaiting = useEffectEvent(() => {
+    for (const server of servers) if (server.status === "not-installed") server.reconnect();
+  });
+  useEffect(() => {
+    if (installs > 0) reconnectWaiting();
+  }, [installs]);
 }
 
 /**

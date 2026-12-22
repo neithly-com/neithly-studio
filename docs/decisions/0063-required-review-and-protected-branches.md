@@ -12,7 +12,7 @@ a forced push or a deletion went through, and "Automatically delete head branche
 
 The required review of GitHub does not fit. The agents open and review the pull requests with the
 account of the owner, and GitHub refuses that an author approves their own pull request. Only the
-reviews made on the owner's machine can come from another account, `eunbi[bot]`.
+reviews made on the owner's machine can come from another account, `eunbi-the-ferret[bot]`.
 
 ## Decision
 
@@ -25,7 +25,7 @@ reviews made on the owner's machine can come from another account, `eunbi[bot]`.
 3. **On the last commit only.** A verdict holds for the commit it was given on. A commit pushed later has
    no status, which blocks, until the reviewer passes again.
 4. **From whom.** The repository is public and anyone may post a review: only those who can push to it
-   count, and `eunbi[bot]`.
+   count, and `eunbi-the-ferret[bot]`.
 5. **In the merge queue too.** GitHub requires the status on the commit the queue tests, so the workflow
    reads the verdict of the pull request again and writes it there. A refusal given while the pull
    request is in the queue is written there too. Each push to `dev` also reads every
@@ -44,7 +44,7 @@ reviews made on the owner's machine can come from another account, `eunbi[bot]`.
 
 - **A job in `ci.yml`.** The CI starts at a push, before the review: the job would have to be run again
   after each one. A run per review would also leave several checks of one name on a commit.
-- **One required approval of GitHub**, by `eunbi[bot]`. The cloud sessions cannot post as the bot. This
+- **One required approval of GitHub**, by `eunbi-the-ferret[bot]`. The cloud sessions cannot post as the bot. This
   is the better guard, and replaces the text of the comment the day they can.
 - **A verdict that survives a merge of `dev`.** Telling a harmless merge from one that settles conflicts
   needs a diff of its own. The second pass of the reviewer reads only the new commits.
@@ -60,6 +60,7 @@ reviews made on the owner's machine can come from another account, `eunbi[bot]`.
   change of `review.yml` deserves a careful review.
 - An approved pull request from a fork waits for the next push to `dev` to get its status. Running the
   last `Review` run of `dev` again gives it at once.
+  If it is refused while it is in the queue, it must be taken out by hand: its run cannot write there.
 - The rules live in the settings of GitHub, not in the repository: changing them leaves no commit.
-- `scripts/release.ts` writes the changelog straight to `dev`, which the merge queue already refused
-  before this decision. If it goes through a pull request, that one needs an approval as any other.
+- The changelog of a release reaches `dev` through a pull request
+  ([ADR 0065](0065-changelog-by-pull-request.md)), which needs an approval as any other.

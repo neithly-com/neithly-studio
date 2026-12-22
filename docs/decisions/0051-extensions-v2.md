@@ -1,7 +1,8 @@
 # 0051. Extensions v2: one manifest, a JSON plan and a marketplace
 
 Date: 20 December 2026. Status: accepted (#764, epic #762). Builds on ADR 0036 (extensions) and
-ADR 0032 (kinds of application); supersedes the idea of #659.
+ADR 0032 (kinds of application); supersedes the idea of #659. How a workflow calls a node, and
+how the runtime of the extensions reaches a project, are replaced by ADR 0068 (built in part).
 
 ## Context
 

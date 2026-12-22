@@ -50,10 +50,27 @@ which the CI of `dev` posts when it is green.
 
 Merging a promotion into `main` makes a release by itself (`.github/workflows/release.yml`): a tag
 named by the day (`v2026.12.19`, then `v2026.12.19.2`), a GitHub Release whose notes list the
-features, fixes, performance and documentation commits it brings, and the same section on top of
-[CHANGELOG.md](../../CHANGELOG.md). A promotion carries no commit of its own, so the changelog is
-committed to `dev` and reaches `main` with the next promotion. The subject of each commit is a line of the
-notes: write it for the people who use the tool.
+features, fixes, performance and documentation commits it brings. The subject of each commit is a line
+of the notes: write it for the people who use the tool. The scope gives the area it is listed under
+(`AREAS` in `scripts/release.ts`), and a long section folds its areas.
+
+The notes open with the section `## Summary` of the pull request of the promotion. Whoever prepares
+that pull request writes it for the people who use the tool, in English: a sentence or two, then about
+five points on what matters most, and what to do before updating. Without that section, the notes are
+made all the same.
+
+Three jobs follow, none of which waits for another: the image, the installers of the desktop
+application, and the changelog. The last one (`scripts/release-changelog.ts`,
+[ADR 0065](../decisions/0065-changelog-by-pull-request.md)) opens a pull request to `dev` from the
+branch `task/release-changelog`, with the notes of every release that
+[CHANGELOG.md](../../CHANGELOG.md) lacks. It reaches `main` with the next promotion.
+
+- **Merge it** as any other pull request: the reviewer approves it, then auto-merge. Its CI starts by
+  itself.
+- **It needs a setting**: "Allow GitHub Actions to create and approve pull requests", in Settings >
+  Actions > General. Without it the job fails and gives the link that opens the pull request by hand.
+- **If a job fails**, use "Re-run failed jobs". "Re-run all jobs" would make a second release. A
+  changelog left aside is made up for by the next release.
 
 ## The image
 

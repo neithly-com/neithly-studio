@@ -2,10 +2,13 @@
 
 A project is one git repository. The tool keeps its own copy of it, with or without a remote.
 
-## Banner
+## Banner and icon
 
-A project page can carry a banner: a band of colour at the top. On the page, choose **Add a banner**
-(or **Change the banner**) and pick a colour of the palette; **Remove the banner** takes it away.
+A project page can carry a banner: a band at the top, which is an image or a colour of the palette.
+Set it in **Project settings**, in the **Appearance** card: **Choose an image** (PNG, JPEG, WebP or
+GIF, 2 MB at most), or pick a colour below it; **Remove the image** takes it away. The icon of a
+project can be an image too (256 KB at most, square): it takes the place of the icon of the set on
+the card, the page and the sidebar. SVG files are not taken.
 
 ## The settings
 
@@ -82,6 +85,10 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 - A **module** is an extension of another sort: instead of a kind of application, it adds code to
   the applications of a kind (NestJS), such as routes, tables or a way to sign in. Its card names
   the kinds it adds to.
+- The nodes a module brings are called from the code of a workflow as typed functions, by the name
+  of the module: `BasicAuth.hashPassword({ password })`, with
+  `import { BasicAuth } from "#src/extensions"`. The tool writes that file and
+  `packages/extension-sdk` again on each change of an extension: do not edit them.
 - With a project open, the page of a module offers **Add to the applications of** the project:
   pick the branch (the one the editor opens on, by default), the applications (those of another
   kind are greyed out) and its settings, and the dialog shows what it would write: files, tables,

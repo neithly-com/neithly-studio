@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { Extension } from "./extension";
+import { nodeFunction, nodeName, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
 
@@ -22,7 +23,7 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
 export const LOCK_FILE = "nocode.extensions.json";
 /** Where the tables of a module removed without its data are kept, by slug. */
 export const KEPT_FOLDER = "packages/db/src/kept";
-/** Where the runtime of the extensions lives in a project, copied from the tool on first need. */
+/** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
 export const SDK_FOLDER = "packages/extension-sdk";
 
 const routeOverride = z.object({
@@ -86,6 +87,9 @@ export type Change = { path: string; content: string | null };
 /** An application of the project the extension is added to: its folder in `apps/` and its kind. */
 export type TargetApp = { folder: string; kind: string };
 
+/** The files of the runtime package of the tool, by their path in it. */
+export type SdkFiles = readonly { path: string; content: string }[];
+
 export type InstallInput = {
   extension: Extension;
   plan: Plan;
@@ -96,8 +100,7 @@ export type InstallInput = {
   extensionFile: (path: string) => string | undefined;
   /** A file of the project, at the head of the branch the install starts from. */
   projectFile: (path: string) => string | undefined;
-  /** The files of the runtime package of the tool, by their path in it. */
-  sdkFiles: readonly { path: string; content: string }[];
+  sdkFiles: SdkFiles;
   /**
    * A file of the version installed before, read again from its release: the base of a three-way
    * merge when the person changed a file the new version changes too. Absent for a first install.
@@ -203,6 +206,7 @@ function withDependencies(text: string, dependencies: Record<string, string>) {
 export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
   const imports: string[] = [];
   const entries: string[] = [];
+  const calls: string[] = [];
   for (const [slug, locked] of Object.entries(lock.extensions).sort(([a], [b]) =>
     a < b ? -1 : 1,
   )) {
@@ -219,11 +223,22 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       imports.push(`import ${name} from "${moduleOf(slug, provider.file)}";`);
       return name;
     });
+    const functions: string[] = [];
     const nodes = locked.nodes.map((node) => {
       const name = local();
       imports.push(`import ${name} from "${moduleOf(slug, node.file)}";`);
+      functions.push(`  ${nodeFunction(node.file)}: ${name},`);
       return `${JSON.stringify(nodeName(node.file))}: ${name}`;
     });
+    if (functions.length > 0) {
+      calls.push(
+        "",
+        `/** The nodes of ${locked.id}, called in a step of a workflow. */`,
+        `export const ${nodesObject(slug)} = nodeCalls(EXTENSIONS, ${JSON.stringify(slug)}, {`,
+        ...functions,
+        "});",
+      );
+    }
     entries.push(
       [
         "  {",
@@ -241,7 +256,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
   return [
     "// Written by the tool from nocode.extensions.json (ADR 0051), again on each install, update",
     "// or removal of an extension: change the extensions from the console, not here.",
-    `import { type InstalledExtension, nodeRunner } from "@repo/extension-sdk/nestjs";`,
+    `import { type InstalledExtension, ${calls.length > 0 ? "nodeCalls, " : ""}nodeRunner } from "@repo/extension-sdk/nestjs";`,
     ...(hasDatabase ? [`import { DB } from "#src/database";`] : []),
     ...imports,
     "",
@@ -252,15 +267,12 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
     "/** The providers of the app the extensions are lent, by name. */",
     `export const EXTENSION_SERVICES = { ${hasDatabase ? "db: DB" : ""} };`,
     "",
-    "/** Runs a node of an extension in a step of a workflow: `runExtensionNode(extension, node, input)`. */",
+    "/** Runs a node by its names: how the steps written before the functions below call one. */",
     "export const runExtensionNode = nodeRunner(EXTENSIONS);",
+    ...calls,
     "",
   ].join("\n");
 }
-
-/** The name a workflow calls a node by: its file without its folder and suffix (`hash-password`). */
-export const nodeName = (file: string) =>
-  file.slice(file.lastIndexOf("/") + 1).replace(/\.node\.ts$/, "");
 
 /** The tables of the extensions, exported by the schema of `packages/db`. */
 export function dbRegistry(lock: Lock) {
@@ -323,8 +335,66 @@ function packageManifest(slug: string, dependencies: Record<string, string>) {
 const forApps = (target: string | undefined, apps: readonly TargetApp[]) =>
   target === undefined || apps.some((app) => app.kind === target);
 
-/** Writes the files the lock says, for every application it names. */
-function writeRegistries(changes: Changes, lock: Lock, apps: Iterable<string>, problems: string[]) {
+/** A JSON value with its keys sorted. */
+const sorted = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(sorted)
+    : typeof value === "object" && value !== null
+      ? Object.fromEntries(
+          Object.entries(value)
+            .sort(([a], [b]) => (a < b ? -1 : 1))
+            .map(([key, each]) => [key, sorted(each)]),
+        )
+      : value;
+
+/** Whether a file says the same: a JSON file whatever the way the project's formatter left it. */
+function sameFile(path: string, now: string | undefined, next: string) {
+  if (now === undefined || now === next || !path.endsWith(".json")) return now === next;
+  try {
+    return JSON.stringify(sorted(JSON.parse(now))) === JSON.stringify(sorted(JSON.parse(next)));
+  } catch {
+    return false;
+  }
+}
+
+/** The names of the functions of the nodes that are the same, in an application or an extension. */
+function sameNames(lock: Lock, folders: readonly string[]) {
+  const problems = new Set<string>();
+  for (const folder of folders) {
+    const objects = new Map<string, string>();
+    for (const [key, locked] of Object.entries(lock.extensions)) {
+      if (!locked.apps.includes(folder) || locked.nodes.length === 0) continue;
+      const object = nodesObject(key);
+      const other = objects.get(object);
+      if (other) problems.add(`The nodes of ${key} and of ${other} would both be called ${object}`);
+      objects.set(object, key);
+      const functions = new Map<string, string>();
+      for (const { file } of locked.nodes) {
+        const name = nodeFunction(file);
+        const same = functions.get(name);
+        if (same) problems.add(`${file} and ${same} would both be called ${object}.${name}`);
+        functions.set(name, file);
+      }
+    }
+  }
+  return [...problems];
+}
+
+/**
+ * Writes the files the lock says, for every application it names, and the runtime they import: a
+ * list written today may use what the runtime copied by an older tool lacks (ADR 0068).
+ */
+function writeRegistries(
+  changes: Changes,
+  lock: Lock,
+  apps: Iterable<string>,
+  sdkFiles: SdkFiles,
+  problems: string[],
+) {
+  for (const file of sdkFiles) {
+    const path = `${SDK_FOLDER}/${file.path}`;
+    if (!sameFile(path, changes.get(path), file.content)) changes.set(path, file.content);
+  }
   for (const folder of apps) {
     const hasDatabase = changes.get(`apps/${folder}/src/database.ts`) !== undefined;
     changes.set(`apps/${folder}/src/extensions.ts`, appRegistry(lock, folder, hasDatabase));
@@ -480,11 +550,6 @@ export function planInstall(input: InstallInput): InstallResult {
   };
   changes.set(`${folder}/package.json`, packageManifest(slug, packageDependencies));
 
-  // The runtime, the first time an extension comes.
-  if (input.projectFile(`${SDK_FOLDER}/package.json`) === undefined) {
-    for (const file of input.sdkFiles) changes.set(`${SDK_FOLDER}/${file.path}`, file.content);
-  }
-
   // The applications: their dependencies (bundled code resolves its imports from the app), and
   // their variables.
   const variables = plan.operations.flatMap((each) => (each.op === "env" ? [each] : []));
@@ -584,8 +649,9 @@ export function planInstall(input: InstallInput): InstallResult {
     ),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
+  problems.push(...sameNames(lock, appFolders));
   changes.set(LOCK_FILE, json(lock));
-  writeRegistries(changes, lock, appFolders, problems);
+  writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
 
   return {
     changes: changes.list(),
@@ -619,13 +685,14 @@ export type OverridesInput = {
   /** By `METHOD /path` as the extension says it; a route left out takes its own settings again. */
   overrides: Record<string, LockedOverride>;
   projectFile: (path: string) => string | undefined;
+  sdkFiles: SdkFiles;
 };
 
 /**
  * What changing the routes of an installed module writes (ADR 0051): only the lock file and the
  * lists of its applications, never the files of its package, so that an update keeps them.
  */
-export function planOverrides({ slug, overrides, projectFile }: OverridesInput) {
+export function planOverrides({ slug, overrides, projectFile, sdkFiles }: OverridesInput) {
   const problems: string[] = [];
   const changes = new Changes(projectFile);
   const lock = readLock(projectFile(LOCK_FILE));
@@ -652,7 +719,7 @@ export function planOverrides({ slug, overrides, projectFile }: OverridesInput) 
     Object.entries(overrides).filter(([, override]) => Object.keys(override).length > 0),
   );
   changes.set(LOCK_FILE, json(lock));
-  writeRegistries(changes, lock, locked.apps, problems);
+  writeRegistries(changes, lock, locked.apps, sdkFiles, problems);
   return { changes: changes.list(), lock, problems };
 }
 
@@ -683,6 +750,7 @@ export type RemoveInput = {
   /** Drop its tables and their rows too: the next migration of the project has the DROP. */
   deleteTables: boolean;
   projectFile: (path: string) => string | undefined;
+  sdkFiles: SdkFiles;
 };
 
 export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
@@ -695,7 +763,12 @@ export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
  * declarations move to `packages/db/src/kept/<slug>/`, so that the next migration drops nothing
  * and adding the module again finds its rows; `deleteTables` lets them go.
  */
-export function planRemove({ slug, deleteTables, projectFile }: RemoveInput): RemoveResult {
+export function planRemove({
+  slug,
+  deleteTables,
+  projectFile,
+  sdkFiles,
+}: RemoveInput): RemoveResult {
   const problems: string[] = [];
   const warnings: string[] = [];
   const changes = new Changes(projectFile);
@@ -761,7 +834,7 @@ export function planRemove({ slug, deleteTables, projectFile }: RemoveInput): Re
   }
 
   changes.set(LOCK_FILE, json(lock));
-  writeRegistries(changes, lock, locked.apps, problems);
+  writeRegistries(changes, lock, locked.apps, sdkFiles, problems);
 
   return {
     changes: changes.list(),

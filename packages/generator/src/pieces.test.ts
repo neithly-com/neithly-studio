@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { filesWith, hasPath, type Piece, sharesOf, withNeeds } from "./pieces";
@@ -11,6 +13,19 @@ const manifest = (files: { path: string; content: string }[], path = "package.js
     scripts: Record<string, string>;
     dependencies: Record<string, string>;
   };
+
+/** The files that `name`, imported by the file `from`, can be: a package is known by its own. */
+function filesNamed(from: string, name: string) {
+  const workspace = from.split("/").slice(0, 2).join("/");
+  if (name.startsWith("@repo/")) {
+    const folder = name.split("/")[1]!;
+    return [`packages/${folder}/package.json`, `tooling/${folder}/package.json`];
+  }
+  const path = name.startsWith("#src/")
+    ? `${workspace}/src/${name.slice("#src/".length)}`
+    : posix.join(posix.dirname(from), name);
+  return [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`];
+}
 
 const core = await projectFiles("Boutique", { pieces: [] });
 const database = await projectFiles("Boutique", { pieces: ["database"] });
@@ -126,6 +141,23 @@ describe("projectFiles", () => {
     expect(contentOf(withDatabase, "apps/api/src/app.module.ts")).not.toMatch(/ValkeyModule/);
   });
 
+  it("imports no file that its pieces leave out", async () => {
+    const withDatabase = await projectFiles("Boutique", { pieces: ["database"], apps: api });
+    const full = await starterFiles("Boutique", "api");
+    for (const files of [core, database, alone, withDatabase, full]) {
+      const paths = new Set(pathsOf(files));
+      const missing = files
+        .filter(({ path }) => /\.tsx?$/.test(path))
+        .flatMap(({ path, content }) =>
+          [...content.matchAll(/^(?:import|export|\}).* from "((?:#src|@repo|\.\.?)\/[^"]+)";$/gm)]
+            .map((match) => match[1]!)
+            .filter((name) => !filesNamed(path, name).some((file) => paths.has(file)))
+            .map((name) => `${path}: ${name}`),
+        );
+      expect(missing).toEqual([]);
+    }
+  });
+
   it("leaves no marker in what it writes", async () => {
     const full = await starterFiles("Boutique", "api");
     for (const files of [core, database, alone, full]) {
@@ -209,5 +241,37 @@ describe("the shares of the pieces", () => {
   it("leaves the JSON of a full project as the base writes it", () => {
     const file = { path: "turbo.json", content: '{ "tasks": {} }' };
     expect(filesWith([file], some("api", "database", "engine"))).toEqual([file]);
+  });
+});
+
+/** What the TypeScript of a project imports that the project does not hold. */
+function missingImports(files: { path: string; content: string }[]) {
+  const paths = new Set(files.map((file) => file.path));
+  return files
+    .filter((file) => file.path.endsWith(".ts"))
+    .flatMap(({ path, content }) => {
+      const app = /^apps\/[^/]+/.exec(path)?.[0];
+      return [...content.matchAll(/^(?:import|export)\s[^;]*?from "([^"]+)"/gm)]
+        .map((match) => match[1]!)
+        .filter((name) => {
+          if (name.startsWith("#src/")) return !paths.has(`${app}/src/${name.slice(5)}.ts`);
+          const local = /^@repo\/([^/]+)/.exec(name)?.[1];
+          if (local === undefined) return false;
+          return ![`packages/${local}`, `tooling/${local}`].some((folder) =>
+            paths.has(`${folder}/package.json`),
+          );
+        })
+        .map((name) => `${path} imports ${name}`);
+    });
+}
+
+describe("what a project imports", () => {
+  it.each([
+    ["an API alone", [] as Piece[]],
+    ["an API with a database", ["database"] as Piece[]],
+    ["an API with the engine", ["engine"] as Piece[]],
+  ])("is all in the project with %s", async (_, pieces) => {
+    const files = await projectFiles("Boutique", { pieces, apps: api });
+    expect(missingImports(files)).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, onTestFinished } from "vitest";
 import { z } from "zod";
 
 import { defineNode, defineProvider, defineRoute } from "./index";
@@ -10,6 +10,7 @@ import {
   ExtensionsModule,
   type InstalledExtension,
   NodeError,
+  nodeCalls,
   nodeRunner,
 } from "./nestjs";
 
@@ -238,5 +239,38 @@ describe("the nodes of an extension in the workflows of a NestJS app", () => {
     await expect(run("other", "shout", {})).rejects.toThrow(
       "No node shout of other in this application: install it again",
     );
+  });
+
+  it("calls a node as a function typed by its schemas, run as by its names", async () => {
+    const extensions = [demo({ routes: [], nodes: { "shout-loud": shout, broken } })];
+    const Demo = nodeCalls(extensions, "demo", { shoutLoud: shout, broken });
+    await app(extensions);
+
+    expectTypeOf(Demo.shoutLoud).toEqualTypeOf<
+      (input: { text: string }) => Promise<{ text: string }>
+    >();
+    expect(await Demo.shoutLoud({ text: "hi" })).toEqual({ text: "HI (the store)" });
+    // @ts-expect-error -- a field of the wrong type is an error of the code, and still of the run
+    await expect(Demo.shoutLoud({ text: 1 })).rejects.toThrow(
+      /The input of demo shout-loud is not valid: text:/,
+    );
+    await expect(Demo.broken({})).rejects.toThrow(/expected string/);
+  });
+
+  it("gives unknown for a node that says no output, and takes what its input reads", () => {
+    const later = defineNode({
+      name: { en: "Later", fr: "Plus tard" },
+      category: "time",
+      input: z.object({ days: z.number().default(1), note: z.string().optional() }),
+      run: ({ days }) => days,
+    });
+    const Demo = nodeCalls([], "demo", { later });
+    expectTypeOf(Demo.later).parameter(0).toEqualTypeOf<{ days?: number; note?: string }>();
+    expectTypeOf(Demo.later).returns.toEqualTypeOf<Promise<unknown>>();
+  });
+
+  it("refuses a node the list of the app no longer has", async () => {
+    const Demo = nodeCalls([demo({ routes: [] })], "demo", { shout });
+    await expect(Demo.shout({ text: "hi" })).rejects.toBeInstanceOf(NodeError);
   });
 });

@@ -296,7 +296,8 @@ Before that, it checks the small projects in `../nocode-check-small`: the core a
 database and one table.
 
 The project has its own containers, on ports 55432 and 56379: the infrastructure of the platform keeps
-running. It takes a few minutes; run it before merging a change of the generator. The folder is deleted at
+running. It takes a few minutes; the CI runs it on each pull request that changes the generator, the
+definition or the contract of the admin API. The folder is deleted at
 the end, except with `--keep` or after a failure; the next command started from the same checkout deletes it
 anyway.
 
