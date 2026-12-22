@@ -110,6 +110,17 @@ describe("projectFiles", () => {
     expect(pathsOf(starter).filter((path) => /user\.guard|auth-users/.test(path))).toEqual([]);
   });
 
+  // The piece goes to projects made before revision 25 too, whose `createAdmin` is not rewritten.
+  it("hands the admin API no option an older one refuses, with the people who sign in", async () => {
+    for (const pieces of [["users"], ["users", "engine"]] as const) {
+      const files = await projectFiles("Boutique", { pieces: [...pieces], apps: api });
+      const module = contentOf(files, "apps/api/src/admin/admin.module.ts");
+      const [, options] = /create(?:Lean)?Admin\(([^]*?)\n    \},/.exec(module!) ?? [];
+      expect(options).toContain("...PEOPLE,");
+      expect(options).not.toContain("people:");
+    }
+  });
+
   it("refuses an API with no application, and a title that names nothing", async () => {
     expect(() => projectFiles("Boutique", { pieces: ["engine"] })).toThrow("say which");
     expect(() => projectFiles("!!!", { pieces: [] })).toThrow("use letters or digits");

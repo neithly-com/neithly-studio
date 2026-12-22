@@ -101,6 +101,15 @@ export function dataWritesOpen(env: Pick<ApiEnv, "ADMIN_DATA_WRITES" | "NODE_ENV
 }
 // end piece:database
 
+// piece:users
+/**
+ * Spread into the options, never written there: a project made before revision 25 that takes this
+ * file with the signed-in users has an admin API whose options do not know `people`. It then goes
+ * unsaid, until the code of the tool is updated, where the literal would not type check.
+ */
+const PEOPLE = { people: true } as const;
+// end piece:users
+
 /** The admin API of the project: `/admin/v1`, behind ADMIN_API_KEY. */
 @Module({
   controllers: [
@@ -166,7 +175,7 @@ export function dataWritesOpen(env: Pick<ApiEnv, "ADMIN_DATA_WRITES" | "NODE_ENV
           test: testModeOpen(env),
           instance: INSTANCE,
           // piece:users
-          people: true,
+          ...PEOPLE,
           // end piece:users
         }),
     },
@@ -187,7 +196,7 @@ export function dataWritesOpen(env: Pick<ApiEnv, "ADMIN_DATA_WRITES" | "NODE_ENV
           tables: false,
           // end piece:!database
           // piece:users
-          people: true,
+          ...PEOPLE,
           // end piece:users
         }),
     },
