@@ -335,3 +335,24 @@ jobs:
           case " $RESULTS " in
             *" failure "* | *" cancelled "*) exit 1 ;;
           esac
+
+  # The status `dev-ci`, which the rules of staging require of a commit (ADR 0064). `gate` cannot
+  # serve: the merge queue already left a green one on the same commit, before the run of dev. Nor
+  # can this job itself: skipped, as in the queue, it would count as passed. So the status is posted
+  # only here, and the job has another name.
+  mark-dev:
+    needs: gate
+    # always(): without it, a job skipped before `gate` (e2e, on dev) skips this one too.
+    if: always() && needs.gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Say that this commit can be promoted
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=success -f context=dev-ci -f description="The CI of dev is green" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

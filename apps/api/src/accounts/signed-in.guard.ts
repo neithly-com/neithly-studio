@@ -18,12 +18,19 @@ import { refuse } from "#src/refusals";
 const OPEN = "accounts:open";
 const ADMIN = "accounts:admin";
 const READERS = "accounts:readers";
+const NO_KEYS = "accounts:no-keys";
 
 /** A route anyone reaches, signed in or not: the health, and those that sign in. */
 export const Open = () => SetMetadata(OPEN, true);
 
 /** A route of the admins alone: the people and their invitations. */
 export const AdminOnly = () => SetMetadata(ADMIN, true);
+
+/**
+ * A route that changes how one signs in (password, address, sessions, passkeys, GitHub): not for
+ * an API key, so that a leaked key cannot take its account over (ADR 0061).
+ */
+export const NoKeys = () => SetMetadata(NO_KEYS, true);
 
 /**
  * A route that only reads, though it is a POST (a search asks a body): a reader may call it. The
@@ -104,6 +111,9 @@ export class SignedInGuard implements CanActivate {
     }
     request.account = who;
     request.viaKey = "viaKey" in who && who.viaKey === true;
+    if (request.viaKey && this.reflector.getAllAndOverride<boolean>(NO_KEYS, where)) {
+      throw refuse.forbidden("api_key_cannot_do_this", "An API key cannot do this");
+    }
     if (admin && request.viaKey) {
       // The people and their invitations are not for a key: a leaked key must not grow its reach.
       throw refuse.forbidden("api_key_cannot_do_this", "An API key cannot do this");

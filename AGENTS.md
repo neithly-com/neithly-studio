@@ -58,8 +58,8 @@ A project is what users build in the console, with its environments and runs
   checked in a monorepo apart (`pnpm --filter @repo/generator check-project`, minutes long).
 - `tooling/*` shared tsconfig presets, Vitest and Rspack configs, `turbo gen` generators.
 - `scripts/` the bootstrap, the statuses of the Roadmap project (`project-status.ts`), the
-  releases (`release.ts`), and what the CI runs for a change (`ci-changes.ts`, `turbo-cache.ts`,
-  `docs/dev/tests.md`).
+  releases (`release.ts`), what the CI runs for a change (`ci-changes.ts`, `turbo-cache.ts`,
+  `docs/dev/tests.md`), and the approval a merge requires (`review-gate.ts`).
 
 The queue: Valkey and BullMQ; `packages/queue` (`defineJob`, connection helpers),
 `apps/api/src/valkey.ts`.
@@ -211,6 +211,10 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - Work on a branch per issue (see GitHub below). Never push to `main`, and never merge by
   hand: once the reviewer agent approves a pull request, it goes to auto-merge
   (`gh pr merge <n> --auto --rebase`) and GitHub merges it when CI is green.
+- The merge into `dev` requires the approval of the last commit (the status `reviewer-approval`,
+  ADR 0063): a review whose text starts with `Approved by reviewer`, or an approval of GitHub. Any
+  commit pushed after it, a merge of `dev` included, needs a second pass of the reviewer agent.
+  Never write that verdict without the review, nor set the status by hand.
 - A pull request brings, with its code, what the code changes: the record of a decision it
   makes or changes (`docs/decisions`, see its README), the guides (`docs/user`, `docs/dev`) and
   the tests with their row of `docs/test-plan/`. None of them waits for a later pull request.
@@ -268,8 +272,8 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   approves it and CI is green. A task issue closes when its pull request is merged in `dev`
   (the Project status workflow does it when the Roadmap project is set up; close it with
   `gh issue close` if it stayed open). The promotion to `staging` is made by the release agent
-  once its checklist is green; the promotion to `main` and changing a priority stay with the
-  owner.
+  once its checklist is green, with `pnpm promote`, which waits for the CI of `dev`, and never by a
+  push by hand; the promotion to `main` and changing a priority stay with the owner.
 - Naming, structure, typing, errors, tests and comments follow the shared code conventions,
   `resources/dev/conventions-code.md` of the owner's second brain (`G:\Projets\second-brain`),
   where it is present; this file wins where they differ.

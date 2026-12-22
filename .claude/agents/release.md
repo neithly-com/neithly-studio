@@ -21,7 +21,6 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 ## 0. When the project has a promotion command
 If **profile: promotion command** names one for this target, it does parts 1 to 3: run it once and let it finish, then go to the report. It waits for the CI by itself, so give it a long timeout or run it in the background, and never look at the CI in between.
 - It ends well: report the promoted commit, the link to the checklist it left, and any migration that touches existing rows.
-- It stops because a check is missing: run that check on the commit, and use the option that says it passed only if it did.
 - It stops (red CI, branches that diverged): report why, with the link to the run. Never push the target branch by hand instead. Run the failed jobs again only when the cause is a known unstable test, once, and say so.
 
 ## 1. Prepare

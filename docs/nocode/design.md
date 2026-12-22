@@ -204,7 +204,7 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
   it, with the source and the preview side by side.
 - **The transaction.** It is a method `@Step({ transactional: true })`. Its writes, made with the
   injected database `WORKFLOW_DB`, and its emissions go together. A block that holds several steps in one
-  transaction is decided in [ADR 0062](../decisions/0062-transaction-block.md), and not built yet.
+  transaction is decided in [ADR 0062](../decisions/0062-transaction-block.md): `transaction(name, fn)`.
 - **The database conditions are not expressions.** `gte`, `increment` or `decrement` are executed by
   Postgres in the query: this is what decides between two simultaneous writes.
 - **The outputs are the types.** What a step returns is its TypeScript type. The language server of
@@ -439,6 +439,8 @@ declare function stepAwareDb(db: Db): Db;
   shows of its arguments.
 - `StepInfo`: the idempotency key of the step, to pass to external calls, and the number of the
   attempt.
+- `transaction(name, fn)`: a block whose steps share one transaction (ADR 0062). Each keeps its own
+  row in the journal, and runs in a savepoint.
 - `stepAwareDb(db)`: the database, or the transaction of the checkpoint inside a transactional step.
 - `group(name, …)`: the keys of what it contains are under `name`, one group per iteration; it also
   bounds what `rollback()` undoes.
