@@ -390,13 +390,21 @@ export class ProjectsService {
       throw refuse.notFound("no_such_project", "No such project");
     }
     const now = new Date();
-    await this.db
-      .insert(projectImagesTable)
-      .values({ projectId, kind, contentType, data: bytes, updatedAt: now })
-      .onConflictDoUpdate({
-        target: [projectImagesTable.projectId, projectImagesTable.kind],
-        set: { contentType, data: bytes, updatedAt: now },
-      });
+    try {
+      await this.db
+        .insert(projectImagesTable)
+        .values({ projectId, kind, contentType, data: bytes, updatedAt: now })
+        .onConflictDoUpdate({
+          target: [projectImagesTable.projectId, projectImagesTable.kind],
+          set: { contentType, data: bytes, updatedAt: now },
+        });
+    } catch (error) {
+      // The project was deleted since the check above: the foreign key says so, not a 500.
+      if ((error as { cause?: { code?: string } }).cause?.code === "23503") {
+        throw refuse.notFound("no_such_project", "No such project");
+      }
+      throw error;
+    }
     return this.project(projectId);
   }
 
