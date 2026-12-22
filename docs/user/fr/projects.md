@@ -2,11 +2,13 @@
 
 Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans remote.
 
-## Bannière
+## Bannière et icône
 
-La page d'un projet peut porter une bannière : une bande de couleur en haut. Sur la page, choisissez
-**Ajouter une bannière** (ou **Changer la bannière**) puis une couleur de la palette ; **Retirer la bannière**
-l'enlève.
+La page d'un projet peut porter une bannière : une bande en haut, qui est une image ou une couleur de
+la palette. Réglez-la dans les **Réglages du projet**, carte **Apparence** : **Choisir une image**
+(PNG, JPEG, WebP ou GIF, 2 Mo au plus), ou une couleur en dessous ; **Retirer l'image** l'enlève.
+L'icône d'un projet peut aussi être une image (256 Ko au plus, carrée) : elle prend la place de
+l'icône du jeu sur la carte, la page et la barre latérale. Les fichiers SVG ne sont pas pris.
 
 ## Les réglages
 
@@ -86,6 +88,10 @@ GitHub. Les extensions officielles sont dans `neithly-com/nocode-platform-extens
 - Un **module** est une extension d'une autre sorte : au lieu d'un type d'application, il ajoute du
   code aux applications d'un type (NestJS), comme des routes, des tables ou une façon de se
   connecter. Sa carte nomme les types auxquels il s'ajoute.
+- Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions
+  typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec
+  `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et
+  `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas.
 - Avec un projet ouvert, la page d'un module propose **Ajouter aux applications de** ce projet :
   choisissez la branche (celle où s'ouvre l'éditeur, par défaut), les applications (celles d'un
   autre type sont grisées) et ses réglages, et la fenêtre montre ce qu'il écrirait : fichiers,

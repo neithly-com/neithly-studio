@@ -108,6 +108,9 @@ forms; this guide says how they look and respond.
 - A page that lists consequences or conflicts puts the risk first, in a warning `Consequence`, and
   folds the detail in `<details>` cards (`Summary`), closed until opened. A conflicting file is a card
   with a status chip: an icon and a word, never a color alone (`conflict-files.tsx`).
+- An image chosen by the user (a banner, an icon) is a field with a preview, a button to choose or
+  replace it and one to remove it, and its limits said beside it (`project-image-field.tsx`); a
+  refused file is said under the field, before anything is sent.
 - The environments: Local green, Dev blue, Staging amber, Production pink or purple.
 - Code, logs, events and charts are colored. A block of code is highlighted, never plain gray.
 

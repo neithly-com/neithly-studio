@@ -57,6 +57,118 @@ const worker = mockApi(getListProjectsMockHandler({ projects: [boutique] }));
 const settings = "/projects/boutique/settings";
 const repositoryTab = `${settings}?tab=repository`;
 
+/** The smallest PNG there is: 1 px, signature included. */
+const PNG_BYTES = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  ),
+  (character) => character.charCodeAt(0),
+);
+
+describe("the banner and the icon of a project, from its settings (R40)", () => {
+  /** The project as the server keeps it once an image is set or taken away. */
+  function serveImages() {
+    const sent: { kind: string; body: unknown }[] = [];
+    let state = { ...boutique };
+    worker.use(
+      getListProjectsMockHandler(() => ({ projects: [state] })),
+      http.put("*/projects/:projectId/images/:kind", async ({ request, params }) => {
+        sent.push({ kind: String(params.kind), body: await request.json() });
+        state = {
+          ...state,
+          [params.kind === "banner" ? "bannerImageAt" : "iconImageAt"]: "2026-12-21T10:00:00.000Z",
+        };
+        return HttpResponse.json(state);
+      }),
+      http.delete("*/projects/:projectId/images/:kind", ({ params }) => {
+        sent.push({ kind: String(params.kind), body: null });
+        state = {
+          ...state,
+          [params.kind === "banner" ? "bannerImageAt" : "iconImageAt"]: null,
+        };
+        return HttpResponse.json(state);
+      }),
+      // The bytes the address of the image gives: the page only needs it to answer.
+      http.get("*/projects/:projectId/images/:kind", () =>
+        HttpResponse.arrayBuffer(PNG_BYTES.buffer, { headers: { "content-type": "image/png" } }),
+      ),
+    );
+    return sent;
+  }
+  const png = () => new File([PNG_BYTES], "band.png", { type: "image/png" });
+
+  it("sets a banner image from the appearance, shows it, and takes it away", async () => {
+    const sent = serveImages();
+    const screen = await renderApp(settings);
+    const card = screen.getByRole("region", { name: "Apparence" });
+    await expect.element(card.getByText("Pas de bannière").first()).toBeVisible();
+
+    await card.getByLabelText("Choisir une image").first().upload(png());
+    await expect
+      .element(card.getByRole("img", { name: "Image de bannière du projet" }))
+      .toBeVisible();
+    expect(sent).toEqual([
+      {
+        kind: "banner",
+        body: { contentType: "image/png", data: btoa(String.fromCharCode(...PNG_BYTES)) },
+      },
+    ]);
+    // An image stands in for the colour: only its own actions remain.
+    expect(card.getByRole("group", { name: "Ou une couleur" }).elements()).toEqual([]);
+
+    await card.getByRole("button", { name: "Retirer l'image" }).click();
+    await expect.element(card.getByText("Pas de bannière").first()).toBeVisible();
+    expect(sent.at(-1)).toEqual({ kind: "banner", body: null });
+  });
+
+  it("sets an icon image that takes the place of the icon of the set", async () => {
+    const sent = serveImages();
+    const screen = await renderApp(settings);
+    const card = screen.getByRole("region", { name: "Apparence" });
+    await card.getByLabelText("Choisir une image").nth(1).upload(png());
+    await expect.element(card.getByRole("img", { name: "Image d'icône du projet" })).toBeVisible();
+    expect(sent.map((one) => one.kind)).toEqual(["icon"]);
+  });
+
+  it("refuses a file that is not an image, and one that is too large, before sending it", async () => {
+    const sent = serveImages();
+    const screen = await renderApp(settings);
+    const card = screen.getByRole("region", { name: "Apparence" });
+    const choose = card.getByLabelText("Choisir une image").nth(1);
+    await choose.upload(new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }));
+    await expect
+      .element(card.getByText("Seule une image PNG, JPEG, WebP ou GIF est prise."))
+      .toBeVisible();
+    await choose.upload(new File([new Uint8Array(300 * 1024)], "big.png", { type: "image/png" }));
+    await expect
+      .element(card.getByText(/Cette image est trop grande : 256 KB au plus/))
+      .toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it("sets a colour for the banner from the appearance, since the page no longer has the button", async () => {
+    const sent: unknown[] = [];
+    let banner: Project["banner"] = null;
+    worker.use(
+      getListProjectsMockHandler(() => ({ projects: [{ ...boutique, banner }] })),
+      getRenameProjectMockHandler(async ({ request }) => {
+        const body = (await request.json()) as { banner: Project["banner"] };
+        sent.push(body);
+        banner = body.banner;
+        return { ...boutique, banner };
+      }),
+    );
+    const screen = await renderApp(settings);
+    const card = screen.getByRole("region", { name: "Apparence" });
+    await card
+      .getByRole("group", { name: "Ou une couleur" })
+      .getByRole("radio", { name: "Bleu" })
+      .click({ force: true });
+    await expect.element(card.getByRole("img", { name: "Bannière du projet, Bleu" })).toBeVisible();
+    expect(sent).toEqual([{ name: "Boutique", banner: "blue" }]);
+  });
+});
+
 describe("the settings of a project", () => {
   it("shows its parts in tabs, the general one first, each at its own address", async () => {
     const screen = await renderApp(settings);

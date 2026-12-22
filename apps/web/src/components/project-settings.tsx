@@ -14,6 +14,7 @@ import { AppearanceFields } from "#src/components/appearance-fields";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
 import { EditorDefaults, EditorOptions } from "#src/components/editor-defaults";
 import { FormError } from "#src/components/form";
+import { ProjectBannerField, ProjectIconImageField } from "#src/components/project-image-field";
 import {
   refusalOf,
   useWriteProject,
@@ -32,6 +33,7 @@ import { UnrecognisedFolders } from "#src/components/unrecognised-folders";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { homeLink } from "#src/lib/links";
+import { projectImageUrl } from "#src/lib/project-images";
 
 /** The tabs of the settings of a project, in their order (V2-reglages). */
 export const PROJECT_SETTINGS_TABS = ["general", "editor", "repository", "update"] as const;
@@ -310,9 +312,11 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
         <h2 id={`${id}-look`} className="text-base font-semibold">
           {t("settings.sections.appearance")}
         </h2>
+        <ProjectBannerField project={project} />
         <AppearanceFields
           of="project"
           name={name}
+          image={projectImageUrl(project, "icon")}
           icon={look.icon}
           color={look.color}
           onChange={(value) => {
@@ -320,6 +324,7 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
             setSaved(false);
           }}
         />
+        <ProjectIconImageField project={project} />
       </section>
       <section
         aria-labelledby={`${id}-about`}
