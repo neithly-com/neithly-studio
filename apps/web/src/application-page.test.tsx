@@ -774,6 +774,7 @@ describe("the page of an application", () => {
               tables: [],
               // Written `:id`, as the code does; the page of the API says `{id}`.
               routes: [{ method: "POST", path: "/orders/:id/pay" }],
+              providers: [],
               overrides: {},
             },
           ],

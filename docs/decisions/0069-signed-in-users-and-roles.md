@@ -1,9 +1,8 @@
 # 0069. A route can ask for a signed-in user, with roles
 
 Date: 22 December 2026. Status: accepted, built in part (#1130): the code of
-the generated projects is. The editor, the errors the check of a project reports and the runtime of
-the extensions written with the piece come with #1134, the roles in the console with #1135, the test
-mode with #1136. Adds a third access to the two of
+the generated projects, the modules and the access of a route in the editor are, the roles in the
+console (#1135) and the test mode (#1136) are not. Adds a third access to the two of
 ADR 0041, gives ADR 0060 the identity it lacked to scope a key, makes one exception to the read-only
 environments of ADR 0024, and changes who answers for a user in ADR 0051 and ADR 0068.
 
@@ -116,8 +115,8 @@ behavior of today.
   a module that cannot be told apart from another, a database that does not answer: none lets the call
   through.
 - **No one raises their own role.** A row is made without a role, and signing up takes none. The
-  check of a project reports, as an error, any file of its code but those of the tool that writes
-  `auth_users`: a workflow, a function, a controller. It is a safety net, not a wall: raw SQL
+  check of a project reports, as an error, a workflow, a function or a controller that writes
+  `auth_users`. It is a safety net, not a wall: raw SQL
   escapes it, and so does an extension, whose code is trusted when it is installed.
 - **An id belongs to the module that first gave it.** The same id from another module is refused.
 - **An account is blocked, not deleted**: a deleted row comes back at the next call, without its role,

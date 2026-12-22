@@ -47,7 +47,7 @@ export const peopleLink = () => linkOptions({ to: "/people" });
  * a project is open; `view` the tab, installed or the marketplace.
  */
 export const extensionsLink = (
-  search: { project?: string; view?: "installed" | "discover" } = {},
+  search: { project?: string; view?: "installed" | "discover"; q?: string } = {},
 ) => linkOptions({ to: "/extensions", search });
 
 /**
