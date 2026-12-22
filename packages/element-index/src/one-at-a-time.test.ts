@@ -385,4 +385,17 @@ ${body}
     );
     expect(codesWith(lines(sameTable, COUNT, DECIDE, ADD))).toEqual(told);
   });
+
+  it("is still told when what is decided was read before the lock, or a held row is skipped", () => {
+    const told = ["read-then-write"];
+    const unrelated = `    if (!item) { throw new WorkflowError(404, "Matériel inconnu"); }`;
+    expect(codesWith(lines(COUNT, LOCK, DECIDE, ADD))).toEqual(told);
+    expect(codesWith(lines(COUNT, DECIDE, LOCK, unrelated, ADD))).toEqual(told);
+    const skipping = LOCK.replace('.for("update")', '.for("update", { skipLocked: true })');
+    expect(codesWith(lines(skipping, COUNT, DECIDE, ADD))).toEqual(told);
+    // A value worked out of what is read under the lock is decided on just the same.
+    const total = "    const booked = rows.length;";
+    const full = `    if (booked >= 3) { throw new WorkflowError(409, "Complet"); }`;
+    expect(codesWith(lines(LOCK, COUNT, total, full, ADD))).toEqual([]);
+  });
 });

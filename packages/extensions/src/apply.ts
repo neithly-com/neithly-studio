@@ -594,7 +594,21 @@ export function planInstall(input: InstallInput): InstallResult {
       }),
     );
     const examplePath = `apps/${app.folder}/.env.example`;
-    const example = changes.get(examplePath) ?? "";
+    // A line still holding the default of the version installed follows the new one: left behind,
+    // it would read as a value typed over it.
+    const example = variables.reduce(
+      (text, variable) => {
+        const was = previous?.env.find((each) => each.name === variable.name)?.default;
+        return typeof was === "string" && typeof variable.default === "string"
+          ? text.replace(
+              `\n${variable.name}=${was}\n`,
+              () => `\n${variable.name}=${variable.default}\n`,
+            )
+          : text;
+      },
+      changes.get(examplePath) ?? "",
+    );
+    if (example !== (changes.get(examplePath) ?? "")) changes.set(examplePath, example);
     const missing = variables.filter(
       (variable) => !new RegExp(`^${variable.name}=`, "m").test(example),
     );

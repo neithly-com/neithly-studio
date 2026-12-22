@@ -333,31 +333,49 @@ function stepsOfBlocks(outline: readonly OutlineNode[]): ReturnType<typeof steps
 const ROW_LOCKS = new Set(["update", "no key update"]);
 
 /**
- * Whether the step of a write reads a row again with a lock, then decides, before it writes: the
- * second run waits there and decides on what the first wrote. A lock alone would not do: what was
- * decided before it stays decided. Nor would, for an insert, a lock on the table it adds to: the
- * row that is not there yet cannot be locked.
+ * Whether the step of a write takes a row lock, then decides again on what it reads of the written
+ * table under it, before it writes: the second run waits at the lock and decides on what the first
+ * wrote. A lock alone would not do: what was read before it stays decided. Nor would a lock that
+ * skips the rows held, nor, for an insert, a lock on the table it adds to: the row that is not
+ * there yet cannot be locked.
  */
 function underLock(body: SyntaxNode, write: DbOperation, source: Source) {
-  const calls = findAll(body, ({ name }) => name === "CallExpression");
+  const calls = (node: SyntaxNode) => findAll(node, ({ name }) => name === "CallExpression");
   const methodOf = (call: SyntaxNode) => {
     const property = call.firstChild?.lastChild;
     return property?.name === "PropertyName" ? source.of(property) : undefined;
   };
-  return calls.some((lock) => {
+  const reads = (node: SyntaxNode, table: string) =>
+    calls(node).some((call) => {
+      const given = argumentsOf(call)[0];
+      return methodOf(call) === "from" && given !== undefined && source.of(given) === table;
+    });
+  return calls(body).some((lock) => {
     if (lock.to > write.at.from || methodOf(lock) !== "for") return false;
-    const strength = source.string(argumentsOf(lock)[0]);
-    if (strength === undefined || !ROW_LOCKS.has(strength)) return false;
-    const from = findAll(lock, ({ name }) => name === "CallExpression").find(
-      (call) => methodOf(call) === "from",
-    );
-    const table = from && argumentsOf(from)[0];
-    if (!table || (write.operation === "insert" && source.of(table) === write.table.local)) {
-      return false;
+    const [strength, options] = argumentsOf(lock);
+    const held = source.string(strength);
+    if (held === undefined || !ROW_LOCKS.has(held)) return false;
+    if (options && source.of(options).includes("skipLocked")) return false;
+    if (write.operation === "insert" && reads(lock, write.table.local)) return false;
+    // The names that hold what was read of the written table once the lock was taken.
+    const fresh = new Set<string>();
+    const isFresh = (node: SyntaxNode) =>
+      findAll(node, readsName).some((name) => fresh.has(source.of(name)));
+    for (const declared of findAll(body, ({ name }) => name === "VariableDeclaration")) {
+      const value = initializerOf(declared);
+      if (!value || declared.to < lock.to || declared.from >= write.at.from) continue;
+      if (reads(value, write.table.local) || isFresh(value)) {
+        for (const name of boundBy(declared)) fresh.add(source.of(name));
+      }
     }
-    return findAll(body, ({ name }) => name === "IfStatement").some(
-      (decision) => decision.from >= lock.to && decision.from < write.at.from,
-    );
+    return findAll(body, ({ name }) => name === "IfStatement").some((node) => {
+      const { test, thenBranch, elseBranch } = ifBranches(node);
+      if (node.from < lock.to || node.from >= write.at.from || !test || !isFresh(test)) {
+        return false;
+      }
+      // It keeps the write from happening, or holds it.
+      return node.to > write.at.from || Boolean(leaves(thenBranch) ?? leaves(elseBranch));
+    });
   });
 }
 

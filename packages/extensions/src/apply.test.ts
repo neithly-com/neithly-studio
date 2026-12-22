@@ -208,6 +208,28 @@ describe("installing a module", () => {
     ]);
   });
 
+  it("moves a variable left at its default to the default of the new version, not one typed over", () => {
+    const first = applied(PROJECT, install(PROJECT).changes);
+    const newer = plan(true);
+    const next = {
+      ...newer,
+      operations: newer.operations.map((each) =>
+        each.op === "env" && each.default !== undefined ? { ...each, default: "60" } : each,
+      ),
+    };
+    const example = (project: Record<string, string>) =>
+      applied(project, install(project, { plan: next }).changes)["apps/api/.env.example"];
+
+    expect(example(first)).toContain("\nBASIC_AUTH_TOKEN_TTL=60\n");
+    const typed = {
+      ...first,
+      "apps/api/.env.example": first["apps/api/.env.example"]!.replace("=3600", "=120"),
+    };
+    expect(example(typed) ?? typed["apps/api/.env.example"]).toContain(
+      "BASIC_AUTH_TOKEN_TTL=120\n",
+    );
+  });
+
   it("writes the table under the name and the column names the person gave, kept through an update", () => {
     const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
     const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
