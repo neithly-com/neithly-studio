@@ -392,10 +392,13 @@ export class AdminReader {
    * What the app says it is and does (revision 2), kept a minute as its meta is: its code changes
    * when it is deployed only. With when it was read.
    */
-  async app(target: AdminTarget): Promise<{ app: AdminApp; at: Date }> {
+  async app(
+    target: AdminTarget,
+    { fresh = false }: { fresh?: boolean } = {},
+  ): Promise<{ app: AdminApp; at: Date }> {
     const id = idOf(target);
     const known = this.apps.get(id);
-    if (known && known.at + META_TTL_MS > Date.now()) {
+    if (!fresh && known && known.at + META_TTL_MS > Date.now()) {
       return { app: known.app, at: new Date(known.at) };
     }
     const app = await this.get(target, "app", adminAppSchema, { maxBytes: MAX_APP_BYTES });
