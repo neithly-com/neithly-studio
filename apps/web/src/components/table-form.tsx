@@ -312,6 +312,14 @@ export function TableForm({
                           unique,
                         })
                       }
+                      onPrivate={(isPrivate) =>
+                        edits!.edit({
+                          kind: "column-private",
+                          table: place,
+                          column: column.name,
+                          private: isPrivate,
+                        })
+                      }
                     />
                   )
                 }
