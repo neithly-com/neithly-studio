@@ -15,8 +15,26 @@ export type NodeProblem = Parameters<typeof saidText>[0] & {
 /** The problems of the file open, for the views to put on the part they are in (#509). */
 export const ProblemsContext = createContext<readonly NodeProblem[]>([]);
 
-/** A part that holds other parts is not marked for what is in them: its parts are. */
-const HOLDS = new Set(["if", "switch", "try", "group", "transaction", "for"]);
+/** The parts a part holds, none for one that holds no other. */
+function partsIn(node: OutlineNode): OutlineNode[] | undefined {
+  switch (node.kind) {
+    case "if":
+      return [...node.checks, ...node.whenTrue, ...node.whenFalse];
+    case "switch":
+      return node.cases.flatMap((one) => one.body);
+    case "try":
+      return [...node.try, ...node.catch, ...node.finally];
+    case "for":
+    case "group":
+    case "transaction":
+      return node.body;
+    default:
+      return undefined;
+  }
+}
+
+/** The blocks with code of their own: a condition, a list gone over, a subject. */
+const CONDITIONED = new Set(["if", "switch", "for"]);
 
 /**
  * An icon on a part of the views for what is wrong in its code, named for a screen reader, its
@@ -28,16 +46,16 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
   const within = (range: { from: number; to: number }, at: { from: number; to: number }) =>
     at.from >= range.from && at.from <= range.to;
   const method = node.kind === "step" ? node.method : undefined;
+  const parts = partsIn(node);
   const here = problems.filter(({ key, at }) => {
     if (!at) return false;
-    if (!HOLDS.has(node.kind)) return within(node.at, at) || (method && within(method, at));
-    // A transaction in another is itself what is wrong: no part in it can say so.
-    return (
-      node.kind === "transaction" &&
-      key === "problem.nestedTransaction" &&
-      within(node.at, at) &&
-      !node.body.some((part) => within(part.at, at))
-    );
+    if (!parts) return within(node.at, at) || (method && within(method, at));
+    // What is in the parts of a block is marked on them. The block keeps what no part of it can
+    // say: a problem of its condition, or that it is a transaction in another.
+    const own =
+      CONDITIONED.has(node.kind) ||
+      (node.kind === "transaction" && key === "problem.nestedTransaction");
+    return own && within(node.at, at) && !parts.some((part) => within(part.at, at));
   });
   const worst = here.find((problem) => problem.severity === "error") ?? here[0];
   if (!worst) return null;
