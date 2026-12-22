@@ -218,7 +218,12 @@
     "unknown_many": "Colonnes inconnues de {{table}} : {{names}}.",
     "unknown_other": "Colonnes inconnues de {{table}} : {{names}}.",
     "sqlColumns": "Les INSERT du fichier ne nomment pas les mêmes colonnes.",
-    "sqlNone": "Aucun INSERT INTO {{table}} (colonnes) VALUES trouvé dans ce fichier."
+    "sqlNone": "Aucun INSERT INTO {{table}} (colonnes) VALUES trouvé dans ce fichier.",
+    "unclosed": "Un guillemet ouvert à la ligne {{line}} n'est jamais fermé : le reste du texte serait lu comme une seule valeur.",
+    "otherSeparator": "La ligne {{row}} est séparée par « {{found}} », la première ligne par « {{expected}} » : ses valeurs tiendraient dans une seule colonne. Gardez le même séparateur partout.",
+    "tab": "une tabulation",
+    "required": "La ligne {{row}} n'a pas de valeur pour {{column}}, qui en demande une.",
+    "notChoice": "Ligne {{row}}, colonne {{column}} : « {{value}} » n'est pas l'une de ses valeurs : {{values}}."
   },
   "notANumber": {
     "integer": "Un nombre entier : 25.",

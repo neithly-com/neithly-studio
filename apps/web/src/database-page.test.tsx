@@ -2047,7 +2047,10 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
   it("shows the dates of a French spreadsheet as they will be sent (K17)", async () => {
     const { dialog, field } = await openBulk();
 
-    await field.fill("quantity;created_at\n2;05/12/2026 14:30\n3;06/12/2026 14:30");
+    // product_id is there: a column that needs a value is refused by the preview (G35).
+    await field.fill(
+      `product_id;quantity;created_at\n${PRODUCT};2;05/12/2026 14:30\n${PRODUCT};3;06/12/2026 14:30`,
+    );
     await expect
       .element(
         dialog.getByText(/^2 valeurs converties : « 05\/12\/2026 14:30 » devient 2026-12-05T14:30/),
@@ -2056,7 +2059,7 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     const preview = dialog.getByRole("table", { name: "Aperçu des lignes à ajouter" });
     await expect.element(preview.getByText(/^2026-12-05T14:30/)).toBeVisible();
 
-    await field.fill("quantity;created_at\n2;14/2026");
+    await field.fill(`product_id;quantity;created_at\n${PRODUCT};2;14/2026`);
     await expect
       .element(dialog.getByText(/^Ligne 1, colonne created_at : « 14\/2026 » n'est pas une date\./))
       .toBeVisible();
@@ -2101,7 +2104,9 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     );
     const { dialog, field } = await openBulk();
 
-    const pasted = `product_id,quantity\n${PRODUCT},2\n${BENCH},\n`;
+    // The preview already refuses an empty quantity (G35): the project's own refusal is what this
+    // test is about, so both rows are complete and the project answers as it would.
+    const pasted = `product_id,quantity\n${PRODUCT},2\n${BENCH},1\n`;
     await field.fill(pasted);
     await dialog.getByRole("button", { name: "Importer les 2 lignes" }).click();
 
