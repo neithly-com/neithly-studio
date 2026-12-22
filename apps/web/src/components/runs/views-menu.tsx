@@ -17,7 +17,7 @@ import type { SavedView } from "#src/api/generated/api.schemas";
 import { errorMessage, FormError } from "#src/components/form";
 import { StaleNotice, toolFailed } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
@@ -206,14 +206,14 @@ function SaveDialog({
         </Field>
         <p className="text-xs text-muted-foreground">{t("views.scope")}</p>
         <FormError message={failure} />
-        <div className="flex justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button type="button" variant="ghost" />}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending}>
             {t("common:actions.save")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );
@@ -241,11 +241,11 @@ function ManageDialog({
             <ViewRow key={view.id} projectId={projectId} view={view} />
           ))}
         </ul>
-        <div className="flex justify-end">
+        <DialogActions>
           <Dialog.Close render={<Button type="button" variant="ghost" />}>
             {t("common:actions.close")}
           </Dialog.Close>
-        </div>
+        </DialogActions>
       </div>
     </DialogShell>
   );
