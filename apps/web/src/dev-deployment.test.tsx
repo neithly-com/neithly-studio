@@ -420,6 +420,29 @@ describe("the code Dev runs", () => {
     await expect.element(alert.getByRole("link", { name: "Ouvrir les réglages" })).toBeVisible();
   });
 
+  it("says the key of Dev is on its way when refused with no deploy running", async () => {
+    worker.use(
+      getReadDevMockHandler({ ...failed, job: deploy("passed", [step("start", "passed")]) }),
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: health.applications.map((each) => ({
+          ...each,
+          state: "refused" as const,
+          http: null,
+        })),
+        environment: { state: "unread", message: "No API answers" },
+      }),
+    );
+    const screen = await renderApp(page);
+    const card = screen.getByRole("main").getByRole("alert");
+
+    await expect
+      .element(card)
+      .toMatchTextContent(/Dev n'a pas encore la clé que l'outil garde pour lui/);
+    await expect.element(card.getByRole("button", { name: "Voir le déploiement" })).toBeVisible();
+    expect(card.getByRole("button", { name: "Réessayer" }).query()).toBeNull();
+  });
+
   // Under « Dernier déploiement réussi », « Clé refusée : vérifiez la clé ADMIN_API_KEY », and a
   // link to replace a key nobody but the tool has; green by itself 15 s later (test of 2026-12-15,
   // K3).

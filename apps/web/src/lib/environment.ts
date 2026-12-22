@@ -99,15 +99,21 @@ export function outageOf(
   if (!health || health.environment.state === "up") {
     return undefined;
   }
-  // Its runs may not read while its applications answer: not an outage.
   const down = health.applications.filter((application) => application.state !== "up");
-  if (health.environment.state === "unread" && down.length < health.applications.length) {
+  // The console reads the APIs: a web page that answers (its HTTP status is said) hides nothing.
+  const apis = health.applications.filter((application) => application.http === null);
+  // Its runs may not read while an API answers: not an outage.
+  if (health.environment.state === "unread" && apis.some((api) => api.state === "up")) {
     return undefined;
   }
   if (deploying) {
     return { kind: "deploying" };
   }
-  if (health.environment.state === "none") {
+  // With no API, the web apps alone say whether something is there and answers.
+  if (
+    health.environment.state === "none" &&
+    (health.applications.length === 0 || down.length < health.applications.length)
+  ) {
     return { kind: "none" };
   }
   // One that answers says more than one that is silent: its cause can be mended.
@@ -119,7 +125,9 @@ export function outageOf(
   return {
     kind: outageKindOf(problem),
     problem,
-    message: first?.message ?? health.environment.message,
+    message:
+      first?.message ??
+      (health.environment.state === "unread" ? health.environment.message : undefined),
   };
 }
 

@@ -197,6 +197,25 @@ describe("the overview of an environment", () => {
     expect(screen.getByRole("region", { name: "Runs" }).elements()).toEqual([]);
   });
 
+  it("says so when the API does not answer, though the web app does", async () => {
+    const down = healthFrom({ state: "unreachable", message: "no answer within 5 s" });
+    const site = {
+      ...down.applications[0]!,
+      applicationId: "0198f0b2-0000-7000-8000-0000000000f1",
+      state: "up" as const,
+      http: { status: 200 },
+    };
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...down,
+        applications: [...down.applications, site],
+      }),
+    );
+    const screen = await renderApp(page);
+
+    await expect.element(screen.getByRole("heading", { name: / ne répond pas$/ })).toBeVisible();
+  });
+
   it("says an environment the project does not have, with the way home", async () => {
     const screen = await renderApp(
       `/projects/boutique/environments/0198f0b2-0000-7000-8000-0000000000ff`,

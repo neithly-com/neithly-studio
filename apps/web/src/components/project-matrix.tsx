@@ -339,7 +339,9 @@ function EnvironmentHead({
     !health.failed && outageOf(health.data, false) !== undefined,
   );
   const look = overallOf(health.data, health.failed, deploying);
-  const outage = health.failed ? undefined : outageOf(health.data, deploying);
+  const found = health.failed ? undefined : outageOf(health.data, deploying);
+  const webOnly = found?.kind === "none" && (health.data?.applications.length ?? 0) > 0;
+  const outage = webOnly ? undefined : found;
   const EnvironmentIcon = environment.icon ? PLACE_ICON[environment.icon] : Layers;
   const recent =
     !health.failed && health.data?.environment.state === "up"
@@ -439,7 +441,7 @@ function Cell({
   const deploying = useDeploying(
     project.id,
     environment,
-    deployment !== undefined && mine !== undefined && mine.state !== "up",
+    deployment !== undefined && outageOf(health.data, false) !== undefined,
   );
   if (!deployment) {
     const awaited = awaitsTheTool(environment, application);

@@ -91,7 +91,7 @@ export function summaryOf(
     };
   }
   const found = stateOf(health);
-  if (found === "none" && !isError) {
+  if (found === "none" && !isError && (health?.applications.length ?? 0) === 0) {
     return {
       kind: "none",
       outage: "none",

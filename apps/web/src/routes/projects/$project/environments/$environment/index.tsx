@@ -91,9 +91,15 @@ function EnvironmentPage() {
   const unread =
     !asleep && data?.environment.state === "unread" ? data.environment.message : undefined;
   // One card in place of everything when nothing answers; asleep, Local has its own.
-  const down = hidden || asleep ? undefined : outage;
-  // A deploy that failed or waits says why nothing answers: it stays under the card.
-  const deployStuck = dev.data?.job?.status === "failed" || dev.data?.job?.held !== undefined;
+  // With web apps that answer and no API, the dashboard has them to show.
+  const webOnly = outage?.kind === "none" && (data?.applications.length ?? 0) > 0;
+  const down = hidden || asleep || webOnly ? undefined : outage;
+  // The deploy of Dev stays under the card when it failed or waits, which says why nothing
+  // answers, and with no application deployed: it is where to deploy one.
+  const deployKept =
+    down?.kind === "none" ||
+    dev.data?.job?.status === "failed" ||
+    dev.data?.job?.held !== undefined;
   // Where a refused key or a wrong address is mended; not Dev's, which are the tool's.
   const toSettings = environment.deployedByTool ? undefined : (
     <Link {...environmentSettingsLink(ids)} className={buttonVariants({ variant: "ghost" })}>
@@ -143,13 +149,13 @@ function EnvironmentPage() {
             environment={environment}
             place={place}
             onRetry={health.refetch}
-            deploymentShown={deployStuck}
+            deploymentShown={deployKept}
           />
         )}
 
         {/* Dev: what the executor runs, read apart from its health, which says nothing when
             Dev does not answer, and its deploy says why. */}
-        {environment.deployedByTool && (!down || deployStuck) && (
+        {environment.deployedByTool && (!down || deployKept) && (
           <DevDeployment
             projectId={place.projectId}
             projectSlug={project.slug}

@@ -163,6 +163,11 @@ export function OutageCard({
         {t("outage.settings")}
       </Link>
     );
+  // A retry where the state may change by itself: no answer, an error of the API, and Local,
+  // mended on this machine.
+  const retries =
+    outage.kind === "offline" ||
+    (outage.kind === "unreadable" && (outage.problem === "failed" || environment.readByBrowser));
   const actions =
     outage.kind === "deploying" ? undefined : outage.kind === "none" ? (
       project.applications.length === 0 ? (
@@ -177,13 +182,11 @@ export function OutageCard({
           {t("outage.settings")}
         </Link>
       )
-    ) : outage.kind === "offline" ? (
+    ) : (
       <>
-        <RetryButton primary onRetry={onRetry} />
+        {retries && <RetryButton primary onRetry={onRetry} />}
         {deployment ?? settings}
       </>
-    ) : (
-      (deployment ?? settings)
     );
   const cause = "problem" in outage ? causeOf(outage) : undefined;
   return (

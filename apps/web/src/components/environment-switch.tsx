@@ -55,7 +55,8 @@ export function overallOf(
     };
   }
   const outage = outageOf(health, deploying);
-  if (outage) {
+  // « No application » is not said of web apps that answer: they have no API, and are there.
+  if (outage && !(outage.kind === "none" && health.applications.length > 0)) {
     const word = outageWord(outage.kind);
     return {
       tone: OUTAGE_LOOK[outage.kind].tone,

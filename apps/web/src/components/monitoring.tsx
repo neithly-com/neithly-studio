@@ -100,7 +100,7 @@ function processes(count: number) {
  * Each application of the project in the environment, a row each: how it answers, at which
  * address, and what its check says beyond that (what it serves, or why it does not answer).
  */
-function Applications({
+export function Applications({
   project,
   environment,
   place,
