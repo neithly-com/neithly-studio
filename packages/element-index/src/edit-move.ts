@@ -210,34 +210,43 @@ const FUNCTIONS = new Set([
 ]);
 const LOOPS = new Set(["ForStatement", "WhileStatement", "DoStatement"]);
 
-/** What a return leaves (`function`), or a break or a continue (`loop`), of code at `node`. */
-function leftBy(node: SyntaxNode, what: "function" | "loop") {
-  for (let around = node.parent; around; around = around.parent) {
-    if (FUNCTIONS.has(around.name) && (around.name !== "Property" || around.getChild("ParamList")))
-      return around;
-    if (what === "loop" && (LOOPS.has(around.name) || around.name === "SwitchStatement")) {
-      return around;
-    }
+/** What leaves a function or a loop: a switch stops a break, not a continue. */
+const LEAVES = {
+  ReturnStatement: () => false,
+  ContinueStatement: (around: SyntaxNode) => LOOPS.has(around.name),
+  BreakStatement: (around: SyntaxNode) =>
+    LOOPS.has(around.name) || around.name === "SwitchStatement",
+};
+type Leave = keyof typeof LEAVES;
+const LEAVE_NAMES = Object.keys(LEAVES) as Leave[];
+
+const isFunction = (node: SyntaxNode) =>
+  FUNCTIONS.has(node.name) && (node.name !== "Property" || node.getChild("ParamList") !== null);
+
+/** What `leave` would leave, written in `node`, that node included with `itself`. */
+function leftBy(node: SyntaxNode, leave: Leave, itself = false) {
+  for (let around = itself ? node : node.parent; around; around = around.parent) {
+    if (isFunction(around) || LEAVES[leave](around)) return around;
   }
   return undefined;
 }
 
-/** Whether statements hold a return, a break or a continue that leaves more than themselves. */
-function leaving(statements: SyntaxNode[], what: "function" | "loop") {
-  const names = what === "function" ? ["ReturnStatement"] : ["BreakStatement", "ContinueStatement"];
-  return statements.some((statement) =>
-    findAll(statement, (node) => names.includes(node.name)).some((node) => {
-      const left = leftBy(node, what);
-      return !left || !inside(left.from, statement);
-    }),
+/** The returns, breaks and continues of statements that leave more than the statement they are in. */
+const leavesOf = (statements: SyntaxNode[]) =>
+  LEAVE_NAMES.filter((leave) =>
+    statements.some((statement) =>
+      findAll(statement, (node) => node.name === leave).some((node) => {
+        const left = leftBy(node, leave);
+        return !left || !inside(left.from, statement);
+      }),
+    ),
   );
-}
 
-/** Whether the first scope is that of the second: the same function, the same loop. */
-function leavesTheSame(from: SyntaxNode, to: SyntaxNode, what: "function" | "loop") {
-  // From a node of the block itself: the block may be the body of what is left.
-  const one = leftBy(from, what);
-  const other = to.name === "SwitchStatement" && what === "loop" ? to : leftBy(to, what);
+/** Whether `leave` leaves the same function or loop from a block and from where it goes. */
+function leavesTheSame(block: SyntaxNode, to: Destination, leave: Leave) {
+  const one = leftBy(block, leave);
+  // The scope of a case is its switch, which a break in it leaves.
+  const other = leftBy(to.scope, leave, to.scope.name === "SwitchStatement");
   return one !== undefined && other !== undefined && same(one, other);
 }
 
@@ -254,28 +263,46 @@ function statementsAfter(block: SyntaxNode, at: number) {
 }
 
 /**
- * Whether something runs after what goes at `to`: what follows in its block or its case, and what
- * follows a try once what it tries ends.
+ * Whether something would no longer run after `end`, a return or a failure that goes at `to`: what
+ * follows in its block or its case, and what follows a try or, for a failure, a group around it. A
+ * failure a try catches lets what follows the try run.
  */
-function isFollowed(to: Destination, range: Range) {
+function isFollowed(to: Destination, range: Range, end: SyntaxNode) {
+  const fails = end.name === "ThrowStatement";
   let { at } = to;
   let { block } = to;
   while (block) {
     if (statementsAfter(block, at).some((statement) => !inside(statement.from, range))) return true;
-    const tried: SyntaxNode | null = block.parent;
-    if (tried?.name !== "TryStatement") return false;
-    at = tried.to;
-    block = tried.parent ?? undefined;
+    let around: SyntaxNode | null = block.parent;
+    if (around?.name === "TryStatement") {
+      const caught = around.getChild("CatchClause")?.getChild("Block");
+      // Caught, unless its catch ends the same way: thrown again, or answered.
+      if (fails && caught && !ENDS.includes(children(caught).at(-1)?.name ?? "")) return false;
+    } else if (fails && around?.name === "ArrowFunction") {
+      // The statement of the group or the transaction this block is the function of.
+      while (
+        around?.parent &&
+        around.parent.name !== "Block" &&
+        around.parent.name !== "SwitchBody"
+      )
+        around = around.parent;
+    } else return false;
+    if (!around) return false;
+    at = around.to;
+    block = around.parent ?? undefined;
   }
   return false;
 }
 
-/** Whether code at `to` always runs as a try ends: a return or a failure there hides its error. */
-function inFinally(to: Destination) {
+/**
+ * Whether a return or a failure at `to` hides the error of a try, in what it always does: a return
+ * leaves only its function, a failure goes through that of a group.
+ */
+function inFinally(to: Destination, fails: boolean) {
   if (to.clause === "finally") return true;
-  for (let node: SyntaxNode | null = to.scope; node && !FUNCTIONS.has(node.name);) {
+  for (let node: SyntaxNode | null = to.scope; node; node = node.parent) {
     if (node.name === "FinallyClause") return true;
-    node = node.parent;
+    if (isFunction(node) && !(fails && node.name === "ArrowFunction")) return false;
   }
   return false;
 }
@@ -309,15 +336,15 @@ export function movePart(writer: Writer, edit: Extract<MoveEdit, { kind: "move" 
   // Where they are already: nothing to write.
   if (within && to.at >= (before?.to ?? block.from) && to.at <= statements.at(-1)!.to) return;
   if (inside(to.at, range)) refuse(say("move.inItself"));
-  if (!within && leaving(statements, "function") && !leavesTheSame(block, to.scope, "function")) {
+  const leaves = leavesOf(statements);
+  if (!within && leaves.some((leave) => !leavesTheSame(block, to, leave))) {
     refuse(say("move.leaves"));
   }
-  if (!within && leaving(statements, "loop") && !leavesTheSame(block, to.scope, "loop")) {
-    refuse(say("move.leaves"));
-  }
-  const ends = ENDS.includes(statements.at(-1)!.name);
-  if (ends && isFollowed(to, range)) refuse(say("move.endsBlock"));
-  if (!within && (ends || leaving(statements, "function")) && inFinally(to)) {
+  const end = statements.at(-1)!;
+  const ends = ENDS.includes(end.name);
+  if (ends && isFollowed(to, range, end)) refuse(say("move.endsBlock"));
+  const returns = leaves.includes("ReturnStatement");
+  if (!within && (ends || returns) && inFinally(to, end.name === "ThrowStatement")) {
     refuse(say("move.hidesError"));
   }
   const transaction = transactionAt(range.workflow, to.at);
@@ -351,7 +378,7 @@ export function wrapParts(writer: Writer, edit: Extract<MoveEdit, { kind: "wrap"
   let [opening, closing] = ["try {", `} catch {\n${indent}}`];
   if (edit.in !== "try") {
     // The function of the block: a return in it leaves the block only.
-    if (leaving(statements, "function") || leaving(statements, "loop")) refuse(say("move.leaves"));
+    if (leavesOf(statements).length > 0) refuse(say("move.leaves"));
     if (edit.in === "transaction") {
       if (transactionAt(workflow, statements[0]!.from)) refuse(say("part.transactionNested"));
       checkInTransaction(range);
@@ -385,7 +412,9 @@ export function unwrapPart(writer: Writer, at: number) {
   const statement = statementOf(writer, at, node);
   const block = node.kind === "try" ? triedBy(statement) : workOf(writer, statement, at);
   const statements = children(block);
-  if (node.kind !== "try" && leaving(statements, "function")) refuse(say("move.leaves"));
+  if (node.kind !== "try" && leavesOf(statements).includes("ReturnStatement")) {
+    refuse(say("move.leaves"));
+  }
   checkFree(writer, statements, statement.parent ?? statement, writer.runOf(workflow));
   // A comment beside the block (`catch { /* told already */ }`) would go with it, unsaid.
   const beside = findAll(statement, (one) => one.name.endsWith("Comment")).some(

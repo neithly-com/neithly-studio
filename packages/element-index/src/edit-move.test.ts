@@ -309,7 +309,7 @@ ${READS}`);
     );
   });
 
-  it("refuses a return whose try is followed, or before the parts of a case", () => {
+  it("refuses a failure before the parts of a case, or always done, but not one a try catches", () => {
     const fail = '    throw new WorkflowError(400, "No");';
     const text = file(`    switch (input.order_id) {
       case "a":
@@ -331,7 +331,8 @@ ${READS}`);
       refusal(text, { kind: "move", at: at(text, "fail"), place });
     expect(move({ first: at(text, "switch"), branch: "case:0" })).toMatch(/stays last/);
     expect(move({ first: at(text, "switch"), branch: "case:1" })).toBeUndefined();
-    expect(move({ after: at(text, "invoice") })).toMatch(/stays last/);
+    // Its catch takes the failure: what follows the try still runs.
+    expect(move({ after: at(text, "invoice") })).toBeUndefined();
     expect(move({ first: at(text, "try"), branch: "finally" })).toMatch(/hides the error/);
     expect(move({ after: at(text, "notify") })).toBeUndefined();
   });
@@ -365,6 +366,62 @@ ${READS}`);
         place: { after: at(inCase, "reserve") },
       }),
     ).toMatch(/stays last/);
+  });
+
+  it("refuses a failure in a group that something follows, or that a finally holds", () => {
+    const text = file(`    await group("last", async () => {
+      await this.reserve("a");
+    });
+    await emit("told", {});
+    try {
+      await this.invoice("b");
+    } finally {
+      await group("always", async () => {
+        await this.notify("c");
+      });
+    }
+    throw new WorkflowError(400, "No");`).replace("group,", "group, WorkflowError,");
+    const move = (after: string) =>
+      refusal(text, { kind: "move", at: at(text, "fail"), place: { after: at(text, after) } });
+    expect(move("reserve")).toMatch(/stays last/);
+    expect(move("notify")).toMatch(/hides the error/);
+    expect(move("invoice")).toBeUndefined();
+  });
+
+  it.each(["throw error;", "return;"])("refuses a failure whose catch ends with %s", (end) => {
+    const text = file(`    try {
+      await this.reserve("a");
+    } catch (error) {
+      ${end}
+    }
+${NOTIFY}
+    throw new WorkflowError(400, "No");`).replace("group,", "group, WorkflowError,");
+    const place = { after: at(text, "reserve") };
+    const fail = text.indexOf("throw new WorkflowError");
+    expect(refusal(text, { kind: "move", at: fail, place })).toMatch(/stays last/);
+  });
+
+  it("keeps a switch with a continue in its loop, and one with its own break goes", () => {
+    const loop = (leave: string) =>
+      file(`    for (const id of ["a"]) {
+      switch (id) {
+        case "a":
+          await this.reserve(id);
+          ${leave};
+      }
+    }
+${NOTIFY}`);
+    const next = loop("continue").replaceAll("(id)", '("a")');
+    const on = { at: at(next, "switch") };
+    const out = { after: at(next, "for") };
+    expect(refusal(next, { kind: "move", ...on, place: out })).toMatch(/no longer leave the same/);
+    expect(refusal(next, { kind: "wrap", ...on, in: "group", key: "g" })).toMatch(
+      /no longer leave the same/,
+    );
+    const own = loop("break").replaceAll("(id)", '("a")');
+    expect(
+      refusal(own, { kind: "move", at: at(own, "switch"), place: { after: at(own, "for") } }),
+    ).toBeUndefined();
   });
 
   it("takes a switch as a part: wrapped, moved, removed, another part added after it", () => {
