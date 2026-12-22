@@ -630,7 +630,7 @@ describe("renaming a part", () => {
 
   it("refuses a key with a dot or a number at its end, which would take another part's full key", () => {
     const reason =
-      "A key has no dot and does not end with a number (#2): the engine adds them itself.";
+      "A key cannot hold a dot or end with a number such as #2: the engine uses them in its own keys. Write the words apart with _ or -.";
     const text = SHIP_ORDER.replace(
       '        await sleep("1h", { key: "cool_down" });\n',
       '        await sleep("1h", { key: "cool_down" });\n        await sleep("2h", { key: "cool_down" });\n',
@@ -1782,7 +1782,7 @@ describe("what a new part may be called and hold", () => {
 
   it("refuses a key with a dot or a number at its end for a new part", () => {
     const reason =
-      "A key has no dot and does not end with a number (#2): the engine adds them itself.";
+      "A key cannot hold a dot or end with a number such as #2: the engine uses them in its own keys. Write the words apart with _ or -.";
     expect(add(SHIP_ORDER, { kind: "sleep", key: "shipping.cool_down", duration: "5s" })).toBe(
       reason,
     );

@@ -6,6 +6,7 @@ import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { Input } from "#src/components/ui/input";
+import { TypeBadge } from "#src/components/ui/type-badge";
 
 /** Whether a table answers a search: its name, or one of its columns, as typed anywhere in it. */
 function answers(table: AdminTablesTablesItem, search: string) {
@@ -123,7 +124,7 @@ function TableCard({
                 {!column.notNull && <span className="text-code-punctuation">?</span>}
                 <span className="text-code-punctuation">:</span>
               </span>
-              <span className="shrink-0 text-code-literal">{shortType(column.type)}</span>
+              <TypeBadge type={shortType(column.type)} className="shrink-0" />
               {column.primaryKey && (
                 <span className="shrink-0 rounded-sm bg-primary/15 px-1 text-[0.625rem] leading-4 font-semibold text-primary">
                   {t("home.primary")}

@@ -112,3 +112,23 @@ export function fitsType(hint: string | undefined, expected: ValueType | undefin
   if (!wanted) return true;
   return hint === (expected.array ? `${wanted}[]` : wanted);
 }
+
+/** The types whose members are those of the language (`length`, `toFixed`), no data of the run. */
+const BUILT_IN = new Set(["string", "number", "boolean", "bigint", "Date", "null", "undefined"]);
+
+/**
+ * Whether the fields of a name are worth listing among the references: not for a text, a number,
+ * a date or a list, whose properties (`id.length`) every value has. A name with no type the code
+ * writes (the result of a step) may be an object: it is asked.
+ */
+export function hasOwnFields(type: string | undefined) {
+  if (type === undefined) return true;
+  const parts = type.split("|").map((part) => part.trim());
+  return !parts.every(
+    (part) =>
+      BUILT_IN.has(part) ||
+      part.endsWith("[]") ||
+      part.startsWith("Array<") ||
+      part.startsWith("ReadonlyArray<"),
+  );
+}
