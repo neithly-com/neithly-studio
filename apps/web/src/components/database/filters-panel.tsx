@@ -302,7 +302,7 @@ export function FiltersPanel({
     <PopoverRoot open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger
         render={
-          <Button variant="outline" size="sm">
+          <Button variant="outline">
             <Filter aria-hidden />
             {t("filters.open")}
             {active > 0 && (

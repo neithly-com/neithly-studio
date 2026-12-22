@@ -45,7 +45,7 @@ export function TablesHome({
           maxLength={200}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          className="h-7 min-w-48 flex-1 text-sm"
+          className="min-w-48 flex-1 text-sm"
         />
       </div>
       {shown.length === 0 ? (

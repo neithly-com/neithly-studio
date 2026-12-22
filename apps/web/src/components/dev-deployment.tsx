@@ -26,6 +26,7 @@ import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { failureCause } from "#src/lib/failure-cause";
 import { projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -179,6 +180,7 @@ export function DevDeployment({
 
   const failedStep = job?.steps.find((step) => step.status === "failed");
   const runningStep = job?.steps.find((step) => step.status === "running");
+  const cause = job?.status === "failed" && failedStep ? failureCause(failedStep.output) : null;
   return (
     <section
       aria-labelledby={heading}
@@ -375,6 +377,12 @@ export function DevDeployment({
                 }
               />
             </div>
+          )}
+
+          {cause !== null && !held && (
+            <p className="rounded-lg border bg-muted/40 px-2.5 py-2 font-mono text-xs wrap-anywhere text-status-failed">
+              {cause}
+            </p>
           )}
 
           {state.applications.length === 0 ? (

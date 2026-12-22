@@ -44,53 +44,93 @@ const BRANCHES: Partial<Record<OutlineNode["kind"], readonly string[]>> = {
 };
 
 /** Why each part a transaction does not take is refused in one. */
-const IN_TRANSACTION = {
+export const IN_TRANSACTION = {
   sleep: "part.transactionSleep",
   wait: "part.transactionWait",
   launch: "part.transactionLaunch",
   transaction: "part.transactionNested",
 } as const;
 
-export function insertPart(writer: Writer, place: PartPlace, part: NewPart) {
-  let workflow: WorkflowIn;
-  // A call goes through the field of its function, which the class may have already.
-  const lines = (workflow: WorkflowIn) => statementLines(part, workflow);
+/** Where the lines of a part go: what is seen from there, and what writes them there. */
+export interface Destination {
+  workflow: WorkflowIn;
+  run: SyntaxNode;
+  /** What its names are looked up from: its block, or the statement a clause is added to. */
+  scope: SyntaxNode;
+  /** The block they go in, or the switch of their case; none for a clause made for them. */
+  block: SyntaxNode | undefined;
+  /** The clause made for them, where the part has none yet. */
+  clause?: "catch" | "finally" | "else" | undefined;
+  /** Where they go, after the parts before them. */
+  at: number;
+  /** The indentation `write` gives each line. */
+  indent: string;
+  write: (lines: string[]) => void;
+}
+
+/** The place of a new part, or of parts that move, refused where nothing can go. */
+export function destinationOf(writer: Writer, place: PartPlace): Destination {
   if ("after" in place) {
     if (place.undo) {
       writer.part(place.after, true);
       refuse(say("part.afterUndo"));
     }
-    const found = writer.part(place.after);
-    workflow = found.workflow;
-    const run = runFor(writer, workflow, part);
-    const statement = anchorOf(writer, place.after, found.node);
-    checkPart(writer, workflow, part, {
-      scope: statement.parent ?? statement,
-      run,
+    const { node, workflow } = writer.part(place.after);
+    const statement = anchorOf(writer, place.after, node);
+    const block = statement.parent ?? statement;
+    return {
+      workflow,
+      run: writer.runOf(workflow),
+      scope: block,
+      block,
       at: statement.to,
-    });
-    insertAfter(writer, statement, lines(workflow));
-  } else if ("last" in place || place.first === "run") {
-    // `run` itself: that of the first workflow of the file.
-    workflow = writer.workflows[0] ?? refuse(say("workflow.noneInFile"));
-    const run = runFor(writer, workflow, part);
-    const block = writer.bodyOf(run);
-    checkPart(writer, workflow, part, { scope: block, run, at: block.from + 1 });
-    const outer = indentOf(writer.lineAt(run.from).text);
-    if ("last" in place) insertLast(writer, block, outer, lines(workflow));
-    else insertFirst(writer, block, outer, lines(workflow));
-  } else {
-    const found = writer.part(place.first);
-    workflow = found.workflow;
-    const run = runFor(writer, workflow, part);
-    const target = blockFor(writer, place.first, place.branch, found.node);
-    const at = target.block ? target.block.from + 1 : (target.after ?? target.label.to);
-    checkPart(writer, workflow, part, { scope: target.scope, run, at });
-    if (target.block) insertFirst(writer, target.block, target.outer, lines(workflow));
-    else if (target.clause) {
-      addClause(writer, target.clause, target.after, target.outer, lines(workflow));
-    } else insertInCase(writer, target.label, target.outer, lines(workflow));
+      indent: indentOf(writer.lineAt(statement.from).text),
+      write: (lines) => insertAfter(writer, statement, lines),
+    };
   }
+  if ("last" in place || place.first === "run") {
+    // `run` itself: that of the first workflow of the file.
+    const workflow = writer.workflows[0] ?? refuse(say("workflow.noneInFile"));
+    const run = writer.runOf(workflow);
+    const block = writer.bodyOf(run);
+    const outer = indentOf(writer.lineAt(run.from).text);
+    const last = "last" in place ? children(block).at(-1) : undefined;
+    return {
+      workflow,
+      run,
+      scope: block,
+      block,
+      at: last ? (endsRun(last) ? last.from : last.to) : block.from + 1,
+      indent: last ? indentOf(writer.lineAt(last.from).text) : outer + writer.unit,
+      write: (lines) =>
+        last ? insertLast(writer, last, outer, lines) : insertFirst(writer, block, outer, lines),
+    };
+  }
+  const { node, workflow } = writer.part(place.first);
+  const target = blockFor(writer, place.first, place.branch, node);
+  return {
+    workflow,
+    run: writer.runOf(workflow),
+    scope: target.scope,
+    block: target.clause ? undefined : target.scope,
+    clause: target.clause,
+    at: target.block ? target.block.from + 1 : (target.after ?? target.label.to),
+    indent: target.outer + writer.unit,
+    write: (lines) => {
+      if (target.block) insertFirst(writer, target.block, target.outer, lines);
+      else if (target.clause) addClause(writer, target.clause, target.after, target.outer, lines);
+      else insertInCase(writer, target.label, target.outer, lines);
+    },
+  };
+}
+
+export function insertPart(writer: Writer, place: PartPlace, part: NewPart) {
+  const destination = destinationOf(writer, place);
+  const { workflow } = destination;
+  checkClass(workflow, part);
+  checkPart(writer, workflow, part, destination);
+  // A call goes through the field of its function, which the class may have already.
+  destination.write(statementLines(part, workflow));
   const imports = importsFor(part);
   if (part.kind === "step" && workflow.body) {
     const field = isDatabaseStep(part) ? databaseField(writer, workflow, imports) : undefined;
@@ -194,15 +234,11 @@ function fieldOf(workflow: WorkflowIn, type: Imported) {
   return undefined;
 }
 
-/** The `run` a new part goes in; a step written as a method goes only in a class. */
-function runFor(writer: Writer, workflow: WorkflowIn, part: NewPart) {
-  if (part.kind === "step" && !workflow.body) {
-    refuse(say("part.stepNeedsClass"));
-  }
-  if (part.kind === "call" && !workflow.body) {
-    refuse(say("part.functionNeedsClass"));
-  }
-  return writer.runOf(workflow);
+/** A step written as a method, or a call to a function, goes only in a class. */
+function checkClass(workflow: WorkflowIn, part: NewPart) {
+  if (workflow.body) return;
+  if (part.kind === "step") refuse(say("part.stepNeedsClass"));
+  if (part.kind === "call") refuse(say("part.functionNeedsClass"));
 }
 
 /**
@@ -363,7 +399,7 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
 }
 
 /** What ends its block: nothing after it runs. */
-const ENDS = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
+export const ENDS = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
 
 /**
  * The statement a new part goes after: refused after one that ends its block (a return, a
@@ -393,14 +429,13 @@ function insertAfter(writer: Writer, statement: SyntaxNode, lines: string[]) {
   writer.change(at, at, written);
 }
 
-/** Lines last in the block of `run`, before the return or the failure it ends with. */
-function insertLast(writer: Writer, block: SyntaxNode, outer: string, lines: string[]) {
-  const last = children(block).at(-1);
-  if (!last) {
-    insertFirst(writer, block, outer, lines);
-    return;
-  }
-  if (last.name !== "ReturnStatement" && last.name !== "ThrowStatement") {
+/** Whether a statement ends `run`: a new part goes before it, not after. */
+const endsRun = (last: SyntaxNode) =>
+  last.name === "ReturnStatement" || last.name === "ThrowStatement";
+
+/** Lines after `last`, the last statement of `run`, or before the return or the failure it is. */
+function insertLast(writer: Writer, last: SyntaxNode, outer: string, lines: string[]) {
+  if (!endsRun(last)) {
     insertAfter(writer, last, lines);
     return;
   }
