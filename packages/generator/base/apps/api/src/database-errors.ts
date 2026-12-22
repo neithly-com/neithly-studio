@@ -61,9 +61,28 @@ function unreadableOf({ code, message }: PostgresError): string | undefined {
       return "A number is out of range.";
     case "22001":
       return "A text is too long.";
+    // The null character, which Postgres keeps in no text (22021) and in no jsonb (22P05).
+    case "22021":
+    case "22P05":
+      return "A text holds a character that cannot be stored.";
     default:
       return undefined;
   }
+}
+
+/** What Node says when the server of the database cannot be reached, or cut the connection. */
+const UNREACHABLE = /^(ECONNREFUSED|ECONNRESET|EPIPE|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN)$/;
+
+/**
+ * Whether the database could not be asked: its server is away, restarting or full (class 08,
+ * 57P0x, 53300), or pg lost or never got the connection, which it says without a code.
+ */
+function isUnavailable(error: DrizzleQueryError) {
+  const { code, message } = (error.cause ?? {}) as { code?: unknown; message?: unknown };
+  if (typeof code === "string") {
+    return UNREACHABLE.test(code) || /^(08|57P0|53300)/.test(code);
+  }
+  return /Connection terminated|timeout exceeded when trying to connect/.test(String(message));
 }
 
 /**
@@ -80,6 +99,14 @@ export function refusalOf(error: PostgresError): Refusal | undefined {
   }
   const columns = columnsOf(error.detail);
   switch (error.code) {
+    // Refused for another transaction, and still after its replays (@repo/workflow), or in a
+    // statement that has none: the same request may pass a moment later.
+    case "40P01":
+    case "40001":
+      return {
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        message: "The database was busy with other requests: send this one again.",
+      };
     case "23505":
       return {
         status: HttpStatus.CONFLICT,
@@ -122,9 +149,10 @@ export function refusalOf(error: PostgresError): Refusal | undefined {
 
 /**
  * A statement Postgres refused in a request (test of 2026-12-13, J21). A refusal of the caller's
- * values answers its status and what is wrong, where Nest answered a mute 500. Any other is the
- * server's: a 500 still, logged under what Postgres said, as Nest would log it under « Failed
- * query: … », the statement, which hides why.
+ * values answers its status and what is wrong, where Nest answered a mute 500; a database that
+ * cannot be asked, or too busy with other transactions, a 503. Any other is the server's: a 500,
+ * logged under what Postgres said, as Nest would log it under « Failed query: … », the statement,
+ * which hides why.
  */
 @Catch(DrizzleQueryError)
 export class DatabaseErrorFilter extends BaseExceptionFilter {
@@ -142,6 +170,14 @@ export class DatabaseErrorFilter extends BaseExceptionFilter {
       const { status, message, fields } = refusal;
       super.catch(
         new HttpException({ statusCode: status, message, ...(fields && { fields }) }, status),
+        host,
+      );
+      return;
+    }
+    if (isUnavailable(error)) {
+      this.logger.error({ err: error }, "Postgres could not be reached");
+      super.catch(
+        new HttpException("The database is unavailable.", HttpStatus.SERVICE_UNAVAILABLE),
         host,
       );
       return;

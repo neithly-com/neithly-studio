@@ -1,16 +1,16 @@
 // What a route or a workflow run in a request answers when Postgres refuses what it writes (test
 // of 2026-12-13, J21): a refusal of the caller's values, said in French, never a mute 500.
 import { Controller, Get, Inject, type INestApplication, Logger, Query } from "@nestjs/common";
-import type { Db } from "@repo/db";
+import { createDb, type Db } from "@repo/db";
 import { defineWorkflow, type Engine } from "@repo/workflow";
 import { eq, sql } from "drizzle-orm";
 import { integer, snakeCase, text, uuid } from "drizzle-orm/pg-core";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
 import { DB } from "#src/database";
-import { startApp } from "#src/testing";
+import { nowhere, startApp } from "#src/testing";
 import { ENGINE } from "#src/workflows/workflows.module";
 
 // Tables of these tests only, made and dropped here.
@@ -96,6 +96,26 @@ class RefusalProbeController {
   async probeCode() {
     await this.db.execute(sql`insert into refusal_probe_codes values ('long')`);
     return "added";
+  }
+
+  @Get("text")
+  async probeText() {
+    await this.db.insert(sites).values({ id: NOWHERE, name: "a\u0000b" });
+    return "added";
+  }
+
+  @Get("deadlock")
+  async probeDeadlock() {
+    await this.db.execute(sql`do $$ begin raise sqlstate '40P01'; end $$`);
+    return "read";
+  }
+
+  @Get("transaction")
+  async probeTransaction() {
+    await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select 1`);
+    });
+    return "read";
   }
 
   @Get("missing")
@@ -226,6 +246,37 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
 
     expect(body).toEqual({ statusCode: 400, message: "A text is too long." });
   });
+
+  it("answers 400 for a null character, which no text holds", async () => {
+    const { body } = await get("text").expect(400);
+
+    expect(body.message).toBe("A text holds a character that cannot be stored.");
+  });
+
+  it("answers 503 for a statement refused because of another transaction", async () => {
+    const { body } = await get("deadlock").expect(503);
+
+    expect(body).toEqual({
+      statusCode: 503,
+      message: "The database was busy with other requests: send this one again.",
+    });
+  });
+
+  it.each(["delete-site", "transaction"])(
+    "answers 503 while the database cannot be reached: %s",
+    async (path) => {
+      const down = await startApp({
+        controllers: [RefusalProbeController],
+        override: (builder) =>
+          builder.overrideProvider(DB).useValue(createDb(`postgres://app_rw:x@${nowhere}/app`)),
+      });
+      onTestFinished(() => down.close());
+
+      const { body } = await request(down.getHttpServer()).get(`/refusal-probe/${path}`);
+
+      expect(body).toEqual({ statusCode: 503, message: "The database is unavailable." });
+    },
+  );
 
   it("answers another error of the database as a 500, logged under what Postgres said", async () => {
     const logged = vi.spyOn(Logger.prototype, "error");

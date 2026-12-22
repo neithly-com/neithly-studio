@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { classes, classInfoOf, decoratorSettings, kindOfPath } from "./read-file";
+import { classes, classInfoOf, decoratorSettings, EXTENSIONS_FILE, kindOfPath } from "./read-file";
 import { said } from "./say";
 import { argumentsOf, type Source } from "./syntax";
 import type { CodeFlow, Location, Problem } from "./types";
@@ -9,9 +9,12 @@ import { outlineOf } from "./workflow";
 /** A controller file: the routes Nest registers, in the order of its methods. */
 export const CONTROLLER_FILE = /\.controller\.ts$/;
 
-/** The files the index reads: element files, modules, and controllers for their routes. */
+/**
+ * The files the index reads: element files, modules, controllers for their routes, and what the
+ * tool lists of the extensions in each application.
+ */
 export const isIndexSource = (path: string) =>
-  kindOfPath(path) !== undefined || CONTROLLER_FILE.test(path);
+  kindOfPath(path) !== undefined || CONTROLLER_FILE.test(path) || EXTENSIONS_FILE.test(path);
 
 const METHODS = ["Get", "Post", "Put", "Patch", "Delete", "All"] as const;
 

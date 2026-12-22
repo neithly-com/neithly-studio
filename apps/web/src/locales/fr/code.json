@@ -402,6 +402,8 @@
     "matchInCode": "Cette correspondance n'est pas écrite champ par champ : modifiez-la dans la vue Code.",
     "headersInCode": "Ces en-têtes ne sont pas écrits champ par champ : modifiez-les dans la vue Code.",
     "bodyInCode": "Ce corps n'est pas écrit champ par champ : modifiez-le dans la vue Code.",
+    "notNode": "Cette étape n'exécute pas un nœud d'extension.",
+    "nodeInputInCode": "L'entrée de ce nœud n'est pas écrite champ par champ : modifiez-la dans la vue Code.",
     "requestOf": "Une requête est celle d'une étape HTTP.",
     "notHttp": "Cette étape n'est pas un appel HTTP.",
     "requestInCode": "Cette requête n'est pas écrite option par option : modifiez-la dans la vue Code.",

@@ -18,6 +18,7 @@ import type {
   HttpRequest,
   KeyedNode,
   Location,
+  NodeCall,
   OutlineNode,
   Reference,
   StepAction,
@@ -34,6 +35,8 @@ import { fieldsOrCode, valueOf } from "./values";
  * other way of writing it, and a call to the engine's own context is code to it.
  */
 export const ENGINE_MODULE = "@repo/workflow";
+/** The nodes of the extensions of an application, as the tool lists them in it (ADR 0051). */
+export const EXTENSIONS_MODULE = "#src/extensions";
 const PRIMITIVES = new Set([
   "step",
   "sleep",
@@ -245,8 +248,45 @@ function calledIn(statement: SyntaxNode): SyntaxNode | undefined {
   return call?.name === "CallExpression" ? call : undefined;
 }
 
-/** What a body does, read from its calls: an HTTP call, a function, or code. */
-function workOf(body: SyntaxNode | undefined | null, source: Source) {
+/**
+ * What a call to a node of an extension runs: `BasicAuth.hashPassword({ … })`, or
+ * `runExtensionNode("neithly-com--basic-auth", "hash-password", { … })`; none for another call.
+ */
+export function nodeCallOf(
+  call: SyntaxNode,
+  source: Source,
+  imports: Record<string, string>,
+): NodeCall | undefined {
+  const callee = source.path(calleeOf(call));
+  const [object, name] = callee ?? [];
+  if (object === undefined || imports[object] !== EXTENSIONS_MODULE) return undefined;
+  const args = argumentsOf(call);
+  if (callee?.length === 2 && name !== undefined && !NOT_NODES.has(object)) {
+    return {
+      at: source.at(call),
+      calls: { object, function: name },
+      ...(args[0] ? { input: fieldsOrCode(args[0], source) } : {}),
+    };
+  }
+  if (callee?.length !== 1 || object !== "runExtensionNode") return undefined;
+  const [extension, node] = [source.string(args[0]), source.string(args[1])];
+  return {
+    at: source.at(call),
+    ...(extension === undefined ? {} : { extension }),
+    ...(node === undefined ? {} : { node }),
+    ...(args[2] ? { input: fieldsOrCode(args[2], source) } : {}),
+  };
+}
+
+/** What `src/extensions.ts` exports that is no extension: its lists. */
+const NOT_NODES = new Set(["EXTENSIONS", "EXTENSION_SERVICES"]);
+
+/** What a body does, read from its calls: an HTTP call, a function, or code, a node's among it. */
+function workOf(
+  body: SyntaxNode | undefined | null,
+  source: Source,
+  imports: Record<string, string>,
+) {
   if (!body) return { does: "code" as const };
   const calls = findAll(body, (node) => node.name === "CallExpression");
   for (const call of calls) {
@@ -262,6 +302,8 @@ function workOf(body: SyntaxNode | undefined | null, source: Source) {
         request: requestOf(source.at(call), given, options, source),
       };
     }
+    const node = nodeCallOf(call, source, imports);
+    if (node) return { does: "code" as const, node };
     // A block the generator calls: `sendInvoiceBlock.run(…)`.
     if (callee?.length === 2 && callee[1] === "run") {
       return { does: "function" as const, detail: callee[0] };
@@ -305,8 +347,8 @@ function requestOf(
 }
 
 /** What a step's function does, read from the calls in its body. */
-function stepWork(fn: SyntaxNode | undefined, source: Source) {
-  return workOf(functionParts(fn, source)?.body, source);
+function stepWork(fn: SyntaxNode | undefined, source: Source, imports: Record<string, string>) {
+  return workOf(functionParts(fn, source)?.body, source, imports);
 }
 
 /** `onFailure: { action: "skip", value }`: the value the run goes on with, as written. */
@@ -647,7 +689,7 @@ class OutlineReader {
     const work =
       this.source.literal(settings.get("transactional")) === true
         ? { does: "transaction" as const }
-        : workOf(method.body, this.source);
+        : workOf(method.body, this.source, this.imports);
     const query = dbSyntaxOf(method.body, this.source, this.klass, this.imports);
     const database = query ? dbOperationOf(query, this.source, this.imports) : undefined;
     const actions = this.actions(method.body);
@@ -772,7 +814,7 @@ class OutlineReader {
     const work =
       this.source.literal(settings.get("transactional")) === true
         ? { does: "transaction" as const }
-        : stepWork(fn, this.source);
+        : stepWork(fn, this.source, this.imports);
     const attempts = this.source.literal(settings.get("attempts"));
     return {
       ...keyed,

@@ -20,6 +20,7 @@ import type {
   IndexedNode,
   IndexedTable,
   IndexedWorkflow,
+  NodeFunction,
   Problem,
   TableColumn,
   WorkflowCodeSetting,
@@ -584,6 +585,31 @@ function labelOf(node: SyntaxNode | undefined, source: Source) {
   return en === undefined || fr === undefined ? undefined : { en, fr };
 }
 
+/** What the tool lists of the extensions in an application: how its code calls their nodes. */
+export const EXTENSIONS_FILE = /^apps\/([^/]+)\/src\/extensions\.ts$/;
+
+/**
+ * The functions of the nodes in a `src/extensions.ts` the tool wrote (ADR 0068):
+ * `export const BasicAuth = nodeCalls(EXTENSIONS, "neithly-com--basic-auth", { hashPassword: x })`,
+ * `x` the default import of `@repo/neithly-com--basic-auth/src/hash-password.node`.
+ */
+function readNodeFunctions(path: string, source: Source): NodeFunction[] {
+  const app = EXTENSIONS_FILE.exec(path)?.[1];
+  if (app === undefined) return [];
+  const imports = importsOf(source);
+  return constants(source).flatMap(({ name: object, value }) => {
+    if (value.name !== "CallExpression") return [];
+    if (source.path(calleeOf(value))?.join(".") !== "nodeCalls") return [];
+    const [, key, functions] = argumentsOf(value);
+    const extension = source.string(key);
+    if (extension === undefined) return [];
+    return [...source.properties(functions)].flatMap(([name, node]) => {
+      const file = /([^/]+)\.node$/.exec(imports[source.of(node)] ?? "")?.[1];
+      return file === undefined ? [] : [{ app, object, function: name, extension, node: file }];
+    });
+  });
+}
+
 /** The node of a `*.node.ts`, `export default defineNode({ … })`: none when written otherwise. */
 function readNodes(path: string, source: Source): IndexedNode[] {
   const exported = source.top
@@ -896,6 +922,11 @@ export function readFile(path: string, text: string): IndexedFile {
       routes: readRoutes(path, source),
       flows: readRouteFlows(path, source, importsOf(source)),
     };
+  }
+  if (kind === undefined && EXTENSIONS_FILE.test(path)) {
+    const source = sourceOf(text);
+    const nodeFunctions = readNodeFunctions(path, source);
+    return { path, elements: [], modules: [], imports: importsOf(source), problems, nodeFunctions };
   }
   if (kind === undefined) return { path, elements: [], modules: [], imports: {}, problems };
   const source = sourceOf(text);

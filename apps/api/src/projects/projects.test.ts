@@ -47,6 +47,7 @@ import { WebSocket, WebSocketServer } from "ws";
 
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
+import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
 import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
@@ -1613,6 +1614,49 @@ describe("the projects of the platform and their environments", () => {
       body: { required: true, schema: { title: "CreateOrderBody" } },
     });
     expect(received).toEqual([{ path: "/docs-json", query: "", authorization: undefined }]);
+  });
+
+  it("shows the documentation of an API as a page of the tool, which nothing it serves can script", async () => {
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+    const openApi = vi.spyOn(app.get(AdminClient), "openApi").mockResolvedValueOnce({
+      ...OPENAPI,
+      info: { title: "</script><script>alert(1)</script><!--", version: "1" },
+    });
+    onTestFinished(() => openApi.mockRestore());
+
+    const { text, headers } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/documentation`,
+      )
+      .expect(200)
+      .expect("Content-Type", "text/html; charset=utf-8");
+
+    // What the document says stays data: it closes no script and opens none.
+    expect(text).toContain("/orders/{id}");
+    expect(text).not.toContain("alert(1)</script>");
+    expect(text.match(/<script/g)).toHaveLength(2);
+    // Its scripts are the tool's, by the nonce of this answer, and it sends no request.
+    const policy = headers["content-security-policy"];
+    const nonce = /'nonce-([^']+)'/.exec(policy!)?.[1];
+    expect(text).toContain(`<script nonce="${nonce}">`);
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).not.toContain("connect-src");
+    expect(headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("gives no documentation page for an API that serves no OpenAPI", async () => {
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+    mode = "no-docs";
+
+    const { body } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/documentation`,
+      )
+      .expect(424);
+
+    expect(body).toMatchObject({ statusCode: 424, problem: "outdated" });
   });
 
   it.each([
@@ -5026,6 +5070,138 @@ export const parcelsTable = snakeCase.table("parcels", {
       );
     });
 
+    /** A project started from its core, with one API committed. */
+    async function withAnApi() {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await commitDrafts(id);
+      return id;
+    }
+    async function commitDrafts(id: string) {
+      const drafts = await draftsOf(id, "main");
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "feat: more", paths: drafts.map((draft) => draft.path) })
+        .expect(201);
+    }
+    const addPiece = (id: string, piece: string) =>
+      api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
+
+    it("adds the database a project lacks, as drafts, and nothing when it has it", async () => {
+      const id = await withAnApi();
+      const { body } = await addPiece(id, "database").expect(201);
+      const files = body.files as string[];
+
+      expect(files).toEqual(
+        expect.arrayContaining(["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"]),
+      );
+      expect(files.filter((path) => path.startsWith("packages/workflow/"))).toEqual([]);
+      await commitDrafts(id);
+      expect((await addPiece(id, "database").expect(201)).body).toEqual({ files: [] });
+    });
+
+    it("adds the engine with the database it needs, and keeps the tables of the schema", async () => {
+      const id = await withAnApi();
+      await addPiece(id, "database").expect(201);
+      await commitDrafts(id);
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [
+          {
+            path: "packages/db/src/schema.ts",
+            content: 'export {};\nexport * from "./tables/notes.table";\n',
+          },
+        ],
+      });
+      const { body } = await addPiece(id, "engine").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const schema = drafts.find((draft) => draft.path === "packages/db/src/schema.ts")!.content;
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["apps/billing/src/workflows/workflows.module.ts"]),
+      );
+      expect(schema).toContain('export * from "./tables/notes.table";');
+      expect(schema).toContain('export * from "@repo/workflow/tables";');
+      expect(schema).not.toContain("export {};");
+      // What only an API with no engine holds goes.
+      expect(body.files).toContain("apps/billing/src/admin/process/lean-admin.ts");
+    });
+
+    /** A commit made outside the tool's drafts, on main. */
+    const byHand = (id: string, path: string, content: string) =>
+      executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content }],
+      });
+    const textOn = async (id: string, path: string) =>
+      (await executor.file(id, "main", path)).content!;
+
+    it("deletes nothing the branch never had, for an application not committed yet", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await addPiece(id, "engine").expect(201);
+      const drafts = await draftsOf(id, "main");
+
+      expect(drafts.filter((draft) => draft.content === null)).toEqual([]);
+      expect(drafts.map((draft) => draft.path)).not.toContain(
+        "apps/billing/src/admin/process/lean-admin.ts",
+      );
+      await commitDrafts(id);
+    });
+
+    it("merges what was changed by hand in a shared file, and keeps a README in conflict", async () => {
+      const id = await withAnApi();
+      const manifest = await textOn(id, "package.json");
+      await byHand(id, "package.json", manifest.replace("{", '{\n  "description": "mine",'));
+      await byHand(id, "README.md", "# Mine\n");
+      // The fake executor merges no lines, as git does in the real one (executor tests): here,
+      // what the platform asks it to merge, and what it does with the answer.
+      const fake = executor.mergeTexts.bind(executor);
+      const merges = vi.spyOn(executor, "mergeTexts").mockImplementation((project, input) =>
+        input.ours.includes('"description": "mine"')
+          ? Promise.resolve({
+              content: input.theirs.replace("{", '{\n  "description": "mine",'),
+              conflicts: 0,
+            })
+          : fake(project, input),
+      );
+      onTestFinished(() => merges.mockRestore());
+      await addPiece(id, "database").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const merged = drafts.find((draft) => draft.path === "package.json")!.content;
+
+      expect(merged).toContain('"description": "mine"');
+      expect(merged).toContain('"infra:up"');
+      expect(drafts.map((draft) => draft.path)).not.toContain("README.md");
+    });
+
+    it("refuses a piece that conflicts with a change by hand, naming the file, and writes no draft", async () => {
+      const id = await withAnApi();
+      await byHand(id, "turbo.json", "{}\n");
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: "turbo.json" });
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
+    it("refuses the engine to a project with no API, and writes no draft", async () => {
+      const id = await started([]);
+      await addPiece(id, "engine").expect(409);
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
     it("refuses to add the API piece to a shared file changed since the project was made", async () => {
       const id = await started([]);
       const head = executor.workspaces.get(id)!.branches.get("main")!;
@@ -8249,6 +8425,27 @@ describe("the Dev of a project", () => {
     // Saved again on the same branch: nothing to deploy.
     await api().put(path).send({ name: "Dev", branch: "main", deployments: [] }).expect(200);
     expect(deploys(id)).toBe(2);
+  });
+
+  it("deploys once more when the addresses cannot be written, then stops", async () => {
+    const { id } = await project();
+    await devOf(id);
+    const before = deploys(id);
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+    const write = vi
+      .spyOn(app.get(DevService) as unknown as { write: () => Promise<void> }, "write")
+      .mockRejectedValue(new Error("cannot write"));
+    onTestFinished(() => {
+      write.mockRestore();
+      warn.mockRestore();
+    });
+
+    await commit(id, "dev");
+
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    // Long enough for a loop to show: it asked the executor again at once.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(deploys(id)).toBe(before + 2);
   });
 
   it("answers everything else while the executor takes its time over a deploy", async () => {

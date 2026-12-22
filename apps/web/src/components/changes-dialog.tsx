@@ -35,6 +35,7 @@ import { FormError } from "#src/components/form";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
 import { LoadError } from "#src/components/load-state";
 import { saveCreation, settledFile } from "#src/components/new-element";
+import { readDevAgain } from "#src/components/plan-follows-dev";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { StrandedRuns, useStranded } from "#src/components/stranded-runs";
 import { Button } from "#src/components/ui/button";
@@ -421,6 +422,7 @@ export function ChangesDialog({
       if (done.committed.some((path) => /^apps\/[^/]+\/package\.json$/.test(path))) {
         void readApplicationsAgain(queryClient, project.id);
       }
+      readDevAgain(queryClient, project);
       setMessage("");
       // What was left out of this commit is what the next one is for.
       setUnchecked(new Set());
