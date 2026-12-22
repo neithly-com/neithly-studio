@@ -216,5 +216,10 @@ export async function registrationRewrites(
     const { base, baseSha } = byPath.get(target.path) ?? target.shown;
     await take(target.path, toText, base, baseSha);
   }
-  return [...rewrites.filter((rewrite) => !written.has(rewrite.path)), ...written.values()];
+  const all = [...rewrites.filter((rewrite) => !written.has(rewrite.path)), ...written.values()];
+  // The modules and the controller made come on top of the importers already counted.
+  if (all.length > MAX_REWRITES) {
+    throw new MoveRefused(i18n.t("editor:move.tooMany", { count: all.length, most: MAX_REWRITES }));
+  }
+  return all;
 }

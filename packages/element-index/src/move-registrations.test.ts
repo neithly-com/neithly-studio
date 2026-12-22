@@ -94,4 +94,35 @@ describe("a file moved to the folder of another module", () => {
       ),
     ).toBeUndefined();
   });
+
+  it("takes the event it declares to the engine along with the file of the event", () => {
+    const event = {
+      from: "apps/api/src/orders/paid.event.ts",
+      to: "apps/api/src/billing/paid.event.ts",
+    };
+    const text = importsAfterMove(
+      FROM,
+      `import { Module } from "@nestjs/common";
+
+import { paidEvent } from "#src/orders/paid.event";
+import { WorkflowsModule } from "#src/workflows/workflows.module";
+
+@Module({
+  imports: [WorkflowsModule.forFeature({ events: [paidEvent] })],
+})
+export class OrdersModule {}
+`,
+      event,
+    ).text;
+    const made = reregisterMovedFile(
+      event.to,
+      { path: FROM, text },
+      { path: TO, text: billing },
+      [],
+    );
+    const files = new Map(made!.files.map((file) => [file.path, file.text]));
+    expect(files.get(FROM)).not.toContain("paidEvent");
+    expect(files.get(TO)).toContain("WorkflowsModule.forFeature({ events: [paidEvent] })");
+    expect(files.get(TO)).toContain('import { paidEvent } from "#src/billing/paid.event";');
+  });
 });
