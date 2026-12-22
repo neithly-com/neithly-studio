@@ -20,6 +20,9 @@ function checked(name: string) {
  */
 const SCRATCH = /^m_([0-9a-f]{12})[0-9a-f]{12}(?:_test(?:_ro)?)?$/;
 
+/** A key of the tests of a temporary user, with the user and when it was made. */
+const SCRATCH_KEY = /^(m_([0-9a-f]{12})[0-9a-f]{12}_test)[-:]/;
+
 function scratchName() {
   return `m_${Date.now().toString(16).padStart(12, "0")}${randomBytes(6).toString("hex")}`;
 }
@@ -50,11 +53,19 @@ export function valkeyRules(name: string, password: string) {
 
 /**
  * What the tests of a project may do in Valkey: what its Dev may, and the two things the tests of
- * a generated project's queues do more. They write under prefixes of their own, `tests-…`, and
- * they list keys, whose names SCAN tells any user already.
+ * a generated project's queues do more. They write under prefixes of their own, `<name>-tests-…`,
+ * and they list keys, whose names SCAN tells any user already. `tests-…`, which any project's
+ * tests reach, is that of projects whose code was not updated since.
  */
 function testingRules(name: string, password: string) {
-  return [...valkeyRules(name, password), "~tests-*", "&tests-*", "+keys"];
+  return [
+    ...valkeyRules(name, password),
+    `~${name}-tests-*`,
+    `&${name}-tests-*`,
+    "~tests-*",
+    "&tests-*",
+    "+keys",
+  ];
 }
 
 /**
@@ -251,6 +262,7 @@ export class DevBackends {
     };
     try {
       try {
+        await this.redis((client) => this.dropOldScratchKeys(client)).catch(() => {});
         await this.sql(async (client) => {
           await this.dropOldScratches(client);
           await this.makeDatabase(client, name, password);
@@ -303,16 +315,33 @@ export class DevBackends {
     }
   }
 
-  /** Removes a user of Valkey and the keys of its prefix. */
+  /** Removes what a run of tests that was killed left in Valkey, once it is old. */
+  private async dropOldScratchKeys(client: Redis) {
+    const old = new Set<string>();
+    let cursor = "0";
+    do {
+      const [next, keys] = await client.scan(cursor, "MATCH", "m_*", "COUNT", 1000);
+      for (const key of keys) {
+        const [, name, made] = SCRATCH_KEY.exec(key) ?? [];
+        if (name && Date.now() - Number.parseInt(made!, 16) > SCRATCH_AGE_MS) old.add(name);
+      }
+      cursor = next;
+    } while (cursor !== "0");
+    for (const name of old) await this.removeUser(client, name);
+  }
+
+  /** Removes a user of Valkey and the keys of its prefixes. */
   private async removeUser(client: Redis, name: string) {
     await client.call("ACL", "DELUSER", name);
     await this.saveUsers(client);
-    let cursor = "0";
-    do {
-      const [next, keys] = await client.scan(cursor, "MATCH", `${name}:*`, "COUNT", 1000);
-      if (keys.length > 0) await client.unlink(...keys);
-      cursor = next;
-    } while (cursor !== "0");
+    for (const pattern of [`${name}:*`, `${name}-tests-*`]) {
+      let cursor = "0";
+      do {
+        const [next, keys] = await client.scan(cursor, "MATCH", pattern, "COUNT", 1000);
+        if (keys.length > 0) await client.unlink(...keys);
+        cursor = next;
+      } while (cursor !== "0");
+    }
   }
 
   /**

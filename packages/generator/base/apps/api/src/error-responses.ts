@@ -46,6 +46,7 @@ export function addErrorResponses(document: OpenAPIObject) {
               ["422", "It is refused: a reference to no row, a value a rule does not take"],
             ] as [string, string][])
           : []),
+        ["503", "The database is unavailable or busy: send the request again later"],
         ["default", "Another error"],
       ];
       for (const [status, description] of errors) {

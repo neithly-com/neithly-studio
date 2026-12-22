@@ -576,6 +576,32 @@ describe("the bases made for the tests of a project", () => {
     }
   });
 
+  it("keeps the other prefixes of the tests to their project, and removes what a killed run left", async () => {
+    const hourAgo = (Date.now() - 2 * 3_600_000).toString(16).padStart(12, "0");
+    const killed = `m_${hourAgo}${"0".repeat(12)}_test`;
+    const left = new Redis(VALKEY_URL!);
+    onTestFinished(() => left.disconnect());
+    await left.set(`${killed}:probe`, "1");
+    await left.set(`${killed}-tests-1:probe`, "1");
+
+    const name = await backends.testing(60_000, async (env) => {
+      const queue = new Redis(env.VALKEY_URL!, {
+        maxRetriesPerRequest: 0,
+        enableReadyCheck: false,
+      });
+      try {
+        await queue.set(`${env.VALKEY_PREFIX}-tests-1:probe`, "1");
+        await expect(queue.set(`${killed}-tests-1:probe`, "2")).rejects.toThrow(/NOPERM/);
+      } finally {
+        queue.disconnect();
+      }
+      return env.VALKEY_PREFIX!;
+    });
+
+    expect(await left.keys(`${killed}*`)).toEqual([]);
+    expect(await left.keys(`${name}*`)).toEqual([]);
+  });
+
   it("removes them when the tests throw", async () => {
     let name = "";
     await expect(

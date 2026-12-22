@@ -106,7 +106,7 @@ The starter repository has a GitHub workflow that runs the same checks. The tool
 its `pnpm-lock.yaml`, which that workflow and the Docker image of each application need.
 
 `pnpm db:seed` writes the sample data of `packages/db/src/seed.ts` in your database while its tables
-are empty; `pnpm db:seed --reset` empties every table first.
+are empty; `pnpm db:seed --reset` empties every table first, never under `NODE_ENV=production`.
 
 ## Logs and traces
 

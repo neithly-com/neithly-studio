@@ -25,6 +25,7 @@ describe("addErrorResponses", () => {
       "401",
       "409",
       "422",
+      "503",
       "default",
     ]);
     expect(document.components?.schemas).toHaveProperty("ApiError");
@@ -33,7 +34,7 @@ describe("addErrorResponses", () => {
   it("says no refusal of a write, of a key or of an input on a public read with none", () => {
     const document = documented({ "/orders": { get: operation() } });
 
-    expect(statuses(document, "/orders", "get")).toEqual(["200", "default"]);
+    expect(statuses(document, "/orders", "get")).toEqual(["200", "503", "default"]);
   });
 
   it("keeps the words of what a route declares, and gives it the shape of the body", () => {

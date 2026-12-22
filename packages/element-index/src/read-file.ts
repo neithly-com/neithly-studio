@@ -5,7 +5,7 @@ import { takesCaller } from "./caller-type";
 import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
-import { CONTROLLER_FILE, readRouteFlows, readRoutes } from "./routes";
+import { CONTROLLER_FILE, hasUnreadRoute, readRouteFlows, readRoutes } from "./routes";
 import { said } from "./say";
 import { shapeOf } from "./schema-fields";
 import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf } from "./syntax";
@@ -977,6 +977,7 @@ export function readFile(path: string, text: string): IndexedFile {
       imports: importsOf(source),
       problems,
       routes: readRoutes(path, source),
+      unreadRoute: hasUnreadRoute(source),
       flows: readRouteFlows(path, source, importsOf(source)),
     };
   }

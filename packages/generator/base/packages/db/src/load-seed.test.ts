@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createDb } from "./client";
 import { dbEnv } from "./env";
-import { loadSeed, TablesNotEmpty } from "./load-seed";
+import { loadSeed, ResetInProduction, TablesNotEmpty } from "./load-seed";
 
 const db = createDb(dbEnv().DATABASE_URL);
 const name = `seed_probe_${process.pid}`;
@@ -25,6 +25,17 @@ describe("loadSeed", () => {
 
     await expect(loading).rejects.toThrow(TablesNotEmpty);
     await expect(loading).rejects.toThrow(name);
+    const { rows } = await db.execute<{ content: string }>(sql`select content from ${table}`);
+    expect(rows).toEqual([{ content: "an order" }]);
+  });
+
+  it("empties nothing under NODE_ENV=production, even asked to reset", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      await expect(loadSeed(db, { reset: true })).rejects.toThrow(ResetInProduction);
+    } finally {
+      vi.unstubAllEnvs();
+    }
     const { rows } = await db.execute<{ content: string }>(sql`select content from ${table}`);
     expect(rows).toEqual([{ content: "an order" }]);
   });
