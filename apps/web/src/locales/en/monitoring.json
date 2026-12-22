@@ -98,7 +98,11 @@
     "route": "Route",
     "requestsColumn": "Requests",
     "clientErrors": "Client errors: request refused",
-    "serverErrors": "Server errors"
+    "serverErrors": "Server errors",
+    "onlyConsole": {
+      "1h": "Only the console called this API over the last hour.",
+      "24h": "Only the console called this API over the last 24 hours."
+    }
   },
   "logs": {
     "title": "Logs",
@@ -131,11 +135,14 @@
     "truncated": "(cut)",
     "onlyRequest": "Only the lines of this request",
     "onlyRun": "Only the lines of run {{id}}",
-    "itsLines": "its lines"
+    "itsLines": "its lines",
+    "onlyConsole_one": "The only line kept is a call of the console, hidden here.",
+    "onlyConsole_other": "The {{count, number}} last lines are calls of the console, hidden here."
   },
   "runs": {
     "title": "Runs per hour, 24 h"
   },
   "checkingApi": "Checking the API…",
-  "opening": "Opening Monitoring…"
+  "opening": "Opening Monitoring…",
+  "consoleCalls": "Show the console's calls"
 }

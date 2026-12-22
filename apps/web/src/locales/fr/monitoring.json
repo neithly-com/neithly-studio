@@ -106,7 +106,11 @@
     "route": "Route",
     "requestsColumn": "Requêtes",
     "clientErrors": "Erreurs du client : requête refusée",
-    "serverErrors": "Erreurs du serveur"
+    "serverErrors": "Erreurs du serveur",
+    "onlyConsole": {
+      "1h": "Seule la console a appelé cette API sur la dernière heure.",
+      "24h": "Seule la console a appelé cette API sur les dernières 24 heures."
+    }
   },
   "logs": {
     "title": "Journaux",
@@ -141,11 +145,15 @@
     "truncated": "(coupée)",
     "onlyRequest": "Les lignes de cette requête seulement",
     "onlyRun": "Les lignes du run {{id}} seulement",
-    "itsLines": "ses lignes"
+    "itsLines": "ses lignes",
+    "onlyConsole_one": "La seule ligne gardée est un appel de la console, masqué ici.",
+    "onlyConsole_many": "Les {{count, number}} dernières lignes sont des appels de la console, masqués ici.",
+    "onlyConsole_other": "Les {{count, number}} dernières lignes sont des appels de la console, masqués ici."
   },
   "runs": {
     "title": "Runs par heure, 24 h"
   },
   "checkingApi": "Vérification de l'API…",
-  "opening": "Ouverture du Monitoring…"
+  "opening": "Ouverture du Monitoring…",
+  "consoleCalls": "Afficher les appels de la console"
 }
