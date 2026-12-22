@@ -494,7 +494,11 @@ export const ordersTable = snakeCase.table("orders", {
         ),
     ).toEqual([
       { name: "id", primaryKey: true, default: "sql`uuidv7()`" },
-      { name: "client_id", notNull: true, references: { table: "clientsTable", column: "id" } },
+      {
+        name: "client_id",
+        notNull: true,
+        references: { table: "clientsTable", column: "id", onDelete: "cascade" },
+      },
       { name: "parent_id", references: { table: "sitesTable", column: "id" } },
       { name: "urgent", notNull: true, default: "false" },
       { name: "note", default: '"aucune"' },

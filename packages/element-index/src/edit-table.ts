@@ -7,6 +7,8 @@ import {
   type ColumnCode,
   isSqlName,
   NEW_DEFAULTS,
+  type OnDelete,
+  referenceCall,
   newDefault,
   type NewColumn,
   type NewColumnType,
@@ -104,6 +106,7 @@ export type TableEdit =
       type: NewColumnType;
       values?: string[];
       references?: TableReference;
+      onDelete?: OnDelete;
     };
 
 const PG_CORE = "drizzle-orm/pg-core";
@@ -530,15 +533,20 @@ function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" 
     optional: true,
     ...(edit.values ? { values: edit.values } : {}),
     ...(edit.references ? { references: edit.references } : {}),
+    ...(edit.onDelete ? { onDelete: edit.onDelete } : {}),
   };
   const refused = checkNewColumn(wanted);
   if (refused !== undefined) refuse(refused);
+  // Checked apart: `wanted` is optional whatever the column is, which keeps its `notNull()`.
+  if (edit.onDelete === "set null" && column.notNull) {
+    refuse(say("create.onDeleteNull", { name }));
+  }
   const code = columnCode(wanted, table.name);
   enumFree(writer, code);
   const chain = chainOf(definition);
   const start = chain.at(-1)!.call;
   // What its chain starts from, without what columnCode writes after it for a relation.
-  const reference = code.references ? `.references(() => ${code.references.declaredAs}.id)` : "";
+  const reference = code.references ? referenceCall(code.references, edit.onDelete) : "";
   const call = code.call.slice(0, code.call.length - reference.length);
   const replaced = [{ from: start.from, to: start.to }];
   writer.change(start.from, start.to, call);

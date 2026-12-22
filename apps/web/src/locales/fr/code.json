@@ -196,6 +196,7 @@
     "columnExists": "La table a déjà sa colonne {{name}}.",
     "columnTwice": "Deux colonnes s'appellent {{name}}.",
     "choiceTooLong": "La valeur {{value}} de {{name}} dépasse les {{bytes}} octets que Postgres accepte.",
+    "onDeleteNull": "La colonne {{name}} est obligatoire : elle ne peut pas être vidée quand la ligne qu’elle vise est supprimée. Rendez-la facultative.",
     "relationNoTable": "La relation {{name}} ne dit pas vers quelle table.",
     "arrayOfRelation": "La colonne {{name}} pointe vers une autre table : elle ne peut pas être aussi une liste.",
     "arrayDefault": "La colonne {{name}} est une liste : elle n'a pas de valeur par défaut.",

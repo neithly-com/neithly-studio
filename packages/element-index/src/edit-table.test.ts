@@ -524,3 +524,57 @@ describe("a column renamed in its file only", () => {
     );
   });
 });
+
+describe("a relation and what a delete does", () => {
+  const added = (more: object) =>
+    edited(chantiers, {
+      kind: "column-add",
+      table: 0,
+      column: { name: "client_id", type: "relation", references: clients, ...more },
+    });
+
+  it.each([
+    [
+      { onDelete: "cascade" as const },
+      '.references(() => clientsTable.id, { onDelete: "cascade" })',
+    ],
+    [{ onDelete: "set null" as const, optional: true }, '{ onDelete: "set null" }'],
+    [{ unique: true }, "uuid().notNull().unique().references(() => clientsTable.id),"],
+  ])("writes %o in the column", (more, code) => {
+    expect(added(more)).toContain(code);
+  });
+
+  it("changes what a delete does, the table it points at unchanged, and reads it back", () => {
+    const text = added({ onDelete: "cascade" });
+    const change = { kind: "column-type" as const, table: 0, column: "client_id" };
+    const after = edited(text, { ...change, type: "relation", references: clients });
+    expect(after).toContain("client_id: uuid().notNull().references(() => clientsTable.id),");
+    const [table] = readFile(PATH, text).elements as IndexedTable[];
+    expect(table!.columns.find((column) => column.name === "client_id")!.references).toEqual({
+      table: "clientsTable",
+      column: "id",
+      onDelete: "cascade",
+    });
+  });
+
+  it("refuses to empty a column that is required, when it is added or changed", () => {
+    const column = { name: "client_id", type: "relation" as const, references: clients };
+    expect(
+      refusal(chantiers, {
+        kind: "column-add",
+        table: 0,
+        column: { ...column, onDelete: "set null" },
+      }),
+    ).toContain("is required");
+    expect(
+      refusal(added({}), {
+        kind: "column-type",
+        table: 0,
+        column: "client_id",
+        type: "relation",
+        references: clients,
+        onDelete: "set null",
+      }),
+    ).toContain("is required");
+  });
+});

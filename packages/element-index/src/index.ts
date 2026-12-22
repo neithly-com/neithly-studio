@@ -35,6 +35,8 @@ export {
   isSqlName,
   NEW_COLUMN_TYPES,
   NEW_DEFAULTS,
+  ON_DELETE,
+  type OnDelete,
   NEW_FIELD_TYPES,
   type NewColumn,
   type NewColumnType,

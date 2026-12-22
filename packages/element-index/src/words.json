@@ -196,6 +196,7 @@
     "columnExists": "The table already has its column {{name}}.",
     "columnTwice": "Two columns are called {{name}}.",
     "choiceTooLong": "The value {{value}} of {{name}} is longer than the {{bytes}} bytes that Postgres accepts.",
+    "onDeleteNull": "The column {{name}} is required: it cannot be emptied when the row it points at is deleted. Make it optional.",
     "relationNoTable": "The relation {{name}} does not say to which table.",
     "arrayOfRelation": "The column {{name}} points at another table: it cannot also be a list.",
     "arrayDefault": "The column {{name}} is a list: it has no default.",

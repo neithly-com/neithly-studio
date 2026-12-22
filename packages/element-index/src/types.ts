@@ -723,7 +723,7 @@ export interface TableColumn {
   /** `.defaultNow()` written on it. */
   defaultNow?: true;
   /** What `.references(() => clientsTable.id)` points at: the variable of the table, its column. */
-  references?: { table: string; column: string };
+  references?: { table: string; column: string; onDelete?: string };
   /** `.unique()` written on it: no two rows hold the same value. */
   unique?: true;
   /** What the checks of its table the form writes say of it (J23): its bounds, its pattern… */
