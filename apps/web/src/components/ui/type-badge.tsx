@@ -145,7 +145,7 @@ export function TypeBadge({
   if (inline) {
     return (
       <span className={cn(color, className)}>
-        <Icon aria-hidden className="mr-1 inline size-3 align-[-0.125em]" />
+        <Icon aria-hidden className="mr-1 inline size-[1em] align-[-0.125em]" />
         <span className="font-mono">{type}</span>
       </span>
     );
@@ -154,7 +154,10 @@ export function TypeBadge({
     <>
       {/* Alone, the icon is all there is to read; beside its name, it takes the size of the text
           and stays out of the line's baseline, or the name sits off the text around it. */}
-      <Icon aria-hidden className={cn("shrink-0", iconOnly ? "size-3.5" : "size-3 self-center")} />
+      <Icon
+        aria-hidden
+        className={cn("shrink-0", iconOnly ? "size-3.5" : "size-[1em] self-center")}
+      />
       {!iconOnly && <span className="truncate font-mono">{type}</span>}
     </>
   );
