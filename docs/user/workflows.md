@@ -1,5 +1,7 @@
 # Workflows
 
+A workflow is a sequence of steps that survives failures and waits.
+
 A workflow is started by an **HTTP request** or by an **event**.
 
 |                   | HTTP request                 | Event                            |
@@ -36,6 +38,13 @@ flowchart, as a stack, or as its **Code**, coloured and numbered. **Open in the 
 | **Try**, **Fail**, **Return**                           | Handle a failure, refuse, or end with a value (added from the « + » menu, group End; a Return's drawer is a form: one field per entry of what it gives back)                                    |
 | **Transaction**                                         | A block of steps that write to the database: all their writes are kept, or none                                                                                                                 |
 | **Group**, **Undo**                                     | Undo the completed steps of a group, or of the whole run                                                                                                                                        |
+
+A code step that does several things lists them under its card, in the order of its code: its queries,
+its calls and its emissions, and its refusals, each as a red row (« If `input.endDate < input.startDate`
+· Fail 400 »; the message shows when the pointer rests on the row). A refusal thrown with `WorkflowError`
+or with an exception of Nest (`BadRequestException`, `NotFoundException`, `ConflictException`…) is
+read the same, and so is one written directly in the workflow's `run`. What the console does not
+recognise stays a « Code » row.
 
 ### Launching another workflow
 

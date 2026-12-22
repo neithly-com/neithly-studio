@@ -35,7 +35,9 @@ How to use it is in `packages/workflow/README.md`.
 - **Exactly once** for database steps: the write, the record of the step and the events emitted go
   in the same transaction.
 - **One lease per run**, extended while the worker works. Each write checks in its transaction that
-  the lease is still held; otherwise it is given up.
+  the lease is still held; otherwise it is given up. The two writes of a step that runs outside a
+  transaction (it starts, it ends) carry that check in the one statement that writes, which locks
+  the run row until it ends: the same guarantee, with one round trip instead of four.
 - **A single clock.** The lease, the wake-ups and the delays are compared with `clock_timestamp()`
   on the Postgres side, never with the clock of the worker. `now()` does not suit: it stays fixed at
   the start of the transaction, which may be older than a lease for a long step.
@@ -84,6 +86,9 @@ those of the engine, which empty the `wf` tables.
 
 Parallel branches, sub-workflows, concurrency limits, cancellation, an error handler, cron (BullMQ
 already does it), versioning tools and the purge of finished runs.
+
+_On 22 December 2026: the engine of the generated projects starts workflows on a schedule
+([ADR 0077](0077-scheduled-starts.md))._
 
 _On 15 December 2026: the engine of the generated projects runs one run at a time per value when its
 workflow asks for it ([ADR 0031](0031-one-run-at-a-time.md))._
