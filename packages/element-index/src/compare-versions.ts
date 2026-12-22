@@ -66,7 +66,7 @@ function entriesOf(nodes: OutlineNode[], block: string, out: Entry[]) {
           does: ["step", node.does, database, calls].join("|"),
           changed: said("change.step.changed", { name: node.key }),
         });
-        entriesOf(node.undo, `${block}/undo:${node.fullKey}`, out);
+        entriesOf(node.undo, `${node.fullKey}/undo`, out);
         break;
       }
       case "sleep":
