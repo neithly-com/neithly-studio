@@ -14,7 +14,8 @@ The release agent goes through this list before each promotion. To `staging`, it
 as every point holds; to `main`, it reports and waits for the owner. Anything red stops both.
 
 1. CI is green on the commit to promote.
-2. `pnpm turbo run e2e` passes. `check-project` is part of the CI of `dev` (point 1).
+2. `pnpm turbo run e2e` passes; `check-project` too if `packages/generator` (its engine included)
+   changed since the last one.
 3. List the migrations it brings, and say which ones touch existing rows.
 4. Say what changes for existing projects: a new `ADMIN_REVISION`, code of the tool to update.
 
