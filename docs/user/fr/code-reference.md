@@ -68,6 +68,9 @@ l'API dans l'en-tête `x-api-key`, et refuse les autres par un 401. La clé est 
 `API_KEY`, une route protégée refuse tous les appels. L'OpenAPI de l'API dit quelles routes
 demandent la clé.
 
+Une route écrite à la main dans un workflow a aussi besoin de sa méthode dans le contrôleur de
+l'application : sans elle, l'application répond 404, et le panneau Problèmes le signale.
+
 | Où                    | Qui règle `API_KEY` et les secrets qu'un module génère                                      |
 | --------------------- | ------------------------------------------------------------------------------------------- |
 | Local                 | `pnpm bootstrap`, dans le `.env` de chaque application                                      |
@@ -100,7 +103,11 @@ pnpm format:check
 pnpm turbo run lint typecheck test build
 ```
 
-Le dépôt de départ a un workflow GitHub qui lance les mêmes vérifications.
+Le dépôt de départ a un workflow GitHub qui lance les mêmes vérifications. L’outil écrit et commite
+son `pnpm-lock.yaml`, dont ce workflow et l’image Docker de chaque application ont besoin.
+
+`pnpm db:seed` écrit les données d’exemple de `packages/db/src/seed.ts` dans votre base tant que ses
+tables sont vides ; `pnpm db:seed --reset` vide d’abord toutes les tables.
 
 ## Journaux et traces
 

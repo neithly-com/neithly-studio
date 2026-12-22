@@ -25,11 +25,11 @@ If the branch changed under a draft, merge it in the editor first. A new version
 
 At the top of the editor, **Activity** gathers what runs or has passed on the branch: checks, tests, packages, database migration, deployment of Dev. It counts what is running. Click it, then a line to unfold its details and buttons. What fails or waits for you keeps a badge of its own.
 
-The line of the tests in **Activity** (their badge once they failed) runs the tests of the branch and shows their output under "See the details". They run on what is committed, not on drafts.
+The line of the tests in **Activity** (their badge once they failed) runs the tests of the branch and shows their output under "See the details". They run on what is committed, not on drafts, on an empty database made for the run and removed after it.
 
 When the checks, the tests or a deployment fail, "See the details" opens on the step that failed: the end of its output, where the tool says why it stopped, comes first, and the whole log is one click below. The steps that passed are one line each, their log one click away.
 
-Tests that need a database say "Tests without database": the tool gives them none, and this does not mean your code is wrong.
+Where the tool has no database to give them, tests that need one say "Tests without database": this does not mean your code is wrong.
 
 ## Manage branches
 

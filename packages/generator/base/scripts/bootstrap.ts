@@ -1,7 +1,7 @@
 // pnpm bootstrap: what a fresh clone needs to run. The .env files, with passwords of their own,
 // the containers of Postgres and Valkey, and the migrations. Run again, it keeps what exists.
 // piece:database
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 // end piece:database
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -253,6 +253,13 @@ for (const folder of folders) {
 }
 
 // piece:database
+// Asked first: without it, `infra:up` ends on the stack trace of a command that failed.
+if (spawnSync("docker", ["info"], { stdio: "ignore" }).status !== 0) {
+  console.error(
+    "Docker does not answer. Start Docker, then run pnpm bootstrap again: it keeps the .env files it wrote.",
+  );
+  process.exit(1);
+}
 const compose =
   "docker compose -f docker/compose.yaml exec -T postgres /docker-entrypoint-initdb.d";
 run("pnpm infra:up");

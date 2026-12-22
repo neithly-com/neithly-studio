@@ -514,6 +514,88 @@ describe("the bases of Dev", () => {
   });
 });
 
+describe("the bases made for the tests of a project", () => {
+  let backends: DevBackends;
+  let executor: { role: string; url: string };
+
+  beforeAll(async () => {
+    needServices();
+    executor = await executorRole();
+    backends = new DevBackends(executor.url, VALKEY_URL);
+  });
+
+  afterAll(async () => {
+    await dropRole(executor.role);
+  });
+
+  it("gives an empty database of the tests, a role that only reads it and a queue, then removes them", async () => {
+    const given = await backends.testing(60_000, async (env) => {
+      const owner = new pg.Client({ connectionString: env.DATABASE_URL });
+      const reader = new pg.Client({ connectionString: env.DATABASE_URL_RO });
+      const queue = new Redis(env.VALKEY_URL!, {
+        maxRetriesPerRequest: 0,
+        enableReadyCheck: false,
+      });
+      try {
+        await owner.connect();
+        await reader.connect();
+        await owner.query("CREATE TABLE notes (body text)");
+        await owner.query("INSERT INTO notes VALUES ('hello')");
+        const read = await reader.query("SELECT body FROM notes");
+        expect(read.rows).toEqual([{ body: "hello" }]);
+        await expect(reader.query("INSERT INTO notes VALUES ('no')")).rejects.toThrow(/read-only/);
+        await queue.set(`${env.VALKEY_PREFIX}:probe`, "1");
+        await expect(queue.set("another:probe", "1")).rejects.toThrow(/NOPERM/);
+      } finally {
+        queue.disconnect();
+        await owner.end();
+        await reader.end();
+      }
+      return env;
+    });
+
+    const name = new URL(given.DATABASE_URL!).pathname.slice(1);
+    expect(name).toMatch(/_test$/);
+    const client = new pg.Client({ connectionString: executor.url });
+    await client.connect();
+    try {
+      const { rows } = await client.query(
+        "SELECT datname AS name FROM pg_database WHERE datname = $1 UNION SELECT rolname FROM pg_roles WHERE rolname IN ($1, $2)",
+        [name, `${name}_ro`],
+      );
+      expect(rows).toEqual([]);
+    } finally {
+      await client.end();
+    }
+    const left = new Redis(VALKEY_URL!);
+    try {
+      expect(await left.keys(`${name}:*`)).toEqual([]);
+      expect(await left.call("ACL", "GETUSER", name)).toBeNull();
+    } finally {
+      left.disconnect();
+    }
+  });
+
+  it("removes them when the tests throw", async () => {
+    let name = "";
+    await expect(
+      backends.testing(60_000, async (env) => {
+        name = env.VALKEY_PREFIX!;
+        throw new Error("stopped");
+      }),
+    ).rejects.toThrow("stopped");
+
+    const client = new pg.Client({ connectionString: executor.url });
+    await client.connect();
+    try {
+      const { rows } = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [name]);
+      expect(rows).toEqual([]);
+    } finally {
+      await client.end();
+    }
+  });
+});
+
 describe("the Dev of a project", { timeout: 60_000 }, () => {
   let app: INestApplication;
   const call = (method: "get" | "post" | "put" | "delete", path: string) =>

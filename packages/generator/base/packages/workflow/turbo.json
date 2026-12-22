@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "dependsOn": ["transit", "@repo/db#db:migrate:test"],
+      "dependsOn": ["transit", "@repo/db#test", "@repo/db#db:migrate:test"],
       "env": ["DATABASE_URL", "VALKEY_URL", "VALKEY_PREFIX", "WF_TEST_LOGS"],
       "inputs": ["$TURBO_DEFAULT$", ".env"]
     }

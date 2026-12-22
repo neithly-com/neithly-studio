@@ -525,6 +525,7 @@
     "twoEvents": "Two events are called {{name}}: {{files}}.",
     "twoTables": "Two tables are called {{name}}: {{files}}.",
     "inNoModule": "{{class}} is in the providers of no module: its application does not start it.",
+    "routeNotServed": "No method of a controller serves the route {{route}} of this workflow: it answers 404.",
     "routeTwice": "The route {{route}} never receives a request: {{other}}, declared before it in this controller, is the same route, as the name of a parameter does not count. Give it another path.",
     "routeCaptured": "The route {{route}} never receives a request: {{other}}, declared before it in this controller, takes them all. Declare {{route}} before it.",
     "routeMaybeCaptured": "The route {{route}} may never receive a request: {{other}}, in {{file}}, takes them all if its module is declared before. Give them paths that do not overlap.",

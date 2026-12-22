@@ -113,6 +113,18 @@ export class BranchCommits {
     );
   }
 
+  /** Whether a branch of a pnpm project has no lockfile; no when the executor cannot say. */
+  private async lacksLockfile(projectId: string, branch: string) {
+    let lacks = false;
+    await bestEffort(this.logger, `Lockfile of ${projectId} on ${branch} not read`, async () => {
+      const paths = ["pnpm-workspace.yaml", "pnpm-lock.yaml"];
+      const { files } = await this.executor.status(projectId, { branch, paths });
+      const found = new Map(files.map((file) => [file.path, file.sha]));
+      lacks = Boolean(found.get(paths[0]!)) && !found.get(paths[1]!);
+    });
+    return lacks;
+  }
+
   /** A commit of the tool is on a branch: its lockfile, its migration, its checks, and Dev. */
   async follow(
     projectId: string,
@@ -123,7 +135,12 @@ export class BranchCommits {
       renames,
     }: { branch: string; commit: string; paths: string[]; renames?: ColumnRename[] },
   ) {
-    if (paths.some((path) => PACKAGE_FILES.test(path))) {
+    // A project made before the tool wrote its first lockfile has none yet: written by the next
+    // commit, whatever it changes.
+    if (
+      paths.some((path) => PACKAGE_FILES.test(path)) ||
+      (await this.lacksLockfile(projectId, branch))
+    ) {
       // First: the install of each job after it, the migration's included, refuses a lockfile that
       // lacks what a manifest asks (test of 2026-12-15, L13 and L14).
       await bestEffort(this.logger, `Lockfile of ${projectId} on ${branch} not started`, () =>
