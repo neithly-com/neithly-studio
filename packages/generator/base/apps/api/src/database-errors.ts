@@ -39,7 +39,7 @@ const columnsOf = (detail: string | undefined) =>
   /^Key \((.+?)\)=/
     .exec(detail ?? "")?.[1]
     ?.split(", ")
-    .map((key) => /^lower\(\(?(\w+)/.exec(key)?.[1] ?? key);
+    .map((key) => /^lower\(\(?"?(\w+)/.exec(key)?.[1] ?? key);
 
 /** What a request is answered: `fields` names what to correct, apart from the sentence. */
 interface Refusal {

@@ -749,8 +749,13 @@ function setIndexes(
       lowered: canIgnoreCase(indexedColumn(writer, edit.table, name).column),
     }));
     if (!over.some((column) => column.lowered)) refuse(say("table.ignoreCaseNoText"));
+    const name = index.name ?? `${prefix}_lower_unique`;
+    // Twice under one name, the migration would fail.
+    if (readIndexes(table.extras, writer.source).some((each) => each.name === name)) {
+      refuse(say("table.indexExists", { name }));
+    }
     rewriteExtras(writer, table, [], {
-      added: (parameter) => ignoreCaseCode(index.name ?? `${prefix}_lower_unique`, parameter, over),
+      added: (parameter) => ignoreCaseCode(name, parameter, over),
     });
     return;
   }

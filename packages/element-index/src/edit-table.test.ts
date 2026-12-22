@@ -621,7 +621,9 @@ describe("a uniqueness that ignores letter case (#1173)", () => {
     expect(after).toContain("nom: text().notNull(),");
     expect(after).toMatch(/import \{[^}]*uniqueIndex[^}]*\} from "drizzle-orm\/pg-core";/);
     expect(column(after, "nom")).toMatchObject({ unique: true, ignoreCase: true });
-    expect(read(after).indexes).toBeUndefined();
+    expect(read(after).indexes).toEqual([
+      expect.objectContaining({ kind: "unique", ignoreCase: true, columns: ["nom"] }),
+    ]);
     expect(unique(after, "nom", {})).toBe(after);
   });
 
@@ -688,6 +690,14 @@ describe("a uniqueness that ignores letter case (#1173)", () => {
         index: { kind: "unique", columns: ["created_at"], ignoreCase: true },
       }),
     ).toContain("at least one text column");
+  });
+
+  it("is not added twice over the same columns", () => {
+    const index = { kind: "unique" as const, columns: ["nom"], ignoreCase: true };
+    const after = edited(chantiers, { kind: "index-add", table: 0, index });
+    expect(refusal(after, { kind: "index-add", table: 0, index })).toBe(
+      "The table already has chantiers_nom_lower_unique.",
+    );
   });
 
   it("is written in a new table", () => {

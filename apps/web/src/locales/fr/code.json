@@ -365,6 +365,7 @@
     "checkExpression": "Une contrainte s'écrit sur value (value.prix >= 0), avec des nombres, du texte, + - * / %, des comparaisons, && || et ! : « {{text}} » n'est pas lu.",
     "indexNoColumn": "Une unicité ou un index couvre au moins une colonne.",
     "indexColumn": "La colonne {{name}} n'est pas dans cette table.",
+    "indexExists": "La table a déjà {{name}}.",
     "ignoreCaseColumn": "Seule une colonne de texte peut ignorer la casse : {{name}} n'en est pas une.",
     "ignoreCaseNoText": "Pour ignorer la casse, il faut au moins une colonne de texte.",
     "ignoreCaseKept": "Une unicité sur {{name}} ignore la casse : retirez-la avant de changer son type.",
