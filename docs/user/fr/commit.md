@@ -27,6 +27,8 @@ En haut de l'éditeur, **Activité** rassemble ce qui tourne ou a réussi sur la
 
 La ligne des tests dans **Activité** (leur badge une fois en échec) lance les tests de la branche et montre leur sortie sous « Voir le détail ». Ils portent sur ce qui est commité, pas sur les brouillons, sur une base vide créée pour l’exécution et supprimée ensuite.
 
+Quand les vérifications, les tests ou un déploiement échouent, « Voir le détail » s'ouvre sur l'étape en échec : la fin de sa sortie, où l'outil dit pourquoi il s'est arrêté, vient d'abord, et le journal complet est un clic plus bas. Les étapes réussies tiennent en une ligne, leur journal à un clic.
+
 Là où l'outil n'a pas de base à leur donner, des tests qui en ont besoin disent « Tests sans base » : cela ne met pas votre code en cause.
 
 ## Gérer les branches

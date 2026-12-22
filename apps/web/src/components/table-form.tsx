@@ -12,6 +12,7 @@ import {
   columnConstrainable,
 } from "#src/components/column-constraints";
 import { ColumnDefaultCell, type SetDefault } from "#src/components/column-default";
+import { type ColumnOption, ColumnOptions } from "#src/components/column-options";
 import { type ColumnTypeChoice, ColumnTypeButton, TYPE_NAMES } from "#src/components/column-type";
 import { Chips } from "#src/components/field-table";
 import { FormError } from "#src/components/form";
@@ -19,10 +20,10 @@ import { TableDocumentation } from "#src/components/table-documentation";
 import { TableIndexes } from "#src/components/table-indexes";
 import { TableRowChecks } from "#src/components/table-row-checks";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { ValueChip } from "#src/components/ui/value-chip";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
@@ -229,7 +230,7 @@ export function TableForm({
         >
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
-              {/* The names read whole; the constraints, as chips, take the room left. */}
+              {/* The names read whole; the options, as tags, take the room left. */}
               <th
                 scope="col"
                 // Over the card, as its row is: the cells pass under it.
@@ -241,17 +242,11 @@ export function TableForm({
                 {t("heads.type")}
               </th>
               <th scope="col" className={head}>
-                {t("heads.optional")}
+                {t("heads.options")}
               </th>
               <th scope="col" className={head}>
                 {t("heads.default")}
               </th>
-              {/* In a narrow card, its chips are under the name and its button in the menu. */}
-              {!narrow && (
-                <th scope="col" className={head}>
-                  {t("heads.constraints")}
-                </th>
-              )}
               <th scope="col" className="px-1">
                 <span className="sr-only">{t("heads.remove")}</span>
               </th>
@@ -266,9 +261,20 @@ export function TableForm({
                 type={typeOf(column, tables)}
                 disabled={disabled}
                 onRename={(name) => write(() => edits!.rename(column, name))}
-                onOptional={(optional) =>
-                  write(() =>
-                    edits!.edit({ kind: "column-optional", at: column.at.from, optional }),
+                onToggle={(option, on) =>
+                  void write(() =>
+                    edits!.edit(
+                      option === "optional"
+                        ? { kind: "column-optional", at: column.at.from, optional: on }
+                        : option === "unique"
+                          ? { kind: "column-unique", table: place, column: column.name, unique: on }
+                          : {
+                              kind: "column-private",
+                              table: place,
+                              column: column.name,
+                              private: on,
+                            },
+                    ),
                   )
                 }
                 onRemove={() =>
@@ -334,22 +340,6 @@ export function TableForm({
                           column: column.name,
                           constraints,
                           from,
-                        })
-                      }
-                      onUnique={(unique) =>
-                        edits!.edit({
-                          kind: "column-unique",
-                          table: place,
-                          column: column.name,
-                          unique,
-                        })
-                      }
-                      onPrivate={(isPrivate) =>
-                        edits!.edit({
-                          kind: "column-private",
-                          table: place,
-                          column: column.name,
-                          private: isPrivate,
                         })
                       }
                     />
@@ -431,7 +421,7 @@ function ColumnLine({
   type,
   disabled,
   onRename,
-  onOptional,
+  onToggle,
   onRemove,
   onType,
   tables,
@@ -445,7 +435,7 @@ function ColumnLine({
   type: string;
   disabled: boolean;
   onRename: (name: string) => Promise<string | undefined>;
-  onOptional: (optional: boolean) => Promise<string | undefined>;
+  onToggle: (option: ColumnOption["key"], on: boolean) => void;
   onRemove: () => Promise<string | undefined>;
   onType: (choice: ColumnTypeChoice) => Promise<string | undefined>;
   /** The tables a relation can point at. */
@@ -490,6 +480,19 @@ function ColumnLine({
   };
   const pad = narrow ? "px-2" : "px-3";
   const fill = defaultOf(column);
+  const options: ColumnOption[] = [
+    { key: "optional", label: t("options.optional"), on: !column.notNull },
+    // What makes a list unique is its elements, which the column cannot say.
+    ...(column.array
+      ? []
+      : [{ key: "unique" as const, label: t("options.unique"), on: column.unique === true }]),
+    {
+      key: "private",
+      label: t("options.private"),
+      on: column.private === true,
+      title: t("options.privateHint"),
+    },
+  ];
   const [documenting, setDocumenting] = useState(false);
   // What it says of itself: a reader has nothing to open when it says nothing.
   const documentationButton = (canWrite ||
@@ -533,11 +536,6 @@ function ColumnLine({
           {column.label !== undefined && (
             <span className="block px-2 text-xs text-muted-foreground">{column.label}</span>
           )}
-          {narrow && (
-            <div className="px-2 pb-1 empty:hidden">
-              <Chips chips={columnChipsOf(column)} />
-            </div>
-          )}
         </th>
         <td className={cn("py-1 whitespace-nowrap", pad)}>
           <div className="flex items-center justify-between gap-1">
@@ -562,16 +560,25 @@ function ColumnLine({
             )}
           </div>
         </td>
-        <td className={cn("py-1", pad)}>
-          <Checkbox
-            aria-label={t("column.optional", { name: column.name })}
-            title={key ? keyNote : undefined}
-            checked={!column.notNull && !key}
-            disabled={disabled || key}
-            onChange={(changed) => void onOptional(changed.target.checked)}
-          />
+        <td className={cn("py-1", pad, !narrow && "min-w-40")}>
+          {key ? (
+            <Tooltip content={keyNote}>
+              <span className="inline-flex h-6 items-center rounded-md border bg-muted px-1.5 text-xs whitespace-nowrap text-muted-foreground">
+                {t("options.primaryKey")}
+              </span>
+            </Tooltip>
+          ) : (
+            <ColumnOptions
+              name={column.name}
+              options={options}
+              disabled={disabled}
+              onToggle={onToggle}
+            >
+              <Chips chips={columnChipsOf(column)} />
+            </ColumnOptions>
+          )}
         </td>
-        <td className={cn("py-1 text-xs text-muted-foreground", pad, !narrow && "min-w-36")}>
+        <td className={cn("py-1 text-xs text-muted-foreground", pad, !narrow && "min-w-24")}>
           <ColumnDefaultCell
             column={column}
             said={fill?.said}
@@ -580,17 +587,6 @@ function ColumnLine({
             onDefault={onDefault}
           />
         </td>
-        {!narrow && (
-          <td className="px-3 py-1">
-            <div className="flex min-w-36 items-center gap-1">
-              {/* The chips take the cell, the button at its end: no chip under another. */}
-              <div className="min-w-0 flex-1">
-                <Chips chips={columnChipsOf(column)} />
-              </div>
-              {constraints}
-            </div>
-          </td>
-        )}
         <td className="px-1 py-1">
           {narrow && (constraints || documentationButton || removeButton) ? (
             // A narrow card holds no row of buttons: they are one menu, which keeps their names.
@@ -613,6 +609,7 @@ function ColumnLine({
             </PopoverRoot>
           ) : (
             <div className="flex items-center">
+              {constraints}
               {documentationButton}
               {removeButton}
             </div>
@@ -621,7 +618,7 @@ function ColumnLine({
       </tr>
       {documenting && (
         <tr>
-          <td colSpan={narrow ? 5 : 6} className="px-3 pb-2">
+          <td colSpan={5} className="px-3 pb-2">
             <TableDocumentation
               subject={column.name}
               label={column.label}

@@ -27,6 +27,8 @@ At the top of the editor, **Activity** gathers what runs or has passed on the br
 
 The line of the tests in **Activity** (their badge once they failed) runs the tests of the branch and shows their output under "See the details". They run on what is committed, not on drafts, on an empty database made for the run and removed after it.
 
+When the checks, the tests or a deployment fail, "See the details" opens on the step that failed: the end of its output, where the tool says why it stopped, comes first, and the whole log is one click below. The steps that passed are one line each, their log one click away.
+
 Where the tool has no database to give them, tests that need one say "Tests without database": this does not mean your code is wrong.
 
 ## Manage branches
