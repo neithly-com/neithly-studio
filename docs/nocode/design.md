@@ -203,7 +203,8 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
   it. The API gives it to its route in its OpenAPI and in its admin description. The editor changes
   it, with the source and the preview side by side.
 - **The transaction.** It is a method `@Step({ transactional: true })`. Its writes, made with the
-  injected database `WORKFLOW_DB`, and its emissions go together.
+  injected database `WORKFLOW_DB`, and its emissions go together. A block that holds several steps in one
+  transaction is decided in [ADR 0062](../decisions/0062-transaction-block.md), and not built yet.
 - **The database conditions are not expressions.** `gte`, `increment` or `decrement` are executed by
   Postgres in the query: this is what decides between two simultaneous writes.
 - **The outputs are the types.** What a step returns is its TypeScript type. The language server of

@@ -1,6 +1,7 @@
 # 0023. Steps as methods: a workflow written in ordinary code
 
-Date: 22 November 2026. Status: accepted. Changes two points of ADR 0016 (the JavaScript
+Date: 22 November 2026. Status: accepted; ADR 0062 adds a block that holds several steps in one
+transaction. Changes two points of ADR 0016 (the JavaScript
 `try`/`finally`, the keys taken from `ctx`) and specifies the functions of ADR 0020. The full
 analysis, with its examples and the problems expected, is in `docs/nocode/steps-as-methods.md`.
 

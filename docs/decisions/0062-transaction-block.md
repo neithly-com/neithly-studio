@@ -58,8 +58,23 @@ const invoice = await transaction("validate", async () => {
   there**: a new attempt is a pause of the run, and a transaction cannot stay open meanwhile.
 - **The undo of its steps** is known only once the block has committed.
 - **In a request** (`runSync`), the same holds, without the journal.
+- **An emission written directly in the block** goes in its transaction, as one made in a step.
+  `this.db` outside a step stays an error, in a block as anywhere in `run`.
+- **The block is one step for who drives the run.** A pause or a cancellation asked while it runs
+  takes effect after it. In test mode, a stop set on one of its steps stops before the block, and
+  going step by step passes it in one go: stopped inside, it would start again from its beginning
+  each time.
 - **The lease** is checked just before the commit, as for a transactional step: a worker that lost
   its run commits nothing.
+
+Two traps for whoever builds it:
+
+- **Nothing in the block writes the row of the run before the end.** Forgetting the cuts after a
+  checkpoint does (`wentOn`): done by a step of the block, it would lock the row, the heartbeat would
+  wait for it, and the lease would expire. The block does it once, just before its commit. Its own
+  `running` row is written before, in another transaction, so that a cut in it is counted.
+- **A halt of the engine in the block is thrown, not awaited forever** as it is elsewhere in `run`:
+  the transaction must roll back.
 
 ### What a block refuses
 
@@ -82,7 +97,7 @@ const invoice = await transaction("validate", async () => {
 - **The editor still writes `transactional: true`** on a new step that writes one row, for the
   second reason above. It is not offered as an option.
 
-The screens follow the mockup the owner approves; this section is revised if they ask for changes.
+The screens follow the mockup the owner approved on 22 December 2026.
 
 ## Compatibility
 
@@ -113,5 +128,7 @@ The screens follow the mockup the owner approves; this section is revised if the
   commits.
 - A block holds a connection to the database until its end, and locks the rows it changed: it is for
   writes, not for long work.
-- A value given in the block to a variable outside it is lost if the block fails and the run is
-  replayed. Return it instead.
+- A variable declared outside the block and given a value in it is not safe to read after a failure:
+  the first execution has the value, a replay does not run the body and has none, so a `catch` could
+  go another way. The editor warns of such an assignment: the block returns the value instead, which
+  only a block that succeeded gives.
