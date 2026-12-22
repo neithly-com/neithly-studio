@@ -20,6 +20,7 @@ import {
   DiscoveryService,
   ModulesContainer,
 } from "@nestjs/core";
+import { trace } from "@opentelemetry/api";
 import type { Db } from "@repo/db";
 import {
   createEngine,
@@ -181,6 +182,8 @@ class WorkflowEventsModule {}
           ),
           events: catalog.events,
           logger: new Logger("Workflows"),
+          // What leads from a refused or failed call to its lines of the log.
+          traceId: () => trace.getActiveSpan()?.spanContext().traceId,
           // The breakpoints of the test mode: in development, or where ADMIN_TEST_MODE opens it.
           ...(testModeOpen(env) && { testTools: new TestTools() }),
         });

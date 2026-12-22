@@ -15,7 +15,10 @@ export const wfSyncCounts = wf.table(
     /** The start of the 5 minutes, as Postgres tells it. */
     at: instant().notNull(),
     completed: integer().notNull().default(0),
+    /** Those that broke: a 5xx. Before revision 25, the refusals were counted here too. */
     failed: integer().notNull().default(0),
+    /** Those refused to the caller: a 4xx. 0 in the rows written before revision 25. */
+    refused: integer().notNull().default(0),
   },
   (table) => [primaryKey({ columns: [table.slug, table.at] })],
 );
