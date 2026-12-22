@@ -468,7 +468,7 @@ function ResetDialog({ person, onClose }: { person: Person | undefined; onClose:
             </span>
           </label>
           <FormError message={failure} />
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <DialogActions>
             <Dialog.Close render={<Button variant="ghost" />} disabled={make.isPending}>
               {t("common:actions.cancel")}
             </Dialog.Close>
@@ -493,7 +493,7 @@ function ResetDialog({ person, onClose }: { person: Person | undefined; onClose:
             >
               {t("accounts:manage.reset.make")}
             </Button>
-          </div>
+          </DialogActions>
         </>
       )}
     </DialogShell>
@@ -536,7 +536,7 @@ function ConfirmDialog({
       <Dialog.Description className="text-sm text-muted-foreground">
         {t(`accounts:${keys}.body`, { name: shown?.name })}
       </Dialog.Description>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={action.isPending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -564,7 +564,7 @@ function ConfirmDialog({
         >
           {t(`accounts:${keys}.confirm`)}
         </Button>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }
