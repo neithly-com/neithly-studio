@@ -147,7 +147,7 @@ async function openDialog(screen: Screen) {
 }
 
 describe("merging the branch worked on from its menu", () => {
-  // From "bug/other": the default branch is "dev", "bug/other" is first of the list.
+  // From "bug/other": "bug/another", another work branch, is listed before the default "dev".
   it.each([
     { wanted: "the default branch", environments: [], proposed: "dev" },
     { wanted: "Staging's branch", environments: [["staging", "main"]], proposed: "main" },
@@ -177,7 +177,10 @@ describe("merging the branch worked on from its menu", () => {
           ...linkedRepository,
           workspace: {
             defaultBranch: "dev",
-            branches: ["bug/other", "dev", "main", "release"].map((name) => ({ name, head: HEAD })),
+            branches: ["bug/another", "bug/other", "dev", "main", "release"].map((name) => ({
+              name,
+              head: HEAD,
+            })),
           },
         }),
       ),
