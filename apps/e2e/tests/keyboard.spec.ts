@@ -67,8 +67,8 @@ test("goes from the home page to the error of a failed step with the keyboard on
   await page.keyboard.press("Control+k");
   // Its code may still be on its way: typing starts once it shows.
   await expect(page.getByRole("combobox")).toBeFocused();
-  await page.keyboard.type(`${SHOP.name} / Staging › Runs`);
-  await expect(page.getByRole("option", { name: `${SHOP.name} / Staging › Runs` })).toHaveAttribute(
+  await page.keyboard.type(`${SHOP.name} › Staging › Runs`);
+  await expect(page.getByRole("option", { name: `${SHOP.name} › Staging › Runs` })).toHaveAttribute(
     "data-highlighted",
   );
   await page.keyboard.press("Enter");
