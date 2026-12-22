@@ -216,9 +216,11 @@
     "disable": {
       "label": "Disable the account",
       "title": "Disable {{name}}?",
-      "body": "{{name}} is signed out at once and cannot sign in, by password, passkey, GitHub or API key, until you enable the account again. Nothing they made is lost.",
       "confirm": "Disable",
-      "failed": "{{name}} could not be disabled: {{reason}}"
+      "failed": "{{name}} could not be disabled: {{reason}}",
+      "signedOut": "{{name}} is signed out at once.",
+      "cannotSignIn": "{{name}} can no longer sign in, by password, passkey, GitHub or API key, until you enable the account again.",
+      "kept": "Nothing that was done is lost."
     },
     "enable": {
       "label": "Enable the account",
@@ -227,9 +229,11 @@
     "handOver": {
       "label": "Hand the admin role over",
       "title": "Hand the admin role over to {{name}}?",
-      "body": "{{name}} becomes an admin and you become a developer, at once. You cannot undo it yourself.",
       "confirm": "Hand over",
-      "failed": "The role could not be handed over: {{reason}}"
+      "failed": "The role could not be handed over: {{reason}}",
+      "becomesAdmin": "{{name}} becomes an admin, at once.",
+      "becomesDeveloper": "You become a developer.",
+      "final": "You cannot undo this on your own."
     }
   }
 }

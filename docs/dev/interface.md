@@ -69,7 +69,7 @@ forms; this guide says how they look and respond.
   `components/confirmation.tsx`: a heading with the icon of its risk and what it concerns in a chip
   (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
   amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a
-  wall of sentences.
+  wall of sentences. The heading and the buttons keep 24 px from the blocks, set once in the base.
 - A read-only item shows a lock badge "readonly", not a sentence: the items of a list keep one
   height.
 - Back and Forward move one screen at a time. Showing another object (a table, a tab, an opened
