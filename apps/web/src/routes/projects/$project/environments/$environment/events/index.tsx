@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { useReadEnvironmentPlan } from "#src/api/generated/api";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
+import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
 import { EventDrawer } from "#src/components/event-drawer";
 import { EventsList } from "#src/components/events-list";
@@ -19,7 +20,6 @@ import {
   toolFailed,
 } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
-import { NoApiState } from "#src/components/no-api-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
@@ -101,6 +101,7 @@ function EventsBody({
   });
   // A deploy of Dev that adds or removes an event shows without a reload (#456).
   usePlanFollowsDev(place, environment);
+  const { health, outage } = useOutage(place, environment);
   const graph = useMemo(
     () =>
       fluxGraph({
@@ -164,19 +165,27 @@ function EventsBody({
         <StaleNotice query={plan} why={toolFailed()}>
           {t("stale")}
         </StaleNotice>
-        {plan.data === undefined ? (
+        {outage ? (
+          <OutageCard
+            outage={outage}
+            project={project}
+            environment={environment}
+            place={place}
+            onRetry={health.refetch}
+          />
+        ) : plan.data === undefined ? (
           plan.isError ? (
             <LoadError onRetry={plan.refetch}>{t("unreadAll")}</LoadError>
           ) : (
             <Loading>{t("loading")}</Loading>
           )
         ) : apis.length === 0 ? (
-          <NoApiState
-            tab="events"
-            environment={environment.name}
+          <OutageCard
+            outage={{ kind: "none" }}
+            project={project}
+            environment={environment}
             place={place}
-            deployedByTool={environment.deployedByTool}
-            applications={project.applications.length}
+            onRetry={health.refetch}
           />
         ) : (
           <>

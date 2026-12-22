@@ -125,14 +125,17 @@ export function RetryButton({
 export function StateBlock({
   icon: Icon,
   tone = "muted",
+  spin = false,
   heading,
   children,
   actions,
   className,
 }: {
   icon: LucideIcon;
-  /** `failed` for what went wrong: the colour of a failure. */
-  tone?: "muted" | "failed";
+  /** `failed` for what went wrong: the colour of a failure; or the text colour of a state. */
+  tone?: "muted" | "failed" | (string & {});
+  /** The icon turns: it is under way. */
+  spin?: boolean;
   /** The heading of the page (a `PageHeading`), or none in a pane. */
   heading?: ReactNode;
   /** What it is, in a sentence or two. */
@@ -150,10 +153,12 @@ export function StateBlock({
           "flex size-14 shrink-0 items-center justify-center rounded-2xl",
           tone === "failed"
             ? "bg-destructive/10 text-status-failed"
-            : "bg-muted text-muted-foreground",
+            : tone === "muted"
+              ? "bg-muted text-muted-foreground"
+              : cn("bg-current/10", tone),
         )}
       >
-        <Icon aria-hidden className="size-7" />
+        <Icon aria-hidden className={cn("size-7", spin && "motion-safe:animate-spin")} />
       </span>
       {(heading !== undefined || children !== undefined) && (
         <div className="flex max-w-md flex-col items-center gap-2">

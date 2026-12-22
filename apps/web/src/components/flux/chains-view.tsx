@@ -21,9 +21,9 @@ import { STATUS_TEXT } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { Shown } from "#src/components/ui/shown";
+import { outageKindOf, outageWord } from "#src/lib/environment";
 import { formatCount, listOfNodes } from "#src/lib/format";
 import { setFluxFolded, usePreference } from "#src/lib/preferences";
-import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 import {
@@ -303,7 +303,7 @@ function GroupView({
           <Trans
             t={t}
             i18nKey="group.unread"
-            values={{ problem: PROBLEM_SHORT[group.box.unread.problem] }}
+            values={{ problem: outageWord(outageKindOf(group.box.unread.problem)) }}
             components={{ date: <Time value={group.box.unread.readAt} /> }}
           />
         </p>

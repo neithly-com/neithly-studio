@@ -197,23 +197,6 @@
     "notADuration": "« {{value}} » : une durée comme >5s, <1m ou 2s..10s.",
     "notAnOrder": "« {{value}} » : un tri parmi {{orders}}."
   },
-  "noApiState": {
-    "create": "Ouvrir l'éditeur",
-    "noneBody": "Créez une application dans l'éditeur, puis déployez-la pour la lire ici.",
-    "noneHeading": "Ce projet n'a pas encore d'application",
-    "heading": "Aucune application n'est reliée dans {{name}}",
-    "action": "Relier une application",
-    "setup": "Ajoutez l'adresse d'une application dans les réglages de l'environnement pour la lire ici.",
-    "byTool": "L'outil déploie cet environnement : déployez le projet pour y voir ses applications.",
-    "needs": {
-      "dashboard": "Le tableau de bord montre la santé et l'activité des applications déployées ici.",
-      "workflows": "Les workflows se lisent dans les API déployées dans l'environnement.",
-      "flow": "Le flux suit les workflows et les événements des API déployées dans l'environnement.",
-      "events": "Les événements se lisent dans les API déployées dans l'environnement.",
-      "database": "La base de données se lit à travers les API déployées dans l'environnement.",
-      "monitoring": "Les mesures, les logs et les runs se lisent dans les API déployées dans l'environnement."
-    }
-  },
   "noApiIn": "Aucune API n'est déployée dans {{name}}.",
   "table": {
     "width": "Largeur de la colonne {{column}}",

@@ -1,16 +1,13 @@
 {
   "summary": {
-    "noApi": "No API deployed",
     "quiet": "Nothing running, nothing failed"
   },
   "overall": {
     "notChecked": "Not checked",
     "checkingNow": "Checking…",
     "checking": "Checking",
-    "noAnswer": "No application is responding",
     "up": "Responding",
     "some": "{{up}} of {{total}} responding",
-    "noApi": "No API",
     "withFailures_one": "{{state}}, {{count, number}} failure in {{hours}} h",
     "withFailures_other": "{{state}}, {{count, number}} failures in {{hours}} h"
   },
@@ -162,9 +159,9 @@
   },
   "dev": {
     "status": {
-      "running": "running",
-      "restarting": "restarting",
-      "stopped": "stopped"
+      "running": "Running",
+      "restarting": "Restarting",
+      "stopped": "Stopped"
     },
     "logs": {
       "of": "Logs of {{name}}",
@@ -241,6 +238,43 @@
       "hint": "Local is the project on your computer. It is only available in the desktop application, which starts it and links it for you.",
       "action": "Get the desktop app",
       "switch": "Local is available in the desktop app"
+    }
+  },
+  "state": {
+    "deploying": "Deploying",
+    "offline": "Offline",
+    "unreadable": "Unreadable",
+    "none": "No application"
+  },
+  "stateDetail": {
+    "deploying": "The code of the last commit is starting",
+    "offline": "The application does not answer",
+    "refused": "Key refused by the application",
+    "none": "No application connected"
+  },
+  "outage": {
+    "deploying": {
+      "heading": "{{name}} is deploying",
+      "body": "The pages will fill as soon as the application answers."
+    },
+    "offline": {
+      "heading": "{{name}} does not answer",
+      "body": "The tool cannot reach the application."
+    },
+    "unreadable": {
+      "heading": "{{name}} answers, but the tool cannot read the application",
+      "refused": "The admin key is refused."
+    },
+    "none": {
+      "heading": "No application in {{name}}",
+      "body": "Its workflows and runs will show here once an application is deployed."
+    },
+    "seeDeployment": "See the deployment",
+    "settings": "Environment settings",
+    "openEditor": "Open the editor",
+    "noApi": {
+      "heading": "No API in {{name}}",
+      "body": "This page reads the APIs, and a website has none."
     }
   }
 }

@@ -321,15 +321,15 @@ const screens: Place[] = [
     name: "the overview of a project with an address missing",
     path: base,
     before: undeployed,
-    holds: (screen) => screen.getByText("Non déployée").first(),
+    holds: (screen) => screen.getByText("Sans application").first(),
     writes: [link("Ajouter l'adresse de API principale dans Production")],
   },
   {
     name: "the dashboard of an environment whose key is refused",
     path: `${base}/environments/local`,
     before: refused,
-    holds: (screen) => screen.getByRole("heading", { name: "Tableau de bord" }),
-    writes: [link(/^Remplacer la clé/)],
+    holds: (screen) => screen.getByRole("alert").getByRole("heading"),
+    writes: [(screen) => screen.getByRole("alert").getByRole("link").first()],
   },
   {
     name: "an application whose key is refused",
@@ -396,13 +396,13 @@ describe("a reader", () => {
       );
       const screen = await renderApp(`${base}/environments/local/events`);
       await expect
-        .element(screen.getByRole("heading", { name: /Aucune application n'est reliée/ }))
+        .element(screen.getByRole("heading", { name: "Aucune application dans Local" }))
         .toBeVisible();
       const writes = role === "developer" ? 1 : 0;
-      expect(screen.getByRole("link", { name: "Relier une application" }).elements()).toHaveLength(
-        writes,
-      );
-      expect(screen.getByText(/Ajoutez l'adresse/).elements()).toHaveLength(writes);
+      const card = screen.getByRole("main").getByRole("status");
+      expect(
+        card.getByRole("link", { name: "Réglages de l'environnement" }).elements(),
+      ).toHaveLength(writes);
     },
   );
 

@@ -12,15 +12,16 @@ import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Environment, Project } from "#src/api/generated/api.schemas";
+import { OutageIcon, useDeploying } from "#src/components/environment-outage";
 import { summaryOf } from "#src/components/environment-state";
 import { ProjectMark } from "#src/components/place-mark";
-import { PROBLEM_ICON, QuickLink } from "#src/components/project-card";
+import { QuickLink } from "#src/components/project-card";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
-import { defaultEnvironmentOf } from "#src/lib/environment";
+import { defaultEnvironmentOf, outageOf } from "#src/lib/environment";
 import { formatCount } from "#src/lib/format";
 import {
   overviewLink,
@@ -279,16 +280,15 @@ function StateLink({ project, environment }: { project: Project; environment: En
   const { t } = useTranslation(["projects", "common"]);
   const ids = placeOf(project, environment);
   const health = useEnvironmentHealth(ids);
-  const summary = summaryOf(health.data, health.isError);
+  const deploying = useDeploying(
+    project.id,
+    environment,
+    !health.isError && outageOf(health.data, false) !== undefined,
+  );
+  const summary = summaryOf(health.data, health.isError, deploying);
   const label = t("common:labelled", { label: environment.name, text: summary.text });
   let shown: ReactNode;
-  if (summary.kind === "none") {
-    shown = (
-      <span aria-hidden className="text-muted-foreground/60">
-        —
-      </span>
-    );
-  } else if (summary.kind === "up") {
+  if (summary.kind === "up") {
     shown =
       summary.failed > 0 ? (
         <>
@@ -309,13 +309,14 @@ function StateLink({ project, environment }: { project: Project; environment: En
       </>
     );
   } else {
-    const Icon =
-      summary.kind === "unverified"
-        ? CircleHelp
-        : ((summary.problem && PROBLEM_ICON[summary.problem]) ?? CircleAlert);
+    const Fallback = summary.kind === "unverified" ? CircleHelp : CircleAlert;
     shown = (
       <>
-        <Icon aria-hidden className="size-4 shrink-0 text-status-failed" />
+        {summary.outage ? (
+          <OutageIcon kind={summary.outage} className="size-4 shrink-0" />
+        ) : (
+          <Fallback aria-hidden className="size-4 shrink-0 text-status-failed" />
+        )}
         <span className="truncate">{summary.short}</span>
       </>
     );

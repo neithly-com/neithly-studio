@@ -428,6 +428,46 @@ describe("the code Dev runs", () => {
     await expect.element(alert.getByRole("link", { name: "Ouvrir les réglages" })).toBeVisible();
   });
 
+  it("says the key of Dev is on its way when refused with no deploy running", async () => {
+    worker.use(
+      getReadDevMockHandler({ ...failed, job: deploy("passed", [step("start", "passed")]) }),
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: health.applications.map((each) => ({
+          ...each,
+          state: "refused" as const,
+          http: null,
+        })),
+        environment: { state: "unread", message: "No API answers" },
+      }),
+    );
+    const screen = await renderApp(page);
+    const card = screen.getByRole("main").getByRole("alert");
+
+    await expect
+      .element(card)
+      .toMatchTextContent(/Dev n'a pas encore la clé que l'outil garde pour lui/);
+    await expect.element(card.getByRole("button", { name: "Voir le déploiement" })).toBeVisible();
+    expect(card.getByRole("button", { name: "Réessayer" }).query()).toBeNull();
+  });
+
+  it("keeps the deploy of Dev under the card when no application is deployed there", async () => {
+    worker.use(
+      getReadDevMockHandler({ ...failed, job: deploy("passed", [step("start", "passed")]) }),
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: [],
+        environment: { state: "none" },
+      }),
+    );
+    const screen = await renderApp(page);
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucune application dans Dev" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Redéployer" })).toBeVisible();
+  });
+
   // Under « Dernier déploiement réussi », « Clé refusée : vérifiez la clé ADMIN_API_KEY », and a
   // link to replace a key nobody but the tool has; green by itself 15 s later (test of 2026-12-15,
   // K3).
@@ -454,19 +494,21 @@ describe("the code Dev runs", () => {
     const clock = pollingClock();
     const screen = await renderApp(page);
     const main = screen.getByRole("main");
-    await expect
-      .element(main.getByRole("alert"))
-      .toMatchTextContent(/Dev n'a pas encore la clé que l'outil garde pour lui/);
+    // While its deploy runs, that is all there is to say.
+    await expect.element(main.getByRole("heading", { name: "Dev se déploie" })).toBeVisible();
     expect(main.getByText(/vérifiez la clé ADMIN_API_KEY/).query()).toBeNull();
     expect(main.getByRole("link", { name: /Remplacer la clé/ }).query()).toBeNull();
     expect(main.getByRole("link", { name: "Ouvrir les réglages" }).query()).toBeNull();
+    expect(main.getByRole("button", { name: "Réessayer" }).query()).toBeNull();
 
     // Its deploy ends: its health is read at once, not at its next turn, 10 s after the last. The
     // clock of the polling goes on by itself too: well under these 10 s, or this proves nothing.
     deployed = true;
     state = { ...failed, job: deploy("passed", [step("start", "passed")]) };
     clock.advance(2000);
-    await expect.element(main.getByRole("alert"), { timeout: 3000 }).not.toBeInTheDocument();
+    await expect
+      .element(main.getByRole("heading", { name: "Dev se déploie" }), { timeout: 3000 })
+      .not.toBeInTheDocument();
     await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
   });
 
