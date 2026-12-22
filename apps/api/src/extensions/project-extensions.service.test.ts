@@ -220,6 +220,19 @@ describe("adding a module to a project", () => {
     expect(commits).toEqual([]);
   });
 
+  it("leaves out of the preview the runtime the project has already", async () => {
+    const runtime = sdkFiles().map((file) => [`packages/extension-sdk/${file.path}`, file.content]);
+    const { extensions } = service({ ...PROJECT, ...Object.fromEntries(runtime) });
+    const preview = await extensions.preview("p", "alice--hello", {
+      branch: "main",
+      apps: ["api"],
+      settings: {},
+    });
+    const paths = preview.files.map((file) => file.path);
+    expect(paths).toContain("packages/alice--hello/src/hello.route.ts");
+    expect(paths.filter((path) => path.startsWith("packages/extension-sdk/"))).toEqual([]);
+  });
+
   it("takes the default of a setting not given", async () => {
     const preview = await service().extensions.preview("p", "alice--hello", {
       branch: "main",
