@@ -64,6 +64,11 @@ forms; this guide says how they look and respond.
 - The projects of a person or of an invitation are a list of boxes under a search (`components/people/access-fields.tsx`): whoever gives access must see what is given and what is not.
 - An action the viewer may never do is not shown (their own removal, a project to create when they are not an admin). One that is only blocked for now stays, disabled, and says why.
 - A reader sees all that a page holds and nothing that writes: a button, a menu entry, a hint or a card that only serves to write goes in `WritersOnly` (`components/writers-only.tsx`), or asks `useCanWrite` (`lib/rights.ts`); a field stays, disabled, for its value. The chip "Read only" of the header says it once for the page (`ReadOnlyMark`): no page repeats it. A new control that writes adds its line to `read-only.test.tsx`.
+- The options of one thing that are on or off (a column: optional, unique, private) are one field of
+  tags (`components/column-options.tsx`), not a row of boxes: a tag that is there is on, its cross
+  turns it off, and a list offers the others. One that cannot go with those on is greyed there with
+  why, in a few words; one that does not apply is not listed. In a table, the tags alone and a « + »,
+  with no field around them.
 - A block that needs several fields (a rule, a constraint, an index) appears at once when its button is clicked, with all its fields; nothing is written while it is incomplete. It is given up with a red trash icon button. A check written in code is a code block over `value`, without `(value) =>`, that completes `value`.
 - A window that creates something has no help text under its fields, and no box that lists what it
   writes. A field the viewer must fill carries the **Required** tag (`RequiredLabel`). A text stays

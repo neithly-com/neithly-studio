@@ -588,7 +588,7 @@ describe("the rows of a table, written from the tab Données", () => {
       .toHaveAttribute("aria-pressed", "true");
     await expect.element(panel).toMatchTextContent('"status": "pending"');
 
-    await panel.getByRole("button", { name: "Modifier le JSON" }).click();
+    // Written at once: no button to press first.
     const json = panel.getByRole("textbox", { name: "La ligne en JSON" });
     await json.fill('{ "quantity": ');
     await expect
@@ -1637,8 +1637,9 @@ describe("the relations of a row", () => {
       .click();
 
     const product = screen.getByRole("region", { name: new RegExp(`^products · ${PRODUCT}`) });
-    // Named by its kind, as the grid names what it points at; its key is in its tooltip.
-    await product.getByRole("button", { name: "Mobilier" }).click();
+    // Named by its kind, as the grid names what it points at; its key is in its tooltip. A kind
+    // does not tell rows apart: the start of the key is beside it.
+    await product.getByRole("button", { name: `${CATEGORY.slice(0, 8)} · Mobilier` }).click();
     const category = screen.getByRole("region", { name: new RegExp(`^categories · ${CATEGORY}`) });
     await expect.element(category.getByText("Mobilier")).toBeVisible();
 
@@ -1959,6 +1960,31 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
       },
     ]);
     await expect.poll(() => asked.filter((call) => call.table === "orders").length).toBe(2);
+  });
+
+  it("shows the value that is no number in the preview, and imports nothing", async () => {
+    const { dialog, field } = await openBulk();
+
+    await field.fill(`product_id\tquantity\n${PRODUCT}\t2\n${BENCH}\tabc\n`);
+    await expect
+      .element(
+        dialog.getByText(
+          /« abc » n'est pas un nombre entier\. Corrigez-la pour ajouter les lignes\./,
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("cell", { name: "abc" }))
+      .toHaveAttribute("data-invalid", "true");
+    await expect
+      .element(dialog.getByRole("button", { name: "Importer les 2 lignes" }))
+      .toBeDisabled();
+    expect(sent).toEqual([]);
+
+    await field.fill(`product_id\tquantity\n${PRODUCT}\t2\n${BENCH}\t1\n`);
+    await expect
+      .element(dialog.getByRole("button", { name: "Importer les 2 lignes" }))
+      .toBeEnabled();
   });
 
   it("imports the inserts of a SQL file for the table, read as rows", async () => {

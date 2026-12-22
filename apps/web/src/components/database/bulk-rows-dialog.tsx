@@ -72,6 +72,13 @@ export function BulkRowsDialog({
   }
   const reading = useMemo(() => readBulkRows(text, table), [text, table]);
   const ready = reading !== undefined && !("error" in reading) ? reading : undefined;
+  // Said from the preview: sent, the project would refuse it, maybe after other batches are in.
+  const invalid = ready?.invalid?.[0];
+  const wrong = useMemo(
+    () => new Set(ready?.invalid?.map(({ row, column }) => `${row} ${column}`)),
+    [ready],
+  );
+  const wrongRows = useMemo(() => new Set(ready?.invalid?.map(({ row }) => row)), [ready]);
   const able = revision >= RELATIONS_REVISION;
   const byPackets = sending !== undefined && sending.total > ROWS_PER_REQUEST;
   // Left halfway, the first rows would be in and nobody would know how many.
@@ -188,7 +195,7 @@ export function BulkRowsDialog({
             rows={8}
             spellCheck={false}
             disabled={sending !== undefined}
-            aria-invalid={reading !== undefined && "error" in reading}
+            aria-invalid={(reading !== undefined && "error" in reading) || invalid !== undefined}
             aria-describedby={`${id}-read`}
             placeholder={`${table.columns.map((column) => column.name).join("\t")}\n…`}
             onChange={(event) => {
@@ -202,21 +209,30 @@ export function BulkRowsDialog({
             aria-live="polite"
             className={cn(
               "text-sm",
-              reading !== undefined && "error" in reading
+              (reading !== undefined && "error" in reading) || (invalid && !byPackets)
                 ? "text-destructive"
                 : "text-muted-foreground",
             )}
           >
-            {byPackets
-              ? t("bulk.progress", { count: sending.added, total: sending.total })
-              : reading === undefined
-                ? t("bulk.nothing")
-                : "error" in reading
-                  ? reading.error
-                  : t("bulk.read", {
-                      count: reading.rows.length,
-                      format: reading.format === "json" ? "JSON" : "CSV",
-                    })}
+            {byPackets ? (
+              t("bulk.progress", { count: sending.added, total: sending.total })
+            ) : invalid ? (
+              <Trans
+                t={t}
+                i18nKey={invalid.kind === "integer" ? "bulk.notWhole" : "bulk.notNumber"}
+                values={invalid}
+                components={{ code: <span className="font-mono" /> }}
+              />
+            ) : reading === undefined ? (
+              t("bulk.nothing")
+            ) : "error" in reading ? (
+              reading.error
+            ) : (
+              t("bulk.read", {
+                count: reading.rows.length,
+                format: reading.format === "json" ? "JSON" : "CSV",
+              })
+            )}
           </p>
           {ready?.converted && (
             <p className="text-sm text-muted-foreground">
@@ -251,9 +267,20 @@ export function BulkRowsDialog({
                   {ready.rows.slice(0, PREVIEWED).map((row, index) => (
                     // oxlint-disable-next-line react/no-array-index-key -- a row pasted has no key yet
                     <tr key={index} className="border-t">
-                      <td className="px-2 py-1 text-muted-foreground">{index + 1}</td>
+                      <td
+                        className={cn(
+                          "px-2 py-1 text-muted-foreground",
+                          wrongRows.has(index + 1) && "text-destructive",
+                        )}
+                      >
+                        {index + 1}
+                      </td>
                       {ready.columns.map((column) => (
-                        <td key={column} className="max-w-48 truncate px-2 py-1 font-mono">
+                        <td
+                          key={column}
+                          data-invalid={wrong.has(`${index + 1} ${column}`) || undefined}
+                          className="max-w-48 truncate px-2 py-1 font-mono data-invalid:bg-destructive/15 data-invalid:text-destructive data-invalid:ring-1 data-invalid:ring-destructive data-invalid:ring-inset"
+                        >
                           {column in row ? (
                             said(row[column])
                           ) : (
@@ -303,7 +330,10 @@ export function BulkRowsDialog({
           </Dialog.Close>
         )}
         {able && (
-          <Button disabled={!ready || sending !== undefined} onClick={() => void add()}>
+          <Button
+            disabled={!ready || invalid !== undefined || sending !== undefined}
+            onClick={() => void add()}
+          >
             <Upload aria-hidden />{" "}
             {sending
               ? t("bulk.adding")

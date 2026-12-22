@@ -170,6 +170,22 @@ describe("rows pasted to be added together", () => {
       );
     });
 
+    it("lists the values of a column of numbers that are none, and not what Postgres reads", () => {
+      const invalid = (name: string, value: string) => {
+        const read = readBulkRows(JSON.stringify([{ [name]: value }]), sites);
+        return read && !("error" in read) ? read.invalid : undefined;
+      };
+      expect(invalid("equipe", "trois")).toEqual([
+        { row: 1, column: "equipe", value: "trois", kind: "integer" },
+      ]);
+      expect(invalid("equipe", "2,5")).toHaveLength(1);
+      expect(invalid("equipe", "1 200")).toBeUndefined();
+      expect(invalid("budget", "25,5")).toBeUndefined();
+      expect(invalid("budget", "1.2E+05")).toBeUndefined();
+      expect(invalid("budget", "NaN")).toBeUndefined();
+      expect(invalid("budget", "douze")?.[0]?.kind).toBe("decimal");
+    });
+
     it("leaves to the project a number it does not read, and what Postgres writes itself", () => {
       expect(only("equipe", "trois")).toBe("trois");
       expect(only("equipe", "2,5")).toBe("2,5");
