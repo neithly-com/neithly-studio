@@ -186,9 +186,11 @@ describe("the test mode of the admin API, in development", () => {
     await call("post", "/admin/v1/test/runs")
       .send({ workflow: "test-mode-probe-moved", input: {} })
       .expect(404);
-    await call("post", "/admin/v1/test/runs")
+    const { body: refused } = await call("post", "/admin/v1/test/runs")
       .send({ workflow: "test-mode-probe-ship", input: { order: "seven" } })
       .expect(400);
+    // The field named: the console shows this sentence.
+    expect(refused.message).toMatch(/^order: /);
     await call("post", "/admin/v1/test/runs/0198f0b2-0000-7000-8000-000000000999/resume")
       .send({})
       .expect(404);
