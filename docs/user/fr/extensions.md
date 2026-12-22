@@ -1,0 +1,59 @@
+# Extensions
+
+Une extension apprend quelque chose à l'outil : un autre genre d'application (FastAPI), ou du code à ajouter à vos applications. Elle s'installe une fois pour toute l'instance, et chaque projet peut s'en servir.
+
+## Les extensions de votre instance
+
+**Extensions**, en bas de la barre latérale, montre chacune en carte : officielle ou communautaire, ce qu'elle apporte, sa version, et combien d'applications s'en servent. Avec un projet ouvert, les siennes viennent en premier. Une carte ouvre la page de l'extension : documentation, captures, versions, applications qui l'utilisent, source et retrait.
+
+L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions officielles sont dans `neithly-com/nocode-platform-extensions`.
+
+## Installer depuis le catalogue
+
+**Découvrir** liste le registre public `neithly-com/nocode-registry`. Cherchez par un mot, ou par qui se porte garant (officielle, vérifiée, communautaire).
+
+1. Ouvrez une extension : ce qu'elle demande (tables, routes, variables, adresses), ses versions, ses captures et son README.
+2. Choisissez **Installer**. L'outil prend la version la plus récente qu'il accepte ; quand la dernière demande un outil plus récent, la page le dit.
+
+Une version révoquée par le registre est marquée sur sa carte, et sa page demande de la mettre à jour.
+
+## Importer depuis GitHub
+
+1. Choisissez **Importer une extension** et donnez un dépôt GitHub public, à sa dernière version ou à une version choisie.
+2. Choisissez une extension dans la liste (chacune est nommée par son dossier, comme `app-kinds/fastapi`), puis installez-la.
+
+> Une extension importée est marquée **Non répertoriée** : personne ne l'a vérifiée.
+
+Une extension est connue par son propriétaire et son nom (`neithly-com/basic-auth`). Celle qui demande un outil plus récent, ou apporte un type d'application dont le nom est déjà pris, ne peut pas être installée : la liste dit pourquoi, et propose une version antérieure quand elle convient.
+
+## Ajouter un module à un projet
+
+Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des tables ou une façon de se connecter.
+
+1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
+2. Choisissez la branche, les applications et les réglages. La fenêtre montre ce qu'elle écrirait : fichiers, tables, routes, variables. Vous pouvez renommer ses tables et colonnes à ce moment : seuls les noms dans la base changent.
+3. L'outil l'écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la dans l'éditeur comme toute branche.
+
+Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes portent une étiquette à son nom.
+
+## Modifier ou retirer un module
+
+- **Mettre à jour ou changer les réglages** : rouvrez le module, sur la branche qui l'a. Un fichier que vous avez changé garde votre changement ; là où les deux ont changé les mêmes lignes, il est écrit avec des marques de conflit à régler avant la fusion.
+- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un champ vide garde ce que dit le module. Ces changements sont dans `nocode.extensions.json`, et une mise à jour les garde.
+- **Retirer du** projet : une branche `ext/<owner>--<name>-removal` enlève son paquet. Ses tables restent avec leurs lignes ; pour les supprimer aussi, cochez la case et tapez son nom.
+
+## Mettre à jour ou désinstaller une extension
+
+- **Mettre à jour** installe une version plus récente depuis son dépôt. Les applications déjà créées gardent leur code.
+- **Désinstaller** est refusé tant qu'une application s'en sert. Les outils qu'elle a téléchargés (Python, uv…) partent avec elle, sauf si une autre les utilise.
+- Une application dont l'extension n'est pas installée n'est nommée que par sa famille, et Dev ne la démarre pas. Importez l'extension à nouveau.
+
+## Écrire la vôtre
+
+```bash
+pnpm nocode extension init <folder> --id <owner>/<name>
+pnpm nocode extension build
+pnpm nocode extension check
+```
+
+`build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256, des plans périmés, une permission non déclarée.

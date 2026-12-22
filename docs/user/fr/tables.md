@@ -1,0 +1,31 @@
+# Les tables
+
+Décrivez vos données dans un formulaire. Vous n'écrivez jamais de migration : après le commit, l'outil la génère et la commite aussi.
+
+## Les colonnes
+
+- **Ajouter une colonne** écrit un texte facultatif nommé `colonne_1` : renommez, retypez et contraignez-le dans sa ligne.
+- **Décrire une nouvelle colonne** ouvre un formulaire pour tout choisir d'abord.
+- Cochez **Une liste de valeurs** pour une liste de son type (sans valeur par défaut, et pas pour une relation).
+- Le crayon à côté d'une valeur par défaut la modifie : Entrée pour la garder.
+- Un champ texte a un **Format** (email, URL, UUID, date, IP…) ou un motif **Personnalisé**, pas les deux.
+- Le bouton livre donne à une table ou une colonne un nom affiché et une documentation, gardés en commentaires dans le code.
+
+## Renommer ou changer une colonne
+
+Renommer une colonne (ou un champ d'un événement) la renomme dans le code qui la lit. Chaque fichier changé devient un brouillon ; ce qui doit être fait à la main est listé avec fichier et ligne. TypeScript doit être prêt.
+
+Le crayon à côté du type le change. La valeur par défaut reste quand elle veut dire la même chose. Sur une liste de choix, il modifie aussi les valeurs : retirer une valeur que porte une ligne fait échouer la migration, et la fenêtre du commit le dit.
+
+La clé d'une table se change dans la vue Code.
+
+> Si une colonne a pu être renommée plutôt que supprimée puis créée, l'outil vous le demande.
+
+## Unicité, index et règles
+
+- **Unicité et index** couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple ; un index accélère les recherches. L'ordre des colonnes est celui de l'index.
+- **Une contrainte sur la ligne** compare des colonnes, comme `value.maximum >= value.minimum * 2`. Elle accepte des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!`.
+
+## Supprimer
+
+> Supprimer une table ou une colonne supprime ses données dès que la migration est appliquée. Changer un type peut changer les valeurs pour de bon : un décimal devenu entier est arrondi, un texte plus long que la nouvelle longueur est coupé. La fenêtre du commit le dit avant.

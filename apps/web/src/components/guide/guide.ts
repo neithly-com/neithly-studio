@@ -24,10 +24,23 @@ const VERSIONS = import.meta.glob<string>("../../locales/*/versions.md", {
 
 /** The groups of the contents, in the order they are read; each name is in shell.json. */
 export const GUIDE_GROUPS = [
-  { name: "start", pages: ["installation", "first-project"] },
-  { name: "build", pages: ["projects", "editor", "workflows"] },
-  { name: "run", pages: ["environments", "runs"] },
-  { name: "more", pages: ["your-code", "ai-assistants", "versions"] },
+  { name: "start", pages: ["installation", "accounts", "updates", "first-project"] },
+  {
+    name: "build",
+    pages: [
+      "projects",
+      "branches",
+      "extensions",
+      "editor",
+      "visual-editor",
+      "tables",
+      "code-view",
+      "commit",
+      "workflows",
+    ],
+  },
+  { name: "run", pages: ["environments", "events-and-flow", "checks", "runs"] },
+  { name: "more", pages: ["your-code", "code-reference", "ai-assistants", "versions"] },
 ] as const;
 
 /** The pages of the guide, in the order of its contents; `README` is its first page. */

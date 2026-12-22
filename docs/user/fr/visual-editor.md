@@ -1,0 +1,53 @@
+# Éditeur visuel
+
+Dessinez un workflow en organigramme ou en pile. Les deux se lisent dans le code et s'y écrivent : l'outil ne change que les lignes concernées, et garde vos commentaires et votre mise en forme.
+
+## Les vues
+
+Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une autre vue. Votre choix est gardé dans ce navigateur. Un code sans forme visuelle s'affiche comme un nœud **Code**, gardé tel quel.
+
+Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisissez une étape ou une route par son nom au-dessus du schéma. Une partie ouvre sa ligne dans la [vue Code](code-view.md).
+
+## Modifier un nœud
+
+- **Cliquez** sur un nœud pour ouvrir son tiroir. Les groupes de réglages se replient d'un clic sur leur titre.
+- **Clic droit** (ou touche menu) pour **Ouvrir**, **Renommer**, **Voir dans le code** ou **Supprimer**.
+- Une petite marque signale un problème : rouge pour une erreur, orange pour un avertissement. Survolez-la pour le lire.
+- Une étape a un champ **Documentation**, gardé en commentaires `//` au-dessus d'elle dans le code.
+- Les blocs de code montrent leur code, avec **Ouvrir dans l'éditeur**.
+
+Quand une modification est refusée, l'outil dit pourquoi : le plus souvent un nom déjà pris, une valeur utilisée plus bas, ou du code qui n'existe que dans la vue Code.
+
+## Les valeurs
+
+Une valeur d'un pas est de trois sortes :
+
+| Sorte           | Ce que vous donnez                 |
+| --------------- | ---------------------------------- |
+| **Référence**   | Un nom que le code a à cet endroit |
+| **Valeur fixe** | Un texte, un nombre…               |
+| **Expression**  | Du code qui calcule la valeur      |
+
+**Ajouter une valeur** (ou **Ajouter un champ**) liste les champs à choisir. Dans la liste des références, les noms d'un autre type que celui attendu viennent en dernier, grisés.
+
+## Les conditions
+
+La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.
+
+- Le formulaire liste des comparaisons reliées par _et_ ou _ou_. Un côté est comparé à un autre, ou un nom est testé seul (_est vrai_, _est faux_).
+- Un Si neuf n'a pas de condition : il est toujours vrai.
+- **Ajouter un groupe** imbrique des conditions, sur trois niveaux au plus. Glissez la poignée d'une condition ou d'un groupe pour le déplacer.
+- Le reste (un appel, une somme) reste **En code**.
+
+## Les pas de base de données
+
+Le tiroir commence par la **Table**.
+
+- **Champs gardés** : l'objet que la lecture rend. Décochez un champ pour le retirer.
+- **Où** : une ligne par condition. Choisissez _et_ ou _ou_ une fois par niveau dans **Reliées par**. Les groupes s'imbriquent sur trois niveaux.
+- **Ajouter une colonne calculée** : **Concaténer**, **Calcul** ou **Date**, construits avec des listes. **Avancé** prend une expression (`prenom || ' ' || nom`, `total_cents * 2`) avec `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` et `add_days`.
+- **Calculer sur une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres.
+
+## Ce qui lance un workflow
+
+L'onglet **Réglages** le montre. Changez d'événement en en choisissant un autre. Pour tout autre départ (http, cron, table, discord), utilisez **Type de départ**.

@@ -48,7 +48,7 @@ The first time, make the package public in its settings at GitHub.
 ## Migrations
 
 The API applies the pending migrations when it starts, and there is no way back: make a copy of the
-database before each update, as the [installation guide](../user/installation.md#update) says. A new
+database before each update, as the [guide to updates](../user/updates.md#update) says. A new
 major version of PostgreSQL does not read the data of the one before: dump, then restore on a new
 volume.
 

@@ -1,5 +1,7 @@
 # Workflows
 
+Un workflow est une suite d'étapes qui survit aux échecs et sait attendre.
+
 Un workflow est lancé par une **requête HTTP** ou par un **événement**.
 
 |                         | Requête HTTP                | Événement                            |

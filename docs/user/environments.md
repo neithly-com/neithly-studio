@@ -84,93 +84,6 @@ environment.
 
 Dev is deployed by the tool, on its own server: its applications are always connected.
 
-## Events
-
-**Events** lists the events of an environment: what emits each, what it starts and what waits for it.
-Search by name, keep only the events that start nothing, that nothing emits or that something
-awaits, and click a name to read it in a panel beside the list, each workflow a link to its page.
-The **Flow** page opens the same panel when you click an event.
-
-## The Flow
-
-**Flow** draws how the workflows of an environment join, as each API describes itself. **Graph**,
-the view it opens on, lays them on a canvas from left to right: what starts each workflow (a route,
-a schedule, an event from outside), the workflow, the events it emits, and the workflows they start.
-A dashed line goes from an event to a workflow that waits for it, and says « unblocks the wait » when
-you point at one of them. Drag the background to move around, zoom with − and + (or the keys `-`,
-`+` and `0` once the canvas has the focus), and **Fit** shows the whole width. Click a workflow or
-an event to read it in a panel beside; a start opens its workflow. The filter outlines what it finds
-and greys the rest; an application chosen greys the others. **Chains** shows the same as one line
-per chain, grouped by the API it begins in, each chain folded on its own.
-
-## Variables the environment lacks
-
-Each API lists the variables it expects in its `.env.example`. A line with a value (`STRIPE_KEY=sk_test_…`) is
-a variable the environment must set; a line with no value (`ADMIN_API_KEY=`) is optional.
-
-When an API of an environment has no value for some of them, its dashboard says which, by name, in a
-**Variables** section. The tool reads the `.env.example` of the branch the environment runs, and each API
-answers with the names it lacks. **The tool never reads, keeps or shows a value**: set them where the
-environment is hosted. The section disappears once nothing is missing.
-
-It says nothing when the environment cannot tell: an API of an old version (see the table below), or one
-that does not respond.
-
-## Checking your code
-
-`nocode check` reads the code of your working tree as the editor does and lists its problems, one per
-line with its file and line. It needs no network and no key, and changes nothing.
-
-```bash
-pnpm nocode check
-```
-
-Errors (a workflow declared twice, say) make it exit with 1; warnings are shown and do not fail it. It
-exits with 2 if the folder cannot be read. `--json` prints the same as JSON, for a CI, and `--root
-<folder>` reads another folder than the current one.
-
-## Checking an environment before you deploy
-
-`nocode check --env <environment>` compares the code you are about to deploy with what runs there. It
-reads your working tree and the admin API of the environment, and changes nothing.
-
-Say where the environment runs in `nocode.json`, at the root of the repository: the address of each
-application of `apps/`. It holds no key.
-
-```json
-{
-  "environments": {
-    "staging": {
-      "applications": {
-        "api": "https://api.staging.example.com",
-        "billing": "https://billing.staging.example.com"
-      }
-    }
-  }
-}
-```
-
-The admin key of the environment (`ADMIN_API_KEY`) goes in the variable `NOCODE_KEY_<NAME>`, here
-`NOCODE_KEY_STAGING`. Then, from the tool's repository:
-
-```bash
-NOCODE_KEY_STAGING=… pnpm nocode check --env staging
-```
-
-It says, for each application, the variables its `.env.example` expects that the environment has no
-value for (by name only, as on the dashboard), and the unfinished runs that a deployment would leave
-**blocked · version missing**: runs of a version of a workflow whose code is no longer in `apps/`.
-Keep that version beside the new one, as the editor does, or cancel those runs first. Runs already
-blocked are listed too, and do not fail the check.
-
-| Exit code | Means                                                                                                      |
-| --------- | ---------------------------------------------------------------------------------------------------------- |
-| 0         | Nothing in the way of a deployment                                                                         |
-| 1         | A deployment would break something: variables missing, or runs left without their code                     |
-| 2         | Something could not be checked (an application does not answer, or is too old), or the command was misused |
-
-`--json` prints the same as JSON, for a CI. `--root <folder>` reads another folder than the current one.
-
 ## When an environment does not respond
 
 | The tool says     | Look at                                                                                 |
@@ -180,4 +93,4 @@ blocked are listed too, and do not fail the check.
 | Admin closed      | The application has no `ADMIN_API_KEY`                                                  |
 | Address blocked   | `ENVIRONMENT_ADDRESSES` of the tool forbids it                                          |
 | Other application | Two addresses are swapped                                                               |
-| Old version       | [Update the code of the tool](projects.md#updating-the-code-of-the-tool) in the project |
+| Old version       | [Update the code of the tool](branches.md#updating-the-code-of-the-tool) in the project |

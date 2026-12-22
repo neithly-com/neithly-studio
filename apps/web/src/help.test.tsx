@@ -117,7 +117,7 @@ describe("the guide as a documentation site (R13)", () => {
 
     await screen.getByRole("button", { name: "Rechercher dans le guide" }).click();
     await screen.getByRole("combobox", { name: "Rechercher dans le guide" }).fill("fusionner des");
-    await screen.getByRole("option", { name: /^Fusionner des branches L.éditeur/ }).click();
+    await screen.getByRole("option", { name: /^Fusionner des branches Commiter/ }).click();
 
     expect(screen.router.state.location.hash).toBe("merge-branches");
   });
