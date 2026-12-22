@@ -22,7 +22,8 @@
     "documentation": "Documentation",
     "remove": "Retirer",
     "column": "Colonne",
-    "default": "Par défaut"
+    "default": "Par défaut",
+    "options": "Options"
   },
   "rules": {
     "discard": "Abandonner la nouvelle contrainte",
@@ -66,9 +67,6 @@
     "code": "Dans le code : {{code}}",
     "datesIncluded": "Dates incluses.",
     "ignoreCase": "Ignorer la casse",
-    "uniqueRows": "Deux lignes n'ont jamais la même valeur.",
-    "private": "Colonne privée",
-    "privateHint": "La console la masque par défaut ; le panneau Colonnes la montre. L'API n'en retient rien.",
     "byDatabase": "La base les vérifie à chaque écriture : une étape, l'onglet Données ou l'API ne peuvent pas écrire une ligne qui ne les respecte pas.",
     "formats": {
       "email": "Email",
@@ -140,18 +138,15 @@
     "add": "Ajouter une colonne",
     "key": "La clé de la table se change dans la vue Code.",
     "name": "Nom de la colonne {{name}}",
-    "optional": "Facultatif : {{name}}",
     "remove": "Retirer la colonne {{name}}",
     "title": "Colonnes",
     "noTarget": "Aucune table du projet n'a de clé id vers laquelle pointer.",
     "chooseTable": "Choisir une table",
-    "optionalOf": "Facultatif<hidden> : {{name}}</hidden>",
     "toTable": "Vers la table<hidden> pour {{name}}</hidden>",
     "example": "commande_id",
     "baseName": "colonne",
     "nameLabel": "Nom de la colonne<hidden> {{name}}</hidden>",
     "typeLabel": "Type<hidden> de la colonne {{name}}</hidden>",
-    "uniqueOf": "Unique<hidden> : {{name}}</hidden>",
     "uniqueWord": "unique",
     "unnamed": "Colonne {{position}}",
     "onDelete": "À la suppression<hidden> pour {{name}}</hidden>",
@@ -159,8 +154,7 @@
       "refuse": "Refuser",
       "cascade": "Supprimer aussi ces lignes",
       "empty": "Vider le champ"
-    },
-    "arrayOf": "Une liste de valeurs<hidden> : {{name}}</hidden>"
+    }
   },
   "values": {
     "of": "Valeurs de {{name}}",
@@ -233,7 +227,6 @@
     "multipleOf": "multiple de {{value, number}}",
     "pattern": "motif",
     "unique": "sans doublon",
-    "private": "privée",
     "default": "défaut : {{code}}",
     "code": "code : {{name}}"
   },
@@ -263,5 +256,20 @@
     "hint": "Écrite sur value : value.maximum >= value.minimum * 2. Nombres, texte, + - * / %, comparaisons, && || et !.",
     "addThis": "Ajouter",
     "remove": "Retirer la contrainte {{name}}"
+  },
+  "options": {
+    "of": "Options de {{name}}",
+    "add": "Ajouter une option à {{name}}",
+    "remove": "Retirer {{option}} de {{name}}",
+    "placeholder": "Ajouter une option",
+    "optional": "Facultatif",
+    "unique": "Unique",
+    "private": "Privée",
+    "array": "Liste de valeurs",
+    "primaryKey": "Clé primaire",
+    "notWithList": "pas avec une liste",
+    "notWithUnique": "pas avec Unique",
+    "label": "Options",
+    "privateHint": "La console la masque par défaut ; le panneau Colonnes la montre. L'API n'en retient rien."
   }
 }

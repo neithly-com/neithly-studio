@@ -38,7 +38,8 @@
     "accessHints": {
       "key": "A call needs the key of the API in the x-api-key header.",
       "public": "Anyone who knows the address can call it."
-    }
+    },
+    "scheduled": "Schedule"
   },
   "gone": "{{path}} can no longer be read: nothing is created.",
   "failed": "Nothing is created: {{reason}}",
@@ -99,5 +100,35 @@
   },
   "slug": "Slug",
   "folder": "Folder",
-  "folderChoose": "Choose a folder"
+  "folderChoose": "Choose a folder",
+  "schedule": {
+    "frequency": "Frequency",
+    "minutes": "Minutes",
+    "weekday": "Day",
+    "date": "Date",
+    "time": "Time",
+    "expression": "Expression",
+    "timezone": "Time zone",
+    "frequencies": {
+      "minutes": "Every N minutes",
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "custom": "Custom (cron)"
+    },
+    "summary": {
+      "minutes_one": "Every minute, {{zone}}.",
+      "minutes_other": "Every {{count}} minutes, {{zone}}.",
+      "hourly": "Every hour on the hour, {{zone}}.",
+      "daily": "Every day at {{time}}, {{zone}}.",
+      "weekly": "Every {{weekday}} at {{time}}, {{zone}}.",
+      "monthly": "Every month on day {{day}} at {{time}}, {{zone}}."
+    },
+    "utc": "UTC",
+    "zoneTime": "{{city}} time",
+    "next": "Next starts: {{starts}}",
+    "badTime": "A time is written from 00:00 to 23:59.",
+    "badExpression": "Unreadable, or never comes: five fields, minute first."
+  }
 }

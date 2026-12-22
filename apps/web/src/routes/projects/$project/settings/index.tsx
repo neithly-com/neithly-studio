@@ -19,7 +19,7 @@ export const Route = createFileRoute("/projects/$project/settings/")({
 
 /**
  * The settings of a project, in tabs (P3 A of the big test): its name, its applications and its
- * deletion; the default view of the editor; its repository.
+ * deletion; its repository; the code the tool wrote in it.
  */
 function ProjectSettingsPage() {
   const { t } = useTranslation(["projects", "common"]);

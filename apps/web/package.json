@@ -46,6 +46,7 @@
     "@tanstack/react-virtual": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
+    "cron-parser": "catalog:",
     "echarts": "catalog:",
     "i18next": "catalog:",
     "lucide-react": "catalog:",

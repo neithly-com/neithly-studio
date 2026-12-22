@@ -183,6 +183,35 @@ describe("the home of the editor", () => {
     await expect.element(other.getByText("Aucun environnement ne la suit.")).toBeVisible();
   });
 
+  it("names the file that stops a first application, not the folder of the application", async () => {
+    project = { ...project, applications: [] };
+    worker.use(
+      http.post("*/projects/:projectId/applications", () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            problem: "file_exists",
+            message: "packages/env/README.md has a draft on main already",
+            said: "packages/env/README.md",
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Nouvelle application" }).click();
+    await screen.getByRole("textbox", { name: "Nom" }).fill("Service");
+    await screen.getByRole("button", { name: "Créer l'application" }).click();
+
+    await expect
+      .element(
+        screen.getByText(
+          "Rien n'est créé : packages/env/README.md existe déjà, ou a été modifié à la main.",
+        ),
+      )
+      .toBeVisible();
+  });
+
   it("lists the changes waiting on the branch, opens them in Changements, and opens each file", async () => {
     drafts = {
       main: [

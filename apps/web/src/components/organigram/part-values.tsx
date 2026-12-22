@@ -842,7 +842,14 @@ export function ValueEditor({
   onShowCode,
   onCommit,
   action,
+  listOnClick = true,
 }: {
+  /**
+   * A click in the field of a reference opens its whole list. A side of a comparison turns it off:
+   * the list would cover the comparison under it, and the first click on that would only land on
+   * the list.
+   */
+  listOnClick?: boolean;
   label: string;
   /** A word on it at the right of its label: « Obligatoire ». */
   tag?: string | undefined;
@@ -1049,7 +1056,7 @@ export function ValueEditor({
           value={drafts.reference}
           placeholder={t("value.choose")}
           className="font-mono"
-          openOnClick
+          openOnClick={listOnClick}
           onChange={(next) => draft({ reference: next })}
           onPick={(next) => write({ reference: next })}
           onKeyDown={keys}
@@ -1299,6 +1306,7 @@ function IfCondition({
             inputFields={inputFields}
             disabled={disabled}
             complete={complete}
+            listOnClick={false}
             onShowCode={onShowCode}
             onCommit={async (input) => {
               // Checked as the writer checks a value: a name known there, an expression.
@@ -3452,6 +3460,7 @@ function VirtualColumns({
 function KeptFields({
   many,
   write: writes = false,
+  off = false,
   kept,
   virtual = [],
   columns,
@@ -3468,6 +3477,8 @@ function KeptFields({
    * its `returning` (ADR 0019).
    */
   write?: boolean;
+  /** A write with no `returning`: nothing is picked, and picking writes one. */
+  off?: boolean;
   kept: DbOperation["kept"];
   /** The columns the read computes (#519): none for a write, which gives back its own. */
   virtual?: DbOperation["virtual"];
@@ -3487,7 +3498,7 @@ function KeptFields({
   // « Aucun »: nothing checked, nothing written yet.
   const [none, setNone] = useState(false);
   // What is being written, shown until the code is read again with it: no box flashes back.
-  const key = JSON.stringify(kept ?? null);
+  const key = JSON.stringify(off ? false : (kept ?? null));
   const [pending, setPending] = useState<readonly string[]>();
   const [seen, setSeen] = useState(key);
   if (seen !== key) {
@@ -3507,7 +3518,7 @@ function KeptFields({
   }
   // The columns the code keeps that the index does not know are shown too, after the others.
   const shown = [...columns, ...(kept ?? []).filter((column) => !columns.includes(column))];
-  const checked = new Set(pending ?? (none ? [] : (kept ?? columns)));
+  const checked = new Set(pending ?? (off || none ? [] : (kept ?? columns)));
   const locked = readOnly || disabled || pending !== undefined;
   const write = async (next: readonly string[]) => {
     // All the columns of the table: `select()`, as the generator writes it.
@@ -3519,7 +3530,7 @@ function KeptFields({
     const current = kept ?? columns;
     const same =
       next.length === current.length && next.every((column, at) => current[at] === column);
-    if (same || (all && kept === undefined)) {
+    if (!off && (same || (all && kept === undefined))) {
       setNone(false);
       return;
     }
@@ -3557,7 +3568,7 @@ function KeptFields({
               <Button
                 variant="link"
                 size="xs"
-                disabled={locked || (kept === undefined && !none)}
+                disabled={locked || (!off && kept === undefined && !none)}
                 onClick={() => void write(columns)}
               >
                 {t("kept.all")}
@@ -3565,8 +3576,9 @@ function KeptFields({
               <Button
                 variant="link"
                 size="xs"
-                disabled={locked || none}
-                onClick={() => setNone(true)}
+                disabled={locked || off || none}
+                // A read keeps one field at least: a write may give nothing back.
+                onClick={() => (writes ? void write([]) : setNone(true))}
               >
                 {t("kept.none")}
               </Button>
@@ -3595,7 +3607,7 @@ function KeptFields({
             onValueChange={(next) => {
               // In the order of the table, whatever the order they were picked in.
               const wanted = new Set(next);
-              if (wanted.size === 0) setNone(true);
+              if (wanted.size === 0 && !writes) setNone(true);
               else void write(shown.filter((column) => wanted.has(column)));
             }}
           />
@@ -3870,11 +3882,14 @@ function DatabaseValues({
           onCommit={(code) => onEdit({ kind: "conflict", ...part, code })}
         />
       )}
-      {database.returned !== undefined && (
+      {/* A write that gives nothing back yet: nothing picked, when its table is known. */}
+      {writes && (database.returned !== undefined || (!readOnly && columns.length > 0)) && (
         <KeptFields
-          key={part.at}
+          // Its own key: the conflict form of an upsert, a sibling, takes that of the part.
+          key={`returned-${part.at}`}
           many={database.operation !== "insert"}
           write
+          off={database.returned === undefined}
           kept={database.returned === "all" ? undefined : database.returned}
           columns={columns}
           types={types}

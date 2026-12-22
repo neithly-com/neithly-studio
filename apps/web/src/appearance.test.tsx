@@ -134,7 +134,7 @@ describe("the icon and the colour of a project and of an environment", () => {
       }),
     );
     const screen = await renderApp("/projects/boutique/settings");
-    const colours = screen.getByRole("group", { name: "Couleur du projet" });
+    const colours = screen.getByRole("group", { name: "Couleur de l'icône" });
     await expect.element(colours.getByRole("radio", { name: "Sarcelle" })).toBeChecked();
     await expect.element(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
 

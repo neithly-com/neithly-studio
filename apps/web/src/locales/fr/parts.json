@@ -359,9 +359,16 @@
   },
   "nodeMenu": {
     "label": "Actions sur {{name}}",
+    "labelSeveral_one": "Actions sur {{count, number}} nœud",
+    "labelSeveral_many": "Actions sur {{count, number}} nœuds",
+    "labelSeveral_other": "Actions sur {{count, number}} nœuds",
     "open": "Ouvrir",
     "rename": "Renommer",
     "showCode": "Voir dans le code",
+    "wrap": "Mettre dans un bloc",
+    "takeOut": "Sortir de {{name}}",
+    "takeOutOfBlock": "Sortir du bloc",
+    "unwrap": "Retirer le bloc, garder les étapes",
     "delete": "Supprimer"
   },
   "database": {
@@ -586,7 +593,7 @@
     "all": "Tout",
     "none": "Aucun",
     "unknown": "Toutes les colonnes : le projet ne dit pas celles de sa table.",
-    "noneReturned": "Aucun champ choisi : choisissez ceux à rendre. L'écriture ne change pas avant.",
+    "noneReturned": "Aucun champ choisi : l'étape ne rend rien.",
     "noneKept": "Aucun champ choisi : choisissez ceux à garder. La lecture ne change pas avant.",
     "eachRow": "Chaque ligne : <code>{{shape}}</code>",
     "oneRow": "Une ligne : <code>{{shape}}</code>"

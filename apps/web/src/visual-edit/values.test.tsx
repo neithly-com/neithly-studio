@@ -185,6 +185,23 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toBeVisible();
   });
 
+  it("reaches the comparison of an if at the first click, the list of a side not covering it", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    const left = drawer.getByRole("group", { name: "Gauche" });
+    await left.getByRole("combobox").click();
+    // A click only puts the cursor in the field: the list opens as one types.
+    expect(screen.getByRole("listbox").elements()).toHaveLength(0);
+    const comparison = drawer.getByRole("combobox", { name: "Comparaison" });
+    await userEvent.click(comparison);
+    // The click reached the comparison: it is not read only, and its own list took the focus.
+    expect(comparison.element().contains(document.activeElement)).toBe(true);
+    await expect.element(comparison).toBeEnabled();
+    await left.getByRole("combobox").fill("inp");
+    await expect.element(screen.getByRole("listbox")).toBeVisible();
+  });
+
   it("explains under the comparison that equal to nothing is « est vide », until the right side is given", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();

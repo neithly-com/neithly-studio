@@ -2,14 +2,20 @@
 
 Un workflow est une suite d'étapes qui survit aux échecs et sait attendre.
 
-Un workflow est lancé par une **requête HTTP** ou par un **événement**.
+Un workflow est lancé par une **requête HTTP**, par un **événement**, ou **à heure fixe**.
 
-|                         | Requête HTTP                | Événement                            |
-| ----------------------- | --------------------------- | ------------------------------------ |
-| Qui attend              | L'appelant, pour la réponse | Personne                             |
-| Enregistré comme un run | Non                         | Oui, étape par étape                 |
-| Après un plantage       | La requête échoue           | Le run reprend là où il s'est arrêté |
-| Sommeil, attente        | Pas disponibles             | Disponibles                          |
+|                         | Requête HTTP                | Événement                            | Planifié                             |
+| ----------------------- | --------------------------- | ------------------------------------ | ------------------------------------ |
+| Qui attend              | L'appelant, pour la réponse | Personne                             | Personne                             |
+| Enregistré comme un run | Non                         | Oui, étape par étape                 | Oui, étape par étape                 |
+| Après un plantage       | La requête échoue           | Le run reprend là où il s'est arrêté | Le run reprend là où il s'est arrêté |
+| Sommeil, attente        | Pas disponibles             | Disponibles                          | Disponibles                          |
+
+Un workflow planifié se crée avec le déclencheur **Planifié** : choisissez à quelle fréquence il
+part (toutes les quelques minutes, chaque heure, jour, semaine ou mois, ou une expression cron de
+cinq champs) et le fuseau horaire. La fenêtre montre ses prochains départs. Il ne reçoit aucune
+entrée et n'a pas de route. Les heures manquées pendant que l'application était arrêtée donnent un
+seul run, et non un par heure manquée.
 
 Pour un long travail lancé par une requête, laissez la requête émettre un événement, et répondez
 aussitôt.

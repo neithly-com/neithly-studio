@@ -2838,6 +2838,37 @@ describe("the tests of the branch", () => {
       .toBeVisible();
   });
 
+  it("opens its details on the step that failed, its errors first, the steps that passed folded", async () => {
+    resetDrafts();
+    const noise = Array.from({ length: 80 }, (_, line) => `progress line ${line}`).join("\n");
+    const job = testJob("failed");
+    job.steps = [
+      { ...job.steps[0]!, output: "" },
+      { ...job.steps[1]!, output: "Packages: +412 from the install" },
+      {
+        ...job.steps[2]!,
+        output: `${noise}\nsrc/app.module.ts(4,10): error TS2307: Cannot find module 'x'.\nDone in 3s`,
+      },
+    ];
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs: [job] })),
+    );
+    const screen = await renderApp(editor);
+    const popup = await openBadge(screen, /^Tests en échec/, "Tests de la branche main");
+    await popup.getByRole("button", { name: "Voir le détail" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Tests de main" });
+    await expect.element(dialog.getByText("échec : Tests")).toBeVisible();
+    // The error is shown at the top, with no scrolling through the log.
+    const errors = dialog.getByRole("group", { name: /^Erreurs de l’étape/ });
+    await expect.element(errors).toBeVisible();
+    expect(errors.element().textContent).toContain("error TS2307: Cannot find module 'x'.");
+    expect(errors.element().textContent).not.toContain("progress line 5");
+    // The step that passed is a line, its log one click away.
+    await expect.element(dialog.getByText("Packages: +412 from the install")).not.toBeVisible();
+    await dialog.getByText(/Installation/).click();
+    await expect.element(dialog.getByText("Packages: +412 from the install")).toBeVisible();
+  });
+
   // « Tests en échec » on a project whose code was fine (demo apps): the tool gives no database.
   it("says tests stopped for want of a database, not that they failed", async () => {
     resetDrafts();

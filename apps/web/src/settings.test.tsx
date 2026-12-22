@@ -156,6 +156,37 @@ describe("the settings", () => {
     });
   });
 
+  it("sets the options of the code editor (formatting, lint, wrapping, size, colours)", async () => {
+    const screen = await renderApp("/settings");
+    const format = screen.getByRole("switch", { name: "Formater en enregistrant" });
+    const lint = screen.getByRole("switch", { name: "Afficher les erreurs du linter" });
+    const wrap = screen.getByRole("switch", { name: "Couper les lignes longues" });
+    // The defaults: no formatting on save, the linter's errors shown, lines not wrapped.
+    await expect.element(format).not.toBeChecked();
+    await expect.element(lint).toBeChecked();
+    await expect.element(wrap).not.toBeChecked();
+    await expect
+      .element(format)
+      .toHaveAccessibleDescription(
+        "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
+      );
+    expect(pressed(screen, "Taille du code")).toEqual(["Moyenne"]);
+    expect(pressed(screen, "Couleurs du code")).toEqual(["Comme la console"]);
+
+    await format.click();
+    await lint.click();
+    await wrap.click();
+    await choose(screen, "Taille du code", "Grande");
+    await choose(screen, "Couleurs du code", "Toujours sombre");
+    expect(getPreferences()).toMatchObject({
+      formatOnSave: true,
+      codeLint: false,
+      codeWrap: true,
+      codeSize: "large",
+      codeColors: "dark",
+    });
+  });
+
   it("shows the example date in the format and the zone chosen", async () => {
     // Held still: the page and the test each read the clock, and a second could go by in between.
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -239,7 +270,8 @@ describe("the settings", () => {
         .getByRole("button", { name: "Tout réinitialiser" })
         .element()
         .getBoundingClientRect();
-      const line = heading.element().parentElement!.getBoundingClientRect();
+      // The line holds the title, its note under it, and the button.
+      const line = heading.element().parentElement!.parentElement!.getBoundingClientRect();
       if (width === 1280) {
         expect(reset.top, "on the line of the title").toBeLessThan(title.bottom);
         expect(reset.right, "at its end").toBeCloseTo(line.right, 0);
