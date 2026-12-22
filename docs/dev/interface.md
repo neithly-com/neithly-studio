@@ -94,6 +94,9 @@ forms; this guide says how they look and respond.
   still loading shows a spinning icon, never the last one known. A job of the tool (a deployment,
   the checks, the tests) wears the icon of the run status of its outcome (`JobStatusIcon`), never an
   icon and a color of its own. A term and its value in a `<dl>` is a `Fact` (`components/ui/fact.tsx`).
+- A page that lists consequences or conflicts puts the risk first, in a warning `Consequence`, and
+  folds the detail in `<details>` cards (`Summary`), closed until opened. A conflicting file is a card
+  with a status chip: an icon and a word, never a color alone (`conflict-files.tsx`).
 - The environments: Local green, Dev blue, Staging amber, Production pink or purple.
 - Code, logs, events and charts are colored. A block of code is highlighted, never plain gray.
 
