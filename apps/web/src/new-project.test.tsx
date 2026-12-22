@@ -663,6 +663,9 @@ describe("the first start of a new monorepo, once its repository is made", () =>
 
     await start.getByRole("button", { name: "Ouvrir l'éditeur" }).click();
     await expect.poll(() => screen.router.state.location.pathname).toBe(editor);
+    // The editor reads the index as it opens. Left pending, that read reaches the next test's
+    // handlers, which the page of this one outlives, and is counted there.
+    await expect.poll(() => asked.index).toEqual(["main"]);
   });
 
   it("says it cannot follow it when the jobs cannot be read, and opens the editor when asked", async () => {
