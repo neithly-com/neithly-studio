@@ -8,9 +8,9 @@ on:
   pull_request:
   # The merge queue of dev (Settings > Rules) tests the merge of a pull request with the ones ahead
   # of it, on a branch gh-readonly-queue/dev/…, and merges only if this workflow passes there.
-  # It runs `ci` and `web-tests` only (the jobs that read the merge itself): e2e, bootstrap and
-  # images already ran on the pull request, and repeating them for each entry kept the queue
-  # waiting on the runners for an hour.
+  # It runs `ci`, `web-tests` and `generated-project` only (the jobs that read the merge itself):
+  # e2e, bootstrap, images and check-project already ran on the pull request, and repeating them
+  # for each entry kept the queue waiting on the runners for an hour.
   merge_group:
 
 concurrency:
@@ -284,7 +284,7 @@ jobs:
   # A project that the generator writes, installed and typechecked as its user would. The merge
   # queue ran only `ci`, which never reads a generated file, so a base that did not compile in a
   # project (the `rowCount` of PR 954) reached staging. The full check of a generated project
-  # (lint, tests, build) stays in `pnpm --filter @repo/generator check-project`, minutes longer.
+  # (lint, tests, build) is the job below, too long for the queue.
   generated-project:
     needs: changes
     if: needs.changes.outputs.generator == 'true'
@@ -317,12 +317,30 @@ jobs:
         working-directory: ${{ runner.temp }}/boutique
         run: pnpm turbo run typecheck
 
+  # The generated projects, whole, as their users run them: the small ones, then the boutique with
+  # its second API, its tests and those of the workflow engine, which run nowhere else (ADR 0056).
+  # check-project starts the containers of the projects itself.
+  check-project:
+    needs: changes
+    # On dev too, unlike e2e: two pull requests that pass apart can break a project together, and a
+    # promotion to staging asks for this job on the commit it promotes.
+    if: needs.changes.outputs.generator == 'true' && github.event_name != 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Generate the projects and check them whole
+        run: pnpm --filter @repo/generator check-project
+
   # The one check the merge queue and the rules of dev require. The jobs above are independent
   # checks: requiring only `ci` let a pull request through while web-tests, e2e, bootstrap or
   # images were still running or had failed. A job skipped by `changes` is fine; a failed or
   # cancelled one is not.
   gate:
-    needs: [changes, ci, web-tests, e2e, bootstrap, images, generated-project]
+    needs: [changes, ci, web-tests, e2e, bootstrap, images, generated-project, check-project]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

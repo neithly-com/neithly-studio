@@ -14,7 +14,7 @@ export type Plan = {
   web: boolean;
   /** The e2e (`@repo/e2e#e2e`) can see the change. */
   e2e: boolean;
-  /** The monorepo that the generator writes can change: it is generated and typechecked. */
+  /** The monorepo that the generator writes can change: it is generated, and checked whole. */
   generator: boolean;
 };
 
@@ -54,11 +54,16 @@ function isDocumentation(file: string) {
 const isGuide = (file: string) => file.startsWith("docs/user/");
 
 /**
- * What a generated project is made of: the generator with its `base/`, and the definition it reads.
- * Documentation in them is copied too (see isDocumentation), but cannot break a typecheck.
+ * What `check-project` reads: the generator with its `base/`, the definition, and the contract of
+ * the admin API, which it runs against the answers of the generated apps. The Markdown of the base
+ * counts, as the project checks its format; the READMEs of the two packages are in no project.
+ *
+ * The TypeScript project is the only one the tool generates. An application of another kind is
+ * copied from an extension, which is not in this repository.
  */
 const isGenerated = (file: string) =>
-  /^packages\/(generator|definition)\//.test(file) && !file.endsWith(".md");
+  (/^packages\/(generator|definition)\//.test(file) && !isDocumentation(file)) ||
+  file === "packages/schemas/src/admin.ts";
 
 /** The plan of a pull request, from its files and the tasks turbo finds affected by them. */
 export function plan(files: readonly string[], affected: ReadonlySet<string>): Plan {
