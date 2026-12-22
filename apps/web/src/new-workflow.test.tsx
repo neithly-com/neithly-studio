@@ -425,13 +425,13 @@ describe("a new workflow", () => {
     await expect
       .element(path)
       .toHaveAccessibleDescription(
-        ":orderId et :line deviennent des champs texte de l'entrée du workflow, que la route lit dans le chemin.",
+        ":orderId et :line deviennent des champs de l'entrée du workflow, que la route lit dans le chemin.",
       );
     await path.fill("/orders/:id/ship");
     await expect
       .element(path)
       .toHaveAccessibleDescription(
-        ":id devient un champ texte de l'entrée du workflow, que la route lit dans le chemin.",
+        ":id devient un champ de l'entrée du workflow, que la route lit dans le chemin.",
       );
     await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
     await dialog.getByRole("button", { name: "Créer" }).click();

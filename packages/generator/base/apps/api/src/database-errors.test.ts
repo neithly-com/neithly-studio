@@ -86,6 +86,18 @@ class RefusalProbeController {
     return "deleted";
   }
 
+  @Get("cast")
+  async probeCast(@Query("value") value: string, @Query("type") type: string) {
+    await this.db.execute(sql`select cast(${value}::text as ${sql.raw(type)})`);
+    return "read";
+  }
+
+  @Get("code")
+  async probeCode() {
+    await this.db.execute(sql`insert into refusal_probe_codes values ('long')`);
+    return "added";
+  }
+
   @Get("missing")
   async probeMissing() {
     await this.db.execute(sql`select * from refusal_probe_nowhere`);
@@ -117,6 +129,10 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
         site_id uuid not null references refusal_probe_sites (id)
       )
     `);
+    await db.execute(sql`drop type if exists refusal_probe_state`);
+    await db.execute(sql`create type refusal_probe_state as enum ('open', 'done')`);
+    await db.execute(sql`drop table if exists refusal_probe_codes`);
+    await db.execute(sql`create table refusal_probe_codes (code varchar(2))`);
     await db.execute(sql`create table refusal_probe_owners (id uuid primary key)`);
     await db.execute(sql`
       create table refusal_probe_keys (
@@ -191,6 +207,22 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
     const { body } = await get(path).expect(400);
 
     expect(body).toEqual({ statusCode: 400, message });
+  });
+
+  it.each([
+    ["refusal_probe_state", "gone", "A value is not one of the values of refusal_probe_state."],
+    ["date", "tomorrowish", "A value is not a valid date or time."],
+    ["date", "2026-13-45", "A value is not a valid date or time."],
+  ])("answers 400 for a value no %s: %s", async (type, value, message) => {
+    const { body } = await get("cast").query({ type, value }).expect(400);
+
+    expect(body).toEqual({ statusCode: 400, message });
+  });
+
+  it("answers 400 for a text longer than its column", async () => {
+    const { body } = await get("code").expect(400);
+
+    expect(body).toEqual({ statusCode: 400, message: "A text is too long for its column." });
   });
 
   it("answers another error of the database as a 500, logged under what Postgres said", async () => {

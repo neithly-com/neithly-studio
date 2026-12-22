@@ -139,6 +139,11 @@ export class DatabaseErrorFilter extends BaseExceptionFilter {
     const postgres = postgresErrorOf(error);
     const refusal = postgres && refusalOf(postgres);
     if (refusal) {
+      // An unreadable value may be the server's own (a sum out of range in a step): kept in the
+      // logs, under what Postgres said.
+      if (refusal.status === Number(HttpStatus.BAD_REQUEST)) {
+        this.logger.warn({ err: error, code: postgres.code }, postgres.message);
+      }
       super.catch(new HttpException(refusal.message, refusal.status), host);
       return;
     }
