@@ -1,7 +1,17 @@
 import "reflect-metadata";
+import { Logger } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, onTestFinished } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { z } from "zod";
 
 import { defineNode, defineProvider, defineRoute } from "./index";
@@ -181,6 +191,42 @@ describe("the routes of an extension in a NestJS app", () => {
     const answer = await request((await app([demo()])).getHttpServer()).get("/failing");
     expect(answer.status).toBe(500);
     expect(JSON.stringify(answer.body)).not.toContain("secret detail");
+  });
+
+  it("writes why in the log of the app when a handler throws", async () => {
+    const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => written.mockRestore());
+
+    await request((await app([demo()])).getHttpServer()).get("/failing");
+
+    expect(written).toHaveBeenCalledWith(
+      { err: expect.any(Error), route: "GET /failing of demo" },
+      expect.stringContaining("secret detail"),
+    );
+  });
+
+  // The values of a query are those of the caller: an email, a password hash.
+  it("writes what Postgres said of a failed query, never its values", async () => {
+    const written = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => written.mockRestore());
+    const cause = new Error("relation does not exist");
+    const failed = Object.assign(new Error("Failed query: select ada@b.c", { cause }), {
+      params: ["ada@b.c"],
+    });
+    const throwing = demo();
+    for (const route of throwing.routes ?? []) {
+      if (route.path !== "/failing") continue;
+      route.handle = () => {
+        throw failed;
+      };
+    }
+
+    await request((await app([throwing])).getHttpServer()).get("/failing");
+
+    expect(written).toHaveBeenCalledWith(
+      { err: cause, route: "GET /failing of demo" },
+      "relation does not exist",
+    );
   });
 
   it("applies the overrides of the person: path, access, rate limit", async () => {
