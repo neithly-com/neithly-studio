@@ -16,6 +16,7 @@ import {
 import type { Project, Projects } from "#src/api/generated/api.schemas";
 import { FirstStart, FollowInstall, FollowLink, type StartStep } from "#src/components/first-start";
 import { errorMessage, FormError } from "#src/components/form";
+import { Missing } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
@@ -34,9 +35,10 @@ import { Input } from "#src/components/ui/input";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { formatMs } from "#src/lib/format";
 import { homeLink, projectEditorLink, projectSettingsLink } from "#src/lib/links";
+import { useCanCreateProjects } from "#src/lib/rights";
 import { useStaysOn } from "#src/lib/ui/stays-on";
 
-export const Route = createFileRoute("/projects/new/")({ component: NewProjectPage });
+export const Route = createFileRoute("/projects/new/")({ component: NewProjectRoute });
 
 type FieldName = "name" | "defaultBranch" | "url" | "token";
 type Errors = Partial<Record<FieldName, string>>;
@@ -49,6 +51,27 @@ type Phase = "idle" | "project" | "repository" | "failed" | "started";
 
 /** A project with its repository: what its first start follows, and how long the requests took. */
 type Started = { project: Project; branch: string; from: string; took: number };
+
+/** For whoever may create a project (ADR 0066): the API refuses the others, and so does this page. */
+function NewProjectRoute() {
+  const { t } = useTranslation(["projects", "common"]);
+  const title = t("common:actions.newProject");
+  if (useCanCreateProjects()) {
+    return <NewProjectPage />;
+  }
+  return (
+    <>
+      <PageTitle parts={[title]} />
+      <PageHeader
+        crumbs={[{ label: t("common:nav.projects"), link: homeLink() }, { label: title }]}
+      />
+      <PageBody width="form">
+        <PageHeading>{title}</PageHeading>
+        <Missing>{t("home.adminsCreate")}</Missing>
+      </PageBody>
+    </>
+  );
+}
 
 /**
  * A new project on one page (mockup V3-projet-nouveau): where its code starts, its name, and for a

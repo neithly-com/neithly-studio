@@ -168,7 +168,13 @@ export class DevService {
     {
       change,
       anyway = false,
-    }: { change?: (tx: Tx) => Promise<unknown>; anyway?: boolean | undefined } = {},
+      again = false,
+    }: {
+      change?: (tx: Tx) => Promise<unknown>;
+      anyway?: boolean | undefined;
+      /** This deploy already makes up for one that was not written: it asks for no other. */
+      again?: boolean | undefined;
+    } = {},
   ) {
     const plan = { ...asked, apis: await this.onItsBranch(asked) };
     const { projectId } = plan.environment;
@@ -187,8 +193,9 @@ export class DevService {
         await this.write(tx, plan, new Map(apps.map((app) => [app.id, app.port])));
       });
     } catch (error) {
-      // The executor runs what is not written: it is asked again for what is.
-      this.inBackground(projectId, () => this.redeploy(projectId));
+      // The executor runs what is not written: it is asked again for what is. Once only: a write
+      // that keeps failing would deploy without end.
+      if (!again) this.inBackground(projectId, () => this.redeploy(projectId, { again: true }));
       throw error;
     }
     return job;
@@ -276,7 +283,7 @@ export class DevService {
    */
   async redeploy(
     projectId: string,
-    { branch, anyway }: { branch?: string; anyway?: boolean } = {},
+    { branch, anyway, again }: { branch?: string; anyway?: boolean; again?: boolean } = {},
   ) {
     return this.deploys.run(projectId, async () => {
       const plan = await this.db.transaction(async (tx) => {
@@ -299,7 +306,7 @@ export class DevService {
         if (branch !== undefined && (environment.branch ?? DEV_BRANCH) !== branch) return undefined;
         return this.plan(tx, environment);
       });
-      return plan && this.deploy(plan, { anyway });
+      return plan && this.deploy(plan, { anyway, again });
     });
   }
 

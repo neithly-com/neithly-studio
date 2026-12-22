@@ -82,10 +82,11 @@
   },
   "uninstall": {
     "title": "Uninstall {{name}}?",
-    "text": "Its folder is removed from the server. It can be imported again from {{repository}}.",
     "confirm": "Uninstall",
     "busy": "Uninstalling…",
-    "failed": "Uninstalling failed: {{reason}}"
+    "failed": "Uninstalling failed: {{reason}}",
+    "lost": "Its folder is removed from the server.",
+    "kept": "It can be imported again from {{repository}}."
   },
   "importDialog": {
     "title": "Import an extension",
@@ -125,7 +126,7 @@
     }
   },
   "add": {
-    "pickApps": "Pick the applications",
+    "pickApps": "Pick at least one application to see what the module writes.",
     "open": "Add to the applications of {{project}}",
     "openProject": "Open a project to add this module to its applications.",
     "title": "Add {{name}} to {{project}}",
@@ -139,7 +140,6 @@
     "otherKind": "A {{kind}} application: not made for this module",
     "settings": "Settings",
     "preview": "What it writes",
-    "pickApps": "Pick at least one application to see what the module writes.",
     "previewing": "Reading what the module would write…",
     "previewFailed": "What the module would write could not be read: {{reason}}",
     "files": "{{added}} files added, {{changed}} changed and {{removed}} removed, on a new branch from {{branch}}.",
@@ -182,7 +182,12 @@
     "busy": "Removing…",
     "confirm": "Remove on a new branch",
     "failed": "The module was not removed: {{reason}}",
-    "done": "{{name}} is removed on the branch {{branch}}. Review it and merge it from the editor."
+    "done": "{{name}} is removed on the branch {{branch}}. Review it and merge it from the editor.",
+    "question": "Remove {{name}} from {{project}}?",
+    "leaves": "What goes",
+    "stays": "What stays",
+    "problems": "What prevents the removal",
+    "warnings": "Good to know"
   },
   "routes": {
     "open": "Routes",

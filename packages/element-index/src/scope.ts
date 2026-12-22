@@ -37,6 +37,21 @@ export function namesAt(text: string, offset: number, call?: number): ScopeName[
   return reachableAt(sourceOf(text), offset, call);
 }
 
+/**
+ * The name a new condition tests, among the names in scope at a place: the input of the workflow
+ * when the code has it there, else the first name in scope (the result of a step, a loop
+ * variable), never one only passed to a step or declared at the top of the file. `input` when
+ * none is known: what `run` takes. A name no code declares fails the checks with TS2304.
+ */
+export function startingName(names: readonly ScopeName[]): string {
+  return (
+    (
+      names.find((name) => name.origin === "input" && !name.passed) ??
+      names.find((name) => name.origin !== "module" && !name.passed)
+    )?.name ?? "input"
+  );
+}
+
 /** {@link namesAt} on a file already read: the names in scope, then those that can be passed. */
 export function reachableAt(source: Source, offset: number, call?: number): ScopeName[] {
   const own = scopeAt(source, offset);

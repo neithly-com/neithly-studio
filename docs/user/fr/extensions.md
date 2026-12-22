@@ -36,7 +36,7 @@ Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des 
 
 Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes portent une étiquette à son nom.
 
-Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas.
+Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas. Les étapes qui appellent encore `runExtensionNode(…)`, l'ancienne forme, sont converties en ces fonctions dans la même branche quand l'outil est sûr qu'elles disent la même chose ; les autres marchent toujours telles quelles.
 
 ## Modifier ou retirer un module
 

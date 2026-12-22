@@ -13,29 +13,41 @@ as the tool is up, and after updating a tool that had no accounts yet.
 
 ## Invite people
 
-An admin opens **People** in the sidebar. Each person has a role, which an admin changes there:
+An admin opens **People** in the sidebar. Each person has a role:
 
-- **Admin** does everything, and manages the people. At least one admin always remains.
-- **Developer** builds: edits the code, deploys, acts on the runs.
-- **Reader** reads everything and changes nothing.
+- **Admin** sees every project, creates them, and manages the people. At least one admin always remains.
+- **Developer** edits the code, deploys and acts on the runs of their projects.
+- **Reader** reads their projects and changes nothing.
 
-To invite someone, pick a role and choose **Make a link**, then give the link to the person as you
-like: no email is sent. The link is shown only once, works once, and ends after 7 days. The person
-opens it, gives a name, an email address and a password, and is signed in. **Pending links** lists
-the links that wait, and each can be revoked. **Remove** signs a person out at once and closes their
-account; what they did in the projects stays.
+A developer or a reader sees only the projects an admin gives them: the others are nowhere in their
+console. Only an admin creates a project.
 
-Other things an admin does to a person, in **People**:
+To invite someone, choose **Invite someone**, pick a role and tick the projects, then
+**Create the link** and give it to the person as you like: no email is sent. The link works once, and
+ends after 7 days. The person opens it, gives a name, an email address and a password, and is signed
+in, with their projects. **Invitations waiting** lists the links not used yet, with their role, their
+projects, who made them and when: copy a link again there, or revoke it.
+
+The pencil of a person changes their role and their projects.
+
+After an update from a version where everyone saw every project, the developers and the readers see
+none until an admin gives them theirs: **People** marks them **No project**. A link made before that
+update still works, but can no longer be shown: revoke it and make another if you lost it.
+
+Other things an admin does to someone else, from the **…** of their row in **People**:
 
 - **Reset the password**: makes a link for someone who forgot theirs. It works once and ends after an
   hour. Choosing **Stop the current password** also signs them out everywhere now, for an account that
   may be in other hands. No email is sent: give the link as you like, it is shown only once.
-- **Disable**: the person is signed out at once and cannot sign in again, by password, passkey, GitHub
-  or API key, until you **Enable** them. Nothing they made is lost. You cannot disable yourself, nor the
-  last admin.
-- **Hand the admin role over**: they become an admin and you become a developer, in one move.
-- **Activity**: the sign-ins and sensitive changes of every account (password, address, role,
-  passkeys, GitHub, devices signed out), kept for 180 days.
+- **Disable the account**: the person is signed out at once and cannot sign in again, by password, passkey, GitHub
+  or API key, until you **Enable** it. Nothing they made is lost.
+- **Hand the admin role over**: they become an admin and you become a developer, in one move. You keep
+  every project there is.
+- **Remove from the tool**: the person is signed out at once and their account is closed; what they did
+  in the projects stays.
+
+**Activity**, at the bottom of the page, lists the sign-ins and sensitive changes of every account (password, address, role,
+passkeys, GitHub, devices signed out), kept for 180 days.
 
 A new password must be 8 characters at least, not one that everybody tries first (`password123`,
 `12345678`…), and not made of the person's name or email address.

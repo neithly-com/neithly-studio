@@ -906,6 +906,7 @@ export function FilePane({
       .flatMap((element): KnownNode[] => {
         if (element.kind !== "node" || element.extension === undefined) return [];
         const label = element.label?.[french ? "fr" : "en"] ?? element.slug;
+        const call = element.calledAs?.find((each) => appSource === `apps/${each.app}/src/`);
         return [
           {
             extension: element.extension,
@@ -916,12 +917,13 @@ export function FilePane({
             ...(element.icon === undefined ? {} : { icon: element.icon }),
             fields: (element.schema?.fields ?? [])
               .filter((field) => field.parent === undefined)
-              .map((field) => ({ name: field.name, type: field.type })),
+              .map(({ name, type, array, optional }) => ({ name, type, array, optional })),
+            ...(call ? { call: { object: call.object, function: call.function } } : {}),
           },
         ];
       })
       .toSorted((a, b) => a.label.localeCompare(b.label));
-  }, [index.data, i18n.language]);
+  }, [index.data, i18n.language, appSource]);
 
   // The tables a database step can name, as the file would import them: a package's from the
   // package (`@repo/db`, as the reader resolves it), its application's from their file.
