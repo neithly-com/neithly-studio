@@ -30,7 +30,7 @@ export class PeopleAccessController {
 
   /**
    * « Modifier l'accès »: the role of a person who signs in to the applications, and whether they
-   * are blocked (revision 25, ADR 0069), in a protected environment too.
+   * are blocked (revision 26, ADR 0069), in a protected environment too.
    */
   @Patch()
   @AdminOnly()

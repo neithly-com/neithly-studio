@@ -110,7 +110,7 @@ describe("projectFiles", () => {
     expect(pathsOf(starter).filter((path) => /user\.guard|auth-users/.test(path))).toEqual([]);
   });
 
-  // The piece goes to projects made before revision 25 too, whose `createAdmin` is not rewritten.
+  // The piece goes to projects made before revision 26 too, whose `createAdmin` is not rewritten.
   it("hands the admin API no option an older one refuses, with the people who sign in", async () => {
     for (const pieces of [["users"], ["users", "engine"]] as const) {
       const files = await projectFiles("Boutique", { pieces: [...pieces], apps: api });

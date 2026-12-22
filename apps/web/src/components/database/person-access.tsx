@@ -24,7 +24,7 @@ import { statusOf } from "#src/lib/runs/runs";
 /** The table of the people who sign in to the applications of a project (ADR 0069). */
 const PEOPLE_TABLE = "auth_users";
 /** The first revision whose admin API changes the access of a person by a route of its own. */
-const PEOPLE_REVISION = 25;
+const PEOPLE_REVISION = 26;
 
 /** Whether the access of the people of `table` is changed by that route in this environment. */
 export const holdsPeople = (table: AdminTablesTablesItem, revision: number) =>

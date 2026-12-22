@@ -1,4 +1,5 @@
 import type {
+  AdminCalls,
   AdminWorkflows,
   Application,
   EnvironmentHealth,
@@ -6,6 +7,7 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { i18n } from "#src/i18n/i18n";
 import { lastUpOf } from "#src/lib/environment";
+import { failuresOf, latest, type Recent, recentOf } from "#src/lib/runs/calls";
 
 /** What starts a version of a workflow, as its description gives it. */
 export interface Trigger {
@@ -86,10 +88,13 @@ export interface WorkflowRow {
   older: number;
   /** Its versions, the newest first. */
   versions: number[];
-  /** Runs inside the request that triggers it: none to count. */
+  /** Runs inside the request that triggers it: it leaves no run, only calls. */
   inRequest: boolean;
-  /** Its runs of the last hours, and those that failed; null when the reader does not count them. */
-  recent: { hours: number; runs: number; failed: number } | null;
+  /**
+   * Its runs of the last hours, and those that failed, with its calls once the app counts them
+   * (revision 25); null when the reader does not count them.
+   */
+  recent: (Recent & { hours: number }) | null;
   lastRunAt: string | null | undefined;
   lastFailedAt: string | null | undefined;
   enabled: boolean;
@@ -150,11 +155,14 @@ export function workflowGroups({
   applications,
   plan,
   workflows,
+  calls,
   health,
 }: {
   applications: Application[];
   plan: EnvironmentPlan | undefined;
   workflows: AdminWorkflows | undefined;
+  /** The calls of the last hours, from revision 25. */
+  calls?: AdminCalls | undefined;
   health: EnvironmentHealth | undefined;
 }): WorkflowGroup[] {
   const read = new Map((workflows?.workflows ?? []).map((item) => [item.slug, item]));
@@ -162,14 +170,13 @@ export function workflowGroups({
   const late = new Map(
     (environment?.overdue?.workflows ?? []).map((item) => [item.slug, item] as const),
   );
-  const factsOf = (slug: string) => {
+  const factsOf = (slug: string, inRequest = false) => {
     const item = read.get(slug);
+    const called = calls?.workflows.find((workflow) => workflow.slug === slug);
     return {
-      recent: item?.recent
-        ? { hours: item.recent.hours, runs: item.recent.runs, failed: item.recent.failed }
-        : null,
+      recent: recentOf(slug, item?.recent, calls, inRequest),
       lastRunAt: item?.lastRunAt,
-      lastFailedAt: item?.lastFailedAt,
+      lastFailedAt: latest(item?.lastFailedAt, called?.lastFailedAt),
       enabled: item?.enabled ?? true,
       late: late.get(slug) ? { runs: late.get(slug)!.runs, oldest: late.get(slug)!.oldest } : null,
     };
@@ -199,7 +206,7 @@ export function workflowGroups({
             older: Math.max(0, workflow.versions.length - 1),
             versions: newestFirst(workflow.versions),
             inRequest: workflow.inRequest,
-            ...factsOf(workflow.slug),
+            ...factsOf(workflow.slug, workflow.inRequest),
           } satisfies WorkflowRow,
           starts: current?.trigger.type === "http",
           event: current?.trigger.type === "event" ? current.trigger.event : undefined,
@@ -246,7 +253,7 @@ export type WorkflowFilter = "all" | "failing" | "late" | "disabled";
 
 export const keepsRow: Record<WorkflowFilter, (row: WorkflowRow) => boolean> = {
   all: () => true,
-  failing: (row) => (row.recent?.failed ?? 0) > 0,
+  failing: (row) => failuresOf(row.recent) > 0,
   late: (row) => row.late !== null,
   disabled: (row) => !row.enabled,
 };

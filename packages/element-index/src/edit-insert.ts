@@ -337,6 +337,12 @@ function checkPart(
     case "fail":
       checkStatus(part.status);
       break;
+    case "lock":
+      // Outside a block the engine would let the lock go at once: the part is not offered there.
+      if (transactionAt(workflow, at) === undefined) refuse(say("part.lockOutsideTransaction"));
+      if (!IDENTIFIER.test(part.scope)) refuse(say("part.lockScope", { name: part.scope }));
+      checkExpression(part.value, say("valueName.lockValue"));
+      break;
     case "launch":
       if (part.workflow.trim() === "" || /[\n\r]/.test(part.workflow)) {
         refuse(say("part.notWorkflow", { name: part.workflow }));
@@ -378,6 +384,8 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
       return [`await emit(${part.event.local}, {});`];
     case "launch":
       return [`await launch(${quoted(part.workflow)}, {});`];
+    case "lock":
+      return [`await lock(${quoted(part.scope)}, ${part.value});`];
     case "return":
       return [`return ${part.value ?? "{}"};`];
     case "fail":

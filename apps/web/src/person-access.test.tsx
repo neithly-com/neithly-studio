@@ -69,7 +69,7 @@ const ofRevision = (revision: number) =>
 const worker = mockApi(
   isProtected(true),
   getReadEnvironmentEngineMockHandler(engine),
-  ofRevision(25),
+  ofRevision(26),
   getReadEnvironmentTablesMockHandler({ ...tables, tables: [people, ...tables.tables] }),
   getListEnvironmentRowsMockHandler(() => ({ rows: [lea], total: 1 })),
   getChangePersonAccessMockHandler(async ({ request }) => {
@@ -215,7 +215,7 @@ describe("the access of a person where the rows are read only", () => {
           HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
         ),
     ],
-    ["by an application of before revision 25", () => ofRevision(24)],
+    ["by an application of before revision 26", () => ofRevision(25)],
     ["where the row itself is written", () => isProtected(false)],
   ])("is not offered %s", async (_, handler) => {
     worker.use(handler());

@@ -7,6 +7,7 @@ import { relativeTo, SCRIPT } from "./move-imports";
 import { importsOf } from "./read-file";
 import { say } from "./say";
 import { argumentsOf, children } from "./syntax";
+import { ignoreCaseCode } from "./table-checks";
 import type { IndexedTable } from "./types";
 import { calleeOf } from "./workflow";
 
@@ -109,6 +110,8 @@ export interface NewColumn {
   onDelete?: OnDelete;
   /** No two rows hold the same value. */
   unique?: boolean;
+  /** With `unique`, on a text: `Ann` and `ann` are the same value. */
+  ignoreCase?: boolean;
   /** A list of values of its type (`.array()` of Postgres), not a relation, with no default. */
   array?: boolean;
 }
@@ -333,6 +336,9 @@ export function checkNewColumn(column: NewColumn): string | undefined {
   if (!NEW_COLUMN_TYPES.includes(type)) {
     return say("create.type", { type, types: NEW_COLUMN_TYPES.join(", ") });
   }
+  if (column.ignoreCase && (type !== "string" || column.array)) {
+    return say("table.ignoreCaseColumn", { name });
+  }
   if (type === "enum") {
     const values = column.values ?? [];
     if (values.length === 0) return say("create.choicesNone", { name });
@@ -464,7 +470,8 @@ export function columnCode(column: NewColumn, table: string): ColumnCode {
   if (!column.optional) call += ".notNull()";
   const written = column.default === undefined ? undefined : newDefault(column, column.default);
   if (written && "call" in written) call += `.${written.call}`;
-  if (column.unique) call += ".unique()";
+  // Ignoring case, its uniqueness is an index of the table instead.
+  if (column.unique && !column.ignoreCase) call += ".unique()";
   if (code.references) call += referenceCall(code.references, column.onDelete);
   return { call, pg, ...code };
 }
@@ -488,6 +495,12 @@ function tableSource(table: NewTable) {
     }
     return `  ${column.name}: ${code.call},`;
   });
+  const lowered = table.columns.filter((column) => column.unique && column.ignoreCase);
+  const indexes = lowered.map((column) => {
+    const name = `${table.name}_${column.name}_lower_unique`;
+    return `    ${ignoreCaseCode(name, "table", [{ name: column.name, lowered: true }])},`;
+  });
+  if (indexes.length > 0) pg.add("uniqueIndex");
   const own = [...imports]
     .toSorted(([, a], [, b]) => a.localeCompare(b))
     .map(([variable, from]) => `import { ${variable} } from ${quoted(from)};`);
@@ -501,7 +514,7 @@ function tableSource(table: NewTable) {
     "  id: uuid().primaryKey().default(sql`uuidv7()`),",
     ...columns,
     "  created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),",
-    "});",
+    ...(indexes.length > 0 ? ["}, (table) => [", ...indexes, "]);"] : ["});"]),
     "",
   ].join("\n");
 }
@@ -581,6 +594,13 @@ function exportTable(writer: Writer, name: string) {
   if (exports.some((node) => fromOf(node) === own))
     refuse(say("create.schemaExports", { file: own }));
   const line = `export * from ${quoted(own)};`;
+  // What the schema of a database with no table holds to stay a module: the table takes its place,
+  // and the lint refuses it beside an export.
+  const empty = exports.find((node) => /^export\s*\{\s*\};?$/.test(source.of(node)));
+  if (empty) {
+    writer.change(empty.from, empty.to, line);
+    return;
+  }
   const last = exports.filter((node) => fromOf(node)?.startsWith("./tables/")).at(-1);
   if (last) {
     const end = writer.lineAt(last.to).to;

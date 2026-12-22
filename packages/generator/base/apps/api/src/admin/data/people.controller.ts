@@ -40,7 +40,7 @@ const accessResponse = z
 const isRole = (role: string): role is never => (ROLES as readonly string[]).includes(role);
 
 /**
- * The access of a person who signs in to the APIs (revision 25): their role, and whether they are
+ * The access of a person who signs in to the APIs (revision 26): their role, and whether they are
  * blocked. ADMIN_DATA_WRITES does not close it, unlike the rows of the tables: a role is given in
  * production without opening every table. Whoever has the admin key may give any role.
  */

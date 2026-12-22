@@ -103,7 +103,7 @@ export function dataWritesOpen(env: Pick<ApiEnv, "ADMIN_DATA_WRITES" | "NODE_ENV
 
 // piece:users
 /**
- * Spread into the options, never written there: a project made before revision 25 that takes this
+ * Spread into the options, never written there: a project made before revision 26 that takes this
  * file with the signed-in users has an admin API whose options do not know `people`. It then goes
  * unsaid, until the code of the tool is updated, where the literal would not type check.
  */

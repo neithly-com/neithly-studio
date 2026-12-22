@@ -79,7 +79,7 @@ environment, which the person who deploys sets, can call the route directly and 
 is to be kept as the password of the database is, and the guide says so.
 
 The route is `PATCH /admin/v1/people`, listed as `people` by the projects that have the table
-(revision 25). It takes what changes only, so that two admins who change the role and the block of
+(revision 26). It takes what changes only, so that two admins who change the role and the block of
 one person at once undo nothing of each other. The tool keeps the line of its log before it sends the
 change: a refusal takes the line back, an answer that got lost leaves it, as the change may have been
 made. The line says the id of the person, not their name: it stays 180 days in

@@ -1,6 +1,7 @@
 import { type EnvironmentProblem, servesAdmin } from "@repo/schemas";
 
 import type {
+  AdminCalls,
   AdminWorkflows,
   Application,
   Environment,
@@ -8,6 +9,7 @@ import type {
   EnvironmentPlan,
 } from "#src/api/generated/api.schemas";
 import { connectedDeployments, lastUpOf } from "#src/lib/environment";
+import { failuresOf, latest, type Recent, recentOf } from "#src/lib/runs/calls";
 import { currentVersionOf, triggerText } from "#src/lib/runs/workflow-rows";
 
 /** What starts a workflow, as its API describes it: its type, an HTTP route, an event. */
@@ -34,6 +36,9 @@ export interface FluxRow {
   emits: string[];
   waits: string[];
   inRequest: boolean;
+  /** Its runs and its calls of the last hours; null when neither is counted. */
+  recent: (Recent & { hours: number }) | null;
+  /** What failed of them. */
   failed: number;
   lastFailedAt: string | null | undefined;
   late: boolean;
@@ -88,12 +93,15 @@ export function fluxGraph({
   environment,
   plan,
   workflows,
+  calls,
   health,
 }: {
   applications: Application[];
   environment: Environment;
   plan: EnvironmentPlan | undefined;
   workflows: AdminWorkflows | undefined;
+  /** The calls of the last hours, from revision 25. */
+  calls?: AdminCalls | undefined;
   health: EnvironmentHealth | undefined;
 }): FluxGraph {
   const read = new Map((workflows?.workflows ?? []).map((item) => [item.slug, item]));
@@ -136,6 +144,8 @@ export function fluxGraph({
       claimed.add(workflow.slug);
       const current = currentVersionOf(workflow);
       const facts = read.get(workflow.slug);
+      const called = calls?.workflows.find((item) => item.slug === workflow.slug);
+      const recent = recentOf(workflow.slug, facts?.recent, calls, workflow.inRequest);
       const row: FluxRow = {
         key: rowKey(application, workflow.slug),
         slug: workflow.slug,
@@ -148,8 +158,9 @@ export function fluxGraph({
         emits: current?.emits ?? [],
         waits: current?.waits ?? [],
         inRequest: workflow.inRequest,
-        failed: facts?.recent?.failed ?? 0,
-        lastFailedAt: facts?.lastFailedAt,
+        recent,
+        failed: failuresOf(recent),
+        lastFailedAt: latest(facts?.lastFailedAt, called?.lastFailedAt),
         late: late.has(workflow.slug),
         disabled: facts ? !facts.enabled : false,
       };

@@ -9,7 +9,8 @@ import type {
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
-import { cellText } from "#src/components/database/column-kinds";
+import { cellText, instantOf } from "#src/components/database/column-kinds";
+import { InstantValue } from "#src/components/database/instant-value";
 import { usePointedLabels } from "#src/components/database/relation-field";
 import { type Relation, relationOf } from "#src/components/database/relations";
 import { keySaid } from "#src/components/database/row-panel";
@@ -194,6 +195,7 @@ function ValueLine({
 }) {
   const { t } = useTranslation("database");
   const text = cellText(value);
+  const instant = instantOf(column.type, value);
   let shown: React.ReactNode;
   if (text === null) {
     shown = <span className="text-muted-foreground italic">null</span>;
@@ -220,6 +222,8 @@ function ValueLine({
     shown = <ValueChip>{value}</ValueChip>;
   } else if (typeof value === "object") {
     shown = <JsonPreview value={value} wrap />;
+  } else if (instant !== undefined) {
+    shown = <InstantValue iso={instant} written={text} />;
   } else {
     shown = <span className="break-all">{text}</span>;
   }

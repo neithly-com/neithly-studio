@@ -8,18 +8,12 @@ import type { z } from "zod";
 
 import { DB } from "#src/database";
 import { sdkFiles } from "#src/extensions/sdk-files";
+import { withImports, withoutAddedImports } from "#src/projects/branches/added-imports";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { PIECE_MARKS, RepositoryService } from "#src/projects/repository/repository.service";
-
-/** What the editor shows of a file: its draft, or the file of the branch. */
-interface Shown {
-  content: string;
-  base: string;
-  baseSha: string | null;
-  previous: string | null;
-}
 
 const SCHEMA = "packages/db/src/schema.ts";
 const ENGINE_EXPORT = 'export * from "@repo/workflow/tables";';
@@ -90,7 +84,7 @@ export class PiecesService {
     if (head === undefined) {
       throw new ExecutorError(404, "not_found", `No branch ${branch} with a commit`);
     }
-    const read = await this.reader(projectId, branch, head);
+    const read = await shownFiles(this.db, this.executor, { projectId, branch, head });
     const present: Piece[] = [];
     for (const [known, path] of PIECE_MARKS) {
       if (await read(path)) present.push(known);
@@ -123,7 +117,13 @@ export class PiecesService {
         if (then === undefined) drafts.push({ path, content, base: head, baseSha: null });
         continue;
       }
-      const merged = await this.merged(projectId, piece, path, now.content, then, content);
+      const merged = await this.merged(
+        { projectId, branch, path },
+        piece,
+        now.content,
+        then,
+        content,
+      );
       if (merged !== now.content) drafts.push({ ...now, path, content: merged });
     }
     // What only a project without the piece holds, such as the admin API with no engine.
@@ -173,12 +173,7 @@ export class PiecesService {
    * The runtime of the extensions as the tool has it today, where the project has one: the guard of
    * the signed-in users asks it who calls, which one made before it cannot say (ADR 0069).
    */
-  private async runtime(
-    projectId: string,
-    branch: string,
-    head: string,
-    read: (path: string) => Promise<Shown | undefined>,
-  ) {
+  private async runtime(projectId: string, branch: string, head: string, read: ReadShown) {
     if (!(await read(`${SDK_FOLDER}/package.json`))) return [];
     const files = await Promise.all(
       sdkFiles().map(async (file) => {
@@ -197,13 +192,13 @@ export class PiecesService {
   }
 
   private async merged(
-    projectId: string,
+    file: { projectId: string; branch: string; path: string },
     piece: Piece,
-    path: string,
     current: string,
     before: string | undefined,
     after: string,
   ) {
+    const { projectId, path } = file;
     if (current === after) return current;
     if (before !== undefined) {
       if (current === before) return after;
@@ -220,46 +215,41 @@ export class PiecesService {
       if (merge.conflicts === 0) return merge.content;
       // The README is the project's own: its text stays.
       if (path === "README.md") return current;
+      if (path.endsWith(".ts")) {
+        const merged = await this.mergedAroundImports(file, current, before, after);
+        if (merged !== undefined) return merged;
+      }
     }
     throw changedSince(path);
   }
 
-  private async reader(projectId: string, branch: string, head: string) {
-    const rows = await this.db
-      .select()
-      .from(draftsTable)
-      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
-    const byPath = new Map(rows.map((row) => [row.path, row]));
-    return async (path: string): Promise<Shown | undefined> => {
-      const draft = byPath.get(path);
-      if (draft) {
-        // A draft that deletes the file: it is not there.
-        if (draft.content === null) return undefined;
-        return {
-          content: draft.content,
-          base: draft.base,
-          baseSha: draft.baseSha,
-          previous: draft.updatedAt.toISOString(),
-        };
-      }
-      try {
-        const file = await this.executor.file(projectId, branch, path, head);
-        return file.content === null
-          ? undefined
-          : { content: file.content, base: head, baseSha: file.sha, previous: null };
-      } catch (error) {
-        if (isMissing(error)) return undefined;
-        throw error;
-      }
-    };
+  /** The merge with the imports added since set aside, or nothing when more than they clash. */
+  private async mergedAroundImports(
+    { projectId, branch, path }: { projectId: string; branch: string; path: string },
+    current: string,
+    before: string,
+    after: string,
+  ) {
+    const { rest, added } = withoutAddedImports(current, before, after);
+    if (added.length === 0) return undefined;
+    const merge = await this.executor.mergeTexts(projectId, {
+      ours: rest,
+      ancestor: before,
+      theirs: after,
+    });
+    if (merge.conflicts > 0) return undefined;
+    const content = withImports(merge.content, added);
+    try {
+      return (await this.repositories.format(projectId, { branch, path, content })).content;
+    } catch (error) {
+      // A file written by hand that does not parse: the refusal is the one that names it.
+      if (error instanceof ExecutorError && error.problem === "unformatted") return undefined;
+      throw error;
+    }
   }
 
   /** The APIs the tool wrote on the branch, committed or not, the first declared first. */
-  private async apps(
-    projectId: string,
-    branch: string,
-    read: (path: string) => Promise<Shown | undefined>,
-  ) {
+  private async apps(projectId: string, branch: string, read: ReadShown) {
     let committed: string[] = [];
     try {
       const { entries } = await this.executor.tree(projectId, branch, "apps");
@@ -297,7 +287,7 @@ export class PiecesService {
   }
 
   /** The name the tool gave the monorepo, which the volumes of its databases take. */
-  private async title(projectId: string, read: (path: string) => Promise<Shown | undefined>) {
+  private async title(projectId: string, read: ReadShown) {
     const manifest = await read("package.json");
     const { name } = JSON.parse(manifest?.content ?? "{}") as { name?: string };
     const readme = await read("README.md");

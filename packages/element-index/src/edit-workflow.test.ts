@@ -1019,6 +1019,17 @@ export class Nightly {
     expect(apply(PAY, toTable, cron('{ type: "table" }'))).toBe(cron('{ type: "table" }'));
   });
 
+  it("takes the schedule and its zone off a start that is no longer on a schedule", () => {
+    const toHttp = { ...toTable, trigger: "http" } as const;
+    for (const written of [
+      '{ type: "cron", schedule: "0 6 * * *", timezone: "UTC" }',
+      '{ type: "cron", schedule: "0 6 * * *" }',
+      '{ schedule: "0 6 * * *", timezone: "UTC", type: "cron" }',
+    ]) {
+      expect(apply(PAY, toHttp, cron(written))).toBe(cron('{ type: "http" }'));
+    }
+  });
+
   it("leaves a start by an event to its event, and one written in code to the Code view", () => {
     expect(apply(PAY, toTable, payOrder(PAID_SETTINGS))).toEqual({
       refused: "A start by an event is chosen with its event: change it in the Code view.",

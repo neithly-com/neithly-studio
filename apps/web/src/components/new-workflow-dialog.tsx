@@ -5,6 +5,7 @@ import {
   createWorkflow,
   defaultStatusOf,
   decoratorPathOf,
+  ENGINE_REGISTRY_PATH,
   NEW_ROUTE_METHODS,
   NEW_ROUTE_STATUSES,
   type NewRouteAccess,
@@ -13,11 +14,12 @@ import {
   type NewWorkflow,
   sameRoute,
   servesOperations,
+  servesSchedules,
   slugOf,
   workflowPathOf,
 } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
-import { Globe, Workflow, Zap } from "lucide-react";
+import { Clock, Globe, Workflow, Zap } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -35,6 +37,7 @@ import {
   sourceOf,
 } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { ScheduleFields } from "#src/components/schedule-fields";
 import {
   ACCESS_AND_ROLES,
   addSignedInUsers,
@@ -52,11 +55,13 @@ import { RequiredLabel } from "#src/components/ui/required-label";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { fileName } from "#src/lib/editor/files";
+import { cronOf, defaultSchedule, nextStarts } from "#src/lib/schedule";
 import { cn } from "#src/lib/utils";
 
 // « Nouveau workflow » (mockup V3-nouvel-element, lot 8 of the big test): its file in a folder of
 // an application, its class in the providers of the nearest module, and, for a request, its route
-// in the controller of that module, made when it has none. Saved as drafts, all or none.
+// in the controller of that module, made when it has none. Started by a request, an event or the
+// clock (ADR 0077). Saved as drafts, all or none.
 
 /** The name of each code a route may answer, as HTTP gives it. */
 const STATUS_NAMES: Record<NewRouteStatus, string> = {
@@ -103,7 +108,7 @@ export function NewWorkflowDialog({
   const { place } = elementFolder;
   const [name, setName] = useState("");
   const [typedSlug, setTypedSlug] = useState<string>();
-  const [trigger, setTrigger] = useState<"http" | "event">("http");
+  const [trigger, setTrigger] = useState<"http" | "event" | "cron">("http");
   const [method, setMethod] = useState<NewRouteMethod>("POST");
   // Nest's own until another is chosen: a method changed then gives its own (J41).
   const [chosenStatus, setChosenStatus] = useState<NewRouteStatus>();
@@ -113,6 +118,7 @@ export function NewWorkflowDialog({
   const [roles, setRoles] = useState<string[]>([]);
   const [typedPath, setTypedPath] = useState<string>();
   const [eventName, setEventName] = useState<string>();
+  const [schedule, setSchedule] = useState(defaultSchedule);
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -166,7 +172,9 @@ export function NewWorkflowDialog({
     trigger:
       trigger === "http"
         ? { type: "http", method, path: routePath, status, access, roles }
-        : { type: "event", event: event ?? { name: "", variable: "", path: "" } },
+        : trigger === "cron"
+          ? { type: "cron", schedule: cronOf(schedule), timezone: schedule.timezone }
+          : { type: "event", event: event ?? { name: "", variable: "", path: "" } },
   };
   // Whether the project serves `ForKey`: one made before it has no key to ask for.
   const keyed = useServesKey({
@@ -198,11 +206,15 @@ export function NewWorkflowDialog({
 
   const takenPath = routeTakenBy?.trigger.type === "http" ? routeTakenBy.trigger.path : undefined;
 
+  // Said under its field by `ScheduleFields`.
+  const unscheduled =
+    trigger === "cron" && nextStarts(cronOf(schedule), schedule.timezone) === undefined;
+
   // What the fields say wrong: once Créer was asked.
   const problem =
     trigger === "event" && event === undefined
       ? t("workflow.noEvent")
-      : (checkNewWorkflow(workflow) ??
+      : ((unscheduled ? undefined : checkNewWorkflow(workflow)) ??
         (takenBy ? t("workflow.slugTaken", { slug, path: takenBy.path }) : undefined) ??
         ((entries ?? []).some((entry) => entry.path === file) ||
         drafts.drafts.some((draft) => draft.path === file)
@@ -228,6 +240,7 @@ export function NewWorkflowDialog({
     setRoles([]);
     setTypedPath(undefined);
     setEventName(undefined);
+    setSchedule(defaultSchedule());
     setTried(false);
     setFailure(undefined);
   };
@@ -237,6 +250,7 @@ export function NewWorkflowDialog({
     setTried(true);
     setFailure(undefined);
     if (placeProblem !== undefined || problem !== undefined || modulePath === undefined) return;
+    if (unscheduled) return;
     setSending(true);
     try {
       // First: the files of the element are written over what the piece brings.
@@ -246,6 +260,12 @@ export function NewWorkflowDialog({
         setFailure(t("failed", { reason: pieceRefusal(error) }));
         return;
       }
+      // Once the engine is there: one made before schedules would refuse the trigger.
+      const scheduled =
+        trigger === "cron" &&
+        (await readShown(projectId, branch, ENGINE_REGISTRY_PATH).then(
+          (shown) => shown !== null && servesSchedules(shown.text),
+        ));
       const forUser = trigger === "http" && keyed && access === "user";
       const failed = forUser
         ? await addSignedInUsers({ projectId, branch, folder: workflow.folder }, queryClient)
@@ -290,7 +310,7 @@ export function NewWorkflowDialog({
         workflow,
         { path: modulePath, text: moduleNow.text },
         place && { ...place, text: controllerNow?.text },
-        { documented, keyed, users: forUser },
+        { documented, keyed, scheduled, users: forUser },
       );
       if ("refused" in created) {
         setFailure(created.refused);
@@ -397,6 +417,7 @@ export function NewWorkflowDialog({
             options={[
               { value: "http", label: t("workflow.request"), icon: <Globe aria-hidden /> },
               { value: "event", label: t("workflow.event"), icon: <Zap aria-hidden /> },
+              { value: "cron", label: t("workflow.scheduled"), icon: <Clock aria-hidden /> },
             ]}
             onChange={setTrigger}
           />
@@ -475,6 +496,8 @@ export function NewWorkflowDialog({
               </div>
             )}
           </div>
+        ) : trigger === "cron" ? (
+          <ScheduleFields value={schedule} onChange={setSchedule} refused={tried} />
         ) : (
           <Field>
             <FieldLabel htmlFor={ids.event}>{t("workflow.event")}</FieldLabel>

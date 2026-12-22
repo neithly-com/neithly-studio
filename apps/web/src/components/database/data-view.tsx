@@ -28,7 +28,7 @@ import type {
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
 import { BulkRowsDialog } from "#src/components/database/bulk-rows-dialog";
-import { cellText } from "#src/components/database/column-kinds";
+import { cellText, instantOf } from "#src/components/database/column-kinds";
 import { ColumnMenu } from "#src/components/database/column-menu";
 import { DeleteRowsDialog } from "#src/components/database/delete-rows-dialog";
 import {
@@ -37,6 +37,7 @@ import {
   FiltersPanel,
   newFilter,
 } from "#src/components/database/filters-panel";
+import { InstantValue } from "#src/components/database/instant-value";
 import { holdsPeople, PersonAccess } from "#src/components/database/person-access";
 import { type Pointing, usePointingRows } from "#src/components/database/pointing-rows";
 import { type RelatedRow, RelatedRowPanel } from "#src/components/database/related-row-panel";
@@ -365,6 +366,8 @@ function TableRows({
                 </CutText>
               );
             }
+            const instant = instantOf(column.type, info.getValue());
+            if (instant !== undefined) return <InstantValue iso={instant} written={text} />;
             return (
               <CutText title={text} className="block truncate">
                 {text}

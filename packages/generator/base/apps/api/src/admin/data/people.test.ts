@@ -41,7 +41,7 @@ const personOf = async (name: string) =>
       .where(eq(authUsersTable.id, id(name)))
   )[0];
 
-describe("the access of a person through the admin API (revision 25)", () => {
+describe("the access of a person through the admin API (revision 26)", () => {
   it("gives a role to that person alone, where the rows of the tables are read only", async () => {
     const { body } = await asAdmin(app, "patch", PATH)
       .send({ id: id("lea"), role: MANAGER })

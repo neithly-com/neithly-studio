@@ -3,9 +3,11 @@ import { cloneElement, isValidElement, type ReactNode, useId } from "react";
 // The rows of the settings page: a section and its settings, which the version of the tool shares.
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
+  // The title has spaces: as an id, `aria-labelledby` would read it as a list of ids.
+  const id = useId();
   return (
-    <section aria-labelledby={title} className="rounded-xl border bg-card">
-      <h2 id={title} className="border-b px-4 py-2.5 text-sm font-semibold">
+    <section aria-labelledby={id} className="rounded-xl border bg-card">
+      <h2 id={id} className="border-b px-4 py-2.5 text-sm font-semibold">
         {title}
       </h2>
       <div className="divide-y">{children}</div>

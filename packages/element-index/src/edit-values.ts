@@ -52,6 +52,14 @@ export function editValue(writer: Writer, edit: ValueEdit) {
       writer.change(test.from + 1, test.to - 1, code);
       break;
     }
+    case "lock-value": {
+      writer.partOfKind(edit.at, edit.undo, "lock", say("lock.settingOf"));
+      const second = argumentsOf(writer.syntaxAt(edit.at, "CallExpression"))[1];
+      if (!second) refuse(say("lock.noValue"));
+      const code = valuesAt(writer, edit.at).code(edit.value, say("valueName.lockValue"));
+      writer.change(second.from, second.to, code);
+      break;
+    }
     case "over": {
       const { node, workflow } = writer.part(edit.at, edit.undo);
       if (node.kind !== "for" || node.list === undefined) refuse(say("value.listOf"));
