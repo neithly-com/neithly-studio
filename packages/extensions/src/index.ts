@@ -65,6 +65,20 @@ export type AppKind = {
    * its environment (`.venv/bin` first on the PATH, where there is one) and its toolchain.
    */
   languageServer?: LanguageServer;
+  /** Where an extension can plug into its applications (ADR 0076): none, it takes no extension. */
+  hookPoints?: readonly HookPoint[];
+};
+
+/**
+ * A place of an application, or of the project, where an extension plugs in (ADR 0076): its name
+ * and version, `api.routes@1`, and the operation of a plan that reaches it. What an extension relies
+ * on there may gain an option; anything that could break one takes the next version, beside this.
+ */
+export type HookPoint = {
+  id: `${string}@${number}`;
+  operation: "route" | "provider" | "node" | "table";
+  /** For the operation `provider`, the kind of provider it takes. */
+  provider?: string;
 };
 
 /**
@@ -107,6 +121,11 @@ const nestjs: AppKind = {
     // Generated APIs since 2026-12-14; they share the migrations of @repo/db.
     migrate: { requires: "dist/migrate.js", command: ["node", "dist/migrate.js"] },
   },
+  hookPoints: [
+    { id: "api.routes@1", operation: "route" },
+    { id: "api.auth@1", operation: "provider", provider: "auth" },
+    { id: "workflow.nodes@1", operation: "node" },
+  ],
 };
 
 /** A site, built by Vite. */
@@ -121,6 +140,11 @@ const vite: AppKind = {
 
 /** The built-in kinds, those of TypeScript, in the order they are tried on a folder. */
 export const APP_KINDS: readonly AppKind[] = [nestjs, vite];
+
+/** The hook points of a project whatever its applications: those of the base of the generator. */
+export const PROJECT_HOOK_POINTS: readonly HookPoint[] = [
+  { id: "db.tables@1", operation: "table" },
+];
 
 /** The dependencies a `package.json`, parsed, lists: those of development too. */
 export function dependenciesOf(manifest: Record<string, unknown>): Set<string> {
