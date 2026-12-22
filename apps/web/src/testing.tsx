@@ -62,6 +62,8 @@ export async function renderApp(
   } else {
     resetTestPreferences();
   }
+  // A page opened anew, not reloaded: nothing kept in the tab by the test before.
+  if (!keepPreferences) sessionStorage.clear();
   applyPreferences(getPreferences());
   await showLanguage(getPreferences().language);
   // Everything at once: what a test reads is there, not on its way (styles.css, « Motion »). A

@@ -93,7 +93,9 @@ describe("the account page", () => {
     const screen = await renderApp("/account");
 
     await expect.element(screen.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
-    await expect.element(screen.getByText("Ada Lovelace · ada@example.com · Admin")).toBeVisible();
+    await expect
+      .element(screen.getByText("Ada Lovelace · ada@example.com · Administrateur"))
+      .toBeVisible();
     await expect
       .element(screen.getByRole("heading", { name: "Clés d'accès", level: 2 }))
       .toBeVisible();
@@ -102,7 +104,8 @@ describe("the account page", () => {
       .toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Se déconnecter" })).toBeVisible();
 
-    await screen.getByRole("link", { name: "Préférences" }).click();
+    await screen.getByRole("button", { name: /Ada Lovelace/ }).click();
+    await screen.getByRole("menuitem", { name: "Préférences" }).click();
     await expect
       .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
       .toBeVisible();
@@ -118,7 +121,8 @@ describe("the account page", () => {
     account();
     const screen = await renderApp("/settings");
 
-    await screen.getByRole("link", { name: "Compte" }).click();
+    await screen.getByRole("button", { name: /Ada Lovelace/ }).click();
+    await screen.getByRole("menuitem", { name: "Compte" }).click();
     await expect.element(screen.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
   });
 

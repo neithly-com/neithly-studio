@@ -164,8 +164,10 @@ describe("the people page", () => {
     const screen = await renderApp("/people");
     await screen.getByRole("button", { name: "Changer l'accès de Grace Hopper" }).click();
     const dialog = screen.getByRole("dialog", { name: "Accès de Grace Hopper" });
-    await dialog.getByRole("radio", { name: "Admin" }).click();
-    await expect.element(dialog.getByText(/^Un admin voit tous les projets/)).toBeVisible();
+    await dialog.getByRole("radio", { name: "Administrateur" }).click();
+    await expect
+      .element(dialog.getByText(/^Un administrateur voit tous les projets/))
+      .toBeVisible();
     expect(dialog.getByRole("checkbox").elements()).toHaveLength(0);
     await dialog.getByRole("button", { name: "Enregistrer" }).click();
     await expect
@@ -231,7 +233,7 @@ describe("the people page", () => {
     await expect.poll(() => sent).toEqual([`disable ${GRACE.id}`]);
 
     await rowOf(screen, "grace@example.com").click({ button: "right" });
-    await screen.getByRole("menuitem", { name: "Transmettre le rôle d'admin" }).click();
+    await screen.getByRole("menuitem", { name: "Transmettre le rôle d'administrateur" }).click();
     await expect.element(screen.getByText("Vous ne pourrez pas l'annuler seul.")).toBeVisible();
     await screen.getByRole("button", { name: "Transmettre le rôle" }).click();
     await expect.poll(() => sent).toEqual([`disable ${GRACE.id}`, `hand-over ${GRACE.id}`]);
@@ -317,7 +319,9 @@ describe("the people page", () => {
     people({ session: { ...signedIn, account: { ...ADA, role: "reader" } } });
     const screen = await renderApp("/people");
 
-    await expect.element(screen.getByText("Seul un admin peut voir les personnes.")).toBeVisible();
+    await expect
+      .element(screen.getByText("Seul un administrateur peut voir les personnes."))
+      .toBeVisible();
     await expect.element(screen.getByText("Grace Hopper")).not.toBeInTheDocument();
   });
 });
