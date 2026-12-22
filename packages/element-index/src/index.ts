@@ -93,7 +93,14 @@ export {
 export { isEngineModule } from "./edit-module";
 export { editRoute } from "./edit-route";
 export type { WorkflowRoute } from "./edit-route-setting";
-export { type RouteAccess, routeAccessOf, withRouteAccess } from "./route-access";
+export {
+  type RouteAccess,
+  routeAccessOf,
+  routeRolesOf,
+  withRouteAccess,
+  withRouteRoles,
+} from "./route-access";
+export { cleanRole, ROLES_PATH, rolesOf, sameRole, withRoles } from "./roles";
 export { stepDocOf } from "./edit-doc";
 export {
   applyChanges,

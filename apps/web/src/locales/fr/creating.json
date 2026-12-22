@@ -26,6 +26,9 @@
       "user": "Utilisateur connecté",
       "public": "Publique"
     },
+    "roles": "Rôles",
+    "allRoles": "Tous",
+    "createRole": "Créer le rôle « {{role}} »",
     "noSignIn": "Aucune méthode de connexion",
     "addSignIn": "Ajouter",
     "noEvents": "Cette application n'a aucun événement.",

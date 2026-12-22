@@ -17,7 +17,7 @@ import {
 import { quoted, Refusal, refuse, Writer } from "./edit-writer";
 import { resolveImport } from "./places";
 import { classes, importsOf } from "./read-file";
-import { withRouteAccess } from "./route-access";
+import { withRouteAccess, withRouteRoles } from "./route-access";
 import { takeCaller } from "./route-caller";
 import {
   checkRoutePath,
@@ -65,6 +65,8 @@ export type NewTrigger =
        * 0069); `public` and none write nothing.
        */
       access?: NewRouteAccess;
+      /** The roles `@ForUser()` accepts, those of the project; any signed-in user without one. */
+      roles?: readonly string[];
     }
   | {
       type: "event";
@@ -497,11 +499,17 @@ function routeIn(
 }
 
 /** The files of a new workflow whose route asks for a signed-in user, and gives it to it. */
-function askingForUser([own, module, controller]: WrittenFile[], className: string): Creation {
+function askingForUser(
+  [own, module, controller]: WrittenFile[],
+  className: string,
+  roles: readonly string[],
+): Creation {
   const [text] = edited(own!.path, own!.text, (writer) => takeCaller(writer, className, true));
   const guarded = withRouteAccess(controller!, className, "user");
   if ("refused" in guarded) return guarded;
-  return { files: [{ ...own!, text }, module!, { ...controller!, ...guarded }] };
+  const kept = withRouteRoles({ ...controller!, ...guarded }, className, roles);
+  if ("refused" in kept) return kept;
+  return { files: [{ ...own!, text }, module!, { ...controller!, ...kept }] };
 }
 
 /**
@@ -528,6 +536,7 @@ export function createWorkflow(
   const refusal = checkNewWorkflow(workflow);
   if (refusal) return { refused: refusal };
   const forUser = workflow.trigger.type === "http" && workflow.trigger.access === "user";
+  const roles = (workflow.trigger.type === "http" && workflow.trigger.roles) || [];
   if (forUser && !users) return { refused: say("create.noUsers") };
   try {
     const path = workflowPathOf(workflow);
@@ -602,7 +611,7 @@ export function createWorkflow(
       }
     }
     files.splice(1, 0, { path: module.path, text: moduleText, added: false });
-    return forUser ? askingForUser(files, className) : { files };
+    return forUser ? askingForUser(files, className, roles) : { files };
   } catch (error) {
     if (error instanceof Refusal) return { refused: error.message };
     throw error;

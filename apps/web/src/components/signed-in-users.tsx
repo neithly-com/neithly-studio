@@ -1,18 +1,28 @@
 import {
+  cleanRole,
   NEW_ROUTE_ACCESSES,
+  ROLES_PATH,
+  rolesOf,
+  sameRole,
   servesCaller,
   userGuardPathOf,
+  withRoles,
   workflowsModulePathOf,
+  type WrittenFile,
 } from "@repo/element-index";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus, TriangleAlert } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { addPiece, getListDraftsQueryKey, useListProjectExtensions } from "#src/api/generated/api";
 import { pieceRefusal } from "#src/components/missing-pieces";
-import { readShown } from "#src/components/new-element";
+import { readShown, settledFile, type Shown } from "#src/components/new-element";
 import { buttonVariants } from "#src/components/ui/button";
+import { Field, FieldLabel } from "#src/components/ui/field";
+import { MultiCombobox } from "#src/components/ui/multi-combobox";
+import { i18n } from "#src/i18n/i18n";
 import { extensionsLink } from "#src/lib/links";
 
 // The signed-in user of a route (ADR 0069), in the two places that choose who may call one: the
@@ -66,6 +76,87 @@ export async function addSignedInUsers(
   }
   await queryClient.invalidateQueries({ queryKey: getListDraftsQueryKey(projectId, { branch }) });
   return undefined;
+}
+
+/** The access and, beside it, the roles of a signed-in user; one under the other on a phone. */
+export const ACCESS_AND_ROLES = "grid items-start gap-3 sm:grid-cols-[13rem_minmax(0,1fr)]";
+
+const rolesKey = (projectId: string, branch: string) => ["project-roles", projectId, branch];
+
+/**
+ * The file of the roles to save with the route that names `roles`, when the project lacks one of
+ * them; or why it cannot be written.
+ */
+export async function missingRoles(
+  { projectId, branch }: { projectId: string; branch: string },
+  roles: readonly string[],
+): Promise<{ failure: string } | { files: WrittenFile[]; read: [string, Shown][] }> {
+  if (roles.length === 0) return { files: [], read: [] };
+  const settled = await settledFile(projectId, branch, ROLES_PATH);
+  if ("failure" in settled) return settled;
+  if (!settled.shown) return { failure: i18n.t("creating:gone", { path: ROLES_PATH }) };
+  const written = withRoles(settled.shown.text, roles);
+  if ("refused" in written) return { failure: written.refused };
+  if (written.text === settled.shown.text) return { files: [], read: [] };
+  return {
+    files: [{ path: ROLES_PATH, text: written.text, added: false }],
+    read: [[ROLES_PATH, settled.shown]],
+  };
+}
+
+/** Reads the roles of the project again, once one was made. */
+export const refreshRoles = (queryClient: QueryClient, projectId: string, branch: string) =>
+  queryClient.invalidateQueries({ queryKey: rolesKey(projectId, branch) });
+
+/**
+ * The roles a route accepts, among those of the project; every signed-in user without one. Typing a
+ * name the project does not have offers to make it: it is saved with the route.
+ */
+export function RolesField({
+  projectId,
+  branch,
+  value,
+  disabled,
+  onChange,
+}: {
+  projectId: string;
+  branch: string;
+  value: readonly string[];
+  disabled?: boolean;
+  onChange: (roles: string[]) => void;
+}) {
+  const { t } = useTranslation("creating");
+  const id = useId();
+  const read = useQuery({
+    queryKey: rolesKey(projectId, branch),
+    // No file yet: the first route that asks for a user brings it.
+    queryFn: () =>
+      readShown(projectId, branch, ROLES_PATH).then((shown) =>
+        shown === null ? [] : (rolesOf(shown.text) ?? []),
+      ),
+  });
+  const roles = [...new Set([...(read.data ?? []), ...value])];
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{t("workflow.roles")}</FieldLabel>
+      <MultiCombobox
+        id={id}
+        options={roles.map((role) => ({ value: role }))}
+        value={value}
+        disabled={disabled}
+        placeholder={t("workflow.allRoles")}
+        onValueChange={onChange}
+        onCreate={{
+          word: (typed) => t("workflow.createRole", { role: cleanRole(typed) }),
+          make: (typed) => {
+            const role = cleanRole(typed);
+            const known = roles.find((one) => sameRole(one, role)) ?? role;
+            if (!value.includes(known)) onChange([...value, known]);
+          },
+        }}
+      />
+    </Field>
+  );
 }
 
 /**

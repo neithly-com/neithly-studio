@@ -8,6 +8,9 @@ import { Matched } from "#src/components/ui/completion";
 import { menuItem, SURFACE } from "#src/components/ui/menu";
 import { cn } from "#src/lib/utils";
 
+/** The value of the line that makes a choice: no name of a real one holds this character. */
+const CREATE = "\u0000create";
+
 const labelOf = (option: ComboboxOption) => option.label ?? option.value;
 
 /** Lower case, without accents, as the other bars of the console compare their words. */
@@ -33,6 +36,7 @@ export function MultiCombobox({
   value,
   onValueChange,
   orderable = false,
+  onCreate,
   placeholder,
   searchLabel,
   mono = false,
@@ -49,6 +53,11 @@ export function MultiCombobox({
   onValueChange: (value: string[]) => void;
   /** Whether the order of the values means something: the chips can be moved. */
   orderable?: boolean;
+  /**
+   * Offers to make the value typed when no choice is written like it, as the last line of the
+   * list: `word` says the line, `make` picks it, among `options` from then on.
+   */
+  onCreate?: { word: (typed: string) => string; make: (typed: string) => void };
   /** Shown while nothing is picked. */
   placeholder?: string;
   /** Said by a screen reader when the field has no label of its own. */
@@ -82,10 +91,12 @@ export function MultiCombobox({
   const shown = useMemo(() => {
     if (query === "") return options;
     const words = folded(query);
-    return options.filter((option) =>
+    const found = options.filter((option) =>
       folded([labelOf(option), option.value, option.description ?? ""].join(" ")).includes(words),
     );
-  }, [options, query]);
+    const known = options.some((option) => labelOf(option).toLowerCase() === query.toLowerCase());
+    return onCreate && !known ? [...found, { value: CREATE, label: onCreate.word(query) }] : found;
+  }, [options, query, onCreate]);
   const move = (from: number, to: number) => {
     if (!orderable || from === to || to < 0 || to >= value.length) return;
     onValueChange(moved(value, from, to));
@@ -114,6 +125,10 @@ export function MultiCombobox({
       }}
       onValueChange={(next) => {
         setTyped("");
+        if (next.some((option) => option.value === CREATE)) {
+          onCreate?.make(query);
+          return;
+        }
         onValueChange(next.map((option) => option.value));
       }}
     >
