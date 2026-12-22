@@ -102,7 +102,7 @@
     "branchNone": "No branch",
     "branchMissing": "{{branch}} (not in the repository)",
     "protected": "Protected",
-    "protectedHint": "Its branch opens read-only in the editor, and the tool does not commit to it. An action on its runs or its workflows, or a merge into its branch, asks you to type its name. For Staging and Production.",
+    "protectedHint": "Read-only in the editor; a sensitive action asks you to type the name.",
     "addressesLocal": "address of each on your machine",
     "addressesIn": "address of each in {{where}}",
     "notDeployedByTool": "not deployed by the tool yet",

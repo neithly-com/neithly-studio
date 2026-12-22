@@ -216,7 +216,10 @@ function changesOf(before: IndexedTable, after: IndexedTable, table: string): Ta
       }
     }
     if (holdsNull(former) && !holdsNull(column)) add("set_not_null", column.name);
-    if (column.unique && !former.unique) add("add_unique", column.name);
+    // Ignoring letter case asks more too: rows that differ by it only are the same from then on.
+    if (column.unique && (!former.unique || (column.ignoreCase && !former.ignoreCase))) {
+      add("add_unique", column.name);
+    }
     const rules = rulesOf(former);
     if ([...rulesOf(column)].some((rule) => !rules.has(rule))) add("add_check", column.name);
   }

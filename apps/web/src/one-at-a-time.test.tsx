@@ -190,6 +190,24 @@ describe("a workflow whose runs go one at a time", () => {
     expect(screen.getByRole("combobox", { name: "Un seul à la fois" }).query()).toBeNull();
   });
 
+  it("mends the warning in one click: its parts in a block that waits for its turn on the field", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: "Protéger par equipment_id" }).click();
+
+    await expect
+      .poll(() => text, SOON)
+      .toMatch(
+        /await transaction\("save", async \(\) => \{\n\s+await lock\("equipments", input\.equipment_id\);\n\s+const booked = await this\.booked/,
+      );
+    expect(text).toMatch(
+      /import \{[^}]*\block\b[^}]*\btransaction\b[^}]*\} from "@repo\/workflow";/,
+    );
+    // The warning goes with the wait it asked for.
+    await expect
+      .poll(() => screen.getByText("Si book est lancé deux fois", { exact: false }).query(), SOON)
+      .toBeNull();
+  });
+
   it("offers its settings for a setting that names no field", async () => {
     contentOf = (path) =>
       path === PATH

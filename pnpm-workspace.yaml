@@ -58,6 +58,7 @@ catalog:
   bullmq: ^6.5.3
   class-variance-authority: ^0.7.1
   cn: ^0.5.2
+  cron-parser: 5.10.2
   drizzle-kit: 1.0.0-rc.5
   drizzle-orm: 1.0.0-rc.5
   echarts: ^6.1.0

@@ -168,7 +168,6 @@ const TABBED: PageName[] = [
   "settings",
   "monitoring",
   "project settings",
-  "project editor settings",
   "project repository settings",
   "project update settings",
   "environment settings",

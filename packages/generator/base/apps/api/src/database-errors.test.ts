@@ -119,6 +119,18 @@ class RefusalProbeController {
     return "read";
   }
 
+  @Get("mail")
+  async probeMail(
+    @Query("email") email: string,
+    @Query("code") code: string,
+    @Query("order") order?: string,
+  ) {
+    await this.db.execute(
+      sql`insert into refusal_probe_mails values (${email}, ${code}, ${order ?? null})`,
+    );
+    return "added";
+  }
+
   @Get("missing")
   async probeMissing() {
     await this.db.execute(sql`select * from refusal_probe_nowhere`);
@@ -154,6 +166,13 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
     await db.execute(sql`create type refusal_probe_state as enum ('open', 'done')`);
     await db.execute(sql`drop table if exists refusal_probe_codes`);
     await db.execute(sql`create table refusal_probe_codes (code varchar(2))`);
+    await db.execute(sql`drop table if exists refusal_probe_mails`);
+    await db.execute(
+      sql`create table refusal_probe_mails (email text, code varchar(10), "order" text)`,
+    );
+    await db.execute(sql`create unique index on refusal_probe_mails (lower(email))`);
+    await db.execute(sql`create unique index on refusal_probe_mails (lower(code))`);
+    await db.execute(sql`create unique index on refusal_probe_mails (lower("order"))`);
     await db.execute(sql`create table refusal_probe_owners (id uuid primary key)`);
     await db.execute(sql`
       create table refusal_probe_keys (
@@ -207,6 +226,19 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
 
     const negative = await get("site?name=Parc&size=-1").expect(422);
     expect(negative.body.message).toBe("A value breaks a rule of the data.");
+  });
+
+  it("names the column of a uniqueness that ignores letter case (#1173)", async () => {
+    await get("mail?email=ann@x.fr&code=ab").expect(200);
+
+    const email = await get("mail?email=Ann@X.fr&code=cd").expect(409);
+    expect(email.body.fields).toEqual(["email"]);
+    const code = await get("mail?email=bob@x.fr&code=AB").expect(409);
+    expect(code.body.fields).toEqual(["code"]);
+    // A reserved word, which Postgres quotes.
+    await get("mail?email=eve@x.fr&code=ef&order=a").expect(200);
+    const order = await get("mail?email=joe@x.fr&code=gh&order=A").expect(409);
+    expect(order.body.fields).toEqual(["order"]);
   });
 
   it("answers 409 for a value already taken, and a row others still point to", async () => {

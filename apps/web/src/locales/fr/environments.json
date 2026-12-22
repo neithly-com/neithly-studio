@@ -116,7 +116,7 @@
     "branchNone": "Aucune branche",
     "branchMissing": "{{branch}} (absente du dépôt)",
     "protected": "Protégé",
-    "protectedHint": "Sa branche s'ouvre en lecture seule dans l'éditeur, et l'outil n'y commite pas. Une action sur ses runs ou ses workflows, ou une fusion dans sa branche, demande de taper son nom. Pour Staging et Production.",
+    "protectedHint": "Lecture seule dans l'éditeur ; une action sensible demande de taper le nom.",
     "addressesLocal": "adresse de chacune sur votre machine",
     "addressesIn": "adresse de chacune dans {{where}}",
     "notDeployedByTool": "pas encore déployée par l'outil",

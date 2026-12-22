@@ -9,6 +9,7 @@ export {
   emit,
   group,
   launch,
+  lock,
   MASK,
   masked,
   rollback,

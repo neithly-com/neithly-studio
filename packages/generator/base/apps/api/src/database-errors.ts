@@ -30,9 +30,16 @@ function postgresErrorOf(error: DrizzleQueryError): PostgresError | undefined {
   };
 }
 
-/** The columns a detail of Postgres names: « Key (site_id)=(…) is not present… » gives site_id. */
+/**
+ * The columns a detail of Postgres names: « Key (site_id)=(…) is not present… » gives site_id. An
+ * index that ignores letter case is named by its expression, « Key (lower(email))=… », or
+ * `lower((code)::text)` for a varchar: the column is read in it.
+ */
 const columnsOf = (detail: string | undefined) =>
-  /^Key \(([^)]+)\)=/.exec(detail ?? "")?.[1]?.split(", ");
+  /^Key \((.+?)\)=/
+    .exec(detail ?? "")?.[1]
+    ?.split(", ")
+    .map((key) => /^lower\(\(?"?(\w+)/.exec(key)?.[1] ?? key);
 
 /** What a request is answered: `fields` names what to correct, apart from the sentence. */
 interface Refusal {

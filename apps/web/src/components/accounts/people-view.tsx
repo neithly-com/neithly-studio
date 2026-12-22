@@ -33,6 +33,7 @@ import { type PersonAction, PersonMenu } from "#src/components/people/person-men
 import { ProjectChips, RoleBadge } from "#src/components/people/project-chips";
 import { openRowMenu } from "#src/components/runs/run-row-menu";
 import { SecretOnce } from "#src/components/secret-once";
+import { Section } from "#src/components/settings-rows";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -42,7 +43,7 @@ import { formatCount } from "#src/lib/format";
 /** The page of the people (ADR 0039): who may sign in and as what, and the links that bring more. */
 export function PeopleView() {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <People />
       <PendingInvitations />
       <Activity />
@@ -90,28 +91,29 @@ function People() {
     setActing({ action, person });
   };
   return (
-    <section aria-labelledby="people-title" className="flex flex-col gap-3">
-      <div className="flex items-baseline gap-2">
-        <h2 id="people-title" className="text-base font-semibold">
-          {t("list")}
-        </h2>
-        {count > 0 && <span className="text-sm text-muted-foreground">{formatCount(count)}</span>}
-      </div>
-      <FormError message={failure} />
-      <QueryState query={people} loading={t("loading")} error={t("failed")}>
-        {({ people: list }) => (
-          <ul className="flex flex-col divide-y rounded-lg border">
-            {list.map((person) => (
-              <PersonRow
-                key={person.id}
-                person={person}
-                you={person.id === me?.id}
-                onAction={(action) => act(action, person)}
-              />
-            ))}
-          </ul>
+    // The card and its dialogs: the gap of the page does not count what is closed.
+    <div>
+      <Section title={count > 0 ? t("listCount", { number: formatCount(count) }) : t("list")}>
+        {failure && (
+          <div className="px-4 py-3">
+            <FormError message={failure} />
+          </div>
         )}
-      </QueryState>
+        <QueryState query={people} loading={t("loading")} error={t("failed")}>
+          {({ people: list }) => (
+            <ul className="flex flex-col divide-y">
+              {list.map((person) => (
+                <PersonRow
+                  key={person.id}
+                  person={person}
+                  you={person.id === me?.id}
+                  onAction={(action) => act(action, person)}
+                />
+              ))}
+            </ul>
+          )}
+        </QueryState>
+      </Section>
       <AccessDialog person={during("access")} onClose={close} onDone={done} />
       <ResetDialog person={during("reset")} onClose={close} />
       <ConfirmDialog
@@ -134,7 +136,7 @@ function People() {
         onDone={done}
         onFailure={setFailure}
       />
-    </section>
+    </div>
   );
 }
 
@@ -151,7 +153,7 @@ function PersonRow({
   return (
     <li
       // On a phone the projects go under the name, and the role beside the address.
-      className="grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3 sm:grid-cols-[auto_minmax(0,11.5rem)_minmax(0,1fr)_6rem_4rem]"
+      className="grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[auto_minmax(0,11.5rem)_minmax(0,1fr)_6rem_4rem]"
       {...(you ? {} : { onContextMenu: openRowMenu })}
     >
       <Avatar name={person.name} url={person.avatarUrl} />
@@ -465,18 +467,11 @@ function Activity() {
   const { t } = useTranslation("accounts");
   const log = useReadSecurityLog();
   return (
-    <section aria-labelledby="activity-title" className="flex flex-col gap-3">
-      <h2 id="activity-title" className="text-base font-semibold">
-        {t("activity.title")}
-      </h2>
-      <p className="text-sm text-muted-foreground">{t("activity.adminHint")}</p>
+    <Section title={t("activity.title")}>
+      <p className="px-4 py-3 text-sm text-muted-foreground">{t("activity.adminHint")}</p>
       <QueryState query={log} loading={t("activity.loading")} error={t("activity.failed")}>
-        {({ events }) => (
-          <div className="rounded-lg border">
-            <SecurityLog events={events} showWho />
-          </div>
-        )}
+        {({ events }) => <SecurityLog events={events} showWho />}
       </QueryState>
-    </section>
+    </Section>
   );
 }

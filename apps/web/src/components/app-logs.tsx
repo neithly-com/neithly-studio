@@ -214,7 +214,7 @@ export function Logs({
             onRemove={() => setRunId(undefined)}
           />
         )}
-        <ConsoleCallsToggle />
+        <ConsoleCallsToggle className="h-8 px-2.5 text-sm pointer-coarse:h-11" />
         <LiveToggle reading={pace > 0} size="default" />
       </div>
       <StaleNotice query={logs} className="px-4 pt-3">
