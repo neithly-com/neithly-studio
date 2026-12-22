@@ -425,8 +425,7 @@ async function check(keep: boolean) {
     throw new Error(`A generation of the same definition changed: ${again.changed.join(", ")}`);
   }
 
-  // What the user writes by hand: a private column, a custom block, and the tests of the shop.
-  markPrivate();
+  // What the user writes by hand: a custom block, and the tests of the shop.
   mkdirSync(dirname(join(PROJECT, BLOCK)), { recursive: true });
   cpSync(join(FIXTURES, "send-invoice.ts"), join(PROJECT, BLOCK));
   cpSync(join(FIXTURES, "boutique.test.ts"), join(PROJECT, "apps/api/src/boutique.test.ts"));
@@ -451,6 +450,9 @@ async function check(keep: boolean) {
 
   // As the README of the project says.
   run("pnpm install");
+  // By hand too, once the formatter is there to put the import in its place.
+  markPrivate();
+  run("pnpm exec oxfmt packages/db/src/tables/gadgets.table.ts");
   await checkBlock(readFixtures("after"));
   run("pnpm bootstrap");
   run("pnpm format:check");
