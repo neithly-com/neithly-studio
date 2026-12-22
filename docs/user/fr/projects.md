@@ -202,4 +202,6 @@ branche soit faite, il dit ce que la mise à jour touche, par sorte de fichier (
 moteur de workflows, l'API d'administration, les migrations de la base, la configuration, les autres
 fichiers), depuis quand le projet n'a pas le code de l'outil, et, pour chaque sorte, ce que veut dire
 la prendre ou non. Elle signale un risque plus élevé quand des fichiers ont été changés par vous et
-par l'outil, ou quand une migration de la base l'accompagne.
+par l'outil, ou quand une migration de la base l'accompagne. Le risque vient en premier, dans un bloc orange ;
+chaque sorte de fichier est une carte à ouvrir pour lire ce que veut dire prendre la mise à jour ou
+non ; les fichiers à régler sont des cartes à part, qui disent chacune si elles sont réglées.
