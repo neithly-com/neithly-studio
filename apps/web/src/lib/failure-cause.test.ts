@@ -20,6 +20,19 @@ describe("the line that says why a step failed", () => {
     );
   });
 
+  it("is the reason Rspack writes under the line that only names the file", () => {
+    const output = [
+      "billing:build: $ nest build",
+      `billing:build: ${esc}[31mERROR${esc}[39m in ${esc}[1m./src/main.ts${esc}[39m ${esc}[32m1:1-24${esc}[39m`,
+      `billing:build: ${esc}[1m  × Module ${esc}[31mnot found${esc}[39m: Can't resolve './introuvable' in '/tmp/run/ws/01a2/dev/b/apps/billing/src'`,
+      "billing:build:    ╭─[1:0]",
+      "billing:build: Rspack 2.3.0 compiled with 1 error in 572 ms",
+    ].join("\n");
+    expect(failureCause(output)).toBe(
+      "./src/main.ts: Module not found: Can't resolve './introuvable' in '…/apps/billing/src'",
+    );
+  });
+
   it("is the first error of the compiler, or of the install", () => {
     expect(
       failureCause(
