@@ -1,5 +1,7 @@
 // What a route or a workflow run in a request answers when Postgres refuses what it writes (test
 // of 2026-12-13, J21): a refusal of the caller's values, said in French, never a mute 500.
+import { inspect } from "node:util";
+
 import { Controller, Get, Inject, type INestApplication, Logger, Query } from "@nestjs/common";
 import { createDb, type Db } from "@repo/db";
 import { defineWorkflow, type Engine } from "@repo/workflow";
@@ -321,6 +323,19 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
         expect.objectContaining({ code: "42P01" }),
         'relation "refusal_probe_nowhere" does not exist',
       );
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  // The values of a query are those of the caller: an email, a password hash.
+  it("logs a value Postgres cannot read without the value it quotes", async () => {
+    const logged = vi.spyOn(Logger.prototype, "warn");
+    try {
+      await get("cast?value=ada@example.com&type=integer").expect(400);
+
+      expect(logged).toHaveBeenCalled();
+      expect(inspect(logged.mock.calls, { depth: 10 })).not.toContain("ada@example.com");
     } finally {
       logged.mockRestore();
     }

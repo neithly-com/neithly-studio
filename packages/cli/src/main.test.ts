@@ -314,6 +314,25 @@ describe("readCode", () => {
     expect(code.keyed).toEqual(new Set(["api"]));
   });
 
+  it("reads the key a route file of a module asks, where nobody chose another access", async () => {
+    const root = await mkdtemp(join(tmpdir(), "nocode-module-keys-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    await mkdir(join(root, "apps/api"), { recursive: true });
+    await mkdir(join(root, "packages/demo/src"), { recursive: true });
+    await writeFile(join(root, "apps/api/.env.example"), "API_KEY=\n");
+    await writeFile(join(root, "packages/demo/src/stats.route.ts"), `  access: "key",\n`);
+    const route = { method: "GET", path: "/stats", file: "src/stats.route.ts" };
+    await writeFile(
+      join(root, "nocode.extensions.json"),
+      JSON.stringify({
+        version: 1,
+        extensions: { demo: { apps: ["api"], env: [], routes: [route] } },
+      }),
+    );
+
+    expect((await readCode(root)).keyed).toEqual(new Set(["api"]));
+  });
+
   it("reads a project with no apps/ as one that expects nothing", async () => {
     await rm(join(root, "apps"), { recursive: true });
 
