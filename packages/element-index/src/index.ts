@@ -94,6 +94,7 @@ export {
 } from "./create-workflow";
 export { isEngineModule } from "./edit-module";
 export { editRoute } from "./edit-route";
+export { changeStart, type StartChange } from "./edit-start";
 export type { WorkflowRoute } from "./edit-route-setting";
 export {
   type RouteAccess,

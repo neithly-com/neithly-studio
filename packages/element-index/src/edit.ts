@@ -1,3 +1,4 @@
+import type { NewTrigger } from "./create-workflow";
 import { editCase } from "./edit-case";
 import { replaceCode, replaceMethod } from "./edit-code";
 import { editDatabase, setColumn } from "./edit-database";
@@ -263,11 +264,8 @@ export type WorkflowEdit =
   | { kind: "workflow-event"; workflow: number; event: Imported }
   /** The route of an HTTP workflow, as it says it: its controller changes with `editRoute`. */
   | { kind: "workflow-route"; workflow: number; route: WorkflowRoute }
-  /**
-   * The kind of start of a workflow written as `trigger: { type: "…" }`, among those that carry
-   * nothing else: its `type` is rewritten. From or to an event is the event's own edit.
-   */
-  | { kind: "workflow-trigger"; workflow: number; trigger: "http" | "cron" | "table" | "discord" }
+  /** What starts it, with the input that goes with it (ADR 0077): see `changeStart`. */
+  | { kind: "workflow-start"; workflow: number; trigger: NewTrigger }
   /**
    * An event its code emits or waits for, added to what its decorator declares (K21), after those
    * there. Refused when the list is written otherwise than as one of events.
@@ -544,7 +542,7 @@ function make(writer: Writer, edit: Edit) {
     case "workflow-one-at-a-time":
     case "workflow-event":
     case "workflow-route":
-    case "workflow-trigger":
+    case "workflow-start":
     case "workflow-declares":
       editWorkflowSetting(writer, edit);
       break;

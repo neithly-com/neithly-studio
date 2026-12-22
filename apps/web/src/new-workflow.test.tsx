@@ -1381,3 +1381,86 @@ export class CheckoutWorkflow implements WorkflowRun<CheckoutInput> {
     expect(pieces).toEqual([]);
   });
 });
+
+describe("the start of a workflow, changed in its settings (ADR 0077)", () => {
+  const REGISTRY = "packages/workflow/src/registry.ts";
+  const WRITTEN = `import { z } from "zod";
+
+import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
+
+export const checkoutInput = z.object({ order_id: z.uuid() });
+type Input = z.output<typeof checkoutInput>;
+
+@Workflow({
+  slug: "checkout",
+  trigger: { type: "http" },
+  input: checkoutInput,
+  route: { method: "POST", path: "/checkout" },
+})
+export class CheckoutWorkflow implements WorkflowRun<Input> {
+  async run() {}
+}
+`;
+
+  async function settings() {
+    const before = files[CHECKOUT]!;
+    files[CHECKOUT] = WRITTEN;
+    files[REGISTRY] = '| { type: "cron"; schedule?: string; timezone?: string }';
+    onTestFinished(() => {
+      files[CHECKOUT] = before;
+      delete files[REGISTRY];
+    });
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("tab", { name: "Réglages" }).click();
+    return screen;
+  }
+
+  it("asks before a route is lost, then takes it off, empties the input and writes the schedule", async () => {
+    const screen = await settings();
+    const scheduled = screen.getByRole("button", { name: "Planifié" });
+    await scheduled.click();
+    const dialog = screen.getByRole("dialog", { name: /départ planifié/ });
+    await expect.element(dialog).toMatchTextContent(/La route POST \/checkout sera retirée/);
+    // Given up: nothing is written.
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(batches).toHaveLength(0);
+    expect(drafts.size).toBe(0);
+
+    await scheduled.click();
+    await dialog.getByRole("button", { name: "Changer le départ" }).click();
+
+    await expect
+      .poll(() => drafts.get(CHECKOUT)?.content, SOON)
+      .toContain('trigger: { type: "cron", schedule: "0 6 * * *", timezone:');
+    expect(drafts.get(CHECKOUT)!.content).toContain("checkoutInput = z.object({});");
+    expect(drafts.get(CHECKOUT)!.content).not.toContain("route:");
+    expect(drafts.get(CONTROLLER)!.content).not.toContain("checkout");
+    await expect.element(screen.getByText(/Sans entrée/), SOON).toBeVisible();
+    await expect.element(screen.getByRole("region", { name: "Entrée" })).not.toBeInTheDocument();
+
+    // Its time, written once its field is left.
+    await screen.getByRole("textbox", { name: "Heure" }).fill("07:30");
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => drafts.get(CHECKOUT)?.content, SOON)
+      .toContain('schedule: "30 7 * * *"');
+
+    // Back to a request: nothing is lost, so nothing is asked.
+    await screen.getByRole("button", { name: "Requête HTTP" }).click();
+    await expect
+      .poll(() => drafts.get(CHECKOUT)?.content, SOON)
+      .toContain('route: { method: "POST", path: "/checkout" }');
+    expect(drafts.get(CONTROLLER)!.content).toContain('@Post("/checkout")');
+  });
+
+  it("says why the engine of the project cannot schedule, and writes nothing", async () => {
+    const screen = await settings();
+    files[REGISTRY] = '| { type: "cron" }';
+    await screen.getByRole("button", { name: "Planifié" }).click();
+    await screen.getByRole("button", { name: "Changer le départ" }).click();
+    await expect.element(screen.getByText(/ne sait pas encore lancer/), SOON).toBeVisible();
+    expect(drafts.size).toBe(0);
+    expect(batches).toHaveLength(0);
+  });
+});

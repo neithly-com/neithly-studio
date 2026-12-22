@@ -305,7 +305,8 @@
     "unknown": "Unknown trigger",
     "label": "Trigger",
     "event": "When <event>{{event}}</event> is emitted",
-    "input": "input <fields>{{fields}}</fields>"
+    "input": "input <fields>{{fields}}</fields>",
+    "cron": "On its schedule"
   },
   "zoom": {
     "label": "Zoom",
@@ -719,8 +720,7 @@
     "unknownEvent": "This event is not in the application.",
     "unknownWorkflow": "This workflow is not in the application.",
     "startedBy": "Started by",
-    "otherKinds": "(scheduled, a table…, or written in code: it is read in the Code view)",
-    "otherStart": "(another kind of start is written in the Code view)",
+    "otherKinds": "(a table…, or written in code: it is read in the Code view)",
     "input": "Input",
     "inputFields": "Fields of the input",
     "inputInCode": "Its input is changed in the Code view for now.",
@@ -742,7 +742,8 @@
       "event": "An event",
       "http": "An HTTP request",
       "manual": "By hand",
-      "unknown": "Another kind of start"
+      "unknown": "Another kind of start",
+      "cron": "Scheduled"
     },
     "lostFields_one": "<event>{{event}}</event> does not have the field <fields>{{fields}}</fields> of <from>{{from}}</from>: the code of this workflow that reads it will no longer compile. Fix it in the Code view.",
     "lostFields_other": "<event>{{event}}</event> does not have the fields <fields>{{fields}}</fields> of <from>{{from}}</from>: the code of this workflow that reads them will no longer compile. Fix it in the Code view.",
@@ -889,5 +890,18 @@
       "atMost_one": "at most {{count, number}} character",
       "atMost_other": "at most {{count, number}} characters"
     }
+  },
+  "start": {
+    "confirmTitle": {
+      "cron": "Start “{{name}}” on a schedule?",
+      "http": "Start “{{name}}” with an HTTP request?",
+      "event": "Start “{{name}}” with an event?"
+    },
+    "losesRoute": "The route {{route}} will be removed from the controller and the input of the workflow emptied. Those who call this route will get a 404.",
+    "losesRouteForEvent": "The route {{route}} will be removed from the controller and the input of the workflow will be that of the event {{event}}. Those who call this route will get a 404.",
+    "losesEvent": "The input of the workflow will no longer come from the event {{event}}: it will be emptied.",
+    "change": "Change the start",
+    "noInput": "No input: a scheduled start receives no data.",
+    "inCode": "Its schedule is written in code: it is read in the Code view."
   }
 }

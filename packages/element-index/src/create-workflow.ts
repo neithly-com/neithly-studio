@@ -560,6 +560,81 @@ function askingForUser(
 }
 
 /**
+ * The route of an HTTP `workflow`, added to the controller that serves its module, one made and
+ * listed when the module has none: that controller, and the module as it then is.
+ */
+export function addRoute(
+  workflow: NewWorkflow,
+  module: { path: string; text: string },
+  controller: (ControllerPlace & { text: string | undefined }) | undefined,
+  { documented, keyed }: { documented: boolean; keyed: boolean },
+): { moduleText: string; controller: WrittenFile } | { refused: string } {
+  // Read again from the workflow: what follows takes an HTTP trigger only.
+  if (workflow.trigger.type !== "http") return { refused: say("create.noController") };
+  const own = aliasOf(workflowPathOf(workflow))!;
+  const { className, input } = namesOf(workflow.slug);
+  let moduleText = module.text;
+  if (!controller) return { refused: say("create.noController") };
+  if (controller.listed && controller.text === undefined) {
+    return {
+      refused: say("create.controllerMissing", {
+        name: controller.className,
+        path: controller.path,
+      }),
+    };
+  }
+  if (!controller.listed && controller.text !== undefined) {
+    return {
+      refused: say("create.controllerUnlisted", { path: controller.path }),
+    };
+  }
+  if (controller.text === undefined) {
+    const alias = aliasOf(controller.path);
+    if (alias === undefined) {
+      return { refused: say("create.notInApplication", { path: controller.path }) };
+    }
+    [moduleText] = edited(module.path, moduleText, (writer) =>
+      syncImports(writer, [], [controller.className], alias),
+    );
+    [moduleText] = edited(module.path, moduleText, (writer) =>
+      addToModule(writer, moduleIn(writer), "controllers", controller.className),
+    );
+    return {
+      moduleText,
+      controller: {
+        path: controller.path,
+        text: controllerSource(controller, module.path, workflow, documented, keyed),
+        added: true,
+      },
+    };
+  } else {
+    const at = controller.path;
+    let [text, constructed] = edited(at, controller.text, (writer) =>
+      routeIn(writer, controller, workflow, documented, keyed),
+    );
+    const needs: [string[], string][] = [
+      [[...nestNames(workflow), ...(constructed ? ["Inject"] : [])], NEST],
+      [[className, input], own],
+      [constructed ? ["Workflows"] : [], WORKFLOWS],
+      [documented ? ["ApiOperation"] : [], "@nestjs/swagger"],
+      [documented ? ["operationOf"] : [], DECORATOR],
+      [guardsRoute(workflow, keyed) ? ["ForKey"] : [], KEY_GUARD],
+    ];
+    for (const [names, from] of needs) {
+      [text] = edited(at, text, (writer) => syncImports(writer, [], names, from));
+    }
+    // A type is enough to read `z.output`: `import type { z }` does, unless the route has
+    // parameters, and makes its schemas with `z`.
+    const asValue = pathParametersOf(workflow.trigger.path).length > 0;
+    [text] = edited(at, text, (writer) => {
+      if (asValue) ensureValue(writer, "z", "zod");
+      else if (!imported(writer, "zod").includes("z")) syncImports(writer, [], ["z"], "zod");
+    });
+    return { moduleText, controller: { path: at, text, added: false } };
+  }
+}
+
+/**
  * Writes a new workflow: its file, its class in the providers of `module`, and, for an HTTP
  * trigger, its route in `controller` (as {@link controllerOf} chose it, with its text, none when
  * the file does not exist). The files are not formatted: the API formats what it saves.
@@ -594,7 +669,7 @@ export function createWorkflow(
   try {
     const path = workflowPathOf(workflow);
     const own = aliasOf(path)!;
-    const { className, input } = namesOf(workflow.slug);
+    const { className } = namesOf(workflow.slug);
     const files: WrittenFile[] = [{ path, text: workflowSource(workflow), added: true }];
 
     // The module: what it imports, then what it lists.
@@ -607,61 +682,13 @@ export function createWorkflow(
     );
 
     if (workflow.trigger.type === "http") {
-      if (!controller) return { refused: say("create.noController") };
-      if (controller.listed && controller.text === undefined) {
-        return {
-          refused: say("create.controllerMissing", {
-            name: controller.className,
-            path: controller.path,
-          }),
-        };
-      }
-      if (!controller.listed && controller.text !== undefined) {
-        return {
-          refused: say("create.controllerUnlisted", { path: controller.path }),
-        };
-      }
-      if (controller.text === undefined) {
-        const alias = aliasOf(controller.path);
-        if (alias === undefined) {
-          return { refused: say("create.notInApplication", { path: controller.path }) };
-        }
-        [moduleText] = edited(module.path, moduleText, (writer) =>
-          syncImports(writer, [], [controller.className], alias),
-        );
-        [moduleText] = edited(module.path, moduleText, (writer) =>
-          addToModule(writer, moduleIn(writer), "controllers", controller.className),
-        );
-        files.push({
-          path: controller.path,
-          text: controllerSource(controller, module.path, workflow, documented, keyed),
-          added: true,
-        });
-      } else {
-        const at = controller.path;
-        let [text, constructed] = edited(at, controller.text, (writer) =>
-          routeIn(writer, controller, workflow, documented, keyed),
-        );
-        const needs: [string[], string][] = [
-          [[...nestNames(workflow), ...(constructed ? ["Inject"] : [])], NEST],
-          [[className, input], own],
-          [constructed ? ["Workflows"] : [], WORKFLOWS],
-          [documented ? ["ApiOperation"] : [], "@nestjs/swagger"],
-          [documented ? ["operationOf"] : [], DECORATOR],
-          [guardsRoute(workflow, keyed) ? ["ForKey"] : [], KEY_GUARD],
-        ];
-        for (const [names, from] of needs) {
-          [text] = edited(at, text, (writer) => syncImports(writer, [], names, from));
-        }
-        // A type is enough to read `z.output`: `import type { z }` does, unless the route has
-        // parameters, and makes its schemas with `z`.
-        const asValue = pathParametersOf(workflow.trigger.path).length > 0;
-        [text] = edited(at, text, (writer) => {
-          if (asValue) ensureValue(writer, "z", "zod");
-          else if (!imported(writer, "zod").includes("z")) syncImports(writer, [], ["z"], "zod");
-        });
-        files.push({ path: at, text, added: false });
-      }
+      const served = addRoute(workflow, { path: module.path, text: moduleText }, controller, {
+        documented,
+        keyed,
+      });
+      if ("refused" in served) return served;
+      moduleText = served.moduleText;
+      files.push(served.controller);
     }
     files.splice(1, 0, { path: module.path, text: moduleText, added: false });
     return forUser ? askingForUser(files, className, roles) : { files };

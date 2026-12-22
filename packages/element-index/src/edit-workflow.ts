@@ -6,6 +6,7 @@ import { swapImport } from "./edit-imports";
 import { visibleNames } from "./edit-names";
 import { setProperty } from "./edit-options";
 import { setRoute } from "./edit-route-setting";
+import { rewriteStart } from "./edit-start";
 import { quoted, refuse, type Writer, written } from "./edit-writer";
 import { builtOn, schemaOf, typesOn } from "./event-schema";
 import { resolveImport } from "./places";
@@ -86,8 +87,8 @@ export function editWorkflowSetting(writer: Writer, edit: WorkflowEdit) {
     case "workflow-event":
       setEvent(writer, workflow, settings, edit.event);
       return;
-    case "workflow-trigger":
-      setTrigger(writer, settings, edit.trigger);
+    case "workflow-start":
+      rewriteStart(writer, workflow.indexed.declaredAs!, edit.trigger);
       return;
     case "workflow-declares":
       declareEvent(writer, workflow, edit.field, edit.event);
@@ -182,33 +183,6 @@ function setEvent(
   writer.change(current.from, current.to, `${event.local}.name`);
   for (const name of reads) writer.change(name.from, name.to, event.local);
   swapImport(writer, old, event.local, event.from, [current, ...reads]);
-}
-
-/** The kind of start, written over the `type` of its trigger; a schedule goes with `cron`. */
-function setTrigger(writer: Writer, settings: SyntaxNode, trigger: string) {
-  const { source } = writer;
-  const object = settingOf(source, settings, "trigger");
-  const type = object?.name === "ObjectExpression" ? settingOf(source, object, "type") : undefined;
-  if (type?.name !== "String") refuse(say("workflow.triggerInCode"));
-  const current = source.string(type);
-  // An event brings its own event and the schema of its input: those are the event's edit.
-  if (current === "event" || trigger === "event") refuse(say("workflow.triggerEvent"));
-  if (current === trigger) return;
-  // The engine's type takes `schedule` and `timezone` on a `cron` trigger only.
-  const properties = object!.getChildren("Property");
-  const kept = properties.filter((property) => {
-    const key = source.entry(property)?.key;
-    return key !== "schedule" && key !== "timezone";
-  });
-  if (kept.length === properties.length) {
-    writer.change(type.from, type.to, quoted(trigger));
-    return;
-  }
-  // Written whole: taking two neighbours off one by one would write over each other.
-  const written = kept.map((property) =>
-    source.entry(property)?.key === "type" ? `type: ${quoted(trigger)}` : source.of(property),
-  );
-  writer.change(object!.from, object!.to, `{ ${written.join(", ")} }`);
 }
 
 /** The new event's name, when the file imports one by it already: refused from another file. */

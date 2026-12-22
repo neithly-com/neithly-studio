@@ -42,13 +42,15 @@ const matched = (path: string) => bare(path).replaceAll(/:\w+/g, ":");
 /** A method as written, its layout aside: what the formatter may change does not count. */
 const compact = (code: string) => code.replaceAll(/\s+/g, "").replaceAll(",)", ")");
 
-/** The controller with the method that runs the workflow serving `route` instead of `old`. */
-function rewriteController(
+/**
+ * The method of the controller that serves `old` for `className`, refused unless it is as the tool
+ * writes it: what was changed by hand is changed in the Code view.
+ */
+export function servingMethod(
   writer: Writer,
   className: string,
   input: string,
   old: WorkflowRoute,
-  route: WorkflowRoute,
 ) {
   const found = methodOf(writer, className) ?? refuse(say("route.gone", { workflow: className }));
   const { declared, member, decorators } = found;
@@ -59,20 +61,6 @@ function rewriteController(
   const [, verb, double, single] = ROUTE.exec(source.of(decorator))!;
   if (verb !== decoratorOf(old.method) || bare(double ?? single ?? "") !== bare(old.path)) {
     refuse(say("route.differs"));
-  }
-
-  // No other method of the controller may answer the same request.
-  for (const other of children(declared.body ?? source.top)) {
-    if (other.name !== "MethodDeclaration" || other.from === member.from) continue;
-    for (const one of other.getChildren("Decorator")) {
-      const [, otherVerb, a, b] = ROUTE.exec(source.of(one)) ?? [];
-      if (
-        otherVerb === decoratorOf(route.method) &&
-        matched(a ?? b ?? "") === matched(route.path)
-      ) {
-        refuse(say("route.taken", { method: route.method, path: route.path }));
-      }
-    }
   }
 
   // The method itself, after its decorators: the whole of it must be what the tool writes.
@@ -96,6 +84,39 @@ function rewriteController(
   if (compact(code) !== compact(handlerOf({ ...shape, ...old }, unit).join("\n"))) {
     refuse(say("route.byHand"));
   }
+  return { declared, member, decorator, start, shape };
+}
+
+/** The controller with the method that runs the workflow serving `route` instead of `old`. */
+function rewriteController(
+  writer: Writer,
+  className: string,
+  input: string,
+  old: WorkflowRoute,
+  route: WorkflowRoute,
+) {
+  const { declared, member, decorator, start, shape } = servingMethod(
+    writer,
+    className,
+    input,
+    old,
+  );
+  const { source, unit } = writer;
+
+  // No other method of the controller may answer the same request.
+  for (const other of children(declared.body ?? source.top)) {
+    if (other.name !== "MethodDeclaration" || other.from === member.from) continue;
+    for (const one of other.getChildren("Decorator")) {
+      const [, otherVerb, a, b] = ROUTE.exec(source.of(one)) ?? [];
+      if (
+        otherVerb === decoratorOf(route.method) &&
+        matched(a ?? b ?? "") === matched(route.path)
+      ) {
+        refuse(say("route.taken", { method: route.method, path: route.path }));
+      }
+    }
+  }
+
   const lineStart = writer.text.lastIndexOf("\n", start.from) + 1;
   const indent = /^[ \t]*/.exec(writer.text.slice(lineStart, start.from))![0];
   writer.change(start.from, member.to, handlerOf({ ...shape, ...route }, unit).join(`\n${indent}`));
