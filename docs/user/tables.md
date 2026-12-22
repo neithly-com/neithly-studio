@@ -1,0 +1,31 @@
+# Tables
+
+Describe your data in a form. You never write a migration: after the commit, the tool generates it and commits it too.
+
+## Columns
+
+- **Add a column** writes an optional text named `column_1`: rename, retype and constrain it in its row.
+- **Describe a new column** opens a form to choose everything first.
+- Tick **A list of values** for a list of its type (no default value, and not for a relation).
+- The pencil beside a default edits it: press Enter to keep it.
+- A text field has a **Format** (email, URL, UUID, date, IP…) or a **Custom** pattern, not both.
+- The book button gives a table or a column a display name and documentation, kept as comments in the code.
+
+## Rename or change a column
+
+Renaming a column (or a field of an event) renames it in the code that reads it. Each file changed becomes a draft; what must be done by hand is listed with file and line. TypeScript must be ready.
+
+The pencil beside the type changes it. The default stays when it still means the same. On a list of choices, it also edits the values: removing a value that a row holds makes the migration fail, and the commit window says so.
+
+The key of a table is changed in the Code view.
+
+> If a column may have been renamed rather than deleted and created, the tool asks you. It does not ask about a column you renamed with the tool: its values are kept. When TypeScript does not answer (the branch is not installed yet, or it is not responding), a column renamed in the form is renamed in its file only, and the form says so: the code that reads it is not followed.
+
+## Uniqueness, indexes and rules
+
+- **Uniqueness and indexes** covers several columns: _Unique over name, city_ forbids two rows with the same pair; an index makes searches faster. The order of the columns is that of the index.
+- **A constraint over the row** compares columns, such as `value.maximum >= value.minimum * 2`. It takes numbers, text, `+ - * / %`, comparisons, `&&`, `||` and `!`.
+
+## Delete
+
+> Deleting a table or a column deletes its data as soon as the migration is applied. Changing a type may change values for good: a decimal made an integer is rounded, a text longer than the new length is cut. The commit window says so first.
