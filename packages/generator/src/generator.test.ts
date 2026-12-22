@@ -446,6 +446,22 @@ describe("generate", () => {
     expect(protectedRoute).toContain("env: { API_KEY: KEY }");
   });
 
+  it("imports no client in the test of a public route that has nothing to break", () => {
+    const documents = boutique();
+    const refuse = join(
+      import.meta.dirname,
+      "../fixtures/operations/workflows/refuse-plainly.json",
+    );
+    documents.workflows.push(JSON.parse(readFileSync(refuse, "utf8")) as Workflow);
+    const test = generate(documents).files.find(({ path }) =>
+      path.endsWith("/refuse-plainly.workflow.test.ts"),
+    );
+
+    expect(test?.content).toContain("is registered by the app");
+    // The lint of the project refuses an import that nothing uses.
+    expect(test?.content).not.toContain("supertest");
+  });
+
   it("writes a test beside each module with routes, that checks they are served", () => {
     const { files } = generate(boutique());
     const modules = files
@@ -453,7 +469,9 @@ describe("generate", () => {
       .filter((path) => path.endsWith(".module.test.ts"));
     expect(modules.length).toBeGreaterThan(0);
     const test = contentOf(files, modules[0]!);
-    expect(test).toContain("expect(status).not.toBe(404)");
+    // The 404 of a workflow that finds no row is an answer: only the one of Nest is a failure.
+    expect(test).toMatch(/expect\(text\)\.not\.toContain\("Cannot [A-Z]+ \//);
+    expect(test).not.toContain("toBe(404)");
     expect(test).toContain("serves ");
     // A module with no route has no such test: its workflows' tests say enough.
     expect(modules).not.toContain(`${ORDERS}/shipping/shipping.module.test.ts`);
