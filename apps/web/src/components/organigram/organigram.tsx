@@ -45,6 +45,7 @@ import {
   stepsIn,
   stops,
 } from "#src/components/organigram/outline-words";
+import { ProblemMark } from "#src/components/organigram/problem-mark";
 import { PartMark, type RunMarks } from "#src/components/organigram/run-mark";
 import {
   ActionButton,
@@ -1012,6 +1013,7 @@ function Piece({
               <span className="ml-auto flex-none text-[11.5px] text-muted-foreground">
                 {t("stepCount", { count })}
               </span>
+              <ProblemMark node={node} />
             </button>
           }
         >

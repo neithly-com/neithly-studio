@@ -25,14 +25,20 @@ const HOLDS = new Set(["if", "switch", "try", "group", "transaction", "loop"]);
 export function ProblemMark({ node, className }: { node: OutlineNode; className?: string }) {
   const { t } = useTranslation("parts");
   const problems = use(ProblemsContext);
-  if (HOLDS.has(node.kind)) return null;
   const within = (range: { from: number; to: number }, at: { from: number; to: number }) =>
     at.from >= range.from && at.from <= range.to;
   const method = node.kind === "step" ? node.method : undefined;
-  const here = problems.filter(
-    (problem) =>
-      problem.at && (within(node.at, problem.at) || (method && within(method, problem.at))),
-  );
+  const here = problems.filter(({ key, at }) => {
+    if (!at) return false;
+    if (!HOLDS.has(node.kind)) return within(node.at, at) || (method && within(method, at));
+    // A transaction in another is itself what is wrong: no part in it can say so.
+    return (
+      node.kind === "transaction" &&
+      key === "problem.nestedTransaction" &&
+      within(node.at, at) &&
+      !node.body.some((part) => within(part.at, at))
+    );
+  });
   const worst = here.find((problem) => problem.severity === "error") ?? here[0];
   if (!worst) return null;
   const Icon = worst.severity === "error" ? CircleAlert : TriangleAlert;

@@ -122,6 +122,28 @@ describe("the Transaction block", () => {
     await expect.element(screen.getByRole("img", { name: why }), SOON).toBeVisible();
   });
 
+  it("marks a transaction written in it, on its frame and on its row", async () => {
+    const why = /Une transaction n'en contient pas d'autre/;
+    const screen = await opened(
+      BLOCK.replace(
+        "await emit(",
+        'await transaction("inner", async () => {});\n      await emit(',
+      ),
+    );
+    await expect
+      .element(screen.getByRole("button", { name: /^inner Transaction/ }), SOON)
+      .toBeVisible();
+    // One mark: on the one in the other, not on the one that holds it.
+    await expect.poll(() => screen.getByRole("img", { name: why }).elements().length).toBe(1);
+    await screen.getByRole("button", { name: "Pile", exact: true }).click();
+    await expect
+      .element(
+        screen.getByRole("button", { name: /^inner Transaction/ }).getByRole("img", { name: why }),
+        SOON,
+      )
+      .toBeVisible();
+  });
+
   it("says that a return in it leaves it, not a group", async () => {
     const screen = await opened(
       file(`    await transaction("close", async () => {
