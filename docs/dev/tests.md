@@ -56,8 +56,8 @@ To try an installer by hand (Windows), download `installers-windows-latest` from
 - `ci`: the format, then lint, typecheck, test and build of every workspace but the tests of the
   console;
 - `web-tests`: the tests of the console, in three parts (`--shard`);
-- `e2e`: the end-to-end tests, in six parts, once `ci` passed; `bootstrap` and `images`: a fresh
-  clone and the image;
+- `e2e`: the end-to-end tests, in six parts; `bootstrap` and `images`: a fresh clone and the image.
+  The three wait for `ci`;
 - `generated-project`: a generated project, installed and typechecked;
 - `check-project`: the whole check of the generated projects, with the tests of the workflow engine;
 - `gate`: waits for all of the above and fails if one failed or was cancelled (a skipped one is
