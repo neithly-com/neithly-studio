@@ -1,4 +1,4 @@
-# 0069. The editor installs a branch when it opens it
+# 0070. The editor installs a branch when it opens it
 
 Date: 22 December 2026. Status: accepted, built (C14 of the 22 December feedback on the three demo
 applications).
