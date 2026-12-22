@@ -146,7 +146,7 @@ function Update({
 
   return (
     <>
-      <Field>
+      <Field className="max-w-[24rem]">
         <FieldLabel htmlFor={`${id}-branch`}>{t("toolCode.branch")}</FieldLabel>
         <BranchSelect
           id={`${id}-branch`}
@@ -377,8 +377,8 @@ function Stakes({ code }: { code: ToolCode }) {
           <div key={impact} className="min-w-0 rounded-lg border bg-muted/20 text-sm">
             <details className="group">
               <Summary className="rounded-lg px-3 py-2.5 font-medium pointer-coarse:min-h-11 pointer-coarse:items-center">
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span>{t(`toolCode.stakes.${impact}.name`, { count })}</span>
+                <span className="min-w-0 flex-1">
+                  {t(`toolCode.stakes.${impact}.name`, { count })}
                 </span>
               </Summary>
               <div className="flex flex-col gap-2 border-t px-3 py-2.5">
