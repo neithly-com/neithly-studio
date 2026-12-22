@@ -94,7 +94,6 @@ export { isEngineModule } from "./edit-module";
 export { editRoute } from "./edit-route";
 export type { WorkflowRoute } from "./edit-route-setting";
 export { type RouteAccess, routeAccessOf, withRouteAccess } from "./route-access";
-export { USER_GUARD, withCaller } from "./route-caller";
 export { stepDocOf } from "./edit-doc";
 export {
   applyChanges,
