@@ -14,15 +14,17 @@ export function Tooltip({
   content,
   children,
 }: {
-  /** Nothing to say (a text that is not there yet, a hint that does not apply): the child alone. */
+  /** Nothing to say (a text that is not there yet, a hint that does not apply): the child with no tooltip. */
   content: ReactNode | undefined;
   children: ReactElement<Record<string, unknown>>;
 }) {
   const [open, setOpen] = useState(false);
-  if (content === undefined || content === null || content === "" || content === false)
-    return children;
+  // Kept in the tree, off: a child whose hint comes and goes is never remounted (it would lose its
+  // focus).
+  const silent = content === undefined || content === null || content === "" || content === false;
   return (
     <TooltipPrimitive.Root
+      disabled={silent}
       open={open}
       onOpenChange={(next, details) => {
         // Escape closes the tooltip and goes on, untouched, to what is open under it (a menu, a

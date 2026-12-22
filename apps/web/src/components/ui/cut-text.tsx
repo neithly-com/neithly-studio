@@ -1,7 +1,5 @@
 import type { ComponentProps, ElementType } from "react";
 
-import { cn } from "#src/lib/utils";
-
 /**
  * Text cut with an ellipsis (or clamped) whose whole value stays at hand: in the native `title`
  * and so in the accessible name, which is what the layout check of the e2e reads (a styled
@@ -18,6 +16,6 @@ export function CutText<T extends ElementType = "span">({
   const Tag: ElementType = as ?? "span";
   return (
     // oxlint-disable-next-line react/forbid-dom-props -- see the comment of the component
-    <Tag title={title || undefined} className={cn(className)} {...props} />
+    <Tag title={title || undefined} className={className} {...props} />
   );
 }
