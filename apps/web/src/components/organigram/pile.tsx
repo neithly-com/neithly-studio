@@ -23,6 +23,7 @@ import {
   firstIn,
   type Into,
 } from "#src/components/organigram/adding";
+import { GiveBack } from "#src/components/organigram/give-back";
 import {
   attemptsOf,
   caseName,
@@ -1188,6 +1189,7 @@ export function Pile({
   selectedAction,
   onSelect,
   adds,
+  onGiveBack,
   onRename,
   locked = false,
   label,
@@ -1207,6 +1209,8 @@ export function Pile({
   onSelect: (node: OutlineNode, action?: number) => void;
   /** Opens the menu that adds a part, at its « + »; none where it is read only. */
   adds?: Adds | undefined;
+  /** Adds the Return of a run that answers nothing; none where it is read only. */
+  onGiveBack?: ((name: string) => void) | undefined;
   /** Renames a part from its row, on a double-click or F2; none where it is read only. */
   onRename?: ((node: OutlineNode, name: string) => Promise<string | undefined>) | undefined;
   /** A merge on its way: the « + » stay in their place, disabled, as the drawer's buttons. */
@@ -1247,7 +1251,7 @@ export function Pile({
     locked,
     marks,
   };
-  const end = endOf(workflow.trigger);
+  const end = endOf(workflow.trigger, workflow.emptyAnswer !== undefined);
   const named = workflow.slug ?? workflow.declaredAs;
   const pile = (
     <ol
@@ -1277,6 +1281,7 @@ export function Pile({
           <Flag aria-hidden className="size-4 flex-none text-muted-foreground" />
           {end.text}
         </CutText>
+        <GiveBack workflow={workflow} disabled={locked} onGiveBack={onGiveBack} />
       </li>
     </ol>
   );

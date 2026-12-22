@@ -11,6 +11,7 @@ import {
   keyBefore,
   kindOfPath,
   namesAt,
+  rowNames,
   type OutlineNode,
   type ScopeName,
   tableOf,
@@ -1001,11 +1002,29 @@ export function FilePane({
       const kind = name.origin === "module" && !name.type ? kinds.get(name.name) : undefined;
       return kind ? { ...name, type: t(`file.elementOf.${kind}`) } : name;
     };
+    // A row read has the columns of its table, without TypeScript to say so.
+    const rows = rowNames(workflow?.kind === "workflow" ? workflow.outline : [], outline.text);
+    const withColumns = (name: ScopeName) => {
+      // A parameter given that row: its type names the step it comes from.
+      const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
+      const row = method ? rows.steps.get(method) : rows.names.get(name.name);
+      if (!row || row.many || name.origin === "module") return typed(name);
+      const table = tableOf(path, row.database.table, elements);
+      if (table?.kind !== "table") return typed(name);
+      return {
+        ...name,
+        row: {
+          table: row.database.tableName ?? table.name,
+          fields: table.columns.map((column) => column.name),
+        },
+        fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
+      };
+    };
     return {
       namesAt: (offset, call) =>
         namesAt(outline.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) => (name.whole ? { ...name, fieldTypes } : typed(name))),
+          .map((name) => (name.whole ? { ...name, fieldTypes } : withColumns(name))),
       inputFields: started ? started.fields : input.map((field) => field.name),
       eventFields: (node) =>
         node.kind === "launch"
@@ -1803,6 +1822,13 @@ export function FilePane({
     readOnlyBranch === undefined;
   const conflicted =
     wantsDraft && summary.conflicted && typed === undefined && merged === undefined;
+  /** Adds the Return of an HTTP workflow that answers nothing, last in `run`. */
+  const giveBack = (name: string) =>
+    void visual.edit({
+      kind: "insert",
+      place: { last: "run" },
+      part: { kind: "return", value: name },
+    });
   const chart = workflow && {
     workflow,
     text: outline?.text,
@@ -1901,6 +1927,7 @@ export function FilePane({
                         {...chart}
                         {...(visual.addInRun && {
                           adds: { near: visual.add, inRun: visual.addInRun },
+                          onGiveBack: giveBack,
                         })}
                         locked={mergeLocked}
                       />
@@ -1909,6 +1936,7 @@ export function FilePane({
                         {...chart}
                         {...(visual.addInRun && {
                           adds: { near: visual.add, inRun: visual.addInRun },
+                          onGiveBack: giveBack,
                           onRename: (node: OutlineNode, name: string) =>
                             visual.edit({ kind: "rename", at: node.at.from, name }),
                         })}

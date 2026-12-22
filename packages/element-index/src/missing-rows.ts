@@ -10,18 +10,20 @@ import { walkOutline } from "./workflow";
  * guard covers is the compiler's to say, and a false mark would be worse than none.
  */
 export function markMissingRows(outline: OutlineNode[], run: string): void {
-  const reads = new Map<string, number>();
+  const reads = new Map<string, { read: number; table: string }>();
   walkOutline(outline, (node) => {
     if (node.kind !== "step" || node.database?.operation !== "read" || node.database.noRow) return;
     const call = new RegExp(`\\bconst (\\w+) = await this\\.${node.key}\\(`).exec(run);
-    if (call?.[1]) reads.set(call[1], node.at.from);
+    if (!call?.[1]) return;
+    const { tableName, table } = node.database;
+    reads.set(call[1], { read: node.at.from, table: tableName ?? table.local });
   });
   for (const name of reads.keys()) {
     if (isGuarded(name, run)) reads.delete(name);
   }
   const missing = (code: string): MissingRow | undefined => {
-    for (const [name, read] of reads) {
-      if (new RegExp(`(?<![.\\w])${name}\\.\\w`).test(code)) return { name, read };
+    for (const [name, step] of reads) {
+      if (new RegExp(`(?<![.\\w])${name}\\.\\w`).test(code)) return { name, ...step };
     }
     return undefined;
   };

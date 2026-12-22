@@ -48,6 +48,7 @@ import {
   ParameterGroup,
   useGroupOpen,
 } from "#src/components/organigram/group-heading";
+import { MissingRowNotice } from "#src/components/organigram/missing-row";
 import { DB_CONNECTIVES, DB_SYMBOLS, tableOfStep } from "#src/components/organigram/outline-words";
 import {
   ChoiceSelect,
@@ -99,7 +100,11 @@ import { cn } from "#src/lib/utils";
 // there, a fixed value, or an expression; the writer checks it and writes it in the code.
 
 /** A name the code has; the whole input with what each of its fields holds, in words. */
-export type OfferedName = ScopeName & { fieldTypes?: Readonly<Record<string, string>> };
+export type OfferedName = ScopeName & {
+  fieldTypes?: Readonly<Record<string, string>>;
+  /** The table it holds a row of, and its columns. */
+  row?: { table: string; fields: readonly string[] };
+};
 
 /** What the drawer knows of the file around a part, for its values. */
 export interface ValuesContext {
@@ -345,6 +350,8 @@ const DATE_OF = /^new Date\(\s*(["'])(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)
 const dateField = (code: string) => momentField(DATE_OF.exec(code.trim())?.[2] ?? "");
 
 const MODES: readonly Mode[] = ["reference", "fixed", "expression"];
+/** The ways to give the list of a loop. */
+const LIST_MODES: readonly Mode[] = ["reference", "expression"];
 
 /** Where a name comes from, as its group in the list of references. */
 const ORIGINS: Record<ScopeName["origin"], string> = wordsOf(
@@ -391,15 +398,19 @@ function referenceGroups(
 ) {
   const groups = new Map<string, Suggestion[]>();
   for (const name of names) {
-    const group = ORIGINS[name.origin];
+    // A row has a group of its own, named after it: its columns read under it.
+    const of = name.row && i18n.t("parts:origins.row", name.row);
+    const group = of ? `${name.name} · ${of}` : ORIGINS[name.origin];
     const items = groups.get(group) ?? [];
-    const head: Suggestion = { value: name.name, hint: name.type };
+    const head: Suggestion = { value: name.name, hint: of ?? name.type };
     items.push(head);
     const listed = new Set<string>();
     const indexed = name.origin === "input" && name.whole ? inputFields : [];
     // A text, a number or a list has no field of its own: `id.length` is no data of the run.
     const known = hasOwnFields(name.type) ? (fields.get(name.name) ?? []) : [];
-    for (const reference of [...indexed.map((field) => `${name.name}.${field}`), ...known]) {
+    const columns = name.row?.fields ?? [];
+    const own = [...indexed, ...columns].map((field) => `${name.name}.${field}`);
+    for (const reference of [...own, ...known]) {
       if (listed.has(reference)) continue;
       listed.add(reference);
       head.expandable = true;
@@ -800,6 +811,7 @@ export function ValueEditor({
   value,
   expected,
   list,
+  modes = MODES,
   names,
   inputFields,
   hint: given,
@@ -822,6 +834,8 @@ export function ValueEditor({
   expected?: ValueType | undefined;
   /** What the list holds, when the value is one: given as fixed values, they are checked or typed. */
   list?: ListOf | undefined;
+  /** The kinds of value offered; all of them by default. */
+  modes?: readonly Mode[];
   names: readonly OfferedName[];
   inputFields: readonly string[];
   hint?: ReactNode;
@@ -986,10 +1000,12 @@ export function ValueEditor({
         label={t("value.kindOf", { name: label })}
         size="sm"
         value={mode}
-        options={MODES.filter((one) => list !== "none" || one !== "fixed").map((value) => ({
-          value,
-          label: t(`value.modes.${value}`),
-        }))}
+        options={modes
+          .filter((one) => list !== "none" || one !== "fixed")
+          .map((value) => ({
+            value,
+            label: t(`value.modes.${value}`),
+          }))}
         disabled={disabled}
         onChange={(next) => {
           setMode(next);
@@ -1206,6 +1222,7 @@ function IfCondition({
   complete,
   onShowCode,
   onWrite,
+  notice,
 }: {
   test: Value;
   disabled: boolean;
@@ -1217,6 +1234,8 @@ function IfCondition({
   names: readonly OfferedName[];
   inputFields: readonly string[];
   onWrite: (code: string) => Promise<string | undefined>;
+  /** What is wrong with the condition, above it. */
+  notice?: ReactNode;
 }) {
   const { t } = useTranslation("parts");
   const form = canBeAForm(test.code);
@@ -1226,6 +1245,7 @@ function IfCondition({
     return (
       <div className="flex flex-col gap-2">
         {form && <ViewSwitch view={view} onChange={setView} />}
+        {notice}
         {editor}
       </div>
     );
@@ -1233,6 +1253,7 @@ function IfCondition({
   return (
     <div className="flex flex-col gap-2">
       <ViewSwitch view={view} onChange={setView} />
+      {notice}
       <span className="text-xs text-muted-foreground">{t("conditionHint")}</span>
       <ConditionForm
         code={test.code}
@@ -2169,6 +2190,20 @@ function inputHint(input: StepInput): ReactNode {
  * its method, each with the control of its type when it is written as one (P15). A function's
  * are in its own file: named when the index knows them, by their place else.
  */
+/** Scrolls by what `added` takes, when it came in above the focused field of its panel. */
+function keepInPlace(added: HTMLElement | null) {
+  const next = added?.nextElementSibling;
+  const focused = document.activeElement;
+  if (!added || !next || !focused) return;
+  if (!(added.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+  let panel = added.parentElement;
+  while (panel && !/auto|scroll/.test(getComputedStyle(panel).overflowY)) {
+    panel = panel.parentElement;
+  }
+  if (!panel?.contains(focused)) return;
+  panel.scrollTop += next.getBoundingClientRect().top - added.getBoundingClientRect().top;
+}
+
 function CallInputs({
   inputs,
   ofFunction,
@@ -2192,8 +2227,12 @@ function CallInputs({
   const { t } = useTranslation("parts");
   const id = useId();
   const [open, toggle] = useGroupOpen("inputs");
+  const section = useRef<HTMLElement>(null);
+  // The group appears above the field being filled, once its value reads a name the step is not
+  // given yet: the panel scrolls by as much, so that the field stays where it is (C8).
+  useLayoutEffect(() => keepInPlace(section.current), []);
   return (
-    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
+    <section ref={section} aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
       <GroupHeading id={id} open={open} onToggle={toggle}>
         {t("inputs.title")}
       </GroupHeading>
@@ -3837,7 +3876,7 @@ const placeOfValues = (node: OutlineNode) =>
  */
 export const hasValues = (node: OutlineNode) =>
   (node.kind === "if" && node.test !== undefined && node.checks.length === 0 && !node.calls) ||
-  (node.kind === "for" && node.test !== undefined && !node.calls) ||
+  (node.kind === "for" && (node.test !== undefined || node.list !== undefined) && !node.calls) ||
   (node.kind === "switch" && node.test !== undefined && !node.calls) ||
   node.kind === "emit" ||
   node.kind === "launch" ||
@@ -3883,11 +3922,16 @@ export function PartValues({
     [context, names, call, offset],
   );
   const { inputFields } = context;
+  const notice =
+    "missing" in node && node.missing && !readOnly ? (
+      <MissingRowNotice missing={node.missing} disabled={disabled} onEdit={onEdit} />
+    ) : undefined;
   if (!hasValues(node)) return null;
   switch (node.kind) {
     case "if":
       return node.test ? (
         <IfCondition
+          notice={notice}
           test={node.test}
           disabled={disabled}
           editor={
@@ -3909,8 +3953,25 @@ export function PartValues({
         />
       ) : null;
     case "for":
+      if (node.list) {
+        return (
+          <ValueEditor
+            label={t("drawer.loopList")}
+            // The empty list of a new loop is a list still to choose.
+            value={node.list.code === "[]" ? undefined : node.list}
+            // A list written in place would be no list of the run: it is named or computed.
+            modes={LIST_MODES}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            {...placed(context, (value) => ({ kind: "over", ...part, value }))}
+            onCommit={(value) => onEdit({ kind: "over", ...part, value })}
+          />
+        );
+      }
       return node.test ? (
         <IfCondition
+          notice={notice}
           test={node.test}
           disabled={disabled}
           editor={
@@ -3935,15 +3996,18 @@ export function PartValues({
     // not fit it.
     case "switch":
       return node.test ? (
-        <ValueEditor
-          label={t("drawer.switchOn")}
-          value={node.test}
-          names={names}
-          inputFields={inputFields}
-          disabled={disabled}
-          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
-          onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
-        />
+        <div className="flex flex-col gap-2">
+          {notice}
+          <ValueEditor
+            label={t("drawer.switchOn")}
+            value={node.test}
+            names={names}
+            inputFields={inputFields}
+            disabled={disabled}
+            {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
+            onCommit={(value) => onEdit({ kind: "condition", ...part, value })}
+          />
+        </div>
       ) : null;
     case "emit":
       return (

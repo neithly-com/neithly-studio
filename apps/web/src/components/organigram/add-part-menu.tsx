@@ -296,6 +296,30 @@ const itemOf = (kind: Kind): Item => ({
   when: i18n.t(`parts:add.kinds.${kind}.when`),
 });
 
+/** Words no variable can be named: a table of `classes` keeps `row`. */
+const RESERVED = new Set(
+  "break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield".split(
+    " ",
+  ),
+);
+
+/**
+ * What one row of a table is called, from the table's name: `order_lines` gives `orderLine`.
+ * English plurals only, as far as their common endings go; none where no name comes out of it.
+ */
+function rowOf(table: string) {
+  const [first = "", ...rest] = table.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const name = [
+    first.charAt(0).toLowerCase() + first.slice(1),
+    ...rest.map((word) => word.charAt(0).toUpperCase() + word.slice(1)),
+  ]
+    .join("")
+    .replace(/ies$/, "y")
+    .replace(/(ss|[^aeiou]us|x|ch|sh)es$/, "$1")
+    .replace(/(?<![su])s$|(?<=[aeo]u)s$/, "");
+  return /^[A-Za-z]/.test(name) && !RESERVED.has(name) ? name : undefined;
+}
+
 /**
  * The part a kind adds, before it is named: what the writer needs, each value one the drawer then
  * changes (a condition, an address, a duration), or the code (a list to go through). An event to
@@ -316,7 +340,7 @@ function partOf(
     case "read":
       return typeof row === "string"
         ? row
-        : { kind: "step", name: "row", does: "read", table: row };
+        : { kind: "step", name: rowOf(table?.name ?? "") ?? "row", does: "read", table: row };
     case "insert":
       return typeof row === "string"
         ? row
@@ -333,7 +357,12 @@ function partOf(
     case "list":
       return typeof row === "string"
         ? row
-        : { kind: "step", name: "rows", does: "list", table: row };
+        : {
+            kind: "step",
+            name: `${rowOf(table?.name ?? "") ?? "row"}List`,
+            does: "list",
+            table: row,
+          };
     case "count":
       return typeof row === "string"
         ? row

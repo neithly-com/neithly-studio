@@ -331,6 +331,7 @@ export function StepDrawer({
           {detail &&
             node.kind !== "if" &&
             !acted &&
+            !(node.kind === "for" && onEdit && values && hasValues(node) && !readOnly) &&
             // Written in its form above, where the drawer edits it: the code is no second copy.
             !(
               node.kind === "return" &&

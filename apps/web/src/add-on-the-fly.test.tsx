@@ -266,7 +266,7 @@ describe("the menu that adds a part, the project lacking what it needs", () => {
     expect(workflowDraft()).toContain('import { type Db, shipmentsTable } from "@repo/db";');
     // Its drawer opens on it, as on any part added.
     await expect
-      .element(screen.getByRole("complementary", { name: /^row · / }), SOON)
+      .element(screen.getByRole("complementary", { name: /^shipment · / }), SOON)
       .toBeVisible();
     expect(drafts.get("packages/db/src/tables/shipments.table.ts")?.content).toContain(
       'export const shipmentsTable = snakeCase.table("shipments", {',

@@ -25,6 +25,19 @@ const HOLDS = new Set(["if", "switch", "try", "group", "loop"]);
 export function ProblemMark({ node, className }: { node: OutlineNode; className?: string }) {
   const { t } = useTranslation("parts");
   const problems = use(ProblemsContext);
+  // Said on the condition itself, though it holds other parts: it is its own code that is wrong.
+  if ("missing" in node && node.missing) {
+    const text = t("missingRow.mark", { name: node.missing.name });
+    return (
+      <TriangleAlert
+        role="img"
+        aria-label={t("problem.warning", { text })}
+        className={cn("size-4 flex-none text-amber-500", className)}
+      >
+        <title>{text}</title>
+      </TriangleAlert>
+    );
+  }
   if (HOLDS.has(node.kind)) return null;
   const within = (range: { from: number; to: number }, at: { from: number; to: number }) =>
     at.from >= range.from && at.from <= range.to;

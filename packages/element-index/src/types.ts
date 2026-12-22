@@ -49,6 +49,8 @@ export type Value =
 export interface MissingRow {
   name: string;
   read: number;
+  /** The table read, as the database names it, else as the file does. */
+  table: string;
 }
 
 /**
@@ -444,6 +446,11 @@ export interface DecidedWrite {
   absentBy?: string[];
 }
 
+/** An HTTP workflow whose `run` gives nothing back: what it could give, if a step keeps one. */
+export interface EmptyAnswer {
+  give?: string;
+}
+
 export interface IndexedWorkflow {
   kind: "workflow";
   path: string;
@@ -458,6 +465,7 @@ export interface IndexedWorkflow {
   slug?: string;
   name?: string;
   version: number;
+  emptyAnswer?: EmptyAnswer;
   trigger: Trigger;
   /** In Markdown: a string, or a template with no `${}` (on several lines). */
   description?: string;
