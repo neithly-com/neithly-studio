@@ -15,6 +15,8 @@ import {
   getReadEnvironmentTablesMockHandler,
   getUpdateEnvironmentRowMockHandler,
 } from "#src/api/generated/api.msw";
+import { setPreferences } from "#src/lib/preferences";
+import { absolute } from "#src/lib/time";
 import {
   engine,
   health,
@@ -993,6 +995,24 @@ describe("the fields of a row, each by the type of its column", () => {
         })),
       ),
     );
+  });
+
+  it("lists a moment at the hour of the other screens, in UTC on hover, and what has no zone as written", async () => {
+    const screen = await renderApp(`${base}?table=deliveries`);
+    const iso = "2026-12-08T09:30:00.123Z";
+
+    const shipped = screen.getByTitle(
+      "08/12/2026 09:30:00.123 UTC · 2026-12-08 09:30:00.123456+00",
+    );
+    await expect.element(shipped).toHaveTextContent(absolute(iso, "local"));
+    await expect.element(shipped).toHaveAttribute("datetime", iso);
+    // No zone to move it from, or no moment at all: as Postgres writes them.
+    await expect.element(screen.getByText("2026-12-09 08:00:00", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("infinity", { exact: true })).toBeVisible();
+
+    // The zone the viewer reads the other screens in.
+    setPreferences({ timeZone: "utc" });
+    await expect.element(shipped).toHaveTextContent("08/12/2026 09:30:00 UTC");
   });
 
   it("shows a boolean as a switch, a date, a moment and a time in the browser's fields", async () => {
