@@ -1,0 +1,56 @@
+name: Sign review
+
+# Posts the reviewer's verdict again as the GitHub App of the agents, eunbi-the-ferret[bot]
+# (scripts/sign-review.ts, ADR 0073). The cloud sessions can only review with the account of the
+# owner, which GitHub does not count as an approval of its own pull request.
+#
+# `workflow_run` always runs the file and the scripts of the default branch, never those of a pull
+# request: a pull request cannot change what signs it, nor read the key. The key lives in the
+# environment `eunbi`, which only `main` may use.
+on:
+  workflow_run:
+    workflows: [Review]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# One run at a time: two runs reading the same reviews would sign twice.
+concurrency:
+  group: sign-review
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    if: github.repository == 'neithly-com/nocode-platform'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: eunbi
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            package.json
+            scripts/review-gate.ts
+            scripts/sign-review.ts
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      # A token of one hour, for this repository and for pull requests only.
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.EUNBI_APP_ID }}
+          private-key: ${{ secrets.EUNBI_PRIVATE_KEY }}
+          repositories: nocode-platform
+          permission-pull-requests: write
+
+      - name: Sign the verdicts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SIGNER_TOKEN: ${{ steps.app.outputs.token }}
+        run: node scripts/sign-review.ts
