@@ -144,7 +144,9 @@ function main() {
   if (process.env.GITHUB_EVENT_NAME === "pull_request") {
     // The CI checks out the merge of the pull request into its base: its first parent is the
     // base, so the diff with it is the change of the pull request alone.
-    const files = git("diff", "--name-only", "HEAD^1", "HEAD").split("\n").filter(Boolean);
+    const files = git("diff", "--name-only", "--no-renames", "HEAD^1", "HEAD")
+      .split("\n")
+      .filter(Boolean);
     result = plan(files, affectedTasks("test", "e2e"), affectedTasks("build"));
   }
   for (const [name, value] of Object.entries(result)) console.log(`${name}=${value}`);

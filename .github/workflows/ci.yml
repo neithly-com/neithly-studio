@@ -47,7 +47,10 @@ jobs:
 
       - uses: ./.github/actions/setup-pnpm
 
+      # bash, named, runs with pipefail: a script that crashes fails the job, where the default
+      # shell would keep the status of tee, leave every output empty and skip the jobs.
       - id: plan
+        shell: bash
         run: node scripts/ci-changes.ts | tee -a "$GITHUB_OUTPUT"
 
   ci:

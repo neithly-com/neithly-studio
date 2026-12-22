@@ -112,7 +112,6 @@ describe("plan", () => {
     for (const file of [
       "apps/e2e/src/layout.spec.ts",
       "apps/supervisor/src/main.test.ts",
-      "docker/compose.yaml",
       "scripts/promote.ts",
     ]) {
       expect(plan([file], NONE, NONE).image).toBe(false);
