@@ -27,7 +27,12 @@
     "calls_other": "{{count, number}} calls",
     "failures_one": "{{count, number}} failure",
     "failures_other": "{{count, number}} failures",
-    "byHour": "Runs of {{workflow}} per hour over 24 h: {{completed}}, {{failed}}."
+    "byHour": "Runs of {{workflow}} per hour over 24 h: {{completed}}, {{failed}}.",
+    "byHourWithCalls": "Runs and calls of {{workflow}} per hour over 24 h: {{completed}}, {{refused}}, {{failed}}.",
+    "refusals_one": "{{count, number}} refused",
+    "refusals_other": "{{count, number}} refused",
+    "refusalsOf_one": "{{count, number}} call of {{workflow}} refused in {{hours}} h",
+    "refusalsOf_other": "{{count, number}} calls of {{workflow}} refused in {{hours}} h"
   },
   "otherVersions": "Other versions: {{versions}}",
   "otherVersionsAside": "other versions: {{versions}}",

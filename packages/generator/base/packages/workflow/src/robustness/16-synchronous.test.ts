@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -584,6 +586,131 @@ describe("the calls of a workflow run in the request, counted", () => {
     expect(total(bySlug["counted-bad"]?.failed ?? [])).toBe(1);
     // Still no run in the journal.
     expect(await t.allRuns()).toEqual([]);
+  });
+
+  it("tell a refusal from a failure, in the statistics and in the calls of the last hours", async () => {
+    const engine = await engineFor();
+    const refuses = testWorkflow("login", async () => {
+      throw new WorkflowError(401, "Wrong email or password");
+    });
+    const breaks = testWorkflow("login", boom("BASIC_AUTH_SECRET is missing"));
+    const works = testWorkflow("login", async () => "in");
+
+    await engine.runSync(breaks, {}).catch(() => undefined);
+    await engine.runSync(works, {});
+    // A Date holds milliseconds: the failure and the refusal must not fall in the same one.
+    await delay(50);
+    await engine.runSync(refuses, {}).catch(() => undefined);
+    await engine.runSync(refuses, {}).catch(() => undefined);
+
+    const admin = createAdmin(t.db, { app: { id: "api" } });
+    const calls = await admin.calls();
+    expect(calls).toMatchObject({ hours: 24, since: expect.any(Date) });
+    expect(calls.workflows).toEqual([
+      {
+        slug: "login",
+        completed: 1,
+        refused: 2,
+        failed: 1,
+        lastProblem: { at: expect.any(Date), status: 401 },
+        lastFailedAt: expect.any(Date),
+      },
+    ]);
+    // The failure came before the refusals: when it failed is not when a call was last refused.
+    const [{ lastProblem, lastFailedAt } = {}] = calls.workflows;
+    expect(lastFailedAt!.getTime()).toBeLessThan(lastProblem!.at!.getTime());
+
+    const to = new Date(Date.now() + 10 * 60_000);
+    const from = new Date(to.getTime() - 3_600_000);
+    const [stats] = (await admin.runStats({ from, to, bucket: "1h" })).workflows;
+    const total = (counts: number[] = []) => counts.reduce((sum, n) => sum + n, 0);
+    expect([total(stats?.completed), total(stats?.refused), total(stats?.failed)]).toEqual([
+      1, 2, 1,
+    ]);
+  });
+
+  it("keep why the last ones were refused or failed, with the trace of the request", async () => {
+    let trace: string | undefined = "4bf92f3577b34da6a3ce929d0e0e4736";
+    const engine = await t.engine({ workflows: [], roles: false, traceId: () => trace });
+    const secret = "ada@example.com";
+    const query = testWorkflow("sign-up", (ctx) =>
+      ctx.step("save", () => ctx.db.execute(sql`select ${secret}::uuid`).then(() => "saved")),
+    );
+
+    await engine.runSync(query, { email: secret }).catch(() => undefined);
+    trace = undefined;
+    await engine
+      .runSync(testWorkflow("sign-up", boom("no mail server")), {})
+      .catch(() => undefined);
+
+    const admin = createAdmin(t.db, { app: { id: "api" } });
+    const { problems } = await admin.callProblems("sign-up");
+    expect(problems).toEqual([
+      expect.objectContaining({ status: 500, message: "no mail server", traceId: null }),
+      expect.objectContaining({ status: 400, traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }),
+    ]);
+    // What Postgres said, without the value it quotes; nor is the input of the call anywhere.
+    expect(problems[1]?.message).toContain("invalid input syntax for type uuid");
+    const { rows } = await t.db.execute<Record<string, unknown>>(
+      sql`select * from wf.sync_failures`,
+    );
+    expect(JSON.stringify(rows)).not.toContain(secret);
+    expect(await admin.callProblems("another")).toEqual({ problems: [] });
+  });
+
+  it("keep the last 20 of each workflow, and leave those of the others", async () => {
+    const engine = await engineFor();
+    await engine.runSync(testWorkflow("quiet", boom("once")), {}).catch(() => undefined);
+    for (let n = 1; n <= 23; n += 1) {
+      await engine.runSync(testWorkflow("busy", boom(`boom ${n}`)), {}).catch(() => undefined);
+    }
+
+    const { rows } = await t.db.execute<{ slug: string; kept: number }>(
+      sql`select slug, count(*)::int as kept from wf.sync_failures group by slug order by slug`,
+    );
+    expect(rows).toEqual([
+      { slug: "busy", kept: 20 },
+      { slug: "quiet", kept: 1 },
+    ]);
+    const { problems } = await createAdmin(t.db, { app: { id: "api" } }).callProblems("busy");
+    expect([problems[0]?.message, problems.at(-1)?.message]).toEqual(["boom 23", "boom 4"]);
+  });
+
+  it("say when a workflow last failed though refusals pushed the failure out", async () => {
+    const engine = await engineFor();
+    await engine.runSync(testWorkflow("login", boom()), {}).catch(() => undefined);
+    const refuses = testWorkflow("login", async () => {
+      throw new WorkflowError(401, "Wrong email or password");
+    });
+    for (let n = 0; n < 20; n += 1) {
+      await engine.runSync(refuses, {}).catch(() => undefined);
+    }
+
+    const [login] = (await createAdmin(t.db, { app: { id: "api" } }).calls()).workflows;
+    expect(login).toMatchObject({ failed: 1, refused: 20, lastFailedAt: expect.any(Date) });
+  });
+
+  it("leave out what ended before the last hours, and read no refusal in an older row", async () => {
+    await t.db.execute(sql`
+      insert into wf.sync_counts (slug, at, completed, failed) values
+        ('login', now() - interval '25 hours', 5, 5), ('login', now() - interval '1 hour', 2, 3)
+    `);
+
+    expect((await createAdmin(t.db, { app: { id: "api" } }).calls()).workflows).toEqual([
+      expect.objectContaining({ slug: "login", completed: 2, failed: 3, refused: 0 }),
+    ]);
+  });
+
+  it("throw the very error of the call when its cause cannot be kept", async () => {
+    const engine = await engineFor();
+    await t.db.execute(sql`alter table wf.sync_failures rename to sync_failures_away`);
+    try {
+      await expect(engine.runSync(testWorkflow("lost", boom("the cause")), {})).rejects.toThrow(
+        "the cause",
+      );
+    } finally {
+      await t.db.execute(sql`alter table wf.sync_failures_away rename to sync_failures`);
+    }
   });
 
   it("never make the call fail when they cannot be written", async () => {

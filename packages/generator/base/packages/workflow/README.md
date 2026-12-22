@@ -384,6 +384,30 @@ written.
 
 A constraint of the table (`unique`) is still safer when it is enough to state the rule.
 
+## Start on a schedule
+
+```ts
+trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },
+input: z.object({}),
+```
+
+`schedule` is a cron expression of five fields; `timezone` is `UTC` when left out. The run is given
+`{}`, so the input must accept it: the engine refuses to be made otherwise, as with a time zone it
+does not know. A `cron` trigger without a `schedule` starts only by hand, and the worker says so in
+its log.
+
+The worker of the app keeps one BullMQ job scheduler per scheduled workflow in Valkey, checks them
+against the code every 30 s, and each occurrence starts one durable run.
+
+- **No process ran when its time came**: one run when a worker is back, not one per time missed.
+- **The run before is not over**: the next starts all the same, unless the workflow runs one at a
+  time.
+- **The workflow is disabled**: its times pass without a run.
+- **A start that fails** (Postgres away): tried 11 times over about a quarter of an hour, then
+  dropped.
+- **An expression BullMQ cannot read**: a warning names the workflow, which is no longer
+  scheduled; the others are.
+
 ## Handle failures
 
 Everything is optional. Without any setting, a failed step stops the run, and nothing is undone.
@@ -577,6 +601,7 @@ sequenceDiagram
 | `context.ts`         | The context of the engine, `ctx`, which the primitives use |
 | `sync-context.ts`    | The `ctx` of a workflow run within a request               |
 | `errors.ts`          | `WorkflowError`, a refusal with a status                   |
+| `call-problems.ts`   | Why a call run within a request was refused or failed      |
 | `registry.ts`        | `defineWorkflow` and `defineEvent`                         |
 | `runner.ts`          | The execution and the replay of a run                      |
 | `store.ts`           | All the SQL queries                                        |

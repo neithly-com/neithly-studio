@@ -138,7 +138,10 @@
     "environment_other": "{{count, number}} environnements",
     "run_one": "{{count, number}} run",
     "run_many": "{{count, number}} runs",
-    "run_other": "{{count, number}} runs"
+    "run_other": "{{count, number}} runs",
+    "call_one": "{{count, number}} appel",
+    "call_many": "{{count, number}} appels",
+    "call_other": "{{count, number}} appels"
   },
   "yes": "oui",
   "no": "non",
@@ -169,7 +172,10 @@
     "cancelled_other": "{{count, number}} annulés",
     "unfinished_one": "{{count, number}} en cours",
     "unfinished_many": "{{count, number}} en cours",
-    "unfinished_other": "{{count, number}} en cours"
+    "unfinished_other": "{{count, number}} en cours",
+    "refused_one": "{{count, number}} refusé",
+    "refused_many": "{{count, number}} refusés",
+    "refused_other": "{{count, number}} refusés"
   },
   "live": {
     "stop": "Relue toutes les {{seconds}} s : cliquer pour arrêter",
@@ -236,5 +242,6 @@
   "combobox": {
     "noMatch": "Rien ne correspond à « {{query}} ».",
     "remove": "Retirer {{name}}"
-  }
+  },
+  "runsAndCalls": "{{runs}} · {{calls}}"
 }
