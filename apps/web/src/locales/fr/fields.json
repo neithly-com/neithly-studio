@@ -65,6 +65,7 @@
     "title": "Contraintes · {{name}}",
     "code": "Dans le code : {{code}}",
     "datesIncluded": "Dates incluses.",
+    "ignoreCase": "Ignorer la casse",
     "uniqueRows": "Deux lignes n'ont jamais la même valeur.",
     "private": "Colonne privée",
     "privateHint": "La console la masque par défaut ; le panneau Colonnes la montre. L'API n'en retient rien.",
@@ -115,6 +116,7 @@
     "usedByVersions_other": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise."
   },
   "indexes": {
+    "ignoresCase": "sans tenir compte de la casse",
     "discard": "Abandonner la nouvelle unicité ou le nouvel index",
     "title": "Unicité et index",
     "unique": "Unique sur",
@@ -150,6 +152,7 @@
     "nameLabel": "Nom de la colonne<hidden> {{name}}</hidden>",
     "typeLabel": "Type<hidden> de la colonne {{name}}</hidden>",
     "uniqueOf": "Unique<hidden> : {{name}}</hidden>",
+    "ignoreCaseOf": "Ignorer la casse<hidden> : {{name}}</hidden>",
     "uniqueWord": "unique",
     "unnamed": "Colonne {{position}}",
     "onDelete": "À la suppression<hidden> pour {{name}}</hidden>",

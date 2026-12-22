@@ -521,6 +521,23 @@ describe("the form of a table", () => {
     expect(formats.at(-1)).toMatch(/import \{[^}]*\bunique\b[^}]*\} from "drizzle-orm\/pg-core";/);
   });
 
+  it("(#1173) adds a uniqueness over two columns that ignores letter case", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Ajouter une unicité ou un index" }).click(SOON);
+    await screen.getByRole("combobox", { name: "Colonnes" }).click();
+    await screen.getByRole("option", { name: "nom", exact: true }).click();
+    await screen.getByRole("option", { name: "adresse", exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("checkbox", { name: "Ignorer la casse" }).click();
+    await screen.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        'uniqueIndex("chantiers_nom_adresse_lower_unique").on(sql`lower(${table.nom})`, sql`lower(${table.adresse})`),',
+      );
+    await expect.element(screen.getByText("· sans tenir compte de la casse")).toBeVisible();
+  });
+
   it("(#533) adds a column at once, under a name nobody has, optional text", async () => {
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Ajouter une colonne", exact: true }).click(SOON);
@@ -865,6 +882,22 @@ describe("the constraints of a column", () => {
     await expect
       .poll(() => chipsOf(columns.element(), "heures"), SOON)
       .toEqual(["≥ 0", "multiple de 0,25", "sans doublon"]);
+  });
+
+  it("(#1173) offers to ignore letter case under a unique text column", async () => {
+    const screen = await renderApp(editor);
+    const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
+    await columns.getByRole("button", { name: "Contraintes de nom" }).click(SOON);
+    const popover = screen.getByRole("dialog", { name: "Contraintes · nom" });
+    const ignore = popover.getByRole("checkbox", { name: "Ignorer la casse" });
+    expect(ignore.query()).toBeNull();
+    await popover.getByRole("checkbox", { name: "Sans doublon" }).click();
+    await expect.element(ignore, SOON).not.toBeChecked();
+    await ignore.click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain('uniqueIndex("chantiers_nom_lower_unique").on(sql`lower(${table.nom})`),');
+    await expect.element(ignore, SOON).toBeChecked();
   });
 
   it("hides a column from the console by default, written as privateColumn(…) around it (R52)", async () => {

@@ -827,6 +827,11 @@ describe("a new table", () => {
     await expect.element(values.getByRole("listitem")).toHaveLength(2);
     await columns.getByRole("combobox", { name: "Par défaut pour statut" }).selectOptions("prévu");
 
+    await add("courriel", "texte");
+    const ignore = columns.getByRole("checkbox", { name: "Ignorer la casse : courriel" });
+    expect(ignore.query()).toBeNull();
+    await columns.getByRole("checkbox", { name: "Unique : courriel" }).click();
+    await ignore.click();
     await add("debut", "date");
     await expect.element(columns.getByText("Un jour, sans heure.")).toBeVisible();
     await add("montant", "décimal");
@@ -877,6 +882,8 @@ describe("a new table", () => {
       "montant: numeric({ precision: 12, scale: 2 }).notNull(),",
       "surface: doublePrecision(),",
       "urgent: boolean().notNull().default(false),",
+      "courriel: text().notNull(),",
+      'uniqueIndex("chantiers_courriel_lower_unique").on(sql`lower(${table.courriel})`),',
     ]) {
       expect(table).toContain(column);
     }

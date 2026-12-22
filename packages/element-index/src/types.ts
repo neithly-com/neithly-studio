@@ -697,6 +697,8 @@ export interface IndexedTable {
 /** `unique("name").on(table.a, table.b)` or `index("name").on(table.a)`, over columns of its table. */
 export interface TableIndex {
   kind: "unique" | "index";
+  /** Its text columns compared whatever their letter case. */
+  ignoreCase?: true;
   columns: string[];
   name?: string;
   at: Location;
@@ -743,8 +745,10 @@ export interface TableColumn {
   defaultNow?: true;
   /** What `.references(() => clientsTable.id)` points at: the variable of the table, its column. */
   references?: { table: string; column: string; onDelete?: string };
-  /** `.unique()` written on it: no two rows hold the same value. */
+  /** No two rows hold the same value: `.unique()` on it, or a uniqueness over it alone. */
   unique?: true;
+  /** That uniqueness takes `Ann` and `ann` for the same value. */
+  ignoreCase?: true;
   /** What the checks of its table the form writes say of it (J23): its bounds, its pattern… */
   constraints?: ColumnConstraints;
 }

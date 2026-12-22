@@ -63,6 +63,8 @@ export interface ColumnRow {
   array: boolean;
   /** No two rows hold the same value. */
   unique: boolean;
+  /** With `unique`, on a text: whatever its letter case. */
+  ignoreCase: boolean;
   /** What deleting the row a relation points at does; none: it is refused. */
   onDelete: OnDelete | "";
 }
@@ -78,8 +80,12 @@ export const emptyColumnRow = (id: number): ColumnRow => ({
   references: "",
   array: false,
   unique: false,
+  ignoreCase: false,
   onDelete: "",
 });
+
+/** Whether « Ignore letter case » is offered: a text, not a list, said unique. */
+const takesIgnoreCase = (row: ColumnRow) => row.type === "string" && !row.array && row.unique;
 
 /** A column as `createTable` writes it, from its row: what its type does not take left out. */
 export function columnOfRow(row: ColumnRow, tables: readonly TableReference[]): NewColumn {
@@ -96,6 +102,7 @@ export function columnOfRow(row: ColumnRow, tables: readonly TableReference[]): 
     if (row.onDelete !== "") column.onDelete = row.onDelete;
   }
   if (row.unique) column.unique = true;
+  if (takesIgnoreCase(row) && row.ignoreCase) column.ignoreCase = true;
   return column;
 }
 
@@ -439,6 +446,14 @@ function ColumnRowFields({
             name={said}
             checked={row.array}
             onChange={(array) => onChange({ array, ...(array ? { default: "" } : {}) })}
+          />
+        )}
+        {takesIgnoreCase(row) && (
+          <Ticked
+            words="column.ignoreCaseOf"
+            name={said}
+            checked={row.ignoreCase}
+            onChange={(ignoreCase) => onChange({ ignoreCase })}
           />
         )}
       </div>

@@ -30,6 +30,9 @@ import {
   constraintKindOf,
   constraintsRefusal,
   extrasOf,
+  canIgnoreCase,
+  ignoreCaseCode,
+  readIndexes,
   readChecks,
   rulesOf,
 } from "./table-checks";
@@ -76,7 +79,7 @@ export type TableEdit =
   | {
       kind: "index-add";
       table: number;
-      index: { kind: "unique" | "index"; columns: string[]; name?: string };
+      index: { kind: "unique" | "index"; columns: string[]; name?: string; ignoreCase?: boolean };
     }
   /** One of them taken off, by where it is. */
   | { kind: "index-remove"; table: number; at: number }
@@ -90,7 +93,14 @@ export type TableEdit =
    */
   | { kind: "column-name"; at: number; name: string }
   /** Whether no two rows may hold the same value: `.unique()` written or taken off. */
-  | { kind: "column-unique"; table: number; column: string; unique: boolean }
+  | {
+      kind: "column-unique";
+      table: number;
+      column: string;
+      unique: boolean;
+      /** With `unique`, on a text: `Ann` and `ann` are the same value. */
+      ignoreCase?: boolean;
+    }
   /** Whether the console hides it by default: `privateColumn(…)` written around it or taken off. */
   | { kind: "column-private"; table: number; column: string; private: boolean }
   /** What a row takes when it gives none (K9), as typed; left out, none any more. */
@@ -245,8 +255,12 @@ function setName(writer: Writer, at: number, given: string) {
 }
 
 function removeColumn(writer: Writer, at: number) {
-  const { table, property, definition } = columnAt(writer, at);
+  const { table, property, definition, name: column } = columnAt(writer, at);
   if (isKey(writer, definition)) refuse(KEY());
+  // A uniqueness that ignores case goes with its column, as `.unique()` does.
+  const lowered = readIndexes(table.extras, writer.source).filter(
+    (index) => index.ignoreCase && index.columns.includes(column),
+  );
   const { text } = writer;
   // With the comma after it, and the line it leaves blank.
   const after = nextCode(property);
@@ -270,7 +284,12 @@ function removeColumn(writer: Writer, at: number) {
   writer.change(range.from, range.to, "");
   // Its function, its enum or the table it points at: no longer imported when nothing else reads
   // them; an enum of the file stays, which other files may read.
-  syncImports(writer, [range], [], PG_CORE);
+  if (lowered.length === 0) syncImports(writer, [range], [], PG_CORE);
+  // Read once with what the third argument loses, so that the imports are written once.
+  else {
+    const gone = lowered.map((index) => index.at.from);
+    rewriteExtras(writer, table, gone, { removed: [range] });
+  }
 }
 
 /** A column of the file as the index reads it: its type, what it holds. */
@@ -348,15 +367,87 @@ function setConstraints(writer: Writer, edit: Extract<TableEdit, { kind: "column
   }
 }
 
-function setUnique(writer: Writer, place: number, name: string, unique: boolean) {
-  const { definition } = columnNamed(writer, place, name);
+function setUnique(
+  writer: Writer,
+  place: number,
+  name: string,
+  unique: boolean,
+  ignoreCase: boolean,
+) {
+  const { table, definition } = columnNamed(writer, place, name);
   if (isKey(writer, definition)) refuse(KEY());
-  const calls = callsOf(writer, definition, "unique");
-  if (!unique) {
-    for (const { call, member } of calls) writer.change(member!.firstChild!.to, call.to, "");
-    return;
+  const lowered = unique && ignoreCase;
+  if (lowered && !canIgnoreCase(indexedColumn(writer, place, name).column)) {
+    refuse(say("table.ignoreCaseColumn", { name }));
   }
-  if (calls.length === 0) writer.change(definition.to, definition.to, ".unique()");
+  const calls = callsOf(writer, definition, "unique");
+  if (!unique || lowered) {
+    for (const { call, member } of calls) writer.change(member!.firstChild!.to, call.to, "");
+  } else if (calls.length === 0) {
+    writer.change(definition.to, definition.to, ".unique()");
+  }
+  // Its uniqueness that ignores case, over it alone: added, or taken off.
+  const own = readIndexes(table.extras, writer.source).filter(
+    (index) => index.ignoreCase && index.columns.length === 1 && index.columns[0] === name,
+  );
+  if (lowered && own.length === 0) {
+    const index = `${table.name ?? "table"}_${name}_lower_unique`;
+    rewriteExtras(writer, table, [], {
+      added: (parameter) => ignoreCaseCode(index, parameter, [{ name, lowered: true }]),
+    });
+  } else if (!lowered && own.length > 0) {
+    rewriteExtras(
+      writer,
+      table,
+      own.map((index) => index.at.from),
+    );
+  }
+}
+
+/**
+ * The third argument of a table with elements of its list taken off, by where they start, and one
+ * added, and the imports that go with them.
+ */
+function rewriteExtras(
+  writer: Writer,
+  table: ReturnType<typeof tablesIn>[number],
+  gone: readonly number[],
+  {
+    added,
+    addedName = "uniqueIndex",
+    removed = [],
+  }: {
+    added?: (parameter: string) => string;
+    addedName?: string;
+    /** What else of the file is taken off, whose imports may go. */
+    removed?: readonly { from: number; to: number }[];
+  } = {},
+) {
+  const { source } = writer;
+  const { shape, extras } = table;
+  const form = extrasOf(extras, source);
+  if (!shape || (extras && !form)) refuse(OTHER_EXTRAS());
+  const parameter = form?.parameter ?? "table";
+  const elements = form ? children(form.list) : [];
+  const dropped = elements.filter((element) => gone.includes(element.from));
+  if (dropped.length !== gone.length) refuse(say("table.columnMoved"));
+  const code = added?.(parameter);
+  const list = [
+    ...elements.filter((element) => !dropped.includes(element)).map((each) => source.of(each)),
+    ...(code === undefined ? [] : [code]),
+  ];
+  const indent = indentOf(writer.lineAt(table.call.from).text);
+  const written = `[\n${list.map((element) => `${indent}  ${element},\n`).join("")}${indent}]`;
+  if (!form) writer.change(shape.to, shape.to, `, (${parameter}) => ${written}`);
+  else if (list.length === 0) writer.change(shape.to, extras!.to, "");
+  else writer.change(form.list.from, form.list.to, written);
+  syncImports(
+    writer,
+    [...removed, ...dropped.map(({ from, to }) => ({ from, to }))],
+    code === undefined ? [] : [addedName],
+    PG_CORE,
+  );
+  if (code?.includes("sql`")) ensureImport(writer, "sql", "drizzle-orm");
 }
 
 /**
@@ -534,6 +625,11 @@ function setType(writer: Writer, edit: Extract<TableEdit, { kind: "column-type" 
   const { column } = indexedColumn(writer, edit.table, edit.column);
   if (isKey(writer, definition)) refuse(KEY());
   if (table.name === undefined) refuse(say("table.inCode"));
+  // `lower()` is of a text: the migration would fail on another type.
+  const lowered = readIndexes(table.extras, writer.source).some(
+    (index) => index.ignoreCase && index.columns.includes(name),
+  );
+  if (lowered && edit.type !== "string") refuse(say("table.ignoreCaseKept", { name }));
   // A list of choices that stays one: its values are those of its `pgEnum`, rewritten where it is
   // declared. Other columns that name the same type take them too, as Postgres holds them to it.
   if (
@@ -618,47 +714,39 @@ function setIndexes(
 ) {
   const table = tablesIn(writer)[edit.table];
   if (!table?.shape) refuse(OTHER_EXTRAS());
-  const { source } = writer;
-  const { shape, extras } = table;
-  const form = extrasOf(extras, source);
-  if (extras && !form) refuse(OTHER_EXTRAS());
-  const parameter = form?.parameter ?? "table";
-  const elements = form ? children(form.list) : [];
-  let gone: SyntaxNode | undefined;
-  let added: { code: string; name: "unique" | "index" } | undefined;
   if (edit.kind === "index-remove") {
-    gone = elements.find((element) => element.from === edit.at);
-    if (!gone) refuse(say("table.columnMoved"));
-  } else {
-    const { index } = edit;
-    const names = columnsOf(writer, table).map((column) => column.name);
-    if (index.columns.length === 0) refuse(say("table.indexNoColumn"));
-    for (const column of index.columns) {
-      if (!names.includes(column)) refuse(say("table.indexColumn", { name: column }));
-    }
-    if (index.name !== undefined && !/^[a-z_][a-z0-9_]*$/i.test(index.name)) {
-      refuse(say("table.indexName", { name: index.name }));
-    }
-    const name =
-      index.name ??
-      (index.kind === "index"
-        ? `${table.name ?? "table"}_${index.columns.join("_")}_idx`
-        : undefined);
-    const on = index.columns.map((column) => `${parameter}.${column}`).join(", ");
-    added = {
-      name: index.kind,
-      code: `${index.kind}(${name === undefined ? "" : quoted(name)}).on(${on})`,
-    };
+    rewriteExtras(writer, table, [edit.at]);
+    return;
   }
-  const kept = elements.filter((element) => element !== gone).map((element) => source.of(element));
-  const list = [...kept, ...(added ? [added.code] : [])];
-  const indent = indentOf(writer.lineAt(table.call.from).text);
-  const written = `[\n${list.map((element) => `${indent}  ${element},\n`).join("")}${indent}]`;
-  if (!form) writer.change(shape!.to, shape!.to, `, (${parameter}) => ${written}`);
-  else if (list.length === 0) writer.change(shape!.to, extras!.to, "");
-  else writer.change(form.list.from, form.list.to, written);
-  if (added) syncImports(writer, [], [added.name], PG_CORE);
-  else if (gone) syncImports(writer, [{ from: gone.from, to: gone.to }], [], PG_CORE);
+  const { index } = edit;
+  const names = columnsOf(writer, table).map((column) => column.name);
+  if (index.columns.length === 0) refuse(say("table.indexNoColumn"));
+  for (const column of index.columns) {
+    if (!names.includes(column)) refuse(say("table.indexColumn", { name: column }));
+  }
+  if (index.name !== undefined && !/^[a-z_][a-z0-9_]*$/i.test(index.name)) {
+    refuse(say("table.indexName", { name: index.name }));
+  }
+  const prefix = `${table.name ?? "table"}_${index.columns.join("_")}`;
+  if (index.kind === "unique" && index.ignoreCase) {
+    const over = index.columns.map((name) => ({
+      name,
+      lowered: canIgnoreCase(indexedColumn(writer, edit.table, name).column),
+    }));
+    if (!over.some((column) => column.lowered)) refuse(say("table.ignoreCaseNoText"));
+    rewriteExtras(writer, table, [], {
+      added: (parameter) => ignoreCaseCode(index.name ?? `${prefix}_lower_unique`, parameter, over),
+    });
+    return;
+  }
+  const name = index.name ?? (index.kind === "index" ? `${prefix}_idx` : undefined);
+  rewriteExtras(writer, table, [], {
+    added: (parameter) => {
+      const on = index.columns.map((column) => `${parameter}.${column}`).join(", ");
+      return `${index.kind}(${name === undefined ? "" : quoted(name)}).on(${on})`;
+    },
+    addedName: index.kind,
+  });
 }
 
 /** The comment lines above a table or a column replaced by its name and documentation. */
@@ -745,7 +833,7 @@ export function editTable(writer: Writer, edit: TableEdit) {
       setConstraints(writer, edit);
       break;
     case "column-unique":
-      setUnique(writer, edit.table, edit.column, edit.unique);
+      setUnique(writer, edit.table, edit.column, edit.unique, edit.ignoreCase === true);
       break;
     case "column-private":
       setPrivate(writer, edit.table, edit.column, edit.private);

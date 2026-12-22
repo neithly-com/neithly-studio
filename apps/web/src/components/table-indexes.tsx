@@ -1,9 +1,10 @@
-import type { TableColumn, TableIndex } from "@repo/element-index";
+import { canIgnoreCase, type TableColumn, type TableIndex } from "@repo/element-index";
 import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#src/components/ui/button";
+import { Checkbox } from "#src/components/ui/checkbox";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
@@ -23,7 +24,11 @@ export function TableIndexes({
   indexes: readonly TableIndex[];
   columns: readonly TableColumn[];
   disabled: boolean;
-  onAdd: (index: { kind: Kind; columns: string[] }) => Promise<string | undefined>;
+  onAdd: (index: {
+    kind: Kind;
+    columns: string[];
+    ignoreCase?: boolean;
+  }) => Promise<string | undefined>;
   onRemove: (index: TableIndex) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation(["fields", "common"]);
@@ -31,13 +36,23 @@ export function TableIndexes({
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<Kind>("unique");
   const [chosen, setChosen] = useState<string[]>([]);
+  const [ignoreCase, setIgnoreCase] = useState(false);
   const [error, setError] = useState<string>();
+  // Offered for a uniqueness over at least one text column.
+  const offered =
+    kind === "unique" &&
+    columns.some((column) => chosen.includes(column.name) && canIgnoreCase(column));
   const submit = async () => {
-    const why = await onAdd({ kind, columns: chosen });
+    const why = await onAdd({
+      kind,
+      columns: chosen,
+      ...(offered && ignoreCase ? { ignoreCase: true } : {}),
+    });
     setError(why);
     if (why === undefined) {
       setAdding(false);
       setChosen([]);
+      setIgnoreCase(false);
     }
   };
   return (
@@ -55,6 +70,9 @@ export function TableIndexes({
               <span>
                 {t(`indexes.${index.kind}`)}{" "}
                 <span className="font-mono">{index.columns.join(", ")}</span>
+                {index.ignoreCase && (
+                  <span className="text-muted-foreground"> · {t("indexes.ignoresCase")}</span>
+                )}
               </span>
               <RemoveButton
                 type="button"
@@ -87,6 +105,15 @@ export function TableIndexes({
             onValueChange={setChosen}
           />
           <p className="text-xs text-muted-foreground">{t("indexes.columnsHint")}</p>
+          {offered && (
+            <label className="flex min-h-6 cursor-pointer items-center gap-2 text-sm">
+              <Checkbox
+                checked={ignoreCase}
+                onChange={(event) => setIgnoreCase(event.target.checked)}
+              />
+              {t("constraints.ignoreCase")}
+            </label>
+          )}
           <div className="flex justify-end gap-2">
             <RemoveButton
               type="button"

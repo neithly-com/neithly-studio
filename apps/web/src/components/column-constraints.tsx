@@ -1,5 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import {
+  canIgnoreCase,
   type ColumnConstraints,
   constraintKeysOf,
   constraintKindOf,
@@ -79,7 +80,7 @@ function ColumnConstraintsForm({
   column: TableColumn;
   disabled: boolean;
   onConstrain: ConstrainColumn;
-  onUnique: (unique: boolean) => Promise<string | undefined>;
+  onUnique: (unique: boolean, ignoreCase?: boolean) => Promise<string | undefined>;
   onPrivate: (isPrivate: boolean) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("fields");
@@ -233,9 +234,19 @@ function ColumnConstraintsForm({
             label={t("constraints.unique")}
             checked={column.unique === true}
             disabled={disabled}
-            onChoose={onUnique}
+            onChoose={(unique) => onUnique(unique)}
           />
           <p className="pl-6 text-xs text-muted-foreground">{t("constraints.uniqueRows")}</p>
+          {column.unique && canIgnoreCase(column) && (
+            <div className="pl-6">
+              <CheckboxSetting
+                label={t("constraints.ignoreCase")}
+                checked={column.ignoreCase === true}
+                disabled={disabled}
+                onChoose={(ignoreCase) => onUnique(true, ignoreCase)}
+              />
+            </div>
+          )}
         </div>
       )}
       <div className="flex flex-col gap-0.5">
@@ -262,7 +273,7 @@ export function ColumnConstraintsButton({
   column: TableColumn;
   disabled: boolean;
   onConstrain: ConstrainColumn;
-  onUnique: (unique: boolean) => Promise<string | undefined>;
+  onUnique: (unique: boolean, ignoreCase?: boolean) => Promise<string | undefined>;
   onPrivate: (isPrivate: boolean) => Promise<string | undefined>;
 }) {
   const { t } = useTranslation("fields");

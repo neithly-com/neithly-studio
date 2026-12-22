@@ -121,6 +121,7 @@ export {
   type ColumnConstraints,
   type ConstraintKind,
   constraintKeysOf,
+  canIgnoreCase,
   constraintKindOf,
   type TableCheck,
 } from "./table-checks";
