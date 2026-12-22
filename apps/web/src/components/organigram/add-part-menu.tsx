@@ -7,8 +7,6 @@ import {
   Group,
   Hourglass,
   Layers,
-  KeyRound,
-  Lock,
   type LucideIcon,
   Moon,
   OctagonX,
@@ -20,11 +18,9 @@ import {
   Search,
   Send,
   Shield,
-  ShieldCheck,
   Split,
   SquareFunction,
   Type,
-  UserRound,
   Workflow,
 } from "lucide-react";
 import {
@@ -40,11 +36,11 @@ import { useTranslation, Trans } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { CodeText } from "#src/components/code-text";
+import { type KnownNode, useDescribed } from "#src/components/extension-nodes/known-nodes";
 import { FormError } from "#src/components/form";
 import { NewEventDialog } from "#src/components/new-event-dialog";
 import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
-import { describe } from "#src/components/organigram/outline-words";
 import { writeFailed } from "#src/components/organigram/part-settings";
 import type { KnownTable } from "#src/components/organigram/part-values";
 import type { AddPreview } from "#src/components/organigram/use-visual-edits";
@@ -93,30 +89,6 @@ export interface KnownFunctionStep extends Imported {
   /** The file of its function: what the menu creates is found by it. */
   path?: string;
 }
-
-/**
- * A node of a module of the project (ADR 0051): `hash-password` of `neithly-com--basic-auth`, its
- * name and what it does in the language shown, its category, and the fields of its input.
- */
-export interface KnownNode {
-  extension: string;
-  slug: string;
-  label: string;
-  does: string;
-  category: string;
-  icon?: string;
-  /** The function the application calls it by, when it has it (ADR 0068). */
-  call?: { object: string; function: string };
-  fields: Extract<NewPart, { does: "node" }>["fields"];
-}
-
-/** The icons a node may name, as Lucide names them: another shows a piece of puzzle. */
-const NODE_ICONS: Record<string, LucideIcon> = {
-  "key-round": KeyRound,
-  lock: Lock,
-  "shield-check": ShieldCheck,
-  "user-round": UserRound,
-};
 
 /** The step a node is in the workflow: its name, camelCased (`hashPassword`). */
 const stepOfNode = (node: KnownNode) =>
@@ -220,7 +192,7 @@ const running = (node: KnownNode): Item => ({
   id: `node:${node.extension}/${node.slug}`,
   node,
   label: node.label,
-  icon: (node.icon && NODE_ICONS[node.icon]) || Puzzle,
+  icon: node.icon,
   does: node.does,
   when: i18n.t("parts:add.kinds.node.when", { extension: node.extension }),
 });
@@ -539,7 +511,7 @@ const CREATED_READ_MS = 15_000;
 
 /** A row of the preview, as the pile draws it: its icon, its key, its type, what it does. */
 function PreviewRow({ node, added = false }: { node: OutlineNode; added?: boolean }) {
-  const { icon: Icon, type, title, detail } = describe(node);
+  const { icon: Icon, type, title, detail } = useDescribed(node);
   const keyed = "key" in node;
   return (
     <div

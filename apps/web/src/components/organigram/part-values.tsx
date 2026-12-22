@@ -99,6 +99,7 @@ import { Textarea } from "#src/components/ui/textarea";
 import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { soughtById } from "#src/lib/data/sought-by-id";
 import { usePressToDrag } from "#src/lib/ui/press-to-drag";
 import { cn } from "#src/lib/utils";
 
@@ -192,8 +193,8 @@ type ListType = "choices" | "texts" | "numbers";
  */
 type ListOf = { values: readonly string[] } | "texts" | "numbers" | "none";
 
-/** What a list compared with a column holds, by the type of the column. */
-function listOfColumn(column: ValueType | undefined): ListOf {
+/** What a list holds, by the type of its field, or of the column it is compared with. */
+export function listOfColumn(column: ValueType | undefined): ListOf {
   if (column?.type === "enum" && column.values && column.values.length > 0) {
     return { values: column.values };
   }
@@ -815,6 +816,7 @@ function NamesField({
  */
 export function ValueEditor({
   label,
+  tag,
   value,
   expected,
   list,
@@ -829,6 +831,8 @@ export function ValueEditor({
   action,
 }: {
   label: string;
+  /** A word on it at the right of its label: « Obligatoire ». */
+  tag?: string | undefined;
   /** At the end of its head, after the kind of value: the trash can that takes it off. */
   action?: ReactNode;
   /** What the code says; none for a value still to give. */
@@ -997,7 +1001,12 @@ export function ValueEditor({
           htmlFor={id}
           className="text-xs font-medium text-muted-foreground"
         >
-          {label}
+          {label}{" "}
+          {tag !== undefined && (
+            <span className="ml-0.5 rounded-md border bg-muted px-1.5 py-px text-[0.6875rem] text-foreground">
+              {tag}
+            </span>
+          )}
         </label>
         {action}
       </div>
@@ -1047,7 +1056,7 @@ export function ValueEditor({
             mono
             className="w-full"
             disabled={disabled}
-            aria-label={label}
+            aria-label={tag === undefined ? label : `${label} ${tag}`}
             aria-invalid={field["aria-invalid"]}
             aria-describedby={field["aria-describedby"]}
             placeholder={t("value.chooseSome")}
@@ -1395,7 +1404,7 @@ function ConflictForm({
 }
 
 /** The red trash can that takes a field off, or gives up the one being added. */
-function TrashButton({
+export function TrashButton({
   label,
   disabled,
   onClick,
@@ -1839,7 +1848,11 @@ function InsertHint({ missing }: { missing: readonly string[] }) {
  * name HTTP would not take), so that its value is still completed. And the way to the value of a
  * field in the Code view, by its name.
  */
-const fieldsPlaced = ({ completeAt, showAt }: ValuePlaces, part: PartAt, where: FieldsIn) => ({
+export const fieldsPlaced = (
+  { completeAt, showAt }: ValuePlaces,
+  part: PartAt,
+  where: FieldsIn,
+) => ({
   completeFor:
     completeAt &&
     ((name: string) =>
@@ -3015,7 +3028,8 @@ function WhereEditor({
 /**
  * What a read, an update or a delete does when no row comes back: the run goes on, or fails with
  * a status and a message, as a Échouer does. Chosen, the failure starts with a status that says
- * it: 404 for a row not found or none to delete, 409 for a row an update could not change.
+ * it: 404 for a row not found, none to delete or none with the id to update, 409 for a row an
+ * update could not change.
  */
 function NoRowSettings({
   database,
@@ -3038,7 +3052,9 @@ function NoRowSettings({
       ? {
           label: t("noRow.update"),
           go: t("noRow.goOn"),
-          status: 409,
+          // Sought by its id alone, no row changed means the row is not there. With another
+          // condition (a stock high enough, a state), it may be there and refuse the change.
+          status: soughtById(database) ? 404 : 409,
           message: t("noRow.updateMessage", { table }),
         }
       : operation === "delete"

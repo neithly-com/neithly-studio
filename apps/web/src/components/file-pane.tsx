@@ -77,6 +77,7 @@ import { CsvTable } from "#src/components/csv-table";
 import { ElementHeading, useElementFile, withKnownTrigger } from "#src/components/element-heading";
 import { linkTargets } from "#src/components/element-links";
 import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
+import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import type { Constrain } from "#src/components/field-constraints";
 import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
@@ -89,7 +90,6 @@ import {
   AddPartMenu,
   type KnownEvent,
   type KnownFunctionStep,
-  type KnownNode,
   type KnownWorkflow,
 } from "#src/components/organigram/add-part-menu";
 import { ConstantsContext, useConstants } from "#src/components/organigram/constants";
@@ -287,7 +287,7 @@ export function FilePane({
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
   onErrors?: ((path: string, errors: number) => void) | undefined;
 }) {
-  const { t, i18n } = useTranslation(["editor", "workflows", "common", "repository"]);
+  const { t } = useTranslation(["editor", "workflows", "common", "repository"]);
   const queryClient = useQueryClient();
   const titleId = useId();
   const draftKey = useMemo(
@@ -899,32 +899,9 @@ export function FilePane({
       .toSorted((a, b) => `${a.slug}.${a.method}`.localeCompare(`${b.slug}.${b.method}`));
   }, [index.data, path, appSource]);
 
-  // The nodes of the modules of the project (ADR 0051), in the language shown: a step runs one
-  // through `src/extensions.ts` of the app, which the tool writes when a module is added.
-  const nodes = useMemo(() => {
-    const french = i18n.language.startsWith("fr");
-    return (index.data?.elements ?? [])
-      .flatMap((element): KnownNode[] => {
-        if (element.kind !== "node" || element.extension === undefined) return [];
-        const label = element.label?.[french ? "fr" : "en"] ?? element.slug;
-        const call = element.calledAs?.find((each) => appSource === `apps/${each.app}/src/`);
-        return [
-          {
-            extension: element.extension,
-            slug: element.slug,
-            label,
-            does: element.description?.[french ? "fr" : "en"] ?? label,
-            category: element.category ?? element.extension,
-            ...(element.icon === undefined ? {} : { icon: element.icon }),
-            fields: (element.schema?.fields ?? [])
-              .filter((field) => field.parent === undefined)
-              .map(({ name, type, array, optional }) => ({ name, type, array, optional })),
-            ...(call ? { call: { object: call.object, function: call.function } } : {}),
-          },
-        ];
-      })
-      .toSorted((a, b) => a.label.localeCompare(b.label));
-  }, [index.data, i18n.language, appSource]);
+  // The nodes of the modules of the project (ADR 0051): a step runs one through
+  // `src/extensions.ts` of the app, which the tool writes when a module is added.
+  const nodes = useNodesOf(index.data?.elements, path);
 
   // The tables a database step can name, as the file would import them: a package's from the
   // package (`@repo/db`, as the reader resolves it), its application's from their file.
@@ -1909,106 +1886,110 @@ export function FilePane({
       )}
       {flowView && elementFile && (
         <div className="relative min-h-0 flex-1">
-          <FlowCharts
-            path={path}
-            text={elementFile.text}
-            flows={flows}
-            view={flowView}
-            workflows={allWorkflows}
-            onShowCode={showCode}
-            onOpen={(other) => onOpen?.(other)}
-          />
+          <KnownNodes nodes={nodes}>
+            <FlowCharts
+              path={path}
+              text={elementFile.text}
+              flows={flows}
+              view={flowView}
+              workflows={allWorkflows}
+              onShowCode={showCode}
+              onOpen={(other) => onOpen?.(other)}
+            />
+          </KnownNodes>
         </div>
       )}
       {codeHidden && chart && (
-        <div className="relative min-h-0 flex-1">
-          {/* Behind another tab, the chart waits: each write of a setting or of the documentation
+        <KnownNodes nodes={nodes}>
+          <div className="relative min-h-0 flex-1">
+            {/* Behind another tab, the chart waits: each write of a setting or of the documentation
               moves the whole outline, which it would draw again for nobody to see. */}
-          <Activity mode={stepsHidden ? "hidden" : "visible"}>
-            <ProblemsContext value={elementFile?.problems ?? []}>
-              <ConstantsContext value={named}>
-                <NodeMenu
-                  outline={chart.workflow.outline}
-                  writes={readOnly === undefined}
-                  locked={mergeLocked}
-                  isUndo={(node) => undoesStep(chart.workflow.outline, node)}
-                  onOpen={(node, why) => {
-                    const serial = visual.open(node);
-                    setOpenFor(why && { serial, why });
-                  }}
-                  onShowCode={showCode}
-                >
-                  <div className="h-full">
-                    {organigram ? (
-                      <Organigram
-                        {...chart}
-                        {...(visual.addInRun && {
-                          adds: { near: visual.add, inRun: visual.addInRun },
-                          onGiveBack: giveBack,
-                        })}
-                        locked={mergeLocked}
-                      />
-                    ) : (
-                      <Pile
-                        {...chart}
-                        {...(visual.addInRun && {
-                          adds: { near: visual.add, inRun: visual.addInRun },
-                          onGiveBack: giveBack,
-                          onRename: (node: OutlineNode, name: string) =>
-                            visual.edit({ kind: "rename", at: node.at.from, name }),
-                        })}
-                        locked={mergeLocked}
-                      />
-                    )}
-                  </div>
-                </NodeMenu>
-              </ConstantsContext>
-            </ProblemsContext>
-          </Activity>
-          {visual.adding && (
-            <AddPartMenu
-              open={visual.adding.open}
-              onOpenChange={(open) => {
-                if (open) visual.reopenAdding();
-                else visual.stopAdding();
-              }}
-              anchor={visual.adding.opener}
-              where={visual.adding.where}
-              events={events}
-              tables={tables}
-              workflows={workflows}
-              functions={functions}
-              nodes={nodes}
-              indexed={indexed}
-              create={creatingHere}
-              // While it merges, adding waits, as for an edit on its way: no part is refused for
-              // it, and no refusal stays once it ends.
-              waiting={visual.editing || mergeLocked}
-              preview={visual.previewAdd}
-              onAdd={visual.submitAdd}
-            />
-          )}
-          {chosen && workflow && (
-            <StepDrawer
-              key={visual.serial}
-              node={chosen}
-              undoing={undoesStep(workflow.outline, chosen)}
-              onClose={visual.close}
-              onShowCode={showCode}
-              onEdit={visual.edit}
-              onAdd={visual.add}
-              busy={visual.editing}
-              hidden={stepsHidden}
-              readOnly={readOnly}
-              locked={mergeLocked}
-              values={values}
-              text={outline?.text}
-              path={path}
-              action={visual.action}
-              openFor={openFor && openFor.serial === visual.serial ? openFor.why : undefined}
-            />
-          )}
-        </div>
+            <Activity mode={stepsHidden ? "hidden" : "visible"}>
+              <ProblemsContext value={elementFile?.problems ?? []}>
+                <ConstantsContext value={named}>
+                  <NodeMenu
+                    outline={chart.workflow.outline}
+                    writes={readOnly === undefined}
+                    locked={mergeLocked}
+                    isUndo={(node) => undoesStep(chart.workflow.outline, node)}
+                    onOpen={(node, why) => {
+                      const serial = visual.open(node);
+                      setOpenFor(why && { serial, why });
+                    }}
+                    onShowCode={showCode}
+                  >
+                    <div className="h-full">
+                      {organigram ? (
+                        <Organigram
+                          {...chart}
+                          {...(visual.addInRun && {
+                            adds: { near: visual.add, inRun: visual.addInRun },
+                            onGiveBack: giveBack,
+                          })}
+                          locked={mergeLocked}
+                        />
+                      ) : (
+                        <Pile
+                          {...chart}
+                          {...(visual.addInRun && {
+                            adds: { near: visual.add, inRun: visual.addInRun },
+                            onGiveBack: giveBack,
+                            onRename: (node: OutlineNode, name: string) =>
+                              visual.edit({ kind: "rename", at: node.at.from, name }),
+                          })}
+                          locked={mergeLocked}
+                        />
+                      )}
+                    </div>
+                  </NodeMenu>
+                </ConstantsContext>
+              </ProblemsContext>
+            </Activity>
+            {visual.adding && (
+              <AddPartMenu
+                open={visual.adding.open}
+                onOpenChange={(open) => {
+                  if (open) visual.reopenAdding();
+                  else visual.stopAdding();
+                }}
+                anchor={visual.adding.opener}
+                where={visual.adding.where}
+                events={events}
+                tables={tables}
+                workflows={workflows}
+                functions={functions}
+                nodes={nodes}
+                indexed={indexed}
+                create={creatingHere}
+                // While it merges, adding waits, as for an edit on its way: no part is refused for
+                // it, and no refusal stays once it ends.
+                waiting={visual.editing || mergeLocked}
+                preview={visual.previewAdd}
+                onAdd={visual.submitAdd}
+              />
+            )}
+            {chosen && workflow && (
+              <StepDrawer
+                key={visual.serial}
+                node={chosen}
+                undoing={undoesStep(workflow.outline, chosen)}
+                onClose={visual.close}
+                onShowCode={showCode}
+                onEdit={visual.edit}
+                onAdd={visual.add}
+                busy={visual.editing}
+                hidden={stepsHidden}
+                readOnly={readOnly}
+                locked={mergeLocked}
+                values={values}
+                text={outline?.text}
+                path={path}
+                action={visual.action}
+                openFor={openFor && openFor.serial === visual.serial ? openFor.why : undefined}
+              />
+            )}
+          </div>
+        </KnownNodes>
       )}
       <div
         className={cn(

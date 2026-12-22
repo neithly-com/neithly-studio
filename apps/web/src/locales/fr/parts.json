@@ -859,5 +859,21 @@
     "key": "Colonne qui retrouve la ligne",
     "columns": "Colonnes à mettre à jour",
     "noColumn": "Les colonnes que cette étape écrit sont listées ici : donnez-en une valeur plus haut pour la mettre à jour."
+  },
+  "extensionNode": {
+    "required": "Obligatoire",
+    "unknownField": "Ce champ n'existe pas dans le nœud : retirez-le.",
+    "length": {
+      "exactly_one": "{{count, number}} caractère",
+      "exactly_many": "{{count, number}} caractères",
+      "exactly_other": "{{count, number}} caractères",
+      "between": "de {{min, number}} à {{max, number}} caractères",
+      "atLeast_one": "{{count, number}} caractère au moins",
+      "atLeast_many": "{{count, number}} caractères au moins",
+      "atLeast_other": "{{count, number}} caractères au moins",
+      "atMost_one": "{{count, number}} caractère au plus",
+      "atMost_many": "{{count, number}} caractères au plus",
+      "atMost_other": "{{count, number}} caractères au plus"
+    }
   }
 }

@@ -22,6 +22,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
 import { CodeChip } from "#src/components/code-text";
+import { useDescribed } from "#src/components/extension-nodes/known-nodes";
 import {
   type AddPlace,
   type Adds,
@@ -35,7 +36,6 @@ import {
   attemptsOf,
   caseName,
   conditionSaid,
-  describe,
   endOf,
   firstLine,
   keyOfCondition,
@@ -45,6 +45,7 @@ import {
   Sentence,
   stepsIn,
   stops,
+  describe,
 } from "#src/components/organigram/outline-words";
 import { ProblemMark } from "#src/components/organigram/problem-mark";
 import { PartMark, type RunMarks } from "#src/components/organigram/run-mark";
@@ -234,7 +235,7 @@ const NODE =
 function NodeCard({ node, selection }: { node: OutlineNode; selection: Selection }) {
   const { t } = useTranslation("parts");
   const [unfolded, setUnfolded] = useState(false);
-  const { icon, type, title, detail } = describe(node);
+  const { icon, type, title, detail } = useDescribed(node);
   const chosen = selection.selected === nodeId(node);
   // What a step does, a box each: folded at once beyond three (P11 C), until it is folded by hand.
   const acted = hasActions(node) ? actionRows(node.actions) : undefined;

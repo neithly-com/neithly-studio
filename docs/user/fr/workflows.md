@@ -90,6 +90,13 @@ Une étape écrite avec `transactional: true` marche comme avant.
    prend une colonne unique. Le panneau Problèmes vous prévient quand
    il reconnaît ce cas.
 
+## Ce qu'une route refuse
+
+Une route répond 400 à une entrée non valide, et à un corps avec un champ qu'elle ne prend pas : un
+champ mal écrit n'est jamais perdu sans rien dire. Une route qui reçoit plus qu'elle ne lit, comme le
+webhook d'un autre service, écrit son corps avec `z.looseObject` dans le code. Quand la base ne
+répond pas, ou reste occupée par d'autres demandes après plusieurs essais, la route répond 503.
+
 ## Défaire
 
 Une étape peut en avoir une autre qui la défait : rembourser pour débiter, annuler pour réserver.

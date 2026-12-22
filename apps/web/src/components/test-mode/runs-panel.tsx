@@ -44,8 +44,11 @@ export function RunsPanel({
                       onClick={() => onChoose(run.id)}
                       className="flex w-full items-center gap-3 border-b px-3 py-1.5 text-left text-sm hover:bg-muted/40 aria-[current=true]:bg-muted/60"
                     >
-                      <span className="min-w-0 flex-1 truncate font-mono text-xs">
-                        {run.workflow}
+                      <span className="min-w-0 truncate font-mono text-xs">{run.workflow}</span>
+                      {/* What tells two runs of a workflow apart: the end of the identifier, its
+                          start being a time that runs made together share. */}
+                      <span className="mr-auto font-mono text-xs text-muted-foreground">
+                        {run.id.slice(-4)}
                       </span>
                       <RunStatusPill status={run.status} />
                       <span className="text-xs text-muted-foreground">

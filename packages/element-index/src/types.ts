@@ -108,7 +108,8 @@ export interface HttpRequest {
 
 /**
  * What a step that runs a node of an extension calls (ADR 0068): the function of the node,
- * `BasicAuth.hashPassword({ password })`, or `runExtensionNode("…", "…", { password })`.
+ * `BasicAuth.hashPassword({ password })`, or `runExtensionNode("…", "…", { password })`. Only of a
+ * step that does nothing else: any other is code.
  */
 export interface NodeCall {
   /** Where the call is: its values read the names there ({@link ScopeName}). */

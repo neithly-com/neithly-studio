@@ -112,6 +112,19 @@ describe("the call of a node, read", () => {
     expect(nodeOf(workflowIn(index(text).elements)).node?.input).toEqual({ code: "{ ...input }" });
   });
 
+  it("keeps as code a step that does more than call its node", () => {
+    for (const body of [
+      'const a = await BasicAuth.hashPassword({ password: "" });\n    return a.hash;',
+      'if (ready) return BasicAuth.hashPassword({ password: "" });',
+      'return BasicAuth.hashPassword(await BasicAuth.hashPassword({ password: "" }));',
+    ]) {
+      expect(nodeOf(workflowIn(index(workflowWith(body)).elements)).node, body).toBeUndefined();
+    }
+    const comment =
+      '// Kept as sign-up keeps it.\n    return BasicAuth.hashPassword({ password: "" });';
+    expect(nodeOf(workflowIn(index(workflowWith(comment)).elements)).node).toBeDefined();
+  });
+
   it("leaves a call to something else, or a node of another application, without a node", () => {
     const elsewhere = workflowWith(
       "return BasicAuth.hashPassword({});",

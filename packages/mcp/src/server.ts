@@ -5,6 +5,8 @@ import type { Api, Query } from "#src/api";
 import { registerCodeTools } from "#src/code-tools";
 import { registerElementTools } from "#src/element-tools";
 import { buildGuide } from "#src/guide";
+import { registerOperateTools } from "#src/operate-tools";
+import { registerProjectTools } from "#src/project-tools";
 import { respond } from "#src/respond";
 
 const id = z.uuid();
@@ -272,6 +274,8 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
 
   registerCodeTools(server, api, { writes });
   registerElementTools(server, api, { writes });
+  registerProjectTools(server, api, { writes });
+  registerOperateTools(server, api, { writes });
 
   return server;
 }

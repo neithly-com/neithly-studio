@@ -852,5 +852,18 @@
     "key": "Column that finds the row",
     "columns": "Columns to update",
     "noColumn": "The columns this step writes are listed here: give one a value above to update it."
+  },
+  "extensionNode": {
+    "required": "Required",
+    "unknownField": "The node has no such field: take it off.",
+    "length": {
+      "exactly_one": "{{count, number}} character",
+      "exactly_other": "{{count, number}} characters",
+      "between": "{{min, number}} to {{max, number}} characters",
+      "atLeast_one": "at least {{count, number}} character",
+      "atLeast_other": "at least {{count, number}} characters",
+      "atMost_one": "at most {{count, number}} character",
+      "atMost_other": "at most {{count, number}} characters"
+    }
   }
 }
