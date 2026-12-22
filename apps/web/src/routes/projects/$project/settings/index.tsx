@@ -31,11 +31,11 @@ function ProjectSettingsPage() {
   const { projects, project, missing } = useProjectOf(params.project);
   return (
     <>
-      <PageTitle parts={[t("common:nav.settings"), project?.name]} />
+      <PageTitle parts={[t("common:nav.projectSettings"), project?.name]} />
       <PageHeader
         crumbs={[
           projectCrumb(params.project, { project, missing }),
-          { label: t("common:nav.settings") },
+          { label: t("common:nav.projectSettings") },
         ]}
       />
       {project ? (

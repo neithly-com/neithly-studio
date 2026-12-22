@@ -263,6 +263,7 @@
     "nameTaken": "This project already has an application with this name.",
     "folderOwned": "An application of the project already has this folder.",
     "full": "The project already has {{max}} applications, the most the tool can hold: delete one that no longer has a folder.",
+    "fileInTheWay": "Nothing was created: {{file}} already exists, or was changed by hand.",
     "folderDrafts": "apps/{{folder}} is already on the {{branch}} branch, or has drafts there.",
     "refused": "Nothing was created: {{reason}}",
     "folderOf": "Already the folder of application {{name}}.",

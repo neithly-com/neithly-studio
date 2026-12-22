@@ -31,6 +31,7 @@ const SETTINGS = new Set<OutlineNode["kind"]>([
   "rollback",
   "group",
   "transaction",
+  "lock",
   "code",
 ]);
 

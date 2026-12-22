@@ -1,7 +1,9 @@
+import { sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { Duration, StepInfo, StepOptions, WaitOptions, WorkflowContext } from "./context";
 import { currentPlace, currentStep, type EngineContext, inPlace, type Place } from "./current";
+import { WorkflowBusy } from "./errors";
 import type { EventDefinition } from "./registry";
 
 // A workflow written as plain code: its steps are methods decorated `@Step`, and the
@@ -109,6 +111,57 @@ export function transaction<T>(name: string, work: () => Promise<T>): Promise<T>
   return place.ctx.transaction(numbered(place, name), (ctx) =>
     currentPlace.run({ ctx, counts: new Map(), undosFrom }, work),
   );
+}
+
+/** How long a request waits for its turn on a value before it is told to come back. */
+const LOCK_WAIT_MS = 10_000;
+
+/** How often it asks again: a lock that is free is taken at once, so this is only the busy case. */
+const LOCK_POLL_MS = 15;
+
+/**
+ * Waits for its turn on a value, in a transaction block: only one transaction holds the lock of
+ * `scope` and `value` at a time, until the block commits or rolls back. A request on another value
+ * does not wait. It is the answer to two requests that read the same thing, decide, then both
+ * write: lock the value that decides (`item_id`, not the whole workflow) before reading.
+ *
+ * `scope` names what the value is of (`items`), and is shared by every workflow that locks the
+ * same kind of value: two workflows that change the same item exclude each other. A request that
+ * waits more than 10 seconds is refused with a 409, a refusal that asks to try again.
+ */
+export function lock(scope: string, value: unknown): Promise<void> {
+  const place = here("lock");
+  if (value === undefined || value === null || value === "") {
+    throw new Error(`lock("${scope}") needs a value to lock: it got ${String(value)}`);
+  }
+  // A text or a number is its own name; anything else (an object) by its JSON.
+  const written =
+    typeof value === "string" || typeof value === "number" || typeof value === "bigint"
+      ? String(value)
+      : JSON.stringify(value);
+  const name = `${scope}:${written}`;
+  return place.ctx.step(numbered(place, `lock:${scope}`), async () => {
+    const tx = currentStep.getStore()?.tx;
+    if (!tx) {
+      throw new Error(
+        `lock("${scope}") belongs in a transaction block: outside of one it would be let go at once`,
+      );
+    }
+    // A polled try, not a blocking wait: `lock_timeout` is a setting of the whole transaction.
+    const deadline = performance.now() + LOCK_WAIT_MS;
+    for (;;) {
+      const result = await tx.execute<{ taken: boolean }>(
+        sql`select pg_try_advisory_xact_lock(hashtextextended(${name}, 0)) as taken`,
+      );
+      if (result.rows[0]?.taken) {
+        return;
+      }
+      if (performance.now() > deadline) {
+        throw new WorkflowBusy(409, `Another request is working on ${name}: try again.`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
+    }
+  });
 }
 
 /**

@@ -274,6 +274,7 @@
     "nameTaken": "Ce projet a déjà une application de ce nom.",
     "folderOwned": "Une application du projet a déjà ce dossier.",
     "full": "Le projet a déjà {{max}} applications, le plus que l'outil tient : supprimez-en une qui n'a plus de dossier.",
+    "fileInTheWay": "Rien n'est créé : {{file}} existe déjà, ou a été modifié à la main.",
     "folderDrafts": "apps/{{folder}} est déjà sur la branche {{branch}}, ou y a des brouillons.",
     "refused": "Rien n'est créé : {{reason}}",
     "folderOf": "Déjà le dossier de l'application {{name}}.",

@@ -23,7 +23,9 @@ If the branch changed under a draft, merge it in the editor first. A new version
 
 ## Run the tests
 
-The tests badge, next to the checks badge, runs the tests of the branch and shows their output under "See the details". They run on what is committed, not on drafts.
+At the top of the editor, **Activity** gathers what runs or has passed on the branch: checks, tests, packages, database migration, deployment of Dev. It counts what is running. Click it, then a line to unfold its details and buttons. What fails or waits for you keeps a badge of its own.
+
+The line of the tests in **Activity** (their badge once they failed) runs the tests of the branch and shows their output under "See the details". They run on what is committed, not on drafts.
 
 Tests that need a database say "Tests without database": the tool gives them none, and this does not mean your code is wrong.
 
