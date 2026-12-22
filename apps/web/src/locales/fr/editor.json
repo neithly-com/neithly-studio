@@ -659,6 +659,7 @@
     "documentation": "Documentation"
   },
   "file": {
+    "readOnlyBecause": "Lecture seule : {{reason}}.",
     "listOf": "{{type}}, liste",
     "mergedConflicts_one": "{{count, number}} conflit à résoudre : gardez une version entre les marques <<<<<<< et >>>>>>>, puis effacez les marques.",
     "mergedConflicts_many": "{{count, number}} conflits à résoudre : gardez une version entre les marques <<<<<<< et >>>>>>>, puis effacez les marques.",

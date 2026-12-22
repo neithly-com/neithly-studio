@@ -7,6 +7,7 @@ import { page as browser, userEvent } from "vitest/browser";
 import { getListDraftsQueryKey } from "#src/api/generated/api";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository, RepositoryTree } from "#src/api/generated/api.schemas";
+import { showLanguage } from "#src/i18n/i18n";
 import { sizeOf } from "#src/lib/format";
 import { setPreferences } from "#src/lib/preferences";
 import { TAB_ID } from "#src/lib/ui/tab-id";
@@ -529,6 +530,19 @@ describe("the editor of a project", () => {
     // The effects of that render have run.
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(scroller.scrollTop).toBe(top);
+  });
+
+  it("says why a file is read only in the language of the console", async () => {
+    const screen = await renderApp(`${editor}?path=pnpm-lock.yaml`);
+    setPreferences({ language: "en" });
+    await showLanguage("en");
+    onTestFinished(async () => {
+      setPreferences({ language: "fr" });
+      await showLanguage("fr");
+    });
+    await expect
+      .element(screen.getByText("Read-only: this file is written by pnpm."))
+      .toBeVisible();
   });
 
   it("opens a file a tool writes read only", async () => {

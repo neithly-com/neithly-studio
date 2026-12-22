@@ -616,6 +616,7 @@
     "documentation": "Documentation"
   },
   "file": {
+    "readOnlyBecause": "Read-only: {{reason}}.",
     "listOf": "{{type}}, list",
     "mergedConflicts_one": "{{count, number}} conflict to resolve: keep one version between the marks <<<<<<< and >>>>>>>, then delete the marks.",
     "mergedConflicts_other": "{{count, number}} conflicts to resolve: keep one version between the marks <<<<<<< and >>>>>>>, then delete the marks.",
