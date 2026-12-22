@@ -175,6 +175,14 @@ describe("the code Dev runs", () => {
     expect(pre.scrollTop + pre.clientHeight).toBeGreaterThanOrEqual(pre.scrollHeight - 1);
   });
 
+  it("says why the step failed, without opening its log", async () => {
+    const screen = await renderApp(page);
+    const card = screen.getByRole("region", { name: "Code déployé" });
+    await expect
+      .element(card.getByText("error TS2304: Cannot find name 'orders'.", { exact: true }))
+      .toBeVisible();
+  });
+
   // Dev ran a commit whose checks had failed, under « Dernier déploiement réussi » (test of
   // 2026-12-13, J35).
   it("says when the commit Dev runs failed its checks, and at which step (J35)", async () => {

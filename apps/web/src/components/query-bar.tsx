@@ -230,7 +230,7 @@ export function QueryBar<Query extends { q?: string | undefined }>({
         {/* On the first line, however many lines the chips take. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0.5 left-2.5 flex h-6 items-center pointer-coarse:top-0 pointer-coarse:h-11"
+          className="pointer-events-none absolute top-0 left-2.5 flex h-[calc(2rem-2px)] items-center pointer-coarse:h-[calc(2.75rem-2px)]"
         >
           <Search className="size-4 text-muted-foreground" />
         </span>

@@ -429,6 +429,42 @@ describe("the form of an event", () => {
       .toBeVisible();
   });
 
+  it("renames a field in its file alone when TypeScript is ready but does not link the name (L12)", async () => {
+    // A branch with no dependencies: TypeScript answers, and finds nothing to rename at the key.
+    const formats = formatsKept();
+    worker.use(
+      ws
+        .link("ws://*/api/projects/:projectId/repository/lsp")
+        .addEventListener("connection", ({ client }) => {
+          client.addEventListener("message", (event) => {
+            const { id, method } = JSON.parse(event.data as string);
+            if (id === undefined) return;
+            const result = method === "initialize" ? { capabilities: {} } : null;
+            client.send(JSON.stringify({ jsonrpc: "2.0", id, result }));
+          });
+        }),
+    );
+    setPreferences({ eventView: "code" });
+    const screen = await renderApp(`${editor}?path=${ORDER_PAID}`, { keepPreferences: true });
+    await expect.element(screen.getByText("TypeScript prêt"), SOON).toBeVisible();
+    await screen
+      .getByRole("group", { name: "Vue de l'événement" })
+      .getByRole("button", { name: "Formulaire" })
+      .click();
+    const payload = screen.getByRole("table", { name: "Charge utile" });
+    await payload.getByRole("textbox", { name: "Nom du champ 2" }).fill("total");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain("total: ");
+    await expect
+      .element(
+        screen.getByText(
+          "amount devient total dans ce fichier seulement : TypeScript n'est pas prêt à chercher le code qui le lit.",
+        ),
+        SOON,
+      )
+      .toBeVisible();
+  });
+
   it("adds a field to an object of its payload, under its path, and gives a field the type « objet » (G3)", async () => {
     const formats = formatsKept();
     const screen = await renderApp(`${editor}?path=${ORDER_PAID}`);

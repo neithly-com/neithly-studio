@@ -77,7 +77,7 @@ export function LoadError({
  * Replaced by what loaded, with the focus in it: the heading of its section, of the side pane or
  * of the page takes the focus, which would fall to the document.
  */
-function useHandOff() {
+export function useHandOff() {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;

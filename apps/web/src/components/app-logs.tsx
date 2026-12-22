@@ -184,7 +184,7 @@ export function Logs({
           id={levelId}
           value={level}
           onChange={(event) => setLevel(event.target.value as ReadApplicationLogsLevel | "")}
-          className="h-7 text-sm"
+          className="text-sm"
         >
           <option value="">{t("logs.levels.all")}</option>
           {LEVELS.map((each) => (
@@ -200,7 +200,7 @@ export function Logs({
           maxLength={200}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          className="h-7 min-w-48 flex-1 text-sm"
+          className="min-w-48 flex-1 text-sm"
         />
         {traceId && (
           <Filter
@@ -215,7 +215,7 @@ export function Logs({
           />
         )}
         <ConsoleCallsToggle />
-        <LiveToggle reading={pace > 0} />
+        <LiveToggle reading={pace > 0} size="default" />
       </div>
       <StaleNotice query={logs} className="px-4 pt-3">
         {t("logs.stale")}

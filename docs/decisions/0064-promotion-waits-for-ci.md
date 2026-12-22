@@ -86,6 +86,7 @@ flowchart TB
 - **The CI is one of them** for the pull request of the release, which a push of the job does not start
   either: it is the only place where the e2e, the bootstrap and the image run on the code of several
   merges brought together. Its checks show on the commit, so on that pull request.
+  Its runs wait for each other as those of `dev` do: replaced by each promotion, none would finish.
 - `pnpm promote` by hand stays, for a promotion that failed in the CI.
 
 Set aside: a workflow that follows the end of the CI (`workflow_run`), which GitHub starts only from the
