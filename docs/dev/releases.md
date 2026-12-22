@@ -2,7 +2,7 @@
 
 | Branch    | What it receives                                             |
 | --------- | ------------------------------------------------------------ |
-| `dev`     | Every pull request, rebased                                  |
+| `dev`     | Every approved pull request, by the merge queue              |
 | `staging` | A promotion of `dev`, made as soon as the checklist is green |
 | `main`    | A promotion of `staging`, decided by the owner               |
 
