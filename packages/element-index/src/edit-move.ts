@@ -19,7 +19,15 @@ import {
 } from "./edit-writer";
 import type { WorkflowIn } from "./read-file";
 import { say } from "./say";
-import { argumentsOf, boundBy, children, findAll, readsName, VALUE_DECLARATIONS } from "./syntax";
+import {
+  argumentsOf,
+  boundBy,
+  children,
+  findAll,
+  readsName,
+  switchCases,
+  VALUE_DECLARATIONS,
+} from "./syntax";
 import type { OutlineNode } from "./types";
 import { ENGINE_MODULE, functionParts, walkOutline } from "./workflow";
 
@@ -91,14 +99,17 @@ function reindented(writer: Writer, from: number, to: number, was: string, now: 
  */
 function bindingOf(writer: Writer, name: string, scope: SyntaxNode, run: SyntaxNode) {
   const among = (nodes: SyntaxNode[]) => nodes.find((node) => writer.source.of(node) === name);
+  const declaredBy = (statements: SyntaxNode[]) =>
+    among(
+      statements.filter((statement) => VALUE_DECLARATIONS.has(statement.name)).flatMap(boundBy),
+    );
   for (let node: SyntaxNode | null = scope; node; node = node.parent) {
     let found: SyntaxNode | undefined;
     if (node.name === "Block") {
-      found = among(
-        children(node)
-          .filter((statement) => VALUE_DECLARATIONS.has(statement.name))
-          .flatMap(boundBy),
-      );
+      found = declaredBy(children(node));
+    } else if (node.name === "SwitchStatement") {
+      // Its cases are one block, but for those in braces.
+      found = declaredBy(switchCases(node).flatMap(({ statements }) => statements));
     } else if (node.name === "ForStatement") {
       const spec =
         node.getChild("ForOfSpec") ?? node.getChild("ForInSpec") ?? node.getChild("ForSpec");
@@ -121,15 +132,19 @@ function partNameAt(workflow: WorkflowIn, offset: number) {
   return inner && "key" in inner ? inner.key : undefined;
 }
 
+/** The names statements declare for the ones after them. */
+const declaredIn = (writer: Writer, statements: SyntaxNode[]) =>
+  new Set(
+    statements
+      .filter((statement) => VALUE_DECLARATIONS.has(statement.name))
+      .flatMap((statement) => boundBy(statement).map((node) => writer.source.of(node))),
+  );
+
 /** What the statements declare is read only where `known` says it still is, or by themselves. */
 function checkReaders(writer: Writer, range: Range, known: (reader: SyntaxNode) => boolean) {
   const { source } = writer;
   const run = writer.runOf(range.workflow);
-  const declared = new Set(
-    range.statements
-      .filter((statement) => VALUE_DECLARATIONS.has(statement.name))
-      .flatMap((statement) => boundBy(statement).map((node) => source.of(node))),
-  );
+  const declared = declaredIn(writer, range.statements);
   if (declared.size === 0) return;
   for (const reader of findAll(range.block, readsName)) {
     const name = source.of(reader);
@@ -170,12 +185,17 @@ function checkReads(writer: Writer, range: Range, to: Destination) {
 
 /** What statements declare is free in a block they were not in. */
 function checkFree(writer: Writer, statements: SyntaxNode[], scope: SyntaxNode, run: SyntaxNode) {
-  for (const statement of statements) {
-    if (!VALUE_DECLARATIONS.has(statement.name)) continue;
-    for (const name of boundBy(statement)) {
-      checkVariable(writer, writer.source.of(name), scope, run, []);
-    }
+  for (const name of declaredIn(writer, statements)) checkVariable(writer, name, scope, run, []);
+}
+
+/** What a range declares is free where it goes, in each block between there and its own too. */
+function checkFreeAt(writer: Writer, range: Range, to: Destination) {
+  for (const name of declaredIn(writer, range.statements)) {
+    const taken = bindingOf(writer, name, to.scope, to.run);
+    if (taken && !inside(taken.from, range)) refuse(say("name.inRun", { name }));
   }
+  // Out of its block, the names of the file count too: what follows may read them.
+  if (!inside(to.scope.from, range.block)) checkFree(writer, range.statements, to.scope, to.run);
 }
 
 // --- What leaves a block -------------------------------------------------------------------
@@ -220,6 +240,42 @@ function leavesTheSame(from: SyntaxNode, to: SyntaxNode, what: "function" | "loo
   return one !== undefined && other !== undefined && same(one, other);
 }
 
+/**
+ * Whether something runs after what goes at `to`: what follows in its block, or in its case but a
+ * `break`; and what follows a try, once what it tries or always does ends.
+ */
+function isFollowed(to: Destination, range: Range) {
+  const after = (statements: SyntaxNode[], at: number) =>
+    statements.some((statement) => statement.from >= at && !inside(statement.from, range));
+  if (to.block?.name === "SwitchStatement") {
+    const own = switchCases(to.block).findLast(({ labels }) => labels[0]!.from < to.at);
+    const statements = own?.statements ?? [];
+    return after(
+      statements.filter(({ name }) => name !== "BreakStatement"),
+      to.at,
+    );
+  }
+  let { at } = to;
+  let block: SyntaxNode | null = to.block ?? to.scope;
+  // A clause made for them: only a `finally` ends what follows, `to.at` being after its try then.
+  if (!to.block && to.clause !== "finally") return false;
+  while (block) {
+    if (block.name === "Block" && after(children(block), at)) return true;
+    const around: SyntaxNode | null =
+      block.name === "TryStatement"
+        ? block
+        : block.parent?.name === "TryStatement"
+          ? block.parent
+          : block.parent?.name === "FinallyClause"
+            ? block.parent.parent
+            : null;
+    if (!around) return false;
+    at = around.to;
+    block = around.parent;
+  }
+  return false;
+}
+
 /** Why the parts of a range cannot be in a transaction, if one of them cannot (ADR 0062). */
 function checkInTransaction(range: Range) {
   walkOutline(range.workflow.indexed.outline, (node) => {
@@ -238,6 +294,7 @@ function checkInTransaction(range: Range) {
 
 // --- The edits -----------------------------------------------------------------------------
 
+/** Moves parts that follow each other, their comments with them; nothing when they are there. */
 export function movePart(writer: Writer, edit: Extract<MoveEdit, { kind: "move" }>) {
   const range = rangeOf(writer, edit.at, edit.last);
   const { block, statements } = range;
@@ -254,13 +311,9 @@ export function movePart(writer: Writer, edit: Extract<MoveEdit, { kind: "move" 
   if (!within && leaving(statements, "loop") && !leavesTheSame(block, to.scope, "loop")) {
     refuse(say("move.leaves"));
   }
-  // In a case of a switch, what follows is its `break`, which a return makes useless, not wrong.
-  const followed =
-    to.block?.name === "Block" &&
-    children(to.block).some(
-      (statement) => statement.from >= to.at && !inside(statement.from, range),
-    );
-  if (followed && ENDS.includes(statements.at(-1)!.name)) refuse(say("move.endsBlock"));
+  if (ENDS.includes(statements.at(-1)!.name) && isFollowed(to, range)) {
+    refuse(say("move.endsBlock"));
+  }
   const transaction = transactionAt(range.workflow, to.at);
   if (transaction && transactionAt(range.workflow, statements[0]!.from) !== transaction) {
     checkInTransaction(range);
@@ -271,15 +324,19 @@ export function movePart(writer: Writer, edit: Extract<MoveEdit, { kind: "move" 
     range,
     (reader) => to.block !== undefined && reader.from > to.at && inside(reader.from, to.block),
   );
-  // Into a block of its own, the names were seen from there already: they are its own.
-  if (!inside(to.scope.from, block)) checkFree(writer, statements, to.scope, to.run);
+  checkFreeAt(writer, range, to);
   const was = indentOf(writer.lineAt(statements[0]!.from).text);
   // One text for all the lines: `write` indents its first, the others are indented here.
   const text = reindented(writer, range.from, range.to, was, to.indent);
   removeLines(writer, range.from, range.to);
   to.write([text.slice(to.indent.length)]);
+  // Code goes on after them on their last line: not in the comment that line may end with.
+  const written = writer.changes.at(-1)!;
+  const rest = writer.text.slice(written.to, writer.lineAt(written.to).to);
+  if (range.to > statements.at(-1)!.to && rest.trim() !== "") written.insert += "\n";
 }
 
+/** Puts parts that follow each other in a new block, where they are. */
 export function wrapParts(writer: Writer, edit: Extract<MoveEdit, { kind: "wrap" }>) {
   const range = rangeOf(writer, edit.at, edit.last);
   const { statements, workflow } = range;
@@ -313,6 +370,7 @@ function freeKey(workflow: WorkflowIn, key: string, prefix: string) {
   return free;
 }
 
+/** Takes a group, a transaction or a try off its parts, which stay in its place. */
 export function unwrapPart(writer: Writer, at: number) {
   const { node, workflow } = writer.part(at);
   if (node.kind !== "group" && node.kind !== "transaction" && node.kind !== "try") {
@@ -323,18 +381,22 @@ export function unwrapPart(writer: Writer, at: number) {
   const statements = children(block);
   if (node.kind !== "try" && leaving(statements, "function")) refuse(say("move.leaves"));
   checkFree(writer, statements, statement.parent ?? statement, writer.runOf(workflow));
-  const first = statements[0];
+  // A comment beside the block (`catch { /* told already */ }`) would go with it, unsaid.
+  const beside = findAll(statement, (one) => one.name.endsWith("Comment")).some(
+    (comment) => !inside(comment.from, block),
+  );
+  if (beside) refuse(say("move.comment"));
+  const lines = linesOf(writer, statement) ?? refuse(say("edit.notHere"));
   const inner = writer.text.slice(block.from + 1, block.to - 1);
-  if (!first || inner.trim() === "") {
-    const lines = linesOf(writer, statement);
-    if (lines) removeLines(writer, lines.from, lines.to);
-    else writer.change(statement.from, statement.to, "");
-  } else {
+  if (inner.trim() === "") removeLines(writer, lines.from, lines.to);
+  else {
     const from = block.from + 1 + inner.search(/\S/);
     const to = block.from + 1 + inner.trimEnd().length;
     const indent = indentOf(writer.lineAt(statement.from).text);
-    const start = writer.lineAt(from).from > block.from ? writer.lineAt(from).from : from;
-    const was = indentOf(writer.lineAt(first.from).text);
+    // Its first line whole, unless it is the one the block opens on.
+    const line = writer.lineAt(from).from;
+    const start = line > block.from ? line : from;
+    const was = indentOf(writer.lineAt(statements[0]?.from ?? from).text);
     const text = reindented(writer, start, to, was, indent);
     writer.change(statement.from, statement.to, text.slice(indent.length));
   }

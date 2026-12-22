@@ -59,6 +59,8 @@ export interface Destination {
   scope: SyntaxNode;
   /** The block they go in, or the switch of their case; none for a clause made for them. */
   block: SyntaxNode | undefined;
+  /** The clause made for them, where the part has none yet. */
+  clause?: "catch" | "finally" | "else" | undefined;
   /** Where they go, after the parts before them. */
   at: number;
   /** The indentation `write` gives each line. */
@@ -111,6 +113,7 @@ export function destinationOf(writer: Writer, place: PartPlace): Destination {
     run: writer.runOf(workflow),
     scope: target.scope,
     block: target.clause ? undefined : target.scope,
+    clause: target.clause,
     at: target.block ? target.block.from + 1 : (target.after ?? target.label.to),
     indent: target.outer + writer.unit,
     write: (lines) => {

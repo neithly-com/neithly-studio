@@ -35,6 +35,7 @@
     "leaves": "Not possible: a return, a break or a continue in it would no longer leave the same thing.",
     "apart": "These nodes do not follow each other in the same block.",
     "notBlock": "Only a Transaction, a Try or a Group is taken off its nodes.",
+    "comment": "A comment beside this block would be lost: take the block off in the Code view.",
     "resultUsed": "The result of this block is used: change it in the Code view.",
     "hasCatch": "This Try has nodes for when it fails, or always: take them out first."
   },

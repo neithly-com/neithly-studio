@@ -282,6 +282,72 @@ ${READS}`);
     ).toBe("run already has a variable invoice.");
   });
 
+  it("refuses a name that a block between takes: another variable, an error, a loop's", () => {
+    const x = '    const x = await this.invoice("a");';
+    for (const [block, name] of [
+      ['await group("g", async () => {\n      const x = 1;\n    });', "g"],
+      ["try {\n    } catch (x) {\n      await rollback();\n    }", "rollback"],
+      ['for (const x of [1]) {\n      await emit("told", { x });\n    }', "emit"],
+    ] as const) {
+      const text = file(`${x}\n    ${block}`).replace("group,", "group, rollback,");
+      const to = at(text, name);
+      const place = name === "g" ? { first: to } : { after: to };
+      expect(refusal(text, { kind: "move", at: at(text, "invoice"), place }), name).toBe(
+        "run already has a variable x.",
+      );
+    }
+    const text = file(`${x}
+    switch (input.order_id) {
+      case "a":
+        const x = 1;
+        break;
+    }`);
+    const place = { first: at(text, "switch"), branch: "case:0" } as const;
+    expect(refusal(text, { kind: "move", at: at(text, "invoice"), place })).toBe(
+      "run already has a variable x.",
+    );
+  });
+
+  it("refuses a return whose try is followed, or before the parts of a case", () => {
+    const fail = '    throw new WorkflowError(400, "No");';
+    const text = file(`    switch (input.order_id) {
+      case "a":
+        await this.reserve("a");
+        break;
+      case "b":
+        break;
+    }
+    try {
+      await this.invoice("b");
+    } catch {
+      await this.notify("c");
+    }
+    if (input.order_id) {
+  ${fail}
+    }
+    await emit("told", {});`).replace("group,", "group, WorkflowError,");
+    const move = (place: Extract<Edit, { kind: "move" }>["place"]) =>
+      refusal(text, { kind: "move", at: at(text, "fail"), place });
+    expect(move({ first: at(text, "switch"), branch: "case:0" })).toMatch(/stays last/);
+    expect(move({ first: at(text, "switch"), branch: "case:1" })).toBeUndefined();
+    expect(move({ after: at(text, "invoice") })).toMatch(/stays last/);
+    expect(move({ first: at(text, "try"), branch: "finally" })).toMatch(/stays last/);
+    expect(move({ after: at(text, "notify") })).toBeUndefined();
+  });
+
+  it("keeps the code after it out of the comment that ends its line", () => {
+    const text = file(`    await this.reserve("a"); // first
+    switch (input.order_id) {
+      case "p": await this.notify("b"); break;
+    }`);
+    const next = edited(text, {
+      kind: "move",
+      at: at(text, "reserve"),
+      place: { first: at(text, "switch"), branch: "case:0" },
+    });
+    expect(next).toMatch(/\/\/ first\n\s*await this\.notify\("b"\); break;/);
+  });
+
   it("refuses a block in itself, a pause in a transaction, a return before other parts", () => {
     expect(
       refusal(SAVE, {
@@ -315,6 +381,20 @@ describe("taking a block off its parts", () => {
   it("removes an empty one", () => {
     const text = file(`${RESERVE}\n    await group("g", async () => {});`);
     expect(bodyOf(edited(text, { kind: "unwrap", at: at(text, "g") }))).toBe(RESERVE);
+  });
+
+  it("keeps the comments in it, and refuses to lose one beside it", () => {
+    const only = file(`    await group("g", async () => {
+      // Nothing yet.
+    });`);
+    expect(bodyOf(edited(only, { kind: "unwrap", at: at(only, "g") }))).toBe("    // Nothing yet.");
+    for (const beside of [
+      "catch {\n      // Told already.\n    }",
+      "finally {\n      // Done.\n    }",
+    ]) {
+      const text = file(`    try {\n  ${RESERVE}\n    } ${beside}`);
+      expect(refusal(text, { kind: "unwrap", at: at(text, "try") })).toMatch(/would be lost/);
+    }
   });
 
   it("refuses a Try that does something when it fails", () => {

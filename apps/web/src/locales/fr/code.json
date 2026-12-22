@@ -35,6 +35,7 @@
     "leaves": "Impossible : un retour, un break ou un continue qu'il contient ne quitterait plus la même chose.",
     "apart": "Ces nœuds ne se suivent pas dans un même bloc.",
     "notBlock": "Seuls une Transaction, un Essayer ou un Groupe se retirent en gardant leurs nœuds.",
+    "comment": "Un commentaire à côté de ce bloc serait perdu : retirez le bloc dans la vue Code.",
     "resultUsed": "Le résultat de ce bloc est utilisé : modifiez-le dans la vue Code.",
     "hasCatch": "Cet Essayer a des nœuds En cas d'échec ou Toujours : sortez-les d'abord."
   },
