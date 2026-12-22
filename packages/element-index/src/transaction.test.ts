@@ -50,9 +50,7 @@ const outlineOf = (text: string) => (read(text).elements[0] as IndexedWorkflow).
 const problemsOf = (body: string) => {
   const text = file(body);
   return read(text)
-    .problems.filter(
-      ({ code }) => code.includes("transaction") && code !== "db-write-not-transactional",
-    )
+    .problems.filter(({ code }) => code.includes("transaction"))
     .map(({ code, severity, at }) => [severity, code, text.slice(at?.from, at?.to)]);
 };
 const edited = (text: string, edit: Edit) => {
@@ -175,6 +173,36 @@ describe("checking a transaction", () => {
     expect(problemsOf(run("done++;"))).toEqual([["warning", "assigned-in-transaction", "done++"]]);
     expect(problemsOf(run("let own = 0;\n own += 1;\n own++;"))).toEqual([]);
   });
+
+  it("warns of a list of outside added to, and of a name declared in another part of it", () => {
+    const changed = (lines: string) =>
+      problemsOf(`    const ids = [];
+    let last;
+    ${inBlock(lines)}`);
+    expect(changed("ids.push(input.site_id);\n [last] = ids;\n ({ last } = ids);")).toEqual([
+      ["warning", "assigned-in-transaction", "ids.push(input.site_id)"],
+      ["warning", "assigned-in-transaction", "[last] = ids"],
+      ["warning", "assigned-in-transaction", "{ last } = ids"],
+    ]);
+    expect(changed("const ids = [];\n ids.push(input.site_id);")).toEqual([]);
+    expect(changed("if (ids) {\n let last = 1;\n last = 2;\n }\n last = 3;")).toEqual([
+      ["warning", "assigned-in-transaction", "last = 3"],
+    ]);
+  });
+
+  it("asks no step to be transactional when only transactions call it", () => {
+    const plain = (body: string) =>
+      read(
+        file(body).replace(
+          "@Step({ transactional: true })\n  async validate",
+          "@Step()\n  async validate",
+        ),
+      ).problems.map(({ code }) => code);
+    const call = "await this.validate(input.invoice_id);";
+    expect(plain(inBlock(call))).toEqual([]);
+    expect(plain(call)).toEqual(["db-write-not-transactional"]);
+    expect(plain(`${inBlock(call)}\n ${call}`)).toEqual(["db-write-not-transactional"]);
+  });
 });
 
 describe("writing a transaction", () => {
@@ -205,6 +233,16 @@ export class ValidateInvoiceWorkflow {
     expect(filled).toContain(
       '    await transaction("save", async () => {\n      await this.validate();\n    });\n',
     );
+  });
+
+  it("adds a return in it, which leaves it and not the workflow", () => {
+    const place = { first: at(BLOCK, "save") };
+    const text = edited(BLOCK, { kind: "insert", place, part: { kind: "return" } });
+    const [block] = outlineOf(text);
+    expect(block?.kind === "transaction" && block.body[0]).toMatchObject({
+      kind: "return",
+      leavesTransaction: true,
+    });
   });
 
   it("numbers the name of a second one, and renames one", () => {
@@ -277,5 +315,20 @@ describe("the versions of a workflow with a transaction", () => {
   it("makes none when one is added at the end", () => {
     const end = `    await transaction("close", async () => {\n      await this.closeSite(input.site_id);\n    });`;
     expect(compare(STEP, `${STEP}\n${end}`)).toEqual({ breaking: false, reasons: [] });
+  });
+
+  it("makes none either when the step added at the end has one that undoes it", () => {
+    const withUndo = (body: string) =>
+      read(
+        file(body).replace(
+          "@Step({ transactional: true })\n  async closeSite",
+          '@Step({ transactional: true, undo: "validate" })\n  async closeSite',
+        ),
+      ).elements[0] as IndexedWorkflow;
+    const end = "    await this.closeSite(input.site_id);";
+    expect(compareVersions(withUndo(STEP), withUndo(`${STEP}\n${end}`))).toEqual({
+      breaking: false,
+      reasons: [],
+    });
   });
 });

@@ -54,7 +54,10 @@ the block. To validate an invoice and close its site together, put both steps in
   workflow** and no other transaction: the menu does not offer them there, and the editor reports one
   written in the code. To start something once the writes are kept, **Emit** an event in the block.
 - An HTTP call in it gets a warning: undoing the block does not undo the call. Make it before or after.
+- It holds no **Undo** either: a step that fails already undoes the whole block.
 - A step in it is tried once, whatever its number of attempts.
+- In the code, do not change in it a variable declared outside: a run that resumes after the block
+  failed would not have the value. The editor warns about it; return the value from the block instead.
 
 A step written with `transactional: true` works as before.
 

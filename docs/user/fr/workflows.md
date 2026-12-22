@@ -59,7 +59,10 @@ deux étapes.
   qui est écrit dans le code. Pour démarrer quelque chose une fois les écritures gardées, faites
   **Émettre** un événement par le bloc.
 - Un appel HTTP y est signalé : défaire le bloc ne défait pas l'appel. Faites-le avant ou après.
+- Il ne contient pas non plus de **Défaire** : une étape qui échoue défait déjà tout le bloc.
 - Une étape y est essayée une seule fois, quel que soit son nombre d'essais.
+- Dans le code, n'y changez pas une variable déclarée dehors : un run qui reprend après l'échec du bloc
+  n'aurait pas sa valeur. L'éditeur le signale ; rendez plutôt la valeur par le bloc.
 
 Une étape écrite avec `transactional: true` marche comme avant.
 
