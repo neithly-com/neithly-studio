@@ -1,7 +1,10 @@
 import { withoutAnsi } from "#src/lib/ansi";
 
 /** A line that reports an error, as pnpm, turbo, tsc, Rspack and Node write them. */
-const ERROR = /\b(error|fatal)\b|ERR_|\bE[A-Z]{4,}\b|✘|✗|cannot |not found/i;
+const ERROR = /\b(error|fatal)\b|✘|✗|cannot |not found/i;
+
+/** A code of an error, of Node or of pnpm: capitals only, or « eslint » would be one. */
+const CODE = /ERR_|\bE[A-Z]{4,}\b/;
 
 /** Lines that only say that something failed, not what. */
 const EMPTY_HANDED =
@@ -23,7 +26,7 @@ const WORKSPACE = /(?<=['"\s(]|^)\/[^\s'"]*?\/dev\/[ab]\//g;
 export function failureCause(output: string) {
   for (const raw of withoutAnsi(output).split("\n")) {
     const line = raw.trim().replace(TASK, "").trim();
-    if (!ERROR.test(line) || EMPTY_HANDED.test(line)) continue;
+    if (!(ERROR.test(line) || CODE.test(line)) || EMPTY_HANDED.test(line)) continue;
     return line
       .replace(/^ERROR in\s+/, "")
       .replace(MARK, "")

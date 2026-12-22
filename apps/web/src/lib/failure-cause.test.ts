@@ -31,6 +31,11 @@ describe("the line that says why a step failed", () => {
     );
   });
 
+  it("is a code of an error, not a word that starts like one", () => {
+    expect(failureCause("+ eslint 9.39.1\nEverything up to date")).toBeNull();
+    expect(failureCause("+ eslint 9.39.1\nEADDRINUSE: port 3000")).toBe("EADDRINUSE: port 3000");
+  });
+
   it("is nothing when no line reads as an error", () => {
     expect(failureCause("")).toBeNull();
     expect(failureCause("api:build: [ELIFECYCLE] Command failed with exit code 1.")).toBeNull();
