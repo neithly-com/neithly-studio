@@ -28,6 +28,12 @@ import { WorkspacesService } from "#src/workspaces.service";
  */
 const PATH = /^\/v1\/projects\/([^/]+)\/lsp$/;
 
+/**
+ * What `install` of the address asks: `1`, to install the branch when it has no dependencies yet;
+ * `retry`, the same after an install that failed. The API sends none for a reader.
+ */
+const INSTALL: Record<string, "auto" | "retry" | undefined> = { "1": "auto", retry: "retry" };
+
 /** A message of a WebSocket as text: one buffer, a list of them, or an ArrayBuffer. */
 export function textOf(data: RawData) {
   if (Buffer.isBuffer(data)) return data.toString("utf8");
@@ -110,6 +116,7 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
           url.searchParams.get("branch") ?? "",
           url.searchParams.get("app") ?? undefined,
           url.searchParams.get("server") === "lint" ? "lint" : "typescript",
+          INSTALL[url.searchParams.get("install") ?? ""],
         );
       });
     });
@@ -123,6 +130,7 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
     branch: string,
     app: string | undefined,
     tool: "typescript" | "lint",
+    install: "auto" | "retry" | undefined,
   ) {
     if (!hasSecret(request.headers.authorization, this.env.EXECUTOR_SECRET)) {
       ws.close(CLOSE.unauthorized, "unauthorized");
@@ -134,6 +142,7 @@ export class LanguageServerGateway implements OnApplicationBootstrap, OnApplicat
         branch,
         app,
         tool,
+        install,
       );
       if (ws.readyState !== ws.OPEN) {
         server.kill();

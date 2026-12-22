@@ -24,6 +24,8 @@ export interface KnownNode {
   call?: { object: string; function: string };
   /** Those of its input itself, not of an object in it. */
   fields: readonly SchemaField[];
+  /** What the extension calls them, by name: those it labels. */
+  fieldLabels: ReadonlyMap<string, string>;
 }
 
 /** The icons a node may name, as Lucide names them: another shows a piece of puzzle. */
@@ -58,6 +60,12 @@ export function useNodesOf(
           category: element.category ?? element.extension,
           icon: (element.icon && NODE_ICONS[element.icon]) || Puzzle,
           fields: (element.schema?.fields ?? []).filter((field) => field.parent === undefined),
+          fieldLabels: new Map(
+            Object.entries(element.fieldLabels ?? {}).map(([name, texts]) => [
+              name,
+              texts[language],
+            ]),
+          ),
           ...(call ? { call: { object: call.object, function: call.function } } : {}),
         },
       ];

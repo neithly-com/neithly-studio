@@ -391,13 +391,13 @@ describe("the form of a table", () => {
     const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
     await expect.element(columns, SOON).toBeVisible();
     expect(rowsOf(columns.element())).toEqual([
-      ["id", "uuid", false, "faite par la base"],
+      ["id", "uuid", false, "automatique"],
       ["nom", "texte", false, ""],
       ["adresse", "texte", true, ""],
       ["urgent", "booléen", false, "Non"],
       ["statut", "liste de choixprévufait", false, "prévu"],
-      ["client_id", "relation vers clients", true, ""],
-      ["created_at", "date et heure", false, "l'heure de l'écriture"],
+      ["client_id", "→ clients", true, ""],
+      ["created_at", "date et heure", false, "maintenant"],
     ]);
     // The key stays to the code: its name and « Facultatif » do not change, it is not taken off.
     await expect
@@ -804,8 +804,16 @@ describe("the width of the form", () => {
     const scroller = columns.element().parentElement!;
     expect(scroller.scrollWidth).toBe(scroller.clientWidth);
 
-    // In a narrow window: scrolled to its end, the last buttons and the names are both in sight.
+    // In a narrower window, its rows hold in the card: their buttons are one menu.
     await page.viewport(1100, 900);
+    await expect
+      .element(columns.getByRole("button", { name: "Actions de nom" }), SOON)
+      .toBeVisible();
+    await expect.poll(() => scroller.scrollWidth - scroller.clientWidth, SOON).toBe(0);
+
+    // Should a row still be wider than the card (long constraints), scrolled to its end, the last
+    // buttons and the names are both in sight.
+    scroller.style.maxWidth = "24rem";
     await expect.poll(() => scroller.scrollWidth - scroller.clientWidth, SOON).toBeGreaterThan(40);
     scroller.scrollLeft = scroller.scrollWidth;
     const name = columns.getByRole("textbox", { name: "Nom de la colonne nom" }).element();

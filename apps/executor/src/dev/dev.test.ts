@@ -1954,6 +1954,54 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
     expect(checks.jobs).toEqual([]);
   });
 
+  describe("on a branch that moved meanwhile (#1154)", () => {
+    /** Runs the job of the first migration, and commits `changes` while drizzle-kit writes it. */
+    async function movedBy(changes: Record<string, string>) {
+      const started = join(root, `generating-${randomUUID()}`);
+      const resume = `${started}-resume`;
+      const script = files("notes")["packages/db/generate.cjs"];
+      const { id, head } = await project(
+        'const signals = require("node:fs");\n' +
+          `signals.writeFileSync(${JSON.stringify(started)}, "");\n` +
+          `while (!signals.existsSync(${JSON.stringify(resume)})) ` +
+          "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);\n" +
+          script,
+      );
+      const { body } = await migrations(id, "init");
+      await expect.poll(() => existsSync(started), { timeout: 30_000 }).toBe(true);
+      await call("post", `/v1/projects/${id}/commits`)
+        .send({
+          branch: "main",
+          parent: head,
+          message: "feat: meanwhile",
+          author,
+          changes: Object.entries(changes).map(([path, content]) => ({ path, content })),
+        })
+        .expect(201);
+      await writeFile(resume, "");
+      const job = await ended(id, body.id);
+      const read = (path: string) =>
+        call("get", `/v1/projects/${id}/file`).query({ branch: "main", path });
+      return { job, read };
+    }
+
+    it("commits the migration on the new head when no package changed", async () => {
+      const { job, read } = await movedBy({ "README.md": "Essai\n" });
+
+      expect(job.status).toBe("passed");
+      const { body } = await read("packages/db/migrations/0001_init/migration.sql").expect(200);
+      expect(body.content).toBe("CREATE TABLE notes;\n");
+      await read("README.md").expect(200);
+    });
+
+    it("commits nothing when the tables changed: their own job writes them", async () => {
+      const { job, read } = await movedBy({ "packages/db/schema.txt": "labels\n" });
+
+      expect(job.status).toBe("failed");
+      await read("packages/db/migrations/0001_init/migration.sql").expect(404);
+    });
+  });
+
   describe("with a repair asked (test of 2026-12-15, L1)", () => {
     const snapshot = (id: string, prevIds: string[], type: "base" | "diff" = "diff") =>
       `${JSON.stringify(

@@ -19,6 +19,23 @@ function gate(results: string) {
   return spawnSync("bash", ["-e", "-c", script], { env: { RESULTS: results } }).status;
 }
 
+describe("the runs of dev", () => {
+  it("wait for each other instead of being cancelled, in one group", () => {
+    expect(workflow).toContain(
+      "github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dev'",
+    );
+    expect(workflow).toContain(
+      "cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/dev' }}",
+    );
+  });
+
+  it("promote only a commit that dev-ci marks as green", () => {
+    expect(job("mark-dev")).toContain("needs.gate.result == 'success'");
+    expect(job("promote")).toContain("needs: mark-dev");
+    expect(job("promote")).toContain("if: ${{ !cancelled() && needs.mark-dev.result == 'success'");
+  });
+});
+
 describe("gate", () => {
   // A job that needs a failed one is skipped: `gate` sees the failure only if it needs it too.
   it("waits for the e2e and for the ci they come after", () => {

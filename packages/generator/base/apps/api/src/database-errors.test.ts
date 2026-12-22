@@ -174,24 +174,24 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
     const { body } = await get(`visit?site=${NOWHERE}`).expect(422);
     expect(body).toEqual({
       statusCode: 422,
-      message: "site_id points to no row of refusal_probe_sites.",
+      message: "The linked record does not exist.",
+      fields: ["site_id"],
     });
 
     const inWorkflow = await get(`visit-in-workflow?site=${NOWHERE}`).expect(422);
-    expect(inWorkflow.body.message).toBe("site_id points to no row of refusal_probe_sites.");
+    expect(inWorkflow.body).toEqual(body);
   });
 
   it("answers 422 for a missing value and one a check refuses", async () => {
     const missing = await get("site").expect(422);
     expect(missing.body).toEqual({
       statusCode: 422,
-      message: "name is required in refusal_probe_sites.",
+      message: "A required value is missing.",
+      fields: ["name"],
     });
 
     const negative = await get("site?name=Parc&size=-1").expect(422);
-    expect(negative.body.message).toBe(
-      "A value breaks the rule refusal_probe_sites_size_check of refusal_probe_sites.",
-    );
+    expect(negative.body.message).toBe("A value breaks a rule of the data.");
   });
 
   it("answers 409 for a value already taken, and a row others still point to", async () => {
@@ -200,14 +200,16 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
     const taken = await get(`site?name=Parc&id=${NOWHERE}`).expect(409);
     expect(taken.body).toEqual({
       statusCode: 409,
-      message: "Value already taken for name: another row of refusal_probe_sites has it.",
+      message: "This value is already taken.",
+      fields: ["name"],
     });
 
     await get(`visit?site=${SITE}`).expect(200);
     const pointed = await get("delete-site").expect(409);
-    expect(pointed.body.message).toBe(
-      "Rows of refusal_probe_visits still point to this row of refusal_probe_sites.",
-    );
+    expect(pointed.body).toEqual({
+      statusCode: 409,
+      message: "This cannot be deleted or changed: other records still depend on it.",
+    });
   });
 
   it("answers 409 for the delete of a row that `on delete restrict` keeps", async () => {
@@ -215,7 +217,7 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
 
     expect(body).toEqual({
       statusCode: 409,
-      message: "Rows of refusal_probe_keys still point to this row of refusal_probe_owners.",
+      message: "This cannot be deleted or changed: other records still depend on it.",
     });
   });
 
@@ -230,7 +232,7 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
   });
 
   it.each([
-    ["refusal_probe_state", "gone", "A value is not one of the values of refusal_probe_state."],
+    ["refusal_probe_state", "gone", "A value is not one of the allowed values."],
     ["date", "tomorrowish", "A value is not a valid date or time."],
     ["date", "2026-13-45", "A value is not a valid date or time."],
   ])("answers 400 for a value no %s: %s", async (type, value, message) => {
@@ -242,7 +244,7 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
   it("answers 400 for a text longer than its column", async () => {
     const { body } = await get("code").expect(400);
 
-    expect(body).toEqual({ statusCode: 400, message: "A text is too long for its column." });
+    expect(body).toEqual({ statusCode: 400, message: "A text is too long." });
   });
 
   it("answers 400 for a null character, which no text holds", async () => {

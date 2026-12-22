@@ -362,7 +362,7 @@ const jobSchema = z.discriminatedUnion("kind", [
 ]);
 const jobsQuery = z.object({
   branch: z.string().min(1).max(200).optional(),
-  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile"]).optional(),
+  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install"]).optional(),
 });
 
 const devSchema = z.object({

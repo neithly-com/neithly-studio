@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { PASSWORD_RESET_MINUTES } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
+import { Pencil, UserMinus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -19,6 +19,12 @@ import {
 import type { Person } from "#src/api/generated/api.schemas";
 import { Avatar } from "#src/components/accounts/avatar";
 import { SecurityLog } from "#src/components/accounts/security-log";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { AccessDialog } from "#src/components/people/access-dialog";
@@ -199,7 +205,7 @@ function RemoveDialog({
   onDone: () => void;
   onFailure: (message: string) => void;
 }) {
-  const { t } = useTranslation(["accounts", "common"]);
+  const { t } = useTranslation(["accounts", "common", "shell"]);
   const remove = useRemovePerson();
   // Kept while it closes, so that its words do not blink out before its fade ends.
   const [last, setLast] = useState<Person>();
@@ -214,13 +220,22 @@ function RemoveDialog({
       }}
       className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        {t("accounts:remove.title", { name: shown?.name })}
-      </Dialog.Title>
-      <Dialog.Description className="text-sm text-muted-foreground">
-        {t("accounts:remove.body", { name: shown?.name })}
-      </Dialog.Description>
-      <DialogActions>
+      <ConfirmHeading
+        title={t("accounts:remove.title", { name: shown?.name })}
+        target={shown?.email}
+      />
+      <Consequences>
+        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+          {[
+            t("accounts:remove.lostSignedOut", { name: shown?.name }),
+            t("accounts:remove.lostSignIn", { name: shown?.name }),
+          ]}
+        </Consequence>
+        <Consequence tone="kept" title={t("shell:confirmation.kept")}>
+          {t("accounts:remove.kept")}
+        </Consequence>
+      </Consequences>
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={remove.isPending}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -246,9 +261,10 @@ function RemoveDialog({
             )
           }
         >
+          <UserMinus aria-hidden />
           {t("accounts:remove.confirm")}
         </Button>
-      </DialogActions>
+      </ConfirmActions>
     </DialogShell>
   );
 }

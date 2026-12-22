@@ -781,7 +781,7 @@ function WorkflowDocumentation({
                 {route && deployment ? (
                   <RouteDoc
                     route={route}
-                    base={deployment.url}
+                    base={environment.deployedByTool ? undefined : deployment.url}
                     place={place}
                     described={!described?.description}
                   />

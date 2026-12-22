@@ -1,7 +1,7 @@
 import {
   AdminReader,
   checkVariables,
-  declaredVariables,
+  expectedVariables,
   EnvironmentError,
   type Transport,
   type VariablesCheck,
@@ -62,7 +62,12 @@ export async function checkEnvironment(input: CheckInput): Promise<EnvironmentCh
   const admin = new AdminReader({ transport: input.transport });
   const applications: ApplicationCheck[] = [];
   for (const [slug, url] of Object.entries(input.applications)) {
-    const names = declaredVariables(input.code.examples.get(slug) ?? "");
+    const names = expectedVariables({
+      example: input.code.examples.get(slug) ?? "",
+      lock: input.code.lock,
+      slug,
+      asksKey: input.code.keyed.has(slug),
+    });
     applications.push({
       slug,
       url,

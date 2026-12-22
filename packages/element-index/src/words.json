@@ -166,6 +166,12 @@
     "optionalCall": "This field is written z.optional(…): its constraints are changed in the Code view.",
     "typeBounds": "z.{{head}}() also bounds the number: change it in the Code view."
   },
+  "route": {
+    "gone": "No method of the controller runs the workflow {{workflow}}: change its route in the Code view.",
+    "byHand": "The method that serves the route was changed by hand: change the route in the Code view.",
+    "differs": "The workflow and its controller do not say the same route: change it in the Code view.",
+    "taken": "The controller already serves {{method}} {{path}}."
+  },
   "access": {
     "noRoute": "No method of the controller runs the workflow {{workflow}}: change its access in the Code view."
   },
@@ -190,6 +196,7 @@
     "columnExists": "The table already has its column {{name}}.",
     "columnTwice": "Two columns are called {{name}}.",
     "choiceTooLong": "The value {{value}} of {{name}} is longer than the {{bytes}} bytes that Postgres accepts.",
+    "onDeleteNull": "The column {{name}} is required: it cannot be emptied when the row it points at is deleted. Make it optional.",
     "relationNoTable": "The relation {{name}} does not say to which table.",
     "arrayOfRelation": "The column {{name}} points at another table: it cannot also be a list.",
     "arrayDefault": "The column {{name}} is a list: it has no default.",
@@ -357,6 +364,7 @@
     "messageInCode": "Its message is written in code: it is changed in the Code view."
   },
   "table": {
+    "emptiedOnDelete": "The column {{name}} is emptied when the row it points at is deleted: it stays optional. Change what a delete does first.",
     "columnMoved": "This column is no longer where the index read it: read the file again.",
     "keyInCode": "The key of the table is changed in the Code view.",
     "columnGone": "The column {{name}} is no longer in this table: read the file again.",

@@ -60,6 +60,15 @@ end of what it wrote, which the job already shows while it runs. A step that is 
 and the limit; stopping takes with it what the command started. A failed step skips the next ones. One job at a time per
 project, apart from the actions on its repository, which do not wait for it. Jobs live in memory: a restart forgets them.
 
+An **install** job has the first two steps only. The editor starts it for a branch that has no dependencies yet, so that
+TypeScript can read the packages of the project: the language server of the branch (`install=1` on its address, which the
+API drops for a reader) answers close 4410 while it runs and 4411 when it failed, and the editor connects again when no job
+of the branch runs. It is not started over a queued or running job of the branch, nor again over an install that failed on
+this commit until the editor asks with `install=retry`.
+
+The dependencies of a branch nobody used for `INACTIVE_BRANCH_DAYS` (14, `0` to keep them) are removed once a day, then
+`pnpm store prune` frees the packages no folder of the project holds any more. A branch opened again is installed again.
+
 The index of a branch folder is beside it, `work/<branch>~.index`, a name no branch can take.
 
 ## Migrations

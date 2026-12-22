@@ -22,6 +22,7 @@ import {
   LOCAL,
   localRepository,
   MAIN_API,
+  onTheTool,
   PROJECT,
   project,
   runs,
@@ -647,6 +648,20 @@ export class ShipOrderWorkflow {
     const curl = doc.getByLabelText("Appel de POST /orders/{id}/pay avec curl");
     await expect.element(curl).toBeVisible();
     expect(curl.element().textContent).toMatch(/^curl -X POST 'http:\/\/localhost:3000\/orders\//);
+  });
+
+  it("documents the route of a workflow of Dev with no curl, which would call the visitor's machine (ADR 0020)", async () => {
+    worker.use(
+      getListProjectsMockHandler({ projects: [onTheTool(boutique)] }),
+      getReadApplicationRoutesMockHandler(apiRoutes),
+    );
+    const screen = await renderApp(`${local}/workflows/pay-order?tab=documentation`);
+    const doc = screen.getByRole("region", { name: "Documentation" });
+
+    await expect
+      .element(doc.getByRole("region", { name: "Corps de POST /orders/{id}/pay" }))
+      .toBeVisible();
+    await expect.element(doc.getByText(/curl/)).not.toBeInTheDocument();
   });
 
   it("says its route could not be read, not that the API does not document it, and reads it again on a retry", async () => {

@@ -68,7 +68,7 @@ A value of a step is a **Reference** (a name the code has there), a **Fixed valu
 
 The drawer of a step that reads or writes the database starts with its **Table**, a list across the drawer: choose another table there. The columns a read keeps (**Fields kept**) are chips in a list with a search: take one off with its cross, add one by picking it in the list; the object it gives back is said again under it. Each condition of **Where** is a line: its column, as wide as the drawer allows, its comparison, then a red trash that takes it off; a condition being added has the same line, its trash giving it up, and is written as soon as it is whole (a comparison such as _is empty_ at once, any other once its value is given). The conditions of a level are all joined by _and_ or all by _or_, chosen once in **Joined by**, at the top of the level: the **Where** itself, and each group, which has no name. **Add a group** puts a group at the end of a level and a group goes in a group, three levels deep at most, each with a border of its own colour. The grip at the left of a condition or a group drags it, after a short press, to another place, in its group, out of it or into another; a line shows where it will land, and a group left with nothing goes.
 
-A step that runs a node of an extension has the name and the icon of that node. Its drawer is a **Form** of what the node asks: a value per field, with its type and its limits, and the word **Required** beside the name of a field you must give. **Code** shows the call instead. A field that is not required is taken off with its red trash can.
+A step that runs a node of an extension has the name and the icon of that node. Its drawer is a **Form** of what the node asks: a value per field, with its type and its limits, and the word **Required** beside the name of a field you must give. A field has the name its extension gives it, in your language, with its name in the code at the right; without one, it shows its name in the code. **Code** shows the call instead. A field that is not required is taken off with its red trash can.
 
 A step that reads rows can compute a column: under the columns it keeps, **Add a computed column** takes a name and a kind: **Join text** (columns and texts, one after the other) **Calculate** (columns and numbers, with `+ - * / %` between them) or **Date** (the year, month or day of a date, the days between two dates, a date some days later), built from lists with no code to type. **Advanced** takes an expression over the columns of the table (`first_name || ' ' || last_name`, `total_cents * 2`), with text, numbers, `+ - * / %`, `||` and the functions `lower`, `upper`, `concat`, `coalesce`, `length`, `abs` and `round`, and `year`, `month`, `day`, `days_between` and `add_days` for dates. It is written in the `select` of the step, and its trash can takes it off.
 
@@ -156,6 +156,12 @@ A new column can be a list of values of its type: tick **A list of values**. A l
 Renaming a column, or a field of an event, also renames it in the code that reads it, in every
 application: each file changed becomes a draft. When something has to be written by hand, the tool
 gives the file and the line. TypeScript must be ready, as the status bar says.
+
+TypeScript needs the packages of the branch. When you open a branch that has none yet, the editor
+installs them by itself: the status bar says "Installing the branch…", and TypeScript starts as soon
+as it is done, without pressing anything. If the install fails, the bar says so, with **See the log**
+and **Try again**; it is not tried again by itself. Someone who can only read never starts an install.
+The packages of a branch nobody opened for two weeks are removed, and installed again when it is opened.
 
 The pencil beside the type of a column changes it: pick the new type, with the values of a list or
 the table a relation points at. The rest of the column stays as it is; its default stays when the

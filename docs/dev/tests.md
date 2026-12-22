@@ -67,6 +67,9 @@ To try an installer by hand (Windows), download `installers-windows-latest` from
 The queue also requires `reviewer-approval`, which is not a job of the CI but a status that
 `.github/workflows/review.yml` writes: green when the reviewer approved the last commit of the pull
 request (ADR 0063). A commit pushed after the review has none, and waits for a second pass.
+`.github/workflows/sign-review.yml` then posts that verdict again as the GitHub App of the agents,
+`eunbi-the-ferret[bot]`, so that GitHub shows an approval by another account than the author (ADR 0073).
+It runs from `main` only, with the key of the environment `eunbi`.
 
 In the merge queue of `dev`, only `ci`, `web-tests` and `generated-project` run: `e2e`, `bootstrap`,
 `images` and `check-project` already ran on the pull request, and repeating them for every entry

@@ -235,9 +235,12 @@ export function graphLayout(
     }
     place(keys, index === 0 ? () => undefined : fromBefore);
   }
-  // Then back, so that a start is level with its workflow; then forward again.
-  for (const keys of columns.toReversed().slice(1)) place(keys, fromAfter);
-  for (const keys of columns.slice(1)) place(keys, (key) => Math.max(fromBefore(key) ?? 0, 0));
+  // Then what nothing leads to (a start, an event from outside) goes level with what it starts.
+  // Nothing else moves back: a box can only be pushed down, so levelling a workflow with an event
+  // that several emit opened a hole above it, in the middle of the flows (feedback of 2026-12-22).
+  for (const keys of columns) {
+    place(keys, (key) => (into.has(key) ? middle.get(key) : fromAfter(key)));
+  }
 
   const placed: PlacedNode[] = order.map((key) => ({
     node: nodes.get(key)!,

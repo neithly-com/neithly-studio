@@ -23,7 +23,17 @@ import type {
   Project,
 } from "#src/api/generated/api.schemas";
 import { POLL_MS } from "#src/lib/polling";
-import { engine, health, LOCAL, MAIN_API, project, run, runs, workflows } from "#src/test-fixtures";
+import {
+  engine,
+  health,
+  LOCAL,
+  MAIN_API,
+  onTheTool,
+  project,
+  run,
+  runs,
+  workflows,
+} from "#src/test-fixtures";
 import { mockApi, pollingClock, renderApp } from "#src/testing";
 
 const SHIPPING = "0198f0b2-0000-7000-8000-0000000000e1";
@@ -301,6 +311,15 @@ describe("the dashboard of an environment", () => {
     await expect
       .element(cards.getByRole("listitem").nth(2).getByText("Non déployée dans Local."))
       .toBeVisible();
+  });
+
+  it("gives no address for an application of Dev, which only the tool reaches (ADR 0020)", async () => {
+    worker.use(getListProjectsMockHandler({ projects: [onTheTool(boutique)] }));
+    const screen = await renderApp(page);
+    const cards = screen.getByRole("region", { name: "Applications" });
+
+    await expect.element(cards.getByRole("listitem").nth(0).getByText("Répond")).toBeVisible();
+    await expect.element(cards.getByText(/127\.0\.0\.1/)).not.toBeInTheDocument();
   });
 
   it("breaks the runs down by application, in a section that opens", async () => {

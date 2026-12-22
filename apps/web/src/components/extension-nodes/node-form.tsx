@@ -116,11 +116,12 @@ export function NodeForm({
   );
   const field = (name: string, schema: SchemaField | undefined) => {
     const value = given.get(name);
+    const label = node.fieldLabels.get(name) ?? name;
     const required = schema !== undefined && !schema.optional;
     return (
       <div key={name} data-field={name}>
         <ValueEditor
-          label={name}
+          label={label}
           tag={required ? t("extensionNode.required") : undefined}
           value={required && value && isEmpty(value) ? undefined : value}
           expected={schema}
@@ -133,17 +134,21 @@ export function NodeForm({
           onShowCode={showFor?.(name)}
           onCommit={(next) => onEdit({ kind: "field", ...part, in: "input", name, value: next })}
           action={
-            !required &&
-            value !== undefined &&
-            !readOnly && (
-              <TrashButton
-                label={t("fields.remove", { name })}
-                disabled={disabled}
-                onClick={() =>
-                  void onEdit({ kind: "field", ...part, in: "input", name, value: undefined })
-                }
-              />
-            )
+            <span className="flex items-center gap-1">
+              {/* The name the code has, when the label is not it. */}
+              {label !== name && (
+                <code className="font-mono text-xs text-muted-foreground">{name}</code>
+              )}
+              {!required && value !== undefined && !readOnly && (
+                <TrashButton
+                  label={t("fields.remove", { name: label })}
+                  disabled={disabled}
+                  onClick={() =>
+                    void onEdit({ kind: "field", ...part, in: "input", name, value: undefined })
+                  }
+                />
+              )}
+            </span>
           }
         />
       </div>

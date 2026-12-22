@@ -39,6 +39,7 @@ import {
   MAX_REWRITES,
   type MigrationCheck,
   type ToolCode,
+  MAX_DRAFTS_TOGETHER,
 } from "@repo/schemas";
 import { and, eq, sql } from "drizzle-orm";
 import request from "supertest";
@@ -2625,14 +2626,6 @@ describe("the projects of the platform and their environments", () => {
   });
 
   describe("the health of each application, the reader of the runs, the kept descriptions", () => {
-    /** An address where nothing listens: a server closed as soon as it had its port. */
-    async function closedUrl() {
-      const server = createServer();
-      const url = await listen(server);
-      await promisify(server.close.bind(server))();
-      return url;
-    }
-
     /** A project whose Staging deploys these applications at these addresses. */
     async function deployedAt(
       applications: { slug: string; type?: "api" | "web"; url: string; connected?: boolean }[],
@@ -2738,7 +2731,7 @@ describe("the projects of the platform and their environments", () => {
 
     it("reads the runs through the next API when one fails, and the state tells it", async () => {
       const { projectId, environmentId, idOf } = await deployedAt([
-        { slug: "api", url: await closedUrl() },
+        { slug: "api", url: `http://${nowhere}` },
         { slug: "shipping", url: adminUrl },
       ]);
       const base = `/projects/${projectId}/environments/${environmentId}`;
@@ -6465,12 +6458,25 @@ describe("the drafts of a project", () => {
       ]);
     });
 
-    it("refuses no file, the same file twice, more than three files, or a deletion", async () => {
+    it("saves a whole feature of more than three files at once", async () => {
+      const { id, head } = await started();
+      const many = Array.from({ length: 8 }, (_, at) => ({
+        path: `apps/api/src/many/${at}.ts`,
+        content: "x\n",
+        base: head,
+        baseSha: null,
+      }));
+      await saveAll(id, many).expect(200);
+      expect(await listed(id)).toHaveLength(8);
+    });
+
+    it("refuses no file, the same file twice, too many files, or a deletion", async () => {
       const { id, head } = await started();
       const draft = (path: string) => ({ path, content: "x\n", base: head, baseSha: null });
       await saveAll(id, []).expect(400);
       await saveAll(id, [draft("a.ts"), draft("a.ts")]).expect(400);
-      await saveAll(id, [draft("a.ts"), draft("b.ts"), draft("c.ts"), draft("d.ts")]).expect(400);
+      const many = Array.from({ length: MAX_DRAFTS_TOGETHER + 1 }, (_, at) => draft(`${at}.ts`));
+      await saveAll(id, many).expect(400);
       // Deleting a file is not creating an element.
       await saveAll(id, [{ ...draft("a.ts"), content: null }]).expect(400);
       expect(await listed(id)).toEqual([]);
@@ -8522,6 +8528,80 @@ describe("the Dev of a project", () => {
     expect((await devIn(id)).deployments).toEqual(environment.deployments);
   }, 15_000);
 
+  it("writes the first migration again at the next deploy when it failed (#1154)", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const redeploy = () =>
+      api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+    const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
+
+    // The one of the repository is still being written: no second one.
+    await redeploy();
+    expect(asked()).toHaveLength(1);
+
+    for (const job of executor.jobsOf.get(id)!) {
+      if (job.kind === "migrations") job.status = "failed";
+    }
+    executor.calls.length = 0;
+    await redeploy();
+
+    expect(asked()).toHaveLength(2);
+    expect(asked()[1]).toMatchObject({ branch: "dev", name: "init" });
+    const order = executor.calls.map((call) => call.action);
+    expect(order.indexOf("startMigrations")).toBeLessThan(order.indexOf("deployDev"));
+  });
+
+  it("writes it on the default branch while Dev has no branch yet, and nothing with no job kept", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const redeploy = () =>
+      api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+    const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
+    executor.workspaces.get(id)!.branches.delete("dev");
+
+    // A repository the tool never tried to migrate, an imported one say: left as it is.
+    const jobs = executor.jobsOf.get(id)!;
+    executor.jobsOf.delete(id);
+    await redeploy();
+    expect(asked()).toHaveLength(1);
+
+    for (const job of jobs) job.status = "failed";
+    executor.jobsOf.set(id, jobs);
+    executor.workspaces.get(id)!.branches.delete("dev");
+    await redeploy();
+    expect(asked()[1]).toMatchObject({ branch: "main" });
+  });
+
+  it("writes no migration again on a branch that has one, whatever failed since", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    for (const job of executor.jobsOf.get(id)!) job.status = "failed";
+    const branch = executor.workspaces.get(id)!.branches.get("dev")!;
+    await api()
+      .put(`/projects/${id}/repository/drafts`)
+      .send({
+        branch: "dev",
+        path: "packages/db/migrations/0001_init/migration.sql",
+        content: "CREATE TABLE notes;\n",
+        base: branch,
+        baseSha: null,
+      })
+      .expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "dev",
+        message: "m",
+        paths: ["packages/db/migrations/0001_init/migration.sql"],
+      })
+      .expect(201);
+    const before = executor.migrations.length;
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    expect(executor.migrations).toHaveLength(before);
+  });
+
   it("gives Dev one key when its first deploys come together", async () => {
     const { id } = await project({ repository: false });
     const waiting = await devIn(id);
@@ -9104,6 +9184,23 @@ describe("the language server of the editor", () => {
     expect(seen.map((each) => each.url)).toEqual([`/v1/projects/${id}/lsp?branch=main&app=py`]);
     editor.socket.close();
     await editor.closed;
+  });
+
+  it("tells the executor to install the branch when the editor asks, and drops what it does not know", async () => {
+    const id = await withRepository();
+    for (const value of ["1", "retry", "yes"]) {
+      const editor = open(`/projects/${id}/repository/lsp?branch=main&install=${value}`);
+      await once(editor.socket, "open");
+      editor.socket.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }));
+      await vi.waitFor(() => expect(editor.messages).toHaveLength(1));
+      editor.socket.close();
+      await editor.closed;
+    }
+    expect(seen.map((each) => each.url)).toEqual([
+      `/v1/projects/${id}/lsp?branch=main&install=1`,
+      `/v1/projects/${id}/lsp?branch=main&install=retry`,
+      `/v1/projects/${id}/lsp?branch=main`,
+    ]);
   });
 
   it("passes the closes of the executor on, and says a project without repository", async () => {

@@ -1,4 +1,4 @@
-import { readFile } from "@repo/element-index";
+import { hiddenEffects, readFile } from "@repo/element-index";
 
 import { ApiError, type Api } from "#src/api";
 
@@ -98,4 +98,77 @@ export async function formatted(
     content: string;
   };
   return answer.content;
+}
+
+/**
+ * The calls of a workflow to a helper that reads the clock or draws a random value, its imported
+ * files read: the checks of one file cannot see them.
+ */
+export async function hiddenEffectsOf(
+  api: Api,
+  project: string,
+  branch: string,
+  path: string,
+  content: string,
+) {
+  const source = /^apps\/[^/]+\/src\//.exec(path)?.[0];
+  if (!source || !path.endsWith(".workflow.ts")) return [];
+  const imported = new Map<string, string>();
+  await Promise.all(
+    Object.values(readFile(path, content).imports)
+      .filter((from) => from.startsWith("#src/"))
+      .map(async (from) => {
+        const shown = await readShown(api, project, branch, `${source}${from.slice(5)}.ts`);
+        if (shown) imported.set(from, shown.text);
+      }),
+  );
+  return hiddenEffects({ path, text: content }, imported).map(
+    ({ severity, code, message, at }) => ({
+      severity,
+      code,
+      message,
+      ...(at ? { at } : {}),
+    }),
+  );
+}
+
+/** How long a call that checks may take: under the 60 s a client gives it. */
+export const CHECK_WAIT_MS = 45_000;
+
+interface Job {
+  id: string;
+  status: string;
+  steps: { name: string; status: string; output?: string }[];
+}
+
+/**
+ * Runs the checks of a branch with its drafts (types, lint, tests) and waits for them: what they
+ * say, or the job to follow when they take longer.
+ */
+export async function checkDrafts(
+  api: Api,
+  project: string,
+  branch: string,
+  { deadline = Date.now() + CHECK_WAIT_MS, pauseMs = 3000 } = {},
+) {
+  let job = (await api.send("POST", `${repository(project)}/checks`, {
+    branch,
+    drafts: true,
+  })) as Job;
+  for (;;) {
+    if (job.status === "passed") return { status: job.status, jobId: job.id };
+    if (job.status === "failed") {
+      const failed = job.steps.find((step) => step.status === "failed");
+      return {
+        status: job.status,
+        jobId: job.id,
+        step: failed?.name,
+        output: failed?.output?.slice(-4000),
+      };
+    }
+    if (Date.now() + pauseMs > deadline) break;
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    job = (await api.get(`${repository(project)}/jobs/${job.id}`)) as Job;
+  }
+  return { status: job.status, jobId: job.id, next: "Call get_job until it has ended" };
 }

@@ -1,6 +1,3 @@
-import { once } from "node:events";
-import { type AddressInfo, createServer } from "node:net";
-
 import type { INestApplication, Type } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test, type TestingModuleBuilder } from "@nestjs/testing";
@@ -27,22 +24,12 @@ const NO_HOST: Pick<HostClient, "get"> = {
 };
 
 /**
- * A port of this machine nothing listens on, opened and closed for the tests: one the system
- * hands out, never a port that fetch refuses on its own without a connection (1, 9 and the other
- * "bad ports"), so that a connection is tried and refused.
+ * Where nothing listens: a dependency pointed at it is down. A port the system never hands out: one
+ * opened then closed was given again to another server of the tests, which answered in its place
+ * (« closed » instead of « unreachable » in the CI). Not one fetch refuses without trying (1, 7, 9
+ * and the other "bad ports"), so that a connection is tried and refused.
  */
-async function closedPort() {
-  const server = createServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const { port } = server.address() as AddressInfo;
-  server.close();
-  await once(server, "close");
-  return port;
-}
-
-/** Where nothing listens: a dependency pointed at it is down. */
-export const nowhere = `127.0.0.1:${await closedPort()}`;
+export const nowhere = "127.0.0.1:2";
 
 /**
  * The account every request of the tests is signed in with, unless a test asks the real

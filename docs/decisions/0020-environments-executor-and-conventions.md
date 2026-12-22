@@ -313,7 +313,8 @@ documentation at it: from a browser, both name the machine of the visitor. The o
 public address opened by hand and none. **Dev has no public address.**
 
 - **Dev is called from the tool only**, by its test mode. The page of an API of Dev says so in place
-  of the address. A program, a webhook or a site calls Staging or Production.
+  of the address. The other pages do not give it either, and its routes have no `curl` example: copied,
+  it would call the machine of the person who runs it. A program, a webhook or a site calls Staging or Production.
 - **The documentation of an API of Dev is a page of the tool**, for the people signed in:
   `GET /projects/:projectId/environments/:environmentId/applications/:applicationId/documentation`.
   The tool reads the OpenAPI document of the API and shows it with its own Swagger UI.
