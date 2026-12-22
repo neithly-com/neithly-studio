@@ -18,7 +18,7 @@ import { quoted, Refusal, refuse, Writer } from "./edit-writer";
 import { resolveImport } from "./places";
 import { classes, importsOf } from "./read-file";
 import { withRouteAccess } from "./route-access";
-import { withCaller } from "./route-caller";
+import { takeCaller } from "./route-caller";
 import {
   checkRoutePath,
   NEW_ROUTE_METHODS,
@@ -498,11 +498,10 @@ function routeIn(
 
 /** The files of a new workflow whose route asks for a signed-in user, and gives it to it. */
 function askingForUser([own, module, controller]: WrittenFile[], className: string): Creation {
-  const taking = withCaller(own!, className, true);
-  if ("refused" in taking) return taking;
+  const [text] = edited(own!.path, own!.text, (writer) => takeCaller(writer, className, true));
   const guarded = withRouteAccess(controller!, className, "user");
   if ("refused" in guarded) return guarded;
-  return { files: [{ ...own!, ...taking }, module!, { ...controller!, ...guarded }] };
+  return { files: [{ ...own!, text }, module!, { ...controller!, ...guarded }] };
 }
 
 /**

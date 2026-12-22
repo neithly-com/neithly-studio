@@ -2,9 +2,9 @@ import type { SyntaxNode } from "@lezer/common";
 
 import { CALLER, CALLER_TYPE, contractOf } from "./caller-type";
 import { syncImports } from "./edit-imports";
-import { edited, imported } from "./edit-module";
+import { imported } from "./edit-module";
 import { addAfterLast } from "./edit-pass";
-import { Refusal, refuse, type Writer } from "./edit-writer";
+import { refuse, type Writer } from "./edit-writer";
 import { classes } from "./read-file";
 import { say } from "./say";
 import { argumentsOf, BINDS, findAll } from "./syntax";
@@ -122,37 +122,25 @@ export function dropCaller(writer: Writer, method: SyntaxNode, workflow: string)
 }
 
 /**
- * The file of the workflow of class `className` once it can take the signed-in user of its route,
- * or no longer does. Refused when its code reads the user it would lose, or when its class does not
- * say what it implements.
+ * Makes the workflow of class `className` take the signed-in user of its route, or no longer.
+ * Refused when its code reads the user it would lose, or when its class does not say what it
+ * implements.
  */
-export function withCaller(
-  file: { path: string; text: string },
-  className: string,
-  wanted: boolean,
-): { text: string } | { refused: string } {
-  try {
-    const [text] = edited(file.path, file.text, (writer) => {
-      const declared = classes(writer.source).find(({ name }) => name === className);
-      const contract = declared && contractOf(declared.node, writer.source);
-      if (!wanted) {
-        if (contract?.types[2]) forget(writer, declared!.body!, contract.types);
-        return;
-      }
-      if (!contract) return refuse(say("access.noContract", { workflow: className }));
-      const { node, types } = contract;
-      if (types.length > 2) return;
-      const missing = [...["unknown", "unknown"].slice(types.length), CALLER_TYPE].join(", ");
-      const last = types.at(-1);
-      if (last) writer.change(last.to, last.to, `, ${missing}`);
-      else writer.change(node.to, node.to, `<${missing}>`);
-      syncImports(writer, [], missingOf(writer, [`type ${CALLER_TYPE}`]), USER_GUARD);
-    });
-    return { text };
-  } catch (error) {
-    if (error instanceof Refusal) return { refused: error.message };
-    throw error;
+export function takeCaller(writer: Writer, className: string, wanted: boolean) {
+  const declared = classes(writer.source).find(({ name }) => name === className);
+  const contract = declared && contractOf(declared.node, writer.source);
+  if (!wanted) {
+    if (contract?.types[2]) forget(writer, declared!.body!, contract.types);
+    return;
   }
+  if (!contract) return refuse(say("access.noContract", { workflow: className }));
+  const { node, types } = contract;
+  if (types.length > 2) return;
+  const missing = [...["unknown", "unknown"].slice(types.length), CALLER_TYPE].join(", ");
+  const last = types.at(-1);
+  if (last) writer.change(last.to, last.to, `, ${missing}`);
+  else writer.change(node.to, node.to, `<${missing}>`);
+  syncImports(writer, [], missingOf(writer, [`type ${CALLER_TYPE}`]), USER_GUARD);
 }
 
 /** Takes the user out of what a workflow implements, and out of its `run` when nothing reads it. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { withCaller } from "./route-caller";
+import { applyChanges, editWorkflow } from "./edit";
 
 const PATH = "apps/api/src/orders/workflows/ship.workflow.ts";
 const IMPORT = 'import { type CurrentUser } from "#src/apps/user.guard";\n';
@@ -25,6 +25,16 @@ export class ShipWorkflow implements ${contract} {
 `,
 });
 
+/** The file of its workflow once it takes the user, or no longer does. */
+function withCaller(file: { path: string; text: string }, takes: boolean) {
+  const result = editWorkflow(file.path, file.text, {
+    kind: "workflow-caller",
+    workflow: 0,
+    takes,
+  });
+  return "refused" in result ? result : { text: applyChanges(file.text, result.changes) };
+}
+
 describe("a workflow that takes the signed-in user of its route (ADR 0069)", () => {
   it.each([
     ["WorkflowRun<Input>", "WorkflowRun<Input, unknown, CurrentUser>"],
@@ -33,11 +43,11 @@ describe("a workflow that takes the signed-in user of its route (ADR 0069)", () 
   ])("says it in what it implements: %s", (before, after) => {
     const taking = workflow({ imports: IMPORT, contract: after });
 
-    expect(withCaller(workflow({ contract: before }), "ShipWorkflow", true)).toEqual({
+    expect(withCaller(workflow({ contract: before }), true)).toEqual({
       text: taking.text,
     });
     // Asked again, nothing changes.
-    expect(withCaller(taking, "ShipWorkflow", true)).toEqual({ text: taking.text });
+    expect(withCaller(taking, true)).toEqual({ text: taking.text });
   });
 
   it("no longer takes it, the parameter its code does not read gone too", () => {
@@ -48,7 +58,7 @@ describe("a workflow that takes the signed-in user of its route (ADR 0069)", () 
       body: " return input.id; ",
     });
 
-    expect(withCaller(taking, "ShipWorkflow", false)).toEqual({
+    expect(withCaller(taking, false)).toEqual({
       text: workflow({ parameters: "input: Input", body: " return input.id; " }).text,
     });
   });
@@ -59,7 +69,7 @@ describe("a workflow that takes the signed-in user of its route (ADR 0069)", () 
       contract: "WorkflowRun<Input, Order, CurrentUser>",
     });
 
-    expect(withCaller(taking, "ShipWorkflow", false)).toEqual({
+    expect(withCaller(taking, false)).toEqual({
       text: workflow({ contract: "WorkflowRun<Input, Order>" }).text,
     });
   });
@@ -72,7 +82,7 @@ describe("a workflow that takes the signed-in user of its route (ADR 0069)", () 
       body: " return currentUser.id; ",
     });
 
-    expect(withCaller(taking, "ShipWorkflow", false)).toEqual({
+    expect(withCaller(taking, false)).toEqual({
       refused: expect.stringContaining("currentUser"),
     });
   });
@@ -80,7 +90,7 @@ describe("a workflow that takes the signed-in user of its route (ADR 0069)", () 
   it("refuses a class that does not say what it implements", () => {
     const text = workflow().text.replace(" implements WorkflowRun<Input>", "");
 
-    expect(withCaller({ path: PATH, text }, "ShipWorkflow", true)).toEqual({
+    expect(withCaller({ path: PATH, text }, true)).toEqual({
       refused: expect.stringContaining("ShipWorkflow"),
     });
   });
