@@ -337,6 +337,8 @@ async function main() {
   try {
     refuseOthersContainers(name);
     refuseOthersContainers(projectName(SMALL_TITLE), SMALL);
+    // What a failed check, or --keep, left: its containers hold the ports the small ones take.
+    removeProject();
     await checkSmall([]);
     await checkSmall(["database"]);
     await checkSmall([], true);
