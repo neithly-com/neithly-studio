@@ -61,7 +61,7 @@ export function ToolCodeSection({ project }: { project: Project }) {
         </h2>
         <p className="text-sm text-muted-foreground">{t("toolCode.hint")}</p>
         <details className="group text-sm">
-          <Summary className="w-fit rounded-sm font-medium pointer-coarse:min-h-11 pointer-coarse:items-center">
+          <Summary className="w-fit rounded-sm py-1 font-medium pointer-coarse:min-h-11 pointer-coarse:items-center">
             {t("toolCode.howItWorks")}
           </Summary>
           <p className="mt-1 pl-6 text-muted-foreground">{t("toolCode.description")}</p>
@@ -277,7 +277,7 @@ function Compared({
       <Stakes code={code} />
       {files.total > 0 && (
         <details className="group rounded-lg border px-3 py-2 text-sm">
-          <Summary className="rounded-sm font-medium pointer-coarse:min-h-11 pointer-coarse:items-center">
+          <Summary className="rounded-sm py-1 font-medium pointer-coarse:min-h-11 pointer-coarse:items-center">
             {t("toolCode.files", { count: files.total })}
           </Summary>
           <ul className="mt-2 flex max-h-56 flex-col divide-y overflow-auto rounded-md border">
