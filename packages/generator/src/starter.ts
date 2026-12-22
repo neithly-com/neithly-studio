@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { relative } from "node:path";
+import { join, relative } from "node:path";
 
 import { schemaSource } from "./assembly";
 import type { GeneratedFile } from "./generate";
 import {
+  BASE,
   baseFiles,
   baseOf,
   type BaseOptions,
@@ -11,7 +12,7 @@ import {
   generateMonorepo,
   testsAfter,
 } from "./monorepo";
-import { ALL_PIECES, type Piece, withNeeds } from "./pieces";
+import { ALL_PIECES, type Piece, sharesOf, withNeeds } from "./pieces";
 import { formatFiles } from "./project";
 
 /** What a project is made of: its pieces (those they need come with them), and its APIs. */
@@ -95,6 +96,20 @@ export async function pieceFiles(
     .map((file) => ({ ...file, before: before.get(file.path) }));
 }
 
+/** Where each host reads the CI of a repository. */
+export const CI_FILES = { github: ".github/workflows/ci.yml", gitlab: ".gitlab-ci.yml" } as const;
+
+/** The CI file of a host, for a project with `pieces`: what linking adds to one made without. */
+export function ciFile(
+  host: keyof typeof CI_FILES,
+  pieces: Iterable<Piece>,
+  options?: BaseOptions,
+): GeneratedFile {
+  const path = CI_FILES[host];
+  const text = readFileSync(join(options?.base ?? BASE, path), "utf8");
+  return { path, content: sharesOf(text, withNeeds(pieces), path) };
+}
+
 /**
  * The monorepo a project starts from in the platform: the base, and one application of the type
  * `api` in `apps/<app>`, with no workflow yet, formatted as the project formats its code.
@@ -103,6 +118,7 @@ export function starterFiles(
   title: string,
   app: string,
   options?: BaseOptions,
+  extra: Iterable<Piece> = [],
 ): Promise<GeneratedFile[]> {
   const { files } = generateMonorepo(
     {
@@ -114,7 +130,7 @@ export function starterFiles(
       blocks: [],
     },
     undefined,
-    options,
+    { ...options, pieces: new Set([...ALL_PIECES, ...extra]) },
   );
   return formatFiles(files);
 }

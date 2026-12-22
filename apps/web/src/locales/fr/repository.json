@@ -35,7 +35,8 @@
     "tooLarge": "Ce fichier est trop gros pour un brouillon : plus de 2 Mo.",
     "unformatted": "Ce code ne se formate pas : {{said}}",
     "tooNested": "Ce code est trop imbriqué pour être formaté.",
-    "formatterUnavailable": "Le formateur ne répond pas : réessayez dans un instant."
+    "formatterUnavailable": "Le formateur ne répond pas : réessayez dans un instant.",
+    "remoteWorkflows": "GitHub a refusé le fichier de workflow du projet : ajoutez « Workflows » (lecture et écriture) au jeton, puis réessayez."
   },
   "noneRead": "Ce projet n'a pas encore de dépôt.",
   "remote": {
@@ -52,24 +53,27 @@
     "address": "Adresse",
     "host": "Hébergeur",
     "hostUnknown": "Pas encore reconnu : il le sera à sa première demande de fusion.",
-    "heldByTool": "L'outil tient ses demandes de fusion, puis pousse la branche fusionnée.",
-    "heldByHost": "Ses demandes de fusion sont celles de {{host}} : l'outil les lit, les ouvre et les fusionne là-bas.",
     "lastFetch": "Dernière récupération",
     "fetching": "Récupération…",
     "fetch": "Récupérer maintenant",
     "correctHost": "Corriger l'hébergeur",
     "recogniseHost": "Le reconnaître depuis l'adresse",
-    "recogniseHint": "Le reconnaître interroge l'adresse du dépôt, avec son jeton. Un hébergeur inconnu se choisit comme un serveur git sans interface."
+    "recogniseHint": "Le reconnaître interroge l'adresse du dépôt, avec son jeton. Un hébergeur inconnu se choisit comme un serveur git sans interface.",
+    "unlink": "Délier le dépôt",
+    "unlinkTitle": "Délier le dépôt ?",
+    "unlinkKept": "L'outil garde le code et toutes les branches, et oublie l'adresse et le jeton. Rien n'est modifié ni supprimé chez l'hébergeur. Vous pourrez relier un dépôt vide plus tard.",
+    "unlinkConfirm": "Délier"
   },
   "token": {
     "label": "Jeton d'accès",
     "hidden": "Il est chiffré, et ne revient jamais à la page.",
     "masked": "Masqué, se terminant par <code>{{end}}</code> · ajouté <date/>",
     "rights": {
-      "github": "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur GitHub, un jeton à grain fin avec « Contents » et « Pull requests » en lecture et écriture, rien d'autre.",
-      "gitlab": "Droits nécessaires : lire et pousser sur ce dépôt, et ses merge requests. Sur GitLab, un jeton avec la portée « api » ; un jeton de projet la limite à ce dépôt, avec un rôle qui peut fusionner dans ses branches protégées.",
+      "github": "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitHub, un jeton à granularité fine avec « Contents » en lecture et écriture, rien d'autre.",
+      "gitlab": "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitLab, un jeton avec les portées « read_api » et « write_repository ».",
       "gitea": "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur {{host}}, un jeton avec la portée « repository » en lecture et écriture, rien d'autre.",
-      "other": "Droits nécessaires : lire et pousser sur ce dépôt, rien d'autre."
+      "other": "Droits nécessaires : lire et pousser sur ce dépôt, rien d'autre.",
+      "githubCi": "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitHub, un jeton à granularité fine avec « Contents » et « Workflows » en lecture et écriture, rien d'autre."
     },
     "short": "Jeton",
     "none": "Aucun : le dépôt se lit sans jeton, et l'outil ne peut pas y pousser.",
@@ -279,5 +283,15 @@
   "loading": "Chargement du dépôt…",
   "failed": "Le dépôt n'a pas pu se lire : le serveur de l'outil n'a pas répondu.",
   "none": "Ce projet n'a pas encore de dépôt.",
-  "creating": "Création du dépôt…"
+  "creating": "Création du dépôt…",
+  "ci": {
+    "github": {
+      "label": "Ajouter une CI (GitHub Actions)",
+      "hint": "Ajoute .github/workflows/ci.yml : elle vérifie le code à chaque push sur main et à chaque pull request."
+    },
+    "gitlab": {
+      "label": "Ajouter une CI (GitLab CI)",
+      "hint": "Ajoute .gitlab-ci.yml : elle vérifie le code à chaque push sur main et à chaque merge request."
+    }
+  }
 }

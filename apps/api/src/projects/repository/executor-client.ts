@@ -74,7 +74,7 @@ export class ExecutorErrorFilter implements ExceptionFilter {
 interface ExecutorProblem {
   title?: string;
   code?: string;
-  reason?: "auth" | "unreachable" | "refused" | "other";
+  reason?: "auth" | "unreachable" | "refused" | "workflows" | "other";
   /** The files a merge conflicts in. */
   paths?: string[];
 }
@@ -111,7 +111,9 @@ function problemOf(status: number, body: ExecutorProblem): [number, RepositoryPr
           ? "remote_unreachable"
           : body.reason === "refused"
             ? "remote_refused"
-            : "remote_failed",
+            : body.reason === "workflows"
+              ? "remote_workflows"
+              : "remote_failed",
     ];
   }
   if (status === 504) return [FAILED_DEPENDENCY, "remote_unreachable"];
@@ -689,7 +691,16 @@ export class ExecutorClient {
     });
   }
 
-  linkRemote(projectId: string, remote: { url: string; token?: string | undefined }) {
+  linkRemote(
+    projectId: string,
+    remote: { url: string; token?: string | undefined } & {
+      commit?: Pick<ExecutorCommit, "message" | "author" | "changes">;
+    },
+  ) {
     return this.call<ExecutorWorkspace>("PUT", projectId, "remote", { body: remote });
+  }
+
+  unlinkRemote(projectId: string) {
+    return this.call<ExecutorWorkspace>("DELETE", projectId, "remote");
   }
 }

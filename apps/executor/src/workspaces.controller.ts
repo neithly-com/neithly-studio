@@ -157,6 +157,11 @@ const commitSchema = z.object({
   token: z.string().min(1).max(4096).optional(),
 });
 
+/** The remote to link, and a commit to push with it on the main branch. */
+const linkSchema = remoteSchema.extend({
+  commit: commitSchema.pick({ message: true, author: true, changes: true }).optional(),
+});
+
 const searchSchema = z.object({
   branch: z.string().min(1).max(200),
   query: z.string().min(1).max(200),
@@ -775,8 +780,13 @@ export class WorkspacesController {
   @Put("remote")
   linkRemote(
     @Param("projectId") projectId: string,
-    @Body({ schema: remoteSchema }) body: z.output<typeof remoteSchema>,
+    @Body({ schema: linkSchema }) body: z.output<typeof linkSchema>,
   ) {
     return this.workspaces.linkRemote(projectId, body);
+  }
+
+  @Delete("remote")
+  unlinkRemote(@Param("projectId") projectId: string) {
+    return this.workspaces.unlinkRemote(projectId);
   }
 }

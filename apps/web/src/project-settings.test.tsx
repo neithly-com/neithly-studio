@@ -1198,6 +1198,72 @@ describe("the repository of a project", () => {
     ]);
   });
 
+  it("says which right the token lacks when the workflow file is refused", async () => {
+    worker.use(
+      repositoryOf(localRepository),
+      http.put("*/projects/:projectId/repository/remote", () =>
+        HttpResponse.json(
+          { statusCode: 424, problem: "remote_workflows", message: "workflows" },
+          { status: 424 },
+        ),
+      ),
+    );
+    const screen = await renderApp(repositoryTab);
+    const section = screen.getByRole("region", { name: "Dépôt" });
+    await section
+      .getByRole("textbox", { name: "Adresse du dépôt" })
+      .fill("https://github.com/equipe/boutique.git");
+    await section.getByRole("button", { name: "Relier le dépôt" }).click();
+    await expect.element(section.getByText(/ajoutez « Workflows »/)).toBeVisible();
+  });
+
+  it("offers the CI of the host of the address, and asks for it once ticked", async () => {
+    const sent: unknown[] = [];
+    worker.use(
+      repositoryOf(localRepository),
+      http.put("*/projects/:projectId/repository/remote", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(linkedRepository);
+      }),
+    );
+    const screen = await renderApp(repositoryTab);
+    const section = screen.getByRole("region", { name: "Dépôt" });
+    const address = section.getByRole("textbox", { name: "Adresse du dépôt" });
+    await address.fill("https://git.example.test/equipe/boutique.git");
+    await expect.element(section.getByRole("checkbox")).not.toBeInTheDocument();
+    await address.fill("https://gitlab.com/equipe/boutique.git");
+    await expect
+      .element(section.getByRole("checkbox", { name: "Ajouter une CI (GitLab CI)" }))
+      .not.toBeChecked();
+    await address.fill("https://github.com/equipe/boutique.git");
+    await section.getByRole("checkbox", { name: "Ajouter une CI (GitHub Actions)" }).click();
+    await section.getByRole("button", { name: "Relier le dépôt" }).click();
+    await expect.element(section.getByText("https://github.com/equipe/boutique.git")).toBeVisible();
+    expect(sent).toEqual([{ url: "https://github.com/equipe/boutique.git", ci: "github" }]);
+  });
+
+  it("unlinks the repository once confirmed", async () => {
+    let calls = 0;
+    worker.use(
+      repositoryOf(linkedRepository),
+      http.delete("*/projects/:projectId/repository/remote", () => {
+        calls += 1;
+        return HttpResponse.json(localRepository);
+      }),
+    );
+    const screen = await renderApp(repositoryTab);
+    const section = screen.getByRole("region", { name: "Dépôt" });
+    await section.getByRole("button", { name: "Délier le dépôt" }).click();
+    const dialog = screen.getByRole("alertdialog", { name: "Délier le dépôt ?" });
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(calls).toBe(0);
+    await section.getByRole("button", { name: "Délier le dépôt" }).click();
+    await dialog.getByRole("button", { name: "Délier", exact: true }).click();
+    await expect.element(section.getByRole("button", { name: "Relier le dépôt" })).toBeVisible();
+    expect(calls).toBe(1);
+  });
+
   it("says why the remote is refused: not empty", async () => {
     worker.use(
       repositoryOf(localRepository),
@@ -1221,11 +1287,11 @@ describe("the repository of a project", () => {
       );
   });
 
-  it("asks a token for the pull requests of GitHub too, and only the push elsewhere (ADR 0029)", async () => {
+  it("asks the token for the rights of the host of the address (ADR 0029)", async () => {
     const push =
       "Droits nécessaires : lire et pousser sur ce dépôt, rien d'autre. Il est chiffré, et ne revient jamais à la page.";
     const github =
-      "Droits nécessaires : lire et pousser sur ce dépôt, et ses pull requests. Sur GitHub, un jeton à grain fin avec « Contents » et « Pull requests » en lecture et écriture, rien d'autre. Il est chiffré, et ne revient jamais à la page.";
+      "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitHub, un jeton à granularité fine avec « Contents » en lecture et écriture, rien d'autre. Il est chiffré, et ne revient jamais à la page.";
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
     await section
@@ -1241,7 +1307,7 @@ describe("the repository of a project", () => {
     await expect
       .element(token)
       .toHaveAccessibleDescription(
-        "Droits nécessaires : lire et pousser sur ce dépôt, et ses merge requests. Sur GitLab, un jeton avec la portée « api » ; un jeton de projet la limite à ce dépôt, avec un rôle qui peut fusionner dans ses branches protégées. Il est chiffré, et ne revient jamais à la page.",
+        "Droits nécessaires : lire et pousser sur ce dépôt. Sur GitLab, un jeton avec les portées « read_api » et « write_repository ». Il est chiffré, et ne revient jamais à la page.",
       );
     // Any other host is known once linked: the push alone until then.
     await address.fill("https://git.example.com/equipe/boutique.git");
@@ -1353,7 +1419,7 @@ describe("the repository of a project", () => {
     await expect.element(dialog).not.toBeInTheDocument();
   });
 
-  it("says what serves the remote, and where its merge requests are made (ADR 0029)", async () => {
+  it("says what serves the remote (ADR 0029)", async () => {
     const hostOf = (host: NonNullable<Repository["remote"]>["host"]) => ({
       ...linkedRepository,
       remote: { ...linkedRepository.remote!, host },
@@ -1363,30 +1429,20 @@ describe("the repository of a project", () => {
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
     const host = section.getByRole("definition").filter({ hasText: /^GitHub ·/ });
-    await expect
-      .element(host)
-      .toHaveTextContent(
-        "GitHub · reconnu Ses demandes de fusion sont celles de GitHub : l'outil les lit, les ouvre et les fusionne là-bas.",
-      );
+    await expect.element(host).toHaveTextContent("GitHub · reconnu");
     await screen.unmount();
 
     repository = hostOf({ kind: "gitlab", chosen: false });
     const gitlab = await renderApp(repositoryTab);
     await expect
       .element(gitlab.getByRole("definition").filter({ hasText: /^GitLab ·/ }))
-      .toHaveTextContent(
-        "GitLab · reconnu Ses demandes de fusion sont celles de GitLab : l'outil les lit, les ouvre et les fusionne là-bas.",
-      );
+      .toHaveTextContent("GitLab · reconnu");
     await gitlab.unmount();
 
     repository = hostOf({ kind: "git", chosen: true });
     const again = await renderApp(repositoryTab);
     const git = again.getByRole("definition").filter({ hasText: /^Serveur git/ });
-    await expect
-      .element(git)
-      .toHaveTextContent(
-        "Serveur git sans interface · choisi L'outil tient ses demandes de fusion, puis pousse la branche fusionnée.",
-      );
+    await expect.element(git).toHaveTextContent("Serveur git sans interface · choisi");
     await again.unmount();
 
     // Not reached at the link: recognized at its first merge request, or by hand.
@@ -1425,8 +1481,7 @@ describe("the repository of a project", () => {
     await choice.selectOptions("Gitea");
     await section.getByRole("button", { name: "Enregistrer l'hébergeur" }).click();
 
-    const gitea =
-      "Gitea · choisi Ses demandes de fusion sont celles de Gitea : l'outil les lit, les ouvre et les fusionne là-bas.";
+    const gitea = "Gitea · choisi";
     await expect
       .element(section.getByRole("definition").filter({ hasText: /^Gitea ·/ }))
       .toHaveTextContent(gitea);

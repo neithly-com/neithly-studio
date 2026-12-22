@@ -27,7 +27,8 @@ import {
   startBody,
   startErrors,
   hostOfAddress,
-  TokenField,
+  TokenOnce,
+  CiField,
 } from "#src/components/repository-settings";
 import { useTakenName } from "#src/components/taken-name";
 import { Button, buttonVariants } from "#src/components/ui/button";
@@ -254,20 +255,23 @@ function NewProjectPage() {
         autoComplete="off"
         spellCheck={false}
         aria-invalid={errors.url !== undefined}
-        aria-describedby={empty ? `${id}-url-hint` : undefined}
+        aria-describedby={`${id}-url-hint`}
         onChange={(event) => set({ url: event.target.value })}
       />
       {/* What the tool cannot take: said before it is refused. */}
-      {empty && <FieldDescription id={`${id}-url-hint`}>{t("new.emptyUrlHint")}</FieldDescription>}
+      <FieldDescription id={`${id}-url-hint`}>
+        {empty ? t("new.emptyUrlHint") : t("new.linkUrlHint")}
+      </FieldDescription>
       {errors.url !== undefined && <FieldError errors={[{ message: errors.url }]} />}
     </Field>
   );
   const tokenField = (
-    <TokenField
-      value={repository.token}
+    <TokenOnce
+      given={repository.token !== ""}
       error={errors.token}
       host={hostOfAddress(repository.url)}
-      onChange={(token) => set({ token })}
+      ci={empty && repository.ci}
+      onGive={(token) => set({ token })}
     />
   );
 
@@ -387,14 +391,19 @@ function NewProjectPage() {
                         />
                       </span>
                     </summary>
-                    <div className="grid gap-4 border-t p-3 @lg/page:grid-cols-2">
+                    <div className="flex flex-col gap-4 border-t p-3">
                       {urlField}
                       {tokenField}
+                      <CiField
+                        url={repository.url}
+                        checked={repository.ci}
+                        onChange={(ci) => set({ ci })}
+                      />
                     </div>
                   </details>
                 </>
               ) : (
-                <div className="grid gap-4 @lg/page:grid-cols-2">
+                <div className="flex flex-col gap-4">
                   {urlField}
                   {tokenField}
                 </div>

@@ -4326,6 +4326,40 @@ describe("the repository of a project", () => {
     expect(twice.body.problem).toBe("has_remote");
   });
 
+  it("adds the CI of a host with a link, when asked and not there", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    emptyRemote(TOKEN);
+    await api()
+      .put(`/projects/${id}/repository/remote`)
+      .send({ url: REMOTE, token: TOKEN, ci: "gitlab" })
+      .expect(200);
+    expect(executor.linked.at(-1)?.commit?.changes.map(({ path }) => path)).toEqual([
+      ".gitlab-ci.yml",
+    ]);
+  });
+
+  it("unlinks a remote, forgets its token, and can link again", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    const none = await api().delete(`/projects/${id}/repository/remote`).expect(409);
+    expect(none.body.problem).toBe("no_remote");
+    emptyRemote(TOKEN);
+    await api()
+      .put(`/projects/${id}/repository/remote`)
+      .send({ url: REMOTE, token: TOKEN })
+      .expect(200);
+    const { body } = await api().delete(`/projects/${id}/repository/remote`).expect(200);
+    expect(body.remote).toBeNull();
+    expect(executor.calls.at(-1)).toMatchObject({ action: "unlinkRemote" });
+    executor.remotes.get(REMOTE)!.branches.clear();
+    const again = await api()
+      .put(`/projects/${id}/repository/remote`)
+      .send({ url: REMOTE, token: TOKEN })
+      .expect(200);
+    expect(again.body.remote).toMatchObject({ url: REMOTE, tokenHint: "1234" });
+  });
+
   it("fetches with the token it keeps, and keeps a new one only once it works", async () => {
     emptyRemote(TOKEN);
     const id = await newProject();

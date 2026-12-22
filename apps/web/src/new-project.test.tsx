@@ -106,6 +106,15 @@ function held() {
   return { promise, release: () => release() };
 }
 
+/** The token, given once in its dialog, as on the settings (#546). */
+async function giveToken(screen: Awaited<ReturnType<typeof renderApp>>, token: string) {
+  await screen.getByRole("button", { name: /^(Indiquer|Changer) le jeton$/ }).click();
+  const dialog = screen.getByRole("dialog");
+  await dialog.getByLabelText("Jeton d'accès").fill(token);
+  await dialog.getByRole("button", { name: "Valider" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+}
+
 describe("a new project", () => {
   // In StrictMode, as in dev: React mounts the page twice, and it still opens what it made.
   it("is made on one page from scratch, with no application, then opens in the editor", async () => {
@@ -249,7 +258,7 @@ describe("a new project", () => {
     await screen
       .getByRole("textbox", { name: "Adresse du dépôt" })
       .fill("https://github.com/equipe/support.git");
-    await screen.getByLabelText("Jeton d'accès").fill("ghp_token-of-the-test");
+    await giveToken(screen, "ghp_token-of-the-test");
 
     await screen.getByRole("button", { name: "Créer le projet" }).click();
 
@@ -288,7 +297,7 @@ describe("a new project", () => {
     await screen
       .getByRole("textbox", { name: "Adresse du dépôt" })
       .fill("https://github.com/equipe/support.git");
-    await screen.getByLabelText("Jeton d'accès").fill("ghp_token-of-the-test");
+    await giveToken(screen, "ghp_token-of-the-test");
     await screen.getByRole("button", { name: "Relier ce dépôt" }).click();
     // What the tool found is said first: the viewer opens the editor.
     await screen.getByRole("button", { name: "Ouvrir l'éditeur" }).click();
@@ -426,7 +435,7 @@ describe("the first start of a new project", () => {
     await screen
       .getByRole("textbox", { name: "Adresse du dépôt" })
       .fill("https://github.com/equipe/support.git");
-    await screen.getByLabelText("Jeton d'accès").fill("ghp_first-token");
+    await giveToken(screen, "ghp_first-token");
     await screen.getByRole("button", { name: "Relier ce dépôt" }).click();
 
     await expect
@@ -434,10 +443,10 @@ describe("the first start of a new project", () => {
       .toHaveTextContent(
         "Le projet est enregistré, mais pas encore son dépôt. Le dépôt distant refuse le jeton : il doit pouvoir lire et pousser sur ce dépôt.",
       );
-    const token = screen.getByLabelText("Jeton d'accès");
-    await expect.element(token).toHaveAttribute("aria-invalid", "true");
-    await expect.element(token).toHaveFocus();
-    await token.fill("ghp_second-token");
+    const change = screen.getByRole("button", { name: "Changer le jeton" });
+    await expect.element(change).toHaveAttribute("aria-invalid", "true");
+    await expect.element(change).toHaveFocus();
+    await giveToken(screen, "ghp_second-token");
     await screen.getByRole("button", { name: "Relier ce dépôt" }).click();
     await screen.getByRole("button", { name: "Ouvrir l'éditeur" }).click();
 

@@ -13,9 +13,17 @@ de **Indiquer le jeton**. L'adresse est en `https`, sans identifiants : le jeton
 plus jamais montré ; le formulaire dit seulement qu'il est indiqué. **Remplacer le jeton** ouvre la
 même fenêtre.
 
-Sur GitHub, un jeton à granularité fine a besoin de **Contents** et **Workflows** en lecture et
-écriture : le projet généré contient un fichier GitHub Actions, et GitHub refuse de le recevoir sans
-le second droit.
+Sur GitHub, un jeton à granularité fine a besoin de **Contents** en lecture et écriture. Un projet
+qui a un fichier GitHub Actions a aussi besoin de **Workflows** : sans ce droit, GitHub refuse de
+recevoir ce fichier.
+
+Un nouveau projet n'a pas de CI. Avec une adresse GitHub ou GitLab, la case **Ajouter une CI**
+ajoute le fichier que l'hébergeur lance à chaque push sur main et à chaque pull ou merge request.
+Celle de GitHub demande aussi **Workflows** au jeton ; celle de GitLab a besoin d'un runner
+capable de lancer Docker.
+
+**Délier le dépôt** oublie l'adresse et le jeton. L'outil garde le code et toutes les branches, et
+ne modifie rien chez l'hébergeur ; vous pourrez relier un dépôt vide plus tard.
 
 Une fois relié, **Connexion** dit si le dépôt répond avec le jeton : connecté, jeton refusé (à
 remplacer), ou dépôt qui ne répond pas. C'est demandé à chaque ouverture de l'onglet, et à nouveau

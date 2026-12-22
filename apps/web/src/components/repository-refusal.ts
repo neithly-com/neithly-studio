@@ -57,6 +57,8 @@ export function repositoryRefusal(error: unknown) {
       return i18n.t("repository:refusal.migrationsChanged");
     case "migrations_elsewhere":
       return i18n.t("repository:refusal.migrationsElsewhere");
+    case "remote_workflows":
+      return i18n.t("repository:refusal.remoteWorkflows");
     case "remote_refused":
       return i18n.t("repository:refusal.remoteRefused");
     case "too_large":

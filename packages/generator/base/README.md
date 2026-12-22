@@ -121,7 +121,7 @@ pnpm format:check
 pnpm turbo run lint typecheck test build
 ```
 
-Once on GitHub, the repository does the same at each push (`.github/workflows/ci.yml`).
+A CI, when the repository has one, does the same at each push.
 
 <!-- piece:api -->
 

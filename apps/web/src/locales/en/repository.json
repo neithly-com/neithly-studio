@@ -35,7 +35,8 @@
     "tooLarge": "This file is too large for a draft: more than 2 MB.",
     "unformatted": "This code cannot be formatted: {{said}}",
     "tooNested": "This code is nested too deep to be formatted.",
-    "formatterUnavailable": "The formatter is not responding: try again in a moment."
+    "formatterUnavailable": "The formatter is not responding: try again in a moment.",
+    "remoteWorkflows": "GitHub refused the workflow file of the project: add “Workflows” (read and write) to the token, then try again."
   },
   "noneRead": "This project has no repository yet.",
   "remote": {
@@ -52,24 +53,27 @@
     "address": "Address",
     "host": "Host",
     "hostUnknown": "Not recognised yet: it will be at its first merge request.",
-    "heldByTool": "The tool holds its merge requests, then pushes the merged branch.",
-    "heldByHost": "Its merge requests are those of {{host}}: the tool reads, opens and merges them there.",
     "lastFetch": "Last fetch",
     "fetching": "Fetching…",
     "fetch": "Fetch now",
     "correctHost": "Correct the host",
     "recogniseHost": "Recognise it from the address",
-    "recogniseHint": "To recognise it, the tool calls the repository address with its token. For an unknown host, choose a git server without an interface."
+    "recogniseHint": "To recognise it, the tool calls the repository address with its token. For an unknown host, choose a git server without an interface.",
+    "unlink": "Unlink the repository",
+    "unlinkTitle": "Unlink the repository?",
+    "unlinkKept": "The tool keeps the code and every branch, and forgets the address and the token. Nothing is changed or deleted at the host. You can link an empty repository again later.",
+    "unlinkConfirm": "Unlink"
   },
   "token": {
     "label": "Access token",
     "hidden": "It is encrypted, and never comes back to the page.",
     "masked": "Hidden, ending with <code>{{end}}</code> · added <date/>",
     "rights": {
-      "github": "Rights needed: read and push on this repository, and its pull requests. On GitHub, a fine-grained token with “Contents” and “Pull requests” in read and write, nothing else.",
-      "gitlab": "Rights needed: read and push on this repository, and its merge requests. On GitLab, a token with the “api” scope; a project token limits it to this repository, with a role that can merge into its protected branches.",
+      "github": "Rights needed: read and push on this repository. On GitHub, a fine-grained token with “Contents” in read and write, nothing else.",
+      "gitlab": "Rights needed: read and push on this repository. On GitLab, a token with the “read_api” and “write_repository” scopes.",
       "gitea": "Rights needed: read and push on this repository, and its pull requests. On {{host}}, a token with the “repository” scope in read and write, nothing else.",
-      "other": "Rights needed: read and push on this repository, nothing else."
+      "other": "Rights needed: read and push on this repository, nothing else.",
+      "githubCi": "Rights needed: read and push on this repository. On GitHub, a fine-grained token with “Contents” and “Workflows” in read and write, nothing else."
     },
     "short": "Token",
     "none": "None: the repository can be read without a token, and the tool cannot push to it.",
@@ -266,5 +270,15 @@
   "loading": "Loading the repository…",
   "failed": "The repository could not be read: the tool's server did not respond.",
   "none": "This project has no repository yet.",
-  "creating": "Creating the repository…"
+  "creating": "Creating the repository…",
+  "ci": {
+    "github": {
+      "label": "Add a CI (GitHub Actions)",
+      "hint": "Adds .github/workflows/ci.yml: it checks the code at each push to main and each pull request."
+    },
+    "gitlab": {
+      "label": "Add a CI (GitLab CI)",
+      "hint": "Adds .gitlab-ci.yml: it checks the code at each push to main and each merge request."
+    }
+  }
 }
