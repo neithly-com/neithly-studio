@@ -67,8 +67,17 @@ export function SessionsSection() {
                         context={dates}
                         components={{ date: <Time value={session.createdAt} /> }}
                       />
-                      {session.lastUsedAt &&
-                        ` · $<Trans t={t} i18nKey="sessions.used" context={dates} components={{ date: <Time value={session.lastUsedAt} /> }} />`}
+                      {session.lastUsedAt && (
+                        <>
+                          {" · "}
+                          <Trans
+                            t={t}
+                            i18nKey="sessions.used"
+                            context={dates}
+                            components={{ date: <Time value={session.lastUsedAt} /> }}
+                          />
+                        </>
+                      )}
                     </span>
                   </div>
                   {!session.current && (

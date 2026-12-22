@@ -100,7 +100,7 @@ Le linter du projet (oxlint) marque ses remarques dans le code, à côté des er
 une seconde après la dernière frappe. Survolez une marque pour la lire ; quand le linter a une
 correction, elle est proposée sous le message.
 
-L'onglet **Éditeur** des réglages du projet règle l'éditeur de code, dans ce navigateur et pour tous
+La section **Éditeur** des **Préférences** règle l'éditeur de code, dans ce navigateur et pour tous
 les projets : **Formater en enregistrant** (Ctrl S formate un fichier TypeScript avec le formateur du
 projet, puis l'enregistre), **Afficher les erreurs du linter** (désactivé, seules les erreurs de type
 sont dessinées), **Couper les lignes longues**, la **taille** du code et ses **couleurs** : comme le
