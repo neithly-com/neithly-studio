@@ -50,7 +50,7 @@ const notFound = (error: unknown) => (error as { status?: number } | null)?.stat
 type FieldName = "name" | "slug" | "port";
 
 /** Why the server refused, said on the field it is about when it is about one. */
-function refusalOf(error: unknown, folder: string, branch: string) {
+export function refusalOf(error: unknown, folder: string, branch: string) {
   const failed = error as Error & { status?: number; info?: { problem?: string } };
   switch (failed.info?.problem) {
     case "application_name_taken":

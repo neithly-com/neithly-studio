@@ -5,6 +5,7 @@ import {
   createWorkflow,
   defaultStatusOf,
   decoratorPathOf,
+  guardPathOf,
   NEW_ROUTE_METHODS,
   NEW_ROUTE_STATUSES,
   type NewRouteAccess,
@@ -12,20 +13,29 @@ import {
   type NewRouteStatus,
   type NewWorkflow,
   sameRoute,
+  servesKey,
   servesOperations,
   slugOf,
   workflowPathOf,
 } from "@repo/element-index";
+import { createApplicationSchema } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Globe, Workflow, Zap } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  createApplication,
+  getListDraftsQueryKey,
+  getListProjectsQueryKey,
+  useListProjects,
+} from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
+import { refusalOf } from "#src/components/new-application-dialog";
 import {
   readShown,
   saveCreation,
@@ -49,6 +59,9 @@ import { fileName } from "#src/lib/editor/files";
 // « Nouveau workflow » (mockup V3-nouvel-element, lot 8 of the big test): its file in a folder of
 // an application, its class in the providers of the nearest module, and, for a request, its route
 // in the controller of that module, made when it has none. Saved as drafts, all or none.
+
+/** Where the first API of a project listens on a developer's machine. */
+const FIRST_PORT = 3000;
 
 /** The name of each code a route may answer, as HTTP gives it. */
 const STATUS_NAMES: Record<NewRouteStatus, string> = {
@@ -90,9 +103,21 @@ export function NewWorkflowDialog({
     status: useId(),
     access: useId(),
     event: useId(),
+    apiName: useId(),
+    apiFolder: useId(),
   };
   const elementFolder = useElementFolder({ projectId, branch, folder, drafts, open });
-  const { place } = elementFolder;
+  // With no application at all, the window makes its API in the same gesture (ADR 0025).
+  const applications = useListProjects().data?.projects.find((each) => each.id === projectId)
+    ?.applications.length;
+  const [apiName, setApiName] = useState("API");
+  const [typedApiFolder, setTypedApiFolder] = useState<string>();
+  const apiFolder = typedApiFolder ?? slugOf(apiName);
+  // Kept while it is sending: the API made, the branch has its application.
+  const [making, setMaking] = useState(false);
+  const bringsApi = making || (elementFolder.noApplication && applications === 0);
+  const place = bringsApi ? `apps/${apiFolder}/src` : elementFolder.place;
+  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open, api: bringsApi });
   const [name, setName] = useState("");
   const [typedSlug, setTypedSlug] = useState<string>();
   const [trigger, setTrigger] = useState<"http" | "event">("http");
@@ -108,21 +133,37 @@ export function NewWorkflowDialog({
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const nameRef = useRef<HTMLInputElement>(null);
-  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
 
   const slug = typedSlug ?? slugOf(name);
   const routePath = typedPath ?? `/${slug}`;
 
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
   const elements = index.data?.elements ?? [];
-  const { app, entries, modulePath, module, placeProblem } = useNearestModule({
+  const nearest = useNearestModule({
     projectId,
     branch,
     folder: place,
     drafts,
-    open,
+    open: open && !bringsApi,
     nothing: t("workflow.nothing"),
   });
+  const { module } = nearest;
+  // The API to make has its module at the root of its source, and nothing in it yet.
+  const app = bringsApi ? `apps/${apiFolder}` : nearest.app;
+  const entries = bringsApi ? undefined : nearest.entries;
+  const modulePath = bringsApi ? `${place}/app.module.ts` : nearest.modulePath;
+  const placeProblem = bringsApi ? undefined : nearest.placeProblem;
+  const newApi = createApplicationSchema.safeParse({
+    name: apiName,
+    slug: apiFolder,
+    type: "api",
+    port: FIRST_PORT,
+    branch,
+  });
+  const apiProblem = (field: "name" | "slug") =>
+    bringsApi && tried && !newApi.success
+      ? newApi.error.issues.find((issue) => issue.path[0] === field)?.message
+      : undefined;
   const inApp = (path: string) => app !== undefined && path.startsWith(`${app}/`);
   const workflows = elements.flatMap((element) => (element.kind === "workflow" ? [element] : []));
   // The events of its application: the engine of an application knows only its own.
@@ -220,6 +261,9 @@ export function NewWorkflowDialog({
     setEventName(undefined);
     setTried(false);
     setFailure(undefined);
+    setApiName("API");
+    setTypedApiFolder(undefined);
+    setMaking(false);
   };
 
   const submit = async (formEvent: FormEvent) => {
@@ -227,8 +271,23 @@ export function NewWorkflowDialog({
     setTried(true);
     setFailure(undefined);
     if (placeProblem !== undefined || problem !== undefined || modulePath === undefined) return;
+    if (bringsApi && !newApi.success) return;
     setSending(true);
     try {
+      if (bringsApi && newApi.success) {
+        setMaking(true);
+        try {
+          await createApplication(projectId, newApi.data);
+        } catch (error) {
+          setMaking(false);
+          setFailure(t("failed", { reason: refusalOf(error, apiFolder, branch).text }));
+          return;
+        }
+        await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+        await queryClient.invalidateQueries({
+          queryKey: getListDraftsQueryKey(projectId, { branch }),
+        });
+      }
       // First: the files of the element are written over what the piece brings.
       try {
         await pieces.add();
@@ -236,7 +295,14 @@ export function NewWorkflowDialog({
         setFailure(t("failed", { reason: pieceRefusal(error) }));
         return;
       }
-      const forUser = trigger === "http" && keyed && access === "user";
+      // The API just made was not there to be read: asked now, or its route would be public.
+      const keyedNow =
+        keyed ||
+        (bringsApi &&
+          (await readShown(projectId, branch, guardPathOf(workflow.folder)).then(
+            (shown) => shown !== null && servesKey(shown.text),
+          )));
+      const forUser = trigger === "http" && keyedNow && access === "user";
       const failed = forUser
         ? await addSignedInUsers({ projectId, branch, folder: workflow.folder }, queryClient)
         : undefined;
@@ -280,7 +346,7 @@ export function NewWorkflowDialog({
         workflow,
         { path: modulePath, text: moduleNow.text },
         place && { ...place, text: controllerNow?.text },
-        { documented, keyed, users: forUser },
+        { documented, keyed: keyedNow, users: forUser },
       );
       if ("refused" in created) {
         setFailure(created.refused);
@@ -305,13 +371,16 @@ export function NewWorkflowDialog({
       setFailure(t("failed", { reason: repositoryRefusal(error) }));
     } finally {
       setSending(false);
+      setMaking(false);
     }
   };
 
   // A slug taken is said under its field, once.
   const shown =
     (elementFolder.placed ? placeProblem : undefined) ??
-    (elementFolder.noApplication ? t("pieces.noApi") : undefined) ??
+    (elementFolder.noApplication && applications !== 0 && !bringsApi
+      ? t("pieces.noApi")
+      : undefined) ??
     (elementFolder.failure !== undefined
       ? t("failed", { reason: repositoryRefusal(elementFolder.failure) })
       : undefined) ??
@@ -341,7 +410,37 @@ export function NewWorkflowDialog({
         onSubmit={(formEvent) => void submit(formEvent)}
         className="flex flex-col gap-4"
       >
-        <ElementFolderField folder={elementFolder} disabled={sending} />
+        {bringsApi ? (
+          <div className="grid grid-cols-2 items-start gap-x-3">
+            <Field>
+              <RequiredLabel htmlFor={ids.apiName}>{t("workflow.apiName")}</RequiredLabel>
+              <Input
+                id={ids.apiName}
+                value={apiName}
+                required
+                autoComplete="off"
+                aria-invalid={apiProblem("name") !== undefined}
+                onChange={(changed) => setApiName(changed.target.value)}
+              />
+              {apiProblem("name") && <FieldError>{apiProblem("name")}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={ids.apiFolder}>{t("workflow.apiFolder")}</FieldLabel>
+              <Input
+                id={ids.apiFolder}
+                value={apiFolder}
+                className="font-mono"
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={apiProblem("slug") !== undefined}
+                onChange={(changed) => setTypedApiFolder(changed.target.value)}
+              />
+              {apiProblem("slug") && <FieldError>{apiProblem("slug")}</FieldError>}
+            </Field>
+          </div>
+        ) : (
+          <ElementFolderField folder={elementFolder} disabled={sending} />
+        )}
         <Field>
           <RequiredLabel htmlFor={ids.name}>{t("name")}</RequiredLabel>
           <Input
@@ -477,7 +576,10 @@ export function NewWorkflowDialog({
           <Button
             type="submit"
             disabled={
-              sending || takenBy !== undefined || placeProblem !== undefined || !module.data
+              sending ||
+              takenBy !== undefined ||
+              placeProblem !== undefined ||
+              (!bringsApi && !module.data)
             }
           >
             {sending ? t("common:creating") : t("create")}

@@ -24,6 +24,10 @@ environnements qui suivent `dev` : Local, sur votre machine, et Dev, que l'outil
 
 ## 2. Ajouter un workflow
 
+Un workflow s'exécute dans une API. Dans un projet qui n'en a pas encore, choisissez **Nouveau
+workflow** depuis la racine : la fenêtre demande aussi le nom et le dossier de l'API, et crée les
+deux, la route derrière la clé.
+
 1. Dans l'explorateur, allez dans `apps/api/src`, faites un clic droit sur le dossier et choisissez
    **Nouveau workflow**.
 2. Nommez-le, choisissez **Requête HTTP** comme déclencheur, avec la méthode `POST` et un chemin comme

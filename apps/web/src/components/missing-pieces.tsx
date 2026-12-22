@@ -36,7 +36,14 @@ export function useMissingPieces(
   projectId: string,
   branch: string,
   need: Need,
-  { enabled }: { enabled: boolean },
+  {
+    enabled,
+    api = false,
+  }: {
+    enabled: boolean;
+    /** The element brings its API too: the note says it with the rest. */
+    api?: boolean;
+  },
 ) {
   const { t } = useTranslation("creating");
   const queryClient = useQueryClient();
@@ -62,18 +69,19 @@ export function useMissingPieces(
     await queryClient.invalidateQueries({ queryKey: ["new-workflow-module"] });
   };
 
-  const note = missing ? (
-    <div role="note" className="flex items-start gap-2 rounded-lg border p-3 text-sm">
-      <Database aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      <p className="min-w-0">
-        <Trans
-          t={t}
-          i18nKey={`pieces.${missing}`}
-          components={{ code: <code className="font-mono" /> }}
-        />
-      </p>
-    </div>
-  ) : null;
+  const note =
+    missing || api ? (
+      <div role="note" className="flex items-start gap-2 rounded-lg border p-3 text-sm">
+        <Database aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <p className="min-w-0">
+          <Trans
+            t={t}
+            i18nKey={api ? `pieces.withApi.${missing ?? "none"}` : `pieces.${missing!}`}
+            components={{ code: <code className="font-mono" /> }}
+          />
+        </p>
+      </div>
+    ) : null;
 
   return { missing: missing ?? undefined, isPending: enabled && isPending, note, add };
 }

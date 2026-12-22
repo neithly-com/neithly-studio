@@ -8,6 +8,8 @@
   },
   "unsaved": "The draft of {{path}} is not saved: nothing is created before it is.",
   "workflow": {
+    "apiName": "API name",
+    "apiFolder": "API folder",
     "nothing": "nothing would provide the workflow",
     "noEvent": "This application has no event: choose HTTP request.",
     "slugTaken": "The slug {{slug}} is already that of {{path}}.",
@@ -57,6 +59,7 @@
   "nameTaken": "The name {{name}} is already that of {{path}}.",
   "fileExists": "{{file}} already exists.",
   "table": {
+    "noApi": "The project has no API: nothing reads this table yet.",
     "noSchema": "The project has no {{path}}: drizzle-kit would not see the table there.",
     "title": "New table",
     "badName": "Lowercase letters, digits and _, not starting with a digit",
@@ -88,6 +91,12 @@
     "create": "Create the page"
   },
   "pieces": {
+    "withApi": {
+      "both": "Also adds an API, the database and the workflow engine.",
+      "engine": "Also adds an API and the workflow engine.",
+      "database": "Also adds an API.",
+      "none": "Also adds an API."
+    },
     "database": "Also adds the database.",
     "engine": "Also adds the workflow engine.",
     "both": "Also adds the database and the workflow engine.",

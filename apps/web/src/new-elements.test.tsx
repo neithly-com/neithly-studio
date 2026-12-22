@@ -593,6 +593,16 @@ describe("a project that lacks a piece", () => {
     expect(batches[0]!.map((draft) => draft.path)).toContain(SCHEMA);
   });
 
+  it("says, in a project with no API, that nothing reads a new table yet", async () => {
+    api.use(getListProjectsMockHandler({ projects: [{ ...project, applications: [] }] }));
+    const screen = await renderApp(editor);
+    await fromMenu(screen, "Nouvelle table…");
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
+    await expect
+      .element(dialog.getByText("Le projet n'a pas d'API : rien ne lira encore cette table."), SOON)
+      .toBeVisible();
+  });
+
   it.each([
     [
       { problem: "file_exists", said: "turbo.json" },
