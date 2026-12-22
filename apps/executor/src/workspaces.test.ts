@@ -11,7 +11,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { indexProject } from "@repo/element-index";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
@@ -1417,6 +1417,49 @@ describe("the checks of a branch", () => {
 
       // Installed, and the project has no TypeScript: another install would change nothing.
       expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.notInstalled });
+      expect(await installs(id)).toHaveLength(1);
+    }, 120_000);
+
+    it("installs again when a manifest changed since the last install, even where TypeScript is there", async () => {
+      const { id, head } = await project();
+      const service = checks.get(WorkspacesService);
+      onTestFinished(() => void vi.restoreAllMocks());
+      // TypeScript starts from the root of the branch: the stub stands for it, and refuses to run.
+      vi.spyOn(
+        service as unknown as { typescriptServer: () => Promise<unknown> },
+        "typescriptServer",
+      ).mockResolvedValue({
+        start: () => Promise.reject(new Error("stub")),
+      });
+      expect(await ask(id, "auto")).not.toMatchObject({ code: CLOSE.installing });
+      expect(await installs(id)).toHaveLength(0);
+
+      // Installed once, then a package asked of a manifest: the second install is the editor's.
+      await call("post", `/v1/projects/${id}/jobs`)
+        .send({ kind: "checks", branch: "main" })
+        .expect(202);
+      const [first] = (await call("get", `/v1/projects/${id}/jobs`).expect(200)).body.jobs as {
+        id: string;
+      }[];
+      await ended(id, first!.id);
+      expect(await ask(id, "auto")).not.toMatchObject({ code: CLOSE.installing });
+      expect(await installs(id)).toHaveLength(0);
+      await call("post", `/v1/projects/${id}/commits`)
+        .send({
+          branch: "main",
+          parent: head,
+          message: "Add a package",
+          author,
+          changes: [
+            { path: "packages/db/package.json", content: '{"name":"db","private":true}\n' },
+          ],
+        })
+        .expect(201);
+      expect(await ask(id, "auto")).toMatchObject({ code: CLOSE.installing });
+      await settle(id);
+      expect(await installs(id)).toHaveLength(1);
+      // Installed at the head: nothing more, however often it asks.
+      expect(await ask(id, "auto")).not.toMatchObject({ code: CLOSE.installing });
       expect(await installs(id)).toHaveLength(1);
     }, 120_000);
 
