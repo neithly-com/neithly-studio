@@ -415,6 +415,8 @@ describe("a reader", () => {
     as(role);
     const screen = await renderApp(`${base}/editor?path=${TABLE}`);
     const columns = screen.getByRole("table", { name: /orders/ });
+    // Both roles see the table: without waiting for it, a reader would pass before it shows.
+    await expect.element(columns).toBeVisible();
     await expect
       .element(columns.getByRole("columnheader", { name: "Contraintes" }))
       .not.toBeInTheDocument();
