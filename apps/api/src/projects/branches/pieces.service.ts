@@ -16,6 +16,7 @@ import { PIECE_MARKS, RepositoryService } from "#src/projects/repository/reposit
 const SCHEMA = "packages/db/src/schema.ts";
 const ENGINE_EXPORT = 'export * from "@repo/workflow/tables";';
 const DEFAULT_PORT = 3000;
+const WORKFLOW_FILE = /^apps\/([^/]+)\/src\/.+\.workflow\.ts$/;
 
 const isMissing = (error: unknown) =>
   error instanceof ExecutorError && error.problem === "not_found";
@@ -65,9 +66,19 @@ export class PiecesService {
     if (piece === "engine" && apps.length === 0) {
       throw new ExecutorError(409, "invalid", "The workflow engine needs an API: add one first");
     }
+    const added: Piece[] = [piece];
+    // A project given a workflow before #1147 has no engine, and does not build without it: it
+    // comes with its database.
+    if (
+      piece === "database" &&
+      !present.includes("engine") &&
+      (await this.hasWorkflow(projectId, branch, apps, read))
+    ) {
+      added.push("engine");
+    }
     const title = await this.title(projectId, read);
     const before = await this.repositories.filesOf(title, apps, present);
-    const after = await this.repositories.filesOf(title, apps, [...present, piece]);
+    const after = await this.repositories.filesOf(title, apps, [...present, ...added]);
 
     const drafts: {
       path: string;
@@ -99,24 +110,24 @@ export class PiecesService {
       else drafts.push({ ...now, path, content: null });
     }
     await this.drafts.saveMany(projectId, { branch, drafts });
-    await this.record(projectId, branch, title, apps, present, piece);
+    await this.record(projectId, branch, title, apps, present, added);
     for (const path of givenUp) {
       await this.drafts.discard(projectId, branch, path);
     }
     return { files: drafts.map((draft) => draft.path).toSorted() };
   }
 
-  /** What the piece brought, as an update of the code of the tool writes it. */
+  /** What the pieces brought, as an update of the code of the tool writes it. */
   private async record(
     projectId: string,
     branch: string,
     title: string,
     apps: readonly { id: string; port: number }[],
     present: readonly Piece[],
-    piece: Piece,
+    added: readonly Piece[],
   ) {
     const [then, now] = await Promise.all(
-      [present, [...present, piece]].map((pieces) =>
+      [present, [...present, ...added]].map((pieces) =>
         this.repositories.toolFiles(title, apps, pieces),
       ),
     );
@@ -225,6 +236,26 @@ export class PiecesService {
       });
     }
     return apps;
+  }
+
+  /** Whether one of those APIs has a workflow on the branch, committed or not. */
+  private async hasWorkflow(
+    projectId: string,
+    branch: string,
+    apps: readonly { id: string }[],
+    read: ReadShown,
+  ) {
+    const { paths } = await this.executor.fileList(projectId, branch);
+    const drafted = await this.db
+      .select({ path: draftsTable.path })
+      .from(draftsTable)
+      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
+    for (const path of [...paths, ...drafted.map((draft) => draft.path)]) {
+      const folder = WORKFLOW_FILE.exec(path)?.[1];
+      // Read, as a draft may delete it.
+      if (apps.some(({ id }) => id === folder) && (await read(path))) return true;
+    }
+    return false;
   }
 
   /** The name the tool gave the monorepo, which the volumes of its databases take. */

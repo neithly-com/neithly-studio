@@ -5323,6 +5323,18 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(merged).not.toContain("<<<<<<<");
     });
 
+    // A workflow written before #1147 came with no engine.
+    it("adds the engine with the database to a project that already has a workflow", async () => {
+      const id = await withAnApi();
+      await byHand(id, "apps/billing/src/check-loan.workflow.ts", "export class CheckLoan {}\n");
+
+      const { body } = await addPiece(id, "database").expect(201);
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["packages/db/src/schema.ts", "packages/workflow/package.json"]),
+      );
+    });
+
     // Sorting keeps them where they are: moved, they would run in another order.
     it("leaves an import that only runs its module where it is, and names the file", async () => {
       const id = await withAnApi();
