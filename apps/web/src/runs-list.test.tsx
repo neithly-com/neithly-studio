@@ -1129,7 +1129,7 @@ describe("the runs of an environment", () => {
     await expect.element(screen.getByRole("columnheader", { name: /^Workflow/ })).toBeVisible();
 
     await screen.getByRole("button", { name: /Colonnes : afficher/ }).click();
-    await screen.getByRole("checkbox", { name: "Workflow" }).click();
+    await screen.getByRole("button", { name: "Workflow", exact: true }).click();
     await userEvent.keyboard("{Escape}");
 
     await expect

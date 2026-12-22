@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        A feature takes a few days. Attach it as a sub-issue of its epic, and split it into tasks,
-        one pull request each.
+        A feature takes a few days. Attach it as a sub-issue of its epic. If it does not fit in
+        one pull request, split it into tasks, one pull request each.
   - type: textarea
     id: behavior
     attributes:

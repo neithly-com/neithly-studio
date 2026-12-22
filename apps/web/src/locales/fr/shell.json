@@ -214,14 +214,16 @@
       "passkeyCancelled": "La clé d'accès n'a pas été utilisée.",
       "passkeyUnknown": "Aucune clé d'accès de cet outil n'a répondu. Connectez-vous avec votre mot de passe.",
       "passkeyFailed": "La clé d'accès n'a pas pu servir.",
-      "github": "Se connecter avec GitHub"
+      "github": "Se connecter avec GitHub",
+      "forgot": "Mot de passe oublié ? Demandez un lien de réinitialisation à un admin."
     },
     "signOut": "Se déconnecter du compte de {{name}}",
     "signOutShort": "Se déconnecter",
     "signOutFailed": "La déconnexion a échoué : réessayez.",
     "githubResults": {
       "unknown": "Aucun compte n'est relié à ce compte GitHub. Connectez-vous avec votre mot de passe, puis reliez GitHub dans votre compte.",
-      "refused": "La connexion avec GitHub n'a pas abouti. Réessayez, ou connectez-vous avec votre mot de passe."
+      "refused": "La connexion avec GitHub n'a pas abouti. Réessayez, ou connectez-vous avec votre mot de passe.",
+      "disabled": "Ce compte est désactivé. Demandez à un admin."
     }
   },
   "desktop": {

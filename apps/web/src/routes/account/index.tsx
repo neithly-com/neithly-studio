@@ -3,9 +3,14 @@ import { LogOut } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useReadSession } from "#src/api/generated/api";
+import { ActivitySection } from "#src/components/accounts/activity-section";
 import { ApiKeysSection } from "#src/components/accounts/api-keys-section";
+import { DeleteAccountSection } from "#src/components/accounts/delete-account-section";
 import { GithubSection } from "#src/components/accounts/github-section";
 import { PasskeysSection } from "#src/components/accounts/passkeys-section";
+import { PasswordSection } from "#src/components/accounts/password-section";
+import { ProfileSection } from "#src/components/accounts/profile-section";
+import { SessionsSection } from "#src/components/accounts/sessions-section";
 import { useSignOut } from "#src/components/accounts/use-sign-out";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
@@ -17,8 +22,9 @@ export const Route = createFileRoute("/account/")({
 });
 
 /**
- * The account of the person signed in (ADR 0039): who they are, and how they sign in or let a
- * program in: their passkeys, their API keys, their GitHub account. What only changes how the
+ * The account of the person signed in (ADR 0039, 0061): who they are (image, name, address), how
+ * they sign in or let a program in (password, passkeys, GitHub, API keys), where they are signed
+ * in, what happened to the account, and how to leave. What only changes how the
  * console looks is in the preferences, in this browser.
  */
 function AccountPage() {
@@ -52,9 +58,14 @@ function AccountPage() {
           )}
         </div>
 
+        <ProfileSection />
+        <PasswordSection />
         <PasskeysSection />
-        <ApiKeysSection />
         <GithubSection />
+        <SessionsSection />
+        <ApiKeysSection />
+        <ActivitySection />
+        <DeleteAccountSection />
       </PageBody>
     </>
   );

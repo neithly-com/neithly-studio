@@ -231,7 +231,8 @@
     "results": {
       "linked": "GitHub is linked.",
       "taken": "This GitHub account is linked to another account.",
-      "refused": "GitHub did not complete. Try again."
+      "refused": "GitHub did not complete. Try again.",
+      "disabled": "This account is disabled."
     }
   },
   "desktop": {

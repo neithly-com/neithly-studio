@@ -43,7 +43,7 @@ La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.
 
 Le tiroir commence par la **Table**.
 
-- **Champs gardés** : l'objet que la lecture rend. Décochez un champ pour le retirer.
+- **Champs gardés** : des puces dans une liste avec recherche. Retirez-en une avec sa croix, ajoutez-en une en la choisissant ; l'objet rendu est redit dessous.
 - **Où** : une ligne par condition. Choisissez _et_ ou _ou_ une fois par niveau dans **Reliées par**. Les groupes s'imbriquent sur trois niveaux.
 - **Ajouter une colonne calculée** : **Concaténer**, **Calcul** ou **Date**, construits avec des listes. **Avancé** prend une expression (`prenom || ' ' || nom`, `total_cents * 2`) avec `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` et `add_days`.
 - **Calculer sur une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres.

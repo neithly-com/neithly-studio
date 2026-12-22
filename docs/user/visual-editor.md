@@ -43,7 +43,7 @@ The condition of an **If** has two sides, **Form** and **As code**.
 
 The drawer starts with the **Table**.
 
-- **Fields kept**: the object the read gives back. Untick a field to leave it out.
+- **Fields kept**: chips in a list with a search. Take one off with its cross, add one by picking it; the object the read gives back is said under it.
 - **Where**: one line per condition. Choose _and_ or _or_ once per level in **Joined by**. Groups nest three deep.
 - **Add a computed column**: **Join text**, **Calculate** or **Date**, built from lists. **Advanced** takes an expression (`first_name || ' ' || last_name`, `total_cents * 2`) with `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` and `add_days`.
 - **Aggregate a column** gives the **Sum**, **Average**, **Minimum** or **Maximum** of a column of numbers.

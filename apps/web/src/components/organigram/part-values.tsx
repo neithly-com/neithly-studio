@@ -79,7 +79,6 @@ import {
 import { type Level, levelAt, moved, samePath } from "#src/components/organigram/where-layout";
 import { methodTone } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { Combobox } from "#src/components/ui/combobox";
 import { FieldDescription, FieldError } from "#src/components/ui/field";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
@@ -1204,11 +1203,16 @@ function IfCondition({
   editor,
   names,
   inputFields,
+  complete,
+  onShowCode,
   onWrite,
 }: {
   test: Value;
   disabled: boolean;
   editor: ReactNode;
+  /** What TypeScript proposes in a side of a comparison: the same as in the code side. */
+  complete?: Complete | undefined;
+  onShowCode?: (() => void) | undefined;
   /** The names a side of a comparison can refer to, as the value of the code side. */
   names: readonly OfferedName[];
   inputFields: readonly string[];
@@ -1241,6 +1245,8 @@ function IfCondition({
             names={names}
             inputFields={inputFields}
             disabled={disabled}
+            complete={complete}
+            onShowCode={onShowCode}
             onCommit={async (input) => {
               // Checked as the writer checks a value: a name known there, an expression.
               let written: string;
@@ -1650,32 +1656,40 @@ export function FieldsEditor({
             ))}
             {adding !== undefined && chosen === undefined ? (
               // First the field, chosen in a menu: an object has a value to give for each.
-              <div className="flex items-center gap-1">
-                <NamesField
-                  inputRef={nameInput}
-                  groups={suggest(free)}
-                  openOnClick
-                  startOpen
-                  value={adding}
-                  aria-label={words.name}
-                  placeholder={words.name}
-                  className="font-mono"
-                  onChange={(name) => setAdding(name)}
-                  onPick={choose}
-                  onKeyDown={(event, state) => {
-                    if (event.key === "Enter" && !state.highlighted) {
-                      event.preventDefault();
-                      choose(adding);
-                    }
-                    if (event.key === "Escape") {
-                      // Échap gives up the field, and leaves the drawer open.
-                      event.preventDefault();
-                      event.stopPropagation();
-                      cancel();
-                    }
-                  }}
+              <div className="flex flex-col gap-1.5 rounded-md border border-dashed p-2">
+                <div className="flex items-center gap-1">
+                  <NamesField
+                    inputRef={nameInput}
+                    groups={suggest(free)}
+                    openOnClick
+                    startOpen
+                    value={adding}
+                    aria-label={words.name}
+                    placeholder={words.name}
+                    className="font-mono"
+                    onChange={(name) => setAdding(name)}
+                    onPick={choose}
+                    onKeyDown={(event, state) => {
+                      if (event.key === "Enter" && !state.highlighted) {
+                        event.preventDefault();
+                        choose(adding);
+                      }
+                      if (event.key === "Escape") {
+                        // Échap gives up the field, and leaves the drawer open.
+                        event.preventDefault();
+                        event.stopPropagation();
+                        cancel();
+                      }
+                    }}
+                  />
+                  <TrashButton label={words.giveUp} onClick={cancel} />
+                </div>
+                {/* The value waits for its field, which says what it is: the block shows both at once. */}
+                <Input
+                  disabled
+                  placeholder={t("value.afterField")}
+                  aria-label={t("value.afterField")}
                 />
-                <TrashButton label={words.giveUp} onClick={cancel} />
               </div>
             ) : chosen !== undefined ? (
               // Then its value, in a row as those already there: its trash can gives it up.
@@ -3321,9 +3335,7 @@ function VirtualColumns({
             </div>
           )}
           <div className="flex justify-end gap-2 border-t pt-3">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
-              {t("common:actions.cancel")}
-            </Button>
+            <TrashButton label={t("virtual.discard")} onClick={() => setAdding(false)} />
             <Button
               type="button"
               size="sm"
@@ -3351,47 +3363,10 @@ function VirtualColumns({
 }
 
 /**
- * The columns a read keeps of its row (F-tiroirs-donnees, « Champs gardés »): a box each, in the
- * order of its table, all of them by default (`select()`), each box written as it is checked.
- * A read keeps one at least: « Aucun » unchecks them here only, until one is checked again.
+ * The columns a read keeps of its row (F-tiroirs-donnees, « Champs gardés »): chips in a searchable
+ * list, in the order of its table, all of them by default (`select()`), each pick written at once.
+ * A read keeps one at least: « Aucun » empties them here only, until one is picked again.
  */
-/**
- * The small list at the entry of a block of kept fields: the columns it does not keep, one picked
- * joins it at once. It goes back to its prompt after each pick.
- */
-function AddKeptField({
-  columns,
-  types,
-  disabled,
-  onAdd,
-}: {
-  columns: readonly string[];
-  types: Readonly<Record<string, string>>;
-  disabled: boolean;
-  onAdd: (column: string) => void;
-}) {
-  const { t } = useTranslation("parts");
-  return (
-    <Select
-      aria-label={t("kept.add")}
-      value=""
-      disabled={disabled}
-      wrapperClassName="w-auto"
-      className="field-sizing-content h-7 w-auto font-sans text-xs md:text-xs"
-      onChange={(event) => {
-        if (event.target.value !== "") onAdd(event.target.value);
-      }}
-    >
-      <option value="">{t("kept.addPrompt", { count: columns.length })}</option>
-      {columns.map((column) => (
-        <option key={column} value={column}>
-          {types[column] ? `${column} · ${types[column]}` : column}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
 function KeptFields({
   many,
   write: writes = false,
@@ -3479,16 +3454,7 @@ function KeptFields({
       setError(why);
     }
   };
-  const toggle = (column: string, on: boolean) => {
-    const next = shown.filter((other) => (other === column ? on : checked.has(other)));
-    if (next.length === 0) {
-      setNone(true);
-      return;
-    }
-    void write(next);
-  };
   const keptColumns = shown.filter((column) => checked.has(column));
-  const unchecked = shown.filter((column) => !checked.has(column));
   const shape = keptColumns.map((column) =>
     types[column] ? `${column}: ${types[column]}` : column,
   );
@@ -3530,46 +3496,26 @@ function KeptFields({
       </GroupHeading>
       <GroupBody id={id} open={groupOpen}>
         {shown.length > 0 ? (
-          // Drawn as the object the step gives back, its braces around the columns kept and only
-          // them (#519, feedback p. 16): one unchecked leaves it, one more comes from the small
-          // list at its entry, so the block stays as short as what is kept.
-          <div className="flex flex-col rounded-md border bg-muted/30 px-2 py-1 font-mono text-sm">
-            <div className="flex min-h-7 items-center gap-2">
-              <span aria-hidden className="text-muted-foreground">
-                {"{"}
-              </span>
-              {!readOnly && unchecked.length > 0 && (
-                <AddKeptField
-                  columns={unchecked}
-                  types={types}
-                  disabled={locked}
-                  onAdd={(column) => toggle(column, true)}
-                />
-              )}
-            </div>
-            {keptColumns.length > 0 && (
-              <ul className="flex flex-col border-l pl-3">
-                {keptColumns.map((column) => (
-                  <li key={column}>
-                    <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
-                      <Checkbox
-                        checked
-                        disabled={locked}
-                        onChange={(event) => toggle(column, event.target.checked)}
-                      />
-                      {column}
-                      {types[column] && (
-                        <span className="text-xs text-muted-foreground">{types[column]}</span>
-                      )}
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <span aria-hidden className="text-muted-foreground">
-              {"}"}
-            </span>
-          </div>
+          // The columns kept are chips in a searchable list (R22); the object they make is said under
+          // it. A read keeps one at least: taking the last chip off is said, and nothing is written.
+          <MultiCombobox
+            mono
+            aria-label={writes ? t("kept.returned") : t("kept.kept")}
+            aria-describedby={`${id}-shape`}
+            placeholder={t("kept.pick")}
+            disabled={locked || readOnly}
+            options={shown.map((column) => ({
+              value: column,
+              ...(types[column] ? { hint: types[column] } : {}),
+            }))}
+            value={keptColumns}
+            onValueChange={(next) => {
+              // In the order of the table, whatever the order they were picked in.
+              const wanted = new Set(next);
+              if (wanted.size === 0) setNone(true);
+              else void write(shown.filter((column) => wanted.has(column)));
+            }}
+          />
         ) : (
           <p className="text-xs text-muted-foreground">{t("kept.unknown")}</p>
         )}
@@ -3582,11 +3528,7 @@ function KeptFields({
             onEdit={onEdit}
           />
         )}
-        {/* Drawn above as the object itself: said again in words only to a screen reader. */}
-        <p
-          id={`${id}-shape`}
-          className={cn("text-xs text-muted-foreground", shape.length > 0 && "sr-only")}
-        >
+        <p id={`${id}-shape`} className="text-xs text-muted-foreground">
           {shape.length > 0 ? (
             <>
               <Trans
@@ -3962,6 +3904,7 @@ export function PartValues({
           }
           names={names}
           inputFields={inputFields}
+          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
         />
       ) : null;
@@ -3984,6 +3927,7 @@ export function PartValues({
           }
           names={names}
           inputFields={inputFields}
+          {...placed(context, (value) => ({ kind: "condition", ...part, value }))}
           onWrite={(code) => onEdit({ kind: "condition", ...part, value: { expression: code } })}
         />
       ) : null;
