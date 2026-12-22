@@ -46,6 +46,8 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
     description: string,
     shape: Shape,
     route: (input: z.output<z.ZodObject<Shape>>) => [string, unknown],
+    /** It may change or delete data of Dev: a client should ask before it runs. */
+    { destructive = false } = {},
   ) {
     if (!writes) return;
     server.registerTool(
@@ -53,7 +55,7 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
       {
         description: `${description} Needs the role Developer or Admin.`,
         inputSchema: shape as z.ZodRawShape,
-        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        annotations: { readOnlyHint: false, destructiveHint: destructive, openWorldHint: false },
       },
       (input) =>
         respond(() => {
@@ -141,6 +143,7 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
       `${testMode({ projectId: project, environmentId: env, applicationId: app })}/request`,
       request,
     ],
+    { destructive: true },
   );
   act(
     "send_event",
@@ -150,5 +153,6 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
       `${testMode(input)}/events`,
       { event, payload: payload ?? {} },
     ],
+    { destructive: true },
   );
 }

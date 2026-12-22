@@ -42,7 +42,8 @@ Keep the key out of files you commit.
 ## Letting it act
 
 By default the assistant only reads. Set `NOCODE_ALLOW_WRITES=true` in the same environment to give
-it the tools that act on runs and workflows, the same actions as the buttons of a run:
+it the tools that act. Those on runs and workflows are the same actions as the buttons of a run (the
+others are below):
 
 | Tool                   | What it does                                            |
 | ---------------------- | ------------------------------------------------------- |

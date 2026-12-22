@@ -53,7 +53,9 @@ the way assistants call tools.
   `run_tests`, `list_jobs`, `get_job`, `get_dev`, `deploy_dev`, `call_route`, `send_event` and
   `read_rows`, each a route the console already calls. They go past « changes no data of the tool »:
   they create projects and, through the test mode of Dev, write its data. The API's rules hold (role
-  of the key, test mode on Dev alone, protected environments refused). No tool deletes or resets.
+  of the key, test mode on Dev alone, protected environments refused). No tool of the
+  server deletes or resets by itself; `call_route` and `send_event` run the code of the project,
+  which may, so they are marked destructive.
 - **Headers for a proxy**: `NOCODE_HEADERS`, a JSON object sent with each call, for a tool behind
   Cloudflare Access or the like. Secrets: never printed, not even in the refusal of a bad value.
 - **A guide for the assistant**: the MCP resource `nocode://guide/build-an-app`, and the tool

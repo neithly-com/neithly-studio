@@ -43,8 +43,8 @@ Gardez la clé hors des fichiers que vous commitez.
 ## Le laisser agir
 
 Par défaut, l'assistant lit seulement. Mettez `NOCODE_ALLOW_WRITES=true` dans le même environnement
-pour lui donner les outils qui agissent sur les runs et les workflows, les mêmes actions que les
-boutons d'un run :
+pour lui donner les outils qui agissent. Ceux sur les runs et les workflows sont les mêmes actions
+que les boutons d'un run (les autres sont plus bas) :
 
 | Outil                  | Ce qu'il fait                                                  |
 | ---------------------- | -------------------------------------------------------------- |

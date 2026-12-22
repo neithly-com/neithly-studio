@@ -69,6 +69,14 @@ describe("the tools that create, check and try", () => {
     }
   });
 
+  it("say that a route or an event may destroy data, so that a client asks", async () => {
+    const { client } = await connect();
+    const marked = (await client.listTools()).tools
+      .filter((tool) => tool.annotations?.destructiveHint === true)
+      .map((tool) => tool.name);
+    expect(marked.toSorted()).toEqual(["call_route", "send_event"]);
+  });
+
   it("make a project with its applications, then its repository", async () => {
     const { client, calls } = await connect();
     await client.callTool({ name: "create_project", arguments: project });
