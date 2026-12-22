@@ -408,27 +408,25 @@ export function EnvironmentForm({
             </p>
           </section>
 
-          <WritersOnly>
-            <section
-              aria-labelledby={`${id}-look`}
-              className="flex flex-col gap-4 rounded-xl border bg-card p-4"
-            >
-              <h2 id={`${id}-look`} className="text-base font-semibold">
-                {t("form.sections.appearance")}
-              </h2>
-              {/* Its colour is the accent of its pages: where one is, at a glance. */}
-              <AppearanceFields
-                of="environment"
-                icon={look.icon}
-                color={look.color}
-                name={name}
-                onChange={(value) => {
-                  setLook(value);
-                  setSaved(false);
-                }}
-              />
-            </section>
-          </WritersOnly>
+          <section
+            aria-labelledby={`${id}-look`}
+            className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+          >
+            <h2 id={`${id}-look`} className="text-base font-semibold">
+              {t("form.sections.appearance")}
+            </h2>
+            {/* Its colour is the accent of its pages: where one is, at a glance. */}
+            <AppearanceFields
+              of="environment"
+              icon={look.icon}
+              color={look.color}
+              name={name}
+              onChange={(value) => {
+                setLook(value);
+                setSaved(false);
+              }}
+            />
+          </section>
 
           <section
             aria-labelledby={`${id}-branch-section`}
@@ -639,7 +637,6 @@ export function EnvironmentForm({
 
         <FormError message={failure} />
         <WritersOnly>
-          {" "}
           {/* On a phone, what the tests say comes first, on its own line, then the two buttons. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Link

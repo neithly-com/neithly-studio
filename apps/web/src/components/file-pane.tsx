@@ -139,6 +139,7 @@ import {
   STATUS_TEXT,
   type useLanguageServer,
 } from "#src/components/use-language-server";
+import { WritersOnly } from "#src/components/writers-only";
 import { parseCsv } from "#src/lib/data/csv";
 import { wordsOf } from "#src/lib/data/type-words";
 import { isIdentifier } from "#src/lib/editor/code-locations";
@@ -1740,9 +1741,11 @@ export function FilePane({
       <StateBlock
         icon={Trash2}
         actions={
-          <Button onClick={() => void giveUp()}>
-            <Undo2 aria-hidden /> {t("deletion.keep")}
-          </Button>
+          canWrite && (
+            <Button onClick={() => void giveUp()}>
+              <Undo2 aria-hidden /> {t("deletion.keep")}
+            </Button>
+          )
         }
       >
         <p>{t("file.toDelete")}</p>
@@ -1836,11 +1839,11 @@ export function FilePane({
             workflows={linkedWorkflows}
             applications={project.applications}
             onOpen={onOpen}
-            onConstrain={onConstrain}
-            onField={onField}
-            onAddField={onAddField}
-            onRule={onRule}
-            onAddRule={onAddRule}
+            onConstrain={canWrite ? onConstrain : undefined}
+            onField={canWrite ? onField : undefined}
+            onAddField={canWrite ? onAddField : undefined}
+            onRule={canWrite ? onRule : undefined}
+            onAddRule={canWrite ? onAddRule : undefined}
             locked={locked}
           />
         </div>
@@ -1861,7 +1864,9 @@ export function FilePane({
                 oldVersionColumns={index.data?.oldVersionColumns}
               />
             ))}
-            <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
+            <WritersOnly>
+              <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
+            </WritersOnly>
           </div>
         </div>
       )}
@@ -2214,11 +2219,11 @@ export function FilePane({
                 events={events}
                 locked={locked}
                 onEdit={onWorkflowEdit}
-                onConstrain={onConstrain}
-                onField={onField}
-                onAddField={onAddField}
-                onRule={onRule}
-                onAddRule={onAddRule}
+                onConstrain={canWrite ? onConstrain : undefined}
+                onField={canWrite ? onField : undefined}
+                onAddField={canWrite ? onAddField : undefined}
+                onRule={canWrite ? onRule : undefined}
+                onAddRule={canWrite ? onAddRule : undefined}
                 onOpen={onOpen}
                 routeAccess={
                   index.drafts && (

@@ -316,29 +316,33 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
             </div>
           </div>
         </section>
-        <WritersOnly>
-          <section
-            aria-labelledby={`${id}-look`}
-            className="flex flex-col gap-4 rounded-xl border bg-card p-4"
-          >
-            <h2 id={`${id}-look`} className="text-base font-semibold">
-              {t("settings.sections.appearance")}
-            </h2>
+
+        <section
+          aria-labelledby={`${id}-look`}
+          className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+        >
+          <h2 id={`${id}-look`} className="text-base font-semibold">
+            {t("settings.sections.appearance")}
+          </h2>
+          <WritersOnly>
             <ProjectBannerField project={project} />
-            <AppearanceFields
-              of="project"
-              name={name}
-              image={projectImageUrl(project, "icon")}
-              icon={look.icon}
-              color={look.color}
-              onChange={(value) => {
-                setLook(value);
-                setSaved(false);
-              }}
-            />
+          </WritersOnly>
+          <AppearanceFields
+            of="project"
+            name={name}
+            image={projectImageUrl(project, "icon")}
+            icon={look.icon}
+            color={look.color}
+            onChange={(value) => {
+              setLook(value);
+              setSaved(false);
+            }}
+          />
+          <WritersOnly>
             <ProjectIconImageField project={project} />
-          </section>
-        </WritersOnly>
+          </WritersOnly>
+        </section>
+
         <section
           aria-labelledby={`${id}-about`}
           className="flex flex-col gap-4 rounded-xl border bg-card p-4"

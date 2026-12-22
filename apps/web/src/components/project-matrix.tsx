@@ -425,18 +425,20 @@ function Cell({
       <div className="flex flex-col gap-1 rounded-md border border-dashed p-2 text-xs text-muted-foreground">
         <span>{t("common:application.notDeployed")}</span>
         {awaited === undefined ? (
-          <Link
-            {...environmentSettingsLink(place)}
-            hash={application.slug}
-            className={cn("hit-area self-start", sentenceLink)}
-            aria-label={t("matrix.addAddressOf", {
-              application: application.name,
-              environment: environment.name,
-            })}
-          >
-            {/* Its visible words first in its name, as a voice control reads it. */}
-            {t("matrix.addAddress")}
-          </Link>
+          canWrite && (
+            <Link
+              {...environmentSettingsLink(place)}
+              hash={application.slug}
+              className={cn("hit-area self-start", sentenceLink)}
+              aria-label={t("matrix.addAddressOf", {
+                application: application.name,
+                environment: environment.name,
+              })}
+            >
+              {/* Its visible words first in its name, as a voice control reads it. */}
+              {t("matrix.addAddress")}
+            </Link>
+          )
         ) : (
           <span>{awaited}</span>
         )}

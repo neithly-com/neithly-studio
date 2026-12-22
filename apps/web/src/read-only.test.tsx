@@ -4,7 +4,7 @@
 import "./styles.css";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { type Locator, page, userEvent } from "vitest/browser";
 
 import {
   getListEnvironmentRowsMockHandler,
@@ -18,6 +18,7 @@ import {
 import {
   engine,
   health,
+  healthFrom,
   linkedRepository,
   localRepository,
   MAIN_API,
@@ -33,6 +34,15 @@ import { mockApi, renderApp } from "#src/testing";
 
 const HEAD = localRepository.workspace!.branches[0]!.head;
 const FUNCTION = "order-total.ts";
+const DELETED = {
+  path: FUNCTION,
+  kind: "deleted",
+  base: HEAD,
+  baseSha: "a".repeat(40),
+  stale: false,
+  conflicted: false,
+  updatedAt: "2026-12-14T10:00:00.000Z",
+};
 
 const worker = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
@@ -121,8 +131,79 @@ const region = (name: string) => (screen: Screen) => screen.getByRole("region", 
 
 const base = "/projects/boutique";
 
+const TABLE = "packages/db/src/tables/orders.table.ts";
+const TABLE_CODE = `import { boolean, check, index, snakeCase, sql, text, uuid } from "@repo/db/kit";
+
+export const ordersTable = snakeCase.table(
+  "orders",
+  {
+    id: uuid().primaryKey(),
+    label: text().notNull(),
+    urgent: boolean().notNull().default(false),
+  },
+  (table) => [index().on(table.label), check("label_set", sql\`\${table.label} <> ''\`)],
+);
+`;
+const EVENT = "apps/api/src/orders/events/order-paid.event.ts";
+const EVENT_CODE = `import { defineEvent } from "@repo/workflow";
+import { z } from "zod";
+
+export const orderPaidEvent = defineEvent("order.paid", z.object({ amount: z.int() }));
+`;
+
+/** The branch gives this text for the file opened. */
+const fileIs = (path: string, content: string) =>
+  worker.use(
+    http.get("*/projects/:projectId/repository/file", () =>
+      HttpResponse.json({
+        branch: "main",
+        path,
+        sha: "a".repeat(40),
+        commit: HEAD,
+        size: content.length,
+        encoding: "utf-8",
+        content,
+      }),
+    ),
+  );
+
+/** The API deployed in Local alone: Production lacks its address. */
+const undeployed = () =>
+  worker.use(
+    getListProjectsMockHandler({
+      projects: [
+        {
+          ...project,
+          environments: project.environments.map((environment) =>
+            environment.slug === "production" ? { ...environment, deployments: [] } : environment,
+          ),
+        },
+      ],
+    }),
+  );
+
+/** The API of the environments refuses its key. */
+const refused = () =>
+  worker.use(
+    http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+      HttpResponse.json(healthFrom({ state: "refused", message: "401" })),
+    ),
+  );
+
+const link = (name: string | RegExp) => (screen: Screen) =>
+  screen.getByRole("link", { name }).first();
+
+interface Place {
+  name: string;
+  path: string;
+  /** What the API answers there. */
+  before?: () => void;
+  holds: (screen: Screen) => Locator;
+  writes: ((screen: Screen) => Locator)[];
+}
+
 /** A screen: what it holds, for everyone, and what changes it, for those who write. */
-const screens = [
+const screens: Place[] = [
   {
     name: "the settings of a project",
     path: `${base}/settings`,
@@ -169,27 +250,114 @@ const screens = [
     holds: (screen: Screen) => screen.getByRole("heading", { level: 1 }),
     writes: [button("Mettre en pause"), button("Annuler le run")],
   },
+  {
+    name: "a run whose code is gone",
+    path: `${base}/environments/local/runs/${RUN}`,
+    before: () =>
+      worker.use(getReadEnvironmentRunMockHandler({ ...run, status: "blocked", finishedAt: null })),
+    holds: (screen) => screen.getByRole("heading", { level: 1 }),
+    writes: [button(/^Restaurer le code/)],
+  },
+  {
+    name: "the form of a table",
+    path: `${base}/editor?path=${TABLE}`,
+    before: () => fileIs(TABLE, TABLE_CODE),
+    holds: (screen) => screen.getByRole("table", { name: /orders/ }),
+    writes: [
+      button("Ajouter une colonne"),
+      button("Ajouter une contrainte sur la ligne"),
+      button("Ajouter une unicité ou un index"),
+      button("Retirer la colonne label"),
+      button("Type de label"),
+      button("Valeur par défaut de urgent"),
+      button("Contraintes de label"),
+      button(/^Retirer.*label_set/),
+    ],
+  },
+  {
+    name: "the form of an event",
+    path: `${base}/editor?path=${EVENT}`,
+    before: () => fileIs(EVENT, EVENT_CODE),
+    holds: (screen) => screen.getByRole("table", { name: "Charge utile" }),
+    writes: [
+      button("Ajouter un champ"),
+      button("Retirer le champ amount"),
+      button("Contraintes de amount"),
+      (screen) => screen.getByRole("textbox", { name: "Nom du champ 1" }),
+    ],
+  },
+  {
+    name: "a file a draft deletes",
+    path: `${base}/editor?path=${FUNCTION}`,
+    before: () =>
+      worker.use(
+        http.get("*/projects/:projectId/repository/drafts", () =>
+          HttpResponse.json({ branch: "main", head: HEAD, drafts: [DELETED] }),
+        ),
+        http.get("*/projects/:projectId/repository/drafts/file", () =>
+          HttpResponse.json({ ...DELETED, branch: "main", content: null }),
+        ),
+      ),
+    holds: (screen) => screen.getByText("Ce fichier sera supprimé au prochain commit."),
+    writes: [button("Garder le fichier")],
+  },
+  {
+    name: "the overview of a project with an address missing",
+    path: base,
+    before: undeployed,
+    holds: (screen) => screen.getByText("Non déployée").first(),
+    writes: [link("Ajouter l'adresse de API principale dans Production")],
+  },
+  {
+    name: "the dashboard of an environment whose key is refused",
+    path: `${base}/environments/local`,
+    before: refused,
+    holds: (screen) => screen.getByRole("heading", { name: "Tableau de bord" }),
+    writes: [link(/^Remplacer la clé/)],
+  },
+  {
+    name: "an application whose key is refused",
+    path: `${base}/environments/local/apps/api`,
+    before: refused,
+    holds: (screen) => screen.getByRole("heading", { level: 1 }),
+    writes: [link(/^Remplacer la clé/)],
+  },
+  {
+    name: "an application not deployed",
+    path: `${base}/environments/production/apps/api`,
+    before: undeployed,
+    holds: (screen) => screen.getByRole("heading", { level: 1 }),
+    writes: [link("Ajouter son adresse")],
+  },
 ];
 
 describe("a reader", () => {
-  it.each(screens)("reads $name without what changes it", async ({ path, holds, writes }) => {
-    await page.viewport(1440, 900);
-    as("reader");
-    const screen = await renderApp(path);
-    await expect.element(holds(screen)).toBeVisible();
-    await expect.element(screen.getByText("Lecture seule", { exact: true })).toBeVisible();
-    await expect.poll(() => screen.queryClient.isFetching()).toBe(0);
-    for (const write of writes) expect(write(screen).elements()).toEqual([]);
-  });
+  it.each(screens)(
+    "reads $name without what changes it",
+    async ({ path, before, holds, writes }) => {
+      await page.viewport(1440, 900);
+      before?.();
+      as("reader");
+      const screen = await renderApp(path);
+      await expect.element(holds(screen)).toBeVisible();
+      await expect.element(screen.getByText("Lecture seule", { exact: true })).toBeVisible();
+      await expect.poll(() => screen.queryClient.isFetching()).toBe(0);
+      for (const write of writes) expect(write(screen).elements()).toEqual([]);
+    },
+  );
 
-  it.each(screens)("is alone in it: a developer changes $name", async ({ path, holds, writes }) => {
-    await page.viewport(1440, 900);
-    as("developer");
-    const screen = await renderApp(path);
-    await expect.element(holds(screen)).toBeVisible();
-    for (const write of writes) await expect.element(write(screen)).toBeVisible();
-    expect(screen.getByText("Lecture seule", { exact: true }).elements()).toEqual([]);
-  });
+  it.each(screens)(
+    "is alone in it: a developer changes $name",
+    async ({ path, before, holds, writes }) => {
+      await page.viewport(1440, 900);
+      before?.();
+      as("developer");
+      const screen = await renderApp(path);
+      await expect.element(holds(screen)).toBeVisible();
+      for (const write of writes) await expect.element(write(screen)).toBeVisible();
+      expect(screen.getByText("Lecture seule", { exact: true }).elements()).toEqual([]);
+    },
+  );
 
   it.each(["developer", "reader"] as const)(
     "with no application read here, only who writes is told how to add one: %s",
@@ -229,6 +397,28 @@ describe("a reader", () => {
     const fields = form.getByRole("textbox").elements();
     expect(fields.length).toBeGreaterThan(1);
     for (const field of fields) expect(field.matches(":disabled")).toBe(true);
+  });
+
+  it("sees the look of the project, with nothing to choose", async () => {
+    as("reader");
+    const screen = await renderApp(`${base}/settings`);
+    const form = screen.getByRole("form", { name: "Projet" });
+    await expect.element(form.getByRole("region", { name: "Apparence" })).toBeVisible();
+    expect(form.getByRole("radio").elements()).toEqual([]);
+    expect(form.getByRole("button").elements()).toEqual([]);
+  });
+
+  it.each([
+    ["developer", 1],
+    ["reader", 0],
+  ] as const)("is told of no shortcut that writes: %s", async (role, shown) => {
+    as(role);
+    const screen = await renderApp(base);
+    await expect.element(screen.getByRole("heading", { level: 1 })).toBeVisible();
+    await userEvent.keyboard("?");
+    const sheet = screen.getByRole("dialog");
+    await expect.element(sheet.getByText("Ctrl F", { exact: true })).toBeVisible();
+    expect(sheet.getByText("Ctrl S", { exact: true }).elements()).toHaveLength(shown);
   });
 
   it("opens a file whose code does not change", async () => {
