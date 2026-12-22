@@ -84,9 +84,12 @@ export {
   servesKey,
   servesSchedules,
   servesOperations,
+  servesCaller,
   pathParametersOf,
   slugOf,
+  userGuardPathOf,
   workflowPathOf,
+  workflowsModulePathOf,
   type WrittenFile,
 } from "./create-workflow";
 export { isEngineModule } from "./edit-module";

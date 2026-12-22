@@ -241,6 +241,8 @@ export type WorkflowEdit =
   | { kind: "workflow-name"; workflow: number; name: string }
   | { kind: "workflow-description"; workflow: number; description: string }
   | { kind: "workflow-rollback"; workflow: number; rollbackOnFailure: boolean }
+  /** Whether it takes the signed-in user of its route (ADR 0069). */
+  | { kind: "workflow-caller"; workflow: number; takes: boolean }
   /**
    * Whether its runs go one at a time (ADR 0031): all of them (`true`), by a field of its input, by
    * its path, or together (`false`, which says nothing in the code).
@@ -523,6 +525,7 @@ function make(writer: Writer, edit: Edit) {
     case "workflow-name":
     case "workflow-description":
     case "workflow-rollback":
+    case "workflow-caller":
     case "workflow-one-at-a-time":
     case "workflow-event":
     case "workflow-route":

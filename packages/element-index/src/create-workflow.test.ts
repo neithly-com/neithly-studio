@@ -10,10 +10,13 @@ import {
   decoratorPathOf,
   guardPathOf,
   type NewWorkflow,
+  servesCaller,
   servesKey,
   servesSchedules,
   servesOperations,
   slugOf,
+  userGuardPathOf,
+  workflowsModulePathOf,
   type WrittenFile,
 } from "./create-workflow";
 import { applyChanges, editWorkflow } from "./edit";
@@ -881,5 +884,39 @@ describe("the access of a new HTTP route (ADR 0041)", () => {
     expect(servesKey("export const ForKey = () => applyDecorators();")).toBe(true);
     expect(servesKey("export class ApiKeyGuard {}")).toBe(false);
     expect(guardPathOf("apps/api/src/orders/workflows")).toBe("apps/api/src/apps/api-key.guard.ts");
+  });
+});
+
+describe("a new HTTP route that asks for a signed-in user (ADR 0069)", () => {
+  const forUser: NewWorkflow["trigger"] = {
+    ...(POST as Extract<NewWorkflow["trigger"], { type: "http" }>),
+    access: "user",
+  };
+  const module = { path: ORDERS, text: ordersModule };
+
+  it("gives the caller of the route to its workflow, which says it can take it", () => {
+    const [workflow, , controller] = written(notify(forUser), module, listed, { users: true });
+
+    expect(workflow!.text).toContain(
+      "class NotifyCarrierWorkflow implements WorkflowRun<Input, unknown, CurrentUser> {",
+    );
+    expect(controller!.text).toMatch(/@Post\("\/notify-carrier"\)\n\s+@ForUser\(\)/);
+    expect(controller!.text).toContain("@Caller() currentUser: CurrentUser)");
+    expect(controller!.text).toContain("run(NotifyCarrierWorkflow, body, currentUser)");
+  });
+
+  it("is refused where nothing guards such a route", () => {
+    expect(refusal(notify(forUser), module, listed)).toContain("no signed-in users yet");
+  });
+
+  it("knows the code that gives a workflow its caller, and where the guard is", () => {
+    expect(servesCaller("...[caller]: CallerOf<Run>")).toBe(true);
+    expect(servesCaller("async run(workflow, input) {}")).toBe(false);
+    expect(userGuardPathOf("apps/api/src/orders/workflows")).toBe(
+      "apps/api/src/apps/user.guard.ts",
+    );
+    expect(workflowsModulePathOf("apps/api/src/orders")).toBe(
+      "apps/api/src/workflows/workflows.module.ts",
+    );
   });
 });

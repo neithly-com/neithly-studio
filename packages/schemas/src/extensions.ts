@@ -377,6 +377,8 @@ export const projectExtensionsSchema = z.object({
       settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
       tables: z.array(z.string()),
       routes: z.array(z.object({ method: z.string(), path: z.string() })),
+      /** What it answers for in the application: `auth`, who is signed in. */
+      providers: z.array(z.object({ kind: z.string(), name: z.string() })),
       /** What the person changed on its routes, by `METHOD /path`. */
       overrides: z.record(z.string(), routeOverrideSchema),
     }),

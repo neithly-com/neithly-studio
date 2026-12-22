@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { CALLER_TYPE } from "./caller-type";
 import { applyChanges } from "./edit";
 import { ensureValue, syncImports } from "./edit-imports";
 import {
@@ -16,6 +17,8 @@ import {
 import { quoted, Refusal, refuse, Writer } from "./edit-writer";
 import { resolveImport } from "./places";
 import { classes, importsOf } from "./read-file";
+import { withRouteAccess } from "./route-access";
+import { takeCaller } from "./route-caller";
 import {
   checkRoutePath,
   NEW_ROUTE_METHODS,
@@ -45,7 +48,7 @@ export type NewRouteStatus = (typeof NEW_ROUTE_STATUSES)[number];
 export const defaultStatusOf = (method: NewRouteMethod): NewRouteStatus =>
   method === "POST" ? 201 : 200;
 
-export const NEW_ROUTE_ACCESSES = ["key", "public"] as const;
+export const NEW_ROUTE_ACCESSES = ["key", "user", "public"] as const;
 export type NewRouteAccess = (typeof NEW_ROUTE_ACCESSES)[number];
 
 /** What starts a new workflow: a request, an event of its application, or the clock. */
@@ -58,7 +61,8 @@ export type NewTrigger =
       status?: NewRouteStatus;
       /**
        * Who may call the route (ADR 0041): `key` writes `@ForKey()` on it, where the project serves
-       * it (see {@link servesKey}); `public` and none write nothing.
+       * it (see {@link servesKey}); `user`, `@ForUser()`, and gives the workflow its caller (ADR
+       * 0069); `public` and none write nothing.
        */
       access?: NewRouteAccess;
     }
@@ -381,6 +385,20 @@ export const servesSchedules = (registryText: string) =>
 export const guardPathOf = (folder: string) =>
   `${/^apps\/[^/]+\/src/.exec(folder)?.[0] ?? "apps/api/src"}/apps/api-key.guard.ts`;
 
+/** The path of the guard of the signed-in users of an API: there once a route asked for one. */
+export const userGuardPathOf = (folder: string) =>
+  guardPathOf(folder).replace(/api-key\.guard\.ts$/, "user.guard.ts");
+
+/** The path of the module that runs the workflows of an API. */
+export const workflowsModulePathOf = (folder: string) =>
+  decoratorPathOf(folder).replace(/workflow\.decorator\.ts$/, "workflows.module.ts");
+
+/**
+ * Whether the project's `workflows.module.ts` gives a workflow the caller of its route (ADR 0069):
+ * one made before it needs an update of the code of the tool first.
+ */
+export const servesCaller = (moduleText: string) => /\bCallerOf\b/.test(moduleText);
+
 /** Whether the route of `workflow` is written with `@ForKey()`. */
 const guardsRoute = (workflow: NewWorkflow, keyed: boolean) =>
   keyed && workflow.trigger.type === "http" && workflow.trigger.access === "key";
@@ -416,17 +434,21 @@ export function handlerOf(
     path: string;
     /** The field of the controller that holds `Workflows`. */
     field: string;
+    /** What the signed-in user it gives to the workflow is called, on a route that asks for one. */
+    caller?: string;
   },
   unit: string,
 ) {
-  const { handler, className, input, method, path, field } = route;
+  const { handler, className, input, method, path, field, caller } = route;
   const from = WITH_BODY.has(method) ? "Body" : "Query";
   const value = from === "Body" ? "body" : "query";
   const parameters = pathParametersOf(path);
+  const taken = caller === undefined ? "" : `, @Caller() ${caller}: ${CALLER_TYPE}`;
+  const given = caller === undefined ? "" : `, ${caller}`;
   if (parameters.length === 0) {
     return [
-      `async ${handler}(@${from}({ schema: ${input} }) ${value}: z.output<typeof ${input}>) {`,
-      `${unit}return this.${field}.run(${className}, ${value});`,
+      `async ${handler}(@${from}({ schema: ${input} }) ${value}: z.output<typeof ${input}>${taken}) {`,
+      `${unit}return this.${field}.run(${className}, ${value}${given});`,
       "}",
     ];
   }
@@ -441,9 +463,9 @@ export function handlerOf(
   return [
     `async ${handler}(`,
     `${unit}@Param({ schema: ${fields}.pick(${picked}) }) params: Pick<${output}, ${names}>,`,
-    `${unit}@${from}({ schema: ${fields}.omit(${picked}) }) ${value}: Omit<${output}, ${names}>,`,
+    `${unit}@${from}({ schema: ${fields}.omit(${picked}) }) ${value}: Omit<${output}, ${names}>${taken},`,
     ") {",
-    `${unit}return this.${field}.run(${className}, { ...${value}, ...params });`,
+    `${unit}return this.${field}.run(${className}, { ...${value}, ...params }${given});`,
     "}",
   ];
 }
@@ -521,6 +543,14 @@ function routeIn(
   return !constructor;
 }
 
+/** The files of a new workflow whose route asks for a signed-in user, and gives it to it. */
+function askingForUser([own, module, controller]: WrittenFile[], className: string): Creation {
+  const [text] = edited(own!.path, own!.text, (writer) => takeCaller(writer, className, true));
+  const guarded = withRouteAccess(controller!, className, "user");
+  if ("refused" in guarded) return guarded;
+  return { files: [{ ...own!, text }, module!, { ...controller!, ...guarded }] };
+}
+
 /**
  * Writes a new workflow: its file, its class in the providers of `module`, and, for an HTTP
  * trigger, its route in `controller` (as {@link controllerOf} chose it, with its text, none when
@@ -531,6 +561,8 @@ function routeIn(
  * serves `ForKey` (see {@link servesKey}), which a route of `access: "key"` is written with.
  * `scheduled`: its engine starts workflows on a schedule (see {@link servesSchedules}), without
  * which a `cron` trigger is refused.
+ * `users`: it has the guard of the signed-in users ({@link userGuardPathOf}), without which a
+ * route of `access: "user"` is refused.
  */
 export function createWorkflow(
   workflow: NewWorkflow,
@@ -540,13 +572,16 @@ export function createWorkflow(
     documented = false,
     keyed = false,
     scheduled = false,
-  }: { documented?: boolean; keyed?: boolean; scheduled?: boolean } = {},
+    users = false,
+  }: { documented?: boolean; keyed?: boolean; scheduled?: boolean; users?: boolean } = {},
 ): Creation {
   const refusal = checkNewWorkflow(workflow);
   if (refusal) return { refused: refusal };
   if (workflow.trigger.type === "cron" && !scheduled) {
     return { refused: say("create.noSchedules") };
   }
+  const forUser = workflow.trigger.type === "http" && workflow.trigger.access === "user";
+  if (forUser && !users) return { refused: say("create.noUsers") };
   try {
     const path = workflowPathOf(workflow);
     const own = aliasOf(path)!;
@@ -620,7 +655,7 @@ export function createWorkflow(
       }
     }
     files.splice(1, 0, { path: module.path, text: moduleText, added: false });
-    return { files };
+    return forUser ? askingForUser(files, className) : { files };
   } catch (error) {
     if (error instanceof Refusal) return { refused: error.message };
     throw error;

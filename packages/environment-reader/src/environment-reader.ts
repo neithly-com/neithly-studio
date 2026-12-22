@@ -476,14 +476,17 @@ export class EnvironmentReader {
         };
         try {
           const target = await item.target();
-          const meta = await this.admin.meta(target);
+          // Dev is deployed by the tool, and the console asks again right then: what was kept
+          // a minute ago is the code of before.
+          const fresh = target.dev === true;
+          const meta = await this.admin.meta(target, { fresh });
           if (meta.app && meta.app.id !== item.slug) {
             return await kept("mismatch");
           }
           if (!servesFeature(meta, "app")) {
             return await kept("outdated");
           }
-          const { app, at } = await this.admin.app(target);
+          const { app, at } = await this.admin.app(target, { fresh });
           await this.keep(item, app, at);
           return {
             applicationId: item.applicationId,
