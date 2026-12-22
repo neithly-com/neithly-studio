@@ -41,7 +41,8 @@ panel points out what is missing.
 ### A private column
 
 A column that holds a secret (a password hash, a token) is wrapped in `privateColumn`, imported
-from `@repo/db` (`../private-column` inside `packages/db`):
+from `@repo/db` (`../private-column` inside `packages/db`; a module takes it from
+`@repo/extension-sdk`):
 
 ```ts
 password_hash: privateColumn(text().notNull()),

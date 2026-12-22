@@ -41,7 +41,8 @@ qu'il crée, et le panneau Problèmes signale ce qui manque.
 ### Une colonne privée
 
 Une colonne qui garde un secret (un hash de mot de passe, un jeton) s'enveloppe dans
-`privateColumn`, importé de `@repo/db` (`../private-column` dans `packages/db`) :
+`privateColumn`, importé de `@repo/db` (`../private-column` dans `packages/db` ; un module le prend dans
+`@repo/extension-sdk`) :
 
 ```ts
 password_hash: privateColumn(text().notNull()),
