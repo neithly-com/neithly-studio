@@ -1,0 +1,90 @@
+# Mises à jour et sauvegardes
+
+Gardez l'outil à jour, et une copie de ce qu'il contient.
+
+## Mettre à jour
+
+La console signale une version plus récente : **Préférences → Version de l'outil** montre la version
+en cours, la plus récente, ce qu'elle apporte et les commandes ci-dessous, et la barre latérale
+affiche un lien « Nouvelle version » tant que vous ne l'avez pas installée. L'outil suit la branche
+dont son image est faite (`main`, les versions, pour `latest`) ; `UPDATE_CHANNEL` en fait suivre une
+autre. Il interroge GitHub une fois par jour, et ne dit rien s'il ne peut pas l'atteindre.
+`UPDATE_CHECK=off` l'en empêche.
+
+La nouvelle version migre la base à son démarrage, et ne peut pas revenir en arrière. Copiez d'abord
+la base :
+
+```bash
+docker exec -u postgres nocode pg_dump -Fc nocode > before.dump
+docker pull ghcr.io/neithly-com/nocode-platform:latest
+docker rm -f nocode
+```
+
+Avec Compose, lancez plutôt `docker compose pull && docker compose up -d`. Sinon lancez le même
+`docker run` qu'au début. Le volume `nocode-data` garde tout. Tirez le tag dont
+vous êtes parti : `staging`, `dev` ou une version. Une image construite vous-même se met à jour avec
+`git pull`, puis `docker build -t nocode .`, à la place de `docker pull`.
+
+### Depuis la console
+
+Avec le fichier Compose de [l'installation](installation.md#2-start-the-tool), l'updater est déjà là. Sans lui, il n'y a pas de bouton, et la
+section le dit : vous mettez à jour à la main, comme plus haut. Un outil lancé depuis ses sources ne
+connaît pas sa version et n'a pas de bouton non plus : mettez-le à jour avec `git pull`, puis
+relancez-le. Un conteneur **updater** à côté de l'outil le
+remplace pour vous, quand un administrateur choisit **Mettre à jour l'outil** dans **Préférences → Version
+de l'outil**. L'outil ne tient jamais le socket Docker : seul l'updater le tient, gardez-le donc sur
+un réseau privé et ne publiez jamais son port.
+
+Pour en ajouter un à un outil lancé avec `docker run` :
+
+```bash
+docker network create nocode-net
+docker network connect nocode-net nocode
+docker run -d --name nocode-updater --restart unless-stopped --network nocode-net \
+  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/nocode-backups:/backups \
+  -e UPDATER_SECRET=<un secret de 16 caractères ou plus> \
+  --entrypoint node ghcr.io/neithly-com/nocode-platform:latest /app/updater/src/main.ts
+```
+
+Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites son conteneur avec eux
+(`docker rm -f nocode`, puis le même `docker run` qu'au début, avec
+`-e UPDATER_URL=http://nocode-updater:3300 -e UPDATER_SECRET=<le même secret>` et
+`--network nocode-net`).
+
+Une mise à jour arrête l'outil quelques minutes : l'updater télécharge l'image, arrête l'outil, copie
+tout son volume dans le dossier `backups` (les trois dernières copies sont gardées, aussi grosses
+que le volume), refait le conteneur avec les mêmes réglages (un conteneur Compose le reste), et
+attend qu'il soit en bonne santé. Si
+la nouvelle version ne démarre pas bien, la précédente est relancée et la console le dit, avec le nom
+de la sauvegarde. **La base n'est pas restaurée toute seule** : la nouvelle version a pu la
+modifier, et la sauvegarde est à vous de l'utiliser. L'updater n'est pas mis à jour par ce bouton :
+lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
+
+## Sauvegarder
+
+`nocode-data` est la seule chose à sauvegarder : la base, les dépôts (la seule copie du code d'un
+projet sans remote), les certificats et les secrets. Outil arrêté, et sans ce qu'il peut refaire :
+
+```bash
+docker stop nocode
+docker run --rm -v nocode-data:/data -v "$PWD":/backup debian:trixie-slim \
+  tar czf /backup/nocode-data.tar.gz \
+  --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' \
+  --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
+docker start nocode
+```
+
+Pour la restaurer, sur un volume vide, outil arrêté :
+
+```bash
+docker run --rm -v nocode-data:/data -v "$PWD":/backup debian:trixie-slim \
+  tar xzpf /backup/nocode-data.tar.gz --numeric-owner -C /data
+```
+
+La sauvegarde contient vos secrets : gardez-la là où vous garderiez des mots de passe. Si vous ne
+copiez que la base, copiez aussi `/data/secrets.json`, sans lequel aucune clé enregistrée ne peut
+plus être ouverte :
+
+```bash
+docker exec nocode cat /data/secrets.json
+```

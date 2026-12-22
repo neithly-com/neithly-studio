@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createDb } from "./client";
 import { dbEnv } from "./env";
@@ -21,6 +21,16 @@ const count = async (tx: SeedDb, query: SQL) => {
   const { rows } = await tx.execute<{ count: number }>(query);
   return Number(rows[0]?.count);
 };
+
+/** The test ends by undoing itself: any other error is said with what Postgres answered. */
+async function expectRollback(reset: Promise<unknown>) {
+  const error = await reset.then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+  const { message } = (error as { cause?: { message?: string } } | undefined)?.cause ?? {};
+  expect(error, message).toBeInstanceOf(Rollback);
+}
 
 beforeAll(async () => {
   await db.execute(sql`create table ${table} (content text not null)`);
@@ -59,6 +69,43 @@ describe("« Réinitialiser la base » of the test mode", () => {
       // end piece:engine
       throw new Rollback();
     });
-    await expect(reset).rejects.toBeInstanceOf(Rollback);
+    await expectRollback(reset);
+  });
+
+  // Other tests share the database: theirs dropped under a reset made it fail (CI, 2026-12-22).
+  it("passes over a table dropped while it empties them", async () => {
+    const dropped = sql.identifier(`${name}_dropped`);
+    await db.execute(sql`create table ${dropped} (content text)`);
+    onTestFinished(async () => {
+      await db.execute(sql`drop table if exists ${dropped}`);
+    });
+    const { rows } = await db.execute<{ oid: number }>(
+      sql`select ${`${name}_dropped`}::regclass::oid as oid`,
+    );
+    const waiting = sql`select count(*) from pg_locks where not granted and relation = ${rows[0]!.oid}`;
+    let reset: Promise<void> | undefined;
+    await db.transaction(async (drop) => {
+      await drop.execute(sql`drop table ${dropped}`);
+      // Lists the table, its drop not committed yet, and waits for it at the truncate.
+      reset = db.transaction(async (tx) => {
+        await resetDatabase(tx);
+        throw new Rollback();
+      });
+      reset.catch(() => {});
+      await expect.poll(() => count(db, waiting)).toBeGreaterThan(0);
+    });
+    await expectRollback(reset!);
+  });
+
+  // A deadlock cannot be provoked on demand: a database that answers one stands for it.
+  it.each([
+    { code: "40P01", tried: 5 },
+    { code: "23505", tried: 1 },
+  ])("gives up on the error $code after $tried tries", async ({ code, tried }) => {
+    const failure = Object.assign(new Error("query failed"), { cause: { code } });
+    const transaction = vi.fn(() => Promise.reject(failure));
+
+    await expect(resetDatabase({ transaction } as unknown as SeedDb)).rejects.toBe(failure);
+    expect(transaction).toHaveBeenCalledTimes(tried);
   });
 });

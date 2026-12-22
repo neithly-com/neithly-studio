@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { exampleOf, fieldsOf, matching, rulesOf, typeOf } from "#src/lib/data/json-schema";
 
@@ -95,8 +96,16 @@ describe("a JSON Schema, read by the console", () => {
     });
     expect(exampleOf({ type: "string", example: "ABC-1" })).toBe("ABC-1");
     expect(exampleOf({ type: "array", items: { type: "string", format: "uuid" } })).toEqual([
-      "00000000-0000-0000-0000-000000000000",
+      "00000000-0000-4000-8000-000000000000",
     ]);
+  });
+});
+
+describe("the example of a UUID", () => {
+  it("is taken by a route that asks for a UUID, of version 4 too", () => {
+    const example = exampleOf({ type: "string", format: "uuid" });
+    expect(z.uuid().safeParse(example).success).toBe(true);
+    expect(z.uuidv4().safeParse(example).success).toBe(true);
   });
 });
 

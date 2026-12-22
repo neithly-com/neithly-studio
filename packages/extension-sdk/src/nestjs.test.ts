@@ -22,6 +22,8 @@ import {
   NodeError,
   nodeCalls,
   nodeRunner,
+  type SignedIn,
+  type PersonCheck,
 } from "./nestjs";
 
 const STORE = Symbol("STORE");
@@ -162,6 +164,27 @@ describe("the routes of an extension in a NestJS app", () => {
     ).toBe(204);
   });
 
+  it("follows what the app knows of the person once it gives a check: its role, its refusal", async () => {
+    const nest = await app([demo()]);
+    const seen: unknown[] = [];
+    nest.get(EXTENSION_USERS).checkPeople(async (signedIn: SignedIn) => {
+      seen.push(signedIn);
+      return signedIn.user.id === "eve"
+        ? { refused: { status: 403, message: "This account is blocked" } }
+        : { role: signedIn.user.id === "ada" ? "admin" : null };
+    });
+    const get = (path: string, bearer: string) =>
+      request(nest.getHttpServer()).get(path).set("authorization", `Bearer ${bearer}`);
+
+    // The role is that of the app, whatever the module says of itself.
+    expect((await get("/admin", "ada:user")).status).toBe(204);
+    expect((await get("/admin", "bob:admin")).status).toBe(403);
+    expect((await get("/me", "bob:admin")).status).toBe(200);
+    expect((await get("/me", "eve:admin")).status).toBe(403);
+    expect((await request(nest.getHttpServer()).get("/me")).status).toBe(401);
+    expect(seen[0]).toEqual({ user: { id: "ada", roles: ["user"] }, extension: "demo" });
+  });
+
   it("asks the key of the app, lends the services, and limits the rate", async () => {
     const server = (await app([demo()])).getHttpServer();
     expect((await request(server).get("/keyed/7")).status).toBe(401);
@@ -249,6 +272,24 @@ describe("the routes of an extension in a NestJS app", () => {
     const users = nest.get<{ userOf: (request: unknown) => Promise<unknown> }>(EXTENSION_USERS);
     const user = await users.userOf({ headers: { authorization: "Bearer ada:user" }, socket: {} });
     expect(user).toEqual({ id: "ada", roles: ["user"] });
+  });
+
+  it("tells them what the app knows of the caller: its role, and no one when it refuses them", async () => {
+    const nest = await app([demo()]);
+    const users = nest.get<{
+      userOf: (request: unknown) => Promise<unknown>;
+      checkPeople: (check: PersonCheck) => void;
+    }>(EXTENSION_USERS);
+    users.checkPeople(async ({ user }) =>
+      user.id === "ada"
+        ? { role: "seller" }
+        : { refused: { status: 403, message: "This account is blocked" } },
+    );
+    const as = (bearer: string) =>
+      users.userOf({ headers: { authorization: `Bearer ${bearer}` }, socket: {} });
+
+    expect(await as("ada:admin")).toEqual({ id: "ada", roles: ["seller"] });
+    expect(await as("bob:admin")).toBeNull();
   });
 });
 

@@ -2,16 +2,12 @@
 
 For people who build applications with the tool. No knowledge of its own code is needed.
 
-1. [Installation](installation.md): run it, update it, back it up.
-2. [Your first project](first-project.md): from an empty page to a running workflow.
-3. [Projects and repositories](projects.md): applications, extensions, branches, remotes, merge
-   requests.
-4. [The editor](editor.md): workflows, tables, events, code and commits.
-5. [Workflows](workflows.md): steps, waits, failures, versions.
-6. [Environments](environments.md): Local, Dev, Staging and Production.
-7. [Runs and monitoring](runs.md): find what happened, and act on it.
-8. [Working on the code yourself](your-code.md): the repository, its commands, leaving the tool.
-9. [Working with an AI assistant](ai-assistants.md): let an assistant read your projects.
+## Where to start
+
+- [Your first project](first-project.md): from an empty page to a running workflow.
+- [Workflows](workflows.md): steps, waits, failures and versions.
+- [Environments](environments.md): Local, Dev, Staging and Production.
+- [Working on the code yourself](your-code.md): the repository, its commands, leaving the tool.
 
 ## Words used
 
@@ -40,3 +36,4 @@ account asks your current password again.
 If you forget your password, ask an admin: in **People** they make a link for you, which works once for
 an hour. Open it and choose a new password.
 Press `Ctrl K` to go anywhere, and `?` to see the keyboard shortcuts.
+On a page of the guide, press `/` to search it.

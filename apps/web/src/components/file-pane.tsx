@@ -643,14 +643,19 @@ export function FilePane({
     // What the field table refuses: a name another field has, a schema in code.
     const checked = editWorkflow(path, text, edit);
     if ("refused" in checked) return checked.refused;
+    // TypeScript does not answer, or does not link the name (a branch with no dependencies): the
+    // name changes in this file alone and says so, rather than staying in the form only.
+    const inFileOnly = async () => {
+      const refused = await visual.edit(edit);
+      if (refused === undefined) {
+        commands.say(t("code.fieldNotFollowed", { name: key.name, next: edit.name }));
+      }
+      return refused;
+    };
     if (languageServer?.status === "ready") {
-      return commands.renameAt(key.from, key.name, edit.name);
+      return commands.renameAt(key.from, key.name, edit.name, inFileOnly);
     }
-    const refused = await visual.edit(edit);
-    if (refused === undefined) {
-      commands.say(t("code.fieldNotFollowed", { name: key.name, next: edit.name }));
-    }
-    return refused;
+    return inFileOnly();
   };
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
@@ -672,17 +677,20 @@ export function FilePane({
       const text = elementFile?.text ?? "";
       const key = keyOffset(text, column.name, column.at.from);
       if (key === undefined) return Promise.resolve(t("file.columnInCode"));
-      if (languageServer?.status === "ready") return commands.renameAt(key, column.name, next);
-      // TypeScript does not answer (the branch is not installed, or it is not responding): the
-      // name changes in this file, as a field's does, rather than going back to the old one.
-      return visual
-        .edit({ kind: "column-name", at: column.at.from, name: next })
-        .then((refused) => {
+      // TypeScript does not answer or does not link the name (the branch is not installed, or it
+      // is not responding): the name changes in this file, as a field's does, rather than going
+      // back to the old one.
+      const inFileOnly = () =>
+        visual.edit({ kind: "column-name", at: column.at.from, name: next }).then((refused) => {
           if (refused === undefined) {
             commands.say(t("code.fieldNotFollowed", { name: column.name, next }));
           }
           return refused;
         });
+      if (languageServer?.status === "ready") {
+        return commands.renameAt(key, column.name, next, inFileOnly);
+      }
+      return inFileOnly();
     },
   };
   const onAddField: AddField = (name) =>
@@ -983,6 +991,9 @@ export function FilePane({
           : [];
       }),
     );
+    // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
+    const text = wordsOf("text");
+    const userFields = { id: text, name: text, role: "Role" };
     const tools = toolNames(outline.text);
     // An event, a table or a function the file imports has no type written: the selector said
     // nothing of it (TB-10, #462). It says what it is.
@@ -1023,7 +1034,13 @@ export function FilePane({
       namesAt: (offset, call) =>
         namesAt(outline.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) => (name.whole ? { ...name, fieldTypes } : withColumns(name))),
+          .map((name) =>
+            name.origin === "user"
+              ? { ...name, fieldTypes: userFields }
+              : name.whole
+                ? { ...name, fieldTypes }
+                : withColumns(name),
+          ),
       inputFields: started ? started.fields : input.map((field) => field.name),
       eventFields: (node) =>
         node.kind === "launch"
@@ -2261,11 +2278,12 @@ export function FilePane({
                 routeAccess={
                   index.drafts && (
                     <RouteAccess
-                      projectId={project.id}
+                      project={project}
                       branch={branch}
                       drafts={index.drafts}
                       workflow={workflow}
                       locked={locked}
+                      onEdit={onWorkflowEdit}
                     />
                   )
                 }

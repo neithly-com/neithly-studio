@@ -27,6 +27,7 @@ export const KEYMAP = {
   runs: { keys: "g r" },
   settings: { keys: "g s" },
   account: { keys: "g a" },
+  guideSearch: { keys: "/" },
   next: { keys: "j" },
   previous: { keys: "k" },
   open: { keys: "enter" },
@@ -70,6 +71,7 @@ export const KEYMAP_GROUPS: {
       "runs",
       "settings",
       "account",
+      "guideSearch",
     ],
   },
   {

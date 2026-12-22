@@ -140,6 +140,33 @@ export function actionRows(actions: readonly StepAction[]): ActionRow[] {
             kind: "return",
           },
         ];
+      case "fail": {
+        // « Échouer 400 « message » »: what it does, whole in the tooltip of the row.
+        const failure = [
+          i18n.t("parts:kinds.fail"),
+          action.status,
+          action.message === undefined
+            ? undefined
+            : i18n.t("parts:quoted", { text: action.message }),
+        ]
+          .filter((part) => part !== undefined)
+          .join(" ");
+        // Behind an `if`, the condition leads: it is what decides.
+        return [
+          {
+            icon: OctagonX,
+            label:
+              action.when === undefined ? i18n.t("parts:kinds.fail") : i18n.t("parts:kinds.if"),
+            detail:
+              action.when === undefined
+                ? failure.slice(failure.indexOf(" ") + 1)
+                : `${action.when} · ${failure}`,
+            mono: action.when !== undefined,
+            at: action.at,
+            kind: "fail",
+          },
+        ];
+      }
       case "code":
         return [
           {
@@ -169,7 +196,9 @@ export function actionSummary(rows: readonly ActionRow[]) {
         ? `${row.label} ${row.detail.split(" · ")[0]}`
         : row.kind === "emit" && row.detail
           ? `${row.label} ${row.detail}`
-          : row.label,
+          : row.kind === "fail"
+            ? i18n.t("parts:kinds.fail")
+            : row.label,
     );
   return { shown: words.join(" · "), more: Math.max(0, rows.length - FOLDED_BEYOND) };
 }

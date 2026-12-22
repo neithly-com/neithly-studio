@@ -2038,6 +2038,19 @@ export class Repository {
     return exitCode === 1;
   }
 
+  /** The files that differ from a commit to another, whatever the change. */
+  async changedNames(from: string, to: string) {
+    const { stdout } = await this.git([
+      "diff",
+      "--name-only",
+      "--no-ext-diff",
+      "-z",
+      objectId(from),
+      objectId(to),
+    ]);
+    return stdout.toString().split("\0").filter(Boolean);
+  }
+
   /** The files a folder has in a commit and had not in another, those only moved left out. */
   async addedFiles(from: string, to: string, folder: string) {
     const { stdout } = await this.git([

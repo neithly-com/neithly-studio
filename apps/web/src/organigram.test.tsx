@@ -32,7 +32,35 @@ const RESERVE = "apps/api/src/orders/workflows/reserve-stock.workflow.ts";
 const REMIND = "apps/api/src/orders/workflows/remind-order.workflow.ts";
 /** A switch of three cases: two labels sharing a case, a case that fails, a default that goes on. */
 const SORT = "apps/api/src/orders/workflows/sort-order.workflow.ts";
+/** A step written in code that refuses before it writes: its refusals are rows, not code. */
+const BOOK = "apps/lending/src/reserve-item.workflow.ts";
 const files: Record<string, string> = {
+  [BOOK]: `import { BadRequestException, ConflictException, Inject } from "@nestjs/common";
+import { type Db, ordersTable } from "@repo/db";
+import { Step } from "@repo/workflow";
+import { eq } from "drizzle-orm";
+
+import { Workflow } from "#src/workflows/workflow.decorator";
+import { WORKFLOW_DB } from "#src/workflows/workflows.module";
+
+@Workflow({ slug: "reserve-item", trigger: { type: "manual" } })
+export class ReserveItemWorkflow {
+  constructor(@Inject(WORKFLOW_DB) private readonly db: Db) {}
+
+  async run(input: { itemId: string; endDate: string; startDate: string }) {
+    return await this.book(input);
+  }
+
+  @Step({ transactional: true })
+  async book(input: { itemId: string; endDate: string; startDate: string }) {
+    if (input.endDate < input.startDate) throw new BadRequestException("End date is before start date");
+    const clash = await this.db.select({ id: ordersTable.id }).from(ordersTable).where(eq(ordersTable.id, input.itemId));
+    if (clash.length > 0) throw new ConflictException("Item already reserved for these dates");
+    const [row] = await this.db.insert(ordersTable).values({ id: input.itemId }).returning();
+    return { id: row?.id };
+  }
+}
+`,
   [SORT]: `import { sleep, Step, Workflow, WorkflowError } from "@repo/workflow";
 
 @Workflow({ slug: "sort-order", trigger: { type: "manual" } })
@@ -654,6 +682,32 @@ describe("the actions of a step in the organigramme", () => {
     await expect.element(summary).toBeVisible();
     await chevron.click();
     await expect.element(actions).toBeVisible();
+  });
+
+  it("draws the refusals of a step written in code as rows of their own, the condition first", async () => {
+    setPreferences({ editorView: "organigram" });
+    const screen = await open(BOOK);
+    const chart = screen.getByRole("group", { name: "Organigramme de reserve-item" });
+    await chart.getByRole("button", { name: /^Déplier les actions de book/ }).click();
+    const actions = chart.getByRole("list", { name: "Actions de book" });
+    // No « Code » left in it: each check is a row, red, and says what it does.
+    await expect
+      .element(
+        actions.getByRole("button", {
+          name: "Si input.endDate < input.startDate · Échouer 400 « End date is before start date »",
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    await expect
+      .element(
+        actions.getByRole("button", {
+          name: "Si clash.length > 0 · Échouer 409 « Item already reserved for these dates »",
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    expect(actions.getByRole("button", { name: /^Code/ }).elements()).toHaveLength(0);
   });
 
   it("opens the drawer of the step on an action chosen from its box, its code under the pointer", async () => {

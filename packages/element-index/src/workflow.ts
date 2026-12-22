@@ -766,7 +766,7 @@ class OutlineReader {
         this.klass,
         this.imports,
       );
-      const action = query ? undefined : this.action(statement);
+      const action = query ? undefined : (this.guard(statement) ?? this.action(statement));
       if (!query && !action) {
         code.push(statement);
         continue;
@@ -790,6 +790,42 @@ class OutlineReader {
       0,
     );
     return rows > 1 ? actions : undefined;
+  }
+
+  /** `if (…) throw new X(status, message)` or a bare `throw`, as a refusal. */
+  private guard(statement: SyntaxNode): StepAction | undefined {
+    const at = this.source.at(statement);
+    let thrown: SyntaxNode | undefined;
+    let when: string | undefined;
+    if (statement.name === "ThrowStatement") thrown = statement;
+    else if (statement.name === "IfStatement") {
+      const { test, thenBranch, elseBranch } = ifBranches(statement);
+      if (elseBranch || !thenBranch) return undefined;
+      const only =
+        thenBranch.name === "Block" && children(thenBranch).length === 1
+          ? children(thenBranch)[0]
+          : thenBranch;
+      if (only?.name !== "ThrowStatement") return undefined;
+      thrown = only;
+      const inner = test?.name === "ParenthesizedExpression" ? children(test)[0] : undefined;
+      when = inner ? this.source.of(inner) : undefined;
+    }
+    const made = thrown?.getChild("NewExpression");
+    const name = made?.getChild("VariableName");
+    if (!thrown || !made || !name) return undefined;
+    const known = NEST_STATUS[this.source.of(name)];
+    const [first, second] = argumentsOf(made);
+    const isWorkflow = this.source.of(name) === "WorkflowError";
+    const status = isWorkflow ? this.source.literal(first) : known;
+    const message = this.source.string(isWorkflow ? second : first);
+    if (known === undefined && !isWorkflow) return undefined;
+    return {
+      kind: "fail",
+      at,
+      ...(typeof status === "number" ? { status } : {}),
+      ...(message === undefined ? {} : { message }),
+      ...(when === undefined ? {} : { when }),
+    };
   }
 
   /** A statement the reader knows as an action, but a query: a call, an emission, a return. */
@@ -1021,11 +1057,14 @@ class OutlineReader {
   private failure(node: SyntaxNode): OutlineNode {
     const thrown = node.getChild("NewExpression");
     const callee = thrown?.getChild("VariableName");
-    if (!thrown || !callee || this.source.of(callee) !== "WorkflowError") {
+    const named = callee ? this.source.of(callee) : undefined;
+    if (!thrown || !named || (named !== "WorkflowError" && NEST_STATUS[named] === undefined)) {
       return { kind: "code", at: this.source.at(node) };
     }
-    const [status, message] = argumentsOf(thrown);
-    const code = this.source.literal(status);
+    // `new ConflictException("…")` has the message first, its status in its name.
+    const [status, message] =
+      named === "WorkflowError" ? argumentsOf(thrown) : [undefined, argumentsOf(thrown)[0]];
+    const code = named === "WorkflowError" ? this.source.literal(status) : NEST_STATUS[named];
     const text = this.source.string(message);
     return {
       kind: "fail",
@@ -1039,6 +1078,19 @@ class OutlineReader {
     };
   }
 }
+
+/**
+ * The exceptions of Nest that answer with a status, as a workflow written in plain code throws them
+ * (ADR 0023): shown as a failure with that status, as `WorkflowError(status, message)` is.
+ */
+const NEST_STATUS: Record<string, number> = {
+  BadRequestException: 400,
+  UnauthorizedException: 401,
+  ForbiddenException: 403,
+  NotFoundException: 404,
+  ConflictException: 409,
+  UnprocessableEntityException: 422,
+};
 
 /** The keyed calls and the emissions of an outline, at any depth. */
 export function walkOutline(outline: OutlineNode[], visit: (node: OutlineNode) => void) {

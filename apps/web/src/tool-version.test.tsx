@@ -51,7 +51,7 @@ describe("the version of the tool", () => {
     // The guide is named twice: by the row of the update, and by the commands to run.
     await expect
       .element(section.getByRole("link", { name: "guide d'installation" }).last())
-      .toHaveAttribute("href", expect.stringContaining("/help/installation"));
+      .toHaveAttribute("href", expect.stringContaining("/help/updates"));
   });
 
   it("lists the changes of a branch, with how many are not shown", async () => {
@@ -150,7 +150,7 @@ describe("the update button", () => {
       .toBeVisible();
     await expect
       .element(screen.getByRole("link", { name: "guide d'installation" }).first())
-      .toHaveAttribute("href", expect.stringContaining("/help/installation"));
+      .toHaveAttribute("href", expect.stringContaining("/help/updates"));
     expect(screen.getByRole("button", { name: "Mettre à jour l'outil" }).elements()).toHaveLength(
       0,
     );

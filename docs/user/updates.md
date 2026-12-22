@@ -1,0 +1,86 @@
+# Updates and backups
+
+Keep the tool up to date, and keep a copy of what it holds.
+
+## Update
+
+The console tells you when a newer version is out: **Preferences → Version of the tool** shows the
+version that runs, the newer one, what it brings and the commands below, and the sidebar shows a
+"New version" link until you update. The tool follows the branch its image was made from (`main`,
+the releases, for `latest`); set `UPDATE_CHANNEL` to follow another one. It asks GitHub once a day,
+and says nothing when it cannot reach it. Set `UPDATE_CHECK=off` to never ask.
+
+The new version migrates the database as it starts, and cannot go back. Copy the database first:
+
+```bash
+docker exec -u postgres nocode pg_dump -Fc nocode > before.dump
+docker pull ghcr.io/neithly-com/nocode-platform:latest
+docker rm -f nocode
+```
+
+With Compose, run `docker compose pull && docker compose up -d` instead. Otherwise run the same
+`docker run` as at the start. The volume `nocode-data` keeps everything. Pull the
+tag you started from: `staging`, `dev` or a release. An image you built yourself is updated with
+`git pull`, then `docker build -t nocode .`, in place of `docker pull`.
+
+### From the console
+
+With the Compose file of [the installation](installation.md#2-start-the-tool), the updater is already there. Without it, there is no button, and
+the section says so: you update by hand as above. A tool run from its sources does not know its
+version, so it has no button either: update it with `git pull` and start it again. An **updater** container next to the tool replaces it for you, when
+an admin chooses **Update the tool** in **Preferences → Version of the tool**. The tool never holds
+the Docker socket: only the updater does, so keep it on a private network and never publish its port.
+
+To add one to a tool started with `docker run`:
+
+```bash
+docker network create nocode-net
+docker network connect nocode-net nocode
+docker run -d --name nocode-updater --restart unless-stopped --network nocode-net \
+  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/nocode-backups:/backups \
+  -e UPDATER_SECRET=<a secret of 16 characters or more> \
+  --entrypoint node ghcr.io/neithly-com/nocode-platform:latest /app/updater/src/main.ts
+```
+
+Then give the tool the same secret and the address of the updater, and make its container again with
+them (`docker rm -f nocode`, then the same `docker run` as at the start, with
+`-e UPDATER_URL=http://nocode-updater:3300 -e UPDATER_SECRET=<the same secret>` and
+`--network nocode-net`).
+
+An update stops the tool for a few minutes: the updater fetches the image, stops the tool, copies
+its whole volume to the `backups` folder (the three latest copies are kept, as large as the
+volume), makes the container again from the same settings (a Compose container stays one), and
+waits until it is healthy. If the new
+version does not start well, the previous one is started again and the console says so, with the
+name of the backup. **The database is not restored by itself**: the new version may have changed it,
+and the backup is yours to use. The updater is not updated by this button: run
+`docker compose pull updater && docker compose up -d updater` from time to time.
+
+## Back up
+
+`nocode-data` is the only thing to back up: the database, the repositories (the only copy of the
+code of a project without a remote), the certificates and the secrets. With the tool stopped, and
+without what it can make again:
+
+```bash
+docker stop nocode
+docker run --rm -v nocode-data:/data -v "$PWD":/backup debian:trixie-slim \
+  tar czf /backup/nocode-data.tar.gz \
+  --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' \
+  --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
+docker start nocode
+```
+
+To restore it, on an empty volume, with the tool stopped:
+
+```bash
+docker run --rm -v nocode-data:/data -v "$PWD":/backup debian:trixie-slim \
+  tar xzpf /backup/nocode-data.tar.gz --numeric-owner -C /data
+```
+
+The backup holds your secrets: keep it where you would keep passwords. If you only copy the
+database, also copy `/data/secrets.json`, without which no saved key can be opened again:
+
+```bash
+docker exec nocode cat /data/secrets.json
+```

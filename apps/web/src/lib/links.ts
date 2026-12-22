@@ -47,7 +47,7 @@ export const peopleLink = () => linkOptions({ to: "/people" });
  * a project is open; `view` the tab, installed or the marketplace.
  */
 export const extensionsLink = (
-  search: { project?: string; view?: "installed" | "discover" } = {},
+  search: { project?: string; view?: "installed" | "discover"; q?: string } = {},
 ) => linkOptions({ to: "/extensions", search });
 
 /**
@@ -65,7 +65,8 @@ export const extensionLink = (
 ) => linkOptions({ to: "/extensions/$extension", params: { extension }, search });
 
 /** The help page on the versions of a workflow (ADR 0022). */
-export const versionsHelpLink = () => linkOptions({ to: "/help/versions" });
+export const versionsHelpLink = () =>
+  linkOptions({ to: "/help/$page", params: { page: "versions" } });
 
 /** The guided page of a new project. */
 export const newProjectLink = () => linkOptions({ to: "/projects/new" });

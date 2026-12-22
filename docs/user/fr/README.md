@@ -3,16 +3,12 @@
 Pour les personnes qui construisent des applications avec l'outil. Il n'y a pas besoin de connaître
 son propre code.
 
-1. [Installation](installation.md) : le lancer, le mettre à jour, le sauvegarder.
-2. [Votre premier projet](first-project.md) : d'une page vide à un workflow qui tourne.
-3. [Projets et dépôts](projects.md) : applications, extensions, branches, remotes, demandes de
-   fusion.
-4. [L'éditeur](editor.md) : workflows, tables, événements, code et commits.
-5. [Workflows](workflows.md) : étapes, attentes, échecs, versions.
-6. [Environnements](environments.md) : Local, Dev, Staging et Production.
-7. [Runs et monitoring](runs.md) : retrouver ce qui s'est passé, et agir.
-8. [Travailler soi-même sur le code](your-code.md) : le dépôt, ses commandes, quitter l'outil.
-9. [Travailler avec un assistant IA](ai-assistants.md) : laisser un assistant lire vos projets.
+## Par où commencer
+
+- [Votre premier projet](first-project.md) : d'une page vide à un workflow qui tourne.
+- [Workflows](workflows.md) : étapes, attentes, échecs et versions.
+- [Environnements](environments.md) : Local, Dev, Staging et Production.
+- [Travailler soi-même sur le code](your-code.md) : le dépôt, ses commandes, quitter l'outil.
 
 ## Les mots employés
 
@@ -40,3 +36,4 @@ l'adresse, ou supprimer le compte, redemande votre mot de passe actuel.
 Si vous oubliez votre mot de passe, demandez à un administrateur : dans **Personnes**, il vous fait un lien qui
 ne sert qu'une fois, pendant une heure. Ouvrez-le et choisissez un nouveau mot de passe.
 Appuyez sur `Ctrl K` pour aller n'importe où, et sur `?` pour voir les raccourcis clavier.
+Sur une page du guide, appuyez sur `/` pour y chercher.
