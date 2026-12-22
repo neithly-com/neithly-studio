@@ -41,7 +41,9 @@ changé une table, puis redéploie Dev.
 ## 4. Le lancer
 
 Choisissez **Ouvrir le mode test** en haut de l'éditeur, puis Dev. Choisissez votre workflow,
-remplissez la requête et envoyez-la. La réponse s'affiche sous la requête.
+remplissez la requête et envoyez-la. La réponse s'affiche sous la requête. Pour une route,
+**Ajouter un en-tête** envoie vos propres en-têtes. Le mode test dit quel commit tourne sur Dev, ou
+que Dev se déploie. Un run ouvert montre ce qu'il a reçu, et ce qu'il a rendu ou pourquoi il a échoué.
 
 Un workflow qui répond dans la requête ne laisse pas de run. Pour voir un run durable, créez un
 workflow lancé par un **événement**, puis émettez cet événement depuis le mode test (le bord gauche du panneau de droite se tire pour l'élargir, la largeur est gardée) : le run

@@ -706,6 +706,41 @@ describe("the test mode of the editor", () => {
     await expect.element(screen.getByText("HTTP 201")).toBeVisible();
   });
 
+  it("sends the headers added to a request, and none for a row left empty", async () => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    const add = screen.getByRole("button", { name: "Ajouter un en-tête" });
+    await add.click();
+    await add.click();
+    await screen.getByLabelText("Nom de l'en-tête 1").fill("Authorization");
+    await screen.getByLabelText("Valeur de l'en-tête 1").fill("Bearer abc");
+    await screen.getByLabelText("Nom de l'en-tête 2").fill("Not a name");
+    await expect.element(screen.getByRole("button", { name: "Envoyer la requête" })).toBeDisabled();
+    await screen.getByRole("button", { name: "Retirer l'en-tête 2" }).click();
+    await add.click();
+    await screen.getByRole("button", { name: "Envoyer la requête" }).click();
+
+    await expect
+      .poll(() => asked.find((call) => call.path === "request")?.body)
+      .toMatchObject({ headers: { Authorization: "Bearer abc" } });
+  });
+
+  // The run of another workflow stayed, and what a run was given read only in the console.
+  it("shows what the run was given, and no run of another workflow once one is chosen", async () => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByRole("region", { name: "Entrée" }))
+      .toMatchTextContent('"order_id": "o-1"');
+
+    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await expect
+      .element(screen.getByText(/^Aucun run de create-order : il répond dans la requête/))
+      .toBeVisible();
+    expect(screen.getByRole("region", { name: "Entrée" }).query()).toBeNull();
+  });
+
   // Under a request refused before it was sent, the green « HTTP 201 » of the one before read as its
   // own (test of 2026-12-15, K20).
   it("says an answer is of the request before once the request changes (K20)", async () => {
@@ -1390,6 +1425,40 @@ describe("the test mode of Dev, through the tool", () => {
     await expect
       .element(screen.getByLabelText("Corps (JSON)"))
       .toHaveValue(JSON.stringify({ reason: "texte" }, null, 2));
+  });
+
+  it("says which commit Dev runs, and which one it is deploying", async () => {
+    let deploying = false;
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: "c".repeat(40),
+          commit: "a".repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: deploying
+            ? {
+                id: "0198f0b2-0000-7000-8000-0000000000bc",
+                kind: "dev",
+                branch: "dev",
+                commit: "c".repeat(40),
+                status: "running",
+                createdAt: "2026-12-09T10:00:00.000Z",
+                startedAt: "2026-12-09T10:00:00.000Z",
+                endedAt: null,
+                steps: [],
+              }
+            : null,
+          applications: [],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText(/^Code de Dev : dev · aaaaaaa/)).toBeVisible();
+
+    deploying = true;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
+    await expect.element(screen.getByText(/^Dev se déploie : dev · ccccccc/)).toBeVisible();
   });
 
   // « Aucun workflow à lancer » for a workflow still in drafts (test of 2026-12-13).

@@ -16,7 +16,12 @@
     "open": "Open in the console",
     "none": "No runs in {{environment}}: launch a workflow, on the right.",
     "shownHere": "The run you launch shows here, step by step.",
-    "inRequest": "A workflow that responds in the request leaves none: its answer shows under the request, on the right."
+    "inRequest": "A workflow that responds in the request leaves none: its answer shows under the request, on the right.",
+    "input": "Input",
+    "output": "Output",
+    "error": "Error",
+    "noneOf": "No run of <code>{{workflow}}</code>.",
+    "noneOfInRequest": "No run of <code>{{workflow}}</code>: it responds in the request, its answer shows on the right."
   },
   "launch": {
     "panel": "Launch and inspect",
@@ -119,5 +124,17 @@
     "hint": "<code>{{workflow}}</code> is disabled in {{environment}}: no run will start, even if its event is emitted.",
     "enable": "Enable again",
     "refused": "{{workflow}} is disabled in {{environment}}: enable it again for it to take new runs."
+  },
+  "running": {
+    "code": "Code of {{environment}}: <code>{{branch}} · {{commit}}</code> · <when/>",
+    "deploying": "{{environment}} is deploying: <code>{{branch}} · {{commit}}</code>. The list updates when it ends."
+  },
+  "headers": {
+    "title": "Headers",
+    "add": "Add a header",
+    "name": "Name of header {{number}}",
+    "value": "Value of header {{number}}",
+    "remove": "Remove header {{number}}",
+    "badName": "A header name takes letters, digits and dashes."
   }
 }
