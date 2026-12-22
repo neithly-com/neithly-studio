@@ -267,9 +267,11 @@
     },
     "none": {
       "heading": "No application in {{name}}",
-      "body": "Its workflows and runs will show here once an application is deployed."
+      "body": "Its workflows and runs will show here once an application is deployed.",
+      "hosted": "Host it yourself, then connect its address and admin key."
     },
     "seeDeployment": "See the deployment",
+    "guide": "Guide",
     "settings": "Environment settings",
     "openEditor": "Open the editor",
     "noApi": {

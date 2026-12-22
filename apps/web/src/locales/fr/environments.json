@@ -282,9 +282,11 @@
     },
     "none": {
       "heading": "Aucune application dans {{name}}",
-      "body": "Ses workflows et ses runs apparaîtront ici une fois une application déployée."
+      "body": "Ses workflows et ses runs apparaîtront ici une fois une application déployée.",
+      "hosted": "Hébergez-la de votre côté, puis reliez son adresse et sa clé d'admin."
     },
     "seeDeployment": "Voir le déploiement",
+    "guide": "Guide",
     "settings": "Réglages de l'environnement",
     "openEditor": "Ouvrir l'éditeur",
     "noApi": {
