@@ -17,6 +17,13 @@ export class WorkflowError extends Error {
  */
 export class WorkflowBusy extends WorkflowError {}
 
+/** What a transaction block cannot hold, said to whoever wrote the workflow. */
+export function notInTransaction(what: string, block: string) {
+  return new Error(
+    `${what} cannot be called in the transaction ${block}: move it out of the block`,
+  );
+}
+
 /**
  * Once a statement failed, Postgres refuses the rest of the transaction: what the function of a
  * step caught is no longer a failure the engine can tell from its own. Gives the failure to report
