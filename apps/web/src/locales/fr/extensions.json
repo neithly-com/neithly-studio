@@ -15,7 +15,10 @@
   },
   "import": "Importer une extension",
   "noMatch": "Aucune extension ne correspond à ces filtres. <button>Effacer les filtres</button>",
-  "none": "Aucune extension n'est encore installée. Les extensions officielles, comme FastAPI, sont dans le dépôt neithly-com/nocode-platform-extensions : importez-les avec « Importer une extension ».",
+  "none": {
+    "title": "Aucune extension installée",
+    "text": "Les extensions officielles, comme FastAPI, sont dans le dépôt neithly-com/nocode-platform-extensions."
+  },
   "loading": "Chargement des extensions…",
   "failed": "Les extensions n'ont pas pu être chargées.",
   "stale": "Les extensions n'ont pas pu être actualisées : cette liste n'est peut-être plus à jour.",
@@ -218,7 +221,10 @@
   },
   "market": {
     "loading": "Lecture de la marketplace…",
-    "failed": "La marketplace n'a pas pu être lue. Une extension peut toujours être importée depuis son dépôt GitHub.",
+    "unreachable": {
+      "title": "Le catalogue est injoignable",
+      "text": "L'outil n'arrive pas à le lire pour l'instant. Vous pouvez importer une extension depuis GitHub."
+    },
     "stale": "La marketplace ne répond pas : voici la liste qu'elle a donnée",
     "search": "Chercher dans la marketplace",
     "shelf": "Rayon",
