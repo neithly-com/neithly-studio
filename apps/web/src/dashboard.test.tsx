@@ -29,6 +29,7 @@ import {
   LOCAL,
   MAIN_API,
   onTheTool,
+  PRODUCTION,
   project,
   run,
   runs,
@@ -200,6 +201,56 @@ const worker = mockApi(
 const page = "/projects/boutique/environments/local";
 
 describe("the dashboard of an environment", () => {
+  // Web apps alone have no API: their state is on the dashboard, not a card in its place.
+  it("shows web apps alone while they answer, and the card once they do not", async () => {
+    const clock = pollingClock();
+    let site: object = { state: "up", http: { status: 200 } };
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...boutique,
+            environments: boutique.environments.map((environment) =>
+              environment.id === PRODUCTION
+                ? {
+                    ...environment,
+                    deployments: [
+                      {
+                        applicationId: SITE,
+                        url: "https://boutique.example",
+                        connected: true,
+                        keySetAt: null,
+                      },
+                    ],
+                  }
+                : environment,
+            ),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+        HttpResponse.json({
+          ...health,
+          applications: [
+            { applicationId: SITE, self: null, revision: null, figures: null, ...site },
+          ],
+          environment: { state: "none" },
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/environments/production");
+
+    await expect.element(screen.getByRole("region", { name: "Santé" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: /Production/, level: 2 }).elements()).toEqual([]);
+
+    site = { state: "unreachable", http: null };
+    clock.advance(POLL_MS.environment);
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Production ne répond pas" }))
+      .toBeVisible();
+  });
+
   it("says how the environment does: its applications, its failures and the workflows that failed, what is late", async () => {
     const screen = await renderApp(page);
     const band = screen.getByRole("region", { name: "Santé" });

@@ -55,6 +55,7 @@ forms; this guide says how they look and respond.
 - Several choices among a list that grows with the project (the columns of an index, the values to keep, the applications of an extension) are a `MultiCombobox` (`components/ui/multi-combobox.tsx`): a search bar whose picks are chips, movable when their order means something. A list of loose boxes to tick is for a few fixed options, never for names of the code.
 - The projects of a person or of an invitation are a list of boxes under a search (`components/people/access-fields.tsx`): whoever gives access must see what is given and what is not.
 - An action the viewer may never do is not shown (their own removal, a project to create when they are not an admin). One that is only blocked for now stays, disabled, and says why.
+- A reader sees all that a page holds and nothing that writes: a button, a menu entry, a hint or a card that only serves to write goes in `WritersOnly` (`components/writers-only.tsx`), or asks `useCanWrite` (`lib/rights.ts`); a field stays, disabled, for its value. The chip "Read only" of the header says it once for the page (`ReadOnlyMark`): no page repeats it. A new control that writes adds its line to `read-only.test.tsx`.
 - A block that needs several fields (a rule, a constraint, an index) appears at once when its button is clicked, with all its fields; nothing is written while it is incomplete. It is given up with a red trash icon button. A check written in code is a code block over `value`, without `(value) =>`, that completes `value`.
 - A window that creates something has no help text under its fields, and no box that lists what it
   writes. A field the viewer must fill carries the **Required** tag (`RequiredLabel`). A text stays
@@ -71,7 +72,7 @@ forms; this guide says how they look and respond.
   `components/confirmation.tsx`: a heading with the icon of its risk and what it concerns in a chip
   (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
   amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a
-  wall of sentences.
+  wall of sentences. The heading and the buttons keep 24 px from the blocks, set once in the base.
 - A read-only item shows a lock badge "readonly", not a sentence: the items of a list keep one
   height.
 - Back and Forward move one screen at a time. Showing another object (a table, a tab, an opened

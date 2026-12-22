@@ -193,6 +193,9 @@ list of projects.
 | Unreadable     | The application answers, but the tool cannot read it | The settings, or the deployment of Dev   |
 | No application | No application is connected, or deployed             | The settings, or the editor              |
 
+With web applications alone, which have no API, a page that reads the APIs says so instead. In Local,
+a refused key is not mended in the settings: the desktop application gives it, on the dashboard.
+
 Under an offline or unreadable state, the card gives the cause:
 
 | Cause             | Look at                                                                                 |

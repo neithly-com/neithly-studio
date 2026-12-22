@@ -70,10 +70,12 @@ import {
   useLanguageServer,
   useReconnectWhenInstalled,
 } from "#src/components/use-language-server";
+import { WritersOnly } from "#src/components/writers-only";
 import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { rememberFile, usePreference } from "#src/lib/preferences";
+import { useCanWrite } from "#src/lib/rights";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 
 /** What the lower part of the explorer shows: the tree of the files, or the search in them. */
@@ -124,7 +126,7 @@ export function EditorWorkspace({
   branch,
   path,
   at,
-  test = false,
+  test: asked = false,
   migration = false,
   onOpen,
   onClose,
@@ -159,6 +161,9 @@ export function EditorWorkspace({
 }) {
   const { t } = useTranslation(["editor", "common"]);
   const drafts = useListDrafts(project.id, { branch }, { query: { staleTime: 10_000 } });
+  const canWrite = useCanWrite();
+  // The test mode runs and sends: a reader who follows a link to it gets the file.
+  const test = asked && canWrite;
   const queryClient = useQueryClient();
   // A file left while its save is on its way, waits or is to be tried again: its pane is gone,
   // but closing the page would still lose it.
@@ -324,7 +329,7 @@ export function EditorWorkspace({
     ? t("drafts.unread", { reason: repositoryRefusal(drafts.error) })
     : undefined;
   const paneSaysIt = Boolean(path) && !test && drafts.data === undefined;
-  const creationRefused = drafts.data === undefined || protectedBy !== undefined;
+  const creationRefused = drafts.data === undefined || protectedBy !== undefined || !canWrite;
   // Dev, when it runs this branch: each commit deploys it.
   const devHere = project.environments.find(
     (environment) => environment.deployedByTool && (environment.branch ?? "dev") === branch,
@@ -530,17 +535,19 @@ export function EditorWorkspace({
               onBranch={onBranch}
             />
           </div>
-          {protectedBy && (
+          {protectedBy && canWrite && (
             <p className="text-xs">{t("workspace.readOnly", { environment: protectedBy.name })}</p>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={list.length === 0 || protectedBy !== undefined}
-            onClick={() => setChanges(true)}
-          >
-            <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
-          </Button>
+          <WritersOnly>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={list.length === 0 || protectedBy !== undefined}
+              onClick={() => setChanges(true)}
+            >
+              <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
+            </Button>
+          </WritersOnly>
           {drafts.isError && !paneSaysIt && (
             <p className="text-xs text-destructive">{draftsFailed}</p>
           )}
@@ -565,7 +572,7 @@ export function EditorWorkspace({
                 <ChevronsDownUp aria-hidden />
               </IconButton>
             )}
-            {side === "files" && (
+            {side === "files" && canWrite && (
               // It was only in the menu of the right click (test of 2026-12-15, K35), where it stays
               // on a touch screen: a third target of 44 px would cut « Rechercher » off.
               <IconButton
@@ -583,20 +590,22 @@ export function EditorWorkspace({
               </IconButton>
             )}
             {/* Every kind of element, where it was a workflow only (ED-5). */}
-            <MenuRoot>
-              <Menu.Trigger
-                render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
-              >
-                <Plus aria-hidden />
-              </Menu.Trigger>
-              <MenuPopup align="end" sideOffset={4} className="min-w-48">
-                {(["workflow", "function", "event", "table"] as const).map((kind) => (
-                  <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
-                    {t(`create.${kind}`)}
-                  </Menu.Item>
-                ))}
-              </MenuPopup>
-            </MenuRoot>
+            <WritersOnly>
+              <MenuRoot>
+                <Menu.Trigger
+                  render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
+                >
+                  <Plus aria-hidden />
+                </Menu.Trigger>
+                <MenuPopup align="end" sideOffset={4} className="min-w-48">
+                  {(["workflow", "function", "event", "table"] as const).map((kind) => (
+                    <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
+                      {t(`create.${kind}`)}
+                    </Menu.Item>
+                  ))}
+                </MenuPopup>
+              </MenuRoot>
+            </WritersOnly>
           </div>
           {/* Both stay mounted: the tree keeps its place, the search its text and its lines. */}
           <Tabs.Panel
@@ -690,7 +699,13 @@ export function EditorWorkspace({
               path={path}
               summary={drafts.data.drafts.find((draft) => draft.path === path)}
               discarded={discards}
-              readOnlyBranch={protectedBy ? t("workspace.protectedBranch") : undefined}
+              readOnlyBranch={
+                !canWrite
+                  ? t("workspace.reader")
+                  : protectedBy
+                    ? t("workspace.protectedBranch")
+                    : undefined
+              }
               languageServer={
                 guestFile === undefined
                   ? { ...languageServer, lint: lintServer.client }

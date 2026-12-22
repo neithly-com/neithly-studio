@@ -201,6 +201,10 @@ page du projet et la liste des projets.
 | Illisible        | L'application répond, mais l'outil ne la lit pas | Les réglages, ou le déploiement de Dev   |
 | Sans application | Aucune application n'est reliée, ou déployée     | Les réglages, ou l'éditeur               |
 
+Avec des sites web seuls, qui n'ont pas d'API, une page qui lit les API le dit à la place. En Local,
+une clé refusée ne se corrige pas dans les réglages : l'application de bureau la donne, sur le tableau
+de bord.
+
 Sous un état hors ligne ou illisible, la carte donne la cause :
 
 | Cause             | Regardez                                                                                     |

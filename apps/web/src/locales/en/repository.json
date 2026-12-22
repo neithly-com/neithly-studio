@@ -37,7 +37,9 @@
     "tooNested": "This code is nested too deep to be formatted.",
     "formatterUnavailable": "The formatter is not responding: try again in a moment."
   },
+  "noneRead": "This project has no repository yet.",
   "remote": {
+    "none": "This repository is linked to no remote.",
     "urlOptional": "Repository address<optional> (optional)</optional>",
     "hostChosen": "{{host}} · chosen",
     "hostRecognised": "{{host}} · recognised",

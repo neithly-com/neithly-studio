@@ -41,6 +41,7 @@ import {
   placeOf,
 } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
+import { useCanWrite } from "#src/lib/rights";
 import { failuresOf } from "#src/lib/runs/calls";
 import { PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
@@ -433,6 +434,7 @@ function Cell({
   dates: Record<string, string> | undefined;
 }) {
   const { t } = useTranslation(["projects", "common", "environments"]);
+  const canWrite = useCanWrite();
   const place = placeOf(project, environment);
   const deployment = deploymentOf(environment, application.id);
   const mine = health.failed
@@ -453,18 +455,20 @@ function Cell({
         </span>
         <span>{t("environments:stateDetail.none")}</span>
         {awaited === undefined ? (
-          <Link
-            {...environmentSettingsLink(place)}
-            hash={application.slug}
-            className={cn("hit-area self-start", sentenceLink)}
-            aria-label={t("matrix.addAddressOf", {
-              application: application.name,
-              environment: environment.name,
-            })}
-          >
-            {/* Its visible words first in its name, as a voice control reads it. */}
-            {t("matrix.addAddress")}
-          </Link>
+          canWrite && (
+            <Link
+              {...environmentSettingsLink(place)}
+              hash={application.slug}
+              className={cn("hit-area self-start", sentenceLink)}
+              aria-label={t("matrix.addAddressOf", {
+                application: application.name,
+                environment: environment.name,
+              })}
+            >
+              {/* Its visible words first in its name, as a voice control reads it. */}
+              {t("matrix.addAddress")}
+            </Link>
+          )
         ) : (
           <span>{awaited}</span>
         )}
@@ -516,18 +520,20 @@ function Cell({
         {state?.state === "refused" && !environment.deployedByTool && !deploying ? (
           <>
             <span className="block">{t("environments:stateDetail.refused")}</span>
-            <Link
-              {...environmentSettingsLink(place)}
-              hash={application.slug}
-              className={cn("hit-area", sentenceLink)}
-            >
-              <Trans
-                t={t}
-                i18nKey="matrix.replaceKey"
-                values={{ application: application.name, environment: environment.name }}
-                components={{ span: <span className="sr-only" /> }}
-              />
-            </Link>
+            {canWrite && (
+              <Link
+                {...environmentSettingsLink(place)}
+                hash={application.slug}
+                className={cn("hit-area", sentenceLink)}
+              >
+                <Trans
+                  t={t}
+                  i18nKey="matrix.replaceKey"
+                  values={{ application: application.name, environment: environment.name }}
+                  components={{ span: <span className="sr-only" /> }}
+                />
+              </Link>
+            )}
           </>
         ) : state?.state === "up" ? (
           application.type === "web" ? (

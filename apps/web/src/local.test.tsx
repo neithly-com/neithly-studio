@@ -9,6 +9,7 @@ import {
 } from "#src/api/generated/api.msw";
 import type { AdminMeta, Project } from "#src/api/generated/api.schemas";
 import type { DesktopLocalStatus } from "#src/lib/desktop";
+import { keepLocalKey } from "#src/lib/local/key";
 import { forgetLocal, forgetLocalHealth, localAnswer } from "#src/lib/local/relay";
 import { createQueryClient } from "#src/query-client";
 import {
@@ -188,6 +189,18 @@ describe("Local, read by this browser", () => {
       .element(screen.getByRole("heading", { name: "Tableau de bord", level: 1 }))
       .toBeVisible();
     expect(calls).toEqual(["start"]);
+  });
+
+  // Its settings hold no key: the desktop application gives it, on the dashboard.
+  it("leads a refused key to the dashboard, where Local is linked, not to the settings", async () => {
+    desktop();
+    keepLocalKey(PROJECT, LOCAL, "an-old-key-the-clone-no-longer-has-xxxx");
+    const screen = await renderApp(`${page}/workflows`);
+
+    await expect.element(screen.getByText("La clé d'administration est refusée.")).toBeVisible();
+    const card = screen.getByRole("alert");
+    await expect.element(card.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    await expect.element(card.getByRole("link")).toHaveAttribute("href", page);
   });
 
   it("shows how to start Local, centred, with no key to paste", async () => {

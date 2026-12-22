@@ -54,10 +54,12 @@ import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { environmentSettingsLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 // Where the pages that act on a repository read it from.
@@ -484,6 +486,7 @@ function useKeepRepository(projectId: string) {
 export function RepositorySection({ project }: { project: Project }) {
   const { t } = useTranslation(["repository", "projects"]);
   const id = useId();
+  const canWrite = useCanWrite();
   const query = useGetRepository(project.id);
   // One card per subject, as the other tabs: the repository, the convention of its commits, the
   // branches of its environments.
@@ -500,7 +503,11 @@ export function RepositorySection({ project }: { project: Project }) {
         <QueryState query={query} loading={t("loading")} error={t("failed")}>
           {(repository) =>
             repository.createdAt === null ? (
-              <StartRepository project={project} />
+              canWrite ? (
+                <StartRepository project={project} />
+              ) : (
+                <p className="text-sm">{t("noneRead")}</p>
+              )
             ) : (
               <RepositoryDetails
                 project={project}
@@ -599,26 +606,30 @@ function EnvironmentBranches({
                 />
               </td>
               <td className="py-1.5 text-right">
-                <Link
-                  {...environmentSettingsLink({
-                    project: project.slug,
-                    environment: environment.slug,
-                  })}
-                  className={cn("hit-area", textLink)}
-                >
-                  <Trans
-                    t={t}
-                    i18nKey="branches.edit"
-                    values={{ name: environment.name }}
-                    components={{ hidden: <span className="sr-only" /> }}
-                  />
-                </Link>
+                <WritersOnly>
+                  <Link
+                    {...environmentSettingsLink({
+                      project: project.slug,
+                      environment: environment.slug,
+                    })}
+                    className={cn("hit-area", textLink)}
+                  >
+                    <Trans
+                      t={t}
+                      i18nKey="branches.edit"
+                      values={{ name: environment.name }}
+                      components={{ hidden: <span className="sr-only" /> }}
+                    />
+                  </Link>
+                </WritersOnly>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="text-xs text-muted-foreground">{t("branches.hint")}</p>
+      <WritersOnly>
+        <p className="text-xs text-muted-foreground">{t("branches.hint")}</p>
+      </WritersOnly>
     </section>
   );
 }
@@ -720,10 +731,15 @@ function RepositoryDetails({
   onRetry: () => void;
 }) {
   const { t } = useTranslation(["repository", "common"]);
+  const canWrite = useCanWrite();
   return (
     <div className="flex flex-col gap-5">
       {repository.remote === null ? (
-        <LinkRemote project={project} />
+        canWrite ? (
+          <LinkRemote project={project} />
+        ) : (
+          <p className="text-sm">{t("remote.none")}</p>
+        )
       ) : (
         <RemoteDetails project={project} repository={repository} />
       )}
@@ -790,6 +806,7 @@ function CommitConventionSetting({
   convention: CommitConvention;
 }) {
   const { t } = useTranslation(["repository", "common"]);
+  const canWrite = useCanWrite();
   const id = useId();
   const keep = useKeepRepository(project.id);
   const [kind, setKind] = useState(convention.kind);
@@ -843,6 +860,7 @@ function CommitConventionSetting({
           setKind(next);
           setSaved(false);
         }}
+        disabled={!canWrite}
         aria-describedby={`${id}-hint`}
       />
       {kind === "pattern" && (
@@ -851,6 +869,7 @@ function CommitConventionSetting({
           <Input
             id={`${id}-pattern`}
             value={pattern}
+            disabled={!canWrite}
             className="font-mono"
             placeholder="^\\[[A-Z]+-\\d+\\] "
             aria-invalid={error !== undefined}
@@ -867,16 +886,18 @@ function CommitConventionSetting({
         {t(`convention.hints.${kind}`)} {t("convention.toolExempt")}
       </p>
       <FormError message={failure} />
-      <div className="flex items-center justify-end gap-3">
-        {saved && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t("common:saved")}
-          </p>
-        )}
-        <Button type="submit" size="sm" disabled={sending || unchanged}>
-          {sending ? t("common:saving") : t("common:actions.save")}
-        </Button>
-      </div>
+      <WritersOnly>
+        <div className="flex items-center justify-end gap-3">
+          {saved && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("common:saved")}
+            </p>
+          )}
+          <Button type="submit" size="sm" disabled={sending || unchanged}>
+            {sending ? t("common:saving") : t("common:actions.save")}
+          </Button>
+        </div>
+      </WritersOnly>
     </form>
   );
 }
@@ -992,35 +1013,37 @@ function RemoteDetails({ project, repository }: { project: Project; repository: 
           <Time value={repository.fetchedAt} />
         </dd>
       </dl>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={fetching}
-          onClick={async () => {
-            setFetchFailure(undefined);
-            setFetching(true);
-            try {
-              keep(await fetchRepository(project.id));
-            } catch (error) {
-              setFetchFailure(repositoryRefusal(error));
-            } finally {
-              setFetching(false);
-            }
-          }}
-        >
-          <RefreshCw aria-hidden /> {fetching ? t("remote.fetching") : t("remote.fetch")}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => setReplacing(true)}>
-          {remote.tokenHint === null ? t("token.give") : t("token.replace")}
-        </Button>
-        {!choosing && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setChoosing(true)}>
-            {t("remote.correctHost")}
+      <WritersOnly>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={fetching}
+            onClick={async () => {
+              setFetchFailure(undefined);
+              setFetching(true);
+              try {
+                keep(await fetchRepository(project.id));
+              } catch (error) {
+                setFetchFailure(repositoryRefusal(error));
+              } finally {
+                setFetching(false);
+              }
+            }}
+          >
+            <RefreshCw aria-hidden /> {fetching ? t("remote.fetching") : t("remote.fetch")}
           </Button>
-        )}
-      </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setReplacing(true)}>
+            {remote.tokenHint === null ? t("token.give") : t("token.replace")}
+          </Button>
+          {!choosing && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setChoosing(true)}>
+              {t("remote.correctHost")}
+            </Button>
+          )}
+        </div>
+      </WritersOnly>
       <FormError message={fetchFailure} />
       {choosing && (
         <ChooseHost

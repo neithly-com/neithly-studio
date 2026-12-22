@@ -19,7 +19,13 @@ import { Button, buttonVariants } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { type Outage, type OutageKind, outageOf, problemSaid } from "#src/lib/environment";
 import { codeWords } from "#src/lib/error-causes";
-import { type EnvironmentPlace, environmentSettingsLink, projectEditorLink } from "#src/lib/links";
+import {
+  type EnvironmentPlace,
+  environmentSettingsLink,
+  overviewLink,
+  projectEditorLink,
+} from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 /** The icon and the colour of each outage, beside its word, wherever it is said. */
@@ -140,6 +146,7 @@ export function OutageCard({
   place,
   onRetry,
   deploymentShown = false,
+  onDashboard = false,
 }: {
   outage: Outage;
   project: Project;
@@ -148,6 +155,8 @@ export function OutageCard({
   onRetry: () => unknown;
   /** The page shows the deploy of Dev under the card: no button to see it. */
   deploymentShown?: boolean;
+  /** The card is on the dashboard, where Local is linked already. */
+  onDashboard?: boolean;
 }) {
   const { t } = useTranslation(["environments", "common"]);
   const { icon, tone, spin } = OUTAGE_LOOK[outage.kind];
@@ -156,10 +165,22 @@ export function OutageCard({
     environment.deployedByTool && !deploymentShown ? (
       <Deployment project={project} place={place} />
     ) : undefined;
-  // Where an address or a key is mended; not Dev's, which are the tool's.
-  const settings = environment.deployedByTool ? undefined : (
-    <Link {...environmentSettingsLink(place)} className={buttonVariants({ variant: "outline" })}>
-      {t("outage.settings")}
+  const canWrite = useCanWrite();
+  // Where an address or a key is mended, for who may write; not Dev's, which are the tool's.
+  const settings =
+    environment.deployedByTool || !canWrite ? undefined : (
+      <Link {...environmentSettingsLink(place)} className={buttonVariants({ variant: "outline" })}>
+        {t("outage.settings")}
+      </Link>
+    );
+  // The key of Local is not in its settings: the desktop application gives it, on the dashboard.
+  const localKeyRefused =
+    environment.readByBrowser && outage.kind === "unreadable" && outage.problem === "refused";
+  const mend = !localKeyRefused ? (
+    settings
+  ) : onDashboard ? undefined : (
+    <Link {...overviewLink(place)} className={buttonVariants({ variant: "outline" })}>
+      {t("local.unlinked.action")}
     </Link>
   );
   // A retry where the state may change by itself: no answer, an error of the API, and Local,
@@ -169,7 +190,7 @@ export function OutageCard({
     (outage.kind === "unreadable" && (outage.problem === "failed" || environment.readByBrowser));
   const actions =
     outage.kind === "deploying" ? undefined : outage.kind === "none" ? (
-      project.applications.length === 0 ? (
+      !canWrite ? undefined : project.applications.length === 0 ? (
         <Link {...projectEditorLink(place.project)} className={buttonVariants()}>
           {t("outage.openEditor")}
         </Link>
@@ -181,12 +202,12 @@ export function OutageCard({
           {t("outage.settings")}
         </Link>
       )
-    ) : (
+    ) : retries || deployment !== undefined || mend !== undefined ? (
       <>
         {retries && <RetryButton primary onRetry={onRetry} />}
-        {deployment ?? settings}
+        {deployment ?? mend}
       </>
-    );
+    ) : undefined;
   const cause = "problem" in outage ? causeOf(outage) : undefined;
   // Web apps alone are there and answer: what these pages lack is an API, not an application.
   // Read by the page already: the same query, not another one.

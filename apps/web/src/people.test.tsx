@@ -206,6 +206,35 @@ describe("the people page", () => {
     await expect.element(screen.getByText("Grace Hopper")).not.toBeInTheDocument();
   });
 
+  it("asks what a person loses before it disables their account or hands the admin role over", async () => {
+    people();
+    const sent: string[] = [];
+    worker.use(
+      http.post("*/people/:id/disable", ({ params }) => {
+        sent.push(`disable ${String(params.id)}`);
+        return HttpResponse.json({});
+      }),
+      http.post("*/people/:id/hand-over", ({ params }) => {
+        sent.push(`hand-over ${String(params.id)}`);
+        return HttpResponse.json({});
+      }),
+    );
+    const screen = await renderApp("/people");
+
+    await rowOf(screen, "grace@example.com").click({ button: "right" });
+    await screen.getByRole("menuitem", { name: "Désactiver le compte" }).click();
+    await expect.element(screen.getByText("À vérifier")).toBeVisible();
+    await expect.element(screen.getByText("Ce qui reste")).toBeVisible();
+    await screen.getByRole("button", { name: "Désactiver", exact: true }).click();
+    await expect.poll(() => sent).toEqual([`disable ${GRACE.id}`]);
+
+    await rowOf(screen, "grace@example.com").click({ button: "right" });
+    await screen.getByRole("menuitem", { name: "Transmettre le rôle d'admin" }).click();
+    await expect.element(screen.getByText("Vous ne pourrez pas l'annuler seul.")).toBeVisible();
+    await screen.getByRole("button", { name: "Transmettre le rôle" }).click();
+    await expect.poll(() => sent).toEqual([`disable ${GRACE.id}`, `hand-over ${GRACE.id}`]);
+  });
+
   it("invites on projects, found by their name, and keeps the link after", async () => {
     const sent = people();
     const screen = await renderApp("/people");
