@@ -37,7 +37,7 @@ export function ListHead({
         {/* As tall as the controls of the line (30 px), its heading centred in it: at the top, so
             that a search bar that grows (chips, what it could not read) leaves it in place. */}
         {title !== undefined && (
-          <div className="flex min-h-8 items-center gap-2 self-start max-md:basis-full">
+          <div className="flex min-h-8 items-center gap-2 self-start max-md:basis-full pointer-coarse:min-h-11">
             <PageHeading className="mr-2">{title}</PageHeading>
             {beside && <div className="ml-auto">{beside}</div>}
           </div>

@@ -214,7 +214,7 @@
   "market": {
     "loading": "Reading the marketplace…",
     "unreachable": {
-      "title": "The catalogue cannot be reached",
+      "title": "The marketplace cannot be reached",
       "text": "The tool cannot read it for now. You can import an extension from GitHub."
     },
     "stale": "The marketplace does not answer: this is the list it gave",
