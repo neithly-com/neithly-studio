@@ -994,7 +994,7 @@ export const migrationWarningSchema = z.object({
  */
 export const jobSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile"]),
+  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install"]),
   branch: z.string(),
   /** The commit it checks; null until it is read. */
   commit: z.string().nullable(),
