@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { ApiError, type Api } from "#src/api";
 import {
+  CHECK_WAIT_MS,
   checkDrafts,
   type DraftRead,
   type FileRead,
@@ -201,6 +202,8 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       content: string;
       check?: boolean;
     }) => {
+      // Taken now: what the save itself takes counts in the time a client waits.
+      const deadline = Date.now() + CHECK_WAIT_MS;
       let body = content;
       if (at.endsWith(".ts")) {
         body = (
@@ -241,7 +244,17 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
           ...problemsOf(at, body),
           ...(await hiddenEffectsOf(api, project, name, at, body)),
         ],
-        ...(check ? { checks: await checkDrafts(api, project, name) } : { typesChecked: false }),
+        ...(check
+          ? {
+              // The draft is saved by now: a check that cannot run is said beside it.
+              checks: await checkDrafts(api, project, name, { deadline }).catch(
+                (error: unknown) => {
+                  if (!(error instanceof ApiError)) throw error;
+                  return { error: error.message };
+                },
+              ),
+            }
+          : { typesChecked: false }),
       };
     },
   );

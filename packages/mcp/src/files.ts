@@ -132,8 +132,8 @@ export async function hiddenEffectsOf(
   );
 }
 
-/** How long `checkDrafts` waits: under the 60 s a client gives a call. */
-const CHECK_WAIT_MS = 45_000;
+/** How long a call that checks may take: under the 60 s a client gives it. */
+export const CHECK_WAIT_MS = 45_000;
 
 interface Job {
   id: string;
@@ -145,12 +145,17 @@ interface Job {
  * Runs the checks of a branch with its drafts (types, lint, tests) and waits for them: what they
  * say, or the job to follow when they take longer.
  */
-export async function checkDrafts(api: Api, project: string, branch: string, pauseMs = 3000) {
+export async function checkDrafts(
+  api: Api,
+  project: string,
+  branch: string,
+  { deadline = Date.now() + CHECK_WAIT_MS, pauseMs = 3000 } = {},
+) {
   let job = (await api.send("POST", `${repository(project)}/checks`, {
     branch,
     drafts: true,
   })) as Job;
-  for (let waited = 0; waited < CHECK_WAIT_MS; waited += pauseMs) {
+  for (;;) {
     if (job.status === "passed") return { status: job.status, jobId: job.id };
     if (job.status === "failed") {
       const failed = job.steps.find((step) => step.status === "failed");
@@ -161,6 +166,7 @@ export async function checkDrafts(api: Api, project: string, branch: string, pau
         output: failed?.output?.slice(-4000),
       };
     }
+    if (Date.now() + pauseMs > deadline) break;
     await new Promise((resolve) => setTimeout(resolve, pauseMs));
     job = (await api.get(`${repository(project)}/jobs/${job.id}`)) as Job;
   }

@@ -6466,6 +6466,18 @@ describe("the drafts of a project", () => {
       ]);
     });
 
+    it("saves a whole feature of more than three files at once", async () => {
+      const { id, head } = await started();
+      const many = Array.from({ length: 8 }, (_, at) => ({
+        path: `apps/api/src/many/${at}.ts`,
+        content: "x\n",
+        base: head,
+        baseSha: null,
+      }));
+      await saveAll(id, many).expect(200);
+      expect(await listed(id)).toHaveLength(8);
+    });
+
     it("refuses no file, the same file twice, too many files, or a deletion", async () => {
       const { id, head } = await started();
       const draft = (path: string) => ({ path, content: "x\n", base: head, baseSha: null });

@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { functionsApart } from "./checks";
 import { classes, constants, importsOf } from "./read-file";
 import { said } from "./say";
 import { argumentsOf, children, findAll, importedBy, type Source, sourceOf } from "./syntax";
@@ -33,7 +34,11 @@ function hasEffect({ node, source }: Helper, given: number) {
   return found.some((effect) => {
     if (!parameters || effect.from < parameters.from || effect.to > parameters.to) return true;
     // A default: taken only when its argument is not given.
-    const before = source.text.slice(parameters.from, effect.from).split(",").length - 1;
+    // Only the commas between parameters: a type or an earlier default holds some too.
+    let before = 0;
+    for (let child = parameters.firstChild; child; child = child.nextSibling) {
+      if (child.name === "," && child.to <= effect.from) before += 1;
+    }
     return given <= before;
   });
 }
@@ -77,7 +82,9 @@ export function hiddenEffects(
       const name = source.of(node);
       const text = imported.get(specifiers[name] ?? "");
       if (text === undefined) continue;
-      const helper = functionsOf(sourceOf(text)).get(name);
+      // `import { stamp as now }`: declared as `stamp` there, called as `now` here.
+      const exported = node.prevSibling?.name === "as" ? node.prevSibling.prevSibling : null;
+      const helper = functionsOf(sourceOf(text)).get(exported ? source.of(exported) : name);
       if (helper) helpers.set(name, helper);
     }
   }
@@ -95,7 +102,12 @@ export function hiddenEffects(
         plain.set(name, { source, node: member });
       }
     }
-    for (const call of findAll(run, (node) => node.name === "CallExpression")) {
+    // As the checks of `run`: a step's function, or any function kept for later, is not replayed.
+    const body = run.getChild("Block") ?? run;
+    const apart = functionsApart(body, { source, imports: specifiers });
+    const replayed = (node: SyntaxNode) =>
+      !apart.some((fn) => fn.from <= node.from && node.to <= fn.to);
+    for (const call of findAll(body, (node) => node.name === "CallExpression").filter(replayed)) {
       const path = pathOf(calleeOf(call), source);
       const name = path?.at(-1);
       if (!path || name === undefined) continue;
