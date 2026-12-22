@@ -223,6 +223,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
     contract (routes, schemas, `operationId`s), dependencies, environment variables or features;
   - tests added or changed, and the use cases of `docs/test-plan/` they cover;
   - the checks that ran and their result, and how to try the change by hand.
+- Once CI has finished, one comment on the pull request reports the tests, with a screenshot or a
+  short GIF when the UI changes: `resources/dev/visuels-pr.md` of the second brain (see Shared
+  knowledge) says how. The figures come from the CI logs; no test runs again for them.
 - Then comment your own diff where the reviewer should look: a non-obvious choice, a trade-off,
   a test you changed and why, a part you are unsure of. One comment per point, on the line
   concerned; no comment that only repeats the code.
