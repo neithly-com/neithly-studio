@@ -17,9 +17,11 @@
   "remove": {
     "label": "Retirer de l'outil",
     "title": "Retirer {{name}} ?",
-    "body": "{{name}} est déconnecté tout de suite et ne peut plus se connecter. Ce qu'il a fait dans les projets reste.",
     "confirm": "Retirer",
-    "failed": "{{name}} n'a pas pu être retiré : {{reason}}"
+    "failed": "{{name}} n'a pas pu être retiré : {{reason}}",
+    "lostSignedOut": "{{name}} est déconnecté tout de suite.",
+    "lostSignIn": "{{name}} ne peut plus se connecter.",
+    "kept": "Ce qui a été fait dans les projets."
   },
   "access": {
     "edit": "Changer l'accès de {{name}}",

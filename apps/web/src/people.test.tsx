@@ -198,6 +198,8 @@ describe("the people page", () => {
 
     await rowOf(screen, "grace@example.com").click({ button: "right" });
     await screen.getByRole("menuitem", { name: "Retirer de l'outil" }).click();
+    await expect.element(screen.getByText("Ce qui est perdu")).toBeVisible();
+    await expect.element(screen.getByText("Ce qui reste")).toBeVisible();
     await screen.getByRole("button", { name: "Retirer", exact: true }).click();
 
     await expect.poll(() => sent).toEqual([{ method: "DELETE", path: GRACE.id, body: null }]);
