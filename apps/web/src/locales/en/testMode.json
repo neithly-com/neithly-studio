@@ -135,6 +135,7 @@
     "name": "Name of header {{number}}",
     "value": "Value of header {{number}}",
     "remove": "Remove header {{number}}",
-    "badName": "A header name takes letters, digits and dashes."
+    "badName": "A header name takes letters, digits and dashes.",
+    "own": "The request sets the {{name}} header itself: remove it."
   }
 }

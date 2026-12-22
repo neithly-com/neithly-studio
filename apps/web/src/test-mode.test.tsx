@@ -726,6 +726,20 @@ describe("the test mode of the editor", () => {
       .toMatchObject({ headers: { Authorization: "Bearer abc" } });
   });
 
+  // The app dropped it without a word: the request left without what was typed.
+  it("refuses a header the request sets itself, and says why", async () => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const screen = await renderApp(page);
+    await pick(screen.getByLabelText("Workflow"), /^create-order/);
+    await screen.getByRole("button", { name: "Ajouter un en-tête" }).click();
+    await screen.getByLabelText("Nom de l'en-tête 1").fill("Host");
+
+    await expect
+      .element(screen.getByText("L'en-tête Host est posé à l'envoi de la requête : retirez-le."))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Envoyer la requête" })).toBeDisabled();
+  });
+
   // The run of another workflow stayed, and what a run was given read only in the console.
   it("shows what the run was given, and no run of another workflow once one is chosen", async () => {
     localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
@@ -883,7 +897,7 @@ describe("the test mode of the editor", () => {
     await expect.element(screen.getByLabelText("Charge utile de order.created")).toHaveValue(
       JSON.stringify(
         {
-          order_id: "00000000-0000-0000-0000-000000000000",
+          order_id: "00000000-0000-4000-8000-000000000000",
           quantity: 1,
           paid: true,
           status: "new",
