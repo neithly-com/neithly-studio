@@ -1,5 +1,6 @@
 import "./styles.css";
 import { describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { mockApi, renderApp } from "#src/testing";
 
@@ -83,5 +84,87 @@ describe("the user guide (#567)", () => {
 
     await expect.element(screen.getByRole("heading", { level: 1 })).toHaveTextContent("L'éditeur");
     expect(screen.router.state.location.pathname).toBe("/help/editor");
+  });
+});
+
+describe("the guide as a documentation site (R13)", () => {
+  it("lists its pages by group, the one shown marked", async () => {
+    const screen = await renderApp("/help/editor");
+
+    const contents = screen.getByRole("navigation", { name: "Sommaire du guide" });
+    await expect
+      .element(contents.getByRole("link", { name: "L'éditeur" }))
+      .toHaveAttribute("aria-current", "page");
+    await expect
+      .element(contents.getByRole("link", { name: "Accueil" }))
+      .not.toHaveAttribute("aria-current");
+    await expect.element(contents.getByText("Faire tourner")).toBeVisible();
+    await contents.getByRole("link", { name: "Comment marchent les versions" }).click();
+    expect(screen.router.state.location.pathname).toBe("/help/versions");
+  });
+
+  it("leads to the pages before and after", async () => {
+    const screen = await renderApp("/help/first-project");
+
+    await expect.element(screen.getByRole("link", { name: /Précédent/ })).toBeVisible();
+    await screen.getByRole("link", { name: /Suivant/ }).click();
+
+    expect(screen.router.state.location.pathname).toBe("/help/projects");
+  });
+
+  it("finds a section without its accents, and opens it", async () => {
+    const screen = await renderApp("/help");
+
+    await screen.getByRole("button", { name: "Rechercher dans le guide" }).click();
+    await screen.getByRole("combobox", { name: "Rechercher dans le guide" }).fill("fusionner des");
+    await screen.getByRole("option", { name: /^Fusionner des branches Commiter/ }).click();
+
+    expect(screen.router.state.location.hash).toBe("merge-branches");
+  });
+
+  it("opens its search with « / », and says when nothing holds the words", async () => {
+    const screen = await renderApp("/help/runs");
+    await expect.element(screen.getByRole("heading", { level: 1 })).toBeVisible();
+
+    await userEvent.keyboard("/");
+    const field = screen.getByRole("combobox", { name: "Rechercher dans le guide" });
+    await expect.element(field).toHaveValue("");
+    await field.fill("xyzzy");
+
+    await expect
+      .element(screen.getByRole("status").filter({ hasText: "Aucune section" }))
+      .toBeVisible();
+  });
+
+  it("keeps its contents in a drawer on a phone", async () => {
+    await page.viewport(390, 800);
+    const screen = await renderApp("/help/runs");
+
+    await screen.getByRole("button", { name: "Sommaire du guide" }).click();
+    await screen.getByRole("link", { name: "Installation" }).click();
+
+    expect(screen.router.state.location.pathname).toBe("/help/installation");
+    await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("draws where to start as cards, each leading to its page", async () => {
+    const screen = await renderApp("/help");
+
+    await screen.getByRole("link", { name: /d'une page vide à un workflow qui tourne/ }).click();
+
+    expect(screen.router.state.location.pathname).toBe("/help/first-project");
+  });
+
+  it("lists the sections of the page, the one being read marked", async () => {
+    await page.viewport(1440, 900);
+    const screen = await renderApp("/help/first-project");
+
+    const sections = screen.getByRole("navigation", { name: "Sur cette page" });
+    await expect
+      .element(sections.getByRole("link", { name: "1. Créer le projet" }))
+      .toHaveAttribute("aria-current", "location");
+    await sections.getByRole("link", { name: "3. Commiter" }).click();
+
+    expect(screen.router.state.location.hash).toBe("3-commit");
   });
 });

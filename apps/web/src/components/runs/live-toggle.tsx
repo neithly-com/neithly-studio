@@ -16,13 +16,20 @@ let resume: Pace = 5;
  * Starts or stops the live mode of the list, at its pace. In the header from a tablet, beside the
  * heading on a phone. `reading`: whether this page is read live now (only the first page is).
  */
-export function LiveToggle({ reading }: { reading: boolean }) {
+export function LiveToggle({
+  reading,
+  size = "sm",
+}: {
+  reading: boolean;
+  /** `default` in the toolbar of a list, whose controls are 30 px. */
+  size?: "default" | "sm";
+}) {
   const { t } = useTranslation("common");
   const pace = usePreference((preferences) => preferences.live);
   return (
     <Button
       variant="ghost"
-      size="sm"
+      size={size}
       aria-pressed={pace > 0}
       title={pace > 0 ? t("live.stop", { seconds: pace }) : t("live.start", { seconds: resume })}
       onClick={() => {
