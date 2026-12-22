@@ -13,7 +13,7 @@ You orchestrate the fix of issue #$ARGUMENTS.
 
 1. Read the project profile `<second-brain>/projects/<repo>/agents-config.md` (`<repo>` = repo root folder name).
 2. Run the `fixer` agent on the issue. If it stops on a major-impact decision, relay the question to the owner and wait. If it stops on a UI mockup, show the mockup itself to the owner (not just a description) and wait for explicit approval; no reply is not approval. Rework it until it is approved, then run the agent again with the approved mockup and say that it is approved. Keep the PR number.
-3. Run the `reviewer` on the PR, on Sonnet (its default). Run it on Opus (`model: opus` override) only if the PR changes a migration or the data model, an ADR, or the API contract. If it requests changes, ask the `fixer` to address them on the same branch, then run the `reviewer` again. Stop after 3 rounds and ask the owner.
+3. Run the `reviewer` on the PR, on Sonnet (its default). Run it on Opus (`model: opus` override) only if the PR changes a migration or the data model, an ADR, or the API contract. If it requests changes, ask the `fixer` to address them on the same branch (tell it which UI mockup is already approved; if it stops on a new one, handle it as in step 2), then run the `reviewer` again. Stop after 3 rounds and ask the owner.
 4. If the change touches what a project-specific QA agent covers (see the profile), run it before the final review.
 5. Once approved, merge per **profile: feature merge**. Default, auto-merge when CI is green:
    - `gh pr merge <n> --auto --rebase` (or the method in the profile);
