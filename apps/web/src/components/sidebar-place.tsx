@@ -87,7 +87,8 @@ export function useEnvironmentHealth(place: EnvironmentPlace | undefined) {
 /**
  * The project and the environment the sidebar is about: those of the page, else the last ones
  * visited, else the first project and its Dev. A page with no environment keeps the one visited
- * last, but the list of the projects, which is about none of them: the project is left there.
+ * last, but the list of the projects, which is about none of them: the project is left there. A
+ * page of a project that is not there (`unknown`) is about none either.
  */
 export function useSidebarPlace() {
   const projects = useListProjects();
@@ -95,18 +96,23 @@ export function useSidebarPlace() {
   const last = usePreference((preferences) => preferences.lastPlace);
   const onList = useMatch({ from: "/", shouldThrow: false }) !== undefined;
   const list = projects.data?.projects ?? [];
-  const project = onList
-    ? undefined
-    : (list.find((candidate) => candidate.slug === slugs.project) ??
-      list.find((candidate) => candidate.slug === last?.project) ??
-      list[0]);
+  const unknown =
+    projects.data !== undefined &&
+    slugs.project !== undefined &&
+    !list.some((candidate) => candidate.slug === slugs.project || candidate.id === slugs.project);
+  const project =
+    onList || unknown
+      ? undefined
+      : (list.find((candidate) => candidate.slug === slugs.project) ??
+        list.find((candidate) => candidate.slug === last?.project) ??
+        list[0]);
   const environment =
     project?.environments.find((candidate) => candidate.slug === slugs.environment) ??
     (last?.project === project?.slug
       ? project?.environments.find((candidate) => candidate.slug === last?.environment)
       : undefined) ??
     (project && defaultEnvironmentOf(project));
-  return { list, project, environment };
+  return { list, project, environment, unknown };
 }
 
 /**
@@ -115,9 +121,12 @@ export function useSidebarPlace() {
  */
 export function SidebarPlace({ rail }: { rail: boolean }) {
   const { t } = useTranslation(["shell", "common"]);
-  const { list, project, environment } = useSidebarPlace();
+  const { list, project, environment, unknown } = useSidebarPlace();
   // Its applications are its folders apps/*: read again as its pages open.
   useApplicationsRead(project?.id);
+  if (unknown) {
+    return null;
+  }
   if (!project) {
     // On the list of the projects, the menu alone: to open one, as from any page.
     return list.length > 0 ? (

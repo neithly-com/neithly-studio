@@ -1,6 +1,6 @@
 import { type IndexedWorkflow, type OutlineNode, readFile } from "@repo/element-index";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Ban, CodeXml, FlaskConical, Hourglass } from "lucide-react";
+import { Ban, CodeXml, FlaskConical, Hourglass, Workflow } from "lucide-react";
 import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -25,11 +25,12 @@ import { MiniBars } from "#src/components/charts/mini-bars";
 import { CodeTokens } from "#src/components/code-text";
 import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import { type FluxRow, fluxGraph } from "#src/components/flux/graph";
-import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
+import { LoadError, Loading, PageState, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
 import { Organigram } from "#src/components/organigram/organigram";
 import { Pile } from "#src/components/organigram/pile";
 import { REQUESTS_REVISION } from "#src/components/overview/run-charts";
+import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeading } from "#src/components/page-heading";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { RouteDoc, routeOf } from "#src/components/routes";
@@ -68,6 +69,7 @@ import {
   projectEditorLink,
   runsLink,
   workflowLink,
+  workflowsLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
 import { useCanWrite } from "#src/lib/rights";
@@ -358,6 +360,7 @@ export function WorkflowView({
   const operator = useOperatorActions({ ids: place, project, environment });
   const canWrite = useCanWrite();
   const history = useVersionHistory(project, environment, slug, durable);
+  const title = <PageTitle parts={[slug, environment.name, project.name]} />;
   const stale = (
     <StaleNotice query={health} why={unverified()}>
       {staleHealth()}
@@ -365,11 +368,40 @@ export function WorkflowView({
   );
 
   if (!row && !read) {
+    // Said not there only once the check, the descriptions and the workflows of the database were
+    // read; else what could not be read, under its slug.
+    const unknown =
+      !plan.isPending &&
+      !(plan.isError && !plan.data) &&
+      health.data?.environment.state === "up" &&
+      workflows.data !== undefined;
+    if (unknown) {
+      return (
+        <>
+          <PageTitle parts={[t("common:missing.workflow"), environment.name, project.name]} />
+          <PageState
+            icon={Workflow}
+            heading={<PageHeading>{t("common:missing.workflow")}</PageHeading>}
+            actions={
+              <Link {...workflowsLink(place)} className={buttonVariants()}>
+                {t("seeAll")}
+              </Link>
+            }
+          >
+            <p>{t("unknown", { environment: environment.name, workflow: slug })}</p>
+            {stale}
+          </PageState>
+        </>
+      );
+    }
     return (
       <>
-        <PageHeading className="font-mono">{slug}</PageHeading>
-        {stale}
-        <NotFound health={health} plan={plan} workflows={workflows} environment={environment} />
+        {title}
+        <PageBody className="gap-6">
+          <PageHeading className="font-mono">{slug}</PageHeading>
+          {stale}
+          <NotFound health={health} plan={plan} workflows={workflows} environment={environment} />
+        </PageBody>
       </>
     );
   }
@@ -618,11 +650,20 @@ export function WorkflowView({
   const shown = tabs.some((item) => item.value === tab) ? tab : "overview";
 
   return (
-    <>
+    <PageBody className="gap-6">
+      {title}
       <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-          <PageHeading className="font-mono">{slug}</PageHeading>
-          {name !== slug && <p className="text-muted-foreground">{name}</p>}
+          {name === slug ? (
+            <PageHeading className="font-mono">{slug}</PageHeading>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <PageHeading className="min-w-0 wrap-anywhere">{name}</PageHeading>
+              <code className="rounded border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                {slug}
+              </code>
+            </div>
+          )}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             {durable && current !== undefined && (
               // The commit that created the version (ADR 0022): its id, unique where the number
@@ -704,13 +745,13 @@ export function WorkflowView({
       {stale}
       <StaleNotice query={plan}>{t("descriptionsStale")}</StaleNotice>
       <PageTabs label={t("parts", { workflow: slug })} value={shown} onChange={onTab} tabs={tabs} />
-    </>
+    </PageBody>
   );
 }
 
 /**
- * A slug that neither a description nor the database gives: said so only once the check, the
- * descriptions and the workflows of the database were read; else what could not be read.
+ * Why a slug that neither a description nor the database gives cannot yet be said not to be
+ * there: what is still read, or could not be.
  */
 function NotFound({
   health,
@@ -744,17 +785,15 @@ function NotFound({
       </LoadError>
     );
   }
-  if (!workflows.data) {
-    return workflows.isError ? (
-      <LoadError onRetry={workflows.refetch}>{t("databaseUnread")}</LoadError>
-    ) : health.isError ? (
-      // Not read while the check fails: the check is what to try again.
-      <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
-    ) : (
-      <Loading>{t("loading")}</Loading>
-    );
-  }
-  return <p className="text-sm">{t("unknown", { environment: environment.name })}</p>;
+  // What is left: the workflows of the database, not read yet or not at all.
+  return workflows.isError ? (
+    <LoadError onRetry={workflows.refetch}>{t("databaseUnread")}</LoadError>
+  ) : health.isError ? (
+    // Not read while the check fails: the check is what to try again.
+    <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
+  ) : (
+    <Loading>{t("loading")}</Loading>
+  );
 }
 
 /**

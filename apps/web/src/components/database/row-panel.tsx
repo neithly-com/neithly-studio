@@ -428,6 +428,7 @@ export function RowPanel({
   onSave,
   onDelete,
   onClose,
+  footer,
 }: {
   ids: EnvironmentPlace;
   /** The tables of the code, which the relations of this one point at. */
@@ -442,6 +443,8 @@ export function RowPanel({
   onSave: (values: Record<string, unknown>) => Promise<AdminRowsRowsItem>;
   onDelete: () => void;
   onClose: () => void;
+  /** What a row that is read only still lets do, under its values. */
+  footer?: React.ReactNode;
 }) {
   const { t } = useTranslation(["database", "common"]);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -601,6 +604,7 @@ export function RowPanel({
           />
         )}
       </div>
+      {!writable && footer}
       {writable && (
         <div className="flex flex-col gap-2 border-t p-3">
           {failure !== undefined && (

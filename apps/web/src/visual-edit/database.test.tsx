@@ -1604,6 +1604,49 @@ return orderRow;`);
     await expect.poll(() => formats.at(-1), SOON).toContain(`set: { ${column}: "x" } })`);
   });
 
+  it("offers as the key of an insert that updates only what no two rows share (#1078)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: ["id", "status", "reference", "email", "total_cents"].map((name) => ({
+              name,
+              type: "text",
+              at: AT,
+              ...(name === "id" ? { primaryKey: true } : {}),
+              ...(name === "email" ? { unique: true } : {}),
+            })),
+            // A uniqueness over one column finds a row; one over two does not by itself.
+            indexes: [
+              { kind: "unique", columns: ["reference"], at: AT },
+              { kind: "unique", columns: ["status", "total_cents"], at: AT },
+            ],
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    await screen
+      .getByRole("dialog", { name: "Ajouter après mark" })
+      .getByRole("option", { name: "Insérer ou mettre à jour une ligne", exact: true })
+      .click();
+    const drawer = screen.getByRole("complementary", { name: /^saveRow · / });
+    await drawer.getByRole("combobox", { name: "Colonne qui retrouve la ligne" }).click();
+    await expect
+      .poll(() =>
+        screen
+          .getByRole("listbox")
+          .getByRole("option")
+          .elements()
+          .map((option) => option.textContent),
+      )
+      .toEqual(["id", "reference", "email"]);
+  });
+
   // « heures » found nothing, though « Émettre » offered heures.saisies: one had to know to look
   // for « Émettre » (test of 2026-12-13, J25).
   it("finds an event or a table by its name, each part on it, and adds it (J25)", async () => {

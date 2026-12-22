@@ -73,6 +73,10 @@ function completionsAt({ line, character }: Position) {
       ],
     };
   }
+  // A name of another file, not imported yet: its import comes when the item is asked about.
+  if (before.endsWith("computeTot")) {
+    return { items: [{ label: "computeTotal", kind: 6, data: { source: "./total" } }] };
+  }
   return {
     items: [
       { label: "list", kind: 6, detail: "const list: number[]" },
@@ -183,6 +187,17 @@ const server = lsp.addEventListener("connection", ({ client }) => {
         }
         break;
       }
+      case "completionItem/resolve":
+        answer({
+          ...message.params,
+          additionalTextEdits: [
+            {
+              range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+              newText: 'import { computeTotal } from "./total";\n\n',
+            },
+          ],
+        });
+        break;
       case "textDocument/hover":
         answer({
           contents: { kind: "markdown", value: "```typescript\nconst list: number[]\n```" },
@@ -742,6 +757,19 @@ describe("the language server in the editor", () => {
 
     const view = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
     await expect.poll(() => view.state.doc.toString()).toBe(`${TEXT}import "./file-pane`);
+  });
+
+  it("writes the import of a name picked from another file", async () => {
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText("TypeScript prêt")).toBeVisible();
+    await typeAtEnd("computeTot");
+    await expect.poll(shown).toEqual(["computeTotal"]);
+    await userEvent.click(document.querySelector(".cm-tooltip-autocomplete li")!);
+
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
+    await expect
+      .poll(() => view.state.doc.toString())
+      .toBe(`import { computeTotal } from "./total";\n\n${TEXT}computeTotal`);
   });
 
   // A completion picked in the locked code, and its save after the merge, are the unit test's

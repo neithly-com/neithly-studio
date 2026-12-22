@@ -141,6 +141,8 @@
     "view_name_taken": "Le projet a déjà une vue nommée {{name}}.",
     "views_limit": "Un projet garde {{max}} vues au plus, et celui-ci a atteint cette limite.",
     "wrong_credentials": "Adresse e-mail ou mot de passe incorrect.",
-    "wrong_current_password": "Le mot de passe actuel est faux."
+    "wrong_current_password": "Le mot de passe actuel est faux.",
+    "project_name_taken": "Un projet s'appelle déjà « {{name}} » (identifiant {{slug}}).",
+    "project_name_unavailable": "Un autre projet porte déjà ce nom."
   }
 }

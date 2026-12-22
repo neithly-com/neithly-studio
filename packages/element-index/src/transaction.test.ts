@@ -337,3 +337,26 @@ describe("the versions of a workflow with a transaction", () => {
     });
   });
 });
+
+describe("a parameter of run changed in a transaction block", () => {
+  const changed = (parameters: string, body: string) => {
+    const text = file(`    await transaction("save", async () => {
+      ${body}
+    });`).replace(
+      "run(input: { invoice_id: string; site_id: string })",
+      () => `run(${parameters})`,
+    );
+    return read(text)
+      .problems.filter(({ code }) => code === "assigned-in-transaction")
+      .map(({ at }) => text.slice(at?.from, at?.to));
+  };
+
+  it("is warned about, destructured or not", () => {
+    expect(changed("{ ids }: { ids: string[] }", "ids.push(input.invoice_id);")).toEqual([
+      "ids.push(input.invoice_id)",
+    ]);
+    expect(changed("input: { lines: string[] }", "input.lines.sort();")).toEqual([
+      "input.lines.sort()",
+    ]);
+  });
+});

@@ -62,3 +62,33 @@ describe("the clock and chance behind a helper", () => {
     expect(found(call)).toEqual([]);
   });
 });
+
+describe("the clock one helper further", () => {
+  const said = (run: string) => {
+    const text = `export class SomeWorkflow {
+  async run() {
+    ${run}
+  }
+
+  private reference() {
+    return this.suffix();
+  }
+
+  private suffix() {
+    return Math.random();
+  }
+}
+
+const tick = () => Date.now();
+const elapsed = () => tick() - 1;
+const further = () => elapsed();
+`;
+    return hiddenEffects({ path: "a.workflow.ts", text }, new Map()).length;
+  };
+
+  it("is found through a second function or method of the file, not a third", () => {
+    expect(said("elapsed();")).toBe(1);
+    expect(said("this.reference();")).toBe(1);
+    expect(said("further();")).toBe(0);
+  });
+});

@@ -178,7 +178,11 @@
       "account_disabled": "Compte désactivé",
       "account_enabled": "Compte réactivé",
       "admin_handed_over": "A reçu le rôle d'administrateur",
-      "account_deleted": "Compte supprimé"
+      "account_deleted": "Compte supprimé",
+      "app_role_given": "Rôle donné dans une application : {{detail}}",
+      "app_role_removed": "Rôle retiré dans une application : {{detail}}",
+      "app_person_blocked": "Personne bloquée dans une application : {{detail}}",
+      "app_person_unblocked": "Personne débloquée dans une application : {{detail}}"
     }
   },
   "danger": {

@@ -59,7 +59,8 @@
     "projectHint": "Ce projet n'existe pas, ou plus.",
     "environmentHint": "Cet environnement n'existe pas, ou plus.",
     "page": "Page introuvable",
-    "pageHint": "Il n'y a pas de page ici : le lien est peut-être ancien, ou l'adresse mal recopiée."
+    "pageHint": "Il n'y a pas de page ici : le lien est peut-être ancien, ou l'adresse mal recopiée.",
+    "workflow": "Workflow introuvable"
   },
   "words": {
     "project": "Projet",

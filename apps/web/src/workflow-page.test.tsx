@@ -143,8 +143,10 @@ describe("the page of a workflow", () => {
     const screen = await renderApp(`${local}/workflows/ship-order`);
 
     await expect
-      .element(screen.getByRole("heading", { level: 1, name: "ship-order" }))
+      .element(screen.getByRole("heading", { level: 1, name: "Expédier la commande" }))
       .toBeVisible();
+    // Its slug in a tag beside the title.
+    await expect.element(screen.getByRole("code").filter({ hasText: "ship-order" })).toBeVisible();
     const does = screen.getByRole("region", { name: "Ce qu'il fait" });
     await expect.element(does.getByText(/^Événement order\.paid, émis par/)).toBeVisible();
     await expect
@@ -561,7 +563,9 @@ export class ShipOrderWorkflow {
       .toHaveAttribute("href", "/projects/boutique/editor?branch=release&workflow=ship-order");
     // The main action of the page: in the colour of a primary button, beside the heading.
     expect(getComputedStyle(editor.element()).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-    const heading = screen.getByRole("heading", { level: 1, name: "ship-order" }).element();
+    const heading = screen
+      .getByRole("heading", { level: 1, name: "Expédier la commande" })
+      .element();
     expect(
       Math.abs(editor.element().getBoundingClientRect().top - heading.getBoundingClientRect().top),
     ).toBeLessThan(8);
@@ -746,12 +750,12 @@ export class ShipOrderWorkflow {
     const screen = await renderApp(`${local}/workflows/nothing-here`);
 
     await expect
-      .element(
-        screen.getByText(
-          "Aucune API de Local ne décrit ce workflow, et la base ne le connaît pas.",
-        ),
-      )
+      .element(screen.getByRole("heading", { name: "Workflow introuvable", level: 1 }))
       .toBeVisible();
+    await expect
+      .element(screen.getByText("Aucune API de Local ne décrit le workflow « nothing-here »."))
+      .toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Voir les workflows" })).toBeVisible();
   });
 
   it("says the tool could not check the environment, and reads it again on a retry", async () => {
@@ -772,7 +776,7 @@ export class ShipOrderWorkflow {
     failing = false;
     await alert.getByRole("button", { name: "Réessayer" }).click();
     await expect
-      .element(screen.getByRole("heading", { level: 1, name: "fulfill-order" }))
+      .element(screen.getByRole("heading", { level: 1, name: "Préparer la commande" }))
       .toBeVisible();
     await expect
       .element(screen.getByRole("region", { name: "Activité" }).getByText("Lancés en 24 h"))
@@ -845,7 +849,7 @@ export class ShipOrderWorkflow {
     const screen = await renderApp(`${local}/workflows/fulfill-order`);
 
     await expect
-      .element(screen.getByRole("heading", { level: 1, name: "fulfill-order" }))
+      .element(screen.getByRole("heading", { level: 1, name: "Préparer la commande" }))
       .toBeVisible();
     await expect
       .element(screen.getByRole("region", { name: "Ce qu'il fait" }).getByRole("alert"))

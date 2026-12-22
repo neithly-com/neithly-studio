@@ -59,7 +59,8 @@
     "projectHint": "This project does not exist, or no longer does.",
     "environmentHint": "This environment does not exist, or no longer does.",
     "page": "Page not found",
-    "pageHint": "There is no page here: the link may be old, or the address mistyped."
+    "pageHint": "There is no page here: the link may be old, or the address mistyped.",
+    "workflow": "Workflow not found"
   },
   "words": {
     "project": "Project",

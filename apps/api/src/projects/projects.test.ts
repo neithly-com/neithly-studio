@@ -49,6 +49,9 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { WebSocket, WebSocketServer } from "ws";
 
+import { ProjectAccess } from "#src/accounts/project-access";
+import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
+import { SessionReader } from "#src/accounts/signed-in.guard";
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
 import { DevService } from "#src/projects/dev/dev.service";
@@ -350,6 +353,7 @@ let mode:
   | "no-docs"
   | "not-openapi"
   | "writes-closed"
+  | "writes-lost"
   | "refuses-values"
   | "before-15"
   // Its workflows run in the request were called.
@@ -382,6 +386,9 @@ function serveWrite(
       keys?: unknown[];
       values?: Record<string, unknown>;
       rows?: Record<string, unknown>[];
+      id?: string;
+      role?: string | null;
+      blocked?: boolean;
     };
     written.push({
       method: incoming.method ?? "",
@@ -392,6 +399,15 @@ function serveWrite(
     });
     if (mode === "writes-closed") {
       return answer(403, { statusCode: 403, message: "Writing the data is closed here" });
+    }
+    if (mode === "writes-lost") {
+      return void incoming.socket.destroy();
+    }
+    if (path === "/admin/v1/people" && incoming.method === "PATCH") {
+      const { id, role = null, blocked = false } = body;
+      return id === "lea"
+        ? answer(200, { id, role, blocked })
+        : answer(404, { statusCode: 404, message: "No such person" });
     }
     if (mode === "refuses-values") {
       return answer(400, {
@@ -507,7 +523,7 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   if (revision2 && path === "/admin/v1/meta") {
     // Before revision 15: the data without a filter `in`, rows added by the hundred, nor what
     // deleting a row does to those that point at it.
-    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups"];
+    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people"];
     return answer(200, {
       ...meta,
       revision: 2,
@@ -620,6 +636,12 @@ function shortenTheTimeout() {
 }
 
 /** The API the projects of the tests declare. */
+/** `name` for the first project of a test, numbered for the next: a name is taken once. */
+async function numbered(db: Db, name: string) {
+  const { length } = await db.select().from(projectsTable);
+  return length === 0 ? name : `${name} ${length + 1}`;
+}
+
 const MAIN_API = { slug: "api", name: "API principale", type: "api" } as const;
 
 /** The package.json of an API of the tool, and of a site, as the platform reads their folder. */
@@ -715,7 +737,8 @@ describe("the projects of the platform and their environments", () => {
   /** How many environments of each project `environment` saved. */
   const saved = new Map<string, number>();
 
-  async function project(name = "Boutique") {
+  async function project(given?: string) {
+    const name = given ?? (await numbered(db, "Boutique"));
     const { body } = await api()
       .post("/projects")
       .send({ name, applications: [MAIN_API] })
@@ -1954,9 +1977,44 @@ describe("the projects of the platform and their environments", () => {
     }
   });
 
+  it("refuses a name another project has, whatever its case, and makes nothing", async () => {
+    await project("Boutique");
+
+    const { body } = await api().post("/projects").send({ name: " boutique " }).expect(409);
+
+    expect(body).toMatchObject({
+      problem: "project_name_taken",
+      values: { name: "Boutique", slug: "boutique" },
+    });
+    expect(await db.select().from(projectsTable)).toHaveLength(1);
+  });
+
+  it("makes one project when two ask one name at once", async () => {
+    const made = await Promise.all(
+      [1, 2].map(() => api().post("/projects").send({ name: "Boutique" })),
+    );
+
+    expect(made.map((response) => response.status).toSorted((a, b) => a - b)).toEqual([201, 409]);
+    expect(await db.select().from(projectsTable)).toHaveLength(1);
+  });
+
+  it("refuses to rename a project to the name of another, and lets one keep its own", async () => {
+    await project("Boutique");
+    const second = await project("Entrepôt");
+    // Two of one name, as made before the rule.
+    const [third] = await db
+      .insert(projectsTable)
+      .values({ slug: "boutique-2", name: "Boutique" })
+      .returning({ id: projectsTable.id });
+
+    await api().patch(`/projects/${second}`).send({ name: "BOUTIQUE" }).expect(409);
+    await api().patch(`/projects/${second}`).send({ name: "entrepôt" }).expect(200);
+    await api().patch(`/projects/${third!.id}`).send({ name: "Boutique" }).expect(200);
+  });
+
   it("gives two projects made at once identifiers of their own", async () => {
     const ids = await Promise.all(
-      ["Boutique", "Boutique", "Boutique"].map((name) => project(name)),
+      ["Boutique", "Boutique!", "Boutique?"].map((name) => project(name)),
     );
 
     const slugs = await Promise.all(
@@ -2665,7 +2723,7 @@ describe("the projects of the platform and their environments", () => {
       const { body } = await api()
         .post("/projects")
         .send({
-          name: "Boutique",
+          name: await numbered(db, "Boutique"),
           applications: applications.map(({ slug, type = "api" }) => ({ slug, name: slug, type })),
         })
         .expect(201);
@@ -3262,6 +3320,196 @@ describe("the projects of the platform and their environments", () => {
       await api().get(orders).expect(200);
     });
 
+    describe("the access of a person who signs in to the applications (revision 26)", () => {
+      /** A protected environment, where the rows are read only, and the address of its people. */
+      async function protectedPeople() {
+        const { projectId, environmentId } = await deployedAt([
+          { slug: "api", url: `${adminUrl}/r2/api` },
+        ]);
+        await db
+          .update(environmentsTable)
+          .set({ protected: true })
+          .where(eq(environmentsTable.id, environmentId));
+        return { projectId, people: `/projects/${projectId}/environments/${environmentId}/people` };
+      }
+
+      /**
+       * The log, whose lines ask an account of the database, which no request of this file has: its
+       * lines are kept by the name of the project instead, in the transaction they are given.
+       */
+      function watchLog(projectId: string) {
+        const lines: SecurityNote[] = [];
+        const note = vi.spyOn(app.get(SecurityLog), "note").mockImplementation(async (line, tx) => {
+          lines.push(line);
+          await tx!
+            .update(projectsTable)
+            .set({ name: "logged" })
+            .where(eq(projectsTable.id, projectId));
+          return `line-${lines.length}`;
+        });
+        const takeBack = vi
+          .spyOn(app.get(SecurityLog), "takeBack")
+          .mockImplementation(async (ids) => {
+            expect(ids).toEqual(lines.map((_, at) => `line-${at + 1}`));
+            await db
+              .update(projectsTable)
+              .set({ name: "Boutique" })
+              .where(eq(projectsTable.id, projectId));
+          });
+        onTestFinished(() => {
+          note.mockRestore();
+          takeBack.mockRestore();
+        });
+        const kept = async () => {
+          const [project] = await db
+            .select({ name: projectsTable.name })
+            .from(projectsTable)
+            .where(eq(projectsTable.id, projectId));
+          return project!.name === "logged";
+        };
+        return { lines, kept };
+      }
+
+      it("changes it in a protected environment, sent once, with a line of the log for each change", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { lines, kept } = watchLog(projectId);
+
+        const { body } = await api()
+          .patch(people)
+          .set("user-agent", "a-browser")
+          .send({ id: "lea", role: "manager", blocked: true })
+          .expect(200);
+
+        expect(body).toEqual({ id: "lea", role: "manager", blocked: true });
+        expect(written).toEqual([
+          {
+            method: "PATCH",
+            path: "/r2/api/admin/v1/people",
+            type: "application/json",
+            authorization: `Bearer ${KEY}`,
+            body: { id: "lea", role: "manager", blocked: true },
+          },
+        ]);
+        const by = {
+          accountId: TEST_ACCOUNT.id,
+          email: TEST_ACCOUNT.email,
+          userAgent: "a-browser",
+        };
+        expect(lines).toEqual([
+          { ...by, kind: "app_role_given", detail: "manager · lea · Boutique / Staging" },
+          { ...by, kind: "app_person_blocked", detail: "lea · Boutique / Staging" },
+        ]);
+        expect(await kept()).toBe(true);
+      });
+
+      it.each([
+        [{ role: null }, "app_role_removed"],
+        [{ blocked: false }, "app_person_unblocked"],
+      ])("says %j in the log, and nothing of what stays as it is", async (change, kind) => {
+        const { projectId, people } = await protectedPeople();
+        const { lines } = watchLog(projectId);
+
+        await api()
+          .patch(people)
+          .send({ id: "lea", ...change })
+          .expect(200);
+
+        expect(lines.map((line) => line.kind)).toEqual([kind]);
+      });
+
+      it.each(["developer", "reader"] as const)("refuses a %s, without asking it", async (role) => {
+        const { people } = await protectedPeople();
+        const read = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, role });
+        onTestFinished(() => read.mockRestore());
+        // Assigned to the project: one who is not gets its 404 (project-access.test.ts).
+        const assigned = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+        onTestFinished(() => assigned.mockRestore());
+
+        await api().patch(people).send({ id: "lea", role: "manager" }).expect(403);
+
+        expect(written).toEqual([]);
+      });
+
+      it("refuses the API key of an admin, without asking it", async () => {
+        const { people } = await protectedPeople();
+        const read = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, viaKey: true });
+        onTestFinished(() => read.mockRestore());
+
+        await api().patch(people).send({ id: "lea", role: "manager" }).expect(403);
+
+        expect(written).toEqual([]);
+      });
+
+      it.each([[{}], [{ role: "" }], [{ role: "manager", name: "Mallory" }]])(
+        "refuses the change %j, without asking it",
+        async (change) => {
+          const { people } = await protectedPeople();
+
+          await api()
+            .patch(people)
+            .send({ id: "lea", ...change })
+            .expect(400);
+
+          expect(written).toEqual([]);
+        },
+      );
+
+      // Read by another connection: a line still in a transaction would be lost with this server.
+      it("keeps the line before the change leaves", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        const client = app.get(AdminClient);
+        const send = client.send.bind(client);
+        const before: boolean[] = [];
+        const sending = vi.spyOn(client, "send").mockImplementation(async (...asked) => {
+          before.push(await kept());
+          return send(...asked);
+        });
+        onTestFinished(() => sending.mockRestore());
+
+        await api().patch(people).send({ id: "lea", blocked: true }).expect(200);
+
+        expect(before).toEqual([true]);
+      });
+
+      it("leaves no line in the log for a change the project refuses", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+
+        await api().patch(people).send({ id: "nobody", blocked: true }).expect(404);
+
+        expect(await kept()).toBe(false);
+      });
+
+      it("keeps the line when the answer is lost: the change may have been made", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        mode = "writes-lost";
+
+        const { body } = await api().patch(people).send({ id: "lea", blocked: true }).expect(424);
+
+        expect(body.problem).toBe("unreachable");
+        expect(written).toHaveLength(1);
+        expect(await kept()).toBe(true);
+      });
+
+      it("does not send it to a project without this route", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        mode = "before-15";
+
+        const { body } = await api().patch(people).send({ id: "lea", blocked: true }).expect(424);
+
+        expect(body.problem).toBe("outdated");
+        expect(written).toEqual([]);
+        expect(await kept()).toBe(false);
+      });
+    });
+
     it("relays a project that does not write its data, or refuses the values sent", async () => {
       const { projectId, environmentId } = await deployedAt([
         { slug: "api", url: `${adminUrl}/r2/api` },
@@ -3601,7 +3849,7 @@ describe("the addresses of environments the platform connects to", () => {
     const api = () => request(app.getHttpServer());
     const { body: project } = await api()
       .post("/projects")
-      .send({ name: "Boutique", applications: [MAIN_API] })
+      .send({ name: await numbered(app.get<Db>(DB), "Boutique"), applications: [MAIN_API] })
       .expect(201);
     const environment = project.environments.find(
       (item: { slug: string }) => item.slug === "staging",
@@ -3702,7 +3950,7 @@ describe("the repository of a project", () => {
   ) {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Ma Boutique", applications })
+      .send({ name: await numbered(db, "Ma Boutique"), applications })
       .expect(201);
     return body.id as string;
   }
@@ -5181,6 +5429,16 @@ export const parcelsTable = snakeCase.table("parcels", {
     const addPiece = (id: string, piece: string) =>
       api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
 
+    // No workflow nor table: its manifest has no engine, and was read as that of a site.
+    it("reads the first API of a project with no engine as an API once committed", async () => {
+      const id = await withAnApi();
+
+      const { applications, kinds } = await read(id);
+
+      expect(applications).toEqual([expect.objectContaining({ slug: "billing", type: "api" })]);
+      expect(Object.values(kinds)).toEqual(["nestjs"]);
+    });
+
     // « New table » in a project with no application, then « New application » (test-nocode).
     it("takes a first application on a database still in drafts", async () => {
       const id = await started([]);
@@ -5384,6 +5642,18 @@ export const parcelsTable = snakeCase.table("parcels", {
         merged.indexOf('"#src/database"'),
       );
       expect(merged).not.toContain("<<<<<<<");
+    });
+
+    // A workflow written before #1147 came with no engine.
+    it("adds the engine with the database to a project that already has a workflow", async () => {
+      const id = await withAnApi();
+      await byHand(id, "apps/billing/src/check-loan.workflow.ts", "export class CheckLoan {}\n");
+
+      const { body } = await addPiece(id, "database").expect(201);
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["packages/db/src/schema.ts", "packages/workflow/package.json"]),
+      );
     });
 
     // Sorting keeps them where they are: moved, they would run in another order.
@@ -6035,7 +6305,7 @@ describe("the drafts of a project", () => {
   async function started() {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Brouillons", applications: [] })
+      .send({ name: await numbered(db, "Brouillons"), applications: [] })
       .expect(201);
     const id = body.id as string;
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
@@ -8068,6 +8338,38 @@ describe("the checks of a project", () => {
     return body.commit as string;
   }
 
+  it("commits a draft as the project's formatter leaves it, and one it cannot read as written", async () => {
+    const { id, head } = await started();
+    const drafts = {
+      "apps/api/src/notes.ts": "export const notes = {a:1}\n",
+      "apps/api/src/broken.ts": "export const = {\n",
+      "apps/api/src/notes.css": ".a{color:red}\n",
+    };
+    for (const [path, content] of Object.entries(drafts)) {
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({ branch: "main", path, content, base: head, baseSha: null })
+        .expect(200);
+    }
+
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "main",
+        message: "m",
+        author: { name: "Ada", email: "ada@example.com" },
+        paths: Object.keys(drafts),
+      })
+      .expect(201);
+
+    const committed = async (path: string) =>
+      (await api().get(`/projects/${id}/repository/file`).query({ branch: "main", path })).body
+        .content as string;
+    expect(await committed("apps/api/src/notes.ts")).toBe("export const notes = { a: 1 };\n");
+    expect(await committed("apps/api/src/broken.ts")).toBe("export const = {\n");
+    expect(await committed("apps/api/src/notes.css")).toBe(".a {\n  color: red;\n}\n");
+  });
+
   it("tells drizzle-kit the columns the tool renamed in what is committed (L4)", async () => {
     const { id, head } = await started();
     const asked = vi.spyOn(executor, "startMigrations");
@@ -8224,16 +8526,33 @@ describe("the checks of a project", () => {
       .get(`/projects/${id}/repository/jobs`)
       .query({ branch: "main", kind: "lockfile" })
       .expect(200);
-    expect(body.jobs.map((job: { kind: string }) => job.kind)).toEqual(["lockfile"]);
+    // The one its creation asked, and the one of this commit.
+    expect(body.jobs.map((job: { kind: string }) => job.kind)).toEqual(["lockfile", "lockfile"]);
   });
 
   it("writes none after a commit that changes no manifest, whatever its name looks like", async () => {
     const { id, head } = await started();
+    const { commit: locked } = await executor.commit(id, {
+      branch: "main",
+      parent: head,
+      message: "chore: package versions",
+      author: { name: "Ada", email: "ada@example.com" },
+      changes: [{ path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" }],
+    });
     const before = executor.calls.length;
 
-    await commitNew(id, head, "apps/api/src/package.json.ts");
+    await commitNew(id, locked, "apps/api/src/package.json.ts");
 
     await vi.waitFor(() => expect(jobsAsked(before)).toEqual(["startChecks"]));
+  });
+
+  it("writes the lockfile of a branch that has none, whatever the commit changes", async () => {
+    const { id, head } = await started();
+    const before = executor.calls.length;
+
+    await commitNew(id, head, "apps/api/src/notes.ts");
+
+    await vi.waitFor(() => expect(jobsAsked(before)).toEqual(["startLockfile", "startChecks"]));
   });
 
   it("writes the lockfile again when asked, then checks the branch", async () => {
@@ -10367,7 +10686,10 @@ describe("the host of the remote of a project (ADR 0029)", () => {
   async function linked(url: string, token: string | null = HOST_TOKEN) {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
+      .send({
+        name: await numbered(db, "Boutique"),
+        applications: [{ slug: "shop", name: "Boutique", type: "api" }],
+      })
       .expect(201);
     const id = body.id as string;
     await api()

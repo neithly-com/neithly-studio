@@ -189,6 +189,8 @@
     "taken": "Le contrôleur sert déjà {{method}} {{path}}."
   },
   "access": {
+    "rolesInCode": "Les rôles du projet ne sont pas écrits comme une liste de noms dans packages/db/src/roles.ts : changez-les dans la vue Code.",
+    "routeRolesInCode": "Les rôles de cette route sont écrits en code : changez-les dans la vue Code.",
     "noRoute": "Aucune méthode du contrôleur ne lance le workflow {{workflow}} : changez son accès dans la vue Code.",
     "callerRead": "{{name}} est lu dans le code : retirez ce qui lit l'utilisateur connecté avant que la route n'en demande plus.",
     "noContract": "La classe {{workflow}} ne dit pas qu'elle implémente WorkflowRun : donnez-lui l'utilisateur connecté dans la vue Code."
@@ -516,6 +518,7 @@
     "twoEvents": "Deux événements s'appellent {{name}} : {{files}}.",
     "twoTables": "Deux tables s'appellent {{name}} : {{files}}.",
     "inNoModule": "{{class}} n'est dans les providers d'aucun module : son application ne le lance pas.",
+    "routeNotServed": "Aucune méthode d’un contrôleur ne sert la route {{route}} de ce workflow : elle répond 404.",
     "routeTwice": "La route {{route}} ne reçoit jamais de requête : {{other}}, déclarée avant elle dans ce contrôleur, est la même route, le nom d'un paramètre ne comptant pas. Donnez-lui un autre chemin.",
     "routeCaptured": "La route {{route}} ne reçoit jamais de requête : {{other}}, déclarée avant elle dans ce contrôleur, les prend toutes. Déclarez {{route}} avant elle.",
     "routeMaybeCaptured": "La route {{route}} peut ne jamais recevoir de requête : {{other}}, dans {{file}}, les prend toutes si son module est déclaré avant. Donnez-leur des chemins qui ne se recouvrent pas.",

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment } from "#src/components/load-state";
+import { MissingEnvironment, missingPlace } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { Applications, Monitoring } from "#src/components/monitoring";
 import { PageBody, PageTitle } from "#src/components/page-frame";
@@ -36,7 +36,7 @@ function MonitoringPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:nav.monitoring");
+    const title = missing ? missingPlace(project) : t("common:nav.monitoring");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />
