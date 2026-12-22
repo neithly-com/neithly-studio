@@ -970,6 +970,9 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
       },
     },
   );
+  // The checks install the packages: one that passed after the lockfile failed shows it is not
+  // behind any more (a merge, or a push from elsewhere, wrote it), whatever its job says (G48).
+  const checks = useListJobs(projectId, { branch, kind: "checks" });
   const canWrite = useCanWrite();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -978,6 +981,7 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
   const [starting, setStarting] = useState(false);
   const [failure, setFailure] = useState<string>();
   const latest = jobs.data?.jobs[0];
+  const checked = checks.data?.jobs[0];
   // A lockfile written commits it: the explorer and the files open read the branch again, as
   // they keep a read 30 s and showed pnpm-lock.yaml only once the page was reloaded (#459). The
   // first one seen changes nothing: it was there when they were read.
@@ -1000,6 +1004,13 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
   }, [read, written, queryClient, projectId]);
   // A read that fails says nothing: the checks beside read the same route, and say it.
   if (latest === undefined || latest.status === "passed") return null;
+  if (
+    latest.status === "failed" &&
+    checked?.status === "passed" &&
+    new Date(checked.createdAt) > new Date(latest.endedAt ?? latest.createdAt)
+  ) {
+    return null;
+  }
 
   const runAgain = async () => {
     setFailure(undefined);
