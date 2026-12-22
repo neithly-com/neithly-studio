@@ -356,6 +356,8 @@ async function main() {
     await checkSmall([]);
     await checkSmall(["database"]);
     await checkSmall([], true);
+    // An API on a database that has no table yet: nothing to migrate, and it still builds.
+    await checkSmall(["database"], true, false);
     await check(keep);
   } finally {
     release();
@@ -372,7 +374,7 @@ export const notesTable = snakeCase.table("notes", {
 `;
 
 /** A project with no application, as its user would run it: its own check passes. */
-async function checkSmall(pieces: Piece[], api = false) {
+async function checkSmall(pieces: Piece[], api = false, table = true) {
   console.log(
     `\nA project with ${[...pieces, ...(api ? ["an API alone"] : [])].join(", ") || "no piece"}.`,
   );
@@ -383,13 +385,15 @@ async function checkSmall(pieces: Piece[], api = false) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
   }
-  if (pieces.includes("database")) {
+  if (pieces.includes("database") && table) {
     mkdirSync(join(SMALL, "packages/db/src/tables"), { recursive: true });
     writeFileSync(join(SMALL, "packages/db/src/tables/notes.table.ts"), FIRST_TABLE);
     writeFileSync(
       join(SMALL, "packages/db/src/schema.ts"),
       'export * from "./tables/notes.table";\n',
     );
+  }
+  if (pieces.includes("database")) {
     moveToOwnPorts(SMALL);
   }
   run("pnpm install", SMALL);
