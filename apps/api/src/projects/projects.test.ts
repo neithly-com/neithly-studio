@@ -2625,14 +2625,6 @@ describe("the projects of the platform and their environments", () => {
   });
 
   describe("the health of each application, the reader of the runs, the kept descriptions", () => {
-    /** An address where nothing listens: a server closed as soon as it had its port. */
-    async function closedUrl() {
-      const server = createServer();
-      const url = await listen(server);
-      await promisify(server.close.bind(server))();
-      return url;
-    }
-
     /** A project whose Staging deploys these applications at these addresses. */
     async function deployedAt(
       applications: { slug: string; type?: "api" | "web"; url: string; connected?: boolean }[],
@@ -2738,7 +2730,7 @@ describe("the projects of the platform and their environments", () => {
 
     it("reads the runs through the next API when one fails, and the state tells it", async () => {
       const { projectId, environmentId, idOf } = await deployedAt([
-        { slug: "api", url: await closedUrl() },
+        { slug: "api", url: `http://${nowhere}` },
         { slug: "shipping", url: adminUrl },
       ]);
       const base = `/projects/${projectId}/environments/${environmentId}`;
