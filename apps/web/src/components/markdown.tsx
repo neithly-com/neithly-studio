@@ -4,6 +4,7 @@ import { memo, type ReactNode } from "react";
 
 import { CodeTokens } from "#src/components/code-text";
 import { elementOf } from "#src/components/element-links";
+import { CutText } from "#src/components/ui/cut-text";
 import { inlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { cn } from "#src/lib/utils";
@@ -221,7 +222,7 @@ export function inline(text: string, key = "i", links?: InternalLinks): ReactNod
       // leads nowhere, and only a link looks like one. Its name as it is: no mark in it, an
       // underscore stays one.
       out.push(
-        <span
+        <CutText
           key={id}
           title={`${word} ${name}`}
           className={cn(inlineCode, "[overflow-wrap:anywhere]")}
@@ -229,7 +230,7 @@ export function inline(text: string, key = "i", links?: InternalLinks): ReactNod
           <Icon aria-hidden className="mr-1 inline size-3 align-[-0.1em]" />
           <span className="sr-only">{word} </span>
           {match[2]}
-        </span>,
+        </CutText>,
       );
     } else if (match[2] !== undefined && links?.(match[3]!)) {
       out.push(

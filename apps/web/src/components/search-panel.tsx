@@ -7,6 +7,7 @@ import { searchRepository } from "#src/api/generated/api";
 import type { RepositorySearchResult } from "#src/api/generated/api.schemas";
 import { fileIconOf } from "#src/components/file-explorer";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import type { CodeTarget } from "#src/components/use-code-commands";
@@ -290,10 +291,11 @@ function FileResult({
   const folder = folderOf(file.path);
   return (
     <li>
-      <button
+      <CutText
+        as="button"
+        title={file.path}
         type="button"
         aria-expanded={open}
-        title={file.path}
         className="flex w-full items-center gap-1.5 py-0.5 pr-2 pl-1.5 text-left text-sm outline-none select-none hover:bg-row-hover focus-visible:bg-row-focus focus-visible:inset-ring-2 focus-visible:inset-ring-ring pointer-coarse:min-h-11"
         onClick={onToggle}
       >
@@ -313,7 +315,7 @@ function FileResult({
         <span className="shrink-0 rounded bg-muted px-1.5 font-mono text-xs text-muted-foreground">
           {file.lines.length}
         </span>
-      </button>
+      </CutText>
       {open && (
         <ul>
           {file.lines.map((line) => (

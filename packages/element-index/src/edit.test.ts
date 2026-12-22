@@ -743,6 +743,14 @@ describe("adding a part", () => {
     expect(text).toContain(
       '      throw new WorkflowError(504, "Never delivered");\n    } else {\n      throw new WorkflowError(409, "Too late");\n    }\n',
     );
+    // A bare return: its form gives what it returns.
+    expect(
+      edited(SHIP_ORDER, {
+        kind: "insert",
+        place: { first: at(SHIP_ORDER, "if"), branch: "else" },
+        part: { kind: "return" },
+      }),
+    ).toContain("} else {\n      return {};\n    }\n");
     text = edited(text, {
       kind: "insert",
       place: { first: at(text, "if") },

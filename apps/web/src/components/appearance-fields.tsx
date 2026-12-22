@@ -3,6 +3,7 @@ import { Ban, Box } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CutText } from "#src/components/ui/cut-text";
 import { PLACE_COLOR, PLACE_ICON } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
 
@@ -42,7 +43,7 @@ function Picker<Key extends string>({
       <legend className="text-sm font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-1">
         {[none, ...options].map(({ key, label, look }) => (
-          <label key={key ?? ""} className={option} title={label}>
+          <CutText as="label" key={key ?? ""} className={option} title={label}>
             <input
               type="radio"
               name={name}
@@ -52,7 +53,7 @@ function Picker<Key extends string>({
             />
             {look}
             <span className="sr-only">{label}</span>
-          </label>
+          </CutText>
         ))}
       </div>
     </fieldset>

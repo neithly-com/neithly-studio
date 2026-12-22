@@ -9,6 +9,7 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { Shown } from "#src/components/ui/shown";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { desktopLocal } from "#src/lib/desktop";
 import { listOf, listOfNodes } from "#src/lib/format";
 import { keepLocalKey, localKey, onLocalKeys } from "#src/lib/local/key";
@@ -141,29 +142,31 @@ export function LocalLink({
       {/* A project with no application has no address to read or to wait for. */}
       {applications.length > 0 && (
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground">
-          <span
-            title={t("local.readAtHint", { addresses: listOf(applications.map((a) => a.url)) })}
+          <Tooltip
+            content={t("local.readAtHint", { addresses: listOf(applications.map((a) => a.url)) })}
           >
-            <Trans
-              t={t}
-              i18nKey="local.readAt"
-              components={{
-                addresses: (
-                  <Shown
-                    what={listOfNodes(applications).map((part, index) =>
-                      typeof part === "string" ? (
-                        <Fragment key={index}>{part}</Fragment>
-                      ) : (
-                        <code key={part.url} className="font-mono">
-                          {part.url}
-                        </code>
-                      ),
-                    )}
-                  />
-                ),
-              }}
-            />
-          </span>
+            <span>
+              <Trans
+                t={t}
+                i18nKey="local.readAt"
+                components={{
+                  addresses: (
+                    <Shown
+                      what={listOfNodes(applications).map((part, index) =>
+                        typeof part === "string" ? (
+                          <Fragment key={index}>{part}</Fragment>
+                        ) : (
+                          <code key={part.url} className="font-mono">
+                            {part.url}
+                          </code>
+                        ),
+                      )}
+                    />
+                  ),
+                }}
+              />
+            </span>
+          </Tooltip>
         </p>
       )}
       <div className="overflow-hidden rounded-xl border bg-card">

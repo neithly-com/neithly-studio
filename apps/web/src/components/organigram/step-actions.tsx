@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { CodeText } from "#src/components/code-text";
 import { databaseDetail, lines } from "#src/components/organigram/outline-words";
 import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { SURFACE } from "#src/components/ui/menu";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
@@ -294,7 +295,7 @@ export function ActionList({
                 />
                 <span className="flex-none font-medium">{row.label}</span>
                 {row.detail && (
-                  <span
+                  <CutText
                     className={cn(
                       "min-w-0 truncate text-xs text-muted-foreground",
                       row.mono && "font-mono",
@@ -302,7 +303,7 @@ export function ActionList({
                     title={row.detail}
                   >
                     {row.detail}
-                  </span>
+                  </CutText>
                 )}
                 {/* Its lines name it: « Voir dans le code » is the step's, below. */}
                 <Button

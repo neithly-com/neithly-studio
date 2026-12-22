@@ -1,3 +1,4 @@
+import { Tooltip } from "#src/components/ui/tooltip";
 import { usePreference } from "#src/lib/preferences";
 import { describe, duration, useNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
@@ -26,9 +27,11 @@ export function Time({
   }
   const { shown, title } = describe(value, { dates, timeZone }, now, { mayBeAhead });
   return (
-    <time dateTime={value} title={title} className={cn("whitespace-nowrap", className)}>
-      {shown}
-    </time>
+    <Tooltip content={title}>
+      <time dateTime={value} className={cn("whitespace-nowrap", className)}>
+        {shown}
+      </time>
+    </Tooltip>
   );
 }
 
