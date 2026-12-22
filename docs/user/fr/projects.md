@@ -2,11 +2,13 @@
 
 Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans remote.
 
-## Bannière
+## Bannière et icône
 
-La page d'un projet peut porter une bannière : une bande de couleur en haut. Sur la page, choisissez
-**Ajouter une bannière** (ou **Changer la bannière**) puis une couleur de la palette ; **Retirer la bannière**
-l'enlève.
+La page d'un projet peut porter une bannière : une bande en haut, qui est une image ou une couleur de
+la palette. Réglez-la dans les **Réglages du projet**, carte **Apparence** : **Choisir une image**
+(PNG, JPEG, WebP ou GIF, 2 Mo au plus), ou une couleur en dessous ; **Retirer l'image** l'enlève.
+L'icône d'un projet peut aussi être une image (256 Ko au plus, carrée) : elle prend la place de
+l'icône du jeu sur la carte, la page et la barre latérale. Les fichiers SVG ne sont pas pris.
 
 ## Les réglages
 

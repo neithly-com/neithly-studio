@@ -21,6 +21,9 @@
     "empty": "Un tag vide",
     "twice": "Deux tags identiques"
   },
+  "image": {
+    "type": "Une image PNG, JPEG, WebP ou GIF"
+  },
   "applications": {
     "tooMany": "{{max}} applications au plus",
     "once": "Une application à la fois",
