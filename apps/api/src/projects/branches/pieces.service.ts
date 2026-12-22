@@ -6,6 +6,7 @@ import { and, asc, eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import { DB } from "#src/database";
+import { withImports, withoutAddedImports } from "#src/projects/branches/added-imports";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
@@ -91,7 +92,7 @@ export class PiecesService {
         if (then === undefined) drafts.push({ path, content, base: head, baseSha: null });
         continue;
       }
-      const merged = await this.merged(projectId, path, now.content, then, content);
+      const merged = await this.merged({ projectId, branch, path }, now.content, then, content);
       if (merged !== now.content) drafts.push({ ...now, path, content: merged });
     }
     // What only a project without the piece holds, such as the admin API with no engine.
@@ -112,12 +113,12 @@ export class PiecesService {
   }
 
   private async merged(
-    projectId: string,
-    path: string,
+    file: { projectId: string; branch: string; path: string },
     current: string,
     before: string | undefined,
     after: string,
   ) {
+    const { projectId, path } = file;
     if (current === after) return current;
     if (before !== undefined) {
       if (current === before) return after;
@@ -130,6 +131,10 @@ export class PiecesService {
       if (merge.conflicts === 0) return merge.content;
       // The README is the project's own: its text stays.
       if (path === "README.md") return current;
+      if (path.endsWith(".ts")) {
+        const merged = await this.mergedAroundImports(file, current, before, after);
+        if (merged !== undefined) return merged;
+      }
     }
     throw new ExecutorError(
       409,
@@ -139,6 +144,25 @@ export class PiecesService {
       // The console names it.
       path,
     );
+  }
+
+  /** The merge with the imports added since set aside, or nothing when more than they clash. */
+  private async mergedAroundImports(
+    { projectId, branch, path }: { projectId: string; branch: string; path: string },
+    current: string,
+    before: string,
+    after: string,
+  ) {
+    const { rest, added } = withoutAddedImports(current, before, after);
+    if (added.length === 0) return undefined;
+    const merge = await this.executor.mergeTexts(projectId, {
+      ours: rest,
+      ancestor: before,
+      theirs: after,
+    });
+    if (merge.conflicts > 0) return undefined;
+    const content = withImports(merge.content, added);
+    return (await this.repositories.format(projectId, { branch, path, content })).content;
   }
 
   private async reader(projectId: string, branch: string, head: string) {

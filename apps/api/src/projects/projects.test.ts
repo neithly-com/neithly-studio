@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -5185,6 +5186,53 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(merged).toContain('"description": "mine"');
       expect(merged).toContain('"infra:up"');
       expect(drafts.map((draft) => draft.path)).not.toContain("README.md");
+    });
+
+    /** The three-way merge of git, which the real executor runs and the fake one does not. */
+    function mergeAsGit() {
+      const merges = vi.spyOn(executor, "mergeTexts").mockImplementation(async (_, input) => {
+        const folder = mkdtempSync(join(tmpdir(), "merge-"));
+        const names = ["ours", "ancestor", "theirs"] as const;
+        for (const name of names) writeFileSync(join(folder, name), input[name]);
+        const { status, stdout } = spawnSync(
+          "git",
+          ["merge-file", "-p", ...names.map((name) => join(folder, name))],
+          { encoding: "utf8" },
+        );
+        rmSync(folder, { recursive: true });
+        return { content: stdout, conflicts: status ?? 1 };
+      });
+      onTestFinished(() => merges.mockRestore());
+    }
+
+    // What « New workflow » writes in app.module.ts, its import where the piece adds its own.
+    it("adds a piece to an app module the tool added a workflow to", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      const workflow = 'import { CheckLoanWorkflow } from "#src/check-loan.workflow";';
+      await byHand(
+        id,
+        module,
+        written
+          .replace("import { type ApiEnv,", `${workflow}\nimport { type ApiEnv,`)
+          .replace(
+            "useClass: StandardSchemaSerializerInterceptor },",
+            "$&\n    CheckLoanWorkflow,",
+          ),
+      );
+      mergeAsGit();
+      await addPiece(id, "database").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const merged = drafts.find((draft) => draft.path === module)!.content!;
+
+      expect(merged).toContain(workflow);
+      expect(merged).toContain("    CheckLoanWorkflow,");
+      expect(merged).toContain('import { DatabaseModule } from "#src/database";');
+      expect(merged.indexOf("#src/check-loan.workflow")).toBeLessThan(
+        merged.indexOf('"#src/database"'),
+      );
+      expect(merged).not.toContain("<<<<<<<");
     });
 
     it("refuses a piece that conflicts with a change by hand, naming the file, and writes no draft", async () => {
