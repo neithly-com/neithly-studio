@@ -442,6 +442,9 @@
     "itemsMinOverMax": "Le minimum d'éléments dépasse le maximum."
   },
   "problem": {
+    "callerNoRoute": "{{name}} prend l'utilisateur connecté, et seule une route en a un : lancé autrement, il échoue. Donnez-lui l'id de la personne dans son entrée.",
+    "callerLaunched": "{{name}} prend l'utilisateur connecté de sa route, que n'a pas un workflow qui le lance : donnez-lui l'id de la personne dans son entrée.",
+    "usersWritten": "Seul l'outil écrit les utilisateurs connectés et leur rôle : un rôle se donne depuis la page Base de données.",
     "newDate": "Dans run, new Date() donne une autre date à chaque reprise : mettez-le dans une étape, step(\"now\", () => new Date()).",
     "databaseInRun": "Dans run, {{name}} lit ou écrit la base à chaque reprise : faites-le dans une étape.",
     "effectInRun": "Dans run, {{name}} se refait à chaque reprise, avec un autre résultat : mettez-le dans une étape.",
