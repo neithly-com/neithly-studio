@@ -40,7 +40,7 @@ runs and the calls together: "0 runs · 2 calls" under the count says which.
 
 Choose a workflow to read, in its **Runs** tab, its last 20 calls refused or failed, with their
 cause. **See the logs** opens the log of the API on the lines of that request. What the call was sent
-is not kept, since it may hold personal data. A request stopped before the workflow starts (a missing
+is not kept, since it may hold personal data. Refusals never push a failure out of this list. A request stopped before the workflow starts (a missing
 key, a body its schema refuses, no turn) counts too, for the workflow of its route. The routes of the
 modules, such as a sign-in, are not workflows: read them in **Monitoring** and the logs.
 

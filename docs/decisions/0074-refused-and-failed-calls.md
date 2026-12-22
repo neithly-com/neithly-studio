@@ -55,11 +55,12 @@ flowchart LR
 - A migration that adds a column with a default and a table; nothing is changed or deleted. An existing
   project gets it with « Update the code of the tool ».
 - One more statement for a call that does not succeed, none for one that does.
-- 20 refusals in a row push a failure out: its count stays, and when it last failed is known to 5
-  minutes, from the counter.
+- Refusals never push a failure out (revised the same day, issue 1210): past 20 rows, the oldest
+  refusals go first, and a failure goes only for a newer one. A workflow with 20 failures or more
+  keeps 19 of them and its latest refusal.
 - A request answered before its workflow starts (a key missing, a body the schema refuses, no turn)
   counts as a call of the workflow of its route (revised the same day, issue 1210, approved by the
   owner): a middleware reads the answer of a route whose workflow did not start, and takes its status
   and `message`. A caller without the key can therefore write to these two tables, two statements a
-  request, and 20 such refusals push a failure out of the kept causes.
+  request; the failures are kept all the same.
 - The routes of the modules (extensions) are not workflows, and are in Monitoring and the logs only.

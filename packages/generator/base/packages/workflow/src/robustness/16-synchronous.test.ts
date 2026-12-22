@@ -676,7 +676,7 @@ describe("the calls of a workflow run in the request, counted", () => {
     expect([problems[0]?.message, problems.at(-1)?.message]).toEqual(["boom 23", "boom 4"]);
   });
 
-  it("say when a workflow last failed though refusals pushed the failure out", async () => {
+  it("keep a failure through the refusals that come after, and say when it was", async () => {
     const engine = await engineFor();
     await engine.runSync(testWorkflow("login", boom()), {}).catch(() => undefined);
     const refuses = testWorkflow("login", async () => {
@@ -686,8 +686,11 @@ describe("the calls of a workflow run in the request, counted", () => {
       await engine.runSync(refuses, {}).catch(() => undefined);
     }
 
-    const [login] = (await createAdmin(t.db, { app: { id: "api" } }).calls()).workflows;
+    const admin = createAdmin(t.db, { app: { id: "api" } });
+    const [login] = (await admin.calls()).workflows;
     expect(login).toMatchObject({ failed: 1, refused: 20, lastFailedAt: expect.any(Date) });
+    const { problems } = await admin.callProblems("login");
+    expect(problems.map((problem) => problem.status)).toEqual([...Array(19).fill(401), 500]);
   });
 
   it("leave out what ended before the last hours, and read no refusal in an older row", async () => {

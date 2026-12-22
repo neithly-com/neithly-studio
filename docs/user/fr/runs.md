@@ -42,7 +42,7 @@ lesquels.
 
 Choisissez un workflow pour lire, dans son onglet **Runs**, ses 20 derniers appels refusés ou échoués,
 avec leur cause. **Voir les logs** ouvre le journal de l'API sur les lignes de cette requête. Ce que
-l'appel a envoyé n'est pas gardé, car il peut contenir des données personnelles. Une requête arrêtée
+l'appel a envoyé n'est pas gardé, car il peut contenir des données personnelles. Les refus ne chassent jamais un échec de cette liste. Une requête arrêtée
 avant que le workflow commence (une clé absente, un corps que son schéma refuse, pas de tour) compte
 aussi, pour le workflow de sa route. Les routes des modules, comme une connexion, ne sont pas des
 workflows : lisez-les dans **Monitoring** et les logs.

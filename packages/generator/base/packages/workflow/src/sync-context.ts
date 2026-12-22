@@ -523,8 +523,9 @@ async function countEnd(deps: SyncDeps, slug: string, problem?: CallProblem) {
 }
 
 /**
- * Keeps why a call was refused or failed (revision 25), and drops those of its workflow past the
- * last `KEPT_PROBLEMS`. Best effort, as the counter is.
+ * Keeps why a call was refused or failed (revision 25), and drops those of its workflow past
+ * `KEPT_PROBLEMS`, refusals first: anyone can have a call refused, a missing key is enough, and
+ * such calls must not push the failures out. Best effort, as the counter is.
  */
 async function keepProblem(deps: SyncDeps, slug: string, { status, message }: CallProblem) {
   try {
@@ -536,7 +537,8 @@ async function keepProblem(deps: SyncDeps, slug: string, { status, message }: Ca
       )
       delete from wf.sync_failures where id in (
         select id from wf.sync_failures where slug = ${slug}
-        order by at desc, id desc offset ${KEPT_PROBLEMS - 1}
+        order by (status not between 400 and 499) desc, at desc, id desc
+        offset ${KEPT_PROBLEMS - 1}
       )
     `);
   } catch (error) {
