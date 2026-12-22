@@ -20,6 +20,8 @@ export const REPLAYED_HEADER = "Idempotent-Replayed";
 /** What the interceptor reads of the request and sets on the answer: Express, as the app sees it. */
 interface Req {
   headers: Record<string, string | string[] | undefined>;
+  /** The signed-in user, put there by the guard of the route: guards run before interceptors. */
+  currentUser?: { id: string };
 }
 interface Res {
   setHeader(name: string, value: string): unknown;
@@ -36,8 +38,17 @@ interface RequestKey {
 
 const current = new AsyncLocalStorage<RequestKey | undefined>();
 
-/** The credentials a request carries, hashed: a key means something for one sender only. */
-function scopeOf(headers: Req["headers"]) {
+/**
+ * Who sends a request, hashed: a key means something for one sender only. The person when they are
+ * signed in, whatever the token of the day, so that a retry after signing in again finds the first
+ * answer; the credentials it carries otherwise.
+ */
+function scopeOf({ headers, currentUser }: Req) {
+  if (currentUser) {
+    return createHash("sha256")
+      .update(JSON.stringify({ user: currentUser.id }))
+      .digest("hex");
+  }
   const credentials = ["authorization", "x-api-key", "cookie"].map((name) => headers[name] ?? "");
   return createHash("sha256").update(JSON.stringify(credentials)).digest("hex");
 }
@@ -59,7 +70,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     if (key === undefined) return next.handle();
     const store: RequestKey = {
       key,
-      scope: scopeOf(request.headers),
+      scope: scopeOf(request),
       response: http.getResponse<Res>(),
       calls: 0,
     };
