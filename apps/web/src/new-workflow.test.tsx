@@ -941,7 +941,9 @@ export class CheckoutWorkflow implements WorkflowRun<CheckoutInput> {
         return new HttpResponse(null, { status: 204 });
       }),
       http.post("*/projects/:projectId/repository/pieces", async ({ request }) => {
-        pieces.push(await request.json());
+        const asked = (await request.json()) as { piece: string };
+        pieces.push(asked);
+        if (asked.piece === "engine") return HttpResponse.json({ files: [] }, { status: 201 });
         if (changedByHand) {
           return HttpResponse.json(
             { statusCode: 409, problem: "file_exists", said: "packages/db/src/schema.ts" },
@@ -1077,6 +1079,25 @@ export class CheckoutWorkflow implements WorkflowRun<CheckoutInput> {
     expect(
       batch.find((draft) => draft.path.endsWith("prevenir-le-transporteur.workflow.ts"))!.content,
     ).toMatch(/WorkflowRun<\w+, unknown, CurrentUser>/);
+  });
+
+  it("is offered to the first workflow of a project, which brings its engine", async () => {
+    delete files["packages/workflow/package.json"];
+    delete files[ENGINE_MODULE];
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await newWorkflow(screen);
+    const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
+    await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
+    await dialog.getByRole("combobox", { name: "Accès" }).selectOptions("user");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    await expect.element(dialog, SOON).not.toBeInTheDocument();
+    // The engine first: the guard of the users comes over it.
+    expect(pieces).toEqual([
+      { branch: "main", piece: "engine" },
+      { branch: "main", piece: "users" },
+    ]);
   });
 
   it("is not offered while the code of the tool gives a workflow no caller", async () => {

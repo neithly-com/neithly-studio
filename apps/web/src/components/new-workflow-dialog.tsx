@@ -171,6 +171,7 @@ export function NewWorkflowDialog({
     branch,
     folder: workflow.folder,
     enabled: open && keyed,
+    bringsEngine: pieces.missing !== undefined,
   });
   const file = workflowPathOf(workflow);
   const takenBy = workflows.find((known) => known.slug === slug);

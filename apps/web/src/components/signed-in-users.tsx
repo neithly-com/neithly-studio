@@ -21,18 +21,21 @@ import { extensionsLink } from "#src/lib/links";
 
 /**
  * The accesses a route of an application can have: a signed-in user is offered where the code of
- * the tool gives a workflow its caller, which a project made before it lacks until its update.
+ * the tool gives a workflow its caller, which a project made before it lacks until its update, or
+ * where the engine comes with the workflow, as the tool has it today.
  */
 export function useRouteAccesses({
   projectId,
   branch,
   folder,
   enabled,
+  bringsEngine = false,
 }: {
   projectId: string;
   branch: string;
   folder: string;
   enabled: boolean;
+  bringsEngine?: boolean;
 }) {
   const path = workflowsModulePathOf(folder);
   const serves = useQuery({
@@ -45,7 +48,9 @@ export function useRouteAccesses({
     enabled,
     staleTime: 30_000,
   });
-  return NEW_ROUTE_ACCESSES.filter((access) => access !== "user" || serves.data === true);
+  return NEW_ROUTE_ACCESSES.filter(
+    (access) => access !== "user" || bringsEngine || serves.data === true,
+  );
 }
 
 /** Adds what a signed-in user needs to the branch, where it lacks it; why it cannot, or nothing. */
