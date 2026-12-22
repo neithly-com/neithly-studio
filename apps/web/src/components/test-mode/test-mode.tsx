@@ -633,7 +633,8 @@ function RunningCode({
   return (
     <div className="flex flex-col gap-1.5">
       {line}
-      <FormError message={redeploy.failure} />
+      {/* A refusal is of the deploy asked then: gone once Dev caught up. */}
+      {behind && <FormError message={redeploy.failure} />}
     </div>
   );
 }

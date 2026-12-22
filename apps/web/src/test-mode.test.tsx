@@ -1530,6 +1530,35 @@ describe("the test mode of Dev, through the tool", () => {
     expect(screen.getByRole("button", { name: "Redéployer" }).query()).toBeNull();
   });
 
+  it("offers no redeploy of a deploy held back: the dashboard says what holds it", async () => {
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: "c".repeat(40),
+          commit: "a".repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: {
+            id: "0198f0b2-0000-7000-8000-0000000000bd",
+            kind: "dev",
+            branch: "dev",
+            commit: "c".repeat(40),
+            status: "failed",
+            held: "migration",
+            createdAt: "2026-12-09T10:00:00.000Z",
+            startedAt: "2026-12-09T10:00:00.000Z",
+            endedAt: "2026-12-09T10:01:00.000Z",
+            steps: [],
+          },
+          applications: [],
+        }),
+      ),
+    );
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText(/^Dev exécute encore aaaaaaa/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Redéployer" }).query()).toBeNull();
+  });
+
   // « Aucun workflow à lancer » for a workflow still in drafts (test of 2026-12-13).
   it("says Dev has none of the drafts of its branch, and how they get there", async () => {
     worker.use(
