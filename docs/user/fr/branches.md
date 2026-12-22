@@ -13,6 +13,10 @@ de **Indiquer le jeton**. L'adresse est en `https`, sans identifiants : le jeton
 plus jamais montré ; le formulaire dit seulement qu'il est indiqué. **Remplacer le jeton** ouvre la
 même fenêtre.
 
+Sur GitHub, un jeton à granularité fine a besoin de **Contents** et **Workflows** en lecture et
+écriture : le projet généré contient un fichier GitHub Actions, et GitHub refuse de le recevoir sans
+le second droit.
+
 Une fois relié, **Connexion** dit si le dépôt répond avec le jeton : connecté, jeton refusé (à
 remplacer), ou dépôt qui ne répond pas. C'est demandé à chaque ouverture de l'onglet, et à nouveau
 avec le bouton à côté. Cela vérifie que le jeton lit le dépôt ; un jeton qui peut lire sans pouvoir

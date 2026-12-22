@@ -1322,13 +1322,7 @@ export class Repository {
 
   /** Pushes every branch to the empty repository at an address, when a project links it. */
   async pushAll(url: string, auth: RemoteAuth) {
-    try {
-      await this.git(["push", url, "refs/heads/*:refs/heads/*"], {
-        env: authEnv(auth),
-      });
-    } catch (error) {
-      remoteFailure(error);
-    }
+    await this.pushed([url, "refs/heads/*:refs/heads/*"], auth);
   }
 
   /**

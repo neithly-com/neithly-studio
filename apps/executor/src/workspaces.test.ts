@@ -1260,6 +1260,17 @@ describe("linking a remote", () => {
     expect(workspace.body.remote).toBeNull();
   });
 
+  it("says why the server turns down the first push of a link", async () => {
+    const { origin } = await remote("link-refused");
+    const hook = "#!/bin/sh\necho 'workflow files need their own right'\nexit 1\n";
+    await writeFile(join(origin, "hooks", "pre-receive"), hook, { mode: 0o755 });
+    const id = await newWorkspace();
+    await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
+    const refused = await api("put", `/v1/projects/${id}/remote`).send({ url: origin }).expect(502);
+    expect(refused.body).toMatchObject({ reason: "refused" });
+    expect(refused.body.title).toContain("workflow files need their own right");
+  });
+
   it("says when the commits it has were made, and leaves out the others", async () => {
     const id = await newWorkspace();
     const made = await commit(id, null, [{ path: "a.ts", content: "1" }]).expect(201);
