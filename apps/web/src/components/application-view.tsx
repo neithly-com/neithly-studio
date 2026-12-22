@@ -1,9 +1,10 @@
 import { servesAdmin, servesFeature } from "@repo/schemas";
 import { Link } from "@tanstack/react-router";
-import { AppWindow, ExternalLink, Server, Settings } from "lucide-react";
+import { AppWindow, ExternalLink, Lock, Server, Settings } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 
 import {
+  getReadApplicationDocumentationUrl,
   useListEnvironmentWorkflows,
   useReadApplicationRoutes,
   useReadEnvironmentPlan,
@@ -14,6 +15,7 @@ import { ApplicationSettings } from "#src/components/application-settings";
 import { CopyButton } from "#src/components/copy-button";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { PageHeading } from "#src/components/page-heading";
+import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type Route, routeOf, RoutesSection } from "#src/components/routes";
 import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar-place";
 import { STATUS_TEXT } from "#src/components/status";
@@ -123,6 +125,7 @@ export function ApplicationView({
   const plan = useReadEnvironmentPlan(place.projectId, place.environmentId, {
     query: { retry: false, staleTime: 60_000 },
   });
+  usePlanFollowsDev(place, environment);
   const workflows = useListEnvironmentWorkflows(place.projectId, place.environmentId, {
     query: {
       ...environmentQuery,
@@ -155,6 +158,20 @@ export function ApplicationView({
     },
   });
 
+  // That of Dev is a page of the tool, which reads the API for it: none while it does not answer.
+  const documentation =
+    deployment === undefined || !servesAdmin(application)
+      ? undefined
+      : !environment.deployedByTool
+        ? `${deployment.url}/docs`
+        : mine?.state === "unreachable"
+          ? undefined
+          : getReadApplicationDocumentationUrl(
+              place.projectId,
+              place.environmentId,
+              application.id,
+            );
+
   const head = (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -178,20 +195,27 @@ export function ApplicationView({
       </div>
       {deployment && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span className="inline-flex min-w-0 items-center gap-1">
-            <code className="min-w-0 font-mono text-xs wrap-anywhere">{deployment.url}</code>
-            <CopyButton
-              value={deployment.url}
-              label={t("copyAddress", { name: application.name })}
-            />
-          </span>
+          {environment.deployedByTool ? (
+            // Its address is one of the server of the tool: from here, that of the visitor's own machine.
+            <span className="inline-flex items-center gap-1.5">
+              <Lock aria-hidden className="size-3.5" /> {t("fromTheToolOnly")}
+            </span>
+          ) : (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <code className="min-w-0 font-mono text-xs wrap-anywhere">{deployment.url}</code>
+              <CopyButton
+                value={deployment.url}
+                label={t("copyAddress", { name: application.name })}
+              />
+            </span>
+          )}
           {servesAdmin(application) && mine?.revision !== null && mine?.revision !== undefined && (
             <span>{t("revision", { revision: String(mine.revision) })}</span>
           )}
           {described && <span>{servesText(described)}</span>}
-          {servesAdmin(application) && (
+          {documentation !== undefined && (
             <a
-              href={`${deployment.url}/docs`}
+              href={documentation}
               target="_blank"
               rel="noreferrer"
               className={cn("hit-area inline-flex items-center gap-1", sentenceLink)}

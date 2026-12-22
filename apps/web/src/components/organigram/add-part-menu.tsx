@@ -1,4 +1,4 @@
-import type { FieldType, Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
+import type { Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
 import {
   Code,
   Database,
@@ -105,7 +105,9 @@ export interface KnownNode {
   does: string;
   category: string;
   icon?: string;
-  fields: readonly { name: string; type: FieldType }[];
+  /** The function the application calls it by, when it has it (ADR 0068). */
+  call?: { object: string; function: string };
+  fields: Extract<NewPart, { does: "node" }>["fields"];
 }
 
 /** The icons a node may name, as Lucide names them: another shows a piece of puzzle. */
@@ -413,6 +415,7 @@ function partOf(
             does: "node",
             extension: node.extension,
             node: node.slug,
+            ...(node.call ? { call: node.call } : {}),
             fields: node.fields,
           }
         : i18n.t("parts:add.no.node");
@@ -903,6 +906,18 @@ export function AddPartMenu({
   }, [words, catalogue, events, tables, event, table, workflow, step, preview]);
   const offerOf = (item: Item) => previews.get(idOf(item)) ?? named.offers.get(idOf(item));
 
+  // How close an item's name is to the words: 0 when it is them, more when only what it does holds
+  // them. The closest comes first, so that Enter adds the node that was typed.
+  const distance = (item: Item) => {
+    if (words === "") return 0;
+    const label = folded(item.label);
+    // An item made for an event or a table is also called by that name.
+    const name = folded(item.event?.name ?? item.table?.name ?? item.label);
+    if (label === words || name === words) return 0;
+    if (label.startsWith(words)) return 1;
+    return label.includes(words) ? 2 : 3;
+  };
+  const closest = (items: readonly Item[]) => Math.min(...items.map(distance));
   // The items that go here, those the field finds.
   const groups = catalogue
     .filter((group) => !group.byName || words !== "")
@@ -917,7 +932,12 @@ export function AddPartMenu({
         return [...(kept ? [item] : []), ...(named.items.get(idOf(item)) ?? [])];
       }),
     }))
-    .filter((group) => group.items.length > 0);
+    .filter((group) => group.items.length > 0)
+    .map((group) => ({
+      ...group,
+      items: group.items.toSorted((a, b) => distance(a) - distance(b)),
+    }))
+    .toSorted((a, b) => closest(a.items) - closest(b.items));
   const shown = groups.flatMap((group) => group.items);
   const current = shown.find((item) => idOf(item) === active) ?? shown[0];
   const currentPreview = current && offerOf(current);
@@ -1090,7 +1110,8 @@ export function AddPartMenu({
           initialFocus={field}
           // Back to what opened it, while it is still in the page.
           finalFocus={() => (anchor?.isConnected ? anchor : true)}
-          className="flex w-[min(42.5rem,calc(100vw-1rem))] flex-col p-0"
+          // No taller than the room left on its side: its list and its preview scroll instead.
+          className="flex max-h-(--available-height) w-[min(42.5rem,calc(100vw-1rem))] flex-col p-0"
         >
           <div className="border-b p-2">
             <label className="flex h-8 items-center gap-2 rounded-lg border border-input px-2.5 text-muted-foreground focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/14 pointer-coarse:h-11">

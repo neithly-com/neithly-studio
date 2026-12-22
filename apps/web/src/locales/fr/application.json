@@ -3,6 +3,7 @@
   "serves": "Sert {{parts}} · port {{port}}",
   "servesNothing": "Ne sert rien encore · port {{port}}",
   "copyAddress": "Copier l'adresse {{name, of}}",
+  "fromTheToolOnly": "Appelable depuis l'outil seulement",
   "revision": "API d'administration v1, révision {{revision}}",
   "documentation": "Documentation",
   "newTab": "(nouvel onglet)",

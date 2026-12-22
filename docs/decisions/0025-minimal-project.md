@@ -1,7 +1,7 @@
 # 0025. A minimal project: applications and packages on demand
 
 Date: 9 December 2026. Status: accepted. Changes a point of ADR 0017 (the "Main API" given to each
-project) and keeps that of ADR 0022 on the administration.
+project) and keeps that of ADR 0022 on the administration. ADR 0069 adds a piece, the signed-in users.
 
 ## Context
 
@@ -52,11 +52,12 @@ does what the project has: the install always, the first migration if it has a d
 of the piece as drafts, in the same commit as the part. The creation dialog says so beforehand:
 "Also adds: the database (`packages/db`, Postgres)".
 
-| Piece        | What it adds                                                                                                                        | Who brings it                         | What it needs                                                     |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| An API       | `apps/<id>`, its admin module, `pnpm bootstrap`                                                                                     | "New application"                     | `env`, `logger`, `tooling/rspack-config`, `tooling/vitest-config` |
-| The database | `packages/db`, Postgres in `docker/compose.yaml`, the migrations                                                                    | the first table, or the engine        | `env`                                                             |
-| The engine   | `packages/workflow` (of the generated project), `packages/queue`, Valkey in `docker/compose.yaml`, the workflows module of each API | the first workflow, event or function | the database, and an API                                          |
+| Piece           | What it adds                                                                                                                        | Who brings it                         | What it needs                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| An API          | `apps/<id>`, its admin module, `pnpm bootstrap`                                                                                     | "New application"                     | `env`, `logger`, `tooling/rspack-config`, `tooling/vitest-config` |
+| The database    | `packages/db`, Postgres in `docker/compose.yaml`, the migrations                                                                    | the first table, or the engine        | `env`                                                             |
+| The engine      | `packages/workflow` (of the generated project), `packages/queue`, Valkey in `docker/compose.yaml`, the workflows module of each API | the first workflow, event or function | the database, and an API                                          |
+| Signed-in users | `auth_users` and `roles.ts` in `packages/db`, the guard of the APIs (ADR 0069)                                                      | the first route that asks for a user  | the database, and an API                                          |
 
 - **A piece brings those it needs.** The first workflow of an empty project thus brings the engine,
   the database and an API.
@@ -157,7 +158,9 @@ The work is done in this order, each stage leaving today's projects intact:
 3. **The console.**
    - "New project" without an imposed application.
    - The dialogs "New table", "New workflow", "New event" and "New function" bring the missing
-     pieces, and say so.
+     pieces, and say so. Done on 22 December: `POST repository/pieces` writes the database or the
+     engine as drafts, merged with what was changed in the shared files, before the dialog writes its
+     own. A workflow in a project with no API is not offered one yet.
    - The pages of a project without an engine or without an API say what is missing.
 4. **Removing an unused piece.**
 

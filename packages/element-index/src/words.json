@@ -398,6 +398,8 @@
     "matchInCode": "This match is not written field by field: change it in the Code view.",
     "headersInCode": "These headers are not written field by field: change them in the Code view.",
     "bodyInCode": "This body is not written field by field: change it in the Code view.",
+    "notNode": "This step does not run a node of an extension.",
+    "nodeInputInCode": "The input of this node is not written field by field: change it in the Code view.",
     "requestOf": "A request is that of an HTTP step.",
     "notHttp": "This step is not an HTTP call.",
     "requestInCode": "This request is not written option by option: change it in the Code view.",

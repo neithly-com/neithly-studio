@@ -32,6 +32,7 @@ import {
 import { and, asc, type Column, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 
+import type { Reach } from "#src/accounts/project-access";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { applicationOf } from "#src/projects/applications.service";
@@ -297,8 +298,9 @@ export class ProjectsService {
     return environment;
   }
 
-  list(): Promise<Project[]> {
-    return this.read();
+  /** Those someone reaches (ADR 0066): all of them for an admin. */
+  list(reach?: Reach): Promise<Project[]> {
+    return this.read(reach && [...reach]);
   }
 
   /**

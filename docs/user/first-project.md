@@ -5,6 +5,8 @@ This page makes a project, adds a workflow to it and runs it. The tool must be
 
 ## 1. Create the project
 
+Only an admin creates a project; the others see those an admin gives them.
+
 1. On the home page, choose **New project**, right of the search (or the last card, **Create a
    project**), and give it a name.
 2. Keep **Start from scratch**. The tool writes a starter repository on its own server. You can link
@@ -14,6 +16,7 @@ This page makes a project, adds a workflow to it and runs it. The tool must be
 The project starts with its core only: no application, no database. The first start reads the
 project, and the editor opens when it is done. Its home offers **New application**, which brings
 what an API needs; the database and the workflows come with the first table or workflow.
+The window that creates it says what it also adds; those files are drafts too, committed with yours.
 
 You now have a `main` branch, a `dev` branch where you work, and two environments that follow `dev`:
 Local, on your machine, and Dev, which the tool runs.

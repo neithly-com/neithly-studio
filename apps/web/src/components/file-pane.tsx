@@ -665,9 +665,18 @@ export function FilePane({
     rename: (column, next) => {
       const text = elementFile?.text ?? "";
       const key = keyOffset(text, column.name, column.at.from);
-      return key === undefined
-        ? Promise.resolve(t("file.columnInCode"))
-        : commands.renameAt(key, column.name, next);
+      if (key === undefined) return Promise.resolve(t("file.columnInCode"));
+      if (languageServer?.status === "ready") return commands.renameAt(key, column.name, next);
+      // TypeScript does not answer (the branch is not installed, or it is not responding): the
+      // name changes in this file, as a field's does, rather than going back to the old one.
+      return visual
+        .edit({ kind: "column-name", at: column.at.from, name: next })
+        .then((refused) => {
+          if (refused === undefined) {
+            commands.say(t("code.fieldNotFollowed", { name: column.name, next }));
+          }
+          return refused;
+        });
     },
   };
   const onAddField: AddField = (name) =>
@@ -897,6 +906,7 @@ export function FilePane({
       .flatMap((element): KnownNode[] => {
         if (element.kind !== "node" || element.extension === undefined) return [];
         const label = element.label?.[french ? "fr" : "en"] ?? element.slug;
+        const call = element.calledAs?.find((each) => appSource === `apps/${each.app}/src/`);
         return [
           {
             extension: element.extension,
@@ -907,12 +917,13 @@ export function FilePane({
             ...(element.icon === undefined ? {} : { icon: element.icon }),
             fields: (element.schema?.fields ?? [])
               .filter((field) => field.parent === undefined)
-              .map((field) => ({ name: field.name, type: field.type })),
+              .map(({ name, type, array, optional }) => ({ name, type, array, optional })),
+            ...(call ? { call: { object: call.object, function: call.function } } : {}),
           },
         ];
       })
       .toSorted((a, b) => a.label.localeCompare(b.label));
-  }, [index.data, i18n.language]);
+  }, [index.data, i18n.language, appSource]);
 
   // The tables a database step can name, as the file would import them: a package's from the
   // package (`@repo/db`, as the reader resolves it), its application's from their file.

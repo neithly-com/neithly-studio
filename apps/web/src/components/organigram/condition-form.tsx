@@ -47,12 +47,18 @@ export function ConditionForm({
   code,
   disabled,
   side,
+  start = "input",
   onWrite,
 }: {
   /** How a side is given: a value of the drawer, with the names it can refer to. */
   side: ConditionSide;
   /** The condition, as written. */
   code: string;
+  /**
+   * What a new condition tests: a name the code has there, so that the code written compiles. A
+   * name no code declares (`value`) fails the checks with « Cannot find name ».
+   */
+  start?: string;
   disabled: boolean;
   /** Writes the condition; says why it could not be. */
   onWrite: (code: string) => Promise<string | undefined>;
@@ -80,7 +86,7 @@ export function ConditionForm({
         tree={tree}
         disabled={disabled || busy}
         onChange={write}
-        newLeaf={() => ({ left: "value", operator: "===", right: "null" })}
+        newLeaf={() => ({ left: start, operator: "===", right: "null" })}
         empty={<span className="text-xs text-muted-foreground">{t("conditionForm.always")}</span>}
         renderLeaf={(item, change) => (
           // A condition as a filter of a read lays one out (#518, page 15): what is compared,

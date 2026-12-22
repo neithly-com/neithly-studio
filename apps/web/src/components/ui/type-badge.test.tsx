@@ -31,9 +31,10 @@ describe("the type of a value", () => {
     await expect.element(screen.getByText("string")).toBeVisible();
   });
 
-  it("keeps its name in the title when it shows the icon alone", async () => {
+  it("keeps its name when it shows the icon alone", async () => {
     const screen = await render(<TypeBadge type="date" iconOnly />);
-    expect(screen.container.querySelector("[title='date']")).not.toBeNull();
+    await expect.element(screen.getByRole("img", { name: "date" })).toBeVisible();
+    expect(screen.container.querySelector("[title]")).toBeNull();
     expect(screen.container.textContent).toBe("");
   });
 });

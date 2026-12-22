@@ -248,6 +248,8 @@ describe("the sessions, the activity and leaving", () => {
     const sent = account();
     const screen = await renderApp("/account");
     await screen.getByRole("button", { name: "Supprimer mon compte" }).click();
+    await expect.element(screen.getByText("Ce qui est perdu")).toBeVisible();
+    await expect.element(screen.getByText("Ce qui reste")).toBeVisible();
     await screen.getByLabelText("Votre mot de passe").fill("correct horse");
     await screen.getByRole("button", { name: "Supprimer le compte" }).click();
     await expect
@@ -326,6 +328,7 @@ describe("what an admin does to a person", () => {
     avatarUrl: null,
     createdAt: at,
     disabled: false,
+    projectIds: [],
   };
 
   function people(disabled = false) {
@@ -334,7 +337,9 @@ describe("what an admin does to a person", () => {
     worker.use(
       http.get("*/session", () => HttpResponse.json(signedIn)),
       http.get("*/people", () =>
-        HttpResponse.json({ people: [{ ...ADA, createdAt: at, disabled: false }, grace] }),
+        HttpResponse.json({
+          people: [{ ...ADA, createdAt: at, disabled: false, projectIds: [] }, grace],
+        }),
       ),
       http.post("*/people/:id/password-reset", async ({ request, params }) => {
         sent.push({
@@ -362,12 +367,16 @@ describe("what an admin does to a person", () => {
     return sent;
   }
 
+  /** Picks an action in the « … » of Grace. */
+  async function act(screen: Awaited<ReturnType<typeof renderApp>>, action: string) {
+    await screen.getByRole("button", { name: "Actions pour Grace Hopper" }).click();
+    await screen.getByRole("menuitem", { name: action }).click();
+  }
+
   it("makes a reset link, shows it once, and can force the reset", async () => {
     const sent = people();
     const screen = await renderApp("/people");
-    await screen
-      .getByRole("button", { name: "Réinitialiser le mot de passe de Grace Hopper" })
-      .click();
+    await act(screen, "Réinitialiser le mot de passe");
     await screen.getByLabelText(/Arrêter le mot de passe actuel/).click();
     await screen.getByRole("button", { name: "Faire un lien" }).click();
     await expect
@@ -381,10 +390,10 @@ describe("what an admin does to a person", () => {
   it("disables a person after a confirmation, and enables them again", async () => {
     const sent = people();
     const screen = await renderApp("/people");
-    await screen.getByRole("button", { name: "Désactiver Grace Hopper" }).click();
+    await act(screen, "Désactiver le compte");
     await screen.getByRole("button", { name: "Désactiver", exact: true }).click();
     await expect.element(screen.getByText("Désactivé", { exact: true })).toBeVisible();
-    await screen.getByRole("button", { name: "Réactiver Grace Hopper" }).click();
+    await act(screen, "Réactiver le compte");
     await expect
       .poll(() => sent.map(({ path }) => path.split("/").at(-1)))
       .toEqual(["disable", "enable"]);
@@ -395,13 +404,25 @@ describe("what an admin does to a person", () => {
     const sent = people();
     const screen = await renderApp("/people");
     await expect
-      .element(screen.getByRole("button", { name: "Passer le rôle d'admin à Ada Lovelace" }))
+      .element(screen.getByRole("button", { name: "Actions pour Ada Lovelace" }))
       .not.toBeInTheDocument();
-    await screen.getByRole("button", { name: "Passer le rôle d'admin à Grace Hopper" }).click();
-    await screen.getByRole("button", { name: "Passer le rôle", exact: true }).click();
+    await act(screen, "Transmettre le rôle d'admin");
+    await screen.getByRole("button", { name: "Transmettre le rôle", exact: true }).click();
     await expect
       .poll(() => sent)
       .toEqual([{ method: "POST", path: `${GRACE.id}/hand-over`, body: null }]);
+  });
+
+  it("does not offer the admin role to a disabled account, which the API refuses", async () => {
+    people(true);
+    const screen = await renderApp("/people");
+    await screen.getByRole("button", { name: "Actions pour Grace Hopper" }).click();
+    await expect
+      .element(screen.getByRole("menuitem", { name: "Réactiver le compte" }))
+      .toBeVisible();
+    expect(
+      screen.getByRole("menuitem", { name: "Transmettre le rôle d'admin" }).elements(),
+    ).toHaveLength(0);
   });
 
   it("shows the activity of everyone, with who it is about", async () => {

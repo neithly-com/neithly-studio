@@ -3,8 +3,8 @@
 import "../styles.css";
 import * as elementIndex from "@repo/element-index";
 import { http } from "msw";
-import { describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import { setPreferences } from "#src/lib/preferences";
@@ -118,6 +118,47 @@ describe("adding, removing and renaming parts", () => {
     const drawer = screen.getByRole("complementary", { name: "Rendre · Rendre" });
     await expect.element(drawer, SOON).toBeVisible();
     await expect.element(drawer.getByRole("region", { name: "Rendu" })).toBeVisible();
+  });
+
+  it("puts the node whose name is typed first, before those that only hold the word", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après" }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    const field = menu.getByRole("combobox");
+    for (const [typed, first] of [
+      ["si", "Si"],
+      ["rendre", "Rendre"],
+    ] as const) {
+      await field.fill(typed);
+      await expect
+        .poll(() => menu.getByRole("option").elements()[0]?.textContent?.startsWith(first))
+        .toBe(true);
+      await expect
+        .element(menu.getByRole("option", { name: first, exact: true }))
+        .toHaveAttribute("aria-selected", "true");
+    }
+  });
+
+  it("keeps the whole menu of nodes in the window, opened from the middle of it", async () => {
+    await page.viewport(1024, 600);
+    onTestFinished(() => page.viewport(1280, 800));
+    const screen = await open();
+    await expect.element(screen.getByRole("button", { name: /^label Appel HTTP/ })).toBeVisible();
+    const add = screen.getByRole("button", {
+      name: "Ajouter un nœud après label",
+      includeHidden: true,
+    });
+    add.element().scrollIntoView({ block: "center" });
+    await add.click({ force: true });
+    const menu = screen.getByRole("dialog", { name: "Ajouter après label" });
+    await menu.getByRole("combobox").fill("e");
+    await expect
+      .poll(() => {
+        const box = menu.element().getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.innerHeight;
+      })
+      .toBe(true);
   });
 
   it("adds a loop that repeats while a condition holds, then changes its condition in the drawer", async () => {
@@ -596,6 +637,50 @@ describe("adding, removing and renaming parts", () => {
       );
     expect(code()).toContain("const hashPassword = await this.hashPassword();");
     expect(code()).toContain('import { runExtensionNode } from "#src/extensions";');
+  });
+
+  it("adds a node by its function in an application that has it", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            kind: "node" as const,
+            path: "packages/neithly-com--basic-auth/src/hash-password.node.ts",
+            at: AT,
+            extension: "neithly-com--basic-auth",
+            slug: "hash-password",
+            label: { en: "Hash a password", fr: "Chiffrer un mot de passe" },
+            calledAs: [
+              { app: "other", object: "Other", function: "hash" },
+              { app: "api", object: "BasicAuth", function: "hashPassword" },
+            ],
+            schema: {
+              fields: [
+                { name: "password", type: "text", code: "z.string()", at: AT },
+                {
+                  name: "cost",
+                  type: "number",
+                  optional: true,
+                  code: "z.number().optional()",
+                  at: AT,
+                },
+              ],
+            },
+          },
+        ]),
+      ),
+    );
+    const screen = await open();
+    await screen
+      .getByRole("button", { name: "Ajouter un nœud à la fin du workflow", includeHidden: true })
+      .click();
+    await screen
+      .getByRole("dialog", { name: "Ajouter à la fin du workflow" })
+      .getByRole("option", { name: "Chiffrer un mot de passe", exact: true })
+      .click();
+    await expect.poll(code, SOON).toContain('return BasicAuth.hashPassword({ password: "" });');
+    expect(code()).toContain('import { BasicAuth } from "#src/extensions";');
   });
 
   /** A function of the index, its steps by method and parameters, provided by `modules`. */
