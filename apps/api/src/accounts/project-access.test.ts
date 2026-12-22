@@ -239,6 +239,23 @@ describe("the projects an account reaches", () => {
     await api().post("/projects").send({ name: "First", applications: [] }).expect(201);
   });
 
+  it("sends the kept key of a project to those who reach it alone, asked in a body", async () => {
+    const test = (cookie: string) =>
+      api()
+        .post("/connection-tests")
+        .set("Cookie", cookie)
+        .send({
+          type: "api",
+          url: `http://${nowhere}`,
+          stored: { projectId: shop, environmentId: MISSING, applicationId: MISSING },
+        });
+    expect((await test(developer.cookie).expect(404)).body.problem).toBe("no_such_project");
+    // Assigned, they are told of the key: this project has none.
+    await assign(developer.id, shop);
+    expect((await test(developer.cookie).expect(400)).body.problem).toBe("no_key_here");
+    expect((await test(admin.cookie).expect(400)).body.problem).toBe("no_key_here");
+  });
+
   it("leaves the projects of others out of what the extensions serve", async () => {
     await assign(developer.id, shop);
     await db.insert(repositoriesTable).values([{ projectId: shop }, { projectId: secret }]);

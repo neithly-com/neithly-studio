@@ -32,6 +32,9 @@ projects, and that a link that waits can be read again, by the admins alone.
   drafts, the merges, Dev, the test mode, the extensions of a project. A new route is closed
   without its author thinking of it. A test walks the routes of the application and fails for a
   path under `projects/` whose parameter has another name.
+- **A project named in a body** is not seen by the guard. One route does it, the test of a
+  connection with the key the tool keeps (`POST /connection-tests`): it asks the same check, and
+  answers 404. Another route that takes a project in its body must ask it too.
 - **The WebSocket of the language server** passes no guard: its upgrade asks the same check, and
   answers 404.
 - **What spans the projects is filtered by the same service**: the list of the projects, and the
