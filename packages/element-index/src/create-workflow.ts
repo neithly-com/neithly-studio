@@ -16,17 +16,22 @@ import {
 import { quoted, Refusal, refuse, Writer } from "./edit-writer";
 import { resolveImport } from "./places";
 import { classes, importsOf } from "./read-file";
+import {
+  checkRoutePath,
+  NEW_ROUTE_METHODS,
+  type NewRouteMethod,
+  parameterZod,
+  pathParametersOf,
+} from "./route-path";
 import { say } from "./say";
 import { children } from "./syntax";
+
+export { checkRoutePath, NEW_ROUTE_METHODS, type NewRouteMethod, pathParametersOf };
 
 // A new workflow, written where the project's conventions want it (V3-nouvel-element, lot 8 of
 // the big test): its file, its class in the providers of its module, and, for an HTTP trigger, its
 // route in the controller of that module, created and listed when the module has none. In a
 // generated app `route` only describes the workflow to the admin API: the controller serves it.
-
-/** The methods the route of a new workflow answers. */
-export const NEW_ROUTE_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
-export type NewRouteMethod = (typeof NEW_ROUTE_METHODS)[number];
 
 /**
  * The codes the route of a new workflow may answer. Nest answers 201 to a POST and 200 to the
@@ -97,19 +102,8 @@ const KEY_GUARD = "#src/apps/api-key.guard";
 /** The methods whose input comes in the body; the others take it from the query. */
 const WITH_BODY = new Set<NewRouteMethod>(["POST", "PUT", "PATCH"]);
 
-/** A parameter of a path, as Nest and the engine write it: `:id`, alone between two `/`. */
-const PARAMETER = /^:[A-Za-z_]\w*$/;
-
 /** Whether a text is written as the engine wants a slug. */
 export const isSlug = (text: string) => SLUG.test(text);
-
-/** The parameters of a route's path, in their order: `/orders/:id/lines/:line` gives `id`, `line`. */
-export function pathParametersOf(path: string) {
-  return path
-    .split("/")
-    .filter((segment) => PARAMETER.test(segment))
-    .map((segment) => segment.slice(1));
-}
 
 /** The slug a name suggests: `Prévenir le transporteur` gives `prevenir-le-transporteur`. */
 export function slugOf(name: string) {
@@ -154,18 +148,7 @@ export function checkNewWorkflow(workflow: NewWorkflow): string | undefined {
     if (status !== undefined && !(NEW_ROUTE_STATUSES as readonly number[]).includes(status)) {
       return say("create.status", { status, statuses: NEW_ROUTE_STATUSES.join(", ") });
     }
-    if (!path.startsWith("/")) return say("create.pathStart");
-    const segments = path.split("/");
-    if (segments.some((segment) => segment.includes(":") && !PARAMETER.test(segment))) {
-      return say("create.pathParameter");
-    }
-    const parameters = pathParametersOf(path);
-    const twice = parameters.find((name, at) => parameters.indexOf(name) !== at);
-    if (twice !== undefined) return say("create.pathTwice", { name: twice });
-    const plain = segments.filter((segment) => !PARAMETER.test(segment)).join("/");
-    if (!/^[\w\-.~/]*$/.test(plain)) {
-      return say("create.pathCharacters");
-    }
+    return checkRoutePath(path);
   } else if (
     APP_SOURCE.exec(workflow.trigger.event.path)?.[1] !==
     APP_SOURCE.exec(`${workflow.folder}/`)?.[1]
@@ -191,9 +174,7 @@ function workflowSource(workflow: NewWorkflow) {
     // Exported: the controller validates the request with it. A parameter of the path is a field
     // of it, an uuid when it names a row (`:id`, `:orderId`), as the keys of the tables are: a
     // malformed one is refused before the database. Its type is changed in the fields of the input.
-    const fields = pathParametersOf(path).map(
-      (name) => `${name}: ${/^id$|Id$/.test(name) ? "z.uuid()" : "z.string()"}`,
-    );
+    const fields = pathParametersOf(path).map((name) => `${name}: ${parameterZod(name)}`);
     declarations.push(
       `export const ${input} = z.object(${fields.length > 0 ? `{ ${fields.join(", ")} }` : "{}"});`,
       `type Input = z.output<typeof ${input}>;`,
