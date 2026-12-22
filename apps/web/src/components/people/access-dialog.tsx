@@ -27,10 +27,16 @@ export function AccessDialog({
   const [last, setLast] = useState<Person>();
   const [access, setAccess] = useState<Access>({ role: "reader", projectIds: [] });
   const [failure, setFailure] = useState<string>();
-  if (person && person !== last) {
-    setLast(person);
-    setAccess({ role: person.role, projectIds: person.projectIds });
-    setFailure(undefined);
+  // Each opening starts from what the person has: what was changed and not saved is forgotten, even
+  // for the same person.
+  const [shown, setShown] = useState<Person>();
+  if (person !== shown) {
+    setShown(person);
+    if (person) {
+      setLast(person);
+      setAccess({ role: person.role, projectIds: person.projectIds });
+      setFailure(undefined);
+    }
   }
   const name = (person ?? last)?.name;
   const send = () => {

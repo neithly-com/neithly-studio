@@ -139,6 +139,24 @@ describe("the people page", () => {
       .not.toBeInTheDocument();
   });
 
+  it("forgets what was changed and not saved, once closed", async () => {
+    const sent = people();
+    const screen = await renderApp("/people");
+    const change = screen.getByRole("button", { name: "Changer l'accès de Grace Hopper" });
+    await change.click();
+    const dialog = screen.getByRole("dialog", { name: "Accès de Grace Hopper" });
+    await dialog.getByRole("radio", { name: "Lecteur" }).click();
+    await dialog.getByRole("checkbox", { name: "Atelier" }).click();
+    await expect.element(dialog.getByText("2 choisis")).toBeVisible();
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    await change.click();
+    await expect.element(dialog.getByRole("radio", { name: "Développeur" })).toBeChecked();
+    await expect.element(dialog.getByText("3 choisis")).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
   it("asks for no project of an admin, who sees them all", async () => {
     const sent = people();
     const screen = await renderApp("/people");
