@@ -343,6 +343,7 @@ export function statementOf(writer: Writer, at: number, node: OutlineNode): Synt
     "WhileStatement",
     "DoStatement",
     "TryStatement",
+    "SwitchStatement",
     "ReturnStatement",
   );
   let statement: SyntaxNode = syntax;
