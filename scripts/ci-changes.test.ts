@@ -75,11 +75,16 @@ describe("plan", () => {
     }
   });
 
-  it("typechecks a generated project when the generator or the definition changes", () => {
+  it("checks a generated project when something it is made of changes", () => {
     expect(plan(["packages/generator/base/packages/workflow/src/store.ts"], NONE).generator).toBe(
       true,
     );
     expect(plan(["packages/definition/src/schema.ts"], NONE).generator).toBe(true);
+    // The project checks the format of its Markdown.
+    expect(plan(["packages/generator/base/README.md"], NONE).generator).toBe(true);
+    // The contract that check-project runs against the generated admin API.
+    expect(plan(["packages/schemas/src/admin.ts"], NONE).generator).toBe(true);
+    expect(plan(["packages/schemas/src/projects.ts"], NONE).generator).toBe(false);
     expect(plan(["packages/generator/README.md"], NONE).generator).toBe(false);
     expect(plan(["apps/web/src/main.tsx"], BOTH).generator).toBe(false);
   });
