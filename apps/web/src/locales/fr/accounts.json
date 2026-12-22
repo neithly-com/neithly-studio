@@ -176,7 +176,8 @@
   },
   "danger": {
     "title": "Supprimer le compte",
-    "hint": "Supprime votre compte, ses sessions, clés d'accès et clés d'API. Ce que vous avez fait dans les projets reste. Le dernier admin ne peut pas partir : passez d'abord le rôle à quelqu'un.",
+    "onlyAdmin": "Vous êtes le seul admin, et l'outil doit toujours en garder un. Pour partir, transmettez d'abord ce rôle à quelqu'un dans <people>Personnes</people>.",
+    "hint": "Supprime votre compte, ses sessions, clés d'accès et clés d'API. Ce que vous avez fait dans les projets reste.",
     "button": "Supprimer mon compte",
     "dialogTitle": "Supprimer votre compte ?",
     "password": "Votre mot de passe",

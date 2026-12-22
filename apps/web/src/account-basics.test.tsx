@@ -257,6 +257,52 @@ describe("the sessions, the activity and leaving", () => {
       .toEqual([{ method: "DELETE", path: "account", body: { password: "correct horse" } }]);
   });
 
+  const person = (id: string, name: string, role: string) => ({
+    id,
+    name,
+    email: `${id}@example.com`,
+    role,
+    avatarUrl: null,
+    createdAt: at,
+    disabledAt: null,
+    projects: [],
+  });
+
+  it("explains to the only admin why they cannot leave, in place of the button", async () => {
+    account();
+    worker.use(
+      http.get("*/people", () =>
+        HttpResponse.json({
+          people: [person(ADA.id, "Ada", "admin"), person("grace", "Grace", "developer")],
+        }),
+      ),
+    );
+    const screen = await renderApp("/account");
+    await expect.element(screen.getByText(/Vous êtes le seul admin/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Supprimer mon compte" }).elements()).toEqual([]);
+    await screen
+      .getByText(/Vous êtes le seul admin/)
+      .getByRole("link", { name: "Personnes" })
+      .click();
+    await expect.poll(() => screen.router.state.location.pathname).toBe("/people");
+  });
+
+  it("lets an admin leave while another one stays", async () => {
+    account();
+    worker.use(
+      http.get("*/people", () =>
+        HttpResponse.json({
+          people: [person(ADA.id, "Ada", "admin"), person("grace", "Grace", "admin")],
+        }),
+      ),
+    );
+    const screen = await renderApp("/account");
+    await expect
+      .element(screen.getByRole("button", { name: "Supprimer mon compte" }))
+      .toBeEnabled();
+    expect(screen.getByText(/Vous êtes le seul admin/).elements()).toEqual([]);
+  });
+
   it("says why the last admin cannot leave, and keeps the account", async () => {
     account();
     worker.use(
