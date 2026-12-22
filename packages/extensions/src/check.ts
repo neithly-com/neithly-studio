@@ -3,7 +3,7 @@ import { extensionSchema, slugOf } from "./extension";
 import { planSchema, problemsOfPlan } from "./plan";
 
 /**
- * The first level of `nocode extension check` (ADR 0051): what can be told of an extension from its
+ * The first level of `neithly-studio extension check` (ADR 0051): what can be told of an extension from its
  * files alone, without building a project. Its manifest, what presents it, and for a module its
  * plans, against those its `extension.ts` builds and the permissions it asks.
  */
@@ -102,18 +102,18 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     const path = `plans/${key}.json`;
     const text = files[path];
     if (text === undefined) {
-      problems.push(`${path} is missing: run nocode extension build`);
+      problems.push(`${path} is missing: run neithly-studio extension build`);
       continue;
     }
     let written: unknown;
     try {
       written = planSchema.parse(JSON.parse(text));
     } catch {
-      problems.push(`${path} is not a plan: run nocode extension build`);
+      problems.push(`${path} is not a plan: run neithly-studio extension build`);
       continue;
     }
     if (JSON.stringify(canonical(written)) !== JSON.stringify(canonical(plan))) {
-      problems.push(`${path} is not what extension.ts builds: run nocode extension build`);
+      problems.push(`${path} is not what extension.ts builds: run neithly-studio extension build`);
     }
     for (const problem of problemsOfPlan(plan, slugOf(extension.id))) {
       problems.push(`${path}: ${problem}`);

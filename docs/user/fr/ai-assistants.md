@@ -1,6 +1,6 @@
 # Travailler avec un assistant IA
 
-L'outil a un serveur MCP, `nocode-mcp`, qui laisse un assistant IA (Claude, l'agent de votre éditeur)
+L'outil a un serveur MCP, `neithly-studio-mcp`, qui laisse un assistant IA (Claude, l'agent de votre éditeur)
 lire vos projets : leurs applications, workflows, routes, runs et journaux. Il lit seulement, avec
 les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 
@@ -27,13 +27,13 @@ les droits du compte que vous lui donnez. Par défaut, il n'écrit rien.
 3. Dites à votre assistant de le lancer. Pour Claude Code :
 
 ```bash
-claude mcp add nocode \
-  --env NOCODE_URL=http://localhost:3000 \
-  --env NOCODE_API_KEY=nck_… \
-  -- node /chemin/du/depot/packages/mcp/dist/nocode-mcp.js
+claude mcp add neithly-studio \
+  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_API_KEY=nck_… \
+  -- node /chemin/du/depot/packages/mcp/dist/neithly-studio-mcp.js
 ```
 
-`NOCODE_URL` est l'adresse de l'API de l'outil. La clé a les droits de votre compte, ou ceux d'un
+`NEITHLY_STUDIO_URL` est l'adresse de l'API de l'outil. La clé a les droits de votre compte, ou ceux d'un
 Lecteur si elle est en lecture seule ; elle ne gère jamais les personnes ni les autres clés.
 Révoquez-la dans le même menu quand vous ne l'utilisez plus : elle cesse de marcher aussitôt. Le
 menu montre quand chaque clé a servi pour la dernière fois.
@@ -42,7 +42,7 @@ Gardez la clé hors des fichiers que vous commitez.
 
 ## Le laisser agir
 
-Par défaut, l'assistant lit seulement. Mettez `NOCODE_ALLOW_WRITES=true` dans le même environnement
+Par défaut, l'assistant lit seulement. Mettez `NEITHLY_STUDIO_ALLOW_WRITES=true` dans le même environnement
 pour lui donner les outils qui agissent. Ceux sur les runs et les workflows sont les mêmes actions
 que les boutons d'un run (les autres sont plus bas) :
 
@@ -125,12 +125,12 @@ tire un nombre au hasard par une fonction d'aide.
 ## Derrière un proxy
 
 Quand un proxy protège l'outil (Cloudflare Access, par exemple), donnez les en-têtes qu'il demande
-dans `NOCODE_HEADERS`, un objet JSON : `{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}`.
+dans `NEITHLY_STUDIO_HEADERS`, un objet JSON : `{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}`.
 Le serveur les envoie à chaque appel et ne les affiche jamais. Gardez-les aussi secrets que la clé.
 
 ## Le guide
 
-Demandez à votre assistant de lire le guide d'abord : la ressource MCP `nocode://guide/build-an-app`,
+Demandez à votre assistant de lire le guide d'abord : la ressource MCP `neithly-studio://guide/build-an-app`,
 ou l'outil `get_guide` pour les assistants qui ne montrent que des outils. Il contient l'organisation
 d'un projet, les étapes à suivre, les conventions des workflows et des tables avec des exemples, et
 ce que les vérifications de l'éditeur refusent.

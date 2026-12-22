@@ -91,7 +91,7 @@ describe("the variables an environment lacks (ADR 0043)", () => {
           "API_KEY=\nBASIC_AUTH_SECRET=\nBASIC_AUTH_TOKEN_TTL=3600\n",
         "release:apps/api/src/orders/orders.controller.ts":
           "  @Post()\n  @ForKey()\n  create() {}\n",
-        "release:nocode.extensions.json": JSON.stringify({
+        "release:neithly-studio.extensions.json": JSON.stringify({
           version: 1,
           extensions: {
             "basic-auth": {

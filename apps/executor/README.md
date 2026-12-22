@@ -10,7 +10,7 @@ set, 503 on every action. It runs no command that the API chooses: each route is
 ## Workspaces
 
 `WORKSPACES_DIR` is outside any repository: `/data/workspaces` in the image, and by default
-`~/.nocode-platform/workspaces` on a developer's machine. Inside a repository, its `.gitignore` would hide the files of
+`~/.neithly-studio/workspaces` on a developer's machine. Inside a repository, its `.gitignore` would hide the files of
 the projects from their own tools, and their lint would find none: the executor reports it as it starts. It is not in
 `AppData` on Windows, where what a packaged application starts writes to a folder of its own that the same executor
 started from a terminal does not see.

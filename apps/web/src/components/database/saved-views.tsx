@@ -33,7 +33,7 @@ const viewsSchema = z.array(
   }),
 );
 
-const keyOf = (project: string, table: string) => `nocode:views:${project}:${table}`;
+const keyOf = (project: string, table: string) => `neithly-studio:views:${project}:${table}`;
 
 /** The views kept for a table; none when what is kept is unreadable or the storage is closed. */
 function readViews(key: string): SavedView[] {

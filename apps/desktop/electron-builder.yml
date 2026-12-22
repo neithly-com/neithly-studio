@@ -1,7 +1,7 @@
 # The installers of the desktop application (ADR 0054). Unsigned for now: no certificate is held.
-appId: com.neithly.nocode
+appId: com.neithly.studio
 productName: Neithly Studio
-executableName: nocode
+executableName: neithly-studio
 directories:
   output: release
 files:
@@ -12,14 +12,14 @@ npmRebuild: false
 # (the console links it).
 win:
   target: nsis
-  artifactName: nocode-windows.${ext}
+  artifactName: neithly-studio-windows.${ext}
 mac:
   target: dmg
-  artifactName: nocode-macos.${ext}
+  artifactName: neithly-studio-macos.${ext}
   category: public.app-category.developer-tools
 linux:
   target: AppImage
-  artifactName: nocode-linux.${ext}
+  artifactName: neithly-studio-linux.${ext}
   category: Development
 nsis:
   oneClick: false

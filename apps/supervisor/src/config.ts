@@ -39,16 +39,21 @@ export const PATHS = {
 export const PORTS = { postgres: 5432, valkey: 6379, api: 3000, executor: 3200 };
 
 /** The database of the tool, and the role of the API, which owns it. */
-export const DATABASE = { name: "nocode", role: "app_rw" };
+export const DATABASE = { name: "neithly_studio", role: "app_rw" };
 
 /** The Valkey user of the API. */
-export const VALKEY_USER = "nocode";
+export const VALKEY_USER = "neithly_studio";
+
+/** The names an instance made before the rename to Neithly Studio holds (ADR 0074). */
+export const OLD_DATABASE_NAME = "nocode";
+export const OLD_VALKEY_USER = "nocode";
+export const OLD_EXECUTOR_ROLE = "nocode_executor";
 
 /**
  * The executor's role in Postgres and user in Valkey: they make the role, the database and the
  * Valkey user of each project's Dev (ADR 0021), and nothing else.
  */
-export const EXECUTOR = { role: "nocode_executor", valkeyUser: "executor" };
+export const EXECUTOR = { role: "neithly_studio_executor", valkeyUser: "executor" };
 
 /** The users of `/etc/passwd`, by name. */
 export function parsePasswd(text: string) {
@@ -86,6 +91,10 @@ export function bootstrapSql(secrets: Secrets) {
   return `\\set ON_ERROR_STOP on
 \\set password '${secrets.appRwPassword}'
 \\set executor_password '${secrets.executorDatabasePassword}'
+-- Before the rename (ADR 0074): the database and the executor's role take their new name with
+-- all they hold. Nothing is connected yet.
+SELECT 'ALTER DATABASE ${OLD_DATABASE_NAME} RENAME TO ${name}' WHERE EXISTS (SELECT FROM pg_database WHERE datname = '${OLD_DATABASE_NAME}') AND NOT EXISTS (SELECT FROM pg_database WHERE datname = '${name}')\\gexec
+SELECT 'ALTER ROLE ${OLD_EXECUTOR_ROLE} RENAME TO ${executor}' WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = '${OLD_EXECUTOR_ROLE}') AND NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${executor}')\\gexec
 SELECT 'CREATE ROLE ${role}' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${role}')\\gexec
 ALTER ROLE ${role} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'password';
 SELECT 'CREATE DATABASE ${name} OWNER ${role}' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${name}')\\gexec
@@ -125,7 +134,7 @@ export function valkeyAcl(
   existing: string | undefined,
   passwords: { api: string; executor: string },
 ) {
-  const ours = new Set(["default", VALKEY_USER, EXECUTOR.valkeyUser]);
+  const ours = new Set(["default", OLD_VALKEY_USER, VALKEY_USER, EXECUTOR.valkeyUser]);
   const kept = (existing ?? "")
     .split("\n")
     .map((line) => line.trim())
@@ -148,7 +157,7 @@ type Context = {
   secrets: Secrets;
   /** The environment of the container: SITE_ADDRESS and the few others it may set. */
   env: NodeJS.ProcessEnv;
-  users: { postgres: Account; valkey: Account; nocode: Account; caddy: Account };
+  users: { postgres: Account; valkey: Account; tool: Account; caddy: Account };
 };
 
 const DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
@@ -236,7 +245,7 @@ export function services({ secrets, env, users }: Context): Service[] {
       cwd: PATHS.api,
       env: {
         PATH,
-        HOME: users.nocode.home,
+        HOME: users.tool.home,
         NODE_ENV: "production",
         HOST: "127.0.0.1",
         PORT: String(PORTS.api),
@@ -266,7 +275,7 @@ export function services({ secrets, env, users }: Context): Service[] {
           "UPDATER_SECRET",
         ),
       },
-      user: users.nocode,
+      user: users.tool,
     },
     {
       name: "caddy",

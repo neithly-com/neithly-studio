@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { INestApplication } from "@nestjs/common";
 import {
   accountsTable,
@@ -687,7 +689,7 @@ describe("the API keys", () => {
 
   it("makes a key, shows its text once, and lists it without it", async () => {
     const made = await makeKey(admin);
-    expect(made.key).toMatch(/^nck_[A-Za-z0-9_-]{43}$/);
+    expect(made.key).toMatch(/^nsk_[A-Za-z0-9_-]{43}$/);
     expect(made.prefix).toBe(made.key.slice(0, 10));
     const { body } = await api().get("/account/api-keys").set("Cookie", admin).expect(200);
     expect(body.apiKeys).toEqual([
@@ -699,6 +701,16 @@ describe("the API keys", () => {
       }),
     ]);
     expect(JSON.stringify(body)).not.toContain(made.key);
+  });
+
+  it("keeps a key made before the rename working", async () => {
+    const made = await makeKey(admin);
+    const OLD_key = `nck_${made.key.slice(4)}`;
+    await db
+      .update(apiKeysTable)
+      .set({ keyHash: createHash("sha256").update(OLD_key).digest("hex") })
+      .where(eq(apiKeysTable.id, made.id));
+    await api().get("/projects").set("Authorization", `Bearer ${OLD_key}`).expect(200);
   });
 
   it("says who a key is on the session route, as a cookie does", async () => {
@@ -880,7 +892,7 @@ describe("GitHub", () => {
     expect(url.searchParams.get("redirect_uri")).toBe(
       "http://localhost/api/session/github/callback",
     );
-    expect(trip.cookie).toBe(`nocode_github=${trip.state}`);
+    expect(trip.cookie).toBe(`neithly_studio_github=${trip.state}`);
   });
 
   it("links an account from its owner's session, then signs it in", async () => {

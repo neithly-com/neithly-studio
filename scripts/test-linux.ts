@@ -63,7 +63,7 @@ const container = spawn(
     "--interactive",
     // The network of docker/compose.yaml, named after its project.
     "--network",
-    "nocode-platform_default",
+    "neithly-studio_default",
     `node:${manifest.devEngines.runtime.version}`,
     "bash",
     "-c",

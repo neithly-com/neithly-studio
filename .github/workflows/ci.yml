@@ -262,14 +262,14 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Build the image
-        run: docker build -t nocode .
+        run: docker build -t neithly-studio .
 
       # Without SITE_ADDRESS, Caddy serves plain HTTP on port 80. Healthy once the API answers.
       - name: Start it on an empty volume
         run: |
-          docker run -d --name nocode -p 80:80 -v nocode-data:/data nocode
+          docker run -d --name neithly-studio -p 80:80 -v neithly-studio-data:/data neithly-studio
           for attempt in $(seq 1 60); do
-            status=$(docker inspect --format '{{.State.Health.Status}}' nocode)
+            status=$(docker inspect --format '{{.State.Health.Status}}' neithly-studio)
             if [ "$status" = healthy ]; then break; fi
             sleep 5
           done
@@ -292,7 +292,7 @@ jobs:
 
       - name: Logs of the image
         if: failure()
-        run: docker logs nocode
+        run: docker logs neithly-studio
 
   # A project that the generator writes, installed and typechecked as its user would. The merge
   # queue ran only `ci`, which never reads a generated file, so a base that did not compile in a

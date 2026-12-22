@@ -1,6 +1,6 @@
 # Working with an AI assistant
 
-The tool has an MCP server, `nocode-mcp`, that lets an AI assistant (Claude, the agent of your
+The tool has an MCP server, `neithly-studio-mcp`, that lets an AI assistant (Claude, the agent of your
 editor) read your projects: their applications, workflows, routes, runs and logs. It only reads,
 with the rights of the account you give it. By default it writes nothing.
 
@@ -26,13 +26,13 @@ with the rights of the account you give it. By default it writes nothing.
 3. Tell your assistant to start it. For Claude Code:
 
 ```bash
-claude mcp add nocode \
-  --env NOCODE_URL=http://localhost:3000 \
-  --env NOCODE_API_KEY=nck_… \
-  -- node /path/to/repository/packages/mcp/dist/nocode-mcp.js
+claude mcp add neithly-studio \
+  --env NEITHLY_STUDIO_URL=http://localhost:3000 \
+  --env NEITHLY_STUDIO_API_KEY=nck_… \
+  -- node /path/to/repository/packages/mcp/dist/neithly-studio-mcp.js
 ```
 
-`NOCODE_URL` is the address of the API of the tool. The key has the rights of your account, or
+`NEITHLY_STUDIO_URL` is the address of the API of the tool. The key has the rights of your account, or
 those of a Reader when it is read only; it never manages people or other keys. Revoke it in the
 same menu when you stop using it: it stops working at once. The menu shows when each key was last
 used.
@@ -41,7 +41,7 @@ Keep the key out of files you commit.
 
 ## Letting it act
 
-By default the assistant only reads. Set `NOCODE_ALLOW_WRITES=true` in the same environment to give
+By default the assistant only reads. Set `NEITHLY_STUDIO_ALLOW_WRITES=true` in the same environment to give
 it the tools that act. Those on runs and workflows are the same actions as the buttons of a run (the
 others are below):
 
@@ -122,12 +122,12 @@ random value through a helper.
 ## Behind a proxy
 
 When a proxy guards the tool (Cloudflare Access, for one), give the headers it asks for in
-`NOCODE_HEADERS`, a JSON object: `{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}`.
+`NEITHLY_STUDIO_HEADERS`, a JSON object: `{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}`.
 The server sends them with every call and never prints them. Keep them as secret as the key.
 
 ## The guide
 
-Ask your assistant to read the guide first: the MCP resource `nocode://guide/build-an-app`, or the
+Ask your assistant to read the guide first: the MCP resource `neithly-studio://guide/build-an-app`, or the
 tool `get_guide` for assistants that show tools only. It holds the layout of a project, the steps to
 follow, the conventions of workflows and tables with examples, and what the checks of the editor
 reject.

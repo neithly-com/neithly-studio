@@ -5336,7 +5336,7 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(drafts.map((draft) => draft.path).toSorted()).toEqual(body.files.toSorted());
       expect(JSON.parse(text("apps/billing/package.json")!)).toMatchObject({
         name: "billing",
-        nocode: { kind: "fastapi" },
+        "neithly-studio": { kind: "fastapi" },
       });
       expect(text("apps/billing/.env.example")).toMatch(/^PORT=3001$/m);
       expect(body.files).not.toContain("apps/billing/turbo.jsonc");
@@ -5355,7 +5355,7 @@ export const parcelsTable = snakeCase.table("parcels", {
         "apps/site/package.json": A_SITE,
         "apps/billing/package.json": JSON.stringify({
           name: "billing",
-          nocode: { kind: "fastapi" },
+          "neithly-studio": { kind: "fastapi" },
         }),
       });
 

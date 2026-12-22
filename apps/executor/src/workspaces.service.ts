@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac, hkdfSync } from "node:crypto";
+import { existsSync } from "node:fs";
 import {
   access,
   chmod,
@@ -32,7 +33,13 @@ import {
   readFile,
   versionStarts,
 } from "@repo/element-index";
-import { generatedBytes, type Lock, LOCK_FILE, readLock } from "@repo/extensions/apply";
+import {
+  generatedBytes,
+  type Lock,
+  LOCK_FILE,
+  OLD_LOCK_FILE,
+  readLock,
+} from "@repo/extensions/apply";
 
 import { baseEnv, CommandError, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
@@ -390,12 +397,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     // the environment of the one git command that needs it, and holds no secret itself. In a
     // folder of a name no one can guess, made for it: the users of the projects run it, none of
     // them may change it.
-    this.askpassDir = await mkdtemp(join(tmpdir(), "nocode-askpass-"));
+    this.askpassDir = await mkdtemp(join(tmpdir(), "neithly-studio-askpass-"));
     await chmod(this.askpassDir, 0o755);
     this.askpass = join(this.askpassDir, "askpass.sh");
     await writeFile(
       this.askpass,
-      '#!/bin/sh\ncase "$1" in\n  Username*) echo "x-access-token" ;;\n  *) echo "$NOCODE_GIT_TOKEN" ;;\nesac\n',
+      '#!/bin/sh\ncase "$1" in\n  Username*) echo "x-access-token" ;;\n  *) echo "$NEITHLY_STUDIO_GIT_TOKEN" ;;\nesac\n',
       { flag: "wx", mode: 0o755 },
     );
     await chmod(this.askpass, 0o755);
@@ -2092,7 +2099,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private async generatedSecrets(folder: string) {
     let lock: Lock;
     try {
-      lock = readLock(await readText(join(folder, LOCK_FILE), "utf8"));
+      const current = existsSync(join(folder, LOCK_FILE)) ? LOCK_FILE : OLD_LOCK_FILE;
+      lock = readLock(await readText(join(folder, current), "utf8"));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
         // Not its message, which may quote the file.
@@ -2811,7 +2819,7 @@ export const appUrlVariable = (id: string) => `APP_URL_${id.toUpperCase().replac
 
 /** The secret the applications of Dev share to call each other, from the key of the environment. */
 export const appsSecretOf = (adminKey: string) =>
-  createHmac("sha256", adminKey).update("nocode:apps-secret:v1").digest("hex");
+  createHmac("sha256", adminKey).update("neithly-studio:apps-secret:v1").digest("hex");
 
 /**
  * The key of the routes of an application of Dev marked `access: key` (`API_KEY`, ADR 0041): made
@@ -2819,7 +2827,7 @@ export const appsSecretOf = (adminKey: string) =>
  * application.
  */
 export const apiKeyOf = (adminKey: string, appId: string) =>
-  createHmac("sha256", adminKey).update(`nocode:api-key:v1:${appId}`).digest("hex");
+  createHmac("sha256", adminKey).update(`neithly-studio:api-key:v1:${appId}`).digest("hex");
 
 /**
  * The value Dev gives a secret an extension asks to generate, `bytes` of it in hexadecimal. Made
@@ -2827,6 +2835,6 @@ export const apiKeyOf = (adminKey: string, appId: string) =>
  * good) without being stored (ADR 0019), and is the same in every application.
  */
 export const devSecretOf = (adminKey: string, name: string, bytes: number) =>
-  Buffer.from(hkdfSync("sha256", adminKey, "", `nocode:generated:v1:${name}`, bytes)).toString(
-    "hex",
-  );
+  Buffer.from(
+    hkdfSync("sha256", adminKey, "", `neithly-studio:generated:v1:${name}`, bytes),
+  ).toString("hex");

@@ -16,9 +16,9 @@ import { sentenceLink, textLink } from "#src/components/ui/text-link";
 function commands(image: string) {
   return [
     "```bash",
-    "docker exec -u postgres nocode pg_dump -Fc nocode > before.dump",
+    "docker exec -u postgres neithly-studio pg_dump -Fc neithly_studio > before.dump",
     `docker pull ${image}`,
-    "docker rm -f nocode",
+    "docker rm -f neithly-studio",
     "```",
   ].join("\n");
 }

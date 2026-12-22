@@ -97,8 +97,8 @@ describe("the first level of checking an extension", () => {
         images,
       }),
     ).toEqual([
-      "plans/shout=false.json is missing: run nocode extension build",
-      "plans/shout=true.json is not what extension.ts builds: run nocode extension build",
+      "plans/shout=false.json is missing: run neithly-studio extension build",
+      "plans/shout=true.json is not what extension.ts builds: run neithly-studio extension build",
       "extension.json: permissions.tables does not name hello_visits, which plans/shout=true.json has",
       "extension.json: permissions.env does not name HELLO_TITLE, which plans/shout=true.json has",
       "extension.json: permissions.routes does not name POST /hello/shout, which plans/shout=true.json has",

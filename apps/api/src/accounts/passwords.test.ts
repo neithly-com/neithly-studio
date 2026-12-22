@@ -27,8 +27,18 @@ describe("passwords", () => {
 
 describe("sessionTokenOf", () => {
   it("finds the session among the cookies", () => {
-    expect(sessionTokenOf({ headers: { cookie: "a=1; nocode_session=tok; b=2" } })).toBe("tok");
-    expect(sessionTokenOf({ headers: { cookie: "nocode_session=" } })).toBeUndefined();
+    expect(sessionTokenOf({ headers: { cookie: "a=1; neithly_studio_session=tok; b=2" } })).toBe(
+      "tok",
+    );
+    expect(sessionTokenOf({ headers: { cookie: "neithly_studio_session=" } })).toBeUndefined();
     expect(sessionTokenOf({ headers: {} })).toBeUndefined();
+  });
+
+  it("keeps signed in a browser holding the cookie of before the rename, the new one first", () => {
+    const OLD_cookie = "nocode_session=before";
+    expect(sessionTokenOf({ headers: { cookie: OLD_cookie } })).toBe("before");
+    expect(
+      sessionTokenOf({ headers: { cookie: `${OLD_cookie}; neithly_studio_session=now` } }),
+    ).toBe("now");
   });
 });

@@ -147,7 +147,7 @@ export function detectKind(
 }
 
 /**
- * The kind of a folder by its `package.json`, parsed: the one its `nocode.kind` names, which the
+ * The kind of a folder by its `package.json`, parsed: the one its `neithly-studio.kind` names, which the
  * tool writes in the folders it makes, else the one its dependencies tell, among `kinds`: the
  * built-in ones and those of the extensions installed. A name no kind has tells nothing: an
  * extension removed, say.
@@ -156,7 +156,8 @@ export function kindOfManifest(
   manifest: Record<string, unknown>,
   kinds: readonly AppKind[] = APP_KINDS,
 ): AppKind | undefined {
-  const declared = manifest["nocode"];
+  const OLD_declared = manifest["nocode"];
+  const declared = manifest["neithly-studio"] ?? OLD_declared;
   if (typeof declared === "object" && declared !== null && !Array.isArray(declared)) {
     const named = kinds.find((kind) => kind.id === (declared as Record<string, unknown>)["kind"]);
     if (named) return named;

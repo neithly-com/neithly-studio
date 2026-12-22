@@ -44,7 +44,7 @@ describe("the API of an account", () => {
   it("says how to get a key when the tool asks and none was given", async () => {
     const { fetchImpl } = fake(() => json({ message: "Sign in first" }, { status: 401 }));
     const api = createApi({ url: "http://t.test" }, fetchImpl);
-    await expect(api.get("/projects")).rejects.toThrow(/NOCODE_API_KEY/);
+    await expect(api.get("/projects")).rejects.toThrow(/NEITHLY_STUDIO_API_KEY/);
   });
 
   it("never quotes the key when the tool refuses it", async () => {
@@ -72,7 +72,7 @@ describe("the API of an account", () => {
     const { calls, fetchImpl } = fake(() => json({ message: "Sign in first" }, { status: 401 }));
     const api = createApi({ url: "http://t.test", key: "nck_abc" }, fetchImpl);
     await expect(api.send("PUT", "/x/enabled", { enabled: true })).rejects.toThrow(
-      /NOCODE_API_KEY/,
+      /NEITHLY_STUDIO_API_KEY/,
     );
     expect(calls).toHaveLength(1);
     const headers = new Headers(calls[0]!.init?.headers);

@@ -33,10 +33,10 @@ import { projectFiles } from "./starter";
 const PLATFORM = resolve(import.meta.dirname, "../../..");
 const FIXTURES = resolve(import.meta.dirname, "../fixtures");
 const BOUTIQUE = resolve(PLATFORM, "packages/definition/src/fixtures/boutique");
-const PROJECT = resolve(PLATFORM, "..", "nocode-check-project");
+const PROJECT = resolve(PLATFORM, "..", "neithly-studio-check-project");
 /** The small projects, one after the other: a Docker project of their own, on the same ports. */
-const SMALL = resolve(PLATFORM, "..", "nocode-check-small");
-const SMALL_TITLE = "Nocode check small";
+const SMALL = resolve(PLATFORM, "..", "neithly-studio-check-small");
+const SMALL_TITLE = "Neithly Studio check small";
 /**
  * Where the user writes the block by hand: in the package of its module, as both apps call it.
  * The generator tests say so: a block that is not there fails the typecheck.
@@ -107,7 +107,7 @@ function running(pid: number) {
  * Returns what releases it.
  */
 function lock(name: string) {
-  const path = join(tmpdir(), `nocode-check-project-${name}.lock`);
+  const path = join(tmpdir(), `neithly-studio-check-project-${name}.lock`);
   const ownerFile = join(path, "owner.json");
   for (let attempt = 0; ; attempt++) {
     try {

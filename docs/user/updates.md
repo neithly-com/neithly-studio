@@ -13,15 +13,15 @@ and says nothing when it cannot reach it. Set `UPDATE_CHECK=off` to never ask.
 The new version migrates the database as it starts, and cannot go back. Copy the database first:
 
 ```bash
-docker exec -u postgres nocode pg_dump -Fc nocode > before.dump
+docker exec -u postgres neithly-studio pg_dump -Fc neithly_studio > before.dump
 docker pull ghcr.io/neithly-com/nocode-platform:latest
-docker rm -f nocode
+docker rm -f neithly-studio
 ```
 
 With Compose, run `docker compose pull && docker compose up -d` instead. Otherwise run the same
-`docker run` as at the start. The volume `nocode-data` keeps everything. Pull the
+`docker run` as at the start. The volume `neithly-studio-data` keeps everything. Pull the
 tag you started from: `staging`, `dev` or a release. An image you built yourself is updated with
-`git pull`, then `docker build -t nocode .`, in place of `docker pull`.
+`git pull`, then `docker build -t neithly-studio .`, in place of `docker pull`.
 
 ### From the console
 
@@ -34,18 +34,18 @@ the Docker socket: only the updater does, so keep it on a private network and ne
 To add one to a tool started with `docker run`:
 
 ```bash
-docker network create nocode-net
-docker network connect nocode-net nocode
-docker run -d --name nocode-updater --restart unless-stopped --network nocode-net \
-  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/nocode-backups:/backups \
+docker network create neithly-studio-net
+docker network connect neithly-studio-net neithly-studio
+docker run -d --name neithly-studio-updater --restart unless-stopped --network neithly-studio-net \
+  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups \
   -e UPDATER_SECRET=<a secret of 16 characters or more> \
   --entrypoint node ghcr.io/neithly-com/nocode-platform:latest /app/updater/src/main.ts
 ```
 
 Then give the tool the same secret and the address of the updater, and make its container again with
-them (`docker rm -f nocode`, then the same `docker run` as at the start, with
-`-e UPDATER_URL=http://nocode-updater:3300 -e UPDATER_SECRET=<the same secret>` and
-`--network nocode-net`).
+them (`docker rm -f neithly-studio`, then the same `docker run` as at the start, with
+`-e UPDATER_URL=http://neithly-studio-updater:3300 -e UPDATER_SECRET=<the same secret>` and
+`--network neithly-studio-net`).
 
 An update stops the tool for a few minutes: the updater fetches the image, stops the tool, copies
 its whole volume to the `backups` folder (the three latest copies are kept, as large as the
@@ -56,31 +56,56 @@ name of the backup. **The database is not restored by itself**: the new version 
 and the backup is yours to use. The updater is not updated by this button: run
 `docker compose pull updater && docker compose up -d updater` from time to time.
 
+## Coming from No-code platform
+
+The tool was named No-code platform before it became Neithly Studio. An install made then updates
+as usual and keeps everything: at its first start, the new version renames its database and its
+internal accounts. API keys, sessions, projects, `nocode.json`, the `NOCODE_…` variables and the
+`nocode` command keep working. The secrets the tool makes for Dev change once: copy them again where
+you use them outside the tool.
+
+The container and the volume keep their old names, `nocode` and `nocode-data`, so put these names in
+the commands of this page. To rename them too, copy the volume, with the tool stopped. The old
+volume stays as it was, to go back to:
+
+```bash
+docker stop nocode
+docker volume create neithly-studio-data
+docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to \
+  ghcr.io/neithly-com/nocode-platform:latest -c "cp -a /from/. /to/"
+docker rm nocode
+```
+
+Then start the tool as in [the installation](installation.md#2-start-the-tool), with your settings.
+Do this **before** the first start of the new version to be able to go back: once it has run on a
+volume, only a backup made before the update gives the previous version its database again. Delete
+`nocode-data` once all is well.
+
 ## Back up
 
-`nocode-data` is the only thing to back up: the database, the repositories (the only copy of the
+`neithly-studio-data` is the only thing to back up: the database, the repositories (the only copy of the
 code of a project without a remote), the certificates and the secrets. With the tool stopped, and
 without what it can make again:
 
 ```bash
-docker stop nocode
-docker run --rm -v nocode-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar czf /backup/nocode-data.tar.gz \
+docker stop neithly-studio
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
+  tar czf /backup/neithly-studio-data.tar.gz \
   --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' \
   --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
-docker start nocode
+docker start neithly-studio
 ```
 
 To restore it, on an empty volume, with the tool stopped:
 
 ```bash
-docker run --rm -v nocode-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar xzpf /backup/nocode-data.tar.gz --numeric-owner -C /data
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
+  tar xzpf /backup/neithly-studio-data.tar.gz --numeric-owner -C /data
 ```
 
 The backup holds your secrets: keep it where you would keep passwords. If you only copy the
 database, also copy `/data/secrets.json`, without which no saved key can be opened again:
 
 ```bash
-docker exec nocode cat /data/secrets.json
+docker exec neithly-studio cat /data/secrets.json
 ```

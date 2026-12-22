@@ -87,11 +87,20 @@ export class EnvironmentVariablesService {
   private async declared(projectId: string, branch: string, slug: string) {
     const [example, lock] = await Promise.all([
       this.text(projectId, branch, `apps/${slug}/.env.example`),
-      this.text(projectId, branch, "nocode.extensions.json"),
+      this.lockText(projectId, branch),
     ]);
     const asksKey =
       /^API_KEY=/m.test(example ?? "") && (await this.asksKey(projectId, branch, slug, lock));
     return expectedVariables({ example: example ?? "", lock, slug, asksKey });
+  }
+
+  /** The lock of the modules, under its name or the one it had before the rename. */
+  private async lockText(projectId: string, branch: string) {
+    const OLD_lock = "nocode.extensions.json";
+    return (
+      (await this.text(projectId, branch, "neithly-studio.extensions.json")) ??
+      (await this.text(projectId, branch, OLD_lock))
+    );
   }
 
   /**

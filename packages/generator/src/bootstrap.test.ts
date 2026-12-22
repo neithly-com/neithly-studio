@@ -10,7 +10,7 @@ import { projectFiles } from "./starter";
 /** An API without a database: its bootstrap writes the `.env` files and needs no Docker. */
 const files = await projectFiles("Boutique", { pieces: [], apps: [{ id: "api", port: 3000 }] });
 
-const root = mkdtempSync(join(tmpdir(), "nocode-bootstrap-"));
+const root = mkdtempSync(join(tmpdir(), "neithly-studio-bootstrap-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const write = (path: string, content: string) => {
@@ -41,7 +41,7 @@ describe("pnpm bootstrap of a generated project", () => {
       { name: "BAD_SECRET", secret: true, generate: -1 },
     ];
     write(
-      "nocode.extensions.json",
+      "neithly-studio.extensions.json",
       JSON.stringify({ version: 1, extensions: { auth: { apps: ["api", "billing"], env } } }),
     );
     // An app whose `.env` was copied by hand, with the key left empty.

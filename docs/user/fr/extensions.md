@@ -41,7 +41,7 @@ Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme d
 ## Modifier ou retirer un module
 
 - **Mettre à jour ou changer les réglages** : rouvrez le module, sur la branche qui l'a. Un fichier que vous avez changé garde votre changement ; là où les deux ont changé les mêmes lignes, il est écrit avec des marques de conflit à régler avant la fusion.
-- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un champ vide garde ce que dit le module. Ces changements sont dans `nocode.extensions.json`, et une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
+- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un champ vide garde ce que dit le module. Ces changements sont dans `neithly-studio.extensions.json`, et une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
 - **Retirer du** projet : une branche `ext/<owner>--<name>-removal` enlève son paquet. Ses tables restent avec leurs lignes ; pour les supprimer aussi, cochez la case et tapez son nom.
 
 ## Mettre à jour ou désinstaller une extension
@@ -53,9 +53,9 @@ Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme d
 ## Écrire la vôtre
 
 ```bash
-pnpm nocode extension init <folder> --id <owner>/<name>
-pnpm nocode extension build
-pnpm nocode extension check
+pnpm neithly-studio extension init <folder> --id <owner>/<name>
+pnpm neithly-studio extension build
+pnpm neithly-studio extension check
 ```
 
 `build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256, des plans périmés, une permission non déclarée.

@@ -4,13 +4,15 @@ import { join } from "node:path";
 import { z } from "zod";
 
 /** The file that says where each environment of the project runs, at the root of the repository. */
-export const CONFIG_FILE = "nocode.json";
+export const CONFIG_FILE = "neithly-studio.json";
+/** The name of the file before the rename: still read. */
+export const OLD_CONFIG_FILE = "nocode.json";
 
 const address = z.url({ protocol: /^https?$/ });
 const slug = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
 /**
- * `nocode.json`: for each environment, the address of each application of `apps/`. Addresses
+ * `neithly-studio.json`: for each environment, the address of each application of `apps/`. Addresses
  * only: the key of an environment never goes in a file of the repository, it is read from the
  * environment of the command (`keyVariable`).
  */
@@ -22,9 +24,15 @@ export const configSchema = z.object({
 });
 export type Config = z.output<typeof configSchema>;
 
-/** The variable of the command that holds the admin key of an environment: `NOCODE_KEY_STAGING`. */
+/** The variable of the command that holds the admin key of an environment: `NEITHLY_STUDIO_KEY_STAGING`. */
 export function keyVariable(environment: string) {
-  return `NOCODE_KEY_${environment.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_")}`;
+  return `NEITHLY_STUDIO_KEY_${environment.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_")}`;
+}
+
+/** The key of an environment, under its name or the one it had before the rename. */
+export function keyOf(env: NodeJS.ProcessEnv, environment: string) {
+  const OLD_variable = keyVariable(environment).replace("NEITHLY_STUDIO_", "NOCODE_");
+  return env[keyVariable(environment)] ?? env[OLD_variable];
 }
 
 /** Why the file could not be used, in a sentence for whoever runs the command. */
@@ -32,29 +40,33 @@ export class ConfigError extends Error {
   override name = "ConfigError";
 }
 
-export async function readConfig(root: string): Promise<Config> {
-  let text: string;
-  try {
-    text = await readFile(join(root, CONFIG_FILE), "utf-8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new ConfigError(
-        `No ${CONFIG_FILE} in ${root}. It says where each environment runs: ` +
-          `{ "environments": { "staging": { "applications": { "api": "https://api.example.com" } } } }`,
-      );
+/** The file of the project and its name: the current one, else the one before the rename. */
+async function configText(root: string) {
+  for (const file of [CONFIG_FILE, OLD_CONFIG_FILE]) {
+    try {
+      return { file, text: await readFile(join(root, file), "utf-8") };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    throw error;
   }
+  throw new ConfigError(
+    `No ${CONFIG_FILE} in ${root}. It says where each environment runs: ` +
+      `{ "environments": { "staging": { "applications": { "api": "https://api.example.com" } } } }`,
+  );
+}
+
+export async function readConfig(root: string): Promise<Config> {
+  const { file, text } = await configText(root);
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    throw new ConfigError(`${CONFIG_FILE} is not JSON`);
+    throw new ConfigError(`${file} is not JSON`);
   }
   const parsed = configSchema.safeParse(json);
   if (!parsed.success) {
     const issue = parsed.error.issues[0]!;
-    throw new ConfigError(`${CONFIG_FILE}: ${issue.path.join(".") || "(root)"}: ${issue.message}`);
+    throw new ConfigError(`${file}: ${issue.path.join(".") || "(root)"}: ${issue.message}`);
   }
   return parsed.data;
 }

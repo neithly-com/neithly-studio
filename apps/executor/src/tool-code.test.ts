@@ -499,7 +499,7 @@ describe("the code of the tool, brought up to date (K2)", { timeout: 60_000 }, (
       await api("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "main" }).expect(201);
       await commit(id, { "a.ts": "a\n" });
       await additions(id, [{ path: "b.ts", content: "b\n" }]);
-      expect(await inRepository(id, ["for-each-ref", "refs/nocode"])).toBe("");
+      expect(await inRepository(id, ["for-each-ref", "refs/neithly-studio"])).toBe("");
     });
   });
 

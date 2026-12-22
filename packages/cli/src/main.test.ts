@@ -32,9 +32,9 @@ const put = async (path: string, text: string) => {
 };
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "nocode-cli-"));
+  root = await mkdtemp(join(tmpdir(), "neithly-studio-cli-"));
   await put(
-    "nocode.json",
+    "neithly-studio.json",
     JSON.stringify({
       environments: {
         staging: { applications: { api: "http://api.test", billing: "http://billing.test" } },
@@ -100,7 +100,7 @@ function environment({
 async function check(
   transport: Transport,
   args = ["check", "--env", "staging"],
-  env = { NOCODE_KEY_STAGING: KEY },
+  env = { NEITHLY_STUDIO_KEY_STAGING: KEY },
 ) {
   let out = "";
   let err = "";
@@ -113,7 +113,7 @@ async function check(
   return { code, out, err };
 }
 
-describe("nocode check --env", () => {
+describe("neithly-studio check --env", () => {
   it("says nothing is in the way, and exits 0, when every variable is set and every run has its code", async () => {
     const { code, out, err } = await check(environment());
 
@@ -221,7 +221,7 @@ describe("nocode check --env", () => {
     expect(out).not.toContain(KEY);
   });
 
-  it("sends the key to the addresses of nocode.json and nowhere else", async () => {
+  it("sends the key to the addresses of neithly-studio.json and nowhere else", async () => {
     const seen: { url: string; key: string }[] = [];
     const inner = environment();
 
@@ -248,43 +248,43 @@ describe("what the command refuses", () => {
     const help = await check(environment(), ["--help"]);
 
     expect(unknown.code).toBe(2);
-    expect(unknown.err).toContain("Usage: nocode check");
+    expect(unknown.err).toContain("Usage: neithly-studio check");
     expect(help).toMatchObject({ code: 0, err: "" });
-    expect(help.out).toContain("Usage: nocode check");
+    expect(help.out).toContain("Usage: neithly-studio check");
   });
 
   it("says which environments exist when the one asked for does not", async () => {
     const { code, err } = await check(environment(), ["check", "--env", "production"]);
 
     expect(code).toBe(2);
-    expect(err).toContain("No environment production in nocode.json: staging");
+    expect(err).toContain("No environment production in neithly-studio.json: staging");
   });
 
   it("names the variable that must hold the key, never printing a key", async () => {
     const { code, err } = await check(
       environment(),
       undefined,
-      {} as { NOCODE_KEY_STAGING: string },
+      {} as { NEITHLY_STUDIO_KEY_STAGING: string },
     );
 
     expect(code).toBe(2);
-    expect(err).toContain("NOCODE_KEY_STAGING");
+    expect(err).toContain("NEITHLY_STUDIO_KEY_STAGING");
   });
 
-  it("says what nocode.json lacks, or holds that is wrong", async () => {
-    await rm(join(root, "nocode.json"));
-    expect((await check(environment())).err).toContain("No nocode.json");
+  it("says what neithly-studio.json lacks, or holds that is wrong", async () => {
+    await rm(join(root, "neithly-studio.json"));
+    expect((await check(environment())).err).toContain("No neithly-studio.json");
 
-    await put("nocode.json", "{");
+    await put("neithly-studio.json", "{");
     expect((await check(environment())).err).toContain("is not JSON");
 
     await put(
-      "nocode.json",
+      "neithly-studio.json",
       JSON.stringify({ environments: { staging: { applications: { api: "ftp://x" } } } }),
     );
     const refused = await check(environment());
     expect(refused.code).toBe(2);
-    expect(refused.err).toContain("nocode.json: environments.staging.applications.api");
+    expect(refused.err).toContain("neithly-studio.json: environments.staging.applications.api");
   });
 });
 
@@ -299,14 +299,14 @@ describe("readCode", () => {
   });
 
   it("reads the modules and the applications whose routes ask the key", async () => {
-    const root = await mkdtemp(join(tmpdir(), "nocode-keys-"));
+    const root = await mkdtemp(join(tmpdir(), "neithly-studio-keys-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     await mkdir(join(root, "apps/api/src"), { recursive: true });
     await mkdir(join(root, "apps/open/src"), { recursive: true });
     await writeFile(join(root, "apps/api/.env.example"), "API_KEY=\n");
     await writeFile(join(root, "apps/open/.env.example"), "API_KEY=\n");
     await writeFile(join(root, "apps/api/src/a.controller.ts"), "  @ForKey()\n");
-    await writeFile(join(root, "nocode.extensions.json"), "{}");
+    await writeFile(join(root, "neithly-studio.extensions.json"), "{}");
 
     const code = await readCode(root);
 
@@ -326,7 +326,7 @@ describe("readCode", () => {
   });
 });
 
-describe("nocode check", () => {
+describe("neithly-studio check", () => {
   const offline: Transport = () => {
     throw new Error("the static check reads files only");
   };
@@ -394,7 +394,7 @@ describe("nocode check", () => {
   });
 });
 
-describe("nocode extension", () => {
+describe("neithly-studio extension", () => {
   const output = () => {
     const io = {
       text: "",
@@ -455,7 +455,7 @@ export default defineExtension({
     const stale = output();
     expect(await run(["extension", "check", folder], {}, stale)).toBe(1);
     expect(stale.text).toContain(
-      "✗ plans/loud=false.json is missing: run nocode extension build\n",
+      "✗ plans/loud=false.json is missing: run neithly-studio extension build\n",
     );
 
     const io = output();

@@ -11,7 +11,7 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
  * console shows them first. Browser-safe and pure, so that both see the same thing.
  *
  * The extension writes only in its own package, `packages/<slug>` (`@repo/<slug>`). What links the
- * rest of the project to it the tool writes itself, from the lock file `nocode.extensions.json`:
+ * rest of the project to it the tool writes itself, from the lock file `neithly-studio.extensions.json`:
  *
  * - `apps/<app>/src/extensions.ts`, the list of the extensions of an application, and once the
  *   import of `ExtensionsModule` in its `app.module.ts`;
@@ -20,7 +20,18 @@ import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf
  * - the dependencies of the packages, the catalog, the variables of `.env.example`.
  */
 
-export const LOCK_FILE = "nocode.extensions.json";
+export const LOCK_FILE = "neithly-studio.extensions.json";
+/** The name of the lock before the rename: read, and replaced at the next change. */
+export const OLD_LOCK_FILE = "nocode.extensions.json";
+/** The script of a generated project that reads the lock, which a project keeps as it was made. */
+const BOOTSTRAP = "scripts/bootstrap.ts";
+
+/** The files of a project `saveLock` needs, beside the lock itself. */
+export const LOCK_FILES = [LOCK_FILE, OLD_LOCK_FILE, BOOTSTRAP];
+
+/** The text of the lock of a project, under either of its names. */
+export const lockText = (projectFile: (path: string) => string | undefined) =>
+  projectFile(LOCK_FILE) ?? projectFile(OLD_LOCK_FILE);
 /** Where the tables of a module removed without its data are kept, by slug. */
 export const KEPT_FOLDER = "packages/db/src/kept";
 /** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
@@ -141,6 +152,20 @@ const identifier = (text: string) =>
 /** An import of a file of a package, as the project writes it: without its extension. */
 const moduleOf = (slug: string, file: string) => `@repo/${slug}/${file.replace(/\.ts$/, "")}`;
 
+/**
+ * Writes the lock under its name. A project made before the rename loses the old file, and its
+ * bootstrap script, which reads the lock for the secrets of Local, is told the new name.
+ */
+function saveLock(changes: Changes, projectFile: (path: string) => string | undefined, lock: Lock) {
+  changes.set(LOCK_FILE, json(lock));
+  if (projectFile(OLD_LOCK_FILE) === undefined) return;
+  changes.set(OLD_LOCK_FILE, null);
+  const bootstrap = changes.get(BOOTSTRAP);
+  if (bootstrap !== undefined) {
+    changes.set(BOOTSTRAP, bootstrap.replaceAll(OLD_LOCK_FILE, LOCK_FILE));
+  }
+}
+
 /** Changes kept by path: the last one written wins, as several steps may touch one file. */
 class Changes {
   private readonly byPath = new Map<string, string | null>();
@@ -255,7 +280,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
     );
   }
   return [
-    "// Written by the tool from nocode.extensions.json (ADR 0051), again on each install, update",
+    "// Written by the tool from neithly-studio.extensions.json (ADR 0051), again on each install, update",
     "// or removal of an extension: change the extensions from the console, not here.",
     `import { type InstalledExtension, ${calls.length > 0 ? "nodeCalls, " : ""}nodeRunner } from "@repo/extension-sdk/nestjs";`,
     ...(hasDatabase ? [`import { DB } from "#src/database";`] : []),
@@ -290,7 +315,7 @@ export function dbRegistry(lock: Lock) {
       ),
   ];
   return [
-    "// Written by the tool from nocode.extensions.json (ADR 0051): the tables of the extensions.",
+    "// Written by the tool from neithly-studio.extensions.json (ADR 0051): the tables of the extensions.",
     ...lines,
     ...(lines.length === 0 ? ["export {};"] : []),
     "",
@@ -437,7 +462,7 @@ export function planInstall(input: InstallInput): InstallResult {
   const problems: string[] = [];
   const warnings: string[] = [];
   const changes = new Changes(input.projectFile);
-  const lock = readLock(input.projectFile(LOCK_FILE));
+  const lock = readLock(lockText(input.projectFile));
   const previous = lock.extensions[slug];
   const folder = `packages/${slug}`;
 
@@ -667,7 +692,7 @@ export function planInstall(input: InstallInput): InstallResult {
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
   problems.push(...sameNames(lock, appFolders));
-  changes.set(LOCK_FILE, json(lock));
+  saveLock(changes, input.projectFile, lock);
   writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
 
   return {
@@ -712,7 +737,7 @@ export type OverridesInput = {
 export function planOverrides({ slug, overrides, projectFile, sdkFiles }: OverridesInput) {
   const problems: string[] = [];
   const changes = new Changes(projectFile);
-  const lock = readLock(projectFile(LOCK_FILE));
+  const lock = readLock(lockText(projectFile));
   const locked = lock.extensions[slug];
   if (!locked) {
     problems.push(`The branch has no extension ${slug}`);
@@ -735,7 +760,7 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   locked.overrides = Object.fromEntries(
     Object.entries(overrides).filter(([, override]) => Object.keys(override).length > 0),
   );
-  changes.set(LOCK_FILE, json(lock));
+  saveLock(changes, projectFile, lock);
   writeRegistries(changes, lock, locked.apps, sdkFiles, problems);
   return { changes: changes.list(), lock, problems };
 }
@@ -789,7 +814,7 @@ export function planRemove({
   const problems: string[] = [];
   const warnings: string[] = [];
   const changes = new Changes(projectFile);
-  const lock = readLock(projectFile(LOCK_FILE));
+  const lock = readLock(lockText(projectFile));
   const locked = lock.extensions[slug];
   if (!locked) {
     problems.push(`The branch has no extension ${slug}`);
@@ -850,7 +875,7 @@ export function planRemove({
     changes.set("packages/db/package.json", next);
   }
 
-  changes.set(LOCK_FILE, json(lock));
+  saveLock(changes, projectFile, lock);
   writeRegistries(changes, lock, locked.apps, sdkFiles, problems);
 
   return {

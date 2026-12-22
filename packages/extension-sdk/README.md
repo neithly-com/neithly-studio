@@ -44,7 +44,7 @@ table of the people (`auth_users`, ADR 0069), the role of a user is the one that
 `roles` the provider gives, and a blocked person is refused.
 
 The person can override the path, the access and the rate limit of a route after install
-(`overrides`, by `METHOD /path`): the tool keeps them in `nocode.extensions.json`, never in the files
+(`overrides`, by `METHOD /path`): the tool keeps them in `neithly-studio.extensions.json`, never in the files
 of the extension, so an update keeps them.
 
 A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
@@ -74,7 +74,7 @@ fields: { password: { label: { en: "Password", fr: "Mot de passe" } } },
 ```
 
 A tool older than `fields` refuses it at the type check of the project: an extension that uses it says in its
-`engines.nocode` the first version of the tool that has it.
+`engines.neithly-studio` the first version of the tool that has it.
 
 ## Testing an extension
 

@@ -223,7 +223,9 @@ export type Publish = (branch: string, commit: string) => Promise<void>;
 const ZERO = "0".repeat(40);
 
 /** Where the additions to the code the tool wrote in `commit` are kept. */
-const additionsRef = (commit: string) => `refs/nocode/additions/${commit}`;
+const additionsRef = (commit: string) => `refs/neithly-studio/additions/${commit}`;
+/** Where they were before the rename: read when the commit has none under the new name. */
+const OLD_additionsRef = (commit: string) => `refs/nocode/additions/${commit}`;
 
 /** The paths of changes, each checked: none twice. */
 export function changedPaths(changes: Change[]) {
@@ -236,7 +238,7 @@ export function changedPaths(changes: Change[]) {
 export type RemoteAuth = { askpass: string; token: string | undefined };
 
 function authEnv(auth: RemoteAuth): Record<string, string> {
-  return auth.token ? { GIT_ASKPASS: auth.askpass, NOCODE_GIT_TOKEN: auth.token } : {};
+  return auth.token ? { GIT_ASKPASS: auth.askpass, NEITHLY_STUDIO_GIT_TOKEN: auth.token } : {};
 }
 
 function remoteFailure(error: unknown): never {
@@ -872,7 +874,7 @@ export class Repository {
    * commit of them would hold. Nothing points to it.
    */
   private async treeWith(parent: string | null, changes: Change[], paths: string[]) {
-    const index = join(this.dir, `nocode-index-${randomUUID()}`);
+    const index = join(this.dir, `neithly-studio-index-${randomUUID()}`);
     const env = { GIT_INDEX_FILE: index };
     try {
       await this.git(parent ? ["read-tree", parent] : ["read-tree", "--empty"], { env });
@@ -1102,7 +1104,7 @@ export class Repository {
     for (const path of paths) repoPath(path);
 
     // What each path is, as git would commit it, without reading through a link.
-    const probe = join(this.dir, `nocode-index-${randomUUID()}`);
+    const probe = join(this.dir, `neithly-studio-index-${randomUUID()}`);
     try {
       await this.git([tree, "update-index", "--add", "--info-only", "-z", "--stdin"], {
         env: { GIT_INDEX_FILE: probe },
@@ -1639,7 +1641,7 @@ export class Repository {
         ? `0 ${ZERO}\t${file.path}`
         : `${side.mode} ${side.blob}\t${file.path}`;
     });
-    const index = join(this.dir, `nocode-index-${randomUUID()}`);
+    const index = join(this.dir, `neithly-studio-index-${randomUUID()}`);
     const env = { GIT_INDEX_FILE: index };
     try {
       await this.git(["read-tree", pair.tree], { env });
@@ -1708,7 +1710,7 @@ export class Repository {
     if (last === null) return;
     const ref = additionsRef(last);
     const tip = await this.refCommit(ref);
-    const from = tip ?? last;
+    const from = tip ?? (await this.refCommit(OLD_additionsRef(last))) ?? last;
     const texts = await this.readTexts(
       input.files.map((file) => `${from}:${file.path}`),
       maxBytes,
@@ -1744,7 +1746,8 @@ export class Repository {
    * piece or an application the branch no longer has are left out.
    */
   private async addedSince(last: string, files: ToolFile[], maxBytes: number) {
-    const tip = await this.refCommit(additionsRef(last));
+    const tip =
+      (await this.refCommit(additionsRef(last))) ?? (await this.refCommit(OLD_additionsRef(last)));
     if (tip === null) return [];
     const { stdout } = await this.git(["diff-tree", "-r", "-z", "--name-only", last, tip]);
     const written = new Set(files.map((file) => file.path));

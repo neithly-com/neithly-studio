@@ -38,7 +38,7 @@ export function declaredVariables(example: string): string[] {
   return [...names];
 }
 
-/** What of `nocode.extensions.json` says which variables the modules of an application read. */
+/** What of `neithly-studio.extensions.json` says which variables the modules of an application read. */
 const lockVariablesSchema = z.object({
   extensions: z.record(
     z.string(),
@@ -104,7 +104,7 @@ export function expectedVariables({
   asksKey,
 }: {
   example: string;
-  /** The text of `nocode.extensions.json`, null when the project has none. */
+  /** The text of `neithly-studio.extensions.json`, null when the project has none. */
   lock: string | null;
   slug: string;
   asksKey: boolean;

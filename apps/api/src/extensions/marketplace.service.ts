@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { toolAccepts } from "@repo/extensions/extension";
+import { toolAccepts, toolEngine } from "@repo/extensions/extension";
 import { ExtensionStore } from "@repo/extensions/store";
 import { type MarketplaceItem, marketplaceVersionSchema } from "@repo/schemas";
 import { z } from "zod";
@@ -62,7 +62,7 @@ export class MarketplaceService {
 
   private async read() {
     const response = await this.get(this.env.MARKETPLACE_URL, {
-      headers: { "User-Agent": "nocode-platform" },
+      headers: { "User-Agent": "neithly-studio" },
       signal: AbortSignal.timeout(20_000),
     });
     if (!response.ok) throw new Error(`The registry answered ${response.status}`);
@@ -108,7 +108,8 @@ export class MarketplaceService {
       installed.source.repository.toLowerCase() === listed.repository.toLowerCase() &&
       installed.source.folder === listed.path;
     const offered = listed.versions.find(
-      (version) => !version.revoked && toolAccepts(version.engines.nocode, this.env.TOOL_VERSION),
+      (version) =>
+        !version.revoked && toolAccepts(toolEngine(version.engines), this.env.TOOL_VERSION),
     );
     return {
       ...listed,
@@ -145,7 +146,7 @@ export class MarketplaceService {
     if (!url?.startsWith(RAW)) return undefined;
     try {
       const response = await this.get(url, {
-        headers: { "User-Agent": "nocode-platform" },
+        headers: { "User-Agent": "neithly-studio" },
         signal: AbortSignal.timeout(20_000),
       });
       return response.ok ? await response.text() : undefined;

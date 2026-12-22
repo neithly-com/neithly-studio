@@ -60,9 +60,9 @@ You need Docker. The image holds everything, its database included:
 ```bash
 git clone https://github.com/NachtTheFerret/nocode-platform.git
 cd nocode-platform
-docker build -t nocode .
-docker run -d --name nocode --restart unless-stopped \
-  -p 127.0.0.1:8080:80 -v nocode-data:/data nocode
+docker build -t neithly-studio .
+docker run -d --name neithly-studio --restart unless-stopped \
+  -p 127.0.0.1:8080:80 -v neithly-studio-data:/data neithly-studio
 ```
 
 Then open <http://localhost:8080>. To install it on a server, with a domain, HTTPS, updates and

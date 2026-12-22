@@ -53,7 +53,7 @@ describe("a folder of apps/, read as an application", () => {
   });
 
   it("is of no kind when it names a guest whose extension is not installed", () => {
-    const named = JSON.stringify({ name: "billing", nocode: { kind: "django" } });
+    const named = JSON.stringify({ name: "billing", "neithly-studio": { kind: "django" } });
     expect(readFolder("billing", named, kinds)).toEqual({ folder: "billing", reason: "neither" });
   });
 
@@ -61,7 +61,7 @@ describe("a folder of apps/, read as an application", () => {
     expect(
       readFolder(
         "billing",
-        JSON.stringify({ name: "billing", nocode: { kind: "fastapi" } }),
+        JSON.stringify({ name: "billing", "neithly-studio": { kind: "fastapi" } }),
         kinds,
       ),
     ).toEqual({ folder: "billing", type: "api", kind: "fastapi" });
