@@ -80,6 +80,12 @@ class RefusalProbeController {
     return "deleted";
   }
 
+  @Get("restrict")
+  async probeRestrict() {
+    await this.db.execute(sql`delete from refusal_probe_owners`);
+    return "deleted";
+  }
+
   @Get("missing")
   async probeMissing() {
     await this.db.execute(sql`select * from refusal_probe_nowhere`);
@@ -95,7 +101,9 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
     app = await startApp({ controllers: [RefusalProbeController] });
     const db = app.get<Db>(DB);
     probeDb = db;
-    await db.execute(sql`drop table if exists refusal_probe_visits, refusal_probe_sites`);
+    await db.execute(
+      sql`drop table if exists refusal_probe_keys, refusal_probe_owners, refusal_probe_visits, refusal_probe_sites`,
+    );
     await db.execute(sql`
       create table refusal_probe_sites (
         id uuid primary key,
@@ -109,10 +117,20 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
         site_id uuid not null references refusal_probe_sites (id)
       )
     `);
+    await db.execute(sql`create table refusal_probe_owners (id uuid primary key)`);
+    await db.execute(sql`
+      create table refusal_probe_keys (
+        owner_id uuid not null references refusal_probe_owners (id) on delete restrict
+      )
+    `);
+    await db.execute(sql`insert into refusal_probe_owners values (${SITE})`);
+    await db.execute(sql`insert into refusal_probe_keys values (${SITE})`);
   });
 
   afterAll(async () => {
-    await probeDb?.execute(sql`drop table if exists refusal_probe_visits, refusal_probe_sites`);
+    await probeDb?.execute(
+      sql`drop table if exists refusal_probe_keys, refusal_probe_owners, refusal_probe_visits, refusal_probe_sites`,
+    );
     await app?.close();
   });
 
@@ -154,6 +172,25 @@ describe("a statement Postgres refuses in a request (test of 2026-12-13, J21)", 
     expect(pointed.body.message).toBe(
       "Rows of refusal_probe_visits still point to this row of refusal_probe_sites.",
     );
+  });
+
+  it("answers 409 for the delete of a row that `on delete restrict` keeps", async () => {
+    const { body } = await get("restrict").expect(409);
+
+    expect(body).toEqual({
+      statusCode: 409,
+      message: "Rows of refusal_probe_keys still point to this row of refusal_probe_owners.",
+    });
+  });
+
+  it.each([
+    ["site?name=Lac&id=abc", "A value is not a valid uuid."],
+    ["site?name=Lac&size=many", "A value is not a valid integer."],
+    ["site?name=Lac&size=99999999999", "A number is out of range."],
+  ])("answers 400 for a value its column cannot read: %s", async (path, message) => {
+    const { body } = await get(path).expect(400);
+
+    expect(body).toEqual({ statusCode: 400, message });
   });
 
   it("answers another error of the database as a 500, logged under what Postgres said", async () => {

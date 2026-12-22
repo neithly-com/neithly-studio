@@ -43,13 +43,43 @@ const tableOf = (detail: string | undefined) => /table "([^"]+)"\.?$/.exec(detai
 const pointedOf = (message: string) => /^update or delete on table "([^"]+)"/.exec(message)?.[1];
 
 /**
- * A statement that the values of the caller made Postgres refuse, as the answer of a request: 409
- * when the row conflicts with others (a value taken, rows that still point to it), 422 when a
- * value is wrong (a reference to no row, a value missing, a check). In French, as the console
- * says it: the caller reads it. Undefined for any other error, the server's.
+ * A value its type cannot read (data exceptions, class 22), in words: an identifier that is no
+ * uuid, a number too large. Never the value itself, which may not be one the caller sent.
+ */
+function unreadableOf({ code, message }: PostgresError): string | undefined {
+  switch (code) {
+    case "22P02": {
+      const listed = /^invalid input value for enum (\S+):/.exec(message)?.[1];
+      if (listed) {
+        return `A value is not one of the values of ${listed}.`;
+      }
+      const type = /^invalid input syntax for type ([^:]+):/.exec(message)?.[1];
+      return `A value is not a valid ${type ?? "value of its column"}.`;
+    }
+    case "22007":
+    case "22008":
+      return "A value is not a valid date or time.";
+    case "22003":
+      return "A number is out of range.";
+    case "22001":
+      return "A text is too long for its column.";
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A statement that the values of the caller made Postgres refuse, as the answer of a request: 400
+ * when a value cannot be read as its type, 409 when the row conflicts with others (a value taken,
+ * rows that still point to it), 422 when a value is wrong (a reference to no row, a value missing,
+ * a check). Undefined for any other error, the server's.
  */
 export function refusalOf(error: PostgresError): { status: number; message: string } | undefined {
   const table = error.table ?? "the table";
+  const unreadable = unreadableOf(error);
+  if (unreadable) {
+    return { status: HttpStatus.BAD_REQUEST, message: unreadable };
+  }
   switch (error.code) {
     case "23505": {
       const columns = keyOf(error.detail);
@@ -60,10 +90,12 @@ export function refusalOf(error: PostgresError): { status: number; message: stri
           : `Another row of ${table} already has this value (${error.constraint ?? "unique"}).`,
       };
     }
+    // 23001 is what `on delete restrict` answers since Postgres 18, 23503 before it.
+    case "23001":
     case "23503": {
       const other = tableOf(error.detail);
       // An update or a delete of a row that rows of another table point to.
-      if (error.detail?.includes("is still referenced")) {
+      if (error.code === "23001" || error.detail?.includes("is still referenced")) {
         return {
           status: HttpStatus.CONFLICT,
           message: `Rows of ${other ?? table} still point to this row of ${pointedOf(error.message) ?? "the table"}.`,

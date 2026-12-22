@@ -440,7 +440,7 @@ describe("a new workflow", () => {
       .element(screen.getByRole("heading", { level: 1, name: "expedier.workflow.ts" }), SOON)
       .toBeVisible();
     const [workflow, , controller] = batches[0]!.map((draft) => draft.content);
-    expect(workflow).toContain("export const expedierInput = z.object({ id: z.string() });");
+    expect(workflow).toContain("export const expedierInput = z.object({ id: z.uuid() });");
     expect(workflow).toContain('route: { method: "POST", path: "/orders/:id/ship" },');
     expect(controller).toContain(
       "@Param({ schema: z.object(expedierInput.shape).pick({ id: true }) })",
