@@ -19,7 +19,7 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 1. Read the issue (`gh issue view <n>`), `<second-brain>/resources/dev/conventions-code.md` and `<second-brain>/resources/dev/conventions-git.md`.
 2. Branch from the up-to-date integration branch (**profile: branches**) following **profile: branch naming** (default `bug/<n>-<slug>`). Comment briefly on the issue that you are taking it.
 3. Reproduce the defect: first write **a test that fails** for the right reason, and check that it fails.
-4. Fix the code as narrowly as possible. Stay within the issue; anything else you notice becomes a new issue, not an extra change.
+4. Fix the code as narrowly as possible. Stay within the issue; anything else you notice, and any limit your fix leaves, becomes a new issue (type Bug for a defect; search for a similar open one first), linked in the PR, not an extra change or a mere comment.
 5. Run the test, then the full check (**profile: commands → check**). Never disable, delete or weaken a test.
 6. Update the case status in the test plan (**profile: test plan**) if there is one, and the docs if the visible behaviour changes.
 7. Commits: one per logical change, Conventional Commits (`fix(<scope>): …`).
