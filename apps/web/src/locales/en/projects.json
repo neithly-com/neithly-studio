@@ -29,7 +29,12 @@
     "up": "Online",
     "actions": "Shortcuts",
     "failures_one": "{{count, number}} failure",
-    "failures_other": "{{count, number}} failures"
+    "failures_other": "{{count, number}} failures",
+    "justNowByYou": "just now by you",
+    "justNowBy": "just now by {{name}}",
+    "lastAt": "<date/>",
+    "openedByYou": "<date/> by you",
+    "openedBy": "<date/> by {{name}}"
   },
   "card": {
     "tags": "Tags of {{name}}",
@@ -37,13 +42,19 @@
     "environments": "Environments of {{name}}",
     "allEnvironments_one": "All the environments of {{name}}: {{count, number}} more",
     "allEnvironments_other": "All the environments of {{name}}: {{count, number}} more",
-    "neverOpened": "Not opened here yet",
+    "neverOpened": "Not opened yet",
     "links": "Shortcuts of {{name}}",
     "runsOf": "Runs of {{name}}",
     "justOpened": "Opened just now",
     "linkOf": "{{link}} of {{project}}",
     "openedAgo": "Opened <date/>",
-    "openedOn": "Opened on <date/>"
+    "openedOn": "Opened on <date/>",
+    "justOpenedByYou": "Opened just now by you",
+    "justOpenedBy": "Opened just now by {{name}}",
+    "openedAgoByYou": "Opened <date/> by you",
+    "openedAgoBy": "Opened <date/> by {{name}}",
+    "openedOnByYou": "Opened on <date/> by you",
+    "openedOnBy": "Opened on <date/> by {{name}}"
   },
   "matrix": {
     "protected": "Protected environment",

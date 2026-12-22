@@ -49,6 +49,7 @@ describe("the document of the routes of the projects", () => {
       readProjectImage: ["200", "304", "400", "404"],
       setProjectImage: ["200", "400", "404"],
       removeProjectImage: ["200", "400", "404"],
+      recordProjectOpened: ["204", "400", "404"],
       deleteProject: ["204", "400", "404", "503"],
       readApplications: ["200", "400", "404"],
       createApplication: ["201", "400", "404", "409", "503"],

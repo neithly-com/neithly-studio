@@ -31,7 +31,12 @@
     "actions": "Raccourcis",
     "failures_one": "{{count, number}} échec",
     "failures_many": "{{count, number}} échecs",
-    "failures_other": "{{count, number}} échecs"
+    "failures_other": "{{count, number}} échecs",
+    "justNowByYou": "à l'instant par vous",
+    "justNowBy": "à l'instant par {{name}}",
+    "lastAt": "<date/>",
+    "openedByYou": "<date/> par vous",
+    "openedBy": "<date/> par {{name}}"
   },
   "card": {
     "tags": "Tags de {{name}}",
@@ -40,13 +45,19 @@
     "allEnvironments_one": "Tous les environnements de {{name}} : {{count, number}} de plus",
     "allEnvironments_other": "Tous les environnements de {{name}} : {{count, number}} de plus",
     "allEnvironments_many": "Tous les environnements de {{name}} : {{count, number}} de plus",
-    "neverOpened": "Pas encore ouvert ici",
+    "neverOpened": "Pas encore ouvert",
     "links": "Raccourcis de {{name}}",
     "runsOf": "Runs de {{name}}",
     "justOpened": "Ouvert à l'instant",
     "linkOf": "{{link}} de {{project}}",
     "openedAgo": "Ouvert <date/>",
-    "openedOn": "Ouvert le <date/>"
+    "openedOn": "Ouvert le <date/>",
+    "justOpenedByYou": "Ouvert à l'instant par vous",
+    "justOpenedBy": "Ouvert à l'instant par {{name}}",
+    "openedAgoByYou": "Ouvert <date/> par vous",
+    "openedAgoBy": "Ouvert <date/> par {{name}}",
+    "openedOnByYou": "Ouvert le <date/> par vous",
+    "openedOnBy": "Ouvert le <date/> par {{name}}"
   },
   "matrix": {
     "protected": "Environnement protégé",

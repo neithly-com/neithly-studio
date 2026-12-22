@@ -6,11 +6,11 @@ import { userEvent } from "vitest/browser";
 import {
   getListProjectsMockHandler,
   getReadEnvironmentHealthMockHandler,
+  getRecordProjectOpenedMockHandler,
 } from "#src/api/generated/api.msw";
 import type { Project } from "#src/api/generated/api.schemas";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
 import { healthFrom, PROJECT, project, signedIn, up } from "#src/test-fixtures";
-import { resetTestPreferences } from "#src/test-language";
 import { mockApi, pickFacet, renderApp } from "#src/testing";
 
 // The cards of the home page and what finds a project among them (P2 C of the big test).
@@ -202,16 +202,40 @@ describe("the card of a project", () => {
       .toBeVisible();
   });
 
-  it("says when the project was last opened in this browser", async () => {
-    resetTestPreferences();
-    setPreferences({
-      opened: { [PROJECT]: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString() },
-    });
-    const screen = await renderApp("/", { keepPreferences: true });
+  it("says when each project was last opened, and by whom", async () => {
+    const at = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const viewer = signedIn.account;
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          { ...boutique, lastOpened: { at, by: { id: viewer.id, name: viewer.name } } },
+          { ...atelier, lastOpened: { at, by: { id: DEV, name: "Léa <date/>" } } },
+          { ...ecole, lastOpened: { at, by: null } },
+          { ...ecole, id: DEV, slug: "cave", name: "Cave", lastOpened: null },
+        ],
+      }),
+    );
+    const screen = await renderApp("/");
 
-    await expect.element(screen.getByText("Ouvert il y a 2 heures")).toBeVisible();
-    // The two others, never opened here.
-    await expect.poll(() => screen.getByText("Pas encore ouvert ici").elements().length).toBe(2);
+    await expect.element(screen.getByText("Ouvert il y a 2 heures par vous")).toBeVisible();
+    // A name is what was typed, never read as a part of the sentence.
+    await expect.element(screen.getByText("Ouvert il y a 2 heures par Léa <date/>")).toBeVisible();
+    expect(cardOf("École")?.textContent).toContain("Ouvert il y a 2 heures");
+    expect(cardOf("École")?.textContent).not.toContain(" par ");
+    expect(cardOf("Cave")?.textContent).toContain("Pas encore ouvert");
+  });
+
+  it("tells the tool a project was opened, from any page of it", async () => {
+    const opened: string[] = [];
+    worker.use(
+      getRecordProjectOpenedMockHandler(({ params }) => {
+        opened.push(params.projectId as string);
+      }),
+    );
+    const screen = await renderApp("/projects/boutique/settings");
+    await expect.element(screen.getByRole("heading", { level: 1 })).toBeVisible();
+
+    await expect.poll(() => opened).toEqual([PROJECT]);
   });
 
   it("keeps when a project was opened, from any page of it", async () => {
@@ -225,7 +249,7 @@ describe("the card of a project", () => {
     expect(Object.keys(getPreferences().opened)).toEqual([PROJECT]);
 
     await screen.router.navigate({ to: "/" });
-    await expect.poll(() => cardOf("Boutique")?.textContent).toContain("Ouvert à l'instant");
+    await expect.poll(() => cardOf("Boutique")?.textContent).toContain("Pas encore ouvert");
   });
 });
 

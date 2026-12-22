@@ -551,6 +551,12 @@ export const environmentSchema = z.object({
   deployments: z.array(deploymentSchema),
 });
 
+/** The last time someone opened a project in the console; `by` is null once nobody can be named. */
+export const projectOpenedSchema = z.object({
+  at: z.iso.datetime({ offset: true }),
+  by: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+});
+
 export const projectSchema = z.object({
   id: z.uuid(),
   slug: z.string(),
@@ -569,6 +575,8 @@ export const projectSchema = z.object({
   bannerImageAt: z.iso.datetime({ offset: true }).nullable(),
   iconImageAt: z.iso.datetime({ offset: true }).nullable(),
   createdAt: z.iso.datetime({ offset: true }),
+  /** Null until someone opens it. */
+  lastOpened: projectOpenedSchema.nullable(),
   /** In the order they were found, or declared at its creation. */
   applications: z.array(applicationSchema),
   environments: z.array(environmentSchema),

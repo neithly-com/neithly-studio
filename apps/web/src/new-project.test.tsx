@@ -32,6 +32,7 @@ const created: Project = {
   banner: null,
   bannerImageAt: null,
   iconImageAt: null,
+  lastOpened: null,
   createdAt: "2026-11-12T09:00:00.000Z",
   applications: [
     {

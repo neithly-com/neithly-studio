@@ -46,9 +46,9 @@ La roue dentée de l'application, sur la page du projet, ouvre son onglet **Rég
 
 L'accueil liste les projets en **Cartes** ou en **Liste** ; le choix est gardé dans ce navigateur. La recherche, les étiquettes et le groupe filtrent les deux vues.
 
-Une carte montre ses environnements sur une ligne : ceux que le projet déploie, trois au plus (Local est laissé de côté), puis **+N**, qui mène à la page du projet. Chaque marque tourne pendant que son état est demandé.
+Une carte montre ses environnements sur une ligne : ceux que le projet déploie, trois au plus (Local est laissé de côté), puis **+N**, qui mène à la page du projet. Chaque marque tourne pendant que son état est demandé. En bas, la dernière ouverture du projet et par qui : vous ou la personne nommée (un compte supprimé laisse la date seule).
 
-La liste est un tableau : un projet par ligne, une colonne par environnement pour que les états s'alignent (un mot et une icône, un tiret quand rien n'y est déployé), sa dernière ouverture ici, et les accès à son éditeur, aux runs de son Dev et à ses réglages.
+La liste est un tableau : un projet par ligne, une colonne par environnement pour que les états s'alignent (un mot et une icône, un tiret quand rien n'y est déployé), sa dernière ouverture et par qui, et les accès à son éditeur, aux runs de son Dev et à ses réglages.
 
 Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts, ceux d'un groupe sous son nom, et ouvre chacun sur l'environnement utilisé en dernier. **Tous les projets** mène aux autres.
 
