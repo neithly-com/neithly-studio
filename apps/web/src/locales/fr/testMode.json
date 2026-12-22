@@ -16,7 +16,12 @@
     "open": "Ouvrir dans la console",
     "none": "Aucun run dans {{environment}} : lancez un workflow, à droite.",
     "shownHere": "Le run lancé s'affiche ici, étape par étape.",
-    "inRequest": "Un workflow qui répond dans la requête n'en laisse pas : sa réponse s'affiche sous la requête, à droite."
+    "inRequest": "Un workflow qui répond dans la requête n'en laisse pas : sa réponse s'affiche sous la requête, à droite.",
+    "input": "Entrée",
+    "output": "Sortie",
+    "error": "Erreur",
+    "noneOf": "Aucun run de <code>{{workflow}}</code>.",
+    "noneOfInRequest": "Aucun run de <code>{{workflow}}</code> : il répond dans la requête, sa réponse s'affiche à droite."
   },
   "launch": {
     "panel": "Lancer et inspecter",
@@ -120,5 +125,17 @@
     "hint": "<code>{{workflow}}</code> est suspendu dans {{environment}} : aucun run ne partira, même si son événement est émis.",
     "enable": "Réactiver",
     "refused": "{{workflow}} est suspendu dans {{environment}} : réactivez-le pour qu'il prenne de nouveaux runs."
+  },
+  "running": {
+    "code": "Code de {{environment}} : <code>{{branch}} · {{commit}}</code> · <when/>",
+    "deploying": "{{environment}} se déploie : <code>{{branch}} · {{commit}}</code>. La liste se met à jour à la fin."
+  },
+  "headers": {
+    "title": "En-têtes",
+    "add": "Ajouter un en-tête",
+    "name": "Nom de l'en-tête {{number}}",
+    "value": "Valeur de l'en-tête {{number}}",
+    "remove": "Retirer l'en-tête {{number}}",
+    "badName": "Le nom d'un en-tête prend des lettres, des chiffres et des tirets."
   }
 }

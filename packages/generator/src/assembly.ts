@@ -97,7 +97,7 @@ export function appModuleSource(parts: ModuleParts, pieces: ReadonlySet<Piece> =
     return items ? [`${key}: [${items.join(", ")}],`] : [];
   };
   return [
-    `import { Module, StandardSchemaSerializerInterceptor, StandardSchemaValidationPipe } from "@nestjs/common";`,
+    `import { Module, StandardSchemaSerializerInterceptor } from "@nestjs/common";`,
     `import { APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";`,
     `import { createLoggerOptions } from "@repo/logger";`,
     `import { LoggerModule } from "nestjs-pino";`,
@@ -108,6 +108,7 @@ export function appModuleSource(parts: ModuleParts, pieces: ReadonlySet<Piece> =
     `import { type ApiEnv, ENV, EnvModule } from "#src/env";`,
     `import { HealthModule } from "#src/health/health.module";`,
     `import { TelemetryModule } from "#src/telemetry.module";`,
+    `import { ValidationPipe } from "#src/validation.pipe";`,
     ...(pieces.has("engine") ? [`import { ValkeyModule } from "#src/valkey";`] : []),
     ...importLines(
       pieces.has("engine")
@@ -119,7 +120,7 @@ export function appModuleSource(parts: ModuleParts, pieces: ReadonlySet<Piece> =
     `imports: [${imports.join(", ")}],`,
     ...lists("controllers"),
     "providers: [",
-    "{ provide: APP_PIPE, useValue: new StandardSchemaValidationPipe() },",
+    "{ provide: APP_PIPE, useValue: new ValidationPipe() },",
     "{ provide: APP_INTERCEPTOR, useClass: StandardSchemaSerializerInterceptor },",
     ...(own.get("providers") ?? []).map((name) => `${name},`),
     "],",

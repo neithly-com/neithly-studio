@@ -104,7 +104,8 @@ const startBody = z.object({ workflow: z.string().min(1), input: z.unknown() });
 const startedResponse = z.object({ id: z.uuid() }).meta({ id: "AdminTestStarted" });
 /** No body at all: to its end. */
 const resumeBody = z
-  .object({
+  // Strict here: the pipe of the app does not see through the default.
+  .strictObject({
     /** Until the next step only. */
     step: z.boolean().optional(),
   })
@@ -407,7 +408,11 @@ export class AdminTestController {
 /** A refusal of the engine as an answer: an input or a payload its schema refuses is a 400. */
 function refusalOf(error: unknown) {
   if (error instanceof z.ZodError) {
-    return new BadRequestException(error.issues.map((issue) => issue.message).join("; "));
+    // Each with its field: « Obligatoire; Obligatoire » said nothing of which (demo apps).
+    const said = error.issues.map((issue) =>
+      issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message,
+    );
+    return new BadRequestException(said.join("; "));
   }
   return error;
 }

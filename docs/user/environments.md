@@ -30,6 +30,11 @@ keeps running.
 An API of Dev may take 1 GB of memory at most. Over it, the tool stops the API and starts it again,
 and the page says so. A step that fills the memory three times in a row fails.
 
+An API of Dev has no address of its own: it is callable from the tool only, with the test mode of the
+editor. **Documentation**, on the page of the API, opens its routes in a page of the tool, for the
+people signed in. To let another program or a site call your API, deploy it as
+[Staging](environments.md#staging-and-production).
+
 Dev holds test data: the test mode can reset it.
 
 A project has a single Dev, shared by everyone who edits it: the server runs one copy of the

@@ -3,7 +3,7 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { type Locator, userEvent } from "vitest/browser";
+import { type Locator, page, userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository } from "#src/api/generated/api.schemas";
@@ -427,9 +427,17 @@ describe("the pile of a workflow", () => {
     const declared = pile.getByRole("button", { name: /^input\.score ≥ RISK_REVIEW = 70 Si/ });
     await expect.element(declared).toBeVisible();
     const risk = declared.element().querySelectorAll("code")[1]!;
-    expect(risk.title).toBe(
-      "The risk score over which a person checks the payment. · hold-order.workflow.ts, ligne 6",
-    );
+    expect(risk.title).toBe("");
+    await page.elementLocator(risk).hover();
+    await expect
+      .element(
+        page.getByText(
+          "The risk score over which a person checks the payment. · hold-order.workflow.ts, ligne 6",
+          { exact: true },
+        ),
+        { timeout: 3000 },
+      )
+      .toBeVisible();
     const value = risk.lastElementChild!;
     expect(value.textContent).toBe(" = 70");
     // Against the pill's own colour: its name's tokens wait for the highlighter.
@@ -437,9 +445,12 @@ describe("the pile of a workflow", () => {
     // Imported from a file of the project, read from the branch.
     const imported = pile.getByRole("button", { name: /^input\.count < MINIMUM = 5 Si/ });
     await expect.element(imported).toBeVisible();
-    expect(imported.element().querySelectorAll("code")[1]!.title).toBe(
-      "Under it, the order waits. · limits.ts, ligne 2",
-    );
+    await page.elementLocator(imported.element().querySelectorAll("code")[1]!).hover();
+    await expect
+      .element(page.getByText("Under it, the order waits. · limits.ts, ligne 2", { exact: true }), {
+        timeout: 3000,
+      })
+      .toBeVisible();
     // A computed value is no simple constant: its name alone.
     await expect
       .element(pile.getByRole("button", { name: /^input\.waited > DAY Si/ }))
@@ -473,9 +484,16 @@ describe("the pile of a workflow", () => {
     const screen = await open(CLOSE_ORDER);
     const end = screen.getByText(/^Fin · pas de réponse/);
     await expect.element(end).toHaveTextContent("Fin · pas de réponse (lancé à la main)");
+    await expect.element(end).not.toHaveAttribute("title");
+    await end.hover();
     await expect
-      .element(end)
-      .toHaveAttribute("title", "Lancé à la main : ce qu'il rend se lit dans son run.");
+      .element(
+        page.getByText("Lancé à la main : ce qu'il rend se lit dans son run.", { exact: true }),
+        {
+          timeout: 3000,
+        },
+      )
+      .toBeVisible();
   });
 
   it("shows what a workflow gives back as a form, field by field (R35)", async () => {

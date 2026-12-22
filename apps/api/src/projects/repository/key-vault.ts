@@ -39,6 +39,11 @@ export class KeyVault {
         : Buffer.from(env.ENVIRONMENT_KEYS_SECRET, "hex");
   }
 
+  /** Whether there is a secret to seal with: always in production, which does not start without. */
+  get canSeal() {
+    return this.secret !== undefined;
+  }
+
   private key() {
     if (this.secret === undefined) {
       throw new Error("ENVIRONMENT_KEYS_SECRET is not set: run pnpm bootstrap");
@@ -87,6 +92,11 @@ export class KeyVault {
  */
 export function repositoryBinding(projectId: string, url: string): Binding {
   return { deploymentId: `repository/${projectId}`, url };
+}
+
+/** The binding of the token of an invitation (ADR 0066), which no address goes with. */
+export function invitationBinding(invitationId: string): Binding {
+  return { deploymentId: `invitation/${invitationId}`, url: "" };
 }
 
 /** An id is a uuid and an address holds no line break: the two cannot run into each other. */

@@ -206,6 +206,10 @@
     "none": "No tests run on this branch.",
     "takes": "The tests run on what is committed, not on the drafts.",
     "run": "Run the tests",
-    "ofCode": "Tests of <code>{{branch}}</code>"
+    "ofCode": "Tests of <code>{{branch}}</code>",
+    "noDatabase": {
+      "word": "Tests without database",
+      "message": "Not run: the tool gives the tests no database."
+    }
   }
 }

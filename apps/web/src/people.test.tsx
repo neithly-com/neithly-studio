@@ -1,5 +1,6 @@
 // The people and their invitations in the console (ADR 0039): the page of an admin, the role of
-// each person, their removal, the links to invite, and the page of an invitation, alone.
+// each person and their projects (ADR 0066), their removal, the links to invite, and the page of an
+// invitation, alone.
 import "./styles.css";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -8,7 +9,19 @@ import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import { project, signedIn } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
-const worker = mockApi(getListProjectsMockHandler({ projects: [project] }));
+const atelier = {
+  ...project,
+  id: "00000000-0000-7000-8000-0000000000a2",
+  slug: "atelier",
+  name: "Atelier",
+};
+const ecole = {
+  ...project,
+  id: "00000000-0000-7000-8000-0000000000a3",
+  slug: "ecole",
+  name: "École",
+};
+const worker = mockApi(getListProjectsMockHandler({ projects: [project, atelier, ecole] }));
 
 const ADA = signedIn.account;
 const GRACE = {
@@ -16,24 +29,30 @@ const GRACE = {
   email: "grace@example.com",
   name: "Grace Hopper",
   role: "developer",
+  avatarUrl: null,
+  disabled: false,
+  projectIds: [project.id, atelier.id, ecole.id],
 };
 const at = "2026-12-20T00:00:00.000Z";
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
 /** The people and the links as the API says them, changed by what the test sends. */
-function people(session: object = signedIn) {
+function people({ session = signedIn, grace = GRACE }: { session?: object; grace?: object } = {}) {
   const sent: { method: string; path: string; body: unknown }[] = [];
+  const link = { createdAt: at, expiresAt: inDays(3), createdBy: "Ada Lovelace" };
   let links = [
-    { id: "inv-1", role: "reader", createdAt: at, expiresAt: "2026-12-27T00:00:00.000Z" },
+    { ...link, id: "inv-1", role: "reader", projectIds: [atelier.id], token: "tok-1" },
+    { ...link, id: "inv-old", role: "developer", projectIds: [], token: null as string | null },
   ];
-  let accounts = [
-    { ...ADA, createdAt: at },
-    { ...GRACE, createdAt: at },
+  let accounts: Record<string, unknown>[] = [
+    { ...ADA, createdAt: at, disabled: false, projectIds: [] },
+    { ...grace, createdAt: at },
   ];
   worker.use(
     http.get("*/session", () => HttpResponse.json(session)),
     http.get("*/people", () => HttpResponse.json({ people: accounts })),
     http.patch("*/people/:id", async ({ request, params }) => {
-      const body = (await request.json()) as { role: string };
+      const body = (await request.json()) as object;
       sent.push({ method: "PATCH", path: String(params.id), body });
       accounts = accounts.map((one) => (one.id === params.id ? { ...one, ...body } : one));
       return HttpResponse.json(accounts.find((one) => one.id === params.id));
@@ -45,9 +64,9 @@ function people(session: object = signedIn) {
     }),
     http.get("*/invitations", () => HttpResponse.json({ invitations: links })),
     http.post("*/invitations", async ({ request }) => {
-      const body = (await request.json()) as { role: string };
+      const body = (await request.json()) as { role: string; projectIds: string[] };
       sent.push({ method: "POST", path: "invitations", body });
-      const made = { id: "inv-2", role: body.role, createdAt: at, expiresAt: at, token: "tok-123" };
+      const made = { ...link, ...body, id: "inv-2", expiresAt: inDays(7), token: "tok-123" };
       links = [...links, made];
       return HttpResponse.json(made, { status: 201 });
     }),
@@ -60,57 +79,193 @@ function people(session: object = signedIn) {
   return sent;
 }
 
-describe("the people page", () => {
-  it("lists the people and changes a role", async () => {
-    const sent = people();
-    const screen = await renderApp("/people");
+type Screen = Awaited<ReturnType<typeof renderApp>>;
 
+const rowOf = (screen: Screen, name: string) =>
+  screen.getByRole("listitem").filter({ hasText: name });
+
+describe("the people page", () => {
+  it("says what each person sees, and offers nothing on one's own row", async () => {
+    people();
+    const screen = await renderApp("/people");
     await expect
       .element(screen.getByRole("heading", { name: "Personnes", level: 1 }))
       .toBeVisible();
-    await expect.element(screen.getByText("Grace Hopper")).toBeVisible();
-    await screen.getByLabelText("Rôle de Grace Hopper").selectOptions("reader");
+
+    const grace = rowOf(screen, "grace@example.com");
+    await expect.element(grace.getByText(project.name, { exact: true })).toBeVisible();
+    await expect.element(grace.getByText("Atelier")).toBeVisible();
+    // Two are named, the others counted.
+    await expect.element(grace.getByText("+1")).toBeVisible();
+    expect(grace.getByRole("button").elements()).toHaveLength(2);
+
+    const ada = rowOf(screen, "ada@example.com");
+    await expect.element(ada.getByText("Tous les projets")).toBeVisible();
+    expect(ada.getByRole("button").elements()).toHaveLength(0);
+  });
+
+  it("warns of a person who has no project", async () => {
+    people({ grace: { ...GRACE, projectIds: [] } });
+    const screen = await renderApp("/people");
+    await expect
+      .element(rowOf(screen, "grace@example.com").getByText("Aucun projet"))
+      .toBeVisible();
+  });
+
+  it("changes the role and the projects of a person together", async () => {
+    const sent = people();
+    const screen = await renderApp("/people");
+    await screen.getByRole("button", { name: "Changer l'accès de Grace Hopper" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Accès de Grace Hopper" });
+    await expect.element(dialog.getByRole("radio", { name: "Développeur" })).toBeChecked();
+    await expect.element(dialog.getByText("3 choisis")).toBeVisible();
+
+    await dialog.getByRole("radio", { name: "Lecteur" }).click();
+    await dialog.getByRole("checkbox", { name: "Atelier" }).click();
+    await dialog.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect
       .poll(() => sent)
-      .toEqual([{ method: "PATCH", path: GRACE.id, body: { role: "reader" } }]);
+      .toEqual([
+        {
+          method: "PATCH",
+          path: GRACE.id,
+          body: { role: "reader", projectIds: [project.id, ecole.id] },
+        },
+      ]);
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect
+      .element(rowOf(screen, "grace@example.com").getByText("Atelier"))
+      .not.toBeInTheDocument();
   });
 
-  it("removes a person after a confirmation", async () => {
+  it("forgets what was changed and not saved, once closed", async () => {
+    const sent = people();
+    const screen = await renderApp("/people");
+    const change = screen.getByRole("button", { name: "Changer l'accès de Grace Hopper" });
+    await change.click();
+    const dialog = screen.getByRole("dialog", { name: "Accès de Grace Hopper" });
+    await dialog.getByRole("radio", { name: "Lecteur" }).click();
+    await dialog.getByRole("checkbox", { name: "Atelier" }).click();
+    await expect.element(dialog.getByText("2 choisis")).toBeVisible();
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    await change.click();
+    await expect.element(dialog.getByRole("radio", { name: "Développeur" })).toBeChecked();
+    await expect.element(dialog.getByText("3 choisis")).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it("asks for no project of an admin, who sees them all", async () => {
+    const sent = people();
+    const screen = await renderApp("/people");
+    await screen.getByRole("button", { name: "Changer l'accès de Grace Hopper" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Accès de Grace Hopper" });
+    await dialog.getByRole("radio", { name: "Admin" }).click();
+    await expect.element(dialog.getByText(/^Un admin voit tous les projets/)).toBeVisible();
+    expect(dialog.getByRole("checkbox").elements()).toHaveLength(0);
+    await dialog.getByRole("button", { name: "Enregistrer" }).click();
+    await expect
+      .poll(() => sent)
+      .toEqual([{ method: "PATCH", path: GRACE.id, body: { role: "admin" } }]);
+  });
+
+  it("keeps what was chosen when the API refuses it, and says why", async () => {
+    people();
+    worker.use(
+      http.patch("*/people/:id", () =>
+        HttpResponse.json(
+          { statusCode: 409, problem: "last_admin", message: "The tool needs one admin at least" },
+          { status: 409 },
+        ),
+      ),
+    );
+    const screen = await renderApp("/people");
+    await screen.getByRole("button", { name: "Changer l'accès de Grace Hopper" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Accès de Grace Hopper" });
+    await dialog.getByRole("radio", { name: "Lecteur" }).click();
+    await dialog.getByRole("button", { name: "Enregistrer" }).click();
+    await expect
+      .element(dialog.getByText(/^L'accès de Grace Hopper n'a pas pu être changé/))
+      .toBeVisible();
+    await expect.element(dialog.getByRole("radio", { name: "Lecteur" })).toBeChecked();
+  });
+
+  it("removes a person after a confirmation, from the menu a right-click opens too", async () => {
     const sent = people();
     const screen = await renderApp("/people");
 
-    await screen.getByRole("button", { name: "Retirer Grace Hopper" }).click();
+    await rowOf(screen, "grace@example.com").click({ button: "right" });
+    await screen.getByRole("menuitem", { name: "Retirer de l'outil" }).click();
     await screen.getByRole("button", { name: "Retirer", exact: true }).click();
 
     await expect.poll(() => sent).toEqual([{ method: "DELETE", path: GRACE.id, body: null }]);
     await expect.element(screen.getByText("Grace Hopper")).not.toBeInTheDocument();
   });
 
-  it("makes a link for a role, shows it once, and revokes a link that waits", async () => {
+  it("invites on projects, found by their name, and keeps the link after", async () => {
     const sent = people();
     const screen = await renderApp("/people");
 
-    await screen.getByLabelText("Rôle de la personne").selectOptions("developer");
-    await screen.getByRole("button", { name: "Faire un lien" }).click();
-    await expect
-      .element(screen.getByLabelText("Le lien, montré cette seule fois"))
-      .toHaveTextContent(`${location.origin}/invitations/tok-123`);
-    // Copied: the box closes by its cross, and the link is gone for good.
-    await screen.getByRole("button", { name: "Fermer" }).click();
-    await expect
-      .element(screen.getByLabelText("Le lien, montré cette seule fois"))
-      .not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Inviter quelqu'un" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Inviter quelqu'un" });
+    await expect.element(dialog.getByText(/^Sans projet choisi/)).toBeVisible();
+    await dialog.getByRole("searchbox", { name: "Rechercher un projet" }).fill("ecole");
+    await expect.poll(() => dialog.getByRole("checkbox").elements().length).toBe(1);
+    await dialog.getByRole("checkbox", { name: "École" }).click();
+    await expect.element(dialog.getByText("1 choisi")).toBeVisible();
+    await dialog.getByRole("button", { name: "Créer le lien" }).click();
 
-    await screen.getByRole("button", { name: /^Révoquer le lien de Lecteur/ }).click();
+    const ready = screen.getByRole("dialog", { name: "Le lien est prêt" });
+    await expect.element(ready.getByText(`${location.origin}/invitations/tok-123`)).toBeVisible();
+    expect(sent).toEqual([
+      {
+        method: "POST",
+        path: "invitations",
+        body: { role: "developer", projectIds: [ecole.id] },
+      },
+    ]);
+    await ready.getByRole("button", { name: "Fermer" }).last().click();
+    await expect.element(ready).not.toBeInTheDocument();
+    // Closed, the link is still there to be given again.
+    await expect.element(screen.getByText(`${location.origin}/invitations/tok-123`)).toBeVisible();
+  });
+
+  it("says what a waiting link gives, who made it, and copies it again", async () => {
+    people();
+    const screen = await renderApp("/people");
+    const row = screen
+      .getByRole("region", { name: "Invitations en attente" })
+      .getByRole("listitem")
+      .filter({ hasText: "Invitation Lecteur" });
+    await expect.element(row.getByText("Atelier")).toBeVisible();
     await expect
-      .poll(() => sent.map(({ method, path }) => `${method} ${path}`))
-      .toEqual(["POST invitations", "DELETE invitations/inv-1"]);
-    expect(sent[0]?.body).toEqual({ role: "developer" });
+      .element(row.getByText(/^Créée par Ada Lovelace le .* · expire dans 3 jours$/))
+      .toBeVisible();
+    await expect.element(row.getByText(`${location.origin}/invitations/tok-1`)).toBeVisible();
+    await row.getByRole("button", { name: /^Copier le lien/ }).click();
+    await expect.element(row.getByText("Copié")).toBeVisible();
+  });
+
+  it("says that a link of before the update cannot be shown, and revokes it", async () => {
+    const sent = people();
+    const screen = await renderApp("/people");
+    const row = screen
+      .getByRole("region", { name: "Invitations en attente" })
+      .getByRole("listitem")
+      .filter({ hasText: "Invitation Développeur" });
+    await expect.element(row.getByText(/^Ce lien date d'avant la mise à jour/)).toBeVisible();
+    await expect.element(row.getByRole("button", { name: /^Copier/ })).not.toBeInTheDocument();
+    await row.getByRole("button", { name: /^Révoquer l'invitation Développeur/ }).click();
+    await expect
+      .poll(() => sent)
+      .toEqual([{ method: "DELETE", path: "invitations/inv-old", body: null }]);
+    await expect.element(row).not.toBeInTheDocument();
   });
 
   it("is not shown to someone who is not an admin", async () => {
-    people({ ...signedIn, account: { ...ADA, role: "reader" } });
+    people({ session: { ...signedIn, account: { ...ADA, role: "reader" } } });
     const screen = await renderApp("/people");
 
     await expect.element(screen.getByText("Seul un admin peut voir les personnes.")).toBeVisible();
