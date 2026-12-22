@@ -13,6 +13,7 @@ import { Link } from "@tanstack/react-router";
 import {
   CircleCheck,
   CircleX,
+  Download,
   KeyRound,
   LoaderCircle,
   RefreshCw,
@@ -26,6 +27,7 @@ import {
   fetchRepository,
   getGetRepositoryQueryKey,
   getListProjectsQueryKey,
+  getReadRepositoryArchiveUrl,
   getReadRepositoryConnectionQueryKey,
   linkRemote,
   replaceRepositoryToken,
@@ -44,7 +46,7 @@ import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
-import { Button } from "#src/components/ui/button";
+import { Button, buttonVariants } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -732,7 +734,40 @@ function RepositoryDetails({
             <RefreshCw aria-hidden /> {t("common:actions.retry")}
           </Button>
         </div>
-      ) : null}
+      ) : (
+        <DownloadCode project={project} workspace={repository.workspace} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The code of the project as a zip, where the texts about deleting a project send its reader: the
+ * branch Dev runs, which holds the latest work, else the main one.
+ */
+function DownloadCode({
+  project,
+  workspace,
+}: {
+  project: Project;
+  workspace: NonNullable<Repository["workspace"]>;
+}) {
+  const { t } = useTranslation(["repository", "editor"]);
+  const dev = project.environments.find((environment) => environment.deployedByTool)?.branch;
+  const branch =
+    workspace.branches.find((candidate) => candidate.name === dev)?.name ?? workspace.defaultBranch;
+  return (
+    <div className="flex flex-col items-start gap-2 text-sm">
+      <p className="text-muted-foreground">
+        {t("branches.main", { branch: workspace.defaultBranch })}
+      </p>
+      <a
+        href={getReadRepositoryArchiveUrl(project.id, { branch })}
+        download=""
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "hit-area")}
+      >
+        <Download aria-hidden /> {t("editor:branch.download", { branch })}
+      </a>
     </div>
   );
 }

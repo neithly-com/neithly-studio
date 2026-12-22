@@ -135,7 +135,7 @@ GitHub. The official extensions are in `neithly-com/nocode-platform-extensions`.
 ## With or without a remote
 
 Without a remote, the code lives only in the tool: [back up its volume](installation.md#back-up),
-or download the code from **Project settings › Repository**.
+or download the code from **Project settings › Repository** (the branch of Dev, as a zip).
 
 To link a remote, create an empty repository at your host, and a token that can read and push. Give
 both in the settings: the address in its field, the token once, in the dialog of **Give the token**.

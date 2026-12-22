@@ -118,7 +118,8 @@
     "hostUnknown": "Host: not read",
     "hostProtected": "Protected at the host",
     "hostUnprotected": "Not protected at the host",
-    "hostOpen": "The host does not protect it: a push is not refused there."
+    "hostOpen": "The host does not protect it: a push is not refused there.",
+    "main": "Main branch: {{branch}}"
   },
   "conflicts": {
     "open": "Resolve conflicts",
