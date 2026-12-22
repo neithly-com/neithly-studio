@@ -34,6 +34,9 @@ const APP_MODULE = "apps/api/src/app.module.ts";
 const ENGINE_MODULE = "apps/api/src/workflows/workflows.module.ts";
 
 const files: Record<string, string> = {
+  // A project with its database and its engine (ADR 0025): no dialog adds them.
+  "packages/db/package.json": "{}",
+  "packages/workflow/package.json": "{}",
   [MODULE]: `import { Module } from "@nestjs/common";
 
 import { orderPaidEvent } from "#src/orders/events/order-paid.event";

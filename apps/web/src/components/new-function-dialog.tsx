@@ -14,6 +14,7 @@ import { useTranslation, Trans } from "react-i18next";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
 import { saveCreation, settledFile, useNearestModule } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
@@ -53,6 +54,7 @@ export function NewFunctionDialog({
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
 
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
   const { entries, modulePath, module, placeProblem } = useNearestModule({
@@ -93,6 +95,13 @@ export function NewFunctionDialog({
     if (placeProblem !== undefined || problem !== undefined || modulePath === undefined) return;
     setSending(true);
     try {
+      // First: the files of the element are written over what the piece brings.
+      try {
+        await pieces.add();
+      } catch (error) {
+        setFailure(t("failed", { reason: pieceRefusal(error) }));
+        return;
+      }
       // Read again as it is now, once what its pane saves is saved.
       const settled = await settledFile(projectId, branch, modulePath);
       if ("failure" in settled) {
@@ -218,6 +227,7 @@ export function NewFunctionDialog({
             </p>
           </div>
         )}
+        {pieces.note}
         <FormError message={shown} />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>

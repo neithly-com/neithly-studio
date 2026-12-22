@@ -136,6 +136,7 @@ describe("the document of the routes of the projects", () => {
       readDraft: drafts("200"),
       saveDraft: drafts("200", "409"),
       saveDrafts: drafts("200", "409"),
+      addPiece: drafts("201", "409"),
       moveDraft: drafts("200", "409", "413"),
       deleteRepositoryFile: drafts("200", "409"),
       discardDraft: drafts("204"),

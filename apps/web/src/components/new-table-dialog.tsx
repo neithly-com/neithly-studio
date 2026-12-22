@@ -17,6 +17,7 @@ import { useTranslation, Trans } from "react-i18next";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
 import { readShown, saveCreation, settledFile } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import {
@@ -75,6 +76,7 @@ export function NewTableDialog({
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const pieces = useMissingPieces(projectId, branch, "database", { enabled: open });
 
   const index = useIndexWithDrafts(projectId, branch, { enabled: open });
   // The key of the modules the other dialogs read: a creation reads them all again.
@@ -118,7 +120,8 @@ export function NewTableDialog({
       : undefined);
   const placeProblem = schema.isError
     ? t("place.notRead", { path: SCHEMA_PATH, reason: repositoryRefusal(schema.error) })
-    : schema.data === null
+    : // With no database yet, its schema comes with it.
+      schema.data === null && !pieces.isPending && pieces.missing === undefined
       ? t("table.noSchema", { path: SCHEMA_PATH })
       : undefined;
 
@@ -136,6 +139,13 @@ export function NewTableDialog({
     if (placeProblem !== undefined || problem !== undefined) return;
     setSending(true);
     try {
+      // First: the files of the element are written over what the piece brings.
+      try {
+        await pieces.add();
+      } catch (error) {
+        setFailure(t("failed", { reason: pieceRefusal(error) }));
+        return;
+      }
       // Read again as it is now, once what its pane saves is saved.
       const settled = await settledFile(projectId, branch, SCHEMA_PATH);
       if ("failure" in settled) {
@@ -260,7 +270,7 @@ export function NewTableDialog({
             }
           />
           {/* Its file once it has a name: « tables/.table.ts » said nothing (J6). */}
-          {schema.data && nameValid && (
+          {(schema.data || pieces.missing) && nameValid && (
             <div role="note" className="flex items-start gap-2 rounded-lg border p-3 text-sm">
               <FilePlus aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <p className="min-w-0">
@@ -279,13 +289,21 @@ export function NewTableDialog({
               </p>
             </div>
           )}
+          {pieces.note}
         </div>
         <FormError message={shown} />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
-          <Button type="submit" disabled={sending || placeProblem !== undefined || !schema.data}>
+          <Button
+            type="submit"
+            disabled={
+              sending ||
+              placeProblem !== undefined ||
+              (!schema.data && pieces.missing === undefined)
+            }
+          >
             {sending ? t("common:creating") : t("create")}
           </Button>
         </div>

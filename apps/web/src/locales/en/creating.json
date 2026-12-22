@@ -110,5 +110,11 @@
     "file": "Its file: <code>{{path}}</code>.",
     "noName": "Give the page a title with a letter or a digit.",
     "create": "Create the page"
+  },
+  "pieces": {
+    "database": "Also adds the database: <code>packages/db</code> and Postgres.",
+    "engine": "Also adds the workflow engine: <code>packages/workflow</code>, <code>packages/queue</code> and Valkey.",
+    "both": "Also adds the database and the workflow engine: <code>packages/db</code>, <code>packages/workflow</code>, <code>packages/queue</code>, Postgres and Valkey.",
+    "changed": "{{file}} was changed by hand: the database or the engine cannot be added to it."
   }
 }

@@ -3,7 +3,7 @@
 // it opens.
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
@@ -34,6 +34,9 @@ export * from "@repo/workflow/tables";
 `;
 
 const files: Record<string, string> = {
+  // A project with its database and its engine (ADR 0025): no dialog adds them.
+  "packages/db/package.json": "{}",
+  "packages/workflow/package.json": "{}",
   [MODULE]: `import { Module } from "@nestjs/common";
 
 import { orderPaidEvent } from "#src/orders/events/order-paid.event";
@@ -175,7 +178,7 @@ const draftBody = (path: string, draft: Saved) => ({
   updatedAt: "2026-12-07T10:00:00.000Z",
 });
 
-mockApi(
+const api = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
   http.get("*/projects/:projectId/repository/drafts", () =>
@@ -582,6 +585,74 @@ describe("a new function", () => {
         "Le nom s'écrit en minuscules, chiffres et tirets, sans tiret au bout : calculer-livraison.",
       );
     expect(batches).toEqual([]);
+  });
+});
+
+describe("a project that lacks a piece", () => {
+  /** What the API writes as drafts when asked for a piece: the mark of each, and the schema. */
+  const added: unknown[] = [];
+  const addsPieces = () =>
+    api.use(
+      http.post("*/projects/:projectId/repository/pieces", async ({ request }) => {
+        const body = (await request.json()) as { branch: string; piece: string };
+        added.push(body);
+        const written = {
+          "packages/db/package.json": "{}",
+          [SCHEMA]: schemaText,
+          ...(body.piece === "engine" && { "packages/workflow/package.json": "{}" }),
+        };
+        for (const [path, content] of Object.entries(written)) {
+          drafts.set(path, { content, base: HEAD, baseSha: null });
+        }
+        return HttpResponse.json({ files: Object.keys(written) }, { status: 201 });
+      }),
+    );
+
+  beforeEach(() => {
+    added.length = 0;
+    delete files["packages/db/package.json"];
+    delete files["packages/workflow/package.json"];
+    onTestFinished(() => {
+      files["packages/db/package.json"] = "{}";
+      files["packages/workflow/package.json"] = "{}";
+    });
+  });
+
+  it("says a new table brings the database, and adds it before writing the table", async () => {
+    delete files[SCHEMA];
+    addsPieces();
+    const screen = await renderApp(editor);
+    await fromMenu(screen, "Nouvelle table…");
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
+    await expect
+      .element(dialog.getByText("Ajoute aussi la base de données : packages/db et Postgres."), SOON)
+      .toBeVisible();
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("shipments");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    await expect.poll(() => batches.length, SOON).toBe(1);
+    expect(added).toEqual([{ branch: "main", piece: "database" }]);
+    expect(batches[0]!.map((draft) => draft.path)).toContain(SCHEMA);
+  });
+
+  it("says a new event brings the database and the engine, and adds them first", async () => {
+    addsPieces();
+    const screen = await renderApp(editor);
+    await fromMenu(screen, "Nouvel événement…");
+    const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await expect
+      .element(
+        dialog.getByText(
+          "Ajoute aussi la base de données et le moteur de workflows : packages/db, packages/workflow, packages/queue, Postgres et Valkey.",
+        ),
+        SOON,
+      )
+      .toBeVisible();
+    await dialog.getByRole("textbox", { name: "Libellé" }).fill("Colis parti");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    await expect.poll(() => batches.length, SOON).toBe(1);
+    expect(added).toEqual([{ branch: "main", piece: "engine" }]);
   });
 });
 

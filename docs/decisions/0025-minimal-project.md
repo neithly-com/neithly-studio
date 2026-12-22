@@ -157,7 +157,9 @@ The work is done in this order, each stage leaving today's projects intact:
 3. **The console.**
    - "New project" without an imposed application.
    - The dialogs "New table", "New workflow", "New event" and "New function" bring the missing
-     pieces, and say so.
+     pieces, and say so. Done on 22 December: `POST repository/pieces` writes the database or the
+     engine as drafts, merged with what was changed in the shared files, before the dialog writes its
+     own. A workflow in a project with no API is not offered one yet.
    - The pages of a project without an engine or without an API say what is missing.
 4. **Removing an unused piece.**
 

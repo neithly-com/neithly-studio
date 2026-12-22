@@ -111,5 +111,11 @@
     "file": "Son fichier : <code>{{path}}</code>.",
     "noName": "Donnez à la page un titre avec une lettre ou un chiffre.",
     "create": "Créer la page"
+  },
+  "pieces": {
+    "database": "Ajoute aussi la base de données : <code>packages/db</code> et Postgres.",
+    "engine": "Ajoute aussi le moteur de workflows : <code>packages/workflow</code>, <code>packages/queue</code> et Valkey.",
+    "both": "Ajoute aussi la base de données et le moteur de workflows : <code>packages/db</code>, <code>packages/workflow</code>, <code>packages/queue</code>, Postgres et Valkey.",
+    "changed": "{{file}} a été modifié à la main : la base ou le moteur ne peut pas y être ajouté."
   }
 }

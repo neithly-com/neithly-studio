@@ -5026,6 +5026,75 @@ export const parcelsTable = snakeCase.table("parcels", {
       );
     });
 
+    /** A project started from its core, with one API committed. */
+    async function withAnApi() {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await commitDrafts(id);
+      return id;
+    }
+    async function commitDrafts(id: string) {
+      const drafts = await draftsOf(id, "main");
+      await api()
+        .post(`/projects/${id}/repository/commits`)
+        .send({ branch: "main", message: "feat: more", paths: drafts.map((draft) => draft.path) })
+        .expect(201);
+    }
+    const addPiece = (id: string, piece: string) =>
+      api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
+
+    it("adds the database a project lacks, as drafts, and nothing when it has it", async () => {
+      const id = await withAnApi();
+      const { body } = await addPiece(id, "database").expect(201);
+      const files = body.files as string[];
+
+      expect(files).toEqual(
+        expect.arrayContaining(["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"]),
+      );
+      expect(files.filter((path) => path.startsWith("packages/workflow/"))).toEqual([]);
+      await commitDrafts(id);
+      expect((await addPiece(id, "database").expect(201)).body).toEqual({ files: [] });
+    });
+
+    it("adds the engine with the database it needs, and keeps the tables of the schema", async () => {
+      const id = await withAnApi();
+      await addPiece(id, "database").expect(201);
+      await commitDrafts(id);
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [
+          {
+            path: "packages/db/src/schema.ts",
+            content: 'export {};\nexport * from "./tables/notes.table";\n',
+          },
+        ],
+      });
+      const { body } = await addPiece(id, "engine").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const schema = drafts.find((draft) => draft.path === "packages/db/src/schema.ts")!.content;
+
+      expect(body.files).toEqual(
+        expect.arrayContaining(["apps/billing/src/workflows/workflows.module.ts"]),
+      );
+      expect(schema).toContain('export * from "./tables/notes.table";');
+      expect(schema).toContain('export * from "@repo/workflow/tables";');
+      expect(schema).not.toContain("export {};");
+      // What only an API with no engine holds goes.
+      expect(body.files).toContain("apps/billing/src/admin/process/lean-admin.ts");
+    });
+
+    it("refuses the engine to a project with no API, and writes no draft", async () => {
+      const id = await started([]);
+      await addPiece(id, "engine").expect(409);
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
     it("refuses to add the API piece to a shared file changed since the project was made", async () => {
       const id = await started([]);
       const head = executor.workspaces.get(id)!.branches.get("main")!;

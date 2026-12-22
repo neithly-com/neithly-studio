@@ -27,6 +27,7 @@ import { useTranslation, Trans } from "react-i18next";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
 import {
   readShown,
   saveCreation,
@@ -121,6 +122,7 @@ export function NewWorkflowDialog({
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
 
   const slug = typedSlug ?? slugOf(name);
   const routePath = typedPath ?? `/${slug}`;
@@ -235,6 +237,13 @@ export function NewWorkflowDialog({
     if (placeProblem !== undefined || problem !== undefined || modulePath === undefined) return;
     setSending(true);
     try {
+      // First: the files of the element are written over what the piece brings.
+      try {
+        await pieces.add();
+      } catch (error) {
+        setFailure(t("failed", { reason: pieceRefusal(error) }));
+        return;
+      }
       // Read again as they are now, once what their panes save is saved: the module may have
       // changed since the window opened, and a save landing after would write over the new list.
       const moduleSettled = await settledFile(projectId, branch, modulePath);
@@ -539,6 +548,7 @@ export function NewWorkflowDialog({
             </p>
           </div>
         )}
+        {pieces.note}
         <FormError message={shown} />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
