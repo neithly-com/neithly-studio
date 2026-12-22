@@ -11,8 +11,6 @@ import {
 import type { OpenAPIObject } from "@nestjs/swagger";
 import { Observable } from "rxjs";
 
-import type { WorkflowCatalog } from "#src/workflows/workflows.module";
-
 /** The header a client sends to make a request safe to repeat. */
 export const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 
@@ -97,9 +95,11 @@ const METHODS = ["get", "put", "post", "delete", "patch"] as const;
  * Declares the header on the route of each workflow, so that the generated clients know it. A route
  * that does not run a workflow ignores the header, so only those the workflows describe get it.
  */
-export function addIdempotencyHeader(document: OpenAPIObject, catalog: WorkflowCatalog) {
-  for (const description of catalog.descriptions.values()) {
-    const { route } = description;
+export function addIdempotencyHeader(
+  document: OpenAPIObject,
+  routes: Iterable<{ method: string; path: string } | undefined>,
+) {
+  for (const route of routes) {
     if (!route) continue;
     const method = route.method.toLowerCase();
     if (!METHODS.some((known) => known === method)) continue;

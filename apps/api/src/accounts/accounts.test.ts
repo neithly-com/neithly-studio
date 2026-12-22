@@ -6,6 +6,8 @@ import {
   githubIdentitiesTable,
   invitationsTable,
   passkeysTable,
+  passwordResetsTable,
+  securityEventsTable,
   sessionsTable,
 } from "@repo/db";
 import { eq, sql } from "drizzle-orm";
@@ -14,7 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { GithubClient, GithubFailed, type GithubIdentity } from "#src/accounts/github-client";
 import { PasskeyDevice } from "#src/accounts/passkey-device";
-import { hashPassword } from "#src/accounts/passwords";
+import { hashPassword, NO_PASSWORD } from "#src/accounts/passwords";
 import { SESSION_COOKIE } from "#src/accounts/session-cookie";
 import { MAX_FAILURES } from "#src/accounts/sign-in-limit";
 import { DB } from "#src/database";
@@ -1048,8 +1050,575 @@ describe("GitHub", () => {
     await api().delete("/account/github").set("Cookie", cookie).expect(204);
   });
 
+  it("shows the GitHub image once linked, and the initials again once unlinked", async () => {
+    const cookie = await signedIn("developer");
+    const before = await api().get("/session").set("Cookie", cookie).expect(200);
+    expect(before.body.account.avatarUrl).toBeNull();
+    await link(cookie);
+    const after = await api().get("/session").set("Cookie", cookie).expect(200);
+    expect(after.body.account.avatarUrl).toMatch(/^\/api\/avatars\/[\w-]+\?v=\d+$/);
+    const image = await api()
+      .get(String(after.body.account.avatarUrl).replace("/api", ""))
+      .set("Cookie", cookie)
+      .expect(302);
+    expect(image.headers.location).toMatch(/avatars\.githubusercontent\.com\/u\/4242/);
+    await api().delete("/account/github").set("Cookie", cookie).expect(204);
+    const gone = await api().get("/session").set("Cookie", cookie).expect(200);
+    expect(gone.body.account.avatarUrl).toBeNull();
+  });
+
   it("asks a session to read or unlink", async () => {
     await api().get("/account/github").expect(401);
     await api().delete("/account/github").expect(401);
+  });
+});
+
+describe("the basics of an account", () => {
+  const PASSWORD = "correct horse";
+  const PNG =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+  async function makeAccount(role: string, email = `${role}@example.com`, password = PASSWORD) {
+    const [row] = await db
+      .insert(accountsTable)
+      .values({ email, name: role, passwordHash: await hashPassword(password), role })
+      .returning();
+    return row!;
+  }
+
+  async function signIn(email: string, password = PASSWORD) {
+    const response = await api().post("/session").send({ email, password }).expect(201);
+    return cookieOf(response);
+  }
+
+  let admin: string;
+  let developer: string;
+  let developerId: string;
+
+  beforeEach(async () => {
+    await db.delete(accountsTable);
+    // The log outlives its accounts, so a test starts from an empty one.
+    await db.delete(securityEventsTable);
+    await makeAccount("admin");
+    developerId = (await makeAccount("developer")).id;
+    admin = await signIn("admin@example.com");
+    developer = await signIn("developer@example.com");
+  });
+
+  describe("the password reset links", () => {
+    async function resetLink(force = false) {
+      const { body } = await api()
+        .post(`/people/${developerId}/password-reset`)
+        .set("Cookie", admin)
+        .send({ force })
+        .expect(201);
+      return body as { token: string; expiresAt: string };
+    }
+
+    it("lets an admin make a link that sets a new password, signs in, and is used up", async () => {
+      const { token, expiresAt } = await resetLink();
+      const minutes = (new Date(expiresAt).getTime() - Date.now()) / 60_000;
+      expect(minutes).toBeGreaterThan(58);
+      expect(minutes).toBeLessThanOrEqual(60);
+      await api()
+        .get(`/session/password-resets/${token}`)
+        .expect(200, { email: "developer@example.com" });
+      const done = await api()
+        .post("/session/password-resets")
+        .send({ token, password: "a brand new secret" })
+        .expect(201);
+      expect(done.body).toMatchObject({ email: "developer@example.com" });
+      await api().get("/projects").set("Cookie", cookieOf(done)).expect(200);
+      await api()
+        .post("/session")
+        .send({ email: "developer@example.com", password: PASSWORD })
+        .expect(401);
+      await signIn("developer@example.com", "a brand new secret");
+      // The old session of that person is closed, and the link serves once.
+      await api().get("/projects").set("Cookie", developer).expect(401);
+      await api().get(`/session/password-resets/${token}`).expect(404);
+      await api()
+        .post("/session/password-resets")
+        .send({ token, password: "another secret one" })
+        .expect(404);
+    });
+
+    it("keeps the old password until the link is used, unless it is forced", async () => {
+      await resetLink();
+      await signIn("developer@example.com");
+      await api().get("/projects").set("Cookie", developer).expect(200);
+      await resetLink(true);
+      await api().get("/projects").set("Cookie", developer).expect(401);
+      await api()
+        .post("/session")
+        .send({ email: "developer@example.com", password: PASSWORD })
+        .expect(401);
+    });
+
+    it("replaces the link of a person by a new one, and ends it after an hour", async () => {
+      const first = await resetLink();
+      const second = await resetLink();
+      await api().get(`/session/password-resets/${first.token}`).expect(404);
+      await db.update(passwordResetsTable).set({ expiresAt: new Date(Date.now() - 1000) });
+      await api().get(`/session/password-resets/${second.token}`).expect(404);
+      await api()
+        .post("/session/password-resets")
+        .send({ token: second.token, password: "a brand new secret" })
+        .expect(404);
+    });
+
+    it("keeps only a hash, refuses a weak password and leaves the link good", async () => {
+      const { token } = await resetLink();
+      const rows = await db.select().from(passwordResetsTable);
+      expect(rows[0]!.tokenHash).not.toContain(token);
+      await api()
+        .post("/session/password-resets")
+        .send({ token, password: "password123" })
+        .expect(400);
+      await api().post("/session/password-resets").send({ token, password: "short" }).expect(400);
+      await api().get(`/session/password-resets/${token}`).expect(200);
+    });
+
+    it("is for the admins alone, and not for an API key", async () => {
+      await api()
+        .post(`/people/${developerId}/password-reset`)
+        .set("Cookie", developer)
+        .send({})
+        .expect(403);
+      await api().post(`/people/${developerId}/password-reset`).send({}).expect(401);
+      await api()
+        .post("/people/00000000-0000-7000-8000-00000000dead/password-reset")
+        .set("Cookie", admin)
+        .send({})
+        .expect(404);
+    });
+  });
+
+  describe("changing the password", () => {
+    it("asks the current password, closes the other sessions and keeps this one", async () => {
+      const other = await signIn("developer@example.com");
+      await api()
+        .put("/account/password")
+        .set("Cookie", developer)
+        .send({ currentPassword: "wrong one here", password: "a brand new secret" })
+        .expect(403);
+      await api()
+        .put("/account/password")
+        .set("Cookie", developer)
+        .send({ password: "a brand new secret" })
+        .expect(403);
+      await api()
+        .put("/account/password")
+        .set("Cookie", developer)
+        .send({ currentPassword: PASSWORD, password: "a brand new secret" })
+        .expect(204);
+      await api().get("/projects").set("Cookie", developer).expect(200);
+      await api().get("/projects").set("Cookie", other).expect(401);
+      await signIn("developer@example.com", "a brand new secret");
+      await api()
+        .post("/session")
+        .send({ email: "developer@example.com", password: PASSWORD })
+        .expect(401);
+    });
+
+    it("counts the wrong current passwords as failed sign-ins", async () => {
+      for (let attempt = 0; attempt < MAX_FAILURES; attempt++) {
+        await api()
+          .put("/account/password")
+          .set("Cookie", developer)
+          .send({ currentPassword: "wrong one here", password: "a brand new secret" })
+          .expect(403);
+      }
+      await api()
+        .put("/account/password")
+        .set("Cookie", developer)
+        .send({ currentPassword: PASSWORD, password: "a brand new secret" })
+        .expect(429);
+    });
+
+    it("refuses what everybody tries first, and what holds the name or the address", async () => {
+      for (const password of [
+        "password123",
+        "qwertyuiop",
+        "aaaaaaaaaa",
+        "12345678",
+        "developer-2026",
+        "Developer@example.com",
+      ]) {
+        await api()
+          .put("/account/password")
+          .set("Cookie", developer)
+          .send({ currentPassword: PASSWORD, password })
+          .expect(400);
+      }
+      await api()
+        .put("/account/password")
+        .set("Cookie", developer)
+        .send({ currentPassword: PASSWORD, password: "1234567" })
+        .expect(400);
+    });
+
+    it("lets an account with no password set one without a current one", async () => {
+      await db
+        .update(accountsTable)
+        .set({ passwordHash: NO_PASSWORD })
+        .where(eq(accountsTable.id, developerId));
+      const session = await api().get("/session").set("Cookie", developer).expect(200);
+      expect(session.body.account.hasPassword).toBe(false);
+      await api()
+        .put("/account/password")
+        .set("Cookie", developer)
+        .send({ password: "a brand new secret" })
+        .expect(204);
+      await signIn("developer@example.com", "a brand new secret");
+    });
+
+    it("is not for an API key", async () => {
+      const { body } = await api()
+        .post("/account/api-keys")
+        .set("Cookie", developer)
+        .send({ name: "ci" })
+        .expect(201);
+      await api()
+        .put("/account/password")
+        .set("Authorization", `Bearer ${body.key}`)
+        .send({ currentPassword: PASSWORD, password: "a brand new secret" })
+        .expect(403);
+      await api().get("/account/sessions").set("Authorization", `Bearer ${body.key}`).expect(403);
+      await api()
+        .delete("/account")
+        .set("Authorization", `Bearer ${body.key}`)
+        .send({ password: PASSWORD })
+        .expect(403);
+    });
+  });
+
+  describe("the name and the address", () => {
+    it("changes the name", async () => {
+      const { body } = await api()
+        .patch("/account")
+        .set("Cookie", developer)
+        .send({ name: "  Dev Eloper " })
+        .expect(200);
+      expect(body.name).toBe("Dev Eloper");
+      await api().patch("/account").set("Cookie", developer).send({ name: " " }).expect(400);
+    });
+
+    it("changes the address with the current password, whatever its case, and signs in with it", async () => {
+      await api()
+        .put("/account/email")
+        .set("Cookie", developer)
+        .send({ email: "New@Example.com", currentPassword: "wrong one here" })
+        .expect(403);
+      const { body } = await api()
+        .put("/account/email")
+        .set("Cookie", developer)
+        .send({ email: "New@Example.com", currentPassword: PASSWORD })
+        .expect(200);
+      expect(body.email).toBe("new@example.com");
+      await signIn("new@example.com");
+      await api()
+        .post("/session")
+        .send({ email: "developer@example.com", password: PASSWORD })
+        .expect(401);
+    });
+
+    it("refuses an address that another account has, or that is not one", async () => {
+      await api()
+        .put("/account/email")
+        .set("Cookie", developer)
+        .send({ email: "ADMIN@example.com", currentPassword: PASSWORD })
+        .expect(409);
+      await api()
+        .put("/account/email")
+        .set("Cookie", developer)
+        .send({ email: "nope", currentPassword: PASSWORD })
+        .expect(400);
+    });
+  });
+
+  describe("the open sessions", () => {
+    it("lists those of the account, marks the current one, and closes one by one", async () => {
+      const other = await signIn("developer@example.com");
+      const { body } = await api().get("/account/sessions").set("Cookie", developer).expect(200);
+      expect(body.sessions).toHaveLength(2);
+      expect(body.sessions.filter((one: { current: boolean }) => one.current)).toHaveLength(1);
+      const mine = await api().get("/account/sessions").set("Cookie", other).expect(200);
+      const current = mine.body.sessions.find((one: { current: boolean }) => one.current);
+      const notCurrent = mine.body.sessions.find((one: { current: boolean }) => !one.current);
+      await api().delete(`/account/sessions/${notCurrent.id}`).set("Cookie", other).expect(204);
+      await api().get("/projects").set("Cookie", developer).expect(401);
+      await api().delete(`/account/sessions/${notCurrent.id}`).set("Cookie", other).expect(404);
+      await api().get("/projects").set("Cookie", other).expect(200);
+      expect(current.id).not.toBe(notCurrent.id);
+    });
+
+    it("never shows or closes the session of another account", async () => {
+      const theirs = await api().get("/account/sessions").set("Cookie", admin).expect(200);
+      expect(theirs.body.sessions).toHaveLength(1);
+      await api()
+        .delete(`/account/sessions/${theirs.body.sessions[0].id}`)
+        .set("Cookie", developer)
+        .expect(404);
+      await api().get("/projects").set("Cookie", admin).expect(200);
+    });
+
+    it("signs out everywhere, this one too", async () => {
+      await signIn("developer@example.com");
+      await api().delete("/account/sessions").set("Cookie", developer).expect(204);
+      expect(
+        await db.select().from(sessionsTable).where(eq(sessionsTable.accountId, developerId)),
+      ).toHaveLength(0);
+      await api().get("/projects").set("Cookie", developer).expect(401);
+    });
+
+    it("keeps the browser it was opened from", async () => {
+      await api()
+        .post("/session")
+        .set("User-Agent", "Firefox/200 Linux")
+        .send({ email: "developer@example.com", password: PASSWORD })
+        .expect(201);
+      const rows = await db
+        .select()
+        .from(sessionsTable)
+        .where(eq(sessionsTable.accountId, developerId));
+      expect(rows.map((row) => row.userAgent)).toContain("Firefox/200 Linux");
+    });
+  });
+
+  describe("leaving", () => {
+    it("deletes the account of whoever asks with the right password", async () => {
+      await api()
+        .delete("/account")
+        .set("Cookie", developer)
+        .send({ password: "wrong one here" })
+        .expect(403);
+      await api()
+        .delete("/account")
+        .set("Cookie", developer)
+        .send({ password: PASSWORD })
+        .expect(204);
+      await api().get("/projects").set("Cookie", developer).expect(401);
+      expect(
+        await db.select().from(accountsTable).where(eq(accountsTable.id, developerId)),
+      ).toHaveLength(0);
+      const events = await db
+        .select()
+        .from(securityEventsTable)
+        .where(eq(securityEventsTable.kind, "account_deleted"));
+      expect(events).toMatchObject([{ email: "developer@example.com", accountId: null }]);
+    });
+
+    it("refuses the last admin", async () => {
+      await api().delete("/account").set("Cookie", admin).send({ password: PASSWORD }).expect(409);
+      await api().get("/projects").set("Cookie", admin).expect(200);
+    });
+  });
+
+  describe("disabling an account", () => {
+    it("signs the person out, refuses every way in, and lets them back once enabled", async () => {
+      const { body } = await api()
+        .post("/account/api-keys")
+        .set("Cookie", developer)
+        .send({ name: "ci" })
+        .expect(201);
+      await api().get("/projects").set("Authorization", `Bearer ${body.key}`).expect(200);
+      const disabled = await api()
+        .post(`/people/${developerId}/disable`)
+        .set("Cookie", admin)
+        .expect(200);
+      expect(disabled.body.disabled).toBe(true);
+      await api().get("/projects").set("Cookie", developer).expect(401);
+      await api().get("/projects").set("Authorization", `Bearer ${body.key}`).expect(401);
+      const refused = await api()
+        .post("/session")
+        .send({ email: "developer@example.com", password: PASSWORD })
+        .expect(403);
+      expect(refused.body.problem).toBe("account_disabled");
+      // A wrong password is still told as one: the answer does not say the account exists.
+      await api()
+        .post("/session")
+        .send({ email: "developer@example.com", password: "wrong one here" })
+        .expect(401);
+      await api().post(`/people/${developerId}/enable`).set("Cookie", admin).expect(200);
+      await signIn("developer@example.com");
+      await api().get("/projects").set("Authorization", `Bearer ${body.key}`).expect(200);
+    });
+
+    it("is for the admins, and never for oneself or the last admin", async () => {
+      await api().post(`/people/${developerId}/disable`).set("Cookie", developer).expect(403);
+      const adminId = (
+        await db.select().from(accountsTable).where(eq(accountsTable.email, "admin@example.com"))
+      )[0]!.id;
+      await api().post(`/people/${adminId}/disable`).set("Cookie", admin).expect(409);
+      await db
+        .update(accountsTable)
+        .set({ role: "admin" })
+        .where(eq(accountsTable.id, developerId));
+      await api().post(`/people/${adminId}/disable`).set("Cookie", developer).expect(200);
+      await api().post(`/people/${developerId}/disable`).set("Cookie", developer).expect(409);
+    });
+  });
+
+  describe("handing the admin role over", () => {
+    it("makes the other an admin and the caller a developer", async () => {
+      const { body } = await api()
+        .post(`/people/${developerId}/hand-over`)
+        .set("Cookie", admin)
+        .expect(200);
+      expect(body.role).toBe("admin");
+      const rows = await db.select().from(accountsTable);
+      expect(Object.fromEntries(rows.map((row) => [row.name, row.role]))).toEqual({
+        admin: "developer",
+        developer: "admin",
+      });
+      await api().get("/people").set("Cookie", admin).expect(403);
+    });
+
+    it("is refused for oneself, for a disabled account, and for who is not an admin", async () => {
+      await api().post(`/people/${developerId}/hand-over`).set("Cookie", developer).expect(403);
+      const adminId = (
+        await db.select().from(accountsTable).where(eq(accountsTable.email, "admin@example.com"))
+      )[0]!.id;
+      await api().post(`/people/${adminId}/hand-over`).set("Cookie", admin).expect(409);
+      await api().post(`/people/${developerId}/disable`).set("Cookie", admin).expect(200);
+      await api().post(`/people/${developerId}/hand-over`).set("Cookie", admin).expect(409);
+    });
+  });
+
+  describe("the security log", () => {
+    it("records the sign-ins and the sensitive changes, for the person and the admins", async () => {
+      await api()
+        .put("/account/password")
+        .set("Cookie", developer)
+        .send({ currentPassword: PASSWORD, password: "a brand new secret" })
+        .expect(204);
+      await api()
+        .post("/session")
+        .send({ email: "developer@example.com", password: "wrong one here" })
+        .expect(401);
+      await api()
+        .patch(`/people/${developerId}`)
+        .set("Cookie", admin)
+        .send({ role: "reader" })
+        .expect(200);
+      const own = await api().get("/account/security-log").set("Cookie", developer).expect(200);
+      const kinds = own.body.events.map((event: { kind: string }) => event.kind);
+      expect(kinds).toEqual(
+        expect.arrayContaining(["sign_in", "password_changed", "sign_in_refused", "role_changed"]),
+      );
+      expect(
+        own.body.events.find((event: { kind: string }) => event.kind === "role_changed"),
+      ).toMatchObject({ actorName: "admin", detail: "reader" });
+      expect(JSON.stringify(own.body)).not.toMatch(/secret|hash/i);
+      const all = await api().get("/people-security-log").set("Cookie", admin).expect(200);
+      expect(all.body.events.length).toBeGreaterThan(own.body.events.length - 1);
+      // The reader sees only their own; the admins' log is for admins.
+      await api().get("/people-security-log").set("Cookie", developer).expect(403);
+      const adminOwn = await api().get("/account/security-log").set("Cookie", admin).expect(200);
+      expect(
+        adminOwn.body.events.every(
+          (event: { email: string }) => event.email === "admin@example.com",
+        ),
+      ).toBe(true);
+    });
+
+    it("keeps what happened to an account that is gone, under its address", async () => {
+      await api().delete(`/people/${developerId}`).set("Cookie", admin).expect(204);
+      const all = await api().get("/people-security-log").set("Cookie", admin).expect(200);
+      expect(all.body.events).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: "account_deleted",
+            email: "developer@example.com",
+            actorName: "admin",
+          }),
+        ]),
+      );
+    });
+  });
+
+  describe("the avatar", () => {
+    it("shows an uploaded image to whoever is signed in, and the initials once it is removed", async () => {
+      const { body } = await api()
+        .put("/account/avatar")
+        .set("Cookie", developer)
+        .send({ contentType: "image/png", data: PNG })
+        .expect(200);
+      expect(body.avatarUrl).toMatch(/^\/api\/avatars\/[\w-]+\?v=1$/);
+      const image = await api().get(`/avatars/${body.id}`).set("Cookie", admin).expect(200);
+      expect(image.headers["content-type"]).toBe("image/png");
+      expect(Buffer.from(image.body).equals(Buffer.from(PNG, "base64"))).toBe(true);
+      const people = await api().get("/people").set("Cookie", admin).expect(200);
+      expect(people.body.people.find((one: { id: string }) => one.id === body.id).avatarUrl).toBe(
+        body.avatarUrl,
+      );
+      const gone = await api().delete("/account/avatar").set("Cookie", developer).expect(200);
+      expect(gone.body.avatarUrl).toBeNull();
+      await api().get(`/avatars/${body.id}`).set("Cookie", admin).expect(404);
+    });
+
+    it("refuses what is not an image of the type it says, or is too big", async () => {
+      const text = Buffer.from("<svg onload=alert(1)>").toString("base64");
+      await api()
+        .put("/account/avatar")
+        .set("Cookie", developer)
+        .send({ contentType: "image/png", data: text })
+        .expect(400);
+      await api()
+        .put("/account/avatar")
+        .set("Cookie", developer)
+        .send({ contentType: "image/jpeg", data: PNG })
+        .expect(400);
+      await api()
+        .put("/account/avatar")
+        .set("Cookie", developer)
+        .send({ contentType: "image/svg+xml", data: PNG })
+        .expect(400);
+      const big = Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+        Buffer.alloc(300 * 1024),
+      ]).toString("base64");
+      await api()
+        .put("/account/avatar")
+        .set("Cookie", developer)
+        .send({ contentType: "image/png", data: big })
+        .expect(400);
+    });
+
+    it("is not served without a session, and a version change is a new address", async () => {
+      const first = await api()
+        .put("/account/avatar")
+        .set("Cookie", developer)
+        .send({ contentType: "image/png", data: PNG })
+        .expect(200);
+      await api().get(`/avatars/${first.body.id}`).expect(401);
+      const second = await api()
+        .put("/account/avatar")
+        .set("Cookie", developer)
+        .send({ contentType: "image/png", data: PNG })
+        .expect(200);
+      expect(second.body.avatarUrl).not.toBe(first.body.avatarUrl);
+    });
+  });
+
+  describe("the last way to sign in", () => {
+    it("keeps the only passkey of an account that has no password and no GitHub", async () => {
+      await db
+        .update(accountsTable)
+        .set({ passwordHash: NO_PASSWORD })
+        .where(eq(accountsTable.id, developerId));
+      const [passkey] = await db
+        .insert(passkeysTable)
+        .values({ accountId: developerId, credentialId: "only", publicKey: "key", name: "Phone" })
+        .returning();
+      await api().delete(`/account/passkeys/${passkey!.id}`).set("Cookie", developer).expect(409);
+      await api()
+        .put("/account/password")
+        .set("Cookie", developer)
+        .send({ password: "a brand new secret" })
+        .expect(204);
+      await api().delete(`/account/passkeys/${passkey!.id}`).set("Cookie", developer).expect(204);
+    });
   });
 });

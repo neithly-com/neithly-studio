@@ -674,12 +674,12 @@ export function FilePane({
   // A rule in code of that schema changed or taken off, a field's or one on all its fields, or one
   // added on all of them: a field's own is added from its popover, by where its zod is.
   const onRule: EditRule = (edit) => visual.edit(edit);
-  const onAddRule: AddRule = (check) =>
+  const onAddRule: AddRule = (check, message) =>
     visual.edit({
       kind: "rule-add",
       on: workflow ? { workflow: 0 } : { event: 0 },
       check,
-      message: "",
+      message,
     });
   // Where the code of its application is: `apps/api/src/`.
   const appSource = /^(apps\/[^/]+\/src\/)/.exec(path)?.[1];

@@ -405,6 +405,7 @@
   "fold": "Collapse {{part}}",
   "unfold": "Expand {{part}}",
   "value": {
+    "chooseSome": "Pick the values",
     "hints": {
       "listName": "A name that holds a list.",
       "list": "A list, such as [\"a\", \"b\"].",
@@ -810,6 +811,7 @@
     "addHint": "The value it matches, as code: \"paid\", 2. It goes before the default case, when there is one."
   },
   "conflict": {
+    "pickColumns": "Pick the columns to update",
     "label": "When the row exists",
     "hint": "Code: the column that finds the row (target) and what to set (set), as { target: t.id, set: { total: 0 } }. This clause is not in the form's shape.",
     "key": "Column that finds the row",

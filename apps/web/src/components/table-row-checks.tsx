@@ -3,32 +3,15 @@ import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { Answer, Complete } from "#src/components/organigram/expression-completion";
 import { ExpressionField } from "#src/components/organigram/expression-field";
 import { Button } from "#src/components/ui/button";
+import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
+import { completeValue } from "#src/components/value-completion";
 
 // A constraint over the whole row (#535): a name, and an expression over `value`
 // (`value.maximum >= value.minimum`) that the form writes as the `check` of the table. The field
 // proposes the columns after `value.`; no TypeScript is asked, the columns are all there is.
-
-/** The columns proposed after `value.`, filtered by what is typed of the word. */
-export function completeColumns(columns: readonly string[]): Complete {
-  return async ({ typed, caret }): Promise<Answer> => {
-    const before = typed.slice(0, caret);
-    const member = /\bvalue\.([A-Za-z0-9_]*)$/.exec(before);
-    const items = member
-      ? columns.map((name) => ({
-          label: name,
-          insert: name,
-          from: caret - member[1]!.length,
-          to: caret,
-          filter: name,
-        }))
-      : [];
-    return { status: "ready", start: caret - (member?.[1]?.length ?? 0), items, incomplete: false };
-  };
-}
 
 export function TableRowChecks({
   columns,
@@ -91,7 +74,7 @@ export function TableRowChecks({
         id={`${id}-expression`}
         label={t("rowCheck.expression")}
         value={expression}
-        complete={completeColumns(columns.map((column) => column.name))}
+        complete={completeValue(columns.map((column) => column.name))}
         placeholder="value.maximum >= value.minimum"
         onValue={setExpression}
         onBlur={() => undefined}
@@ -100,9 +83,11 @@ export function TableRowChecks({
       <p className="text-xs text-muted-foreground">{t("rowCheck.hint")}</p>
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
-          {t("common:actions.cancel")}
-        </Button>
+        <RemoveButton
+          type="button"
+          label={t("rowCheck.discard")}
+          onClick={() => setAdding(false)}
+        />
         <Button
           type="button"
           size="sm"
