@@ -109,7 +109,7 @@ import { cn } from "#src/lib/utils";
 // what a wait matches, what an HTTP step sends, what a database step reads and writes. Each value is a reference to a name the code has
 // there, a fixed value, or an expression; the writer checks it and writes it in the code.
 
-/** A name the code has; the whole input with what each of its fields holds, in words. */
+/** A name the code has; the whole input or the signed-in user with what each field holds, in words. */
 export type OfferedName = ScopeName & {
   fieldTypes?: Readonly<Record<string, string>>;
   /** The table it holds a row of, and its columns. */
@@ -365,7 +365,7 @@ const LIST_MODES: readonly Mode[] = ["reference", "expression"];
 
 /** Where a name comes from, as its group in the list of references. */
 const ORIGINS: Record<ScopeName["origin"], string> = wordsOf(
-  ["input", "parameter", "step", "wait", "loop", "variable", "module"],
+  ["input", "user", "parameter", "step", "wait", "loop", "variable", "module"],
   (origin) => i18n.t(`parts:origins.${origin}`),
 );
 
@@ -415,7 +415,12 @@ function referenceGroups(
     const head: Suggestion = { value: name.name, hint: of ?? name.type };
     items.push(head);
     const listed = new Set<string>();
-    const indexed = name.origin === "input" && name.whole ? inputFields : [];
+    const indexed =
+      name.origin === "input" && name.whole
+        ? inputFields
+        : name.origin === "user"
+          ? Object.keys(name.fieldTypes ?? {})
+          : [];
     // A text, a number or a list has no field of its own: `id.length` is no data of the run.
     const known = hasOwnFields(name.type) ? (fields.get(name.name) ?? []) : [];
     const columns = name.row?.fields ?? [];

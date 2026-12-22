@@ -262,6 +262,13 @@ function setFailure(
   message: string | undefined,
 ) {
   const thrown = writer.syntaxAt(at, "ThrowStatement").getChild("NewExpression");
+  // Shown as a failure, but written with the exception of Nest: its status is its name.
+  if (
+    thrown?.getChild("VariableName") &&
+    writer.source.of(thrown.getChild("VariableName")!) !== "WorkflowError"
+  ) {
+    refuse(say("fail.inCode"));
+  }
   writeFailure(writer, thrown, status, message);
 }
 

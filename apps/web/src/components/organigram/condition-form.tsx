@@ -9,7 +9,7 @@ import {
   TESTS,
   writeCondition,
 } from "@repo/element-index";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ConditionBlocks } from "#src/components/ui/condition-blocks";
@@ -98,38 +98,11 @@ export function ConditionForm({
               onCode: async (left) =>
                 change({ ...item, left }, true) as Promise<string | undefined>,
             })}
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">
-                {t("conditionForm.operator")}
-              </span>
-              <Select
-                value={item.operator}
-                disabled={disabled || busy}
-                onChange={(event) => {
-                  const operator = event.target.value as Comparison | Test;
-                  // A test has one side; a comparison given to it starts against null.
-                  const next: ConditionLeaf = (TESTS as readonly string[]).includes(operator)
-                    ? { left: item.left, operator: operator as Test }
-                    : {
-                        left: item.left,
-                        operator: operator as Comparison,
-                        right: comparesTwo(item) ? item.right : "null",
-                      };
-                  void change(next);
-                }}
-              >
-                {COMPARISONS.map((operator) => (
-                  <option key={operator} value={operator}>
-                    {t(`conditionForm.comparisons.${COMPARISON_KEYS[operator]}`)}
-                  </option>
-                ))}
-                {TESTS.map((test) => (
-                  <option key={test} value={test}>
-                    {t(`conditionForm.tests.${test}`)}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            <ComparisonField
+              item={item}
+              disabled={disabled || busy}
+              onChange={(next) => void change(next)}
+            />
             {comparesTwo(item) &&
               side({
                 label: t("conditionForm.right"),
@@ -141,6 +114,71 @@ export function ConditionForm({
         )}
       />
       <FieldError className="text-xs">{error}</FieldError>
+    </div>
+  );
+}
+
+/** The comparison of a condition, with the help that says what an empty right side reads as. */
+function ComparisonField({
+  item,
+  disabled,
+  onChange,
+}: {
+  item: ConditionLeaf;
+  disabled: boolean;
+  onChange: (next: ConditionLeaf) => void;
+}) {
+  const { t } = useTranslation("parts");
+  const helpId = useId();
+  // The node is titled by what the code says: equal to nothing reads « is empty ». The help is
+  // described by, not part of, the name of the select, so that this stays « Comparison ».
+  const help =
+    comparesTwo(item) &&
+    item.right === "null" &&
+    (item.operator === "===" || item.operator === "!==")
+      ? t(item.operator === "===" ? "conditionForm.sameAsEmpty" : "conditionForm.sameAsNotEmpty")
+      : undefined;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="flex flex-col gap-1.5">
+        <span className="text-xs font-medium text-muted-foreground">
+          {t("conditionForm.operator")}
+        </span>
+        <Select
+          value={item.operator}
+          disabled={disabled}
+          aria-describedby={help === undefined ? undefined : helpId}
+          onChange={(event) => {
+            const operator = event.target.value as Comparison | Test;
+            // A test has one side; a comparison given to it starts against null.
+            onChange(
+              (TESTS as readonly string[]).includes(operator)
+                ? { left: item.left, operator: operator as Test }
+                : {
+                    left: item.left,
+                    operator: operator as Comparison,
+                    right: comparesTwo(item) ? item.right : "null",
+                  },
+            );
+          }}
+        >
+          {COMPARISONS.map((operator) => (
+            <option key={operator} value={operator}>
+              {t(`conditionForm.comparisons.${COMPARISON_KEYS[operator]}`)}
+            </option>
+          ))}
+          {TESTS.map((test) => (
+            <option key={test} value={test}>
+              {t(`conditionForm.tests.${test}`)}
+            </option>
+          ))}
+        </Select>
+      </label>
+      {help !== undefined && (
+        <span id={helpId} className="text-xs text-muted-foreground">
+          {help}
+        </span>
+      )}
     </div>
   );
 }

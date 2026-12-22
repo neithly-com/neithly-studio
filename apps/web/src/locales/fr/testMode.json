@@ -127,6 +127,7 @@
     "refused": "{{workflow}} est suspendu dans {{environment}} : réactivez-le pour qu'il prenne de nouveaux runs."
   },
   "running": {
+    "behind": "{{environment}} exécute encore <code>{{commit}}</code>. <code>{{branch}}</code> a avancé depuis : <code>{{head}}</code> n'est pas déployé.",
     "code": "Code de {{environment}} : <code>{{branch}} · {{commit}}</code> · <when/>",
     "deploying": "{{environment}} se déploie : <code>{{branch}} · {{commit}}</code>. La liste se met à jour à la fin."
   },
@@ -136,6 +137,7 @@
     "name": "Nom de l'en-tête {{number}}",
     "value": "Valeur de l'en-tête {{number}}",
     "remove": "Retirer l'en-tête {{number}}",
-    "badName": "Le nom d'un en-tête prend des lettres, des chiffres et des tirets."
+    "badName": "Le nom d'un en-tête prend des lettres, des chiffres et des tirets.",
+    "own": "L'en-tête {{name}} est posé à l'envoi de la requête : retirez-le."
   }
 }
