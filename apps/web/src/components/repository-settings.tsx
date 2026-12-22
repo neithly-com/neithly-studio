@@ -13,6 +13,7 @@ import { Link } from "@tanstack/react-router";
 import {
   CircleCheck,
   CircleX,
+  Download,
   KeyRound,
   LoaderCircle,
   RefreshCw,
@@ -26,6 +27,7 @@ import {
   fetchRepository,
   getGetRepositoryQueryKey,
   getListProjectsQueryKey,
+  getReadRepositoryArchiveUrl,
   getReadRepositoryConnectionQueryKey,
   linkRemote,
   replaceRepositoryToken,
@@ -44,7 +46,7 @@ import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
-import { Button } from "#src/components/ui/button";
+import { Button, buttonVariants } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -733,11 +735,13 @@ function RepositoryDetails({
   return (
     <div className="flex flex-col gap-5">
       {repository.remote === null ? (
-        canWrite ? (
-          <LinkRemote project={project} />
-        ) : (
-          <p className="text-sm">{t("remote.none")}</p>
-        )
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">{t("remote.none")}</p>
+            <DownloadCode project={project} workspace={repository.workspace} />
+          </div>
+          {canWrite && <LinkRemote project={project} />}
+        </>
       ) : (
         <RemoteDetails project={project} repository={repository} />
       )}
@@ -750,6 +754,34 @@ function RepositoryDetails({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The code of a project with no remote, which no clone can get: the zip of the branch of Dev, where
+ * the work is, or else of the default one. The branch menu of the editor gives any other branch.
+ */
+function DownloadCode({
+  project,
+  workspace,
+}: {
+  project: Project;
+  workspace: Repository["workspace"];
+}) {
+  const { t } = useTranslation("editor");
+  const dev = project.environments.find((environment) => environment.slug === "dev")?.branch;
+  const branch = [dev, workspace?.defaultBranch].find(
+    (name) => name != null && workspace?.branches.some((known) => known.name === name),
+  );
+  if (branch == null) return null;
+  return (
+    <a
+      href={getReadRepositoryArchiveUrl(project.id, { branch })}
+      download
+      className={buttonVariants({ variant: "outline", size: "sm" })}
+    >
+      <Download aria-hidden /> {t("branch.download", { branch })}
+    </a>
   );
 }
 

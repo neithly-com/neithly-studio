@@ -793,6 +793,8 @@ describe("the access of the route of a workflow", () => {
     try {
       const access = screen.getByRole("combobox", { name: "Accès" });
       await expect.element(access, SOON).toHaveValue("public");
+      // A public route has no key to look for.
+      expect(screen.getByRole("button", { name: "Où est la clé" }).query()).toBeNull();
 
       await access.selectOptions("key");
 
@@ -803,6 +805,9 @@ describe("the access of the route of a workflow", () => {
       expect(protectedText).toContain('@Post("/checkout")\n  @ForKey()');
       expect(protectedText).toContain('import { ForKey } from "#src/apps/api-key.guard";');
       await expect.element(access, SOON).toHaveValue("key");
+      await expect
+        .element(screen.getByRole("button", { name: "Où est la clé" }))
+        .toHaveAccessibleDescription(/variable API_KEY/);
 
       await access.selectOptions("public");
 

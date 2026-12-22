@@ -198,6 +198,8 @@
     "heading": "Aucune application n'est reliée dans {{name}}",
     "action": "Relier une application",
     "setup": "Ajoutez l'adresse d'une application dans les réglages de l'environnement pour la lire ici.",
+    "setupHosted": "Hébergez-la de votre côté, puis reliez son adresse et sa clé d'admin.",
+    "guide": "Guide",
     "byTool": "L'outil déploie cet environnement : déployez le projet pour y voir ses applications.",
     "needs": {
       "dashboard": "Le tableau de bord montre la santé et l'activité des applications déployées ici.",

@@ -1113,6 +1113,36 @@ describe("the repository of a project", () => {
     ]);
   });
 
+  it("downloads the code of the branch of Dev while there is no remote", async () => {
+    const head = localRepository.workspace!.branches[0]!.head;
+    const dev = { ...boutique.environments[0]!, id: crypto.randomUUID(), slug: "dev", name: "Dev" };
+    worker.use(
+      http.get("*/projects", () =>
+        HttpResponse.json({
+          projects: [
+            { ...boutique, environments: [...boutique.environments, { ...dev, branch: "dev" }] },
+          ],
+        }),
+      ),
+      repositoryOf({
+        ...localRepository,
+        workspace: {
+          defaultBranch: "main",
+          branches: [
+            { name: "dev", head },
+            { name: "main", head },
+          ],
+        },
+      }),
+    );
+    const screen = await renderApp(repositoryTab);
+    const section = screen.getByRole("region", { name: "Dépôt" });
+
+    await expect
+      .element(section.getByRole("link", { name: "Télécharger le code de dev" }))
+      .toHaveAttribute("href", `/api/projects/${boutique.id}/repository/archive?branch=dev`);
+  });
+
   it("links an empty remote, and never shows the token again", async () => {
     const sent: unknown[] = [];
     worker.use(

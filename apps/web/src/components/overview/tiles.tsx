@@ -100,6 +100,8 @@ export function Tiles({ state }: { state: UpState }) {
             label={t("tiles.startedIn", { hours: state.recent.hours })}
             value={state.recent.runs}
             icon={<Timer aria-hidden className="size-4 shrink-0" />}
+            // A workflow that runs in the request of its route leaves no run to count (ADR 0045).
+            hint={t("tiles.startedHint")}
           />
         </>
       ) : (

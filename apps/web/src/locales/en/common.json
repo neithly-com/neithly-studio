@@ -186,6 +186,8 @@
     "heading": "No application is connected in {{name}}",
     "action": "Connect an application",
     "setup": "Add the address of an application in the settings of the environment to read it here.",
+    "setupHosted": "Host it on your side, then connect its address and admin key.",
+    "guide": "Guide",
     "byTool": "The tool deploys this environment: deploy the project to see its applications here.",
     "needs": {
       "dashboard": "The dashboard shows the health and the activity of the applications deployed here.",

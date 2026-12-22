@@ -35,6 +35,7 @@ import {
   useServesKey,
   sourceOf,
 } from "#src/components/new-element";
+import { RouteKeyHelp } from "#src/components/organigram/route-key-help";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
@@ -418,7 +419,10 @@ export function NewWorkflowDialog({
             </Field>
             {keyed && (
               <Field className="col-span-full">
-                <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
+                <div className="flex items-center gap-1">
+                  <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
+                  {access === "key" && <RouteKeyHelp />}
+                </div>
                 <Select
                   id={ids.access}
                   value={access}

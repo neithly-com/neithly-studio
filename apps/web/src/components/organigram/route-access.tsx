@@ -18,6 +18,7 @@ import {
   useNearestModule,
   useServesKey,
 } from "#src/components/new-element";
+import { RouteKeyHelp } from "#src/components/organigram/route-key-help";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Select } from "#src/components/ui/select";
@@ -141,7 +142,10 @@ export function RouteAccess({
 
   return (
     <Field>
-      <FieldLabel htmlFor={id}>{t("workflow.access")}</FieldLabel>
+      <div className="flex items-center gap-1">
+        <FieldLabel htmlFor={id}>{t("workflow.access")}</FieldLabel>
+        {access === "key" && <RouteKeyHelp />}
+      </div>
       <Select
         id={id}
         value={access}

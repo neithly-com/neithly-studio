@@ -21,6 +21,8 @@
     "path": "Path",
     "response": "Response",
     "access": "Access",
+    "keyHelpName": "Where the key is",
+    "keyHelp": "The key is the API_KEY variable of the API. Dev: the test mode adds it. Local: the .env of the application. Staging and Production: the one you gave your host.",
     "accesses": {
       "key": "Protected by the key",
       "public": "Public"

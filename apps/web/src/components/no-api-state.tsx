@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Server } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { guideLink } from "#src/components/guide/guide";
 import { StateBlock } from "#src/components/load-state";
 import { buttonVariants } from "#src/components/ui/button";
 import { type EnvironmentSlugs, environmentSettingsLink, projectEditorLink } from "#src/lib/links";
@@ -34,6 +35,9 @@ export function NoApiState({
 }) {
   const { t } = useTranslation("common");
   const canWrite = useCanWrite();
+  // Staging and Production: the developer hosts them, and the tool only connects (ADR 0020).
+  // Local has no host, and is read by the browser.
+  const hosted = !deployedByTool && place.environment !== "local";
   if (applications === 0) {
     return (
       <StateBlock
@@ -65,15 +69,37 @@ export function NoApiState({
         </h2>
       }
       actions={
-        deployedByTool || !canWrite ? undefined : (
-          <Link {...environmentSettingsLink(place)} className={buttonVariants()}>
-            {t("noApiState.action")}
-          </Link>
+        deployedByTool || (!canWrite && !hosted) ? undefined : (
+          <>
+            {canWrite && (
+              <Link {...environmentSettingsLink(place)} className={buttonVariants()}>
+                {t("noApiState.action")}
+              </Link>
+            )}
+            {hosted && (
+              <Link
+                {...guideLink("environments", "staging-and-production")}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {t("noApiState.guide")}
+              </Link>
+            )}
+          </>
         )
       }
     >
-      <p>{t(`noApiState.needs.${tab}`)}</p>
-      {canWrite && <p>{t(deployedByTool ? "noApiState.byTool" : "noApiState.setup")}</p>}
+      {!(hosted && canWrite) && <p>{t(`noApiState.needs.${tab}`)}</p>}
+      {canWrite && (
+        <p>
+          {t(
+            deployedByTool
+              ? "noApiState.byTool"
+              : hosted
+                ? "noApiState.setupHosted"
+                : "noApiState.setup",
+          )}
+        </p>
+      )}
     </StateBlock>
   );
 }

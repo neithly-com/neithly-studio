@@ -114,6 +114,7 @@
     "blockedHint_other": "{{count, number}} blocked: version missing, {{paused}} paused",
     "failedIn": "Failed in {{hours}} h",
     "startedIn": "Started in {{hours}} h",
+    "startedHint": "excluding direct responses",
     "running": "Running",
     "queued": "Queued",
     "dormant": "Dormant",

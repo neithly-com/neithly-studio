@@ -127,6 +127,7 @@
     "blockedHint_other": "{{count, number}} bloqués : version absente, {{paused}} en pause",
     "failedIn": "Échoués en {{hours}} h",
     "startedIn": "Lancés en {{hours}} h",
+    "startedHint": "hors réponses directes",
     "running": "En cours",
     "queued": "En file",
     "dormant": "Dormants",
