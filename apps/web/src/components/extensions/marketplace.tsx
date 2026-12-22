@@ -14,6 +14,7 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -52,9 +53,11 @@ export function MarketplaceView({
         error={
           <div className="flex flex-col items-start gap-2">
             <p>{t("market.failed")}</p>
-            <Button variant="outline" onClick={onImport}>
-              <PackagePlus aria-hidden /> {t("market.importUnlisted")}
-            </Button>
+            <WritersOnly>
+              <Button variant="outline" onClick={onImport}>
+                <PackagePlus aria-hidden /> {t("market.importUnlisted")}
+              </Button>
+            </WritersOnly>
           </div>
         }
       >
@@ -99,9 +102,11 @@ function Shelves({
       <ListHead
         search={<SearchField label={t("market.search")} value={query} onChange={setQuery} />}
         aside={
-          <Button variant="outline" onClick={onImport}>
-            <PackagePlus aria-hidden /> {t("market.importUnlisted")}
-          </Button>
+          <WritersOnly>
+            <Button variant="outline" onClick={onImport}>
+              <PackagePlus aria-hidden /> {t("market.importUnlisted")}
+            </Button>
+          </WritersOnly>
         }
         filters={
           <FacetMenu

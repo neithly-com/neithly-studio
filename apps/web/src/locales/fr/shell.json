@@ -1,4 +1,6 @@
 {
+  "readOnly": "Lecture seule",
+  "readOnlyHint": "Votre rôle, Lecteur, voit tout de ce projet et n'y change rien.",
   "productHome": "{{name}}, accueil",
   "nav": {
     "label": "Navigation",

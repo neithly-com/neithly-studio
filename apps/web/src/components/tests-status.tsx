@@ -11,6 +11,7 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
+import { WritersOnly } from "#src/components/writers-only";
 
 /** The step that failed, as a sentence ends with it; none when the job is not at fault there. */
 const failedAt = (job: Job, name: (step: Job["steps"][number]["name"]) => string) => {
@@ -196,15 +197,17 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                   {t("details")}
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-1.5 text-xs"
-                disabled={starting || running(latest)}
-                onClick={() => void run()}
-              >
-                <Play aria-hidden /> {latest === undefined ? t("tests.run") : t("runAgain")}
-              </Button>
+              <WritersOnly>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-1.5 text-xs"
+                  disabled={starting || running(latest)}
+                  onClick={() => void run()}
+                >
+                  <Play aria-hidden /> {latest === undefined ? t("tests.run") : t("runAgain")}
+                </Button>
+              </WritersOnly>
             </div>
             {failure !== undefined && <p className="text-destructive">{failure}</p>}
           </>

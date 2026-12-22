@@ -183,7 +183,8 @@
   },
   "danger": {
     "title": "Supprimer le compte",
-    "hint": "Supprime votre compte, ses sessions, clés d'accès et clés d'API. Ce que vous avez fait dans les projets reste. Le dernier admin ne peut pas partir : passez d'abord le rôle à quelqu'un.",
+    "onlyAdmin": "Vous êtes le seul admin, et l'outil doit toujours en garder un. Pour partir, transmettez d'abord ce rôle à quelqu'un dans <people>Personnes</people>.",
+    "hint": "Supprime votre compte, ses sessions, clés d'accès et clés d'API. Ce que vous avez fait dans les projets reste.",
     "button": "Supprimer mon compte",
     "dialogTitle": "Supprimer votre compte ?",
     "password": "Votre mot de passe",
@@ -222,9 +223,11 @@
     "disable": {
       "label": "Désactiver le compte",
       "title": "Désactiver {{name}} ?",
-      "body": "{{name}} est déconnecté tout de suite et ne peut plus se connecter, ni par mot de passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous réactiviez le compte. Rien de ce qu'il a fait n'est perdu.",
       "confirm": "Désactiver",
-      "failed": "{{name}} n'a pas pu être désactivé : {{reason}}"
+      "failed": "{{name}} n'a pas pu être désactivé : {{reason}}",
+      "signedOut": "{{name}} est déconnecté tout de suite.",
+      "cannotSignIn": "{{name}} ne peut plus se connecter, ni par mot de passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous réactiviez le compte.",
+      "kept": "Rien de ce qui a été fait n'est perdu."
     },
     "enable": {
       "label": "Réactiver le compte",
@@ -233,9 +236,11 @@
     "handOver": {
       "label": "Transmettre le rôle d'admin",
       "title": "Transmettre le rôle d'admin à {{name}} ?",
-      "body": "{{name}} devient admin et vous devenez développeur, tout de suite. Vous ne pourrez pas l'annuler seul.",
       "confirm": "Transmettre le rôle",
-      "failed": "Le rôle n'a pas pu être transmis : {{reason}}"
+      "failed": "Le rôle n'a pas pu être transmis : {{reason}}",
+      "becomesAdmin": "{{name}} devient admin, tout de suite.",
+      "becomesDeveloper": "Vous devenez développeur.",
+      "final": "Vous ne pourrez pas l'annuler seul."
     }
   }
 }

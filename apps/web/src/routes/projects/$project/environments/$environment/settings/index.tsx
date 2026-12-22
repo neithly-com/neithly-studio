@@ -7,6 +7,7 @@ import { MissingEnvironment } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader, ProductionMark } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
+import { WritersOnly } from "#src/components/writers-only";
 import type { EnvironmentPlace } from "#src/lib/links";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/settings/")({
@@ -52,7 +53,9 @@ function EnvironmentSettingsPage() {
           {/* Only where the tool connects to addresses: not Dev, which it deploys, nor Local,
               which the browser reads. */}
           {!environment.deployedByTool && !environment.readByBrowser && (
-            <p className="text-sm text-muted-foreground">{t("form.titleHint")}</p>
+            <WritersOnly>
+              <p className="text-sm text-muted-foreground">{t("form.titleHint")}</p>
+            </WritersOnly>
           )}
         </div>
         {/* Another environment, another form: what is typed belongs to the one it was typed for. */}

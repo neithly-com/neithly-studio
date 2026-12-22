@@ -10,6 +10,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { bodyOfCheck, checkOfBody, completeValue } from "#src/components/value-completion";
+import { WritersOnly } from "#src/components/writers-only";
 import { cn } from "#src/lib/utils";
 
 // The rules in code of a field or of a schema (G3, « Contraintes en code »). A rule that only
@@ -413,7 +414,9 @@ export function CodeRules({
         </ul>
       )}
       {!onRule && rules.length > 0 && (
-        <span className="text-xs text-muted-foreground">{t("rules.allInCode")}</span>
+        <WritersOnly>
+          <span className="text-xs text-muted-foreground">{t("rules.allInCode")}</span>
+        </WritersOnly>
       )}
       {onAdd &&
         (adding ? (

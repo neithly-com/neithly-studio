@@ -36,8 +36,10 @@ import { Button } from "#src/components/ui/button";
 import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldLabel } from "#src/components/ui/field";
 import { textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { impactsOf } from "#src/lib/data/tool-code-impact";
 import { projectEditorLink } from "#src/lib/links";
+import { useCanWrite } from "#src/lib/rights";
 
 type Workspace = NonNullable<Repository["workspace"]>;
 
@@ -199,6 +201,7 @@ function Compared({
   onMade: (made: UpdatedToolCode) => void;
 }) {
   const { t } = useTranslation(["repository", "common"]);
+  const canWrite = useCanWrite();
   const queryClient = useQueryClient();
   const id = useId();
   const [choices, setChoices] = useState<Choices>(new Map());
@@ -318,7 +321,7 @@ function Compared({
                 path: file.path,
               })
             }
-            locked={busy}
+            locked={busy || !canWrite}
           />
         </section>
       )}
@@ -327,11 +330,13 @@ function Compared({
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
-        <Button type="submit" disabled={!ready || busy}>
-          {busy ? t("toolCode.saving") : t("toolCode.save")}
-        </Button>
-      </div>
+      <WritersOnly>
+        <div className="flex flex-wrap items-center justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+          <Button type="submit" disabled={!ready || busy}>
+            {busy ? t("toolCode.saving") : t("toolCode.save")}
+          </Button>
+        </div>
+      </WritersOnly>
     </form>
   );
 }
