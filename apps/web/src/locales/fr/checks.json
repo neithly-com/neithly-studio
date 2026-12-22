@@ -40,6 +40,8 @@
   "job": {
     "started": "Commit <code>{{commit}}</code>, lancé <when/>.",
     "startedWithDrafts": "Commit <code>{{commit}}</code> avec {{drafts}}, lancé <when/>.",
+    "errors": "Erreurs de l’étape « {{step}} »",
+    "fullLog": "Log complet",
     "waiting": "En attente du serveur d'exécution.",
     "step": "<name>{{step}}</name> : <state>{{state}}</state>",
     "stepWithCode": "<name>{{step}}</name> : <state>{{state}}</state> (code {{code}})"

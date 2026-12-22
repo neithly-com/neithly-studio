@@ -192,6 +192,10 @@ The tests run when you ask: the badge of the tests, next to that of the checks, 
 branch (the ones the generator wrote and yours) and shows how they ended, with their output under
 "See the details". They run on what is committed, not on the drafts.
 
+When the checks, the tests or a deployment fail, "See the details" opens on the step that failed:
+the end of its output, where the tool says why it stopped, comes first, and the whole log is one
+click below. The steps that passed are one line each, their log one click away.
+
 ## Merge branches
 
 The branches are managed here only, in the branch menu above the files: **Create a branch from…**

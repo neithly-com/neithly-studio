@@ -51,6 +51,7 @@ import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
+import { Summary } from "#src/components/ui/disclosure";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
@@ -129,6 +130,26 @@ function failedStepOf(job: Job) {
 export const running = (job: Job | null | undefined) =>
   job?.status === "queued" || job?.status === "running";
 
+/** The step that failed first, then the others in their order: what went wrong is read first. */
+function inOrderOfInterest(steps: Job["steps"]) {
+  const failed = steps.find((step) => step.status === "failed");
+  return failed === undefined ? steps : [failed, ...steps.filter((step) => step !== failed)];
+}
+
+const MOST_LINES = 12;
+
+/**
+ * What a failed step says went wrong: the end of its output, where a tool says why it stopped
+ * (the errors of the compiler, the summary of the tests, what drizzle-kit could not tell). Picking
+ * the lines that name an error was tried and dropped: it kept the error and lost the lines that
+ * explain it. The whole output stays one click away.
+ */
+function errorLines(output: string) {
+  const lines = output.split("\n").filter((line) => line.trim() !== "");
+  // A short output is its own excerpt: it is shown once, as it was, not twice.
+  return lines.length > MOST_LINES ? lines.slice(-MOST_LINES).join("\n") : undefined;
+}
+
 /** The steps of a job, each with what it wrote, in a dialog. */
 export function JobDialog({
   job,
@@ -172,8 +193,8 @@ export function JobDialog({
         )}
       </Dialog.Description>
       <ol className="flex min-h-0 flex-col gap-3 overflow-auto">
-        {job.steps.map((step) => (
-          <li key={step.name} className="flex flex-col gap-1">
+        {inOrderOfInterest(job.steps).map((step) => {
+          const line = (
             <span className="text-sm">
               <Trans
                 t={t}
@@ -196,13 +217,57 @@ export function JobDialog({
                 }}
               />
             </span>
-            {step.output !== "" && (
-              <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap">
-                <AnsiText text={step.output} />
-              </pre>
-            )}
-          </li>
-        ))}
+          );
+          const log = (
+            <pre className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap">
+              <AnsiText text={step.output} />
+            </pre>
+          );
+          if (step.output === "") {
+            return (
+              <li key={step.name} className="flex flex-col gap-1">
+                {line}
+              </li>
+            );
+          }
+          // A step that passed is one line, its log one click away: the useful one is the step
+          // that failed, with its errors first.
+          if (step.status === "passed") {
+            return (
+              <li key={step.name}>
+                <details className="group rounded-lg border px-2.5 py-2">
+                  <Summary className="cursor-pointer items-center">{line}</Summary>
+                  <div className="mt-2">{log}</div>
+                </details>
+              </li>
+            );
+          }
+          const errors = step.status === "failed" ? errorLines(step.output) : undefined;
+          return (
+            <li key={step.name} className="flex flex-col gap-1">
+              {line}
+              {errors !== undefined && (
+                <pre
+                  role="group"
+                  aria-label={t("job.errors", { step: stepName(job, step.name) })}
+                  className="max-h-48 overflow-auto rounded-md border border-l-2 border-destructive/40 border-l-destructive bg-destructive/10 p-2 font-mono text-xs whitespace-pre-wrap"
+                >
+                  <AnsiText text={errors} />
+                </pre>
+              )}
+              {errors === undefined ? (
+                log
+              ) : (
+                <details className="group">
+                  <Summary className="cursor-pointer items-center text-xs text-muted-foreground">
+                    {t("job.fullLog")}
+                  </Summary>
+                  <div className="mt-2">{log}</div>
+                </details>
+              )}
+            </li>
+          );
+        })}
       </ol>
       <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("common:actions.close")}</Dialog.Close>

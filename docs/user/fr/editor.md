@@ -206,6 +206,11 @@ de la branche (ceux que le générateur a écrits et les vôtres) et montre comm
 terminés, avec leur sortie sous « Voir le détail ». Ils portent sur ce qui est commité, pas sur les
 brouillons.
 
+Quand les vérifications, les tests ou un déploiement échouent, « Voir le détail » s'ouvre sur
+l'étape en échec : la fin de sa sortie, où l'outil dit pourquoi il s'est arrêté, vient en premier,
+et le log complet est un clic plus bas. Les étapes réussies tiennent chacune sur une ligne, leur log
+à un clic.
+
 ## Fusionner des branches
 
 Les branches se gèrent ici seulement, dans le menu des branches au-dessus des fichiers : **Créer une
