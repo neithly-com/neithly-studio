@@ -59,7 +59,8 @@ function useApplicationSources({
       ...added.filter((path) => path.startsWith(`${source}/`)),
     ].some((path) => path.endsWith(".module.ts")),
   );
-  return { sources: known ? sources : undefined, failure };
+  // A failed read stays cached: not said of a window that did not ask.
+  return { sources: known ? sources : undefined, failure: enabled ? failure : undefined };
 }
 
 /**
