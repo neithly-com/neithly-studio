@@ -368,7 +368,8 @@ function EditRow({
     current: field.name,
     disabled,
     onCommit: (next) => onEdit({ kind: "field-name", ...where, name: next }),
-    onSync: () => setDraft(field.name),
+    onSync: (reading, typedSince) =>
+      setDraft((now) => (reading && typedSince(now.trim()) ? now : field.name)),
   });
   const nameInput = useRef<HTMLInputElement>(null);
   useEffect(() => {

@@ -912,7 +912,10 @@ export function ValueEditor({
         throw failure;
       }
     },
-    onSync: () => {
+    onSync: (reading, typedSince) => {
+      // Typed since the write the code now reads: kept, to be written in turn.
+      const input = inputFrom(mode, drafts);
+      if (reading && touched && typedSince(typeof input === "object" ? keyOf(input) : "")) return;
       const read = draftsOf(value, expected, list);
       const waiting = checked !== undefined && keyOf(listInput(checked)) !== current;
       setMode(modeOf(value, expected, list));
@@ -2153,7 +2156,8 @@ function WholeCode({
     current,
     disabled,
     onCommit: onWrite,
-    onSync: () => setDraft(current),
+    onSync: (reading, typedSince) =>
+      setDraft((now) => (reading && typedSince(now) ? now : current)),
   });
   const field = fieldProps(id, !disabled);
   // The key of a write is the code itself, as `current` is.

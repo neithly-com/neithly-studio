@@ -412,6 +412,9 @@ describe("the admin API, as the platform reads it", () => {
     const status = orders?.columns.find((column) => column.name === "status");
     expect(status?.values).toEqual(["pending", "confirmed", "rejected"]);
     expect(gadgets?.columns.find((column) => column.name === "title")).not.toHaveProperty("values");
+    // A column the code marks private is said so by the route (#1035); the others say nothing.
+    expect(gadgets?.columns.find((column) => column.name === "weight")?.private).toBe(true);
+    expect(gadgets?.columns.find((column) => column.name === "title")?.private).toBeFalsy();
 
     const title = `contract-probe-${randomUUID()}`;
     const added = adminRowSchema.parse(

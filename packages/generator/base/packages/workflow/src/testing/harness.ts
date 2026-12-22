@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { closeConnection, createConnection } from "@repo/queue";
 import { asc, eq, type SQL, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Redis } from "ioredis";
 import { afterAll, afterEach, beforeEach } from "vitest";
 
@@ -134,6 +134,29 @@ export interface TestEngineOptions extends Partial<Omit<EngineOptions, "db">> {
 /** What an engine reports goes unseen, unless WF_TEST_LOGS is set: it is expected, here. */
 const logger = process.env.WF_TEST_LOGS ? undefined : { warn() {} };
 
+const DEADLOCK = "40P01";
+const EMPTY_ATTEMPTS = 5;
+
+/**
+ * Empties what the tests of the engine write. The other suites of the project share the database,
+ * and run beside this one: a transaction of theirs that holds one of these tables and asks for
+ * another deadlocks with the `truncate`, which takes them one at a time. Postgres then ends one of
+ * the two, and ours, tried again, waits for theirs to end.
+ */
+export async function emptyEngine(db: Pick<NodePgDatabase, "execute">) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await db.execute(
+        sql`truncate wf.steps, wf.runs, wf.turns, wf.idempotency_keys, wf.sync_counts, wf.sync_failures, wf.event_occurrences, wf.workflow_versions, wf.workflows, wf.events, wf.instances, wf_robustness.effects, wf_robustness.clock restart identity cascade`,
+      );
+      return;
+    } catch (error) {
+      const { code } = (error as { cause?: { code?: string } }).cause ?? {};
+      if (attempt === EMPTY_ATTEMPTS || code !== DEADLOCK) throw error;
+    }
+  }
+}
+
 /** Everything a test needs, reset before each test and closed after. Call it once per file. */
 export function useHarness() {
   const { databaseUrl, valkeyUrl } = testUrls();
@@ -146,9 +169,7 @@ export function useHarness() {
   let gates: Gate[] = [];
 
   beforeEach(async () => {
-    await db.execute(
-      sql`truncate wf.steps, wf.runs, wf.turns, wf.idempotency_keys, wf.sync_counts, wf.sync_failures, wf.event_occurrences, wf.workflow_versions, wf.workflows, wf.events, wf.instances, wf_robustness.effects, wf_robustness.clock restart identity cascade`,
-    );
+    await emptyEngine(db);
     await redis.flushdb();
   });
 
