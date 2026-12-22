@@ -1616,6 +1616,49 @@ describe("the projects of the platform and their environments", () => {
     expect(received).toEqual([{ path: "/docs-json", query: "", authorization: undefined }]);
   });
 
+  it("shows the documentation of an API as a page of the tool, which nothing it serves can script", async () => {
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+    const openApi = vi.spyOn(app.get(AdminClient), "openApi").mockResolvedValueOnce({
+      ...OPENAPI,
+      info: { title: "</script><script>alert(1)</script><!--", version: "1" },
+    });
+    onTestFinished(() => openApi.mockRestore());
+
+    const { text, headers } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/documentation`,
+      )
+      .expect(200)
+      .expect("Content-Type", "text/html; charset=utf-8");
+
+    // What the document says stays data: it closes no script and opens none.
+    expect(text).toContain("/orders/{id}");
+    expect(text).not.toContain("alert(1)</script>");
+    expect(text.match(/<script/g)).toHaveLength(2);
+    // Its scripts are the tool's, by the nonce of this answer, and it sends no request.
+    const policy = headers["content-security-policy"];
+    const nonce = /'nonce-([^']+)'/.exec(policy!)?.[1];
+    expect(text).toContain(`<script nonce="${nonce}">`);
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).not.toContain("connect-src");
+    expect(headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("gives no documentation page for an API that serves no OpenAPI", async () => {
+    const projectId = await project();
+    const environmentId = await environment(projectId);
+    mode = "no-docs";
+
+    const { body } = await api()
+      .get(
+        `/projects/${projectId}/environments/${environmentId}/applications/${apis.get(projectId)}/documentation`,
+      )
+      .expect(424);
+
+    expect(body).toMatchObject({ statusCode: 424, problem: "outdated" });
+  });
+
   it.each([
     ["serves no OpenAPI", "no-docs", "outdated"],
     ["serves something else", "not-openapi", "incompatible"],
@@ -8429,6 +8472,80 @@ describe("the Dev of a project", () => {
     expect(deploys(id)).toBe(11);
     expect((await devIn(id)).deployments).toEqual(environment.deployments);
   }, 15_000);
+
+  it("writes the first migration again at the next deploy when it failed (#1154)", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const redeploy = () =>
+      api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+    const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
+
+    // The one of the repository is still being written: no second one.
+    await redeploy();
+    expect(asked()).toHaveLength(1);
+
+    for (const job of executor.jobsOf.get(id)!) {
+      if (job.kind === "migrations") job.status = "failed";
+    }
+    executor.calls.length = 0;
+    await redeploy();
+
+    expect(asked()).toHaveLength(2);
+    expect(asked()[1]).toMatchObject({ branch: "dev", name: "init" });
+    const order = executor.calls.map((call) => call.action);
+    expect(order.indexOf("startMigrations")).toBeLessThan(order.indexOf("deployDev"));
+  });
+
+  it("writes it on the default branch while Dev has no branch yet, and nothing with no job kept", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    const redeploy = () =>
+      api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+    const asked = () => executor.migrations.filter((migration) => migration.projectId === id);
+    executor.workspaces.get(id)!.branches.delete("dev");
+
+    // A repository the tool never tried to migrate, an imported one say: left as it is.
+    const jobs = executor.jobsOf.get(id)!;
+    executor.jobsOf.delete(id);
+    await redeploy();
+    expect(asked()).toHaveLength(1);
+
+    for (const job of jobs) job.status = "failed";
+    executor.jobsOf.set(id, jobs);
+    executor.workspaces.get(id)!.branches.delete("dev");
+    await redeploy();
+    expect(asked()[1]).toMatchObject({ branch: "main" });
+  });
+
+  it("writes no migration again on a branch that has one, whatever failed since", async () => {
+    const { id } = await project();
+    const environment = await devOf(id);
+    for (const job of executor.jobsOf.get(id)!) job.status = "failed";
+    const branch = executor.workspaces.get(id)!.branches.get("dev")!;
+    await api()
+      .put(`/projects/${id}/repository/drafts`)
+      .send({
+        branch: "dev",
+        path: "packages/db/migrations/0001_init/migration.sql",
+        content: "CREATE TABLE notes;\n",
+        base: branch,
+        baseSha: null,
+      })
+      .expect(200);
+    await api()
+      .post(`/projects/${id}/repository/commits`)
+      .send({
+        branch: "dev",
+        message: "m",
+        paths: ["packages/db/migrations/0001_init/migration.sql"],
+      })
+      .expect(201);
+    const before = executor.migrations.length;
+
+    await api().post(`/projects/${id}/environments/${environment.id}/dev/deploy`).expect(202);
+
+    expect(executor.migrations).toHaveLength(before);
+  });
 
   it("gives Dev one key when its first deploys come together", async () => {
     const { id } = await project({ repository: false });

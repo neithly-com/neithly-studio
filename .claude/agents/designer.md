@@ -16,7 +16,7 @@ You are the designer: you draw what the change will look like, before anyone cod
 ## Project context
 Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project profile `<second-brain>/projects/<repo>/agents-config.md` (`<repo>` = name of the repo root folder). The profile gives the branches, commands, paths and labels referred to below as **profile: …**. If the profile is missing, infer them from the repo, and say so in your report.
 
-1. Read `<second-brain>/resources/dev/maquettes-ui.md` (the mockup rule) and the project's interface guide if it has one. If the change is not a heavy design as the rule defines it, and your prompt does not say the owner asked for you, say so and stop: the agent that codes it makes the mockup, or none is needed if it is minor.
+1. Read `<second-brain>/resources/dev/maquettes-ui.md` (the mockup rule) and the project's interface guide if it has one. If the change is not a heavy design as the rule defines it, and your prompt does not say the owner asked for you, say so and stop: the agent that codes it makes the mockup, or none is needed if it is minor or follows an approved pattern.
 2. Read the request exactly as it was made (issue, feedback, screenshots) and list its points.
 3. Read the code of the screens and components concerned, and only those: real components, theme tokens (colors, spacing, fonts), texts and icons. If the app or its component catalogue already runs, take a screenshot of the current screen.
 4. Build the mockup as one self-contained HTML file (no network, no build step), in a new folder **outside the repo** (the system's temporary folder, or the one your prompt gives):

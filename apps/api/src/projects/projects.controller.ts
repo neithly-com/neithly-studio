@@ -109,6 +109,7 @@ import { AdminRole, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ViewsService } from "#src/projects/branches/views.service";
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
+import { documentationPage } from "#src/projects/environments/documentation-page";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
@@ -123,9 +124,13 @@ const MAX_RUNS_PER_PAGE = 100;
 const projectParams = z.object({ projectId: z.uuid() });
 const projectImageParams = projectParams.extend({ kind: z.enum(PROJECT_IMAGE_KINDS) });
 
-/** What the route of an image sets on its answer: no more of Express than that. */
-interface ImageAnswer {
+/** What a route sets on its answer beside its body: no more of Express than that. */
+interface HeadersAnswer {
   setHeader(name: string, value: string): unknown;
+}
+
+/** What the route of an image sets on its answer. */
+interface ImageAnswer extends HeadersAnswer {
   status(code: number): unknown;
 }
 const environmentParams = projectParams.extend({ environmentId: z.uuid() });
@@ -796,14 +801,47 @@ export class ProjectsController {
   async readApplicationRoutes(
     @Param({ schema: deploymentParams }) params: z.output<typeof deploymentParams>,
   ) {
+    const document = await this.openApiOf(params);
+    return { readAt: new Date().toISOString(), routes: routesOf(document) };
+  }
+
+  /**
+   * The documentation of an API of the environment as a page, for the people signed in to the tool:
+   * the console links it for Dev, whose address only the server of the tool reaches (ADR 0020).
+   */
+  @Get(":projectId/environments/:environmentId/applications/:applicationId/documentation")
+  @readByBrowser
+  @OnAProject(
+    "No such project or environment, or no such API deployed in it",
+    "projectId",
+    "environmentId",
+    "applicationId",
+  )
+  @ApiFailedDependencyResponse({
+    description: "The environment does not answer, or answers otherwise",
+    standardSchema: environmentErrorSchema.meta({ id: "EnvironmentError" }),
+  })
+  @ApiProduces("text/html")
+  @ApiResponse({ status: 200, description: "The page" })
+  async readApplicationDocumentation(
+    @Param({ schema: deploymentParams }) params: z.output<typeof deploymentParams>,
+    @Res({ passthrough: true }) answer: HeadersAnswer,
+  ) {
+    const { html, policy } = documentationPage(await this.openApiOf(params));
+    answer.setHeader("Content-Type", "text/html; charset=utf-8");
+    answer.setHeader("Content-Security-Policy", policy);
+    answer.setHeader("Cache-Control", "private, no-store");
+    return html;
+  }
+
+  private async openApiOf(params: z.output<typeof deploymentParams>) {
     const deployed = (await this.projects.deployed(params)).find(
       (item) => item.applicationId === params.applicationId,
     );
     if (!(deployed && servesAdmin(deployed))) {
       throw refuse.notFound("no_api_deployed", "No API of this id is deployed in this environment");
     }
-    const document = await this.admin.openApi(deployed.url, { dev: deployed.dev });
-    return { readAt: new Date().toISOString(), routes: routesOf(document) };
+    return this.admin.openApi(deployed.url, { dev: deployed.dev });
   }
 
   /**

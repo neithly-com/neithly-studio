@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { Info, ShieldCheck, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
+import { GitMerge, Info, ShieldCheck, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DialogActions } from "#src/components/ui/dialog";
@@ -57,11 +57,11 @@ export function ConfirmHeading({
   title: ReactNode;
   /** What it is about: a path, a name, a branch. */
   target?: ReactNode;
-  risk?: "lost" | "warning";
+  risk?: "lost" | "warning" | "merge";
   step?: ReactNode;
 }) {
-  const tone = TONE[risk];
-  const Icon = risk === "lost" ? Trash2 : TriangleAlert;
+  const tone = TONE[risk === "merge" ? "note" : risk];
+  const Icon = { lost: Trash2, warning: TriangleAlert, merge: GitMerge }[risk];
   return (
     <div className="mb-2 flex items-start gap-3">
       <span

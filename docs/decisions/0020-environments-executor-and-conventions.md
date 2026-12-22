@@ -305,3 +305,22 @@ Production have none: they are tested on the deployed application itself, from t
   redeploy it. **A project generated before this setting** does not read it: redeployed, its Dev
   stays closed as long as its code has not taken it up (`apps/api/src/env.ts` and what depends on
   it, like the base of the generator).
+
+## Revision of 22 December 2026
+
+An API of Dev listens on the loopback of the server. The console showed that address and linked the
+documentation at it: from a browser, both name the machine of the visitor. The owner chose between a
+public address opened by hand and none. **Dev has no public address.**
+
+- **Dev is called from the tool only**, by its test mode. The page of an API of Dev says so in place
+  of the address. A program, a webhook or a site calls Staging or Production.
+- **The documentation of an API of Dev is a page of the tool**, for the people signed in:
+  `GET /projects/:projectId/environments/:environmentId/applications/:applicationId/documentation`.
+  The tool reads the OpenAPI document of the API and shows it with its own Swagger UI.
+- **The page the application serves at `/docs` is not relayed.** It would run the code of a project on
+  the origin of the console, with the session of whoever opens it. For the same reason, the policy
+  of the page (CSP) lets it send no request, and it does not offer to try a route.
+
+Rejected: an address with a random code (`/dev/<code>/…`), opened and closed by hand. It would serve a
+webhook or a site made outside the tool, which nobody needs yet, and would ask every installation
+behind an access proxy to let a path through. To be looked at again with the front applications.
