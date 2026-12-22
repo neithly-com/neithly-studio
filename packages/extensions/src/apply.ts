@@ -234,6 +234,32 @@ function sameNames(lock: Lock, folders: readonly string[]) {
   return [...problems];
 }
 
+/** A path as the requests that match it see it: the names of its parameters change nothing. */
+const shapeOf = (path: string) => path.replace(/:[A-Za-z0-9_]+/g, ":");
+
+/**
+ * The routes of `key` another extension of the same application answers already, the paths the person
+ * gave included: the first one mounted would answer, and the other never.
+ */
+function takenRoutes(lock: Lock, key: string) {
+  const own = lock.extensions[key]!;
+  const answered = (locked: LockedExtension) =>
+    locked.routes.map(({ method, path }) => {
+      const now = locked.overrides[`${method} ${path}`]?.path ?? path;
+      return { at: `${method} ${now}`, shape: `${method} ${shapeOf(now)}` };
+    });
+  return Object.entries(lock.extensions).flatMap(([other, locked]) => {
+    if (other === key || !locked.apps.some((app) => own.apps.includes(app))) return [];
+    const theirs = new Set(answered(locked).map((route) => route.shape));
+    return answered(own)
+      .filter((route) => theirs.has(route.shape))
+      .map(
+        (route) =>
+          `${key} and ${other} would both answer ${route.at}: give that route of ${other} another path first`,
+      );
+  });
+}
+
 /**
  * Writes the files the lock says, for every application it names, and the runtime they import: a
  * list written today may use what the runtime copied by an older tool lacks (ADR 0068).
@@ -508,7 +534,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
-  problems.push(...sameNames(lock, appFolders));
+  problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
   changes.set(LOCK_FILE, json(lock));
   writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
 
@@ -577,6 +603,8 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   locked.overrides = Object.fromEntries(
     Object.entries(overrides).filter(([, override]) => Object.keys(override).length > 0),
   );
+  problems.push(...takenRoutes(lock, slug));
+  if (problems.length > 0) return { changes: [], lock, problems };
   changes.set(LOCK_FILE, json(lock));
   writeRegistries(changes, lock, locked.apps, sdkFiles, problems);
   return { changes: changes.list(), lock, problems };
