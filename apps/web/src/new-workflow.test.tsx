@@ -285,22 +285,19 @@ describe("a new workflow", () => {
     await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     // The folder of the file open; the module, two folders up, named after its folder.
-    await expect.element(dialog.getByText("apps/api/src/orders/workflows/")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/orders/workflows/");
 
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
     await expect
       .element(dialog.getByRole("textbox", { name: "Slug" }))
       .toHaveValue("prevenir-le-transporteur");
-    await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
     await expect
       .element(dialog.getByRole("textbox", { name: "Chemin" }))
       .toHaveValue("/prevenir-le-transporteur");
     await expect.element(dialog.getByRole("combobox", { name: "Méthode" })).toHaveValue("POST");
-    await expect
-      .element(dialog.getByRole("note"), SOON)
-      .toHaveTextContent(
-        "Crée prevenir-le-transporteur.workflow.ts et l'ajoute aux providers de orders.module.ts. Sa route va dans orders.controller.ts. En brouillon, jusqu'au commit.",
-      );
 
     await dialog.getByRole("button", { name: "Créer" }).click();
 
@@ -347,7 +344,7 @@ describe("a new workflow", () => {
       await newWorkflow(screen);
       const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
-      await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
+      await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
       await dialog.getByRole("button", { name: "Créer" }).click();
       await expect.element(dialog, SOON).not.toBeInTheDocument();
       await screen.unmount();
@@ -379,7 +376,7 @@ describe("a new workflow", () => {
       await newWorkflow(screen);
       const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
-      await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
+      await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
       if (files[GUARD] === undefined) {
         await expect
           .element(dialog.getByRole("combobox", { name: "Accès" }))
@@ -419,23 +416,8 @@ describe("a new workflow", () => {
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Expédier");
     const path = dialog.getByRole("textbox", { name: "Chemin" });
-    await expect
-      .element(path)
-      .toHaveAccessibleDescription(
-        "Un paramètre s'écrit :nom, entre deux / : /chantiers/:id/terminer.",
-      );
     await path.fill("/orders/:orderId/lines/:line");
-    await expect
-      .element(path)
-      .toHaveAccessibleDescription(
-        ":orderId et :line deviennent des champs de l'entrée du workflow, que la route lit dans le chemin.",
-      );
     await path.fill("/orders/:id/ship");
-    await expect
-      .element(path)
-      .toHaveAccessibleDescription(
-        ":id devient un champ de l'entrée du workflow, que la route lit dans le chemin.",
-      );
     await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
     await dialog.getByRole("button", { name: "Créer" }).click();
 
@@ -465,15 +447,11 @@ describe("a new workflow", () => {
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Terminer");
     const answer = dialog.getByRole("combobox", { name: "Réponse" });
     await expect.element(answer).toHaveValue("201");
-    await expect.element(answer).toHaveAccessibleDescription("201 par défaut pour un POST.");
     const method = dialog.getByRole("combobox", { name: "Méthode" });
     await method.selectOptions("GET");
     await expect.element(answer).toHaveValue("200");
     await method.selectOptions("POST");
     await answer.selectOptions("204");
-    await expect
-      .element(answer)
-      .toHaveAccessibleDescription("Ce que rend le workflow ne part pas.");
     await answer.selectOptions("200");
     await dialog.getByRole("textbox", { name: "Chemin" }).fill("/chantiers/:id/terminer");
     await dialog.getByRole("button", { name: "Créer" }).click();
@@ -495,22 +473,20 @@ describe("a new workflow", () => {
       .click();
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     const place = dialog.getByRole("combobox", { name: "Dossier" });
-    await expect.element(place).toHaveValue("src/");
-    // The source of the application and the folders right under it, named from the application:
+    await expect.element(place).toHaveValue("apps/api/src/");
+    // The source of the application and the folders right under it, those of the application:
     // not admin nor health, the code the tool provides (test of 2026-12-15, K34).
-    expect(await optionsOf(place)).toEqual(["src/", "src/orders/", "src/workflows/"]);
+    expect(await optionsOf(place)).toEqual([
+      "apps/api/src/",
+      "apps/api/src/orders/",
+      "apps/api/src/workflows/",
+    ]);
 
-    await pick(place, "src/orders/");
-    await expect.element(dialog.getByText("Dans apps/api/src/orders/")).toBeVisible();
-    // Its file once it has a name: « Crée .workflow.ts » said nothing (K15).
-    await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
-    expect(dialog.getByRole("note").query()).toBeNull();
-    await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
+    await pick(place, "apps/api/src/orders/");
     await expect
-      .element(dialog.getByRole("note"), SOON)
-      .toHaveTextContent(
-        "Crée prevenir-le-transporteur.workflow.ts et l'ajoute aux providers de orders.module.ts. Sa route va dans orders.controller.ts. En brouillon, jusqu'au commit.",
-      );
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/orders/");
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
     await dialog.getByRole("button", { name: "Créer" }).click();
 
     await expect
@@ -538,13 +514,10 @@ describe("a new workflow", () => {
     }
     await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
-    await expect.element(dialog.getByText("apps/api/src/workflows/")).toBeVisible();
-    await dialog.getByRole("textbox", { name: "Nom" }).fill("Créer une commande");
     await expect
-      .element(dialog.getByRole("note"), SOON)
-      .toHaveTextContent(
-        "Crée creer-une-commande.workflow.ts et l'ajoute aux providers de app.module.ts. Crée aussi app.controller.ts, qui sert sa route, et l'ajoute aux controllers du module. En brouillon, jusqu'au commit.",
-      );
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/workflows/");
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("Créer une commande");
 
     await dialog.getByRole("button", { name: "Créer" }).click();
 
@@ -571,24 +544,15 @@ describe("a new workflow", () => {
     // The button of the explorer: the home of the editor has its own.
     await newWorkflow(screen);
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
-    await expect.element(dialog.getByText("apps/api/src/orders/")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Dossier" }))
+      .toHaveValue("apps/api/src/orders/");
 
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Envoyer le reçu");
     await dialog.getByRole("button", { name: "Événement" }).click();
     const event = dialog.getByRole("combobox", { name: "Événement" });
     // Only those of its application.
     await expect.poll(() => optionsOf(event), SOON).toEqual(["order.paid"]);
-    await expect
-      .element(
-        dialog.getByText("Le workflow reçoit la charge utile de l'événement : order_id, amount."),
-      )
-      .toBeVisible();
-    // No route: no controller.
-    await expect
-      .element(dialog.getByRole("note"))
-      .toHaveTextContent(
-        "Crée envoyer-le-recu.workflow.ts et l'ajoute aux providers de orders.module.ts. En brouillon, jusqu'au commit.",
-      );
 
     await dialog.getByRole("button", { name: "Créer" }).click();
     await expect
@@ -668,7 +632,7 @@ describe("a new workflow", () => {
       await newWorkflow(screen);
       const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Payer");
-      await expect.element(dialog.getByText("Libre dans le projet"), SOON).toBeVisible();
+      await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
       await dialog.getByRole("button", { name: "Créer" }).click();
       return dialog;
     };
@@ -691,16 +655,14 @@ describe("a new workflow", () => {
   });
 
   it("says what stops it, and creates nothing", async () => {
-    // At the root: no application.
+    // At the root, in no application: the only one there is is offered, and nothing is wrong yet.
     const root = await renderApp(editor);
     await newWorkflow(root);
     const outside = root.getByRole("dialog", { name: "Nouveau workflow" });
     await expect
-      .element(outside.getByRole("alert"))
-      .toHaveTextContent(
-        "Choisissez dans l'explorateur un dossier d'une application : apps/<application>/src, ou un dossier en dessous.",
-      );
-    await expect.element(outside.getByRole("button", { name: "Créer" })).toBeDisabled();
+      .element(outside.getByRole("combobox", { name: "Dossier" }), SOON)
+      .toHaveValue("apps/api/src/");
+    await expect.element(outside.getByRole("alert")).not.toBeInTheDocument();
     await outside.getByRole("button", { name: "Annuler" }).click();
     await root.unmount();
 
@@ -710,21 +672,17 @@ describe("a new workflow", () => {
     const name = dialog.getByRole("textbox", { name: "Nom" });
     const create = dialog.getByRole("button", { name: "Créer" });
 
-    // A slug taken, said as it is typed, and again on Créer.
+    // A slug taken, said once under its field: nothing to create.
     await name.fill("Checkout");
     await expect
-      .element(dialog.getByText("Déjà le slug de checkout.workflow.ts"), SOON)
-      .toBeVisible();
-    await create.click();
-    await expect
-      .element(dialog.getByRole("alert"))
-      .toHaveTextContent(
-        "Le slug checkout est déjà celui de apps/api/src/orders/workflows/checkout.workflow.ts.",
-      );
+      .element(dialog.getByRole("alert"), SOON)
+      .toHaveTextContent("Déjà le slug de checkout.workflow.ts");
+    await expect.element(create).toBeDisabled();
 
     // A route taken in its application.
     await name.fill("Payer");
     await dialog.getByRole("textbox", { name: "Chemin" }).fill("/checkout");
+    await create.click();
     await expect
       .element(dialog.getByRole("alert"))
       .toHaveTextContent("POST /checkout est déjà la route de checkout.");

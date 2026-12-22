@@ -50,6 +50,11 @@ forms; this guide says how they look and respond.
 - The projects of a person or of an invitation are a list of boxes under a search (`components/people/access-fields.tsx`): whoever gives access must see what is given and what is not.
 - An action the viewer may never do is not shown (their own removal, a project to create when they are not an admin). One that is only blocked for now stays, disabled, and says why.
 - A block that needs several fields (a rule, a constraint, an index) appears at once when its button is clicked, with all its fields; nothing is written while it is incomplete. It is given up with a red trash icon button. A check written in code is a code block over `value`, without `(value) =>`, that completes `value`.
+- A window that creates something has no help text under its fields, and no box that lists what it
+  writes. A field the viewer must fill carries the **Required** tag (`RequiredLabel`). A text stays
+  only when it says what cannot be guessed (what else is added to the project). An error is said
+  under its field, once, never before something is typed or sent. The buttons sit 24 px under the
+  last field (`DialogActions className="mt-2"`).
 - A dialog is never taller than the screen: its content scrolls inside it, and its buttons
   (`DialogActions`, `components/ui/dialog.tsx`) stay stuck to its bottom edge, so "Create" is never out
   of reach on a laptop screen. Every dialog is a `DialogShell` with `p-5`.
