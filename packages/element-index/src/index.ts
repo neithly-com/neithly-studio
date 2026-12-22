@@ -35,6 +35,8 @@ export {
   isSqlName,
   NEW_COLUMN_TYPES,
   NEW_DEFAULTS,
+  ON_DELETE,
+  type OnDelete,
   NEW_FIELD_TYPES,
   type NewColumn,
   type NewColumnType,
@@ -85,6 +87,8 @@ export {
   type WrittenFile,
 } from "./create-workflow";
 export { isEngineModule } from "./edit-module";
+export { editRoute } from "./edit-route";
+export type { WorkflowRoute } from "./edit-route-setting";
 export { type RouteAccess, routeAccessOf, withRouteAccess } from "./route-access";
 export { stepDocOf } from "./edit-doc";
 export {

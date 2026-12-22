@@ -623,6 +623,10 @@ function readNodes(path: string, source: Source): IndexedNode[] {
   const category = source.string(settings.get("category"));
   const icon = source.string(settings.get("icon"));
   const schema = shapeOf(settings.get("input"), source);
+  const fieldLabels = [...source.properties(settings.get("fields"))].flatMap(([name, field]) => {
+    const label = labelOf(source.properties(field).get("label"), source);
+    return label ? [[name, label] as const] : [];
+  });
   return [
     {
       kind: "node",
@@ -637,6 +641,7 @@ function readNodes(path: string, source: Source): IndexedNode[] {
       ...(category === undefined ? {} : { category }),
       ...(icon === undefined ? {} : { icon }),
       ...(schema ? { schema } : {}),
+      ...(fieldLabels.length === 0 ? {} : { fieldLabels: Object.fromEntries(fieldLabels) }),
     },
   ];
 }
@@ -701,6 +706,7 @@ function columnOf(
   const methods = new Set<string>();
   // What its methods are given: `.default(…)`, `.references(…)`.
   const given = new Map<string, SyntaxNode | undefined>();
+  let referenceOptions: SyntaxNode | undefined;
   while (head && (head.name === "CallExpression" || head.name === "MemberExpression")) {
     if (head.name === "CallExpression") call = head;
     else if (head.lastChild?.name === "PropertyName") {
@@ -710,6 +716,7 @@ function columnOf(
       // The call just above calls this method: Lezer gives a new node at each read.
       if (call && call.firstChild?.from === head.from && call.firstChild.to === head.to) {
         given.set(method, argumentsOf(call)[0]);
+        if (method === "references") referenceOptions = argumentsOf(call)[1];
       }
     }
     head = head.firstChild;
@@ -730,7 +737,9 @@ function columnOf(
   const filled = SERIALS.has(type) || [...methods].some((method) => FILLS.has(method));
   const required = !filled && (methods.has("notNull") || methods.has("primaryKey"));
   const fallback = given.get("default");
-  const references = referenceOf(given.get("references"), source);
+  const target = referenceOf(given.get("references"), source);
+  const onDelete = source.string(source.properties(referenceOptions).get("onDelete"));
+  const references = target && onDelete ? { ...target, onDelete } : target;
   return {
     type,
     ...(wrapped.private ? { private: true as const } : {}),

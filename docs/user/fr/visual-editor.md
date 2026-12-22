@@ -50,7 +50,7 @@ Le tiroir commence par la **Table**.
 
 ## Les pas d'extension
 
-Un pas qui lance un nœud d'une extension a le nom et l'icône de ce nœud. Son tiroir est un **Formulaire** de ce que le nœud demande : une valeur par champ, avec son type et ses limites, et le mot **Obligatoire** à côté du nom d'un champ à donner. **Code** montre l'appel à la place. Un champ qui n'est pas obligatoire se retire avec sa poubelle rouge.
+Un pas qui lance un nœud d'une extension a le nom et l'icône de ce nœud. Son tiroir est un **Formulaire** de ce que le nœud demande : une valeur par champ, avec son type et ses limites, et le mot **Obligatoire** à côté du nom d'un champ à donner. Un champ porte le nom que lui donne son extension, dans votre langue, avec son nom dans le code à droite ; sans cela, il montre son nom dans le code. **Code** montre l'appel à la place. Un champ qui n'est pas obligatoire se retire avec sa poubelle rouge.
 
 ## Ce qui lance un workflow
 

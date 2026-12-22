@@ -7,7 +7,8 @@
 | `main`    | A promotion of `staging`, decided by the owner               |
 
 A promotion moves a branch forward to a commit of the one before it, with no change of its own: to
-`staging`, a fast-forward push made by `pnpm promote`; to `main`, a pull request.
+`staging`, a fast-forward push that the CI of `dev` makes at the end of a green run; to `main`, a
+pull request.
 
 The rules of the repository (Settings > Rules, [ADR 0063](../decisions/0063-required-review-and-protected-branches.md))
 refuse a forced push to `staging` and `main`, and their deletion. `staging` moves forward by a push of
@@ -17,8 +18,9 @@ all again).
 
 ## Before a promotion
 
-The release agent goes through this list before each promotion. To `staging`, it promotes as soon
-as every point holds; to `main`, it reports and waits for the owner. Anything red stops both.
+To `staging`, the CI of `dev` goes through this list by itself and promotes as soon as every point
+holds; to `main`, the release agent does, then reports and waits for the owner. Anything red stops
+both.
 
 1. The CI of `dev` has finished, green, on the commit to promote.
 2. `pnpm turbo run e2e` passes: the CI of each pull request ran it. `check-project` passes too if
@@ -27,6 +29,16 @@ as every point holds; to `main`, it reports and waits for the owner. Anything re
 4. Say what changes for existing projects: a new `ADMIN_REVISION`, code of the tool to update.
 
 ### To `staging`
+
+Nothing to do: the job `promote` ends each green run of the CI on `dev`. It leaves the checklist as a
+comment on the promoted commit, then starts what a push to `staging` would: the CI (with the
+e2e, for the pull request of the release), the image, the installers and the Roadmap project. The CI of `dev` runs one commit at a time and skips to the newest, so `staging` can receive
+several merges at once.
+
+If that job fails before `staging` moved, promote by hand, with the command below. If it moved but
+something did not start (`ci.yml`, `image.yml`, `desktop.yml` or `project-status.yml`), start it by
+name: `gh api -X POST repos/neithly-com/nocode-platform/actions/workflows/<file>/dispatches -f ref=staging`.
+Running the job again works too, but only when no newer run of `dev` waits: it would take its place.
 
 ```bash
 pnpm promote            # the last commit of dev

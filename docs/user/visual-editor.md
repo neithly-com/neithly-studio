@@ -50,7 +50,7 @@ The drawer starts with the **Table**.
 
 ## Extension steps
 
-A step that runs a node of an extension has the name and the icon of that node. Its drawer is a **Form** of what the node asks: a value per field, with its type and its limits, and the word **Required** beside the name of a field you must give. **Code** shows the call instead. A field that is not required is taken off with its red trash can.
+A step that runs a node of an extension has the name and the icon of that node. Its drawer is a **Form** of what the node asks: a value per field, with its type and its limits, and the word **Required** beside the name of a field you must give. A field has the name its extension gives it, in your language, with its name in the code at the right; without one, it shows its name in the code. **Code** shows the call instead. A field that is not required is taken off with its red trash can.
 
 ## What starts a workflow
 

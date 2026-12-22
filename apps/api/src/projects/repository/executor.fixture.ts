@@ -62,6 +62,7 @@ const STEPS = {
   dev: ["checkout", "install", "build", "database", "migrate", "start"],
   migrations: ["checkout", "install", "generate", "commit"],
   lockfile: ["checkout", "lock", "commit"],
+  install: ["checkout", "install"],
 } satisfies Record<Job["kind"], Job["steps"][number]["name"][]>;
 
 /**

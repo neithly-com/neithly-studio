@@ -5,9 +5,11 @@ import {
   chmod,
   mkdir,
   mkdtemp,
+  readdir,
   readFile as readText,
   rm,
   stat,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -412,12 +414,90 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       await this.recallHeld(projectId, config);
       void this.locks.run(`${projectId}#work`, () => this.bootDev(projectId, config));
     }
+    // The dependencies of the branches nobody uses: now, for what was left while it was down, then
+    // each day. In the background: nothing waits for it.
+    const sweep = () =>
+      this.sweepInactive().catch((error: Error) =>
+        this.logger.warn(`The inactive branches were not swept: ${error.message}`),
+      );
+    void sweep();
+    this.sweeper = setInterval(() => void sweep(), 24 * 60 * 60_000);
+    this.sweeper.unref();
+  }
+
+  /**
+   * Removes the folders of the branches whose dependencies nobody has used for
+   * `INACTIVE_BRANCH_DAYS` (an install, an editor that opened them), then the packages of the
+   * project's store that no folder holds any more: each branch installed costs its folder, and
+   * nothing else removes it before its project goes. A branch opened again is installed in
+   * seconds, from what its project's store kept. A project with an editor open, or a job running,
+   * is left alone; so is a branch whose folder never had dependencies.
+   */
+  async sweepInactive(now = Date.now()) {
+    const days = this.env.INACTIVE_BRANCH_DAYS;
+    const removed: string[] = [];
+    if (days <= 0) return { removed };
+    const limit = now - days * 24 * 60 * 60_000;
+    for (const entry of await readdir(this.root).catch(() => [] as string[])) {
+      let id: string;
+      try {
+        id = validProjectId(entry);
+      } catch {
+        continue;
+      }
+      if ((this.languageServers.get(id)?.size ?? 0) > 0) continue;
+      await this.locks.run(`${id}#work`, async () => {
+        const home = this.home(id);
+        let swept = 0;
+        for (const area of ["work", "work-drafts"]) {
+          for (const name of await readdir(join(home, area)).catch(() => [] as string[])) {
+            const folder = join(home, area, name);
+            const used = await stat(join(folder, "node_modules")).catch(() => undefined);
+            if (used === undefined || used.mtimeMs >= limit) continue;
+            // An editor that opened the project while the lock was awaited: its branch is in
+            // use, whatever the age of its folder (`touchUse` only marks a start).
+            if ((this.languageServers.get(id)?.size ?? 0) > 0) {
+              if (swept > 0) await this.pruneStore(id);
+              return;
+            }
+            await rm(folder, { recursive: true, force: true });
+            await rm(indexFile(folder), { force: true });
+            removed.push(`${id}/${area}/${name}`);
+            swept += 1;
+          }
+        }
+        if (swept > 0) await this.pruneStore(id);
+      });
+    }
+    if (removed.length > 0) {
+      this.logger.log(`Dependencies of ${removed.length} inactive branches removed`);
+    }
+    return { removed };
+  }
+
+  /** Removes from the store of a project the packages no folder of it holds any more. */
+  private async pruneStore(projectId: string) {
+    const home = this.home(projectId);
+    try {
+      const { exitCode, output } = await this.pnpm(projectId, home, [
+        "store",
+        "prune",
+        "--store-dir",
+        join(home, ".pnpm-store"),
+      ]);
+      if (exitCode !== 0) this.logger.warn(`The store of ${projectId} was not pruned: ${output}`);
+    } catch (error) {
+      this.logger.warn(
+        `The store of ${projectId} was not pruned: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   async onApplicationShutdown() {
     // What the projects run, which leads a process group of its own on POSIX: it would outlive
     // the executor. The steps after it are skipped, and nothing starts any more.
     this.stopping = true;
+    clearInterval(this.sweeper);
     for (const controller of this.aborts.values()) controller.abort();
     this.aborts.clear();
     for (const slots of this.languageServers.values()) {
@@ -430,6 +510,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     );
     if (this.askpassDir) await rm(this.askpassDir, { recursive: true, force: true });
   }
+
+  private sweeper: NodeJS.Timeout | undefined;
 
   private home(projectId: string) {
     return join(this.root, validProjectId(projectId));
@@ -667,6 +749,29 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         install: (live) => this.install(projectId, work, live),
         tests: (live) =>
           this.pnpm(projectId, work, this.env.TEST_ARGS.split(/\s+/).filter(Boolean), {}, live),
+      }),
+    );
+    return job;
+  }
+
+  /**
+   * Installs the dependencies of a branch and nothing else, as the checks do before they check:
+   * its head in a folder of its own, then `pnpm install`. The editor starts it for a branch that
+   * has none, so that TypeScript reads the packages of the project (C14).
+   */
+  async startInstall(projectId: string, input: { branch: string }) {
+    const branch = branchName(input.branch);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch, "install");
+    this.board.add(projectId, job);
+    const work = this.workFolder(projectId, branch);
+    void this.locks.run(`${projectId}#work`, () =>
+      this.runJob(projectId, job, {
+        checkout: () => this.checkout(projectId, job, work),
+        install: (live) => this.install(projectId, work, live),
       }),
     );
     return job;
@@ -1090,6 +1195,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       files: MAX_MIGRATION_FILES,
       none: "No new migration",
       absent: "No migration: the project has no packages/db",
+      // The tables and their migrations are in `packages/`: a commit that left it alone gives the
+      // same migration, and no job comes to write it again (#1154). The version of drizzle-kit, set
+      // at the root, may have moved: the next change of a table writes with the new one.
+      readsOnly: "packages",
       committed: (changes) => {
         // Said once it is committed: the console shows them beside the deploy that applies them.
         const warnings = changes
@@ -1098,6 +1207,24 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         if (warnings.length > 0) job.warnings = warnings;
         return warningLines(warnings);
       },
+    });
+  }
+
+  /** The commit what a job wrote goes on: the head, when the move since left `readsOnly` alone. */
+  private async parentOf(projectId: string, job: Job, readsOnly: string | undefined) {
+    const from = job.commit;
+    if (readsOnly === undefined || from === null) return from;
+    return this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      const head = await repository.head(job.branch);
+      if (head === null || head === from) return from;
+      // A history rewritten since keeps the refusal.
+      const same = await ofCommits(
+        async () =>
+          (await repository.isAncestor(from, head)) &&
+          !(await repository.changedBetween(from, head, readsOnly)),
+      );
+      return same ? head : from;
     });
   }
 
@@ -1118,6 +1245,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       /** What the step says when there is nothing to commit, and when `folder` has no file. */
       none: string;
       absent: string;
+      /**
+       * The folder what it wrote comes from, when a branch that moved meanwhile without touching
+       * it may still take the commit; any move refuses it otherwise.
+       */
+      readsOnly?: string;
       /** What it says more of what it committed. */
       committed?: (changes: { path: string; content: string }[]) => string;
     },
@@ -1142,7 +1274,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     // On the commit it was written from: a branch that moved meanwhile refuses it.
     const result = await this.commit(projectId, {
       branch: job.branch,
-      parent: job.commit,
+      parent: await this.parentOf(projectId, job, written.readsOnly),
       message: input.message,
       author: input.author,
       changes,
@@ -1180,6 +1312,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     branch: string,
     app?: string,
     tool: "typescript" | "lint" = "typescript",
+    install?: "auto" | "retry",
   ) {
     let id: string;
     let name: string;
@@ -1198,12 +1331,30 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     }
     const folder = this.workFolder(id, name);
-    const command =
-      tool === "lint"
-        ? await this.lintServer(folder)
-        : app === undefined
-          ? await this.typescriptServer(folder)
-          : await this.guestServer(folder, app);
+    let command: ServerCommand;
+    try {
+      command =
+        tool === "lint"
+          ? await this.lintServer(folder)
+          : app === undefined
+            ? await this.typescriptServer(folder)
+            : await this.guestServer(folder, app);
+    } catch (error) {
+      // The type checker of a branch that has no dependencies yet: they are installed now, when
+      // the editor asked for it, instead of waiting for the checks.
+      if (
+        install !== undefined &&
+        tool === "typescript" &&
+        app === undefined &&
+        error instanceof LanguageServerRefusal &&
+        error.code === CLOSE.notInstalled
+      ) {
+        throw await this.installForEditor(id, name, install === "retry");
+      }
+      throw error;
+    }
+    // The branch is used: its dependencies are not those of an inactive one (`sweepInactive`).
+    void this.touchUse(folder);
     const slots = this.languageServers.get(id) ?? new Set<LanguageServerSlot>();
     if (slots.size >= SESSIONS_PER_PROJECT) throw new LanguageServerRefusal(CLOSE.busy, "busy");
     const slot: LanguageServerSlot = { server: undefined };
@@ -1259,6 +1410,73 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
     }
     return { start: async () => ({ program, args: ["--lsp"], cwd: folder, env: {} }) };
+  }
+
+  /**
+   * Installs a branch for the editor, which asked because TypeScript cannot start without its
+   * dependencies, and returns what the editor is told: it is being installed, it failed, or it
+   * has nothing more to install. The same install as the checks make (the user, the store and the
+   * limits of the project's jobs), one job of a project at a time, and never started again over
+   * one that is queued, running, or failed on this commit: a failure waits for the person (`retry`).
+   */
+  private async installForEditor(projectId: string, branch: string, retry: boolean) {
+    const refusal = (code: number, reason: string) => new LanguageServerRefusal(code, reason);
+    const jobs = this.board.list(projectId, branch);
+    if (jobs.some((job) => job.status === "queued" || job.status === "running")) {
+      return refusal(CLOSE.installing, "installing");
+    }
+    // The latest job that tried an install: an install job, whichever step it failed at (a
+    // checkout that fails skips the install, and would otherwise be started again at each
+    // connection), or a job of another kind that got to its install.
+    const installed = jobs.find(
+      (job) =>
+        job.kind === "install" ||
+        job.steps.some(
+          (step) =>
+            step.name === "install" && step.status !== "pending" && step.status !== "skipped",
+        ),
+    );
+    if (installed) {
+      const failed =
+        installed.status === "failed" &&
+        (installed.kind === "install" ||
+          installed.steps.some((step) => step.name === "install" && step.status === "failed"));
+      let head: string | null = null;
+      try {
+        head = await this.locks.read(projectId, async () => {
+          const { repository } = await this.repository(projectId);
+          return repository.head(branch);
+        });
+      } catch {
+        return refusal(CLOSE.notFound, "no_workspace");
+      }
+      if (head === null) return refusal(CLOSE.notFound, "no_workspace");
+      // A commit not read (the checkout failed first) is the head it was started on.
+      if (installed.commit === head || (failed && installed.commit === null)) {
+        // Installed and still no TypeScript (the project has none): another install would not
+        // change that. Failed: the person decides.
+        // Unless the folder was swept since (`sweepInactive`): it has no dependencies again.
+        const swept = await stat(join(this.workFolder(projectId, branch), "node_modules")).then(
+          () => false,
+          () => true,
+        );
+        if (!failed && !swept) return refusal(CLOSE.notInstalled, "not_installed");
+        if (failed && !retry) return refusal(CLOSE.installFailed, "install_failed");
+      }
+    }
+    try {
+      await this.startInstall(projectId, { branch });
+    } catch (error) {
+      if (error instanceof NotFound) return refusal(CLOSE.notFound, "no_workspace");
+      throw error;
+    }
+    return refusal(CLOSE.installing, "installing");
+  }
+
+  /** Marks the dependencies of a branch as used now, for `sweepInactive`. Best effort. */
+  private async touchUse(folder: string) {
+    const now = new Date();
+    await utimes(join(folder, "node_modules"), now, now).catch(() => undefined);
   }
 
   /** The project's TypeScript 7, once its checks installed it in the folder of the branch. */
@@ -2054,6 +2272,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           await rm(folder, { recursive: true, force: true });
           await rm(indexFile(folder), { force: true });
         }
+        await this.pruneStore(projectId);
       })
       .catch((error: unknown) =>
         this.logger.warn(

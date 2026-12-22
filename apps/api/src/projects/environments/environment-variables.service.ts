@@ -1,8 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type Db, environmentsTable } from "@repo/db";
 import {
+  asksApiKey,
   checkVariables,
-  declaredVariables,
+  expectedVariables,
+  moduleKeyRoutes,
   type EnvironmentParams,
 } from "@repo/environment-reader";
 import { type EnvironmentVariables, servesAdmin } from "@repo/schemas";
@@ -78,14 +80,44 @@ export class EnvironmentVariablesService {
     return { branch, applications };
   }
 
-  /** What the code of an application expects: none where it has no `.env.example`. */
+  /**
+   * What the code of an application expects (`expectedVariables`): none where it has neither a
+   * `.env.example` nor a module.
+   */
   private async declared(projectId: string, branch: string, slug: string) {
+    const [example, lock] = await Promise.all([
+      this.text(projectId, branch, `apps/${slug}/.env.example`),
+      this.text(projectId, branch, "nocode.extensions.json"),
+    ]);
+    const asksKey =
+      /^API_KEY=/m.test(example ?? "") && (await this.asksKey(projectId, branch, slug, lock));
+    return expectedVariables({ example: example ?? "", lock, slug, asksKey });
+  }
+
+  /**
+   * Whether a route of the application or of its modules asks its key; their files are read until
+   * one does.
+   */
+  private async asksKey(projectId: string, branch: string, slug: string, lock: string | null) {
+    const modules = moduleKeyRoutes(lock, slug);
+    if (modules.forced) return true;
+    const { paths } = await this.executor.fileList(projectId, branch);
+    const controllers = paths.filter(
+      (path) => path.startsWith(`apps/${slug}/src/`) && path.endsWith(".controller.ts"),
+    );
+    for (const path of [...controllers, ...modules.files]) {
+      if (asksApiKey((await this.text(projectId, branch, path)) ?? "")) return true;
+    }
+    return false;
+  }
+
+  /** The text of a file of the branch, null when it is not there. */
+  private async text(projectId: string, branch: string, path: string) {
     try {
-      const file = await this.executor.file(projectId, branch, `apps/${slug}/.env.example`);
-      return declaredVariables(file.content ?? "");
+      return (await this.executor.file(projectId, branch, path)).content ?? "";
     } catch (error) {
       if (error instanceof ExecutorError && error.statusCode === 404) {
-        return [];
+        return null;
       }
       throw error;
     }

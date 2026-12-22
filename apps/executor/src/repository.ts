@@ -1941,6 +1941,15 @@ export class Repository {
     return exitCode === 0;
   }
 
+  /** Whether anything under a folder differs from a commit to another. */
+  async changedBetween(from: string, to: string, folder: string) {
+    const { exitCode } = await this.git(
+      ["diff", "--quiet", "--no-ext-diff", objectId(from), objectId(to), "--", repoPath(folder)],
+      { accept: (code) => code === 1 },
+    );
+    return exitCode === 1;
+  }
+
   /** The files a folder has in a commit and had not in another, those only moved left out. */
   async addedFiles(from: string, to: string, folder: string) {
     const { stdout } = await this.git([

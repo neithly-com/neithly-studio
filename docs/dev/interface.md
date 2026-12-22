@@ -21,6 +21,10 @@ forms; this guide says how they look and respond.
   The filters are always `FacetMenu` chips (single or several values), never a select, a group of
   toggle chips or a "Show all" button: each chip has its own cross. The views switch beside the
   search is a default-size `Segmented`, as tall as the search and the action.
+- A list whose items are compared on the same facts (the list view of Projects) is one table: a
+  column per fact, so that states line up, a row per group with its name and count, a word and an
+  icon per state and a dash where there is nothing. Below 64rem of the page, each row wraps and
+  every state names itself (`components/project-table.tsx`).
 - A console tab with no API to read in its environment says it in the middle of the page with
   `NoApiState` (`components/no-api-state.tsx`): what the tab needs, and the way to connect an
   application (the settings of the environment, or the editor when the project has none).

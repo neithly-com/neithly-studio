@@ -22,6 +22,12 @@ The explorer shows the project by its **elements** or by its files. The end of a
 
 Wherever the console asks for a branch, a table, an event, a workflow or an application, the field is a search bar: click to see every choice, type to narrow them.
 
+TypeScript needs the packages of the branch. When you open a branch that has none yet, the editor
+installs them by itself: the status bar says "Installing the branch…", and TypeScript starts as soon
+as it is done, without pressing anything. If the install fails, the bar says so, with **See the log**
+and **Try again**; it is not tried again by itself. Someone who can only read never starts an install.
+The packages of a branch nobody opened for two weeks are removed, and installed again when it is opened.
+
 ## Folders
 
 Deleting a folder deletes its files (200 at most) in your changes: nothing leaves the branch before the commit. The window says what it takes out of other files, what still uses it, and which application goes with it. A folder that holds migrations cannot be deleted.

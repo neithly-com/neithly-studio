@@ -46,7 +46,9 @@ The gear of the application on the project page opens its **Settings** tab. Ther
 
 The home page lists the projects as **Cards** or as a **List**; the choice is kept in this browser. Search, tags and group narrow both views.
 
-In the list, each project shows its tags, what it is for, its environments and when it was opened here. Three environments at most are shown (Local is left out), then **+N**, which leads to the project page. Each mark turns while its state is asked.
+A card shows its environments on one line: those the project deploys, three at most (Local is left out), then **+N**, which leads to the project page. Each mark turns while its state is asked.
+
+The list is one table: a project per row, a column per environment so that the states line up (a word and an icon, a dash when nothing is deployed there), when it was opened here, and the ways to its editor, the runs of its Dev and its settings.
 
 The **project menu** of the sidebar lists the five projects opened last, those of a group under its name, and opens each on the environment you last used. **All projects** leads to the others.
 

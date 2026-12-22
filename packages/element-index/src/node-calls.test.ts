@@ -140,6 +140,24 @@ describe("the call of a node, read", () => {
     expect(nodeOf(workflowIn(other.elements)).node).not.toHaveProperty("extension");
   });
 
+  it("reads what an extension calls the fields of a node, in one or both languages", () => {
+    const fields = `fields: {
+    password: { label: { en: "Password", fr: "Mot de passe" } },
+    cost: { label: "Cost" },
+    other: { label: LABEL },
+  },
+  run:`;
+    const [node] = readFile(NODE.path, NODE.text.replace("run:", fields)).elements;
+    expect(node).toMatchObject({
+      fieldLabels: {
+        password: { en: "Password", fr: "Mot de passe" },
+        cost: { en: "Cost", fr: "Cost" },
+      },
+    });
+    expect(node).not.toHaveProperty("fieldLabels.other");
+    expect(readFile(NODE.path, NODE.text).elements[0]).not.toHaveProperty("fieldLabels");
+  });
+
   it("says how each application calls a node, a draft of the node included", () => {
     expect(isIndexSource(EXTENSIONS.path)).toBe(true);
     expect(isIndexSource("packages/db/src/extensions.ts")).toBe(false);
