@@ -39,6 +39,7 @@ import {
   MAX_REWRITES,
   type MigrationCheck,
   type ToolCode,
+  MAX_DRAFTS_TOGETHER,
 } from "@repo/schemas";
 import { and, eq, sql } from "drizzle-orm";
 import request from "supertest";
@@ -6457,12 +6458,25 @@ describe("the drafts of a project", () => {
       ]);
     });
 
-    it("refuses no file, the same file twice, more than three files, or a deletion", async () => {
+    it("saves a whole feature of more than three files at once", async () => {
+      const { id, head } = await started();
+      const many = Array.from({ length: 8 }, (_, at) => ({
+        path: `apps/api/src/many/${at}.ts`,
+        content: "x\n",
+        base: head,
+        baseSha: null,
+      }));
+      await saveAll(id, many).expect(200);
+      expect(await listed(id)).toHaveLength(8);
+    });
+
+    it("refuses no file, the same file twice, too many files, or a deletion", async () => {
       const { id, head } = await started();
       const draft = (path: string) => ({ path, content: "x\n", base: head, baseSha: null });
       await saveAll(id, []).expect(400);
       await saveAll(id, [draft("a.ts"), draft("a.ts")]).expect(400);
-      await saveAll(id, [draft("a.ts"), draft("b.ts"), draft("c.ts"), draft("d.ts")]).expect(400);
+      const many = Array.from({ length: MAX_DRAFTS_TOGETHER + 1 }, (_, at) => draft(`${at}.ts`));
+      await saveAll(id, many).expect(400);
       // Deleting a file is not creating an element.
       await saveAll(id, [{ ...draft("a.ts"), content: null }]).expect(400);
       expect(await listed(id)).toEqual([]);

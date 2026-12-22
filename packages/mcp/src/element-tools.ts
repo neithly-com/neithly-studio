@@ -28,6 +28,7 @@ import {
   type NewFieldType,
   type NewTable,
   type NewWorkflow,
+  type TableEdit,
   SCHEMA_PATH,
   servesKey,
   servesOperations,
@@ -85,6 +86,65 @@ const triggerSchema = z.discriminatedUnion("type", [
       .describe("The name of an event of the application, e.g. order.shipped"),
   }),
 ]);
+
+type TableChange =
+  | {
+      kind: "add-column";
+      column: Omit<NewColumn, "references" | "default"> & {
+        references?: string;
+        default?: boolean | string | number;
+      };
+    }
+  | { kind: "set-unique"; column: string; unique: boolean }
+  | { kind: "set-optional"; column: string; optional: boolean }
+  | { kind: "add-index"; index: { kind: "unique" | "index"; columns: string[]; name?: string } };
+
+/** The table a relation points at, by its name. */
+function referenced(known: readonly IndexElement[], name: string) {
+  const tables = known.flatMap((element) => {
+    if (element.kind !== "table") return [];
+    const reference = tableReferenceOf({
+      name: element.name!,
+      declaredAs: element.declaredAs!,
+      path: element.path,
+      columns: element.columns ?? [],
+    });
+    return reference ? [reference] : [];
+  });
+  const target = tables.find((candidate) => candidate.name === name);
+  if (!target) {
+    throw new ApiError(
+      `No table named ${name} with a key id: tables are ${tables.map((item) => item.name).join(", ") || "none yet"}`,
+    );
+  }
+  return target;
+}
+
+/** A change of `edit_table` as the table editor of the console writes it. */
+function tableEdit(
+  change: TableChange,
+  table: number,
+  columns: readonly { name: string; at?: { from: number } }[],
+  known: readonly IndexElement[],
+): TableEdit {
+  if (change.kind === "add-index") return { kind: "index-add", table, index: change.index };
+  if (change.kind === "add-column") {
+    const { references, default: given, ...rest } = change.column;
+    const column: NewColumn = {
+      ...rest,
+      ...(given === undefined
+        ? {}
+        : { default: typeof given === "number" ? String(given) : given }),
+      ...(references === undefined ? {} : { references: referenced(known, references) }),
+    };
+    return { kind: "column-add", table, column };
+  }
+  const column = columns.find((item) => item.name === change.column);
+  if (!column) throw new ApiError(`No column named ${change.column} in this table`);
+  return change.kind === "set-unique"
+    ? { kind: "column-unique", table, column: column.name, unique: change.unique }
+    : { kind: "column-optional", at: column.at!.from, optional: change.optional };
+}
 
 interface IndexElement {
   kind: string;
@@ -294,16 +354,6 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       })[];
     }) => {
       const known = await elements(project, name);
-      const tables = known.flatMap((element) => {
-        if (element.kind !== "table") return [];
-        const reference = tableReferenceOf({
-          name: element.name!,
-          declaredAs: element.declaredAs!,
-          path: element.path,
-          columns: element.columns ?? [],
-        });
-        return reference ? [reference] : [];
-      });
       const spec: NewTable = {
         name: table,
         columns: columns.map(({ references, default: given, ...asked }) => {
@@ -317,13 +367,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
               : { default: typeof given === "number" ? String(given) : given }),
           };
           if (references === undefined) return column;
-          const target = tables.find((candidate) => candidate.name === references);
-          if (!target) {
-            throw new ApiError(
-              `No table named ${references} with a key id: tables are ${tables.map((item) => item.name).join(", ") || "none yet"}`,
-            );
-          }
-          return { ...column, references: target };
+          return { ...column, references: referenced(known, references) };
         }),
       };
       const refusal = checkNewTable(spec);
@@ -468,6 +512,90 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
     },
   );
 
+  const createOne = async ({
+    projectId: project,
+    branch: name,
+    folder: at,
+    name: label,
+    slug,
+    trigger,
+  }: {
+    projectId: string;
+    branch: string;
+    folder: string;
+    name: string;
+    slug?: string;
+    trigger: z.output<typeof triggerSchema>;
+  }) => {
+    const root = sourceOf(at);
+    if (root === undefined)
+      throw new ApiError(
+        `${at} is not in an application: choose a folder under apps/<application>/src`,
+      );
+    let newTrigger: NewWorkflow["trigger"];
+    if (trigger.type === "http") {
+      newTrigger = {
+        type: "http",
+        method: trigger.method,
+        path: trigger.path,
+        status: trigger.status,
+        access: trigger.access,
+      };
+    } else {
+      const app = root.slice(0, -"/src".length);
+      const events = (await elements(project, name)).filter(
+        (element) =>
+          element.kind === "event" &&
+          element.path.startsWith(`${app}/`) &&
+          element.name !== undefined &&
+          element.declaredAs !== undefined,
+      );
+      const found = events.find((element) => element.name === trigger.event);
+      if (!found) {
+        throw new ApiError(
+          `No event named ${trigger.event} in ${app}: events are ${events.map((event) => event.name).join(", ") || "none yet"}; create it with create_event`,
+        );
+      }
+      newTrigger = {
+        type: "event",
+        event: { name: found.name!, variable: found.declaredAs!, path: found.path },
+      };
+    }
+    const workflow: NewWorkflow = {
+      folder: at,
+      slug: slug ?? slugOf(label),
+      name: label,
+      trigger: newTrigger,
+    };
+    const refusal = checkNewWorkflow(workflow);
+    if (refusal) throw new ApiError(refusal);
+    const module = await nearestModule(project, name, at);
+    const place =
+      workflow.trigger.type === "http"
+        ? controllerOf({ path: module.path, text: module.shown.text })
+        : undefined;
+    if (place && "refused" in place) throw new ApiError(place.refused);
+    const controller = place ? await readShown(api, project, name, place.path) : undefined;
+    const decorator = place
+      ? await readShown(api, project, name, decoratorPathOf(workflow.folder))
+      : undefined;
+    const guard = await readShown(api, project, name, guardPathOf(workflow.folder));
+    const files = refused(
+      createWorkflow(
+        workflow,
+        { path: module.path, text: module.shown.text },
+        place && { ...place, text: controller?.text },
+        {
+          documented: decorator !== undefined && servesOperations(decorator.text),
+          keyed: guard !== undefined && servesKey(guard.text),
+        },
+      ),
+    );
+    const read = new Map<string, Shown>([[module.path, module.shown]]);
+    if (place && controller) read.set(place.path, controller);
+    return save(project, name, files, read);
+  };
+
   define(
     "create_workflow",
     'Creates a workflow in `folder`: its file, its class in the providers of the nearest module and, for an HTTP trigger, its route in the controller of that module. The trigger is a request (`http`: method, path, optional status and access `key`|`public`) or an event of the same application (`event`: its name, from read_index). Example: {projectId, branch, folder: "apps/api/src/orders", name: "Ship order", trigger: {type: "http", method: "POST", path: "/orders/:id/ship"}}. Then fill its steps with write_file, following the conventions of the guide.',
@@ -483,88 +611,133 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
         .describe("Lowercase words with dashes; made from the name when left out"),
       trigger: triggerSchema,
     },
+    createOne,
+  );
+
+  define(
+    "create_workflows",
+    'Creates several workflows of one folder or more, each as create_workflow does, in order; stops at the first refused and says which were made. Example: {projectId, branch, workflows: [{folder: "apps/api/src/orders", name: "List orders", trigger: {type: "http", method: "GET", path: "/orders"}}]}.',
+    {
+      projectId,
+      branch,
+      workflows: z
+        .array(
+          z.object({
+            folder,
+            name: z.string().min(1).max(200),
+            slug: z.string().max(100).optional(),
+            trigger: triggerSchema,
+          }),
+        )
+        .min(1)
+        .max(30),
+    },
     async ({
       projectId: project,
       branch: name,
-      folder: at,
-      name: label,
-      slug,
-      trigger,
+      workflows,
     }: {
       projectId: string;
       branch: string;
-      folder: string;
-      name: string;
-      slug?: string;
-      trigger: z.output<typeof triggerSchema>;
+      workflows: {
+        folder: string;
+        name: string;
+        slug?: string;
+        trigger: z.output<typeof triggerSchema>;
+      }[];
     }) => {
-      const root = sourceOf(at);
-      if (root === undefined)
-        throw new ApiError(
-          `${at} is not in an application: choose a folder under apps/<application>/src`,
-        );
-      let newTrigger: NewWorkflow["trigger"];
-      if (trigger.type === "http") {
-        newTrigger = {
-          type: "http",
-          method: trigger.method,
-          path: trigger.path,
-          status: trigger.status,
-          access: trigger.access,
-        };
-      } else {
-        const app = root.slice(0, -"/src".length);
-        const events = (await elements(project, name)).filter(
-          (element) =>
-            element.kind === "event" &&
-            element.path.startsWith(`${app}/`) &&
-            element.name !== undefined &&
-            element.declaredAs !== undefined,
-        );
-        const found = events.find((element) => element.name === trigger.event);
-        if (!found) {
-          throw new ApiError(
-            `No event named ${trigger.event} in ${app}: events are ${events.map((event) => event.name).join(", ") || "none yet"}; create it with create_event`,
-          );
+      const made = [];
+      for (const workflow of workflows) {
+        try {
+          made.push({
+            name: workflow.name,
+            ...(await createOne({ ...workflow, projectId: project, branch: name })),
+          });
+        } catch (error) {
+          if (!(error instanceof ApiError)) throw error;
+          const done = made.map((item) => item.name).join(", ") || "none";
+          throw new ApiError(`${workflow.name}: ${error.message}. Already made: ${done}`);
         }
-        newTrigger = {
-          type: "event",
-          event: { name: found.name!, variable: found.declaredAs!, path: found.path },
-        };
       }
-      const workflow: NewWorkflow = {
-        folder: at,
-        slug: slug ?? slugOf(label),
-        name: label,
-        trigger: newTrigger,
-      };
-      const refusal = checkNewWorkflow(workflow);
-      if (refusal) throw new ApiError(refusal);
-      const module = await nearestModule(project, name, at);
-      const place =
-        workflow.trigger.type === "http"
-          ? controllerOf({ path: module.path, text: module.shown.text })
-          : undefined;
-      if (place && "refused" in place) throw new ApiError(place.refused);
-      const controller = place ? await readShown(api, project, name, place.path) : undefined;
-      const decorator = place
-        ? await readShown(api, project, name, decoratorPathOf(workflow.folder))
-        : undefined;
-      const guard = await readShown(api, project, name, guardPathOf(workflow.folder));
-      const files = refused(
-        createWorkflow(
-          workflow,
-          { path: module.path, text: module.shown.text },
-          place && { ...place, text: controller?.text },
-          {
-            documented: decorator !== undefined && servesOperations(decorator.text),
-            keyed: guard !== undefined && servesKey(guard.text),
-          },
-        ),
-      );
-      const read = new Map<string, Shown>([[module.path, module.shown]]);
-      if (place && controller) read.set(place.path, controller);
-      return save(project, name, files, read);
+      return { created: made };
+    },
+  );
+
+  define(
+    "edit_table",
+    'Changes a table that exists, as the table editor of the console does: add a column, make it unique or optional, add a uniqueness or an index over columns. All the changes or none. The migration is written when you commit; a column made required or unique fails on rows that do not allow it. Example: {projectId, branch, table: "pets", changes: [{kind: "add-column", column: {name: "weight", type: "decimal", optional: true}}, {kind: "add-index", index: {kind: "unique", columns: ["owner_id", "name"]}}]}.',
+    {
+      projectId,
+      branch,
+      table: z.string().min(1).max(63).describe("The name of the table in the database"),
+      changes: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({
+              kind: z.literal("add-column"),
+              column: z.object({
+                name: z.string().min(1).max(63),
+                type: z.enum(NEW_COLUMN_TYPES),
+                optional: z.boolean().optional(),
+                default: z.union([z.boolean(), z.string(), z.number()]).optional(),
+                values: z.array(z.string()).optional(),
+                references: z.string().optional(),
+                array: z.boolean().optional(),
+              }),
+            }),
+            z.object({
+              kind: z.literal("set-unique"),
+              column: z.string(),
+              unique: z.boolean(),
+            }),
+            z.object({
+              kind: z.literal("set-optional"),
+              column: z.string(),
+              optional: z.boolean(),
+            }),
+            z.object({
+              kind: z.literal("add-index"),
+              index: z.object({
+                kind: z.enum(["unique", "index"]),
+                columns: z.array(z.string()).min(1).max(32),
+                name: z.string().max(63).optional(),
+              }),
+            }),
+          ]),
+        )
+        .min(1)
+        .max(50),
+    },
+    async ({
+      projectId: project,
+      branch: name,
+      table,
+      changes,
+    }: {
+      projectId: string;
+      branch: string;
+      table: string;
+      changes: TableChange[];
+    }) => {
+      const known = await elements(project, name);
+      const found = known.find((element) => element.kind === "table" && element.name === table);
+      if (!found) throw new ApiError(`No table named ${table}`);
+      const shown = await readShown(api, project, name, found.path);
+      if (!shown) throw new ApiError(`${found.path} is not a text file the tool can read`);
+      let text = shown.text;
+      for (const change of changes) {
+        // Read again: each change moves what follows it in the file.
+        const tables = readFile(found.path, text).elements.filter(
+          (element) => element.kind === "table",
+        ) as (IndexElement & { columns: { name: string; at?: { from: number } }[] })[];
+        const place = tables.findIndex((element) => element.name === table);
+        const edit = tableEdit(change, place, tables[place]!.columns, known);
+        const result = editWorkflow(found.path, text, edit);
+        if ("refused" in result) throw new ApiError(result.refused);
+        text = applyChanges(text, result.changes);
+      }
+      const file = { path: found.path, text, added: false };
+      return save(project, name, [file], new Map([[found.path, shown]]));
     },
   );
 }

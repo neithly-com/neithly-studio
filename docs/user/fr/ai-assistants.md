@@ -114,7 +114,13 @@ environnement protégé. `call_route` et `send_event` agissent pour de bon sur l
 | `call_route`, `send_event` | Appellent une route ou émettent un événement sur Dev, par son mode test     |
 | `read_rows`                | Les lignes d'une table (aussi en lecture seule)                             |
 
-`create_table` accepte aussi `unique` sur une colonne et des `indexes` sur plusieurs.
+`create_table` accepte aussi `unique` sur une colonne et des `indexes` sur plusieurs ; `edit_table`
+ajoute une colonne, une unicité ou un index à une table qui existe, et `create_workflows` crée
+plusieurs workflows en un appel.
+
+`write_file` ne vérifie les types que sur demande : avec `check: true`, il lance les vérifications de
+la branche avec ses brouillons et rend leur sortie. Il signale aussi un workflow qui lit l'heure ou
+tire un nombre au hasard par une fonction d'aide.
 
 ## Derrière un proxy
 
