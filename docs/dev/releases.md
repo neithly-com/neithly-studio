@@ -36,8 +36,9 @@ e2e, for the pull request of the release), the image, the installers and the Roa
 several merges at once.
 
 If that job fails before `staging` moved, promote by hand, with the command below. If it moved but
-something did not start, start it from the Actions tab, on `staging`. Running the job again works too,
-but only when no newer run of `dev` waits: it would take its place.
+something did not start (`ci.yml`, `image.yml`, `desktop.yml` or `project-status.yml`), start it by
+name: `gh api -X POST repos/neithly-com/nocode-platform/actions/workflows/<file>/dispatches -f ref=staging`.
+Running the job again works too, but only when no newer run of `dev` waits: it would take its place.
 
 ```bash
 pnpm promote            # the last commit of dev

@@ -20,10 +20,11 @@ concurrency:
   # A new push to a pull request replaces its run; each commit of main has a group, and a run,
   # of its own. dev has one group, never cancelled: the run in progress ends, and GitHub keeps only
   # the newest of those that wait. The merges in between were tested in the queue, and the newest
-  # holds them all (ADR 0064).
+  # holds them all (ADR 0064). A newer promotion replaces the run of staging.
   group: >-
     ci-${{ github.event_name == 'pull_request' && github.ref
     || github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dev'
+    || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/staging' && 'staging'
     || github.sha }}
   cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/dev' }}
 
