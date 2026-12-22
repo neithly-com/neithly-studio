@@ -71,6 +71,7 @@ describe("the document of the routes of the projects", () => {
       insertEnvironmentRow: written("201"),
       insertEnvironmentRows: written("201"),
       updateEnvironmentRow: written("200"),
+      changePersonAccess: written("200"),
       deleteEnvironmentRows: written("200"),
       readEnvironmentHealth: ["200", "400", "404", "409"],
       readEnvironmentPlan: ["200", "400", "404", "409"],

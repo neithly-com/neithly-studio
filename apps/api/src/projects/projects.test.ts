@@ -47,6 +47,9 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { WebSocket, WebSocketServer } from "ws";
 
+import { ProjectAccess } from "#src/accounts/project-access";
+import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
+import { SessionReader } from "#src/accounts/signed-in.guard";
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
 import { DevService } from "#src/projects/dev/dev.service";
@@ -323,6 +326,7 @@ let mode:
   | "no-docs"
   | "not-openapi"
   | "writes-closed"
+  | "writes-lost"
   | "refuses-values"
   | "before-15" = "ok";
 const received: { path: string; query: string; authorization: string | undefined }[] = [];
@@ -353,6 +357,9 @@ function serveWrite(
       keys?: unknown[];
       values?: Record<string, unknown>;
       rows?: Record<string, unknown>[];
+      id?: string;
+      role?: string | null;
+      blocked?: boolean;
     };
     written.push({
       method: incoming.method ?? "",
@@ -363,6 +370,15 @@ function serveWrite(
     });
     if (mode === "writes-closed") {
       return answer(403, { statusCode: 403, message: "Writing the data is closed here" });
+    }
+    if (mode === "writes-lost") {
+      return void incoming.socket.destroy();
+    }
+    if (path === "/admin/v1/people" && incoming.method === "PATCH") {
+      const { id, role = null, blocked = false } = body;
+      return id === "lea"
+        ? answer(200, { id, role, blocked })
+        : answer(404, { statusCode: 404, message: "No such person" });
     }
     if (mode === "refuses-values") {
       return answer(400, {
@@ -478,7 +494,7 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   if (revision2 && path === "/admin/v1/meta") {
     // Before revision 15: the data without a filter `in`, rows added by the hundred, nor what
     // deleting a row does to those that point at it.
-    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups"];
+    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people"];
     return answer(200, {
       ...meta,
       revision: 2,
@@ -3197,6 +3213,165 @@ describe("the projects of the platform and their environments", () => {
       expect(written).toEqual([]);
       // Its rows are still read.
       await api().get(orders).expect(200);
+    });
+
+    describe("the access of a person who signs in to the applications (revision 25)", () => {
+      /** A protected environment, where the rows are read only, and the address of its people. */
+      async function protectedPeople() {
+        const { projectId, environmentId } = await deployedAt([
+          { slug: "api", url: `${adminUrl}/r2/api` },
+        ]);
+        await db
+          .update(environmentsTable)
+          .set({ protected: true })
+          .where(eq(environmentsTable.id, environmentId));
+        return { projectId, people: `/projects/${projectId}/environments/${environmentId}/people` };
+      }
+
+      /**
+       * The log, whose lines ask an account of the database, which no request of this file has: its
+       * last line is written in the name of the project instead, in the transaction it is given.
+       */
+      function watchLog(projectId: string) {
+        const lines: SecurityNote[] = [];
+        const note = vi.spyOn(app.get(SecurityLog), "note").mockImplementation(async (line, tx) => {
+          lines.push(line);
+          await tx!
+            .update(projectsTable)
+            .set({ name: "logged" })
+            .where(eq(projectsTable.id, projectId));
+        });
+        onTestFinished(() => note.mockRestore());
+        const kept = async () => {
+          const [project] = await db
+            .select({ name: projectsTable.name })
+            .from(projectsTable)
+            .where(eq(projectsTable.id, projectId));
+          return project!.name === "logged";
+        };
+        return { lines, kept };
+      }
+
+      it("changes it in a protected environment, sent once, with a line of the log for each change", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { lines, kept } = watchLog(projectId);
+
+        const { body } = await api()
+          .patch(people)
+          .set("user-agent", "a-browser")
+          .send({ id: "lea", role: "manager", blocked: true })
+          .expect(200);
+
+        expect(body).toEqual({ id: "lea", role: "manager", blocked: true });
+        expect(written).toEqual([
+          {
+            method: "PATCH",
+            path: "/r2/api/admin/v1/people",
+            type: "application/json",
+            authorization: `Bearer ${KEY}`,
+            body: { id: "lea", role: "manager", blocked: true },
+          },
+        ]);
+        const by = {
+          accountId: TEST_ACCOUNT.id,
+          email: TEST_ACCOUNT.email,
+          userAgent: "a-browser",
+        };
+        expect(lines).toEqual([
+          { ...by, kind: "app_role_given", detail: "manager · lea · Boutique / Staging" },
+          { ...by, kind: "app_person_blocked", detail: "lea · Boutique / Staging" },
+        ]);
+        expect(await kept()).toBe(true);
+      });
+
+      it.each([
+        [{ role: null }, "app_role_removed"],
+        [{ blocked: false }, "app_person_unblocked"],
+      ])("says %j in the log, and nothing of what stays as it is", async (change, kind) => {
+        const { projectId, people } = await protectedPeople();
+        const { lines } = watchLog(projectId);
+
+        await api()
+          .patch(people)
+          .send({ id: "lea", ...change })
+          .expect(200);
+
+        expect(lines.map((line) => line.kind)).toEqual([kind]);
+      });
+
+      it.each(["developer", "reader"] as const)("refuses a %s, without asking it", async (role) => {
+        const { people } = await protectedPeople();
+        const read = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, role });
+        onTestFinished(() => read.mockRestore());
+        // Assigned to the project: one who is not gets its 404 (project-access.test.ts).
+        const assigned = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+        onTestFinished(() => assigned.mockRestore());
+
+        await api().patch(people).send({ id: "lea", role: "manager" }).expect(403);
+
+        expect(written).toEqual([]);
+      });
+
+      it("refuses the API key of an admin, without asking it", async () => {
+        const { people } = await protectedPeople();
+        const read = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, viaKey: true });
+        onTestFinished(() => read.mockRestore());
+
+        await api().patch(people).send({ id: "lea", role: "manager" }).expect(403);
+
+        expect(written).toEqual([]);
+      });
+
+      it.each([[{}], [{ role: "" }], [{ role: "manager", name: "Mallory" }]])(
+        "refuses the change %j, without asking it",
+        async (change) => {
+          const { people } = await protectedPeople();
+
+          await api()
+            .patch(people)
+            .send({ id: "lea", ...change })
+            .expect(400);
+
+          expect(written).toEqual([]);
+        },
+      );
+
+      it("leaves no line in the log for a change the project refuses", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+
+        await api().patch(people).send({ id: "nobody", blocked: true }).expect(404);
+
+        expect(await kept()).toBe(false);
+      });
+
+      it("keeps the line when the answer is lost: the change may have been made", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        mode = "writes-lost";
+
+        const { body } = await api().patch(people).send({ id: "lea", blocked: true }).expect(424);
+
+        expect(body.problem).toBe("unreachable");
+        expect(written).toHaveLength(1);
+        expect(await kept()).toBe(true);
+      });
+
+      it("does not send it to a project without this route", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        mode = "before-15";
+
+        const { body } = await api().patch(people).send({ id: "lea", blocked: true }).expect(424);
+
+        expect(body.problem).toBe("outdated");
+        expect(written).toEqual([]);
+        expect(await kept()).toBe(false);
+      });
     });
 
     it("relays a project that does not write its data, or refuses the values sent", async () => {
