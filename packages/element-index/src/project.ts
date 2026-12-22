@@ -4,7 +4,7 @@ import { turnProblems } from "./one-at-a-time";
 import { placeOf, withoutExtension } from "./places";
 import { readFile } from "./read-file";
 import { type KnownElement, resolveWorkflow } from "./resolve";
-import { capturedRoutes } from "./routes";
+import { capturedRoutes, unservedRoutes } from "./routes";
 import { said, type Said } from "./say";
 import type {
   IndexedElement,
@@ -212,7 +212,15 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   );
 
   problems.push(...columnsGoneForOldVersions(elements));
-  problems.push(...capturedRoutes(read.flatMap((file) => file.routes ?? [])));
+  const routes = read.flatMap((file) => file.routes ?? []);
+  problems.push(...capturedRoutes(routes));
+  // An old version starts no run, and keeps the route it had.
+  problems.push(
+    ...unservedRoutes(
+      workflows.filter((workflow) => !KEPT_VERSION.test(workflow.path)),
+      routes,
+    ),
+  );
   return { elements, problems };
 }
 

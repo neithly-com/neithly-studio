@@ -3,7 +3,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { classes, classInfoOf, decoratorSettings, kindOfPath } from "./read-file";
 import { said } from "./say";
 import { argumentsOf, type Source } from "./syntax";
-import type { CodeFlow, Location, Problem } from "./types";
+import type { CodeFlow, Location, Problem, Trigger } from "./types";
 import { outlineOf } from "./workflow";
 
 /** A controller file: the routes Nest registers, in the order of its methods. */
@@ -147,6 +147,41 @@ const applicationOf = (path: string) => /^apps\/([^/]+)\//.exec(path)?.[1];
 
 /** A route as a sentence names it: « GET /orders/:id ». */
 const nameOf = (route: IndexedRoute) => `${route.method} ${route.route}`;
+
+/**
+ * The HTTP workflows that declare a route no controller of their application serves: the code
+ * compiles, and the route answers 404. The method of the controller is what Nest registers.
+ */
+export function unservedRoutes(
+  workflows: readonly { path: string; at: Location; trigger: Trigger }[],
+  routes: readonly IndexedRoute[],
+): Problem[] {
+  return workflows.flatMap(({ path, at, trigger }): Problem[] => {
+    const app = applicationOf(path);
+    if (app === undefined || trigger.type !== "http") return [];
+    const { method, path: declared } = trigger;
+    if (method === undefined || declared === undefined) return [];
+    // With no controller read in the application, its routes may be served in another way.
+    if (!routes.some((route) => applicationOf(route.path) === app)) return [];
+    const served = routes.some(
+      (route) =>
+        applicationOf(route.path) === app &&
+        (route.method === method.toUpperCase() || route.method === "ALL") &&
+        sameRoute(route.route, declared),
+    );
+    if (served) return [];
+    const route = `${method.toUpperCase()} ${normalRoute(declared)}`;
+    return [
+      {
+        severity: "warning",
+        code: "route-not-served",
+        ...said("problem.routeNotServed", { route }),
+        path,
+        at,
+      },
+    ];
+  });
+}
 
 /**
  * A route another one takes, which never gets a request (step 9 of the design): an error when
