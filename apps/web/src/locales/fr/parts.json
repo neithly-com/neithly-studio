@@ -622,6 +622,7 @@
   "origins": {
     "row": "ligne de {{table}}",
     "input": "Entrée",
+    "user": "Utilisateur connecté",
     "parameter": "Paramètres",
     "step": "Étapes",
     "wait": "Événements reçus",

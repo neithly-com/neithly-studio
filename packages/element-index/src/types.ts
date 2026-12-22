@@ -54,13 +54,14 @@ export interface MissingRow {
 }
 
 /**
- * A name a value can refer to at a place: the input of `run`, a parameter of the function the
+ * A name a value can refer to at a place: the input of `run`, the signed-in user of its route
+ * (`user`, ADR 0069), a parameter of the function the
  * place is in, the result of a step, an event waited for, the item of a loop, or another variable.
  */
 export interface ScopeName {
   name: string;
   /** `module`: a name the file imports or declares at its top level, known to all of it. */
-  origin: "input" | "parameter" | "step" | "wait" | "loop" | "variable" | "module";
+  origin: "input" | "user" | "parameter" | "step" | "wait" | "loop" | "variable" | "module";
   /** Its type, when the code writes it: `Input`, `string`. */
   type?: string;
   /**
@@ -498,6 +499,8 @@ export interface IndexedWorkflow {
   version: number;
   emptyAnswer?: EmptyAnswer;
   trigger: Trigger;
+  /** Whether its class says it takes the signed-in user of its route (ADR 0069). */
+  takesCaller?: true;
   /** In Markdown: a string, or a template with no `${}` (on several lines). */
   description?: string;
   /** Whether a run that fails undoes what its steps did; absent, the engine's default: yes. */

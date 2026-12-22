@@ -1,19 +1,30 @@
+import type { SyntaxNode } from "@lezer/common";
+
 import { syncImports } from "./edit-imports";
 import { edited } from "./edit-module";
 import { Refusal, refuse, type Writer } from "./edit-writer";
 import { classes } from "./read-file";
+import { dropCaller, giveCaller, USER_GUARD } from "./route-caller";
 import { say } from "./say";
 import { children } from "./syntax";
 
-// Who may call the route of a workflow (ADR 0041), as its controller says it: `@ForKey()` on the
-// method that runs the workflow, which the key of the API guards. Read and changed in the text of
+// Who may call the route of a workflow (ADR 0041), as its controller says it, on the method that runs
+// the workflow: `@ForKey()`, which the key of the API guards, or `@ForUser()`, which asks for a
+// signed-in user (ADR 0069) and gives it to the workflow. Read and changed in the text of
 // the controller, the one place that says it, so that the Code view and the settings agree.
 
-export type RouteAccess = "key" | "public";
+export type RouteAccess = "key" | "user" | "public";
 
 const KEY_GUARD = "#src/apps/api-key.guard";
 
-/** The method of a controller that runs `workflow`, with its `@ForKey()` if it has one. */
+interface Guarded {
+  access: "key" | "user";
+  guard: SyntaxNode;
+}
+
+const GUARDS = { key: "ForKey", user: "ForUser" } as const;
+
+/** The method of a controller that runs `workflow`, and the decorator that guards it if one does. */
 export function methodOf(writer: Writer, workflow: string) {
   const call = new RegExp(String.raw`\.run\(\s*${workflow}\b`);
   for (const declared of classes(writer.source)) {
@@ -21,8 +32,13 @@ export function methodOf(writer: Writer, workflow: string) {
       if (member.name !== "MethodDeclaration") continue;
       if (!call.test(writer.source.of(member))) continue;
       const decorators = member.getChildren("Decorator");
-      const key = decorators.find((decorator) => /^@ForKey\b/.test(writer.source.of(decorator)));
-      return { declared, member, decorators, key };
+      const guarded = (["key", "user"] as const).flatMap((access) => {
+        const guard = decorators.find((decorator) =>
+          new RegExp(`^@${GUARDS[access]}\\b`).test(writer.source.of(decorator)),
+        );
+        return guard ? [{ access, guard }] : [];
+      });
+      return { declared, member, decorators, ...(guarded[0] as Partial<Guarded> | undefined) };
     }
   }
   return undefined;
@@ -38,15 +54,16 @@ export function routeAccessOf(
 ): RouteAccess | undefined {
   const [, access] = edited(controller.path, controller.text, (writer) => {
     const found = methodOf(writer, workflow);
-    return found === undefined ? undefined : found.key ? "key" : "public";
+    return found && (found.access ?? "public");
   });
   return access;
 }
 
 /**
- * The controller with the route that runs `workflow` protected by the key (`@ForKey()` after its
- * other decorators, and its import) or public (the decorator and its import gone, if nothing else
- * reads it). The text as it was when there is nothing to change.
+ * The controller with the route that runs `workflow` guarded as asked: `@ForKey()` or `@ForUser()`
+ * after its other decorators, or neither for a public one. A route that asks for a signed-in user
+ * gives it to its workflow ({@link withCaller}), and no longer does once it asks for none. The
+ * text as it was when there is nothing to change.
  */
 export function withRouteAccess(
   controller: { path: string; text: string },
@@ -56,21 +73,28 @@ export function withRouteAccess(
   try {
     const [text] = edited(controller.path, controller.text, (writer) => {
       const found = methodOf(writer, workflow);
-      if (!found) return refuse(say("access.noRoute", { workflow }));
-      if (access === "key" && !found.key) {
-        const last = found.decorators.at(-1);
-        if (!last) return refuse(say("access.noRoute", { workflow }));
-        // Under the last decorator, at its own indentation.
-        const lineStart = writer.text.lastIndexOf("\n", last.from) + 1;
-        const indent = /^[ \t]*/.exec(writer.text.slice(lineStart, last.from))?.[0] ?? "";
-        writer.change(last.to, last.to, `\n${indent}@ForKey()`);
-        syncImports(writer, [], ["ForKey"], KEY_GUARD);
-      } else if (access === "public" && found.key) {
-        const from = writer.text.lastIndexOf("\n", found.key.from);
-        writer.change(from, found.key.to, "");
-        syncImports(writer, [found.key], [], KEY_GUARD);
+      const last = found?.decorators.at(-1);
+      if (!found || !last) return refuse(say("access.noRoute", { workflow }));
+      const { member, guard, access: now = "public" } = found;
+      if (now === access) return;
+      const removed: { from: number; to: number }[] = [];
+      if (now === "user") removed.push(...dropCaller(writer, member, workflow));
+      if (guard) removed.push(guard);
+      let names: string[] = [];
+      if (access === "public") {
+        writer.change(writer.text.lastIndexOf("\n", guard!.from), guard!.to, "");
+      } else {
+        const written = `@${GUARDS[access]}()`;
+        if (guard) writer.change(guard.from, guard.to, written);
+        else {
+          // Under the last decorator, at its own indentation.
+          const lineStart = writer.text.lastIndexOf("\n", last.from) + 1;
+          const indent = /^[ \t]*/.exec(writer.text.slice(lineStart, last.from))?.[0] ?? "";
+          writer.change(last.to, last.to, `\n${indent}${written}`);
+        }
+        names = access === "user" ? giveCaller(writer, member, workflow) : ["ForKey"];
       }
-      return undefined;
+      syncImports(writer, removed, names, access === "user" ? USER_GUARD : KEY_GUARD);
     });
     return { text };
   } catch (error) {
