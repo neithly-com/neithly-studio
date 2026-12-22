@@ -206,8 +206,35 @@ describe("installing a module", () => {
       .extensions["neithly-com--basic-auth"]!;
     expect(env).toEqual([
       { name: "BASIC_AUTH_SECRET", secret: true, generate: 32 },
-      { name: "BASIC_AUTH_TOKEN_TTL", secret: false },
+      { name: "BASIC_AUTH_TOKEN_TTL", secret: false, default: "3600" },
     ]);
+  });
+
+  it("moves a variable left at its default to the default of the new version, not one typed over", () => {
+    const first = applied(PROJECT, install(PROJECT).changes);
+    const newer = plan(true);
+    const next = {
+      ...newer,
+      operations: newer.operations.map((each) =>
+        each.op === "env" && each.default !== undefined ? { ...each, default: "60" } : each,
+      ),
+    };
+    const example = (project: Record<string, string>) =>
+      applied(project, install(project, { plan: next }).changes)["apps/api/.env.example"];
+
+    expect(example(first)).toContain("\nBASIC_AUTH_TOKEN_TTL=60\n");
+    // Whatever ends the line.
+    const windows = first["apps/api/.env.example"]!.trimEnd().replaceAll("\n", "\r\n");
+    expect(example({ ...first, "apps/api/.env.example": windows })).toMatch(
+      /TOKEN_TTL=60(\r|\n|$)/,
+    );
+    const typed = {
+      ...first,
+      "apps/api/.env.example": first["apps/api/.env.example"]!.replace("=3600", "=120"),
+    };
+    expect(example(typed) ?? typed["apps/api/.env.example"]).toContain(
+      "BASIC_AUTH_TOKEN_TTL=120\n",
+    );
   });
 
   it("writes the table under the name and the column names the person gave, kept through an update", () => {

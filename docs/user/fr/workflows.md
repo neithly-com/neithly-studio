@@ -80,7 +80,8 @@ deux étapes.
   **Lancer un workflow**, ni autre transaction : le menu ne les y propose pas, et l'éditeur signale celui
   qui est écrit dans le code. Pour démarrer quelque chose une fois les écritures gardées, faites
   **Émettre** un événement par le bloc.
-- Un appel HTTP y est signalé : défaire le bloc ne défait pas l'appel. Faites-le avant ou après.
+- Un appel HTTP y est signalé, y compris celui d'une étape d'une fonction ou d'un nœud d'extension :
+  défaire le bloc ne défait pas l'appel. Faites-le avant ou après.
 - Il ne contient pas non plus de **Défaire** : une étape qui échoue défait déjà tout le bloc.
 - Une étape y est essayée une seule fois, quel que soit son nombre d'essais.
 - Dans le code, n'y changez pas une variable déclarée dehors : un run qui reprend après l'échec du bloc
@@ -92,6 +93,8 @@ Une étape écrite avec `transactional: true` marche comme avant.
 
 1. **Mettez chaque effet dans une étape.** Après un plantage, le code hors des étapes tourne à
    nouveau. Lire l'horloge, tirer un nombre au hasard et appeler un service vont dans une étape.
+   L'éditeur les signale dans `run`, y compris quand c'est une fonction du fichier, ou d'un fichier
+   importé, qui le fait.
 2. **Une étape peut tourner deux fois.** Si le processus s'arrête après l'effet et avant
    l'enregistrement, l'étape recommence. Donnez au service la clé d'idempotence de l'étape
    (`stepInfo().idempotencyKey`), ou rendez l'étape transactionnelle quand elle n'écrit que dans
@@ -108,7 +111,9 @@ Une étape écrite avec `transactional: true` marche comme avant.
    objet passent l'une après l'autre, les autres n'attendent pas ; après 10 secondes, une demande
    reçoit 409, qui veut dire « réessayez ». Le panneau Problèmes le propose en un clic
    (« Protéger par item_id »). Une ligne qui ne doit exister qu'une fois, comme un compte par e-mail,
-   prend une colonne unique. Le panneau Problèmes vous prévient quand il reconnaît ce cas.
+   prend une colonne unique. Le panneau Problèmes vous prévient quand il reconnaît ce cas. Il cesse une fois que l'étape verrouille la
+   ligne dont elle dépend (`select … for update`), la revérifie puis écrit, le tout dans une
+   transaction.
 
 ## Ce qu'une route refuse
 

@@ -656,6 +656,36 @@ describe("the editor of a project", () => {
       .toBeVisible();
   });
 
+  it("warns of a clock read in a file the workflow imports (#1218)", async () => {
+    resetDrafts();
+    onTestFinished(resetDrafts);
+    const path = "apps/orders/src/book.workflow.ts";
+    const time: Record<string, string> = {
+      [path]:
+        'import { clinicDay } from "#src/clinic-time";\n\nexport class BookWorkflow {\n  async run() {\n    clinicDay();\n  }\n}\n',
+      "apps/orders/src/clinic-time.ts": "export const clinicDay = () => new Date();\n",
+    };
+    worker.use(
+      http.get("*/projects/:projectId/repository/file", ({ request }) => {
+        const asked = new URL(request.url).searchParams.get("path")!;
+        const content = time[asked]!;
+        return HttpResponse.json({
+          branch: "main",
+          path: asked,
+          sha: "a".repeat(40),
+          commit: HEAD,
+          size: content.length,
+          encoding: "utf-8",
+          content,
+        });
+      }),
+    );
+    const screen = await renderApp(`${editor}?path=${encodeURIComponent(path)}`);
+
+    await expect.element(screen.getByText(/clinicDay\(\)/).last()).toBeVisible();
+    await expect.element(screen.getByText(/dans run|à chaque reprise/).first()).toBeVisible();
+  });
+
   it("sizes the height of the list of elements by its top edge, and keeps it (#495)", async () => {
     resetDrafts();
     onTestFinished(resetDrafts);

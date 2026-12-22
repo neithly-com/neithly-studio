@@ -149,6 +149,26 @@ describe("expectedVariables", () => {
     expect(expectedVariables(input)).not.toContain("GITHUB_AUTH_CLIENT_ID");
   });
 
+  it("expects a variable whose value was typed over its default, or that had none (#1177)", () => {
+    const recorded = JSON.stringify({
+      version: 1,
+      extensions: {
+        demo: {
+          apps: ["api"],
+          env: [
+            { name: "TTL", secret: false, default: "3600" },
+            { name: "CLIENT_ID", secret: false, default: null },
+          ],
+        },
+      },
+    });
+    const expected = (written: string) =>
+      expectedVariables({ ...none, lock: recorded, example: written });
+
+    expect(expected("TTL=3600\nCLIENT_ID=\n")).toEqual(["CLIENT_ID"]);
+    expect(expected("TTL=60\nCLIENT_ID=abc\n")).toEqual(["TTL", "CLIENT_ID"]);
+  });
+
   it("expects API_KEY when a route of the application asks the key", () => {
     expect(expectedVariables({ ...none, asksKey: true })).toEqual([
       "BASIC_AUTH_TOKEN_TTL",
