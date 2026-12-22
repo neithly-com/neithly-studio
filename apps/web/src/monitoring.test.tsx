@@ -25,6 +25,7 @@ import { PREFERENCES_KEY } from "#src/lib/preferences";
 import {
   health,
   LOCAL,
+  onTheTool,
   localRepository,
   MAIN_API,
   noRepository,
@@ -243,6 +244,17 @@ describe("the monitoring of an environment", () => {
     await expect
       .element(panelOf(screen, "Applications").getByRole("cell", { name: "http://localhost:3000" }))
       .toBeVisible();
+  });
+
+  it("says an application of Dev is called from the tool only, in place of its address (ADR 0020)", async () => {
+    worker.use(getListProjectsMockHandler({ projects: [onTheTool(boutique)] }));
+    const screen = await renderApp(pageOf("local"));
+    const applications = panelOf(screen, "Applications");
+
+    await expect
+      .element(applications.getByRole("cell", { name: "Depuis l'outil seulement", exact: true }))
+      .toBeVisible();
+    await expect.element(applications.getByText(/127\.0\.0\.1/)).not.toBeInTheDocument();
   });
 
   it("details each application: its state, its address, and what its check says", async () => {
