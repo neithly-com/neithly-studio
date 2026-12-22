@@ -5,6 +5,7 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { withTypedNodeCalls } from "@repo/element-index";
 import {
   type InstallResult,
   type LockedExtension,
@@ -413,7 +414,65 @@ export class ProjectExtensionsService {
       const change = result.changes.find((each) => each.path === merge.path);
       if (change) change.content = merged.content;
     }
+    if (result.problems.length === 0) {
+      result.changes.push(
+        ...(await this.typedCalls(projectId, body.branch, slug, result, project)),
+      );
+    }
     return { result, settings, key, plan, installed, previous, conflicts };
+  }
+
+  /**
+   * The workflows and the functions of the applications of the module whose calls
+   * `runExtensionNode("…", "…", …)` become `BasicAuth.hashPassword(…)`, which the install writes in
+   * their `src/extensions.ts` (ADR 0068).
+   */
+  private async typedCalls(
+    projectId: string,
+    branch: string,
+    slug: string,
+    { changes, lock, warnings }: InstallResult,
+    project: ReadonlyMap<string, string>,
+  ) {
+    const apps = lock.extensions[slug]?.apps ?? [];
+    const nodes = Object.entries(lock.extensions)
+      .filter(([, locked]) => locked.apps.some((app) => apps.includes(app)))
+      .flatMap(([key, locked]) => locked.nodes.map((node) => `packages/${key}/${node.file}`));
+    if (nodes.length === 0) return [];
+    const found = await this.executor.search(projectId, {
+      branch,
+      query: "runExtensionNode(",
+      caseSensitive: true,
+      wholeWord: false,
+      regex: false,
+      drafts: [],
+    });
+    // They still run: a search cut short keeps no one from adding the extension. `partial` is not
+    // said: a large image is enough for it, and would warn of nothing on every change.
+    if (found.timedOut || found.truncated) {
+      warnings.push(
+        "some calls of runExtensionNode may keep that form: the search of the project was cut short",
+      );
+    }
+    const callers = found.files
+      .map((file) => file.path)
+      .filter((path) => apps.some((app) => path.startsWith(`apps/${app}/`)))
+      .filter((path) => /\.(workflow|function)\.ts$/.test(path));
+    if (callers.length === 0) return [];
+    const written = new Map(changes.map((change) => [change.path, change.content]));
+    const files = await Promise.all(
+      [...apps.map((app) => `apps/${app}/src/extensions.ts`), ...nodes, ...callers].map(
+        async (path) => ({
+          path,
+          text:
+            written.get(path) ??
+            project.get(path) ??
+            (await this.read(projectId, branch, path)) ??
+            "",
+        }),
+      ),
+    );
+    return withTypedNodeCalls(files).map(({ path, text }) => ({ path, content: text }));
   }
 
   /**
