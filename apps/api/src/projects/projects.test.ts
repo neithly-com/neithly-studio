@@ -3230,7 +3230,7 @@ describe("the projects of the platform and their environments", () => {
 
       /**
        * The log, whose lines ask an account of the database, which no request of this file has: its
-       * last line is written in the name of the project instead, in the transaction it is given.
+       * lines are kept by the name of the project instead, in the transaction they are given.
        */
       function watchLog(projectId: string) {
         const lines: SecurityNote[] = [];
@@ -3240,8 +3240,21 @@ describe("the projects of the platform and their environments", () => {
             .update(projectsTable)
             .set({ name: "logged" })
             .where(eq(projectsTable.id, projectId));
+          return `line-${lines.length}`;
         });
-        onTestFinished(() => note.mockRestore());
+        const takeBack = vi
+          .spyOn(app.get(SecurityLog), "takeBack")
+          .mockImplementation(async (ids) => {
+            expect(ids).toEqual(lines.map((_, at) => `line-${at + 1}`));
+            await db
+              .update(projectsTable)
+              .set({ name: "Boutique" })
+              .where(eq(projectsTable.id, projectId));
+          });
+        onTestFinished(() => {
+          note.mockRestore();
+          takeBack.mockRestore();
+        });
         const kept = async () => {
           const [project] = await db
             .select({ name: projectsTable.name })
@@ -3339,6 +3352,24 @@ describe("the projects of the platform and their environments", () => {
           expect(written).toEqual([]);
         },
       );
+
+      // Read by another connection: a line still in a transaction would be lost with this server.
+      it("keeps the line before the change leaves", async () => {
+        const { projectId, people } = await protectedPeople();
+        const { kept } = watchLog(projectId);
+        const client = app.get(AdminClient);
+        const send = client.send.bind(client);
+        const before: boolean[] = [];
+        const sending = vi.spyOn(client, "send").mockImplementation(async (...asked) => {
+          before.push(await kept());
+          return send(...asked);
+        });
+        onTestFinished(() => sending.mockRestore());
+
+        await api().patch(people).send({ id: "lea", blocked: true }).expect(200);
+
+        expect(before).toEqual([true]);
+      });
 
       it("leaves no line in the log for a change the project refuses", async () => {
         const { projectId, people } = await protectedPeople();

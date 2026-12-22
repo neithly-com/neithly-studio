@@ -1,12 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type Db, environmentsTable, projectsTable } from "@repo/db";
 import { type EnvironmentParams, EnvironmentError } from "@repo/environment-reader";
-import {
-  type Account,
-  type AdminPersonAccess,
-  adminPersonAccessSchema,
-  type ChangePersonAccess,
-} from "@repo/schemas";
+import { type Account, adminPersonAccessSchema, type ChangePersonAccess } from "@repo/schemas";
 import { and, eq } from "drizzle-orm";
 
 import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
@@ -29,9 +24,9 @@ export class PeopleAccessService {
   ) {}
 
   /**
-   * Written in the log before it is sent, in one transaction: a change is never made without its
-   * line, and one the application refused leaves none. An answer that got lost keeps its line, as
-   * the change may have been made.
+   * Written in the log before it is sent, and kept there first: whatever stops this server, no
+   * change is made without its line. The lines are taken back when the application refused, and stay
+   * when its answer got lost, as the change may have been made.
    */
   async change(
     params: EnvironmentParams,
@@ -40,30 +35,26 @@ export class PeopleAccessService {
     userAgent: string | undefined,
   ) {
     const where = await this.nameOf(params);
-    const outcome = await this.db.transaction(async (tx): Promise<Outcome> => {
+    const lines = await this.db.transaction(async (tx) => {
+      const ids: string[] = [];
       for (const event of eventsOf(change, where)) {
-        await this.log.note(
-          { ...event, accountId: by.id, email: by.email, userAgent },
-          tx as unknown as Db,
-        );
+        const line = { ...event, accountId: by.id, email: by.email, userAgent };
+        ids.push(await this.log.note(line, tx as unknown as Db));
       }
-      let sent = false;
-      try {
-        const person = await this.health.write(params, async (target) => {
-          await this.admin.require(target, "people");
-          sent = true;
-          return this.admin.send(target, "PATCH", "people", change, adminPersonAccessSchema);
-        });
-        return { person };
-      } catch (error) {
-        if (sent && error instanceof EnvironmentError && MAYBE_MADE.has(error.problem)) {
-          return { lost: error };
-        }
-        throw error;
-      }
+      return ids;
     });
-    if ("lost" in outcome) throw outcome.lost;
-    return outcome.person;
+    let sent = false;
+    try {
+      return await this.health.write(params, async (target) => {
+        await this.admin.require(target, "people");
+        sent = true;
+        return this.admin.send(target, "PATCH", "people", change, adminPersonAccessSchema);
+      });
+    } catch (error) {
+      const maybeMade = sent && error instanceof EnvironmentError && MAYBE_MADE.has(error.problem);
+      if (!maybeMade) await this.log.takeBack(lines);
+      throw error;
+    }
   }
 
   /** « Boutique / Production », as the log says where it was. */
@@ -79,8 +70,6 @@ export class PeopleAccessService {
     return `${place.project} / ${place.environment}`;
   }
 }
-
-type Outcome = { person: AdminPersonAccess } | { lost: EnvironmentError };
 
 /** No answer, or one that cannot be read: the application may have written before. */
 const MAYBE_MADE: ReadonlySet<string> = new Set(["unreachable", "incompatible", "failed"]);
