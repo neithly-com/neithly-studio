@@ -794,6 +794,8 @@ export const applicationRouteSchema = z.object({
    * listed, marked « système ».
    */
   system: z.boolean(),
+  /** It asks for a signed-in user (ADR 0069): its document names the bearer token of the API. */
+  signedIn: z.boolean(),
   /** Its label, in a line. */
   summary: z.string().nullable(),
   /** Its documentation, in Markdown. */

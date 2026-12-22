@@ -523,7 +523,7 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   if (revision2 && path === "/admin/v1/meta") {
     // Before revision 15: the data without a filter `in`, rows added by the hundred, nor what
     // deleting a row does to those that point at it.
-    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people"];
+    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people", "test.as"];
     return answer(200, {
       ...meta,
       revision: 2,
@@ -10222,6 +10222,8 @@ describe("the test mode of an environment, relayed by the platform", () => {
 
   /** A project of revision 7, whose test mode is open unless a test closes it. */
   let devTestOpen = true;
+  /** A feature this Dev does not serve, its project being older. */
+  let devLacks: string | undefined;
   /** What the test mode of the fake app answers, by method and path (its query left out). */
   let devAnswers: Record<string, { status: number; body?: unknown; delayMs?: number }> = {};
   /** What the fake app was asked, its meta left out. */
@@ -10235,7 +10237,7 @@ describe("the test mode of an environment, relayed by the platform", () => {
       api: "admin",
       version: 1,
       revision: 7,
-      features: ADMIN_FEATURES.filter((feature) => !feature.startsWith("tables")),
+      features: ADMIN_FEATURES.filter((name) => !name.startsWith("tables") && name !== devLacks),
       limits: { runs: 100, steps: 2000 },
       now: "2026-12-09T10:00:00.000Z",
       app: { id: "api" },
@@ -10374,6 +10376,7 @@ describe("the test mode of an environment, relayed by the platform", () => {
 
   beforeEach(async () => {
     devTestOpen = true;
+    devLacks = undefined;
     devAnswers = {};
     devReceived.length = 0;
     app.get(AdminClient).forget();
@@ -10505,6 +10508,25 @@ describe("the test mode of an environment, relayed by the platform", () => {
         body: { method: "POST", path: "/orders", body: { product: 1 } },
       },
     ]);
+  });
+
+  it("calls a route as a person where the project can, and says to update one that cannot", async () => {
+    devAnswers = {
+      "POST /admin/v1/test/request": {
+        status: 200,
+        body: { status: 200, contentType: null, body: "", truncated: false, ms: 1 },
+      },
+    };
+    const asked = { method: "GET", path: "/me", as: "basic-auth:lea" };
+    await api().post(testOf("dev", "request")).send(asked).expect(200);
+    expect(devReceived.at(-1)).toMatchObject({ body: asked });
+
+    devReceived.length = 0;
+    devLacks = "test.as";
+    app.get(AdminClient).forget();
+    const { body } = await api().post(testOf("dev", "request")).send(asked).expect(424);
+    expect(body.problem).toBe("outdated");
+    expect(devReceived).toEqual([]);
   });
 
   it("checks what it sends before Dev is asked: 400, nothing sent", async () => {
