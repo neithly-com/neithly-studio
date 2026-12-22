@@ -151,7 +151,7 @@ export function MultiCombobox({
             if (!open && event.target instanceof HTMLInputElement) onKeyDown?.(event);
           }}
           className={cn(
-            "flex min-h-8 w-full flex-wrap items-center gap-1 rounded-lg border border-input bg-transparent px-1.5 py-1 transition-[color,background-color,border-color,box-shadow] duration-base focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 hover:border-muted-foreground has-aria-invalid:border-destructive dark:bg-input/14 pointer-coarse:min-h-11",
+            "flex min-h-8 w-full flex-wrap items-center gap-1 rounded-lg border border-input bg-transparent px-1.5 py-[calc(--spacing(1)-1px)] transition-[color,background-color,border-color,box-shadow] duration-base focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 hover:border-muted-foreground has-aria-invalid:border-destructive dark:bg-input/14 pointer-coarse:min-h-11",
             off && "pointer-events-none opacity-50",
             className,
           )}
