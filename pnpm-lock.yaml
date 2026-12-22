@@ -326,6 +326,9 @@ catalogs:
     cn:
       specifier: ^0.5.2
       version: 0.5.2
+    cron-parser:
+      specifier: 5.10.2
+      version: 5.10.2
     drizzle-kit:
       specifier: 1.0.0-rc.5
       version: 1.0.0-rc.5
@@ -906,6 +909,9 @@ importers:
       cn:
         specifier: 'catalog:'
         version: 0.5.2
+      cron-parser:
+        specifier: 'catalog:'
+        version: 5.10.2
       echarts:
         specifier: 'catalog:'
         version: 6.1.0

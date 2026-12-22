@@ -420,6 +420,9 @@ export class DraftsService {
           409,
           "file_exists",
           `${onBranch.path} is on ${body.branch} already`,
+          undefined,
+          // The console names it.
+          onBranch.path,
         );
       }
     }
@@ -450,6 +453,8 @@ export class DraftsService {
             409,
             "file_exists",
             `${draft.path} has a draft on ${body.branch} already`,
+            undefined,
+            draft.path,
           );
         }
         saved.push(draftOf(row));

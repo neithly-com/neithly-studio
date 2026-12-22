@@ -12,6 +12,8 @@
     "transactionSleep": "Une transaction ne peut pas attendre : la base resterait bloquée pendant la pause. Ajoutez la pause avant ou après.",
     "transactionWait": "Une transaction ne peut pas attendre un événement : la base resterait bloquée pendant ce temps. Attendez-le avant ou après.",
     "transactionLaunch": "Une transaction ne lance pas de workflow : il tournerait même si elle est défaite. Émettez un événement, ou lancez-le après.",
+    "lockOutsideTransaction": "Un verrou est relâché dès qu'il est pris, hors d'une transaction. Ajoutez-le dans un bloc Transaction.",
+    "lockScope": "{{name}} n'est pas un nom pour ce dont la valeur est : lettres et chiffres, comme objets ou membres.",
     "transactionNested": "Une transaction n'en contient pas d'autre : ajoutez les étapes à celle-ci.",
     "notFunctionStep": "« {{function}}.{{method}} » n'est pas une étape de fonction.",
     "afterEnd": "Rien ne s'exécute après un return, un échec, un break ou un continue : ajoutez le nœud avant.",
@@ -229,6 +231,9 @@
     "pathTwice": "Le paramètre :{{name}} est deux fois dans le chemin.",
     "pathCharacters": "Le chemin ne prend que des lettres sans accent, des chiffres, des tirets, des points, ~ et /.",
     "eventElsewhere": "L'événement {{name}} est d'une autre application.",
+    "schedule": "Un horaire est une expression cron de cinq champs : minute, heure, jour du mois, mois, jour de la semaine.",
+    "timezone": "Aucun fuseau horaire ne s'appelle {{timezone}}.",
+    "noSchedules": "Le moteur de workflows de ce projet ne sait pas encore lancer un workflow à heure fixe. Mettez à jour le code de l'outil, dans les réglages du projet, puis créez-le de nouveau.",
     "controllerNotImported": "Le contrôleur {{name}} n'est pas importé d'un fichier du projet : ajoutez la route dans la vue Code.",
     "noClassIn": "Le fichier {{path}} n'a pas de classe {{name}}.",
     "controllerMethod": "Le contrôleur {{name}} a déjà une méthode {{method}}.",
@@ -253,6 +258,7 @@
     "list": "La liste",
     "condition": "La condition",
     "subject": "Ce que le Selon examine",
+    "lockValue": "La valeur à attendre",
     "conflict": "Ce qu'il faut faire quand la ligne existe",
     "caseLabel": "La valeur du cas",
     "ofColumn": "La valeur de {{column}}",
@@ -382,6 +388,10 @@
     "checkExpression": "Une contrainte s'écrit sur value (value.prix >= 0), avec des nombres, du texte, + - * / %, des comparaisons, && || et ! : « {{text}} » n'est pas lu.",
     "indexNoColumn": "Une unicité ou un index couvre au moins une colonne.",
     "indexColumn": "La colonne {{name}} n'est pas dans cette table.",
+    "indexExists": "La table a déjà {{name}}.",
+    "ignoreCaseColumn": "Seule une colonne de texte peut ignorer la casse : {{name}} n'en est pas une.",
+    "ignoreCaseNoText": "Pour ignorer la casse, il faut au moins une colonne de texte.",
+    "ignoreCaseKept": "Une unicité sur {{name}} ignore la casse : retirez-la avant de changer son type.",
     "indexName": "{{name}} n'est pas un nom que peut avoir un index : lettres, chiffres et tirets bas.",
     "columnMoved": "Cette colonne n'est plus où l'index la lisait : relisez le fichier.",
     "keyInCode": "La clé de la table se change dans la vue Code.",
@@ -475,6 +485,7 @@
     "httpInTransaction": "{{step}} fait un appel HTTP dans sa transaction, qui reste ouverte pendant l'appel.",
     "pauseInTransaction": "Une transaction ne peut pas attendre : la base resterait bloquée pendant la pause. Sortez-la du bloc.",
     "waitInTransaction": "Une transaction ne peut pas attendre un événement : la base resterait bloquée pendant ce temps. Sortez l'attente du bloc.",
+    "lockOutsideTransaction": "Un verrou dure jusqu'à la fin de sa transaction : hors d'une, il est relâché aussitôt. Mettez le verrou dans un bloc Transaction.",
     "launchInTransaction": "Une transaction ne lance pas de workflow : il tournerait même si elle est défaite. Émettez un événement, ou lancez-le après le bloc.",
     "rollbackInTransaction": "Pas de rollback() dans une transaction : une étape qui échoue défait déjà tout le bloc.",
     "nestedTransaction": "Une transaction n'en contient pas d'autre : mettez ses étapes directement dans la première.",
@@ -510,7 +521,7 @@
     "routeMaybeCaptured": "La route {{route}} peut ne jamais recevoir de requête : {{other}}, dans {{file}}, les prend toutes si son module est déclaré avant. Donnez-leur des chemins qui ne se recouvrent pas.",
     "turnField": "{{name}} fait passer ses runs un par un par {{field}}, qui n'est pas un champ de son entrée : tous attendent les uns derrière les autres. Choisissez un champ dans ses réglages.",
     "readThenWrite": {
-      "insert": "Si {{name}} est lancé deux fois en même temps, les deux peuvent ajouter une ligne dans {{table}}. Dans l'étape qui l'ajoute, relisez avec un verrou sur la ligne dont dépend la décision (`select … for update`), pour que la seconde attende et décide sur ce que la première a écrit.",
+      "insert": "Si {{name}} est lancé deux fois en même temps, les deux peuvent ajouter une ligne dans {{table}}. Mettez ses étapes dans un bloc Transaction et ajoutez d'abord « Attendre son tour » sur la valeur dont dépend la décision (un objet, un membre), pour que la seconde attende et décide sur ce que la première a écrit.",
       "update": "Si {{name}} est lancé deux fois en même temps, les deux peuvent modifier {{table}}. Ajoutez à l'écriture la condition sur laquelle il a décidé, comme l'état dans lequel la ligne a été lue, pour que la seconde ne change rien.",
       "delete": "Si {{name}} est lancé deux fois en même temps, les deux peuvent supprimer une ligne de {{table}}. Ajoutez à l'écriture la condition sur laquelle il a décidé, comme l'état dans lequel la ligne a été lue, pour que la seconde ne change rien."
     },
@@ -592,6 +603,13 @@
       "addedBefore": "lancement de {{name}} ajouté avant la fin",
       "addedInBlock": "lancement de {{name}} ajouté dans un bloc",
       "changed": "workflow lancé changé ({{name}})"
+    },
+    "lock": {
+      "removed": "attente de son tour sur {{name}} supprimée",
+      "moved": "attente de son tour sur {{name}} déplacée dans un autre bloc",
+      "addedBefore": "attente de son tour sur {{name}} ajoutée avant la fin",
+      "addedInBlock": "attente de son tour sur {{name}} ajoutée dans un bloc",
+      "changed": "valeur de l'attente de son tour sur {{name}} changée"
     }
   },
   "version": {
@@ -605,6 +623,11 @@
     "item": "{{name}} de ses {{key}}",
     "event": "{{name}} de ses événements",
     "route": "la route {{name}}"
+  },
+  "lock": {
+    "settingOf": "Un nom et une valeur à verrouiller sont ceux d'un Attendre son tour.",
+    "noScope": "Ce verrou n'a pas de nom à changer.",
+    "noValue": "Ce verrou n'a pas de valeur à changer."
   },
   "launch": {
     "workflowOf": "Un workflow à lancer est celui d'un Lancer.",

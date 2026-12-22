@@ -288,6 +288,20 @@ const REPLAYS = 50;
 /** The most commits listed of those a branch alone has, before its deletion (K32). */
 const OWN_COMMITS = 50;
 
+/** A migrations job as a restart leaves it: nothing written of the tables of `head`. */
+const interrupted = (job: Job, head: string): Job => ({
+  ...job,
+  commit: head,
+  status: "failed",
+  startedAt: job.createdAt,
+  endedAt: job.createdAt,
+  steps: job.steps.map((step, at) => ({
+    ...step,
+    status: "skipped",
+    ...(at === 0 && { output: "The tool restarted before this migration was written\n" }),
+  })),
+});
+
 /**
  * The git index of a checkout's folder, next to it. No folder of a branch takes that name: a `~`
  * in it stands for a `/` of the branch name, and no part of a branch name starts with `.`.
@@ -414,6 +428,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     for (const { projectId, config } of devs) {
       await this.recallHeld(projectId, config);
       void this.locks.run(`${projectId}#work`, () => this.bootDev(projectId, config));
+      await this.resumeDeploy(projectId, config);
     }
     // The dependencies of the branches nobody uses: now, for what was left while it was down, then
     // each day. In the background: nothing waits for it.
@@ -1008,9 +1023,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    */
   async startMigrations(projectId: string, input: MigrationsInput) {
     const branch = branchName(input.branch);
-    await this.locks.read(projectId, async () => {
+    const head = await this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
-      await repository.requireHead(branch);
+      return repository.requireHead(branch);
     });
     if (input.remove) {
       const { message, migrations } = input.remove;
@@ -1019,7 +1034,18 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     if (input.repair) await this.repairMigrations(projectId, { ...input, ...input.repair });
     const job = newJob(branch, "migrations");
     if (input.hints && input.hints.length > 0) job.hints = input.hints;
+    // On the board first: the end of an earlier job, seeing it, leaves its record alone.
     this.board.add(projectId, job);
+    // Kept as not written until it ends: a restart forgets it, and the deploy of Dev it makes
+    // again would run the code without its migration.
+    // A store that cannot be written leaves the job to run all the same: it is on the board.
+    try {
+      await this.devStore.update(() =>
+        this.devStore.keepUnwritten(projectId, interrupted(job, head)),
+      );
+    } catch (error) {
+      this.logger.warn(`Migrations of ${projectId} not kept: ${(error as Error).message}`);
+    }
     const work = this.workFolder(projectId, branch);
     void this.locks.run(`${projectId}#work`, async () => {
       await this.runJob(projectId, job, {
@@ -1053,6 +1079,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         },
         commit: () => this.commitMigrations(projectId, job, work, input),
       });
+      // One that failed before it read the branch is kept all the same, in place of the
+      // placeholder, which would say at the next start that a restart interrupted it.
+      if (!this.stopping && !this.closing.has(projectId) && job.status === "failed") {
+        job.commit ??= head;
+      }
       await this.keepUnwritten(projectId, job);
     });
     return job;
@@ -1062,7 +1093,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private async keepUnwritten(projectId: string, job: Job) {
     if (job.commit === null) return;
     try {
-      await this.devStore.update(() => this.devStore.keepUnwritten(projectId, job));
+      await this.devStore.update(async () => {
+        // A later job of the branch has its own record there: the end of this one keeps it.
+        const later = this.board
+          .list(projectId, job.branch, "migrations")
+          .some(({ id, status }) => id !== job.id && (status === "queued" || status === "running"));
+        if (!later) await this.devStore.keepUnwritten(projectId, job);
+      });
     } catch (error) {
       this.logger.warn(`Migrations of ${projectId} not kept: ${(error as Error).message}`);
     }
@@ -1614,6 +1651,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     // Its workspace must be there; its branch is made by the job, after the jobs before it.
     await this.locks.read(projectId, () => this.repository(projectId));
+    const job = newJob(branch, "dev");
     // Under the lock of the store: the ports another deploy gives meanwhile are seen.
     const config = await this.devStore.update(async () => {
       // A project being deleted, or deleted since its workspace was seen, keeps no Dev.
@@ -1642,13 +1680,55 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         slot: current?.slot ?? null,
         commit: current?.commit ?? null,
         deployedAt: current?.deployedAt ?? null,
+        owed: { job: job.id },
       };
       await this.devStore.write(projectId, next);
       return next;
     });
-    const job = this.board.add(projectId, newJob(branch, "dev"));
-    void this.locks.run(`${projectId}#work`, () => this.runDeploy(projectId, job, input));
+    this.queueDeploy(projectId, job, input);
     return { apps: config.apps.map(({ id, port }) => ({ id, port })), job };
+  }
+
+  /** A deploy of Dev after the jobs before it, then no longer owed. */
+  private queueDeploy(projectId: string, job: Job, input: Pick<DevInput, "token" | "anyway">) {
+    this.board.add(projectId, job);
+    void this.locks.run(`${projectId}#work`, async () => {
+      await this.runDeploy(projectId, job, input);
+      await this.settleDeploy(projectId, job);
+    });
+  }
+
+  /** Forgets that a deploy is owed once its job ends, unless the executor's stop ended it. */
+  private async settleDeploy(projectId: string, job: Job) {
+    if (this.stopping) return;
+    try {
+      await this.devStore.update(async () => {
+        const config = await this.devStore.read(projectId);
+        if (config?.owed?.job !== job.id) return;
+        await this.devStore.write(projectId, { ...config, owed: undefined });
+      });
+    } catch (error) {
+      this.logger.warn(`The deploy of ${projectId} not settled: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * At the start of the executor, makes again the deploy a restart interrupted: the commit it was
+   * asked for would otherwise wait for someone to see it, Dev running the one before.
+   */
+  private async resumeDeploy(projectId: string, config: DevConfig) {
+    if (!config.owed || config.owed.resumed) return;
+    const job = newJob(config.branch, "dev");
+    try {
+      await this.devStore.update(() =>
+        this.devStore.write(projectId, { ...config, owed: { job: job.id, resumed: true } }),
+      );
+    } catch (error) {
+      this.logger.warn(`The deploy of ${projectId} not made again: ${(error as Error).message}`);
+      return;
+    }
+    // Without the token of the remote: the branch of a deploy that was running is there.
+    this.queueDeploy(projectId, job, {});
   }
 
   /** The Dev of a project: its branch, its commit, and how each application runs. */

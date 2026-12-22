@@ -26,7 +26,7 @@ function PeoplePage() {
     <>
       <PageTitle parts={[title]} />
       <PageHeader crumbs={[{ label: title }]} />
-      <PageBody width="form">
+      <PageBody width="form" className="gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading>{title}</PageHeading>
           {admin && <InviteButton />}

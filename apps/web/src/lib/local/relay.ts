@@ -21,6 +21,8 @@ import {
 // it keeps. Neither the data of Local nor its key reach the server of the tool.
 import {
   type AdminApp,
+  adminCallProblemsSchema,
+  adminCallsSchema,
   adminDeletedSchema,
   adminDurationStatsSchema,
   adminEngineSchema,
@@ -45,6 +47,7 @@ import {
   adminTestCreatedSchema,
   adminTestEmissionsSchema,
   adminWorkflowEnabledSchema,
+  callProblemsQuerySchema,
   deleteRowsSchema,
   type EnvironmentHealth,
   FAILED_DEPENDENCY,
@@ -422,7 +425,7 @@ function answerOf(error: unknown) {
 }
 
 const ROUTE =
-  /\/projects\/([0-9a-f-]{36})\/environments\/([0-9a-f-]{36})\/(meta|workflows|engine|runs|runs\/facets|runs\/([0-9a-f-]{36})|runs\/([0-9a-f-]{36})\/steps\/([^/]+)|health|plan|applications\/([0-9a-f-]{36})\/routes|stats\/(?:runs|durations|steps|errors)|tables|tables\/([^/]+)\/rows(\/batch)?)$/;
+  /\/projects\/([0-9a-f-]{36})\/environments\/([0-9a-f-]{36})\/(meta|workflows|calls|calls\/problems|engine|runs|runs\/facets|runs\/([0-9a-f-]{36})|runs\/([0-9a-f-]{36})\/steps\/([^/]+)|health|plan|applications\/([0-9a-f-]{36})\/routes|stats\/(?:runs|durations|steps|errors)|tables|tables\/([^/]+)\/rows(\/batch)?)$/;
 
 /** The statistics of revision 8: the query each takes, and what it answers. */
 const STATS = {
@@ -783,6 +786,26 @@ export async function localAnswer(
             return admin.get(target, "engine", adminEngineSchema);
           }),
         );
+      case "calls":
+        return json(
+          200,
+          await reader.read(params, async (target) => {
+            await admin.require(target, "calls");
+            return admin.get(target, "calls", adminCallsSchema);
+          }),
+        );
+      case "calls/problems": {
+        const parsed = callProblemsQuerySchema.parse(query);
+        return json(
+          200,
+          await reader.read(params, async (target) => {
+            await admin.require(target, "calls");
+            return admin.get(target, "calls/problems", adminCallProblemsSchema, {
+              query: asQuery(parsed),
+            });
+          }),
+        );
+      }
       case "runs": {
         const parsed = runsQuery.parse(query);
         return json(

@@ -31,6 +31,8 @@ import {
   type AdminRows,
   type AdminRun,
   type AdminRuns,
+  type AdminCallProblems,
+  type AdminCalls,
   type AdminRunStats,
   type AdminStep,
   type AdminStepStats,
@@ -145,6 +147,31 @@ const window = {
   to: "2026-11-10T11:00:00.000Z",
   bucket: "1h" as const,
   buckets: ["2026-11-10T09:00:00.000Z", "2026-11-10T10:00:00.000Z"],
+};
+const calls: AdminCalls = {
+  hours: 24,
+  since: "2026-11-09T10:00:00.000Z",
+  workflows: [
+    {
+      slug: "create-order",
+      completed: 2,
+      refused: 10,
+      failed: 1,
+      lastProblem: { at: "2026-11-10T09:30:00.000Z", status: 409 },
+      lastFailedAt: "2026-11-10T09:10:00.000Z",
+    },
+  ],
+};
+const callProblems: AdminCallProblems = {
+  problems: [
+    {
+      id: "0198f0b2-0000-7000-8000-0000000000c1",
+      at: "2026-11-10T09:30:00.000Z",
+      status: 409,
+      message: "Already ordered",
+      traceId: "0af7651916cd43dd8448eb211c80319c",
+    },
+  ],
 };
 const runStats: AdminRunStats = {
   ...window,
@@ -324,7 +351,9 @@ let mode:
   | "not-openapi"
   | "writes-closed"
   | "refuses-values"
-  | "before-15" = "ok";
+  | "before-15"
+  // Its workflows run in the request were called.
+  | "called" = "ok";
 const received: { path: string; query: string; authorization: string | undefined }[] = [];
 /** The writes the admin API was sent, with their body as it came. */
 const written: {
@@ -506,6 +535,8 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
     "/admin/v1/meta": meta,
     "/admin/v1/engine": engine,
     "/admin/v1/workflows": active ? activeWorkflows : workflows,
+    ...(mode === "called" && { "/admin/v1/calls": calls }),
+    "/admin/v1/calls/problems": callProblems,
     "/admin/v1/runs": runs,
     "/admin/v1/runs/facets": {
       status: { failed: 1 },
@@ -2950,6 +2981,38 @@ describe("the projects of the platform and their environments", () => {
       expect(asked("errors")).toEqual({ ...query, bucket: "5m", limit: "50" });
     });
 
+    it("relays the calls run in the request, and why the last ones did not succeed", async () => {
+      mode = "called";
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const base = `/projects/${projectId}/environments/${environmentId}/calls`;
+
+      expect((await api().get(base).expect(200)).body).toEqual(calls);
+      const { body } = await api().get(`${base}/problems?workflow=create-order`).expect(200);
+      expect(body).toEqual(callProblems);
+
+      const health = await api()
+        .get(`/projects/${projectId}/environments/${environmentId}/health`)
+        .expect(200);
+      expect(health.body.environment.recent.calls).toEqual({ total: 13, refused: 10, failed: 1 });
+
+      const asked = received.filter((call) => call.path.endsWith("/calls/problems"));
+      expect(asked.map((call) => call.query)).toEqual(["?workflow=create-order"]);
+      await api().get(`${base}/problems`).expect(400);
+    });
+
+    it("says to regenerate a project older than revision 25 asked its calls", async () => {
+      const { projectId, environmentId } = await deployedAt([{ slug: "api", url: adminUrl }]);
+      const base = `/projects/${projectId}/environments/${environmentId}/calls`;
+
+      for (const path of [base, `${base}/problems?workflow=create-order`]) {
+        const { body } = await api().get(path).expect(424);
+        expect(body.problem).toBe("outdated");
+      }
+      expect(received.filter((call) => call.path.includes("/calls"))).toEqual([]);
+    });
+
     it("says to regenerate a project older than revision 8 asked its statistics", async () => {
       const { projectId, environmentId } = await deployedAt([{ slug: "api", url: adminUrl }]);
       const base = `/projects/${projectId}/environments/${environmentId}/stats`;
@@ -5118,6 +5181,44 @@ export const parcelsTable = snakeCase.table("parcels", {
     const addPiece = (id: string, piece: string) =>
       api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
 
+    // « New table » in a project with no application, then « New application » (test-nocode).
+    it("takes a first application on a database still in drafts", async () => {
+      const id = await started([]);
+      await addPiece(id, "database").expect(201);
+
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+
+      const drafts = await draftsOf(id, "main");
+      const paths = drafts.map((draft) => draft.path);
+      expect(body.files).toContain("apps/billing/src/database.ts");
+      expect(paths).toContain("packages/db/src/schema.ts");
+      // Shared by both pieces: what each brings is in it.
+      const manifest = drafts.find((draft) => draft.path === "apps/billing/package.json")!.content;
+      expect(manifest).toContain("@repo/db");
+      await commitDrafts(id);
+    });
+
+    it("names the file the branch already has, out of the folder of the application", async () => {
+      const id = await started([]);
+      const path = "packages/logger/package.json";
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "chore: by hand",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content: "{}\n" }],
+      });
+      const { body } = await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: path });
+    });
+
     it("takes none of an application added beside another for a change of the person", async () => {
       const id = await withAnApi();
       await api()
@@ -5236,6 +5337,86 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(merged).toContain('"description": "mine"');
       expect(merged).toContain('"infra:up"');
       expect(drafts.map((draft) => draft.path)).not.toContain("README.md");
+    });
+
+    /** The three-way merge of git, which the real executor runs and the fake one does not. */
+    function mergeAsGit() {
+      const merges = vi.spyOn(executor, "mergeTexts").mockImplementation(async (_, input) => {
+        const folder = mkdtempSync(join(tmpdir(), "merge-"));
+        const names = ["ours", "ancestor", "theirs"] as const;
+        for (const name of names) writeFileSync(join(folder, name), input[name]);
+        const { status, stdout } = spawnSync(
+          "git",
+          ["merge-file", "-p", ...names.map((name) => join(folder, name))],
+          { encoding: "utf8" },
+        );
+        rmSync(folder, { recursive: true });
+        return { content: stdout, conflicts: status ?? 1 };
+      });
+      onTestFinished(() => merges.mockRestore());
+    }
+
+    // What « New workflow » writes in app.module.ts, its import where the piece adds its own.
+    it("adds a piece to an app module the tool added a workflow to", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      const workflow = 'import { CheckLoanWorkflow } from "#src/check-loan.workflow";';
+      await byHand(
+        id,
+        module,
+        written
+          .replace("import { type ApiEnv,", `${workflow}\nimport { type ApiEnv,`)
+          .replace(
+            "useClass: StandardSchemaSerializerInterceptor },",
+            "$&\n    CheckLoanWorkflow,",
+          ),
+      );
+      mergeAsGit();
+      await addPiece(id, "database").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const merged = drafts.find((draft) => draft.path === module)!.content!;
+
+      expect(merged).toContain(workflow);
+      expect(merged).toContain("    CheckLoanWorkflow,");
+      expect(merged).toContain('import { DatabaseModule } from "#src/database";');
+      expect(merged.indexOf("#src/check-loan.workflow")).toBeLessThan(
+        merged.indexOf('"#src/database"'),
+      );
+      expect(merged).not.toContain("<<<<<<<");
+    });
+
+    // Sorting keeps them where they are: moved, they would run in another order.
+    it("leaves an import that only runs its module where it is, and names the file", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      await byHand(
+        id,
+        module,
+        written.replace("import { type ApiEnv,", 'import "./instrument";\nimport { type ApiEnv,'),
+      );
+      mergeAsGit();
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: module });
+      expect(await draftsOf(id, "main")).toEqual([]);
+    });
+
+    it("names the file it cannot format once merged, instead of a formatting error", async () => {
+      const id = await withAnApi();
+      const module = "apps/billing/src/app.module.ts";
+      const written = await textOn(id, module);
+      const added = written.replace(
+        "import { type ApiEnv,",
+        'import { Half } from "#src/half";\nimport { type ApiEnv,',
+      );
+      await byHand(id, module, `${added}\nconst = ;\n`);
+      mergeAsGit();
+      const { body } = await addPiece(id, "database").expect(409);
+
+      expect(body).toMatchObject({ problem: "file_exists", said: module });
+      expect(await draftsOf(id, "main")).toEqual([]);
     });
 
     it("refuses a piece that conflicts with a change by hand, naming the file, and writes no draft", async () => {

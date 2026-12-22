@@ -104,6 +104,27 @@
           "preview": "Aperçu"
         }
       }
+    },
+    "options": {
+      "formatOnSave": "Formater en enregistrant",
+      "formatOnSaveHint": "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
+      "lint": "Afficher les erreurs du linter",
+      "lintHint": "Les erreurs du linter du projet sont dessinées dans le code, avec les erreurs de type.",
+      "wrap": "Couper les lignes longues",
+      "wrapHint": "Une ligne plus longue que l'éditeur continue en dessous au lieu de défiler.",
+      "size": "Taille du code",
+      "sizeHint": "La taille du texte dans l'éditeur de code.",
+      "sizes": {
+        "small": "Petite",
+        "medium": "Moyenne",
+        "large": "Grande"
+      },
+      "colors": "Couleurs du code",
+      "colorsHint": "Comme le thème de la console, ou toujours sombre, même en thème clair.",
+      "colorChoices": {
+        "console": "Comme la console",
+        "dark": "Toujours sombre"
+      }
     }
   },
   "keyboard": {
@@ -180,8 +201,10 @@
     "loading": "Lecture des clés d'accès…",
     "loadError": "Les clés d'accès n'ont pas pu être lues.",
     "none": "Aucune clé d'accès pour le moment.",
-    "created": "Faite le {{date}}",
-    "used": "utilisée pour la dernière fois le {{date}}",
+    "created_absolute": "Faite le <date/>",
+    "created_relative": "Faite <date/>",
+    "used_absolute": "utilisée pour la dernière fois le <date/>",
+    "used_relative": "utilisée pour la dernière fois <date/>",
     "neverUsed": "jamais utilisée",
     "name": "Nom de la clé",
     "nameHint": "Sert à la reconnaître dans cette liste, par exemple l'appareil où elle est enregistrée.",
@@ -199,8 +222,10 @@
     "loading": "Lecture des clés d'API…",
     "loadError": "Les clés d'API n'ont pas pu être lues.",
     "none": "Aucune clé d'API pour le moment.",
-    "created": "Faite le {{date}}",
-    "used": "utilisée pour la dernière fois le {{date}}",
+    "created_absolute": "Faite le <date/>",
+    "created_relative": "Faite <date/>",
+    "used_absolute": "utilisée pour la dernière fois le <date/>",
+    "used_relative": "utilisée pour la dernière fois <date/>",
     "neverUsed": "jamais utilisée",
     "readOnlyBadge": "lecture seule",
     "name": "Nom de la clé d'API",

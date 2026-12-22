@@ -21,7 +21,7 @@ import type {
   Project,
 } from "#src/api/generated/api.schemas";
 import { unverified } from "#src/lib/environment";
-import { PREFERENCES_KEY } from "#src/lib/preferences";
+import { getPreferences, PREFERENCES_KEY } from "#src/lib/preferences";
 import {
   health,
   LOCAL,
@@ -980,6 +980,80 @@ describe("what an API of the environment says of itself", () => {
       .element(journal.getByText(/^3 lignes, les plus récentes\. L'API garde en mémoire/))
       .toBeVisible();
     expect(logsRead().map((search) => search.get("limit"))).toEqual(["200"]);
+  });
+
+  // The console read its own pages of an API, and counted among its traffic (tests of 2026-12-21).
+  it("hides what the console asked of the API, its routes and its lines, until asked", async () => {
+    measuring();
+    const line = (seq: number, url: string) =>
+      lineOf(seq, "info", "request completed", {
+        text: JSON.stringify({ req: { method: "GET", url }, res: { statusCode: 200 } }),
+      });
+    const route = metrics.routes[0]!;
+    worker.use(
+      getReadApplicationMetricsMockHandler({
+        ...metrics,
+        routes: [
+          route,
+          { ...route, route: "/docs-json" },
+          { ...route, route: "/admin/v1/logs" },
+          // A route of the project, which only looks like one of the tool.
+          { ...route, route: "/admin/users" },
+        ],
+      }),
+      getReadApplicationLogsMockHandler({
+        ...logs,
+        lines: [line(1, "/docs-json"), line(2, "/orders"), line(3, "/admin/v1/test/clock")],
+      }),
+    );
+    const screen = await renderApp(pageOf("local"));
+    const routes = panelOf(screen, "Routes").getByRole("table");
+    const journal = panelOf(screen, "Journaux");
+    const listed = () => cellsOf(routes).map(([name]) => name);
+
+    await expect.element(journal.getByText("GET /orders · 200")).toBeVisible();
+    expect(journal.getByText(/docs-json|admin/).elements()).toEqual([]);
+    expect(listed()).toEqual(["GET /orders/:id", "GET /admin/users"]);
+
+    // One choice for both, which stays.
+    const toggle = panelOf(screen, "Routes").getByRole("button", {
+      name: "Afficher les appels de la console",
+    });
+    await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect.element(journal.getByText("GET /docs-json · 200")).toBeVisible();
+    await expect.element(journal.getByText("GET /admin/v1/test/clock · 200")).toBeVisible();
+    expect(listed()).toHaveLength(4);
+    expect(getPreferences().consoleCalls).toBe(true);
+  });
+
+  it("asks for more lines when those of the console took the place of others", async () => {
+    measuring();
+    const limits: (string | null)[] = [];
+    worker.use(
+      getReadApplicationLogsMockHandler(({ request }) => {
+        limits.push(new URL(request.url).searchParams.get("limit"));
+        return onlyConsole;
+      }),
+    );
+    const onlyConsole: AdminLogs = {
+      ...logs,
+      lines: Array.from({ length: 200 }, (_, index) =>
+        lineOf(index + 1, "info", "request completed", {
+          text: JSON.stringify({ req: { method: "GET", url: "/admin/v1/meta" } }),
+        }),
+      ),
+    };
+    const screen = await renderApp(pageOf("local"));
+
+    await expect
+      .element(
+        panelOf(screen, "Journaux").getByText(
+          "Les 200 dernières lignes sont des appels de la console, masqués ici.",
+        ),
+      )
+      .toBeVisible();
+    await expect.poll(() => limits).toEqual(["200", "500"]);
   });
 
   // Each line read « request completed », and had to be opened to know which (test of 2026-12-13).
