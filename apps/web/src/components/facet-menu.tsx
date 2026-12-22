@@ -76,7 +76,7 @@ export function FacetMenu({
     <span
       className={cn(
         // Chosen or not, by its colours, in a moment; the « × » that comes and its width, at once.
-        "inline-flex h-7 max-w-full min-w-0 shrink-0 items-center rounded-md border text-sm whitespace-nowrap transition-colors pointer-coarse:h-auto",
+        "inline-flex h-8 max-w-full min-w-0 shrink-0 items-center rounded-md border text-sm whitespace-nowrap transition-colors pointer-coarse:h-auto",
         chosen.length > 0
           ? "border-selected-border/60 bg-selected"
           : "border-input/50 bg-background",

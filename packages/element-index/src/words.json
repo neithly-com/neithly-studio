@@ -26,6 +26,20 @@
     "removeUndo": "This step undoes another one: remove it in the Code view.",
     "usedLater": "{{name}} is used further on: first remove what uses it."
   },
+  "move": {
+    "usedBy": "Not possible: {{reader}} uses the result of {{part}}. Move them together.",
+    "usedAfter": "Not possible: what follows uses the result of {{part}}. Move them together.",
+    "notKnown": "Not possible: {{name}} is not known at this place.",
+    "inItself": "A block does not go inside itself.",
+    "endsBlock": "Nothing runs after a return, a failure, a break or a continue: it stays last in its block.",
+    "hidesError": "Not possible: a return or a failure that always runs hides the error of its Try.",
+    "leaves": "Not possible: a return, a break or a continue in it would no longer leave the same thing.",
+    "apart": "These nodes do not follow each other in the same block.",
+    "notBlock": "Only a Transaction, a Try or a Group is taken off its nodes.",
+    "comment": "A comment beside this block would be lost: take the block off in the Code view.",
+    "resultUsed": "The result of this block is used: change it in the Code view.",
+    "hasCatch": "This Try has nodes for when it fails, or always: take them out first."
+  },
   "undo": {
     "none": "No step undoes this one.",
     "scopeOf": "A scope is that of an Undo."

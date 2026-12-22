@@ -371,6 +371,7 @@ export function generate(
       content: schemaSource(
         tables.map((table) => table.id),
         pieces.has("engine"),
+        pieces.has("users"),
       ),
     },
     ...types.map((type) => ({

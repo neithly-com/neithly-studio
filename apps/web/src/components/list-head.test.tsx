@@ -2,7 +2,9 @@ import "../styles.css";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
+import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead, SearchField } from "#src/components/list-head";
+import { QueryBar } from "#src/components/query-bar";
 import { Button } from "#src/components/ui/button";
 import { Segmented } from "#src/components/ui/segmented";
 
@@ -67,5 +69,47 @@ describe("the head of a list page", () => {
     const action = height(screen.getByRole("button", { name: "Nouveau" }).element());
     expect(views).toBeCloseTo(search, 0);
     expect(action).toBeCloseTo(search, 0);
+  });
+
+  it("makes its controls 30 px, the title and the icon of the search on their middle line", async () => {
+    const screen = await render(
+      <div style={{ width: 1000 }}>
+        <ListHead
+          title="Runs"
+          search={
+            <QueryBar
+              label="Chercher"
+              placeholder="statut:échoué"
+              language={{
+                keys: [],
+                values: () => [],
+                parse: () => ({ query: {}, problems: [] }),
+                parts: () => [],
+              }}
+              query={{}}
+              onApply={() => {}}
+            />
+          }
+          aside={<Button>Vues</Button>}
+          filters={<FacetMenu label="Statut" values={[]} options={[]} onChange={() => {}} />}
+        />
+      </div>,
+    );
+    const box = (element: Element) => element.getBoundingClientRect();
+    const middle = (element: Element) => box(element).top + box(element).height / 2;
+    const field = screen.container.querySelector('[data-slot="query-field"]')!;
+    const action = screen.getByRole("button", { name: "Vues" }).element();
+    const chip = screen.getByRole("button", { name: "Statut tous" }).element().parentElement!;
+    // 30 px at the 15 px of the root text size (2rem): the height of the action.
+    expect(box(action).height).toBeCloseTo(box(field).height, 0);
+    expect(box(chip).height).toBeCloseTo(box(field).height, 0);
+    const axis = middle(field);
+    for (const element of [
+      screen.getByRole("heading", { name: "Runs" }).element(),
+      field.querySelector("svg")!,
+      action,
+    ]) {
+      expect(Math.abs(middle(element) - axis)).toBeLessThanOrEqual(0.5);
+    }
   });
 });
