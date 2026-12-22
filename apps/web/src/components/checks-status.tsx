@@ -166,6 +166,7 @@ export function JobDialog({
   finalFocus?: RefObject<HTMLElement | null>;
 }) {
   const { t } = useTranslation(["checks", "common"]);
+  const failedStep = job.steps.find((step) => step.status === "failed");
   return (
     <DialogShell
       open={open}
@@ -173,7 +174,15 @@ export function JobDialog({
       finalFocus={finalFocus}
       className="flex max-h-[min(calc(100dvh-2rem),48rem)] w-[min(calc(100vw-2rem),56rem)] max-w-none flex-col gap-3 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
+        {/* Beside the title, not in it: the dialog keeps its name, and says where it failed. */}
+        {failedStep !== undefined && (
+          <span className="text-sm font-medium text-destructive">
+            {t("job.failedAt", { step: stepName(job, failedStep.name) })}
+          </span>
+        )}
+      </div>
       <Dialog.Description className="text-sm text-muted-foreground">
         {job.commit ? (
           <Trans

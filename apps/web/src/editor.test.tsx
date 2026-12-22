@@ -2755,6 +2755,7 @@ describe("the tests of the branch", () => {
     const popup = await openBadge(screen, /^Tests en échec/, "Tests de la branche main");
     await popup.getByRole("button", { name: "Voir le détail" }).click();
     const dialog = screen.getByRole("dialog", { name: "Tests de main" });
+    await expect.element(dialog.getByText("échec : Tests")).toBeVisible();
     // The error is shown at the top, with no scrolling through the log.
     const errors = dialog.getByRole("group", { name: /^Erreurs de l’étape/ });
     await expect.element(errors).toBeVisible();
