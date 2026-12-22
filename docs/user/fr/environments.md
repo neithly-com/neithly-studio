@@ -109,7 +109,8 @@ page du projet et la liste des projets.
 
 Avec des sites web seuls, qui n'ont pas d'API, une page qui lit les API le dit à la place. En Local,
 une clé refusée ne se corrige pas dans les réglages : l'application de bureau la donne, sur le tableau
-de bord.
+de bord. En Staging et en Production, que vous hébergez vous-même, la carte sans application demande de
+relier l'adresse et la clé d'admin de la vôtre, avec un bouton **Guide**.
 
 Sous un état hors ligne ou illisible, la carte donne la cause :
 

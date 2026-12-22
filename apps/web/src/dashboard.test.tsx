@@ -709,6 +709,26 @@ describe("the dashboard of an environment", () => {
       .toBeVisible();
   });
 
+  it("says that the developer hosts Production, and leads to the guide", async () => {
+    worker.use(
+      getReadEnvironmentHealthMockHandler({
+        ...health,
+        applications: [],
+        environment: { state: "none" },
+      }),
+    );
+    const screen = await renderApp(page.replace("/environments/local", "/environments/production"));
+
+    await expect
+      .element(
+        screen.getByText("Hébergez-la de votre côté, puis reliez son adresse et sa clé d'admin."),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("main").getByRole("link", { name: "Guide" }))
+      .toHaveAttribute("href", "/help/environments#staging-and-production");
+  });
+
   it("says in the middle of the page that no API is deployed, and where to connect one", async () => {
     worker.use(
       getReadEnvironmentHealthMockHandler({

@@ -13,6 +13,7 @@ import {
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { running } from "#src/components/checks-status";
 import { DevDeployment } from "#src/components/dev-deployment";
+import { guideLink } from "#src/components/guide/guide";
 import { RetryButton, StateBlock } from "#src/components/load-state";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Button, buttonVariants } from "#src/components/ui/button";
@@ -188,6 +189,20 @@ export function OutageCard({
   const retries =
     outage.kind === "offline" ||
     (outage.kind === "unreadable" && (outage.problem === "failed" || environment.readByBrowser));
+  // Web apps alone are there and answer: what these pages lack is an API, not an application.
+  // Read by the page already: the same query, not another one.
+  const health = useEnvironmentHealth(place);
+  const webOnly =
+    outage.kind === "none" && health.data?.applications.some((one) => one.http !== null) === true;
+  // Staging and Production are hosted by the developer, who connects them: said to who may, with
+  // the guide that tells how.
+  const hosted =
+    !webOnly &&
+    outage.kind === "none" &&
+    canWrite &&
+    !environment.deployedByTool &&
+    !environment.readByBrowser &&
+    project.applications.length > 0;
   const actions =
     outage.kind === "deploying" ? undefined : outage.kind === "none" ? (
       !canWrite ? undefined : project.applications.length === 0 ? (
@@ -195,12 +210,22 @@ export function OutageCard({
           {t("outage.openEditor")}
         </Link>
       ) : (
-        <Link
-          {...environmentSettingsLink(place)}
-          className={buttonVariants({ variant: "outline" })}
-        >
-          {t("outage.settings")}
-        </Link>
+        <>
+          <Link
+            {...environmentSettingsLink(place)}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t("outage.settings")}
+          </Link>
+          {hosted && (
+            <Link
+              {...guideLink("environments", "staging-and-production")}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("outage.guide")}
+            </Link>
+          )}
+        </>
       )
     ) : retries || deployment !== undefined || mend !== undefined ? (
       <>
@@ -209,11 +234,6 @@ export function OutageCard({
       </>
     ) : undefined;
   const cause = "problem" in outage ? causeOf(outage) : undefined;
-  // Web apps alone are there and answer: what these pages lack is an API, not an application.
-  // Read by the page already: the same query, not another one.
-  const health = useEnvironmentHealth(place);
-  const webOnly =
-    outage.kind === "none" && health.data?.applications.some((one) => one.http !== null) === true;
   return (
     // A failure is said at once; a deploy under way or an empty environment is not one.
     <div role={outage.kind === "offline" || outage.kind === "unreadable" ? "alert" : "status"}>
@@ -241,7 +261,9 @@ export function OutageCard({
                 `${problemSaid(outage.problem, environment)}.`
               : webOnly
                 ? t("outage.noApi.body")
-                : t(`outage.${outage.kind}.body`)}
+                : hosted
+                  ? t("outage.none.hosted")
+                  : t(`outage.${outage.kind}.body`)}
         </p>
         {cause !== undefined && <p className="font-mono text-xs wrap-anywhere">{cause}</p>}
       </StateBlock>

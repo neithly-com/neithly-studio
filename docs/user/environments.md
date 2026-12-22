@@ -107,7 +107,9 @@ list of projects.
 | No application | No application is connected, or deployed             | The settings, or the editor              |
 
 With web applications alone, which have no API, a page that reads the APIs says so instead. In Local,
-a refused key is not mended in the settings: the desktop application gives it, on the dashboard.
+a refused key is not mended in the settings: the desktop application gives it, on the dashboard. On
+Staging and Production, which you host yourself, the card with no application asks you to connect the
+address and the admin key of yours, with a **Guide** button.
 
 Under an offline or unreadable state, the card gives the cause:
 

@@ -21,6 +21,8 @@
     "path": "Chemin",
     "response": "Réponse",
     "access": "Accès",
+    "keyHelpName": "Où est la clé",
+    "keyHelp": "La clé est la variable API_KEY de l'API. Dev : le mode test l'ajoute. Local : le .env de l'application. Staging et Production : celle donnée à votre hébergeur.",
     "accesses": {
       "key": "Protégée par la clé",
       "user": "Utilisateur connecté",

@@ -36,6 +36,7 @@ import {
   useServesKey,
   sourceOf,
 } from "#src/components/new-element";
+import { RouteKeyHelp } from "#src/components/organigram/route-key-help";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { ScheduleFields } from "#src/components/schedule-fields";
 import {
@@ -472,7 +473,10 @@ export function NewWorkflowDialog({
             {keyed && (
               <div className={cn("col-span-full", access === "user" && ACCESS_AND_ROLES)}>
                 <Field>
-                  <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
+                  <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
+                    {access === "key" && <RouteKeyHelp />}
+                  </div>
                   <Select
                     id={ids.access}
                     value={access}
