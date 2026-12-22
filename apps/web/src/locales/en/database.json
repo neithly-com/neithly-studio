@@ -281,5 +281,17 @@
     "back": "Back to the previous row",
     "openTable": "Open {{table}}",
     "width": "Width of the row panel"
+  },
+  "access": {
+    "open": "Change access",
+    "title": "Change access in {{environment}}?",
+    "role": "Role",
+    "none": "none",
+    "block": "Block this person",
+    "when": "From their next call",
+    "roleBecomes": "Role: {{before}} becomes {{after}}",
+    "blocked": "Access blocked",
+    "unblocked": "Access restored",
+    "typeName": "To confirm, type the name of the environment: <strong>{{name}}</strong>"
   }
 }
