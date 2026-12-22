@@ -19,6 +19,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -42,6 +43,7 @@ import {
   useReadDev,
 } from "#src/api/generated/api";
 import type { Job, Project } from "#src/api/generated/api.schemas";
+import { ActivityRow, BadgeSummary, useActivityMenu } from "#src/components/activity-menu";
 import { AnsiText } from "#src/components/ansi-text";
 import { blockingMigration, RemoveMigrationsDialog } from "#src/components/blocking-migrations";
 import { Loading } from "#src/components/load-state";
@@ -227,6 +229,7 @@ export function JobBadge({
   onOpenChange,
   trigger,
   className,
+  row,
   children,
 }: {
   tone: Tone;
@@ -240,8 +243,36 @@ export function JobBadge({
   onOpenChange: (open: boolean) => void;
   trigger: RefObject<HTMLButtonElement | null>;
   className?: string;
+  /** What it says as a row of the activity menu, where it goes when it asks nothing. */
+  row: { title: string; detail?: ReactNode; running?: boolean; order: number };
   children: ReactNode;
 }) {
+  const menu = useActivityMenu();
+  const quiet = menu !== null && (tone === "ok" || tone === "neutral");
+  // A row that fails leaves the menu for its own badge, which waits to be pressed: it does not
+  // open over the menu by itself.
+  const wasQuiet = useRef(quiet);
+  useLayoutEffect(() => {
+    if (wasQuiet.current && !quiet && open) onOpenChange(false);
+    wasQuiet.current = quiet;
+  });
+  if (quiet) {
+    return (
+      <ActivityRow
+        icon={icon}
+        title={row.title}
+        detail={row.detail}
+        running={row.running ?? false}
+        label={label}
+        order={row.order}
+        open={open}
+        onOpenChange={onOpenChange}
+        trigger={trigger}
+      >
+        {children}
+      </ActivityRow>
+    );
+  }
   return (
     <PopoverRoot open={open} onOpenChange={onOpenChange}>
       <Tooltip content={message}>
@@ -265,12 +296,12 @@ export function JobBadge({
   );
 }
 
+/** The step a job is at, by its name. */
+export const currentStep = (job: Job) =>
+  stepName(job, job.steps.find((step) => step.status === "running")?.name ?? "checkout");
+
 /** The step a job is at, as a sentence ends with it. */
-const stepAt = (job: Job) =>
-  stepName(
-    job,
-    job.steps.find((step) => step.status === "running")?.name ?? "checkout",
-  ).toLowerCase();
+const stepAt = (job: Job) => currentStep(job).toLowerCase();
 
 /**
  * The checks of the branch, the CI of the tool (ADR 0019), in the header of the editor: the
@@ -384,10 +415,19 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
                 word: t("failed.alone"),
                 message: failedText(latest),
               };
+  const row =
+    jobs.data === undefined
+      ? { title: badge.message }
+      : latest === undefined
+        ? { title: t("unchecked.title"), detail: t("none") }
+        : running(latest)
+          ? { title: t("running.word"), detail: currentStep(latest), running: true }
+          : { title: badge.message, detail: <Time value={latest.endedAt} /> };
   return (
     <>
       <JobBadge
         {...badge}
+        row={{ ...row, order: 1 }}
         label={t("ofBranch", { branch })}
         open={shown}
         onOpenChange={setShown}
@@ -416,28 +456,30 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
           )
         ) : (
           <>
-            <div className="flex items-center gap-1.5">
-              {latest === undefined ? (
-                <span className="text-muted-foreground">{t("none")}</span>
-              ) : running(latest) ? (
-                <>
-                  <JobStatusIcon state="running" className="size-3.5" />
-                  <span>{runningText(latest)}</span>
-                </>
-              ) : latest.status === "passed" ? (
-                <>
-                  <JobStatusIcon state="passed" className="size-3.5" />
-                  <span>
-                    {passedText(latest)} <Time value={latest.endedAt} />
-                  </span>
-                </>
-              ) : (
-                <>
-                  <JobStatusIcon state="failed" className="size-3.5" />
-                  <span>{failedText(latest)}</span>
-                </>
-              )}
-            </div>
+            <BadgeSummary>
+              <div className="flex items-center gap-1.5">
+                {latest === undefined ? (
+                  <span className="text-muted-foreground">{t("none")}</span>
+                ) : running(latest) ? (
+                  <>
+                    <JobStatusIcon state="running" className="size-3.5" />
+                    <span>{runningText(latest)}</span>
+                  </>
+                ) : latest.status === "passed" ? (
+                  <>
+                    <JobStatusIcon state="passed" className="size-3.5" />
+                    <span>
+                      {passedText(latest)} <Time value={latest.endedAt} />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <JobStatusIcon state="failed" className="size-3.5" />
+                    <span>{failedText(latest)}</span>
+                  </>
+                )}
+              </div>
+            </BadgeSummary>
             {hint !== undefined && <p className="text-muted-foreground">{hint}</p>}
             <div className="flex gap-1">
               {latest !== undefined && (
@@ -530,6 +572,11 @@ export function DevStatus({
   return (
     <>
       <JobBadge
+        row={{
+          title: word,
+          ...(running(job) && { detail: currentStep(job), running: true }),
+          order: 5,
+        }}
         tone={running(job) ? "neutral" : held ? "warning" : "danger"}
         icon={
           running(job) ? (
@@ -548,13 +595,15 @@ export function DevStatus({
         trigger={trigger}
         className="w-80"
       >
-        <p>
-          {message}.
-          {!running(job) &&
-            dev.data?.commit != null &&
-            ` ${t("deploy.codeBefore", { environment: environment.name })}`}
-          {held && ` ${t("deploy.heldUntil")}`}
-        </p>
+        <BadgeSummary>
+          <p>
+            {message}.
+            {!running(job) &&
+              dev.data?.commit != null &&
+              ` ${t("deploy.codeBefore", { environment: environment.name })}`}
+            {held && ` ${t("deploy.heldUntil")}`}
+          </p>
+        </BadgeSummary>
         {blocking !== undefined && (
           <>
             <div className="flex flex-col gap-1 text-muted-foreground">
@@ -887,6 +936,11 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
   return (
     <>
       <JobBadge
+        row={{
+          title: t("packages.running"),
+          ...(busy && { detail: currentStep(latest), running: true }),
+          order: 3,
+        }}
         tone={busy ? "neutral" : "danger"}
         icon={
           busy ? <LoaderCircle aria-hidden className="animate-spin" /> : <CircleX aria-hidden />
@@ -899,7 +953,9 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
         trigger={trigger}
         className="w-80"
       >
-        <p>{message}</p>
+        <BadgeSummary>
+          <p>{message}</p>
+        </BadgeSummary>
         {!busy && <p className="text-muted-foreground">{t("packages.why")}</p>}
         <div className="flex gap-1">
           <Button
@@ -1277,62 +1333,72 @@ export function MigrationsStatus({
                 word: t("migration.failed"),
                 message: failedMessage,
               };
+  const row = running(latest)
+    ? { title: t("migration.running"), detail: currentStep(latest), running: true }
+    : {
+        title: badge.message,
+        // Settled since: when that job ended says nothing of it.
+        ...(!latest.settled && { detail: <Time value={latest.endedAt} /> }),
+      };
   return (
     <>
       <JobBadge
         {...badge}
+        row={{ ...row, order: 4 }}
         label={t("migration.ofBranch", { branch })}
         open={shown}
         onOpenChange={setShown}
         trigger={trigger}
         className="w-96"
       >
-        <div className="flex items-center gap-1.5">
-          {running(latest) ? (
-            <>
-              <LoaderCircle aria-hidden className="size-3.5 animate-spin text-muted-foreground" />
-              <span>{t("migration.databaseRunningAt", { step: stepAt(latest) })}</span>
-            </>
-          ) : latest.status === "passed" ? (
-            <>
-              {warnings.length > 0 ? (
-                <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
-              ) : (
-                <JobStatusIcon state="passed" className="size-3.5" />
-              )}
-              <span>
-                {commit === undefined ? (
-                  t("migration.upToDate")
+        <BadgeSummary>
+          <div className="flex items-center gap-1.5">
+            {running(latest) ? (
+              <>
+                <LoaderCircle aria-hidden className="size-3.5 animate-spin text-muted-foreground" />
+                <span>{t("migration.databaseRunningAt", { step: stepAt(latest) })}</span>
+              </>
+            ) : latest.status === "passed" ? (
+              <>
+                {warnings.length > 0 ? (
+                  <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
                 ) : (
-                  <Trans
-                    t={t}
-                    i18nKey="migration.committedCode"
-                    values={{ commit: commit.slice(0, 7) }}
-                    components={{ code: <code className="font-mono" /> }}
-                  />
-                )}{" "}
-                {/* Settled since: when that job ended says nothing of it. */}
-                {!latest.settled && <Time value={latest.endedAt} />}
-              </span>
-            </>
-          ) : (
-            <>
-              {/* Refused waits for an answer, as its badge says: not a failure. */}
-              {refused || conflict ? (
-                <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
-              ) : (
-                <JobStatusIcon state="failed" className="size-3.5" />
-              )}
-              <span>
-                {refused
-                  ? t("migration.refused")
-                  : conflict
-                    ? t("migration.conflict")
-                    : failedMessage}
-              </span>
-            </>
-          )}
-        </div>
+                  <JobStatusIcon state="passed" className="size-3.5" />
+                )}
+                <span>
+                  {commit === undefined ? (
+                    t("migration.upToDate")
+                  ) : (
+                    <Trans
+                      t={t}
+                      i18nKey="migration.committedCode"
+                      values={{ commit: commit.slice(0, 7) }}
+                      components={{ code: <code className="font-mono" /> }}
+                    />
+                  )}{" "}
+                  {/* Settled since: when that job ended says nothing of it. */}
+                  {!latest.settled && <Time value={latest.endedAt} />}
+                </span>
+              </>
+            ) : (
+              <>
+                {/* Refused waits for an answer, as its badge says: not a failure. */}
+                {refused || conflict ? (
+                  <TriangleAlert aria-hidden className="size-3.5 text-status-waiting" />
+                ) : (
+                  <JobStatusIcon state="failed" className="size-3.5" />
+                )}
+                <span>
+                  {refused
+                    ? t("migration.refused")
+                    : conflict
+                      ? t("migration.conflict")
+                      : failedMessage}
+                </span>
+              </>
+            )}
+          </div>
+        </BadgeSummary>
         {warnings.length > 0 && (
           <MigrationWarnings
             projectId={projectId}

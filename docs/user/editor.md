@@ -188,7 +188,13 @@ change. The window warns you about:
 If the branch changed under a draft, merge it in the editor first. After the commit, the checks run
 in the background, and Dev is deployed again.
 
-The tests run when you ask: the badge of the tests, next to that of the checks, runs those of the
+At the top of the editor, **Activity** gathers what the tool does on the branch and asks nothing of
+you: the checks, the tests, the packages, the database migration and the deployment of Dev. It counts
+what is running; click it to see each one, then a line to unfold its details and buttons. Whatever
+fails or waits for you keeps a badge of its own beside it.
+
+The tests run when you ask: the line of the tests, in **Activity** (or their badge, once they
+failed), runs those of the
 branch (the ones the generator wrote and yours) and shows how they ended, with their output under
 "See the details". They run on what is committed, not on the drafts.
 

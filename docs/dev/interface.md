@@ -108,7 +108,14 @@ forms; this guide says how they look and respond.
 - A button says what it does: "Open test mode", not "Test".
 - The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in
   `components/guide/help-button.tsx`). A new page adds its line there. It sits at the right of the
-  last crumb, never among the badges (a page with no crumb has it at the end of the bar).
+  last crumb, never among the badges.
+- The bar is never empty: a page with no parent (Projects, People, Account) shows its name alone,
+  as the last crumb.
+- In the editor, the jobs of the branch that ask nothing (running, passed, never run) are one badge,
+  "Activity · n", that counts what runs and keeps one width; pressed, it lists them, and a row
+  unfolds what acts on it (`ActivityMenu`, `components/activity-menu.tsx`). A job that failed or
+  waits for the user keeps a badge of its own; from two of them on a bar narrower than 80rem, those
+  badges show their icon alone.
 - The header holds the state badges, then what acts, then the discreet download of the desktop
   application (`DesktopDownloadButton`), which only a browser shows. Local has no badge in a
   browser (it is greyed in the switch); the application says when it is not linked.

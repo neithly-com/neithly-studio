@@ -201,7 +201,13 @@ quand vous abandonnez le dernier changement. La fenêtre vous prévient :
 Si la branche a changé sous un brouillon, fusionnez-le d'abord dans l'éditeur. Après le commit, les
 vérifications tournent en arrière-plan, et Dev est redéployé.
 
-Les tests se lancent à la demande : le badge des tests, à côté de celui des vérifications, lance ceux
+En haut de l'éditeur, **Activité** rassemble ce que l'outil fait sur la branche et qui ne vous
+demande rien : les vérifications, les tests, les paquets, la migration de la base et le déploiement de
+Dev. Elle compte ce qui est en cours ; cliquez-la pour voir chacun, puis une ligne pour déplier son
+détail et ses boutons. Ce qui échoue ou vous attend garde un badge à part, à côté.
+
+Les tests se lancent à la demande : la ligne des tests, dans **Activité** (ou leur badge, une fois en
+échec), lance ceux
 de la branche (ceux que le générateur a écrits et les vôtres) et montre comment ils se sont
 terminés, avec leur sortie sous « Voir le détail ». Ils portent sur ce qui est commité, pas sur les
 brouillons.

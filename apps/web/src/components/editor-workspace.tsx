@@ -23,6 +23,7 @@ import {
   useReadRepositoryFiles,
 } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
+import { ActivityMenu } from "#src/components/activity-menu";
 import { BranchMenu } from "#src/components/branch-menu";
 import { ChangesDialog } from "#src/components/changes-dialog";
 import {
@@ -492,20 +493,24 @@ export function EditorWorkspace({
           <div
             role="group"
             aria-label={t("workspace.stateOf", { branch })}
-            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3"
+            // Two badges of their own beside that of the activity push the breadcrumb out of
+            // a narrow bar: they then keep their icon, their name still said.
+            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
           >
-            <ChecksStatus projectId={project.id} branch={branch} />
-            <TestsStatus projectId={project.id} branch={branch} />
-            <LockfileStatus projectId={project.id} branch={branch} />
-            <MigrationsStatus
-              projectId={project.id}
-              branch={branch}
-              dev={devHere}
-              asked={migration}
-              onAsked={onMigration}
-              onOpen={onOpen}
-            />
-            {devHere && <DevStatus project={project} environment={devHere} />}
+            <ActivityMenu>
+              <ChecksStatus projectId={project.id} branch={branch} />
+              <TestsStatus projectId={project.id} branch={branch} />
+              <LockfileStatus projectId={project.id} branch={branch} />
+              <MigrationsStatus
+                projectId={project.id}
+                branch={branch}
+                dev={devHere}
+                asked={migration}
+                onAsked={onMigration}
+                onOpen={onOpen}
+              />
+              {devHere && <DevStatus project={project} environment={devHere} />}
+            </ActivityMenu>
           </div>,
           statusSlot,
         )}
