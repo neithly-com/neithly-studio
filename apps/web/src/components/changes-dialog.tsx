@@ -40,7 +40,6 @@ import { StrandedRuns, useStranded } from "#src/components/stranded-runs";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
-import { Input } from "#src/components/ui/input";
 import { textLink } from "#src/components/ui/text-link";
 import { Textarea } from "#src/components/ui/textarea";
 import { i18n } from "#src/i18n/i18n";
@@ -51,7 +50,6 @@ import { draftQueue } from "#src/lib/editor/draft-queue";
 import { fileName, folderOf } from "#src/lib/editor/files";
 import { sizeOf, listOf } from "#src/lib/format";
 import { versionsHelpLink } from "#src/lib/links";
-import { setPreferences, usePreference } from "#src/lib/preferences";
 import { announce } from "#src/lib/ui/announce";
 import { saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
@@ -123,7 +121,7 @@ function commitRefusal(error: unknown) {
 
 /**
  * The drafts of a branch, to commit (ADR 0019): each with what it changes, checked or not, given
- * up one by one; a message, the author the tool's settings keep, and the commit. A draft the branch
+ * up one by one; a message, and the commit, signed by the account. A draft the branch
  * went past, or that holds conflicts, waits for its merge in the editor.
  */
 export function ChangesDialog({
@@ -150,11 +148,9 @@ export function ChangesDialog({
   const { t } = useTranslation(["editor", "common", "requests"]);
   const queryClient = useQueryClient();
   const id = useId();
-  const savedAuthor = usePreference((preferences) => preferences.author);
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string>();
   const [message, setMessage] = useState("");
-  const [author, setAuthor] = useState(savedAuthor);
   // The convention of the titles of commits of the project (ADR 0020), checked before the server.
   const convention = (useGetRepository(project.id).data?.commitConvention ?? {
     kind: "none",
@@ -386,7 +382,6 @@ export function ChangesDialog({
     const parsed = commitDraftsSchema.safeParse({
       branch,
       message,
-      author,
       paths: checked.map((draft) => draft.path),
     });
     if (!parsed.success) {
@@ -415,7 +410,6 @@ export function ChangesDialog({
         ...parsed.data,
         paths: [...new Set([...parsed.data.paths, ...keeping.paths])],
       });
-      setPreferences({ author: parsed.data.author });
       announce(
         i18n.t(done.pushed ? "editor:commit.donePushed" : "editor:commit.done", {
           count: done.committed.length,
@@ -647,35 +641,6 @@ export function ChangesDialog({
           )}
           {errors.message !== undefined && <FieldError errors={[{ message: errors.message }]} />}
         </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field data-invalid={errors["author.name"] !== undefined}>
-            <FieldLabel htmlFor={`${id}-name`}>{t("requests:author")}</FieldLabel>
-            <Input
-              id={`${id}-name`}
-              value={author.name}
-              autoComplete="name"
-              aria-invalid={errors["author.name"] !== undefined}
-              onChange={(event) => setAuthor({ ...author, name: event.target.value })}
-            />
-            {errors["author.name"] !== undefined && (
-              <FieldError errors={[{ message: errors["author.name"] }]} />
-            )}
-          </Field>
-          <Field data-invalid={errors["author.email"] !== undefined}>
-            <FieldLabel htmlFor={`${id}-email`}>{t("requests:email")}</FieldLabel>
-            <Input
-              id={`${id}-email`}
-              type="email"
-              value={author.email}
-              autoComplete="email"
-              aria-invalid={errors["author.email"] !== undefined}
-              onChange={(event) => setAuthor({ ...author, email: event.target.value })}
-            />
-            {errors["author.email"] !== undefined && (
-              <FieldError errors={[{ message: errors["author.email"] }]} />
-            )}
-          </Field>
-        </div>
         {errors.paths !== undefined && (
           <p role="alert" className="text-sm text-destructive">
             {errors.paths}
@@ -685,21 +650,31 @@ export function ChangesDialog({
           <div className="flex flex-col gap-1 text-sm">
             <ul aria-label={t("commit.versions")} className="flex flex-col gap-1">
               {raises.map((raise) => (
-                <li key={raise.path} className="rounded-lg bg-muted/60 px-3 py-2">
-                  <Trans
-                    t={t}
-                    i18nKey="commit.raise"
-                    values={{
-                      slug: raise.slug,
-                      version: raise.version,
-                      reasons: raise.reasons.map(saidText).join(", "),
-                      file: fileName(raise.keptPath),
-                    }}
-                    components={{
-                      b: <span className="font-medium" />,
-                      code: <code className="font-mono" />,
-                    }}
-                  />
+                <li
+                  key={raise.path}
+                  className="flex flex-col gap-1 rounded-lg bg-muted/60 px-3 py-2"
+                >
+                  <p>
+                    <Trans
+                      t={t}
+                      i18nKey="commit.raise"
+                      values={{ slug: raise.slug, version: raise.version }}
+                      components={{ b: <span className="font-medium" /> }}
+                    />
+                  </p>
+                  <ul className="list-disc ps-5 [&>li]:first-letter:uppercase">
+                    {raise.reasons.map((reason) => (
+                      <li key={reason.key + JSON.stringify(reason.values)}>{saidText(reason)}</li>
+                    ))}
+                  </ul>
+                  <p className="text-muted-foreground">
+                    <Trans
+                      t={t}
+                      i18nKey="commit.raiseKept"
+                      values={{ file: fileName(raise.keptPath) }}
+                      components={{ code: <code className="font-mono" /> }}
+                    />
+                  </p>
                 </li>
               ))}
             </ul>

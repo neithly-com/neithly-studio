@@ -2,14 +2,16 @@ import { Drawer } from "@base-ui/react/drawer";
 import type { PlaceColor } from "@repo/schemas";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronRight, Menu } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DesktopDownloadButton } from "#src/components/desktop-download";
 import { EnvironmentSwitch } from "#src/components/environment-switch";
 import { HelpButton } from "#src/components/guide/help-button";
 import { PageProjectStatus } from "#src/components/project-status";
 import { buttonVariants } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { isProduction } from "#src/lib/environment";
 import {
@@ -140,99 +142,105 @@ export function PageHeader({
           <Menu aria-hidden />
         </Drawer.Trigger>
         {!trail && <div className="flex-1" />}
+        {/* The crumbs and, at their right, the help of the page: one group that takes the free room,
+            so that the « ? » stays against the last crumb and never among the badges (R1). */}
         {/* On a touch screen, where `calc-size()` is not known, a name cut to 24 px has a target
             that sticks out 10 px on each side: on a phone, past the gap of 8 px, it would take the
             last pixels of the button before it. */}
         {trail && (
-          <nav
-            aria-label={t("breadcrumb")}
-            className="min-w-0 flex-1 max-md:pointer-coarse:not-supports-[width:calc-size(auto,size)]:ml-[calc(11px-0.5rem)]"
-          >
-            <ol className="flex min-w-0 items-center gap-1 text-sm">
-              {crumbs.map((crumb, index) => {
-                const last = index === crumbs.length - 1;
-                // On a phone, the parent and the page: the drawer has the rest.
-                const parent = index === crumbs.length - 2;
-                // Cut with an ellipsis when the bar is short of room: whole in its tooltip.
-                const title = typeof crumb.label === "string" ? crumb.label : undefined;
-                return (
-                  <li
-                    key={index}
-                    className={cn(
-                      "flex items-center gap-1",
-                      last && "min-w-0",
-                      // Each crumb as wide as its name. Those before the page give way four times as
-                      // fast as it does, down to a width of their own: a shrink factor under 1 would
-                      // leave the page sticking out of the screen once the others are at their
-                      // minimum (flexbox takes only that share of the space missing). On a touch
-                      // screen, a name keeps 44 px of it, or all of it when it is shorter (where
-                      // `calc-size()` is not known, the 24 px of a mouse): never wider than itself,
-                      // which would leave a gap after it.
-                      // The switch keeps its segments whole: the page gives way first.
-                      crumb.switch && !last && "shrink-0",
-                      !last &&
-                        !crumb.switch &&
-                        (index === 0
-                          ? "max-w-[12rem] min-w-[max(1.5rem,24px)] shrink-[4] pointer-coarse:min-w-[calc-size(max-content,min(size,2.75rem))]"
-                          : // With its chevron, which the parent drops on a phone.
-                            "max-w-[12rem] min-w-[max(1.5rem,24px)] shrink-[4] md:min-w-[calc(max(1.5rem,24px)+1.125rem)] pointer-coarse:min-w-[calc-size(max-content,min(size,2.75rem))] md:pointer-coarse:min-w-[calc-size(max-content,min(size,3.875rem))]"),
-                      !last && !parent && "max-md:hidden",
-                    )}
-                  >
-                    {index > 0 && (
-                      <ChevronRight
-                        aria-hidden
-                        className={cn(
-                          "size-3.5 shrink-0 text-muted-foreground",
-                          parent && "max-md:hidden",
-                        )}
-                      />
-                    )}
-                    {crumb.switch && !last ? (
-                      <EnvironmentSwitch place={crumb.switch} />
-                    ) : crumb.link && !last ? (
-                      <Link
-                        {...crumb.link}
-                        title={title}
-                        // As wide as its name, the same gap on each side of a chevron; its target
-                        // (24 px with a mouse, 44 px on a touch screen) is drawn around it, in the
-                        // middle, and takes no room: a short name has no blank beside it. Its name is
-                        // cut with an ellipsis inside it, which would cut the target too. Pressed, it
-                        // shows it at once (a tap has no hover).
-                        className="hit-area block min-w-0 leading-[max(1.5rem,24px)] text-muted-foreground transition-colors hover:text-foreground active:text-foreground active:transition-none"
-                      >
-                        <span className="block truncate">{crumb.label}</span>
-                      </Link>
-                    ) : (
-                      <span
-                        aria-current={last ? "page" : undefined}
-                        title={title}
-                        className={cn("truncate", last && "font-medium")}
-                      >
-                        {crumb.label}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <nav
+              aria-label={t("breadcrumb")}
+              className="min-w-0 max-md:pointer-coarse:not-supports-[width:calc-size(auto,size)]:ml-[calc(11px-0.5rem)]"
+            >
+              <ol className="flex min-w-0 items-center gap-1 text-sm">
+                {crumbs.map((crumb, index) => {
+                  const last = index === crumbs.length - 1;
+                  // On a phone, the parent and the page: the drawer has the rest.
+                  const parent = index === crumbs.length - 2;
+                  // Cut with an ellipsis when the bar is short of room: whole in its tooltip.
+                  const title = typeof crumb.label === "string" ? crumb.label : undefined;
+                  return (
+                    <li
+                      key={index}
+                      className={cn(
+                        "flex items-center gap-1",
+                        last && "min-w-0",
+                        // Each crumb as wide as its name. Those before the page give way four times as
+                        // fast as it does, down to a width of their own: a shrink factor under 1 would
+                        // leave the page sticking out of the screen once the others are at their
+                        // minimum (flexbox takes only that share of the space missing). On a touch
+                        // screen, a name keeps 44 px of it, or all of it when it is shorter (where
+                        // `calc-size()` is not known, the 24 px of a mouse): never wider than itself,
+                        // which would leave a gap after it.
+                        // The switch keeps its segments whole: the page gives way first.
+                        crumb.switch && !last && "shrink-0",
+                        !last &&
+                          !crumb.switch &&
+                          (index === 0
+                            ? "max-w-[12rem] min-w-[max(1.5rem,24px)] shrink-[4] pointer-coarse:min-w-[calc-size(max-content,min(size,2.75rem))]"
+                            : // With its chevron, which the parent drops on a phone.
+                              "max-w-[12rem] min-w-[max(1.5rem,24px)] shrink-[4] md:min-w-[calc(max(1.5rem,24px)+1.125rem)] pointer-coarse:min-w-[calc-size(max-content,min(size,2.75rem))] md:pointer-coarse:min-w-[calc-size(max-content,min(size,3.875rem))]"),
+                        !last && !parent && "max-md:hidden",
+                      )}
+                    >
+                      {index > 0 && (
+                        <ChevronRight
+                          aria-hidden
+                          className={cn(
+                            "size-3.5 shrink-0 text-muted-foreground",
+                            parent && "max-md:hidden",
+                          )}
+                        />
+                      )}
+                      {crumb.switch && !last ? (
+                        <EnvironmentSwitch place={crumb.switch} />
+                      ) : crumb.link && !last ? (
+                        <Link
+                          {...crumb.link}
+                          title={title}
+                          // As wide as its name, the same gap on each side of a chevron; its target
+                          // (24 px with a mouse, 44 px on a touch screen) is drawn around it, in the
+                          // middle, and takes no room: a short name has no blank beside it. Its name is
+                          // cut with an ellipsis inside it, which would cut the target too. Pressed, it
+                          // shows it at once (a tap has no hover).
+                          className="hit-area block min-w-0 leading-[max(1.5rem,24px)] text-muted-foreground transition-colors hover:text-foreground active:text-foreground active:transition-none"
+                        >
+                          <span className="block truncate">{crumb.label}</span>
+                        </Link>
+                      ) : (
+                        <span
+                          aria-current={last ? "page" : undefined}
+                          title={title}
+                          className={cn("truncate", last && "font-medium")}
+                        >
+                          {crumb.label}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+            <HelpButton />
+          </div>
         )}
         {/* Production stands out on every page of it; another environment is named by the switch. */}
         {environment && isProduction(environment.name) && (
-          <span
-            title={t("environmentNamed", { name: environment.name })}
-            className="shrink-0 rounded border border-production/50 bg-production/10 px-1.5 py-0.5 font-mono text-[0.7rem] font-medium tracking-wider text-production uppercase"
-          >
-            {t("productionMark")}
-          </span>
+          <Tooltip content={t("environmentNamed", { name: environment.name })}>
+            <span className="shrink-0 rounded border border-production/50 bg-production/10 px-1.5 py-0.5 font-mono text-[0.7rem] font-medium tracking-wider text-production uppercase">
+              {t("productionMark")}
+            </span>
+          </Tooltip>
         )}
         <PageProjectStatus local={local} />
-        <HelpButton />
         {/* On a touch screen, the targets of 44 px of two buttons of 32 px do not overlap. */}
         {actions && (
           <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">{actions}</div>
         )}
+        {/* A page with no crumb has no name to put it by: it ends the bar, apart from the badges. */}
+        {!trail && <HelpButton />}
+        <DesktopDownloadButton />
       </div>
     </header>
   );
@@ -261,6 +269,7 @@ export function HeaderAction({
     buttonVariants({ variant: "outline", size: "sm" }),
     "hit-area max-md:size-8 max-md:px-0 pointer-coarse:h-8",
   );
+  const reason = useId();
   const content = (
     <>
       {icon}
@@ -271,11 +280,21 @@ export function HeaderAction({
     // `aria-disabled`, not `disabled`: the keyboard still reaches it, and its reason is read with
     // it. Off, it takes no pointer: the reason shows on hover through what wraps it.
     return (
-      <span title={unavailable} className="inline-flex">
-        <button type="button" aria-disabled="true" title={unavailable} className={className}>
-          {content}
-        </button>
-      </span>
+      <Tooltip content={unavailable}>
+        <span className="inline-flex">
+          <button
+            type="button"
+            aria-disabled="true"
+            aria-describedby={reason}
+            className={className}
+          >
+            {content}
+          </button>
+          <span id={reason} className="sr-only">
+            {unavailable}
+          </span>
+        </span>
+      </Tooltip>
     );
   }
   return (

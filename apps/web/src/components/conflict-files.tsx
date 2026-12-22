@@ -11,8 +11,6 @@ import type {
 import { DiffTable } from "#src/components/diff-table";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
-import { Field, FieldLabel } from "#src/components/ui/field";
-import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
 import { diffLines } from "#src/lib/editor/diff";
 import { fileName, folderOf, languageOf } from "#src/lib/editor/files";
@@ -356,49 +354,5 @@ function Version({
         <p className="p-3 text-sm">{t("conflicts.tooLarge")}</p>
       )}
     </section>
-  );
-}
-
-/** Who signs a commit. */
-export interface CommitAuthor {
-  name: string;
-  email: string;
-}
-
-export const isSigned = (author: CommitAuthor) =>
-  author.name.trim() !== "" && author.email.trim() !== "";
-
-/** Who signs the commit, asked where nobody said it yet. */
-export function CommitAuthorFields({
-  author,
-  onChange,
-}: {
-  author: CommitAuthor;
-  onChange: (author: CommitAuthor) => void;
-}) {
-  const { t } = useTranslation("repository");
-  const id = useId();
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field>
-        <FieldLabel htmlFor={`${id}-name`}>{t("conflicts.author")}</FieldLabel>
-        <Input
-          id={`${id}-name`}
-          value={author.name}
-          autoComplete="name"
-          onChange={(event) => onChange({ ...author, name: event.target.value })}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${id}-email`}>{t("conflicts.email")}</FieldLabel>
-        <Input
-          id={`${id}-email`}
-          type="email"
-          value={author.email}
-          autoComplete="email"
-          onChange={(event) => onChange({ ...author, email: event.target.value })}
-        />
-      </Field>
-    </div>
   );
 }

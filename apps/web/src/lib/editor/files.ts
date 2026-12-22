@@ -14,6 +14,7 @@ export type FileLanguage =
   | "dockerfile"
   | "sql"
   | "python"
+  | "shell"
   | "csv"
   | "text";
 
@@ -37,6 +38,8 @@ const LANGUAGES = new Map<string, FileLanguage>([
   ["sql", "sql"],
   ["py", "python"],
   ["pyi", "python"],
+  ["sh", "shell"],
+  ["bash", "shell"],
 ]);
 
 /**
@@ -72,6 +75,7 @@ export const LANGUAGE_NAMES: Record<FileLanguage, string> = {
   dockerfile: "Dockerfile",
   sql: "SQL",
   python: "Python",
+  shell: "Shell",
   csv: "CSV",
   get text() {
     return i18n.t("editor:files.text");

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { useReadEnvironmentTables } from "#src/api/generated/api";
 import type { AdminTablesTablesItem, Environment } from "#src/api/generated/api.schemas";
-import { DataView, FILTER_OPS } from "#src/components/database/data-view";
+import { DataView } from "#src/components/database/data-view";
 import { McdView } from "#src/components/database/mcd-view";
 import { usePlace } from "#src/components/environment-state";
 import { useExtensionTables } from "#src/components/extensions/extension-tag";
@@ -16,6 +16,12 @@ import { environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { PageTabs } from "#src/components/ui/page-tabs";
+import {
+  dataFilterNodeSchema,
+  filterDepth,
+  MAX_FILTER_DEPTH,
+  MAX_FILTER_ITEMS,
+} from "#src/lib/data/filter-tree";
 import { lastUpOf, staleHealth, unverified } from "#src/lib/environment";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { failureOf, problemOf, retryUnlessEnvironment } from "#src/lib/runs/runs";
@@ -33,8 +39,9 @@ export const Route = createFileRoute("/projects/$project/environments/$environme
     sort: z.string().optional().catch(undefined),
     order: z.enum(["asc", "desc"]).optional().catch(undefined),
     filters: z
-      .array(z.object({ column: z.string(), op: z.enum(FILTER_OPS), value: z.string().optional() }))
-      .max(20)
+      .array(dataFilterNodeSchema)
+      .max(MAX_FILTER_ITEMS)
+      .refine((nodes) => filterDepth(nodes) <= MAX_FILTER_DEPTH)
       .optional()
       .catch(undefined),
   }),

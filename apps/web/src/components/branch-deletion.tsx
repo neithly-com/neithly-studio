@@ -11,6 +11,12 @@ import {
   usePreviewBranchDeletion,
 } from "#src/api/generated/api";
 import type { BranchDeletion, Project, Repository } from "#src/api/generated/api.schemas";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { TypeAllHint } from "#src/components/type-all-hint";
@@ -147,10 +153,8 @@ function Deletion({
         if (deletion !== undefined && exact && !busy) void remove(deletion);
       }}
     >
-      <Dialog.Title className="text-base font-semibold">
-        {t("branches.deletion.title", { name: branch })}
-      </Dialog.Title>
-      <Dialog.Description render={<div />} className="flex flex-col gap-3 text-sm">
+      <ConfirmHeading title={t("branches.deletion.title", { name: branch })} target={branch} />
+      <Consequences>
         {deletion !== undefined ? (
           <Losses deletion={deletion} remote={remote} />
         ) : read.isError ? (
@@ -158,9 +162,9 @@ function Deletion({
             {t("branches.deletion.unreadable", { reason: repositoryRefusal(read.error) })}
           </LoadError>
         ) : (
-          <p className="text-muted-foreground">{t("branches.deletion.reading")}</p>
+          <p className="px-1 text-sm text-muted-foreground">{t("branches.deletion.reading")}</p>
         )}
-      </Dialog.Description>
+      </Consequences>
       {unmerged && (
         <Field>
           <FieldLabel htmlFor={`${id}-name`}>
@@ -188,7 +192,7 @@ function Deletion({
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
           {t("common:actions.cancel")}
         </Dialog.Close>
@@ -201,7 +205,7 @@ function Deletion({
         >
           {busy ? t("branches.deletion.deleting") : t("branches.delete")}
         </Button>
-      </div>
+      </ConfirmActions>
       {unmerged && <TypeAllHint done={exact}>{t("shell:confirmDeletion.typeAll")}</TypeAllHint>}
     </form>
   );
@@ -215,28 +219,28 @@ function Losses({ deletion, remote }: { deletion: BranchDeletion; remote: boolea
   return (
     <>
       {commits.total === 0 ? (
-        <p>{t("branches.deletion.nothingLost")}</p>
+        <Consequence tone="kept">{t("branches.deletion.nothingLost")}</Consequence>
       ) : (
-        <div className="flex flex-col gap-1">
-          <p className="font-medium">
-            {t("branches.deletion.commitsLost", { count: commits.total })}
-          </p>
-          <ul className="flex list-disc flex-col pl-5">
-            {shown.map((commit) => (
-              <li key={commit.sha} className="break-words">
-                {commit.subject}
-              </li>
-            ))}
-          </ul>
-          {commits.total > shown.length && (
-            <p className="text-muted-foreground">
-              {t("branches.deletion.more", { count: commits.total - shown.length })}
-            </p>
-          )}
-        </div>
+        <Consequence
+          tone="lost"
+          title={t("branches.deletion.commitsLost", { count: commits.total })}
+        >
+          {[
+            ...shown.map((commit) => <span key={commit.sha}>{commit.subject}</span>),
+            ...(commits.total > shown.length
+              ? [
+                  <span key="more" className="text-muted-foreground">
+                    {t("branches.deletion.more", { count: commits.total - shown.length })}
+                  </span>,
+                ]
+              : []),
+          ]}
+        </Consequence>
       )}
-      {drafts > 0 && <p>{t("branches.deletion.drafts", { count: drafts })}</p>}
-      {remote && <p>{t("branches.deletion.remote")}</p>}
+      {drafts > 0 && (
+        <Consequence tone="lost">{t("branches.deletion.drafts", { count: drafts })}</Consequence>
+      )}
+      {remote && <Consequence tone="warning">{t("branches.deletion.remote")}</Consequence>}
     </>
   );
 }

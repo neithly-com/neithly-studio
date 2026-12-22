@@ -1,18 +1,16 @@
-import { Popover } from "@base-ui/react/popover";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { createColumnHelper, useTable } from "@tanstack/react-table";
 import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Filter,
   Lock,
   PanelRight,
   Plus,
   Upload,
   Trash2,
 } from "lucide-react";
-import { type FormEvent, Fragment, useCallback, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -29,18 +27,15 @@ import type {
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
 import { BulkRowsDialog } from "#src/components/database/bulk-rows-dialog";
-import { ChoiceChips, MAX_CHIPS } from "#src/components/database/choice-chips";
-import {
-  booleanOf,
-  browserZone,
-  cellText,
-  type ClockKind,
-  fieldOf,
-  kindOf,
-  typedOf,
-} from "#src/components/database/column-kinds";
+import { cellText } from "#src/components/database/column-kinds";
 import { ColumnMenu } from "#src/components/database/column-menu";
 import { DeleteRowsDialog } from "#src/components/database/delete-rows-dialog";
+import {
+  activeFilters,
+  type FilterAsked,
+  FiltersPanel,
+  newFilter,
+} from "#src/components/database/filters-panel";
 import { type Pointing, usePointingRows } from "#src/components/database/pointing-rows";
 import { type RelatedRow, RelatedRowPanel } from "#src/components/database/related-row-panel";
 import { usePointedLabels } from "#src/components/database/relation-field";
@@ -61,18 +56,14 @@ import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
-import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
-import { Input } from "#src/components/ui/input";
-import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
-import { Select } from "#src/components/ui/select";
+import { IconButton } from "#src/components/ui/icon-button";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
-import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { TypeBadge } from "#src/components/ui/type-badge";
 import { ValueChip } from "#src/components/ui/value-chip";
 import { i18n } from "#src/i18n/i18n";
-import { wordsOf } from "#src/i18n/words";
 import { answerLost, writeFailure } from "#src/lib/data/data-writes";
+import { type DataFilterNode, pruned } from "#src/lib/data/filter-tree";
 import {
   clampWidth,
   columnMove,
@@ -88,24 +79,7 @@ import { cn } from "#src/lib/utils";
 /** The rows of a page: as many as the admin API gives unasked. */
 export const PAGE_ROWS = 50;
 
-export const FILTER_OPS = [
-  "eq",
-  "ne",
-  "lt",
-  "lte",
-  "gt",
-  "gte",
-  "contains",
-  "null",
-  "notNull",
-] as const;
-export type FilterOp = (typeof FILTER_OPS)[number];
-
-export interface DataFilter {
-  column: string;
-  op: FilterOp;
-  value?: string | undefined;
-}
+export { FILTER_OPS, type DataFilter, type FilterOp } from "#src/lib/data/filter-tree";
 
 /** What the address of the page keeps of the tab Données. */
 export interface DataSearch {
@@ -113,148 +87,7 @@ export interface DataSearch {
   page?: number | undefined;
   sort?: string | undefined;
   order?: "asc" | "desc" | undefined;
-  filters?: DataFilter[] | undefined;
-}
-
-const OP_SAID = wordsOf<FilterOp>(FILTER_OPS, (op) => i18n.t(`database:filters.ops.${op}`));
-
-/** The operators that compare with no value. */
-const NO_VALUE = new Set<FilterOp>(["null", "notNull"]);
-
-/** What the browser's field of a date, a date and time or a time is. */
-const CLOCK_INPUT: Record<ClockKind, string> = {
-  date: "date",
-  instant: "datetime-local",
-  timestamp: "datetime-local",
-  time: "time",
-};
-
-/**
- * How the value of a filter is entered, as the form of a row enters its column: a list of its
- * values, a switch, the browser's field of a date or a time. « contient » searches the text of
- * any column: its value is text.
- */
-function filterKind(column: AdminTablesTablesItemColumnsItem | undefined, op: FilterOp) {
-  if (column === undefined || op === "contains") return { kind: "text" as const, choices: [] };
-  return { kind: kindOf(column.type), choices: column.values ?? [] };
-}
-
-/** The value a filter starts with: « Non » for a boolean, which its switch shows; else nothing. */
-function startOf(column: AdminTablesTablesItemColumnsItem | undefined, op: FilterOp) {
-  return filterKind(column, op).kind === "boolean" ? "false" : "";
-}
-
-/** The value of a filter said in its line: a boolean in words, a moment at this browser's hour. */
-function valueSaid(column: AdminTablesTablesItemColumnsItem | undefined, filter: DataFilter) {
-  const value = filter.value ?? "";
-  const { kind, choices } = filterKind(column, filter.op);
-  if (choices.length > 0) return value;
-  if (kind === "boolean") {
-    const yes = booleanOf(value);
-    return yes === undefined ? value : yes ? i18n.t("database:yes") : i18n.t("database:no");
-  }
-  if (kind === "instant") return fieldOf("instant", value)?.replace("T", " ") ?? value;
-  return value;
-}
-
-/**
- * The field of the value of a filter, by the kind of its column. Whether what it holds may be
- * added: a list or a field of the browser wants a value, a text may be empty.
- */
-function FilterValue({
-  column,
-  op,
-  value,
-  onChange,
-}: {
-  column: AdminTablesTablesItemColumnsItem | undefined;
-  op: FilterOp;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const { t } = useTranslation("database");
-  const zone = useId();
-  const { kind, choices } = filterKind(column, op);
-  if (choices.length > 0 && choices.length <= MAX_CHIPS) {
-    return (
-      <ChoiceChips label={t("filters.value")} value={value} choices={choices} onChange={onChange} />
-    );
-  }
-  if (choices.length > 0) {
-    return (
-      <Select
-        aria-label={t("filters.value")}
-        value={choices.includes(value) ? value : ""}
-        onChange={(event) => onChange(event.target.value)}
-        className="font-mono"
-      >
-        <option value="" disabled>
-          {t("filters.choose")}
-        </option>
-        {choices.map((choice) => (
-          <option key={choice} value={choice}>
-            {choice}
-          </option>
-        ))}
-      </Select>
-    );
-  }
-  if (kind === "boolean") {
-    const yes = value === "true";
-    return (
-      <div className="flex items-center gap-2 text-sm">
-        <Switch
-          aria-label={t("filters.value")}
-          checked={yes}
-          onCheckedChange={(checked) => onChange(String(checked))}
-        />
-        <span>{yes ? t("yes") : t("no")}</span>
-      </div>
-    );
-  }
-  if (kind === "text") {
-    return (
-      <Input
-        aria-label={t("filters.value")}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="font-mono"
-      />
-    );
-  }
-  return (
-    <>
-      <Input
-        aria-label={t("filters.value")}
-        aria-describedby={kind === "instant" ? zone : undefined}
-        type={CLOCK_INPUT[kind]}
-        step={kind === "date" ? undefined : 1}
-        value={fieldOf(kind, value) ?? ""}
-        onChange={(event) => {
-          const typed = event.target.value;
-          onChange(typed === "" ? "" : typedOf(kind, typed));
-        }}
-        className="font-mono"
-      />
-      {kind === "instant" && (
-        <p id={zone} className="text-xs text-muted-foreground">
-          {t("filters.zone", { zone: browserZone() })}
-        </p>
-      )}
-    </>
-  );
-}
-
-/** Whether a filter may be added with its value: a list or a field of the browser wants one. */
-function filterReady(
-  column: AdminTablesTablesItemColumnsItem | undefined,
-  op: FilterOp,
-  value: string,
-) {
-  if (NO_VALUE.has(op)) return true;
-  const { kind, choices } = filterKind(column, op);
-  if (choices.length > 0) return choices.includes(value);
-  return kind === "text" || kind === "boolean" || value !== "";
+  filters?: DataFilterNode[] | undefined;
 }
 
 const TIME = /^(timestamp|date|time)/;
@@ -314,172 +147,6 @@ function columnSaid(table: AdminTablesTablesItem, column: AdminTablesTablesItemC
 }
 
 const helper = createColumnHelper<typeof layoutFeatures, AdminRowsRowsItem>();
-
-/** A filter asked from the menu of a column: on it, from the button that opened the menu. */
-export interface FilterAsked {
-  column: string;
-  from: HTMLElement;
-}
-
-/**
- * The filters of the rows, kept all: each said, removed by its cross; another added below. Opened
- * by its button, or from the menu of a column, beside it: the new filter on that column, its value
- * to type.
- */
-function FiltersPanel({
-  table,
-  filters,
-  onChange,
-  open,
-  onOpenChange,
-  asked,
-}: {
-  table: AdminTablesTablesItem;
-  filters: readonly DataFilter[];
-  onChange: (filters: DataFilter[]) => void;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  asked: FilterAsked | undefined;
-}) {
-  const { t } = useTranslation("database");
-  const columnOf = (name: string) => table.columns.find((item) => item.name === name);
-  const [column, setColumn] = useState(table.columns[0]?.name ?? "");
-  const [op, setOp] = useState<FilterOp>("eq");
-  const [value, setValue] = useState(() => startOf(table.columns[0], "eq"));
-  const valueBox = useRef<HTMLDivElement>(null);
-  const [wasAsked, setWasAsked] = useState(asked);
-  if (asked !== wasAsked) {
-    setWasAsked(asked);
-    if (asked) {
-      setColumn(asked.column);
-      setOp("eq");
-      setValue(startOf(columnOf(asked.column), "eq"));
-    }
-  }
-  const chosen = columnOf(column);
-  const ready = filterReady(chosen, op, value);
-  const add = (event: FormEvent) => {
-    event.preventDefault();
-    if (!ready) return;
-    onChange([...filters, { column, op, ...(!NO_VALUE.has(op) && { value }) }]);
-    setValue(startOf(chosen, op));
-  };
-  // Another column, or an operator that enters its value another way: it starts again.
-  const choose = (nextColumn: string, nextOp: FilterOp) => {
-    const before = filterKind(chosen, op);
-    const after = filterKind(columnOf(nextColumn), nextOp);
-    if (
-      nextColumn !== column ||
-      before.kind !== after.kind ||
-      before.choices.length !== after.choices.length
-    ) {
-      setValue(startOf(columnOf(nextColumn), nextOp));
-    }
-    setColumn(nextColumn);
-    setOp(nextOp);
-  };
-  return (
-    <PopoverRoot open={open} onOpenChange={onOpenChange}>
-      <Popover.Trigger
-        render={
-          <Button variant="outline" size="sm">
-            <Filter aria-hidden />
-            {t("filters.open")}
-            {filters.length > 0 && (
-              <span className="rounded bg-primary/12 px-1.5 font-mono text-xs text-primary">
-                {filters.length}
-              </span>
-            )}
-          </Button>
-        }
-      />
-      <PopoverPopup
-        anchor={asked?.from}
-        initialFocus={
-          asked
-            ? () => valueBox.current?.querySelector<HTMLElement>("[aria-label]") ?? true
-            : undefined
-        }
-        // Back to the menu of the column, while it is still there.
-        finalFocus={asked ? () => (asked.from.isConnected ? asked.from : true) : undefined}
-        className="flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3"
-      >
-        {/* Where it is is known: the title is for a screen reader only. */}
-        <Popover.Title className="sr-only">
-          {t("filters.title", { name: table.name })}
-        </Popover.Title>
-        {filters.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("filters.none")}</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {filters.map((filter, index) => {
-              const said = `${filter.column} ${OP_SAID[filter.op]}${NO_VALUE.has(filter.op) ? "" : ` ${valueSaid(columnOf(filter.column), filter)}`}`;
-              return (
-                // Two filters may be the same: their place tells them apart.
-                <li key={`${index}:${said}`} className="flex items-center gap-2 text-sm">
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs" title={said}>
-                    {said}
-                  </span>
-                  <RemoveButton
-                    size="icon-sm"
-                    label={t("filters.remove", { filter: said })}
-                    onClick={() => onChange(filters.filter((_, other) => other !== index))}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <form onSubmit={add} className="flex flex-col gap-2 border-t pt-3">
-          <div className="grid grid-cols-2 gap-2">
-            <Select
-              aria-label={t("filters.column")}
-              value={column}
-              onChange={(event) => choose(event.target.value, op)}
-            >
-              {table.columns.map((item) => (
-                <option key={item.name} value={item.name}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label={t("filters.comparison")}
-              value={op}
-              onChange={(event) => choose(column, event.target.value as FilterOp)}
-            >
-              {FILTER_OPS.map((item) => (
-                <option key={item} value={item}>
-                  {OP_SAID[item]}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {!NO_VALUE.has(op) && (
-            <div ref={valueBox} className="flex flex-col gap-1">
-              <FilterValue column={chosen} op={op} value={value} onChange={setValue} />
-            </div>
-          )}
-          <div className="flex justify-between gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={filters.length === 0}
-              onClick={() => onChange([])}
-            >
-              {t("filters.removeAll")}
-            </Button>
-            <Button type="submit" size="sm" disabled={column === "" || !ready}>
-              <Plus aria-hidden />
-              {t("filters.add")}
-            </Button>
-          </div>
-        </form>
-      </PopoverPopup>
-    </PopoverRoot>
-  );
-}
 
 /** The box of a checkbox of the rows, which its label makes a target. */
 const box =
@@ -611,7 +278,9 @@ function TableRows({
   // What the address asks of another table, or of a column gone, is not asked.
   const sort = search.sort !== undefined && names.includes(search.sort) ? search.sort : undefined;
   const order = search.order ?? "asc";
-  const filters = (search.filters ?? []).filter((filter) => names.includes(filter.column));
+  const filters = pruned(search.filters ?? [], (filter) => names.includes(filter.column));
+  // What asks something of the rows: a filter with no value yet asks of nothing.
+  const active = activeFilters(table, filters);
   const page = search.page ?? 1;
   const rows = useListEnvironmentRows(
     ids.projectId,
@@ -621,7 +290,7 @@ function TableRows({
       limit: PAGE_ROWS,
       offset: (page - 1) * PAGE_ROWS,
       ...(sort !== undefined && { sort, order }),
-      ...(filters.length > 0 && { filter: JSON.stringify(filters) }),
+      ...(active.length > 0 && { filter: JSON.stringify(active) }),
     },
     { query: { placeholderData: keepPreviousData, retry: retryUnlessEnvironment } },
   );
@@ -850,7 +519,7 @@ function TableRows({
             go({
               sort: view.sort,
               order: view.order,
-              filters: view.filters as DataFilter[] | undefined,
+              filters: view.filters,
               page: undefined,
             })
           }
@@ -990,6 +659,11 @@ function TableRows({
                                   go({ sort: column.name, order: next, page: undefined })
                                 }
                                 onFilter={(from) => {
+                                  // A filter on the column joins the others, its value left to type.
+                                  go({
+                                    filters: [...filters, newFilter(table, column.name)],
+                                    page: undefined,
+                                  });
                                   setFilterAsked({ column: column.name, from });
                                   setFiltersOpen(true);
                                 }}
@@ -1095,7 +769,7 @@ function TableRows({
             </table>
             {rows.data.rows.length === 0 && (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                {filters.length > 0 ? t("rows.noMatch") : t("emptyTable", { name: table.name })}
+                {active.length > 0 ? t("rows.noMatch") : t("emptyTable", { name: table.name })}
               </p>
             )}
           </div>

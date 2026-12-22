@@ -294,15 +294,13 @@ describe("the settings", () => {
 });
 
 describe("the author of the commits", () => {
-  it("keeps the name and the e-mail given, in this browser", async () => {
+  it("asks no name nor e-mail: the signed-in account signs the commits", async () => {
     const screen = await renderApp("/settings");
-    await screen.getByRole("textbox", { name: "Votre nom" }).fill("Ada Lovelace");
-    await screen.getByRole("textbox", { name: "Votre e-mail" }).fill("ada@example.com");
-
-    expect(getPreferences().author).toEqual({ name: "Ada Lovelace", email: "ada@example.com" });
-    expect(JSON.parse(localStorage.getItem(PREFERENCES_KEY)!).author).toEqual({
-      name: "Ada Lovelace",
-      email: "ada@example.com",
-    });
+    await expect
+      .element(screen.getByRole("heading", { name: "Préférences", level: 1 }))
+      .toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Votre nom" }).elements()).toHaveLength(0);
+    expect(screen.getByRole("textbox", { name: "Votre e-mail" }).elements()).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? "{}")).not.toHaveProperty("author");
   });
 });

@@ -168,7 +168,11 @@
       "update": "Update"
     },
     "slug": "Identifier",
-    "slugHint": "The identifier no longer changes: it is part of the addresses.",
+    "sections": {
+      "identity": "Identity",
+      "appearance": "Appearance",
+      "about": "Description and group"
+    },
     "descriptionPlaceholder": "What this project is for, in one sentence.",
     "descriptionHint": "Shown on the project card, on the home page: the first two lines are visible.",
     "tags": "Tags",

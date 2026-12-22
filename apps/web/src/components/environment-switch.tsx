@@ -7,6 +7,7 @@ import { useListProjects, useReadEnvironmentHealth } from "#src/api/generated/ap
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { type ApplicationLook, StateDisc } from "#src/components/sidebar-place";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { inDesktop } from "#src/lib/desktop";
 import { type EnvironmentSlugs, overviewLink, placeOf, runsLink } from "#src/lib/links";
@@ -132,22 +133,12 @@ export function EnvironmentSwitch({ place }: { place: EnvironmentSlugs }) {
       </Menu.Trigger>
       <MenuPopup className="w-56">
         {project.environments.map((environment) => (
-          <Menu.Item
+          <SwitchItem
             key={environment.id}
-            className={cn(menuItem, environment.readByBrowser && !inDesktop() && "opacity-50")}
-            disabled={environment.readByBrowser && !inDesktop()}
-            title={
-              environment.readByBrowser && !inDesktop() ? t("local.desktopOnly.switch") : undefined
-            }
-            render={<Link {...overviewLink(placeOf(project, environment))} />}
-          >
-            <span title={environment.name} className="min-w-0 flex-1 truncate">
-              {environment.name}
-            </span>
-            {environment === current && (
-              <Check aria-label={t("switch.current")} className="size-4" />
-            )}
-          </Menu.Item>
+            project={project}
+            environment={environment}
+            current={environment === current}
+          />
         ))}
       </MenuPopup>
     </MenuRoot>
@@ -229,47 +220,78 @@ function Segment({
   if (environment.readByBrowser && !inDesktop()) {
     return (
       <li className="min-w-0">
-        <span
-          aria-disabled="true"
-          title={t("local.desktopOnly.switch")}
-          className={cn(className, "cursor-not-allowed opacity-50 hover:text-muted-foreground")}
-        >
-          {content}
-        </span>
+        <Tooltip content={t("local.desktopOnly.switch")}>
+          <span
+            aria-disabled="true"
+            className={cn(className, "cursor-not-allowed opacity-50 hover:text-muted-foreground")}
+          >
+            {content}
+          </span>
+        </Tooltip>
       </li>
     );
   }
   return (
     <li className="min-w-0">
-      {params.runId ? (
-        // A run is in one environment: in another, the runs of the same page.
-        <Link
-          {...runsLink(other)}
-          title={said}
-          aria-current={current ? "page" : undefined}
-          className={className}
-        >
-          {content}
-        </Link>
-      ) : (
-        <Link
-          to="."
-          params={(previous: Record<string, string>) => ({
-            ...previous,
-            environment: environment.slug,
-          })}
-          search={(previous: Record<string, unknown>) => ({
-            ...previous,
-            run: undefined,
-            after: undefined,
-          })}
-          title={said}
-          aria-current={current ? "page" : undefined}
-          className={className}
-        >
-          {content}
-        </Link>
-      )}
+      <Tooltip content={said}>
+        {params.runId ? (
+          // A run is in one environment: in another, the runs of the same page.
+          <Link
+            {...runsLink(other)}
+            aria-current={current ? "page" : undefined}
+            className={className}
+          >
+            {content}
+          </Link>
+        ) : (
+          <Link
+            to="."
+            params={(previous: Record<string, string>) => ({
+              ...previous,
+              environment: environment.slug,
+            })}
+            search={(previous: Record<string, unknown>) => ({
+              ...previous,
+              run: undefined,
+              after: undefined,
+            })}
+            aria-current={current ? "page" : undefined}
+            className={className}
+          >
+            {content}
+          </Link>
+        )}
+      </Tooltip>
     </li>
   );
+}
+
+/**
+ * An environment of the menu. Local is read from the desktop application only (ADR 0054): in a
+ * browser it stays in sight, off, and its tooltip says why.
+ */
+function SwitchItem({
+  project,
+  environment,
+  current,
+}: {
+  project: Project;
+  environment: Environment;
+  current: boolean;
+}) {
+  const { t } = useTranslation("environments");
+  const desktopOnly = environment.readByBrowser && !inDesktop();
+  const item = (
+    <Menu.Item
+      className={cn(menuItem, desktopOnly && "opacity-50")}
+      disabled={desktopOnly}
+      render={<Link {...overviewLink(placeOf(project, environment))} />}
+    >
+      <span title={environment.name} className="min-w-0 flex-1 truncate">
+        {environment.name}
+      </span>
+      {current && <Check aria-label={t("switch.current")} className="size-4" />}
+    </Menu.Item>
+  );
+  return desktopOnly ? <Tooltip content={t("local.desktopOnly.switch")}>{item}</Tooltip> : item;
 }

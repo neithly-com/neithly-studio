@@ -160,6 +160,11 @@
       "field": "Application name"
     }
   },
+  "confirmation": {
+    "lost": "What is lost",
+    "warning": "To check",
+    "kept": "What stays"
+  },
   "breadcrumb": "Breadcrumb",
   "help": {
     "title": "Help",
@@ -199,5 +204,9 @@
       "unknown": "No account is linked to this GitHub account. Sign in with your password, then link GitHub in your account.",
       "refused": "GitHub sign-in did not complete. Try again, or sign in with your password."
     }
+  },
+  "desktop": {
+    "download": "Download the desktop app",
+    "short": "Desktop app"
   }
 }

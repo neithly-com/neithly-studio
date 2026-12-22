@@ -6,6 +6,7 @@ import type {
   ApplicationRoutes,
   ApplicationRoutesRoutesItem,
 } from "#src/api/generated/api.schemas";
+import { CodeTokens } from "#src/components/code-text";
 import { CopyButton } from "#src/components/copy-button";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
@@ -297,7 +298,9 @@ export function RouteDoc({
           className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-scroll=""
         >
-          {curl}
+          <code>
+            <CodeTokens code={curl} language="shell" />
+          </code>
         </pre>
       </section>
     </div>

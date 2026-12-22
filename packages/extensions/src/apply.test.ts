@@ -184,6 +184,52 @@ describe("installing a module", () => {
     });
   });
 
+  it("writes the table under the name and the column names the person gave, kept through an update", () => {
+    const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const first = install(PROJECT, {
+      extensionFile: (path) => files[path],
+      renames: { basic_auth_users: { name: "members", columns: { email: "mail" } } },
+    });
+    expect(first.problems).toEqual([]);
+    expect(first.tables).toEqual([
+      {
+        original: "basic_auth_users",
+        name: "members",
+        columns: [
+          { key: "id", name: "id" },
+          { key: "email", name: "mail" },
+        ],
+      },
+    ]);
+    const after = applied(PROJECT, first.changes);
+    expect(after["packages/neithly-com--basic-auth/src/users.table.ts"]).toContain('"members"');
+    expect(readLock(after[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.tables).toEqual([
+      { name: "members", file: "src/users.table.ts" },
+    ]);
+
+    // Installed again with the same files: the renamed file is the person's, nothing is written.
+    const again = install(after, {
+      extensionFile: (path) => files[path],
+      baseFile: (path) => files[path],
+    });
+    expect(again.tables[0]?.name).toBe("members");
+    expect(again.merges).toEqual([]);
+  });
+
+  it("refuses a table name that is not one, and a column the table does not have", () => {
+    const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n  }),\n);\n`;
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const refused = install(PROJECT, {
+      extensionFile: (path) => files[path],
+      renames: { basic_auth_users: { name: "Bad Name", columns: { nope: "x" } } },
+    });
+    expect(refused.problems).toEqual([
+      expect.stringContaining("is not a table name"),
+      "basic_auth_users: The table has no column nope",
+    ]);
+  });
+
   it("writes nothing twice when installed again with the same settings", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
     expect(install(once).changes).toEqual([]);

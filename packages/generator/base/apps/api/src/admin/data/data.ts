@@ -53,8 +53,11 @@ export interface Filter {
  */
 export type FilterNode = Filter | { all: readonly FilterNode[] } | { any: readonly FilterNode[] };
 
-/** At most this many levels of groups in a request, as the conditions of an If. */
-export const MAX_FILTER_DEPTH = 4;
+/**
+ * At most this many levels of groups in a request: the 4 of the conditions of an If, and one more
+ * for the group that holds a list the console joins by "or" (`[{ any: [...] }]`).
+ */
+export const MAX_FILTER_DEPTH = 5;
 
 /** What Postgres does to the rows that point at a row deleted: the `ON DELETE` of their key. */
 export const DELETE_ACTIONS = [

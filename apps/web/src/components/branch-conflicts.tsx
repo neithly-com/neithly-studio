@@ -16,11 +16,9 @@ import {
   type Choice,
   type Choices,
   chosenFiles,
-  CommitAuthorFields,
   type ConflictFile,
   ConflictFiles,
   type ConflictSides,
-  isSigned,
   settledCount,
   withChoice,
 } from "#src/components/conflict-files";
@@ -28,7 +26,6 @@ import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
-import { setPreferences, usePreference } from "#src/lib/preferences";
 
 /**
  * « Régler les conflits » (K27): the two versions of each file both branches changed, and what to
@@ -123,8 +120,6 @@ function Conflicts({
 }) {
   const { t } = useTranslation(["repository", "common"]);
   const queryClient = useQueryClient();
-  const savedAuthor = usePreference((preferences) => preferences.author);
-  const [author, setAuthor] = useState(savedAuthor);
   const [failure, setFailure] = useState<string>();
   // Never from the cache: either branch may have moved since it was last read.
   const read = useListBranchConflicts(project.id, { source, target }, { query: { gcTime: 0 } });
@@ -147,18 +142,16 @@ function Conflicts({
     target: { name: target, mark: target, title: t("conflicts.ofTarget", { branch: target }) },
   };
   const done = settledCount(files, choices, sides);
-  const ready = files.length > 0 && done === files.length && isSigned(author);
+  const ready = files.length > 0 && done === files.length;
 
   const save = async () => {
     setFailure(undefined);
     onBusy(true);
-    setPreferences({ author });
     try {
       await resolveBranchConflicts(
         project.id,
         {
           expected: { source: read.data.source.head, target: read.data.target.head },
-          author,
           files: chosenFiles(files, choices),
         },
         { source, target },
@@ -207,7 +200,6 @@ function Conflicts({
         }
         locked={busy}
       />
-      {!isSigned(savedAuthor) && <CommitAuthorFields author={author} onChange={setAuthor} />}
       {failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
           {failure}

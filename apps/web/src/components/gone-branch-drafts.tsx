@@ -13,6 +13,12 @@ import {
 } from "#src/api/generated/api";
 import type { GoneDraftBranchesBranchesItem, Project } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -147,7 +153,7 @@ function GiveUpDialog({
   onOpenChange: (open: boolean) => void;
   onGiveUp: () => Promise<void>;
 }) {
-  const { t } = useTranslation("editor");
+  const { t } = useTranslation(["editor", "shell"]);
   const [refusal, setRefusal] = useState<string>();
   const [working, setWorking] = useState(false);
   return (
@@ -160,23 +166,28 @@ function GiveUpDialog({
       }}
       className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-3 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        <Trans
-          t={t}
-          i18nKey="gone.discardTitle"
-          values={{ branch: gone.branch }}
-          components={{ code: <span className="font-mono break-all" /> }}
-        />
-      </Dialog.Title>
-      <Dialog.Description className="text-sm">
-        {t("gone.discardHint", { count: gone.files })}
-      </Dialog.Description>
+      <ConfirmHeading
+        title={
+          <Trans
+            t={t}
+            i18nKey="gone.discardTitle"
+            values={{ branch: gone.branch }}
+            components={{ code: <span className="font-mono break-all" /> }}
+          />
+        }
+        target={gone.branch}
+      />
+      <Consequences>
+        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+          {t("gone.discardHint", { count: gone.files })}
+        </Consequence>
+      </Consequences>
       {refusal && (
         <p role="alert" className="text-sm text-destructive">
           {refusal}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("gone.keep")}</Dialog.Close>
         <Button
           variant="destructive"
@@ -196,7 +207,7 @@ function GiveUpDialog({
         >
           <Undo2 aria-hidden /> {t("gone.discard")}
         </Button>
-      </div>
+      </ConfirmActions>
     </DialogShell>
   );
 }

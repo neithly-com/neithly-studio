@@ -808,14 +808,6 @@ export const commitDraftsSchema = z.object({
     .trim()
     .min(1, { error: () => say("commit.message") })
     .max(10_000, { error: () => say("common.maxCharacters", { max: "10 000" }) }),
-  author: z.object({
-    name: z
-      .string()
-      .trim()
-      .min(1, { error: () => say("commit.author") })
-      .max(200),
-    email: z.email({ error: () => say("common.email") }).max(320),
-  }),
   /** The drafts to commit, by path: the others stay. */
   paths: z
     .array(repositoryPathSchema)
@@ -1135,16 +1127,6 @@ export type BlockingMigrations = z.infer<typeof blockingMigrationsSchema>;
 export type DevState = z.infer<typeof devStateSchema>;
 
 /** A commit as the executor names it. */
-/** Who opens or merges: as the commits of the tool are signed, from the settings of the console. */
-const authorSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: () => say("common.author") })
-    .max(200),
-  email: z.email({ error: () => say("common.email") }).max(320),
-});
-
 /**
  * What merging a branch into another would do (ADR 0029): `fast_forward` (the target takes the
  * source's commit), `merge` (a merge commit), `conflicts` (in the files of `conflicts`),
@@ -1223,7 +1205,6 @@ export const migrationCheckSchema = z.object({
  */
 export const mergeMergeRequestSchema = z.object({
   expected: z.object({ source: commitSha, target: commitSha.nullable() }),
-  author: authorSchema,
 });
 
 /** The two branches of a merge: what is merged and where (ADR 0048). */
@@ -1278,7 +1259,6 @@ export const mergeConflictSchema = z.object({
 /** The conflicts of a request settled, every one, on the heads the page showed. */
 export const resolveConflictsSchema = z.object({
   expected: z.object({ source: commitSha, target: commitSha }),
-  author: authorSchema,
   files: z
     .array(
       z.union([
@@ -1335,7 +1315,6 @@ export const toolCodeConflictQuerySchema = toolCodeMergeSchema.extend({
 
 /** The update of a branch, on the head the page showed, each file in conflict settled. */
 export const updateToolCodeSchema = toolCodeMergeSchema.extend({
-  author: authorSchema,
   files: z.array(resolveConflictsSchema.shape.files.element).max(1000),
 });
 

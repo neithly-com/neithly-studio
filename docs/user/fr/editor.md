@@ -3,6 +3,10 @@
 L'éditeur travaille sur une branche du projet. Ce que vous changez est gardé en brouillons, sur le
 serveur, et entre dans le dépôt quand vous commitez.
 
+Un commit, comme la fusion de deux branches, est signé avec votre compte : l'outil ne demande ni nom
+ni e-mail. Quand un changement donne une nouvelle version à un workflow, la fenêtre du commit le dit en
+une phrase courte, puis liste ce qui change en mots simples.
+
 Partout où la console demande une branche, une table, un événement, un workflow ou une application,
 le champ est une barre de recherche : cliquez-y pour voir tous les choix, tapez pour garder ceux qui
 correspondent. Une branche se choisit dans la même liste que le menu de branche de l'éditeur, avec ses

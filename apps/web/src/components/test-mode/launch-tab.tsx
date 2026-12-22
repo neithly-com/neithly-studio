@@ -11,6 +11,7 @@ import {
   useReadApplicationRoutes,
 } from "#src/api/generated/api";
 import type { TestAnswer } from "#src/api/generated/api.schemas";
+import { CodeTokens } from "#src/components/code-text";
 import { FormError } from "#src/components/form";
 import { routeOf } from "#src/components/routes";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
@@ -127,9 +128,11 @@ function JsonField({
 function RouteAnswer({ answer, before }: { answer: TestAnswer; before: boolean }) {
   const { t } = useTranslation("testMode");
   let body = answer.body;
+  let language: "json" | undefined;
   if (answer.contentType?.includes("json")) {
     try {
       body = pretty(JSON.parse(answer.body));
+      language = "json";
     } catch {
       // Shown as it came.
     }
@@ -164,7 +167,7 @@ function RouteAnswer({ answer, before }: { answer: TestAnswer; before: boolean }
             before && "text-muted-foreground",
           )}
         >
-          {body}
+          {language ? <CodeTokens code={body} language={language} /> : body}
         </pre>
       ) : (
         <p className="text-muted-foreground">{t("answer.empty")}</p>

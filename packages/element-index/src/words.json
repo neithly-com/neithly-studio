@@ -525,22 +525,22 @@
       "moved": "an If moved to another block",
       "addedBefore": "an If added before the end",
       "addedInBlock": "an If added in a block",
-      "changed": "condition of an If changed ({{condition}})"
+      "changed": "condition of an If changed"
     },
     "for": {
       "removed": "a loop removed",
       "moved": "a loop moved to another block",
       "addedBefore": "a loop added before the end",
       "addedInBlock": "a loop added in a block",
-      "changed": "items of a loop changed ({{list}})",
-      "whileChanged": "condition of a loop changed ({{condition}})"
+      "changed": "items of a loop changed",
+      "whileChanged": "condition of a loop changed"
     },
     "switch": {
       "removed": "a switch removed",
       "moved": "a switch moved to another block",
       "addedBefore": "a switch added before the end",
       "addedInBlock": "a switch added in a block",
-      "changed": "what a switch looks at changed ({{subject}})"
+      "changed": "what a switch looks at changed"
     },
     "trigger": "trigger changed",
     "reordered": "steps reordered"

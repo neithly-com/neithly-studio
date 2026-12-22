@@ -10,6 +10,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   SerializeOptions,
   UseFilters,
 } from "@nestjs/common";
@@ -55,8 +56,10 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ForReaders } from "#src/accounts/signed-in.guard";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 
 const projectParams = z.object({ projectId: z.uuid() });
@@ -286,7 +289,7 @@ export class DraftsController {
     return this.drafts.search(projectId, body);
   }
 
-  /** Commits drafts of a branch with the author the tool's settings give, and pushes them. */
+  /** Commits drafts of a branch signed by the account that commits, and pushes them. */
   @Post("commits")
   @OnTheDrafts()
   @SerializeOptions({ schema: committedSchema })
@@ -302,8 +305,9 @@ export class DraftsController {
   commitDrafts(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: commitDraftsSchema }) body: z.output<typeof commitDraftsSchema>,
+    @Req() request: SignedInRequest,
   ) {
-    return this.drafts.commit(projectId, body);
+    return this.drafts.commit(projectId, body, commitAuthorOf(request));
   }
 
   /**
