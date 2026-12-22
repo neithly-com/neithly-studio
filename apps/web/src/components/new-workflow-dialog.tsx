@@ -449,7 +449,7 @@ export function NewWorkflowDialog({
               </FieldDescription>
             </Field>
             {keyed && (
-              <Field>
+              <Field className="col-span-full">
                 <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
                 <Select
                   id={ids.access}
