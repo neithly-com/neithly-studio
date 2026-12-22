@@ -1,11 +1,14 @@
 import type { SchemaField } from "@repo/element-index";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FlaskConical, LoaderCircle, Unplug } from "lucide-react";
+import { FlaskConical, LoaderCircle, RotateCw, Unplug } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
   advanceTestRun,
+  deployDev,
+  getReadDevQueryKey,
   relaunchRun,
   startTestRun,
   useListDrafts,
@@ -15,12 +18,18 @@ import {
   useReadDev,
   useReadEnvironmentPlan,
 } from "#src/api/generated/api";
-import type { AdminRun, Project, ProjectEnvironmentsItem } from "#src/api/generated/api.schemas";
+import type {
+  AdminRun,
+  DevState,
+  Project,
+  ProjectEnvironmentsItem,
+} from "#src/api/generated/api.schemas";
 import { running } from "#src/components/checks-status";
 import { FormError } from "#src/components/form";
 import { StateBlock } from "#src/components/load-state";
 import { useLocalKey } from "#src/components/local-link";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
+import { repositoryRefusal } from "#src/components/repository-settings";
 import { RunTimeline } from "#src/components/run-timeline";
 import { Diagnosis } from "#src/components/run/diagnosis";
 import { RunFacts } from "#src/components/run/run-facts";
@@ -223,6 +232,7 @@ function Tested({
   const plan = useReadEnvironmentPlan(projectId, environmentId, { query: { staleTime: 30_000 } });
   // A commit or a merge deploys Dev again: what was read of the code before is read again.
   usePlanFollowsDev(tested, { deployedByTool: !tested.local });
+  const redeploy = useRedeploy(tested);
   // A launch: read at the pace of a run for a while, the timer started again by each launch.
   const panel = useDrawerWidth("test");
   const [launches, setLaunches] = useState(0);
@@ -420,6 +430,11 @@ function Tested({
         <DrawerEdge label={t("launch.width")} size={panel} />
         <aside aria-label={t("launch.panel")} className="h-full min-h-0 overflow-auto p-4">
           <PageTabs
+            actions={
+              drawer === "launch" && !tested.local ? (
+                <RedeployDev tested={tested} redeploy={redeploy} />
+              ) : null
+            }
             label={t("launch.panel")}
             value={drawer}
             onChange={setDrawer}
@@ -430,7 +445,9 @@ function Tested({
                 content: (
                   <LaunchTab
                     key={enabledAgain}
-                    running={tested.local ? null : <RunningCode tested={tested} />}
+                    running={
+                      tested.local ? null : <RunningCode tested={tested} redeploy={redeploy} />
+                    }
                     tested={tested}
                     workflows={workflows}
                     chosen={chosenWorkflow}
@@ -503,11 +520,76 @@ function Tested({
   );
 }
 
+/** The deploy of Dev asked from the test mode, and why it was refused. */
+function useRedeploy({ projectId, environmentId }: TestedEnvironment) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const run = async () => {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await deployDev(projectId, environmentId, { anyway: false });
+      await queryClient.invalidateQueries({
+        queryKey: getReadDevQueryKey(projectId, environmentId),
+      });
+    } catch (error) {
+      setFailure(repositoryRefusal(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, failure, run };
+}
+
+/** Its branch went past the commit Dev runs, and no deploy brings it there. */
+function isBehind(state: DevState | undefined) {
+  return (
+    state !== undefined &&
+    state.commit !== null &&
+    state.head !== null &&
+    state.head !== state.commit &&
+    !running(state.job)
+  );
+}
+
+/**
+ * « Redéployer », while Dev is behind. Not for a deploy held back: what holds it is read, and
+ * passed, on the dashboard.
+ */
+function RedeployDev({
+  tested,
+  redeploy,
+}: {
+  tested: TestedEnvironment;
+  redeploy: ReturnType<typeof useRedeploy>;
+}) {
+  const { t } = useTranslation("environments");
+  const dev = useReadDev(tested.projectId, tested.environmentId, { query: { retry: false } });
+  if (!isBehind(dev.data) || dev.data?.job?.held !== undefined) return null;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={redeploy.busy}
+      onClick={() => void redeploy.run()}
+    >
+      <RotateCw aria-hidden /> {t("dev.redeploy")}
+    </Button>
+  );
+}
+
 /**
  * Which code the test mode drives on Dev: the commit it runs, or the one it is deploying. Dev takes
  * a minute or two after a commit, during which nothing said the workflows were the old ones.
  */
-function RunningCode({ tested }: { tested: TestedEnvironment }) {
+function RunningCode({
+  tested,
+  redeploy,
+}: {
+  tested: TestedEnvironment;
+  redeploy: ReturnType<typeof useRedeploy>;
+}) {
   const { t } = useTranslation("testMode");
   // The read `usePlanFollowsDev` keeps fresh.
   const dev = useReadDev(tested.projectId, tested.environmentId, { query: { retry: false } });
@@ -521,18 +603,25 @@ function RunningCode({ tested }: { tested: TestedEnvironment }) {
     branch: deploying ? job?.branch : dev.data.branch,
     commit: commit.slice(0, 7),
   };
-  return (
+  const behind = isBehind(dev.data);
+  const line = (
     <p role="status" className="flex items-baseline gap-2 text-xs text-muted-foreground">
       {deploying ? (
         <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin self-center" />
       ) : (
-        <span aria-hidden className="size-2 shrink-0 rounded-full bg-status-completed" />
+        <span
+          aria-hidden
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            behind ? "bg-status-waiting" : "bg-status-completed",
+          )}
+        />
       )}
       <span>
         <Trans
           t={t}
-          i18nKey={deploying ? "running.deploying" : "running.code"}
-          values={values}
+          i18nKey={deploying ? "running.deploying" : behind ? "running.behind" : "running.code"}
+          values={{ ...values, head: dev.data.head?.slice(0, 7) }}
           components={{
             code: <code className="font-mono text-foreground" />,
             when: <Time value={dev.data.deployedAt} />,
@@ -540,6 +629,13 @@ function RunningCode({ tested }: { tested: TestedEnvironment }) {
         />
       </span>
     </p>
+  );
+  return (
+    <div className="flex flex-col gap-1.5">
+      {line}
+      {/* A refusal is of the deploy asked then: gone once Dev caught up. */}
+      {behind && <FormError message={redeploy.failure} />}
+    </div>
   );
 }
 

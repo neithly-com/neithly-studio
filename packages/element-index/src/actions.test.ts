@@ -100,6 +100,45 @@ describe("the actions of a step written as a method", () => {
     expect(answer).toEqual({ kind: "return", at: expect.any(Object), value: "order" });
   });
 
+  it("reads a refusal, alone or behind an if, as an action of its own, with its status", () => {
+    const guarded = actionsOf(`    if (orderId === "") throw new BadRequestException("No order");
+    if (orderId === "x") {
+      throw new WorkflowError(409, "Locked");
+    }
+    throw new NotFoundException();`);
+    expect(guarded.actions).toEqual([
+      {
+        kind: "fail",
+        at: expect.any(Object),
+        status: 400,
+        message: "No order",
+        when: 'orderId === ""',
+      },
+      {
+        kind: "fail",
+        at: expect.any(Object),
+        status: 409,
+        message: "Locked",
+        when: 'orderId === "x"',
+      },
+      { kind: "fail", at: expect.any(Object), status: 404 },
+    ]);
+    // What is no plain refusal stays code: an else, more than a throw, an exception of its own.
+    const other = actionsOf(`    if (orderId === "") throw new BadRequestException("No order");
+    if (orderId === "y") { console.log("no"); throw new ConflictException("Taken"); } else { orderId = "z"; }
+    if (orderId === "w") throw new Mine("w");
+    console.log(orderId);`);
+    expect(other.actions?.map(({ kind }) => kind)).toEqual(["fail", "code"]);
+  });
+
+  it("reads an exception of Nest in run as a failure with its status, written in the code only", () => {
+    const text = workflowWith("", '    throw new ConflictException("Already reserved");');
+    const workflow = readFile(PATH, text).elements[0] as IndexedWorkflow;
+    expect(workflow.outline).toEqual([
+      { kind: "fail", at: expect.any(Object), status: 409, message: "Already reserved" },
+    ]);
+  });
+
   it("reads its HTTP calls and its emissions, and the statements around them as code", () => {
     const notify = actionsOf(`    const body = renderTemplate("order-cancelled", {
       id: orderId,

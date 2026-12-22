@@ -158,8 +158,8 @@ export class DraftsController {
   }
 
   /**
-   * Adds the database or the workflow engine a branch lacks, as drafts, all or none: what a new
-   * table or a new workflow asks first (ADR 0025).
+   * Adds the database, the workflow engine or the signed-in users a branch lacks, as drafts, all or
+   * none: what a new table, a new workflow or a route asks first (ADR 0025, ADR 0069).
    */
   @Post("pieces")
   @OnTheDrafts()
@@ -167,7 +167,7 @@ export class DraftsController {
   @ApiCreatedResponse({ standardSchema: addedPieceSchema.meta({ id: "AddedPiece" }) })
   @ApiConflictResponse({
     description:
-      "The branch is protected (branch_protected), a shared file was changed where the piece writes (file_exists), a draft was saved meanwhile (draft_changed), or the engine has no API to run in (invalid): nothing is saved",
+      "The branch is protected (branch_protected), a shared file was changed where the piece writes (file_exists), a draft was saved meanwhile (draft_changed), or the engine or the signed-in users have no API (invalid): nothing is saved",
     standardSchema: error,
   })
   addPiece(
