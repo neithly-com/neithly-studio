@@ -5,7 +5,7 @@ Un projet est un dépôt git. L'outil en garde sa propre copie, avec ou sans dé
 ## Avec ou sans remote
 
 Sans remote, le code ne vit que dans l'outil : [sauvegardez son volume](updates.md#back-up),
-ou téléchargez le code depuis **Réglages du projet › Dépôt**.
+ou [téléchargez le code](commit.md#manage-branches) depuis le menu des branches de l'éditeur.
 
 Pour relier un remote, créez un dépôt vide chez votre hébergeur, et un jeton qui peut lire et pousser.
 Donnez les deux dans les réglages : l'adresse dans son champ, le jeton une seule fois, dans la fenêtre

@@ -25,6 +25,8 @@ If the branch changed under a draft, merge it in the editor first. A new version
 
 The tests badge, next to the checks badge, runs the tests of the branch and shows their output under "See the details". They run on what is committed, not on drafts.
 
+Tests that need a database say "Tests without database": the tool gives them none, and this says nothing wrong of your code.
+
 ## Manage branches
 
 In the branch menu above the files:
@@ -35,9 +37,9 @@ In the branch menu above the files:
 
 ## Merge branches
 
-1. In the branch menu, choose **Merge into another branch…** and pick the target.
+1. In the branch menu, choose **Merge into another branch…** and pick the target. The dialog proposes Dev's branch; from that branch, Staging's; otherwise the default branch.
 2. The dialog says what it will do (fast-forward, merge commit, nothing) and how many commits it brings.
 3. If both branches changed the same files, **Settle the conflicts**: keep one side or write the text. It is saved as one commit.
-4. Merge. For the protected branch of an environment, type the name of the environment.
+4. Merge. For the protected branch of an environment, type the name of the environment. A notice says once the merge is done.
 
 With a remote, the tool fetches first and pushes the result. If a branch moved meanwhile, the merge is refused and you check again.

@@ -5,7 +5,7 @@ A project is one git repository. The tool keeps its own copy, with or without a 
 ## With or without a remote
 
 Without a remote, the code lives only in the tool: [back up its volume](updates.md#back-up),
-or download the code from **Project settings › Repository**.
+or [download the code](commit.md#manage-branches) from the branch menu of the editor.
 
 To link a remote, create an empty repository at your host, and a token that can read and push. Give
 both in the settings: the address in its field, the token once, in the dialog of **Give the token**.
