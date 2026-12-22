@@ -119,6 +119,9 @@ refuses the others with a 401. The key is `API_KEY`: give it to those who call, 
 from `ADMIN_API_KEY`, which only the tool uses. Without `API_KEY`, a protected route refuses every
 call. The OpenAPI of the API says which routes need the key.
 
+A route written by hand in a workflow also needs its method in the application's controller: without
+it, the application answers 404, and the Problems panel warns of it.
+
 | Where                  | Who sets `API_KEY` and the secrets a module generates                               |
 | ---------------------- | ----------------------------------------------------------------------------------- |
 | Local                  | `pnpm bootstrap`, in the `.env` of each application                                 |

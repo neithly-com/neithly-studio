@@ -77,7 +77,7 @@ const LOCKFILE_MESSAGE = "chore: package versions";
 
 /** What a commit of the tool formats: what `oxfmt --check` reads of a generated project. */
 const isFormatted = (path: string) =>
-  /\.(tsx?|[cm]?js|jsonc?|md|ya?ml)$/.test(path) &&
+  /\.([cm]?[tj]sx?|jsonc?|s?css|less|html|vue|md|ya?ml|toml)$/.test(path) &&
   !path.startsWith("packages/db/migrations/") &&
   !/(^|\/)pnpm-lock\.yaml$/.test(path);
 

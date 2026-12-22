@@ -7570,6 +7570,7 @@ describe("the checks of a project", () => {
     const drafts = {
       "apps/api/src/notes.ts": "export const notes = {a:1}\n",
       "apps/api/src/broken.ts": "export const = {\n",
+      "apps/api/src/notes.css": ".a{color:red}\n",
     };
     for (const [path, content] of Object.entries(drafts)) {
       await api()
@@ -7593,6 +7594,7 @@ describe("the checks of a project", () => {
         .content as string;
     expect(await committed("apps/api/src/notes.ts")).toBe("export const notes = { a: 1 };\n");
     expect(await committed("apps/api/src/broken.ts")).toBe("export const = {\n");
+    expect(await committed("apps/api/src/notes.css")).toBe(".a {\n  color: red;\n}\n");
   });
 
   it("tells drizzle-kit the columns the tool renamed in what is committed (L4)", async () => {

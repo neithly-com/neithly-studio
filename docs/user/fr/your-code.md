@@ -120,6 +120,9 @@ l'API dans l'en-tête `x-api-key`, et refuse les autres par un 401. La clé est 
 `API_KEY`, une route protégée refuse tous les appels. L'OpenAPI de l'API dit quelles routes
 demandent la clé.
 
+Une route écrite à la main dans un workflow a aussi besoin de sa méthode dans le contrôleur de
+l'application : sans elle, l'application répond 404, et le panneau Problèmes le signale.
+
 | Où                    | Qui règle `API_KEY` et les secrets qu'un module génère                                      |
 | --------------------- | ------------------------------------------------------------------------------------------- |
 | Local                 | `pnpm bootstrap`, dans le `.env` de chaque application                                      |
