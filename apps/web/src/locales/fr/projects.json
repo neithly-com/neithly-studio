@@ -22,6 +22,17 @@
     "projectsCounted_many": "projets",
     "projectsCounted_other": "projets"
   },
+  "list": {
+    "none": "{{name}} : absent de ce projet",
+    "project": "Projet",
+    "opened": "Ouvert",
+    "justNow": "à l'instant",
+    "up": "En ligne",
+    "actions": "Raccourcis",
+    "failures_one": "{{count, number}} échec",
+    "failures_many": "{{count, number}} échecs",
+    "failures_other": "{{count, number}} échecs"
+  },
   "card": {
     "tags": "Tags de {{name}}",
     "noEnvironment": "Aucun environnement : ajoutez-en un sur la page du projet.",
