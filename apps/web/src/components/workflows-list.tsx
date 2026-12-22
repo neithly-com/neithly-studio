@@ -7,14 +7,14 @@ import { useListEnvironmentWorkflows, useReadEnvironmentPlan } from "#src/api/ge
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { useBucketLabels } from "#src/components/charts/buckets";
 import { MiniBars } from "#src/components/charts/mini-bars";
+import { OutageCard, useOutage } from "#src/components/environment-outage";
 import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
-import { NoApiState } from "#src/components/no-api-state";
 import { REQUESTS_REVISION, STATS_REVISION } from "#src/components/overview/run-charts";
 import { startingWords, usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { type BarLanguage, QueryBar } from "#src/components/query-bar";
-import { lookOf, StateDisc, useEnvironmentHealth } from "#src/components/sidebar-place";
+import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { statusClass } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
@@ -33,6 +33,7 @@ import {
 import { countOf, formatCount } from "#src/lib/format";
 import { type EnvironmentPlace, projectEditorLink, runsLink, workflowLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { useCalls } from "#src/lib/runs/calls";
 import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import {
   parseWorkflowQuery,
@@ -104,7 +105,7 @@ export function WorkflowsList({
 }) {
   const { t } = useTranslation(["workflows", "common"]);
   const id = useId();
-  const health = useEnvironmentHealth(place);
+  const { health, outage } = useOutage(place, environment);
   const workflows = useListEnvironmentWorkflows(place.projectId, place.environmentId, {
     query: { ...environmentQuery, enabled: upOf(health) !== undefined },
   });
@@ -113,10 +114,12 @@ export function WorkflowsList({
   });
   const { starting } = usePlanFollowsDev(place, environment);
   const days = useWorkflowDays(place, health.data);
+  const calls = useCalls(place, lastUpOf(health.data)?.revision);
   const groups = workflowGroups({
     applications: project.applications,
     plan: plan.data,
     workflows: workflows.data,
+    calls: calls.data,
     health: health.data,
   });
   const all = groups.flatMap((group) => group.rows);
@@ -225,6 +228,17 @@ export function WorkflowsList({
 
   /** Below the head: what the environment lets the page say. */
   function content() {
+    if (outage) {
+      return (
+        <OutageCard
+          outage={outage}
+          project={project}
+          environment={environment}
+          place={place}
+          onRetry={health.refetch}
+        />
+      );
+    }
     if (!health.data) {
       return health.isError ? (
         <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
@@ -237,25 +251,12 @@ export function WorkflowsList({
         {staleHealth()}
       </StaleNotice>
     );
-    if (health.data.environment.state === "none") {
-      return (
-        <>
-          {stale}
-          <NoApiState
-            tab="workflows"
-            environment={environment.name}
-            place={place}
-            deployedByTool={environment.deployedByTool}
-            applications={project.applications.length}
-          />
-        </>
-      );
-    }
     if (!lastUpOf(health.data)) {
       // Dev deploys: its applications start, and do not answer yet (test of 2026-12-13, J18).
       if (starting) {
         return <Loading>{startingWords(starting)}</Loading>;
       }
+      // Its APIs answer, their runs do not read.
       return (
         <>
           {stale}
@@ -468,7 +469,9 @@ function Activity({ row, place }: { row: WorkflowRow; place: EnvironmentPlace })
 /** The runs of the last 24 hours of the workflows of an environment, by the hour (revision 8). */
 export interface WorkflowDays {
   /** Each workflow's runs by bucket; none for a workflow with no run in the window. */
-  of: (slug: string) => { completed: number[]; failed: number[] } | undefined;
+  of: (
+    slug: string,
+  ) => { completed: number[]; refused?: number[] | undefined; failed: number[] } | undefined;
   /** How the buckets are named, and how many they are; empty while they are read. */
   labels: string[];
   /** The tallest bucket of any workflow: the bars of every row on one scale. */
@@ -502,7 +505,9 @@ export function useWorkflowDays(
     max: Math.max(
       0,
       ...workflows.flatMap((workflow) =>
-        workflow.completed.map((n, index) => n + (workflow.failed[index] ?? 0)),
+        workflow.completed.map(
+          (n, index) => n + (workflow.refused?.[index] ?? 0) + (workflow.failed[index] ?? 0),
+        ),
       ),
     ),
     failed: day.isError && !day.data,
@@ -535,6 +540,8 @@ function DayActivity({
   const completed = series?.completed ?? zeros;
   const failed = series?.failed ?? zeros;
   const done = completed.reduce((sum, n) => sum + n, 0);
+  const refused = series?.refused;
+  const turned = refused?.reduce((sum, n) => sum + n, 0) ?? 0;
   const lost = failed.reduce((sum, n) => sum + n, 0);
   const recent = row.recent;
   const hours = recent?.hours ?? 24;
@@ -545,11 +552,13 @@ function DayActivity({
         {days.labels.length > 0 && (
           <MiniBars
             completed={completed}
+            refused={refused}
             failed={failed}
             buckets={days.labels}
             max={days.max}
-            label={t("activity.byHour", {
+            label={t(refused ? "activity.byHourWithCalls" : "activity.byHour", {
               workflow: row.slug,
+              refused: t("common:runCounts.refused", { count: turned }),
               completed: t("common:runCounts.completed", { count: done }),
               failed: t("common:runCounts.failed", { count: lost }),
             })}
@@ -557,7 +566,45 @@ function DayActivity({
           />
         )}
       </span>
-      {row.inRequest ? (
+      {row.inRequest && recent?.calls ? (
+        // The figures of its page, where it says why its last calls went wrong.
+        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {t("activity.calls", { count: recent.calls.total })}
+          {recent.calls.refused > 0 && (
+            <>
+              {" · "}
+              <Link
+                {...workflowLink(place, row.slug, "runs")}
+                aria-label={t("activity.refusalsOf", {
+                  count: recent.calls.refused,
+                  workflow: row.slug,
+                  hours,
+                })}
+                className={cn("hit-area", textLink, "text-status-waiting")}
+              >
+                {t("activity.refusals", { count: recent.calls.refused })}
+              </Link>
+            </>
+          )}
+          {" · "}
+          {recent.calls.failed > 0 ? (
+            <Link
+              {...workflowLink(place, row.slug, "runs")}
+              aria-label={t("activity.failuresOf", {
+                count: recent.calls.failed,
+                workflow: row.slug,
+                hours,
+              })}
+              className={cn("hit-area", textLink, "text-status-failed")}
+            >
+              {t("activity.failures", { count: recent.calls.failed })}
+            </Link>
+          ) : (
+            t("activity.failures", { count: 0 })
+          )}
+          <span> · {t("inRequest")}</span>
+        </span>
+      ) : row.inRequest ? (
         // No run of its own to open: its calls are only counted.
         <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
           {t("activity.calls", { count: done + lost })}

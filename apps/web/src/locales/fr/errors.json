@@ -72,7 +72,7 @@
   "causedBy": "Causée par",
   "allFields": "Tous les champs de l'erreur",
   "refusal": {
-    "account_disabled": "Ce compte est désactivé. Demandez à un admin.",
+    "account_disabled": "Ce compte est désactivé. Demandez à un administrateur.",
     "account_exists": "L'outil a déjà un compte : connectez-vous.",
     "account_is_disabled": "Réactivez ce compte avant de lui passer le rôle.",
     "admin_only": "Seul un administrateur peut faire cela.",
@@ -141,6 +141,8 @@
     "view_name_taken": "Le projet a déjà une vue nommée {{name}}.",
     "views_limit": "Un projet garde {{max}} vues au plus, et celui-ci a atteint cette limite.",
     "wrong_credentials": "Adresse e-mail ou mot de passe incorrect.",
-    "wrong_current_password": "Le mot de passe actuel est faux."
+    "wrong_current_password": "Le mot de passe actuel est faux.",
+    "project_name_taken": "Un projet s'appelle déjà « {{name}} » (identifiant {{slug}}).",
+    "project_name_unavailable": "Un autre projet porte déjà ce nom."
   }
 }

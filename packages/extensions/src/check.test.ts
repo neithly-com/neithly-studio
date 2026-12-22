@@ -105,6 +105,17 @@ describe("the first level of checking an extension", () => {
     ]);
   });
 
+  it("refuses a provider of a kind no application takes, before its author publishes it", () => {
+    const files = withPlans({
+      ...sources,
+      "src/smtp.provider.ts": `export default defineProvider({ kind: "mail", name: "smtp" });\n`,
+    });
+    expect(checkExtension({ manifest, definition, files, images })).toEqual([
+      "plans/shout=false.json: nestjs has no hook point for a provider of the kind mail",
+      "plans/shout=true.json: nestjs has no hook point for a provider of the kind mail",
+    ]);
+  });
+
   it("refuses a manifest that is not one, and a module without extension.ts", () => {
     expect(checkExtension({ manifest: undefined, files: {}, images: {} })).toEqual([
       "extension.json is missing, or is not JSON",

@@ -18,6 +18,14 @@ Functions and controllers have the same views, to read only: pick a step or a ro
 
 When an edit is refused, the tool says why: usually a name already taken, a value used further down, or code that exists only in the Code view.
 
+## Move nodes
+
+- **Right-click** a node, then **Put in a block**, to surround it with a new Transaction, Try or Group.
+- For several nodes: click the first, hold Shift and click the last, then right-click one of them. They must follow each other.
+- **Take out of save** puts a node just after its block. **Take the block off, keep the nodes** removes a Transaction, a Try or a Group without what it holds.
+- **Drag** a node after a short press, in the flowchart or the stack: a line shows where it goes. A red line means it cannot go there, with the reason beside it: often, another node uses its result, and the two move together. Escape gives up.
+- **Ctrl Z** takes back the last change, **Ctrl Shift Z** makes it again.
+
 ## Values
 
 A value of a step is one of three:
@@ -35,6 +43,7 @@ A value of a step is one of three:
 The condition of an **If** has two sides, **Form** and **As code**.
 
 - The form lists comparisons joined by _and_ or _or_. A side is compared to another, or a name is tested alone (_is true_, _is false_).
+- _Is equal to_ with **Nothing (null)** on the right reads as _is empty_ in the title of the node, and a line under the comparison says so until the right side is given.
 - A new If has no condition: it is always true.
 - **Add a group** nests conditions, three deep at most. Drag the grip of a condition or a group to move it.
 - Anything else (a call, a sum) stays **As code**.

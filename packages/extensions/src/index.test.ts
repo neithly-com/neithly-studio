@@ -13,6 +13,13 @@ import {
 const deps = (...names: string[]) => new Set(names);
 
 describe("detectKind", () => {
+  // As the tool writes it while the project has no engine: `vite` comes with its tests.
+  it("reads an API of the tool with no engine as an API, not as a site", () => {
+    expect(detectKind("package.json", deps("@nestjs/core", "@repo/env", "vite"))?.id).toBe(
+      "nestjs",
+    );
+  });
+
   it("recognises an API of the tool by NestJS and the engine", () => {
     expect(detectKind("package.json", deps("@nestjs/core", "@repo/workflow", "zod"))?.id).toBe(
       "nestjs",

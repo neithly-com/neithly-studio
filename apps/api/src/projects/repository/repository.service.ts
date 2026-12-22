@@ -43,6 +43,7 @@ import type { z } from "zod";
 import { DB } from "#src/database";
 import { isForeignKeyViolation, isUniqueViolation } from "#src/postgres-errors";
 import { bestEffort, messageOf } from "#src/projects/background";
+import type { ReadShown } from "#src/projects/branches/shown-files";
 import { OneAtATime } from "#src/projects/one-at-a-time";
 import {
   ExecutorClient,
@@ -86,6 +87,13 @@ export const TOOL_SUBJECTS = [
   "chore: monorepo de départ",
 ];
 const MIGRATION_MESSAGE = "chore: first database migration";
+const LOCKFILE_MESSAGE = "chore: package versions";
+
+/** What a commit of the tool formats: what `oxfmt --check` reads of a generated project. */
+const isFormatted = (path: string) =>
+  /\.([cm]?[tj]sx?|jsonc?|s?css|less|html|vue|md|ya?ml|toml)$/.test(path) &&
+  !path.startsWith("packages/db/migrations/") &&
+  !/(^|\/)pnpm-lock\.yaml$/.test(path);
 
 type Row = typeof repositoriesTable.$inferSelect;
 
@@ -93,6 +101,7 @@ export const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
   ["api", "tooling/rspack-config/package.json"],
   ["database", "packages/db/package.json"],
   ["engine", "packages/workflow/package.json"],
+  ["users", "packages/db/src/roles.ts"],
 ];
 
 /** What a row keeps, read back; a pattern lost meanwhile reads as no convention. */
@@ -114,6 +123,29 @@ const hostOf = (row: Row) =>
  * token, sealed. Every action goes through the executor's closed list; the token goes with the
  * one request that needs it.
  */
+/** A file a new application writes, as a draft holds it: on the head unless said otherwise. */
+interface ApplicationFile {
+  path: string;
+  content: string;
+  base?: string;
+  baseSha: string | null;
+  previous?: string | null;
+}
+
+const created = ({ path, content }: { path: string; content: string }): ApplicationFile => ({
+  path,
+  content,
+  baseSha: null,
+});
+
+async function piecesShown(read: ReadShown) {
+  const found: Piece[] = [];
+  for (const [piece, path] of PIECE_MARKS) {
+    if (await read(path)) found.push(piece);
+  }
+  return found;
+}
+
 @Injectable()
 export class RepositoryService {
   private readonly logger = new Logger(RepositoryService.name);
@@ -273,7 +305,7 @@ export class RepositoryService {
     projectId: string,
     app: { id: string; port: number; kind: string },
     others: readonly string[],
-    branch?: string,
+    on?: { branch: string; read: ReadShown },
   ) {
     try {
       // As the starter names the monorepo: the project's name, or its identifier when that gives none.
@@ -284,24 +316,25 @@ export class RepositoryService {
         if (model === undefined) {
           throw new ExecutorError(400, "invalid", `No kind ${app.kind} to make an application of`);
         }
-        return guestApplicationFiles(title, model, app).map((file) => ({ ...file, baseSha: null }));
+        return guestApplicationFiles(title, model, app).map((file) => created(file));
       }
-      const pieces = branch === undefined ? undefined : await this.piecesOn(projectId, branch);
-      if (branch !== undefined && pieces !== undefined && !pieces.includes("api")) {
-        return await this.apiPieceFiles(projectId, branch, title, app, pieces);
+      // As the branch is shown: a piece still in drafts is there.
+      const pieces = on === undefined ? undefined : await piecesShown(on.read);
+      if (on !== undefined && pieces !== undefined && !pieces.includes("api")) {
+        return await this.apiPieceFiles(projectId, on, title, app, pieces);
       }
       const files = await applicationFiles(title, app, others, { base: this.base }, pieces);
-      if (branch !== undefined) {
+      if (on !== undefined) {
         // As an update writes them: without the order of the tests, which is the project's.
         const own = await this.toolFiles(title, [app], pieces);
         const folder = `apps/${app.id}/`;
         await this.recordToolAdditions(
           projectId,
-          branch,
+          on.branch,
           own.filter((file) => file.path.startsWith(folder)),
         );
       }
-      return files.map((file) => ({ ...file, baseSha: null }));
+      return files.map((file) => created(file));
     } catch (error) {
       if (error instanceof DefinitionError) {
         throw new ExecutorError(400, "invalid", error.message);
@@ -358,27 +391,29 @@ export class RepositoryService {
    */
   private async apiPieceFiles(
     projectId: string,
-    branch: string,
+    { branch, read }: { branch: string; read: ReadShown },
     title: string,
     app: { id: string; port: number },
     pieces: readonly Piece[],
-  ) {
+  ): Promise<ApplicationFile[]> {
     const files = await pieceFiles(title, "api", { pieces }, [app], { base: this.base });
-    const written: { path: string; content: string; baseSha: string | null }[] = [];
-    for (const file of files) {
-      let baseSha: string | null = null;
-      if (file.before !== undefined) {
-        const now = await this.executor.file(projectId, branch, file.path);
-        baseSha = now.sha;
-        if (now.content !== file.before) {
-          throw new ExecutorError(
-            409,
-            "file_exists",
-            `${file.path} was changed since the project was made: the API piece cannot be added to it`,
-          );
-        }
+    const written: ApplicationFile[] = [];
+    for (const { path, content, before } of files) {
+      if (before === undefined) {
+        written.push(created({ path, content }));
+        continue;
       }
-      written.push({ path: file.path, content: file.content, baseSha });
+      const now = await read(path);
+      if (now?.content !== before) {
+        throw new ExecutorError(
+          409,
+          "file_exists",
+          `${path} was changed since the project was made: the API piece cannot be added to it`,
+          undefined,
+          path,
+        );
+      }
+      written.push({ ...now, path, content });
     }
     await this.recordToolAdditions(projectId, branch, files);
     return written;
@@ -515,6 +550,18 @@ export class RepositoryService {
         }
         return made!;
       });
+      if (body.start === "empty") {
+        // Its lockfile, which the Dockerfile of its applications and its CI need (ADR 0072):
+        // written first, so that the migration below is committed on top of it.
+        await bestEffort(this.logger, `Lockfile of ${projectId} not started`, () =>
+          this.executor.startLockfile(projectId, {
+            branch: body.defaultBranch,
+            message: LOCKFILE_MESSAGE,
+            author: PLATFORM_AUTHOR,
+            token: body.remote?.token,
+          }),
+        );
+      }
       if (body.start === "empty" && !coreOnly) {
         // The first migration of its tables, as pnpm bootstrap writes it on a developer's
         // machine: the executor writes it with the project's own drizzle-kit, and commits it
@@ -896,6 +943,34 @@ export class RepositoryService {
       );
     }
     return { content: code };
+  }
+
+  /**
+   * The changes as the project's formatter leaves them, so that the branch passes the
+   * `format:check` of its CI, whoever wrote them: the editor, the API or the tool. A file that
+   * cannot be formatted is committed as it is, and so is what the formatter does not read: bytes,
+   * the lockfile and the migrations, which the project's settings leave out.
+   */
+  async formatChanges<Change extends { path: string; content: string | null; encoding?: string }>(
+    projectId: string,
+    branch: string,
+    changes: Change[],
+  ): Promise<Change[]> {
+    let options: Promise<FormatConfig> | undefined;
+    return Promise.all(
+      changes.map(async (change) => {
+        const { path, content, encoding } = change;
+        if (content === null || encoding === "base64" || !isFormatted(path)) return change;
+        try {
+          options ??= this.formatOptions(projectId, branch);
+          const { code, errors } = await this.formatter.format(path, content, await options);
+          return errors.length > 0 ? change : { ...change, content: code };
+        } catch (error) {
+          this.logger.warn(`${path} of ${projectId} not formatted: ${messageOf(error)}`);
+          return change;
+        }
+      }),
+    );
   }
 
   /** The settings of the formatter on a branch, those that say how to write a file. */

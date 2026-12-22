@@ -27,6 +27,9 @@ The tool builds the `dev` branch and runs each API with a database of its own. I
 deployed commit, the state of each application and its logs. When a build fails, the previous code
 keeps running.
 
+When a deployment of Dev fails, its card shows the error line of the failed step under the message,
+when the log has one. **See the details** opens the whole log.
+
 An API of Dev may take 1 GB of memory at most. Over it, the tool stops the API and starts it again,
 and the page says so. A step that fills the memory three times in a row fails.
 
@@ -62,7 +65,8 @@ The tool does not host them: it reads them. To add one:
 1. Deploy the branch with the host of your choice. Each API needs its own PostgreSQL and Valkey, or
    shares those of the project, and the variables of its `.env.example`.
 2. Give every API of the environment the same `ADMIN_API_KEY`: a random value of 32 characters or
-   more. `openssl rand -hex 32` makes one.
+   more. `openssl rand -hex 32` makes one. Keep it like the password of the database: whoever has it
+   reads the data, and can give any [role](access.md#roles).
 3. In the tool, create the environment, with the address of each application and that key. The
    connections are tested before saving.
 
@@ -91,15 +95,27 @@ Dev is deployed by the tool, on its own server: its applications are always conn
 
 ## When an environment does not respond
 
-| The tool says     | Look at                                                                                 |
+When no application of an environment answers, each of its pages shows one card under its title. The
+same word and icon name the state everywhere: the badge of the environment, the project page and the
+list of projects.
+
+| State          | What it means                                        | On the card                              |
+| -------------- | ---------------------------------------------------- | ---------------------------------------- |
+| Deploying      | The code of Dev is being deployed                    | The pages fill once it answers           |
+| Offline        | The tool cannot reach the application                | **Try again**, and the deployment of Dev |
+| Unreadable     | The application answers, but the tool cannot read it | The settings, or the deployment of Dev   |
+| No application | No application is connected, or deployed             | The settings, or the editor              |
+
+With web applications alone, which have no API, a page that reads the APIs says so instead. In Local,
+a refused key is not mended in the settings: the desktop application gives it, on the dashboard.
+
+Under an offline or unreadable state, the card gives the cause:
+
+| Cause             | Look at                                                                                 |
 | ----------------- | --------------------------------------------------------------------------------------- |
-| Unreachable       | The address, the firewall, whether the application runs                                 |
+| No answer         | The address, the firewall, whether the application runs                                 |
 | Key refused       | `ADMIN_API_KEY` differs between the application and the tool                            |
 | Admin closed      | The application has no `ADMIN_API_KEY`                                                  |
 | Address blocked   | `ENVIRONMENT_ADDRESSES` of the tool forbids it                                          |
 | Other application | Two addresses are swapped                                                               |
 | Old version       | [Update the code of the tool](branches.md#updating-the-code-of-the-tool) in the project |
-
-## An environment with no application connected
-
-When no application is deployed in an environment, its dashboard, workflows, flow, events, database and monitoring pages say so in the middle of the page, with a button that opens the settings of the environment, where you add the address of an application. A project with no application at all sends you to the editor to create one.

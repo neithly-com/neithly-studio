@@ -95,6 +95,34 @@ describe("the Transaction block", () => {
     expect(after).toEqual(expect.arrayContaining(REFUSED));
   });
 
+  it("adds a wait for its turn in the block only, and edits its name and its value", async () => {
+    const screen = await opened(BLOCK);
+    await screen.getByRole("button", { name: /^close Transaction/ }).click();
+    await screen.getByRole("button", { name: "Dans la transaction", exact: true }).click();
+    const menu = screen.getByRole("dialog", { name: "Ajouter dans la transaction de close" });
+    await menu.getByRole("option", { name: "Attendre son tour", exact: true }).click();
+    await expect.poll(code, SOON).toContain('await lock("items", input.id);');
+    expect(code()).toMatch(/import \{[^}]*\block\b[^}]*\} from "@repo\/workflow";/);
+
+    // Its drawer says what it waits on, and writes what is changed there.
+    const drawer = screen.getByRole("complementary", { name: /Attendre son tour/ });
+    const scope = drawer.getByRole("textbox", { name: "De", exact: true });
+    await expect.element(scope, SOON).toHaveValue("items");
+    await scope.fill("equipment");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(code, SOON).toContain('await lock("equipment", input.id);');
+
+    // Outside of a block it would be let go at once: the menu does not offer it.
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("button", { name: /^close Transaction/ }).click();
+    await screen.getByRole("button", { name: "Ajouter après", exact: true }).click();
+    const after = screen.getByRole("dialog", { name: "Ajouter après close" });
+    await expect.element(after.getByRole("option", { name: "Si", exact: true })).toBeVisible();
+    await expect
+      .element(after.getByRole("option", { name: "Attendre son tour", exact: true }))
+      .not.toBeInTheDocument();
+  });
+
   it("is a frame of the flowchart and a block of the stack that folds", async () => {
     const screen = await opened(BLOCK);
     await expect

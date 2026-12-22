@@ -31,7 +31,7 @@ Avec le fichier Compose de [l'installation](installation.md#2-start-the-tool), l
 section le dit : vous mettez à jour à la main, comme plus haut. Un outil lancé depuis ses sources ne
 connaît pas sa version et n'a pas de bouton non plus : mettez-le à jour avec `git pull`, puis
 relancez-le. Un conteneur **updater** à côté de l'outil le
-remplace pour vous, quand un admin choisit **Mettre à jour l'outil** dans **Préférences → Version
+remplace pour vous, quand un administrateur choisit **Mettre à jour l'outil** dans **Préférences → Version
 de l'outil**. L'outil ne tient jamais le socket Docker : seul l'updater le tient, gardez-le donc sur
 un réseau privé et ne publiez jamais son port.
 

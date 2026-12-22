@@ -41,8 +41,13 @@ export type AppKind = {
    * How its folder is recognised without saying it: by the dependencies of its manifest, all of
    * them needed. The kinds are tried in their order in `APP_KINDS`: the more specific first. A
    * kind without it is recognised only when the manifest names it (`kindOfManifest`).
+   * `or`: another set of dependencies, all of them needed too, that tells the kind as well.
    */
-  detect?: { manifest: "package.json"; dependencies: readonly string[] };
+  detect?: {
+    manifest: "package.json";
+    dependencies: readonly string[];
+    or?: readonly string[] | undefined;
+  };
   /**
    * How Dev runs it from its folder, once the project is built: none, Dev does not run it. A
    * command is its program then its arguments; `node` is the executor's own Node.
@@ -65,6 +70,20 @@ export type AppKind = {
    * its environment (`.venv/bin` first on the PATH, where there is one) and its toolchain.
    */
   languageServer?: LanguageServer;
+  /** Where an extension can plug into its applications (ADR 0076): none, it takes no extension. */
+  hookPoints?: readonly HookPoint[];
+};
+
+/**
+ * A place of an application, or of the project, where an extension plugs in (ADR 0076): its name
+ * and version, `api.routes@1`, and the operation of a plan that reaches it. What an extension relies
+ * on there may gain an option; anything that could break one takes the next version, beside this.
+ */
+export type HookPoint = {
+  id: `${string}@${number}`;
+  operation: "route" | "provider" | "node" | "table";
+  /** For the operation `provider`, the kind of provider it takes. */
+  provider?: string;
 };
 
 /**
@@ -100,13 +119,24 @@ const nestjs: AppKind = {
   family: "api",
   language: "typescript",
   capabilities: ["admin"],
-  detect: { manifest: "package.json", dependencies: ["@nestjs/core", "@repo/workflow"] },
+  detect: {
+    manifest: "package.json",
+    dependencies: ["@nestjs/core", "@repo/workflow"],
+    // An API of a project with no engine (ADR 0025): it lists `vite`, for its tests, and would
+    // be read as a site.
+    or: ["@nestjs/core", "@repo/env"],
+  },
   run: {
     built: "dist/main.js",
     start: ["node", "dist/main.js"],
     // Generated APIs since 2026-12-14; they share the migrations of @repo/db.
     migrate: { requires: "dist/migrate.js", command: ["node", "dist/migrate.js"] },
   },
+  hookPoints: [
+    { id: "api.routes@1", operation: "route" },
+    { id: "api.auth@1", operation: "provider", provider: "auth" },
+    { id: "workflow.nodes@1", operation: "node" },
+  ],
 };
 
 /** A site, built by Vite. */
@@ -121,6 +151,11 @@ const vite: AppKind = {
 
 /** The built-in kinds, those of TypeScript, in the order they are tried on a folder. */
 export const APP_KINDS: readonly AppKind[] = [nestjs, vite];
+
+/** The hook points of a project whatever its applications: those of the base of the generator. */
+export const PROJECT_HOOK_POINTS: readonly HookPoint[] = [
+  { id: "db.tables@1", operation: "table" },
+];
 
 /** The dependencies a `package.json`, parsed, lists: those of development too. */
 export function dependenciesOf(manifest: Record<string, unknown>): Set<string> {
@@ -142,7 +177,9 @@ export function detectKind(
     (kind) =>
       kind.detect !== undefined &&
       kind.detect.manifest === manifest &&
-      kind.detect.dependencies.every((name) => dependencies.has(name)),
+      [kind.detect.dependencies, kind.detect.or].some((names) =>
+        names?.every((name) => dependencies.has(name)),
+      ),
   );
 }
 

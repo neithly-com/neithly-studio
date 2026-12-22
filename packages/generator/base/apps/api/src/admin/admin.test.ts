@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { type INestApplication, Module } from "@nestjs/common";
+import { ForbiddenException, type INestApplication, Module } from "@nestjs/common";
 import { createDb, type Db } from "@repo/db";
 import { defineEvent, emit, type Engine, sleep, Step } from "@repo/workflow";
 import { sql } from "drizzle-orm";
@@ -15,7 +15,7 @@ import { IDENTITY } from "#src/identity";
 import { INSTANCE } from "#src/instance";
 import { ADMIN_TEST_KEY, asAdmin, startApp } from "#src/testing";
 import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
-import { ENGINE, WorkflowsModule } from "#src/workflows/workflows.module";
+import { ENGINE, Workflows, WorkflowsModule } from "#src/workflows/workflows.module";
 
 const pinged = defineEvent("admin-probe.pinged", z.object({ order: z.int() }));
 const charge = defineEvent("admin-probe.charge", z.object({ order: z.int() }));
@@ -262,10 +262,12 @@ describe("the admin API", () => {
   it("says its revision, what it adds, its limits and the clock of Postgres", async () => {
     const { body } = await get("/admin/v1/meta").expect(200);
 
-    expect(body).toEqual({
+    // `people` apart: listed only where someone signs in to the APIs.
+    const features = body.features.filter((name: string) => name !== "people");
+    expect({ ...body, features }).toEqual({
       api: "admin",
       version: 1,
-      revision: 24,
+      revision: 26,
       features: [
         "meta",
         "workflows.counts",
@@ -304,6 +306,7 @@ describe("the admin API", () => {
         "stats.requests",
         "tables.private",
         "rows.groups",
+        "calls",
       ],
       limits: { runs: 100, steps: 2000 },
       now: expect.any(String),
@@ -575,6 +578,73 @@ describe("the admin API", () => {
     expect(late.body.message).toMatch(/ends before it starts/);
     expect(many.body.message).toMatch(/At most 750 buckets/);
     await get(`/admin/v1/stats/steps?from=${monthAgo}`).expect(200);
+  });
+});
+
+describe("the calls of the workflows run in the request", () => {
+  let app: INestApplication;
+
+  @Workflow({
+    slug: "admin-probe-refuse",
+    trigger: { type: "http" },
+    route: { method: "POST", path: "/admin-probe/refuse" },
+    input: z.object({}),
+  })
+  class RefuseWorkflow implements WorkflowRun<object> {
+    async run(): Promise<never> {
+      // Of Nest, as a service the workflow calls may throw it.
+      throw new ForbiddenException("Members only");
+    }
+  }
+
+  @Module({ providers: [RefuseWorkflow] })
+  class MembersModule {}
+
+  beforeAll(async () => {
+    app = await startApp({
+      env: { ADMIN_API_KEY: ADMIN_TEST_KEY },
+      imports: [MembersModule],
+    });
+    const db = app.get<Db>(DB);
+    await db.execute(sql`delete from wf.sync_counts where slug = 'admin-probe-refuse'`);
+    await db.execute(sql`delete from wf.sync_failures where slug = 'admin-probe-refuse'`);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("counts a refusal apart, and says why, to who has the key", async () => {
+    await expect(app.get(Workflows).run(RefuseWorkflow, {})).rejects.toThrow(ForbiddenException);
+
+    const { body } = await asAdmin(app, "get", "/admin/v1/calls").expect(200);
+    expect(body.hours).toBe(24);
+    expect(
+      body.workflows.find((workflow: { slug: string }) => workflow.slug === "admin-probe-refuse"),
+    ).toEqual({
+      slug: "admin-probe-refuse",
+      completed: 0,
+      refused: 1,
+      failed: 0,
+      lastProblem: { at: expect.any(String), status: 403 },
+      lastFailedAt: null,
+    });
+    const path = "/admin/v1/calls/problems?workflow=admin-probe-refuse";
+    expect((await asAdmin(app, "get", path).expect(200)).body).toEqual({
+      problems: [
+        {
+          id: expect.any(String),
+          at: expect.any(String),
+          status: 403,
+          message: "Members only",
+          traceId: null,
+        },
+      ],
+    });
+
+    await request(app.getHttpServer()).get("/admin/v1/calls").expect(401);
+    await request(app.getHttpServer()).get(path).expect(401);
+    await asAdmin(app, "get", "/admin/v1/calls/problems").expect(400);
   });
 });
 

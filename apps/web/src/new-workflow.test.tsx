@@ -626,6 +626,77 @@ describe("a new workflow", () => {
     expect(workflow).toContain('trigger: { type: "event", event: orderPaidEvent.name },');
   });
 
+  describe("started on a schedule (ADR 0077)", () => {
+    const REGISTRY = "packages/workflow/src/registry.ts";
+
+    /** The window on « Planifié », its name typed; the engine of the project as `registry` says. */
+    async function scheduled(registry: string) {
+      files[REGISTRY] = registry;
+      onTestFinished(() => {
+        delete files[REGISTRY];
+      });
+      const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+      await newWorkflow(screen);
+      const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
+      await dialog.getByRole("textbox", { name: "Nom" }).fill("Statistiques du jour");
+      await dialog.getByRole("button", { name: "Planifié" }).click();
+      await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
+      return { screen, dialog };
+    }
+    const RECENT = '| { type: "cron"; schedule?: string; timezone?: string }';
+
+    it("says what the schedule does, and writes it with no route", async () => {
+      const { screen, dialog } = await scheduled(RECENT);
+      await pick(dialog.getByRole("combobox", { name: "Fuseau horaire" }), "Europe/Paris");
+      const note = dialog.getByRole("note");
+      await expect.element(note).toMatchTextContent(/Chaque jour à 06:00, heure de Paris\./);
+      await expect.element(note).toMatchTextContent(/0 6 \* \* \*/);
+      await expect.element(note).toMatchTextContent(/Prochains départs : .*06:00 · .*06:00/);
+      await expect.element(dialog.getByRole("textbox", { name: "Chemin" })).not.toBeInTheDocument();
+
+      await dialog.getByRole("button", { name: "Créer" }).click();
+      await expect
+        .element(
+          screen.getByRole("heading", { level: 1, name: "statistiques-du-jour.workflow.ts" }),
+          SOON,
+        )
+        .toBeVisible();
+      expect(batches[0]!.map((draft) => draft.path)).toEqual([
+        "apps/api/src/orders/workflows/statistiques-du-jour.workflow.ts",
+        MODULE,
+      ]);
+      expect(batches[0]![0]!.content).toContain(
+        'trigger: { type: "cron", schedule: "0 6 * * *", timezone: "Europe/Paris" },',
+      );
+    });
+
+    it("keeps the chosen schedule to write by hand, and creates nothing while it cannot be read", async () => {
+      const { dialog } = await scheduled(RECENT);
+      await pick(dialog.getByRole("combobox", { name: "Fréquence" }), "Chaque semaine");
+      await pick(dialog.getByRole("combobox", { name: "Jour" }), "vendredi");
+      await pick(dialog.getByRole("combobox", { name: "Fréquence" }), "Personnalisée (cron)");
+      const expression = dialog.getByRole("textbox", { name: "Expression" });
+      await expect.element(expression).toHaveValue("0 6 * * 5");
+
+      await expression.fill("every friday");
+      await expect.element(dialog.getByRole("note")).not.toBeInTheDocument();
+      await dialog.getByRole("button", { name: "Créer" }).click();
+      await expect
+        .element(dialog.getByRole("alert"))
+        .toMatchTextContent(/Illisible, ou ne tombe jamais/);
+      expect(batches).toHaveLength(0);
+    });
+
+    it("creates nothing where the engine does not start workflows on a schedule", async () => {
+      const { dialog } = await scheduled('| { type: "http" | "cron" };');
+      await dialog.getByRole("button", { name: "Créer" }).click();
+      await expect
+        .element(dialog.getByRole("alert"), SOON)
+        .toMatchTextContent(/Mettez à jour le code de l'outil/);
+      expect(batches).toHaveLength(0);
+    });
+  });
+
   // « Nouvel événement », then « Nouveau workflow », nothing committed: its application had no
   // event, while the add menu of the steps knew it (test of 2026-12-13).
   it("starts on an event still in draft", async () => {
@@ -868,5 +939,335 @@ export class OrdersController {
 
     await expect.element(screen.getByRole("group", { name: "Route", exact: true })).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Accès" }).elements()).toHaveLength(0);
+  });
+});
+
+// A route that asks for a signed-in user (ADR 0069): the workflow says it takes its caller, the
+// controller gives it, and the first one brings the table of the users, as drafts.
+describe("a route for a signed-in user", () => {
+  const GUARD = "apps/api/src/apps/api-key.guard.ts";
+  const USER_GUARD = "apps/api/src/apps/user.guard.ts";
+  const ROLES = "packages/db/src/roles.ts";
+  const rolesFile = (list: string) =>
+    `export const ROLES = ${list} as const satisfies readonly string[];\n`;
+  const known = {
+    ...index,
+    elements: index.elements.map((element) =>
+      element.kind === "workflow" && element.slug === "checkout"
+        ? { ...element, declaredAs: "CheckoutWorkflow" }
+        : element,
+    ),
+  };
+  const withContract = `import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+
+import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
+
+export const checkoutInput = z.object({ total: z.int() });
+export type CheckoutInput = z.output<typeof checkoutInput>;
+
+@Injectable()
+@Workflow({ slug: "checkout", trigger: { type: "http" }, route: { method: "POST", path: "/checkout" } })
+export class CheckoutWorkflow implements WorkflowRun<CheckoutInput> {
+  async run() {}
+}
+`;
+  /** The pieces asked of the API, which writes the guard of the users as it answers. */
+  const pieces: unknown[] = [];
+  let providers: { kind: string; name: string }[] = [];
+  let changedByHand = false;
+
+  beforeEach(() => {
+    pieces.length = 0;
+    providers = [];
+    changedByHand = false;
+    const before = { ...files };
+    files[GUARD] = "export const ForKey = () => applyDecorators();\n";
+    files[CHECKOUT] = withContract;
+    files[ENGINE_MODULE] += "type CallerOf<W> = [caller?: unknown];\n";
+    onTestFinished(() => {
+      for (const path of Object.keys(files)) delete files[path];
+      Object.assign(files, before);
+    });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () => HttpResponse.json(known)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "main",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: {},
+              tables: [],
+              routes: [],
+              providers,
+              overrides: {},
+            },
+          ],
+        }),
+      ),
+      // A file back to what the branch has is no longer a draft.
+      http.delete("*/projects/:projectId/repository/drafts", ({ request }) => {
+        drafts.delete(new URL(request.url).searchParams.get("path")!);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("*/projects/:projectId/repository/pieces", async ({ request }) => {
+        const asked = (await request.json()) as { piece: string };
+        pieces.push(asked);
+        if (asked.piece === "engine") return HttpResponse.json({ files: [] }, { status: 201 });
+        if (changedByHand) {
+          return HttpResponse.json(
+            { statusCode: 409, problem: "file_exists", said: "packages/db/src/schema.ts" },
+            { status: 409 },
+          );
+        }
+        drafts.set(USER_GUARD, {
+          content: "export const ForUser = 1;\n",
+          base: HEAD,
+          baseSha: null,
+        });
+        drafts.set(ROLES, { content: rolesFile("[]"), base: HEAD, baseSha: null });
+        return HttpResponse.json({ files: [USER_GUARD] }, { status: 201 });
+      }),
+    );
+  });
+
+  const settings = async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("tab", { name: "Réglages" }).click();
+    const access = screen.getByRole("combobox", { name: "Accès" });
+    await expect.element(access, SOON).toHaveValue("public");
+    await expect
+      .element(access.getByRole("option", { name: "Utilisateur connecté" }))
+      .toBeInTheDocument();
+    return { screen, access };
+  };
+  const controllerDraft = () => drafts.get(CONTROLLER)?.content ?? "";
+
+  it("brings the users once, gives the workflow its caller, and takes it back when left", async () => {
+    const { access } = await settings();
+
+    await access.selectOptions("user");
+
+    await expect.element(access, SOON).toHaveValue("user");
+    await expect.poll(controllerDraft, SOON).toContain("@ForUser()");
+    expect(controllerDraft()).toContain("@Caller() currentUser: CurrentUser");
+    expect(controllerDraft()).toContain("run(CheckoutWorkflow, body, currentUser)");
+    await expect
+      .poll(() => drafts.get(CHECKOUT)?.content, SOON)
+      .toContain("implements WorkflowRun<CheckoutInput, unknown, CurrentUser>");
+    expect(pieces).toEqual([{ branch: "main", piece: "users" }]);
+
+    await access.selectOptions("key");
+    await expect.poll(controllerDraft, SOON).toContain("@ForKey()");
+    expect(controllerDraft()).not.toContain("urrentUser");
+    await expect.poll(() => drafts.has(CHECKOUT), SOON).toBe(false);
+
+    // Its files are there now: nothing more is asked.
+    await access.selectOptions("user");
+    await expect.poll(controllerDraft, SOON).toContain("@ForUser()");
+    expect(pieces).toHaveLength(1);
+  });
+
+  it("says no extension signs people in, until one of the application does", async () => {
+    const { screen, access } = await settings();
+    const notice = screen.getByRole("note").filter({ hasText: "Aucune méthode de connexion" });
+    expect(notice.elements()).toHaveLength(0);
+
+    await access.selectOptions("user");
+    await expect.element(notice, SOON).toBeVisible();
+    await expect
+      .element(notice.getByRole("link", { name: "Ajouter" }))
+      .toHaveAttribute("href", expect.stringMatching(/^\/extensions\?.*q=auth/));
+    await screen.unmount();
+
+    providers = [{ kind: "auth", name: "basic" }];
+    const again = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await again.getByRole("tab", { name: "Réglages" }).click();
+    await expect.element(again.getByRole("combobox", { name: "Accès" }), SOON).toHaveValue("user");
+    expect(again.getByText("Aucune méthode de connexion").elements()).toHaveLength(0);
+  });
+
+  it("changes nothing when the users cannot be added", async () => {
+    changedByHand = true;
+    const { screen, access } = await settings();
+
+    await access.selectOptions("user");
+
+    await expect
+      .element(screen.getByRole("alert").filter({ hasText: "les utilisateurs connectés" }), SOON)
+      .toBeVisible();
+    await expect.element(access).toHaveValue("public");
+    expect(drafts.size).toBe(0);
+  });
+
+  it("keeps the user a workflow reads", async () => {
+    files[CHECKOUT] = withContract
+      .replace("WorkflowRun<CheckoutInput>", "WorkflowRun<CheckoutInput, unknown, CurrentUser>")
+      .replace(
+        "run() {}",
+        "run(input: CheckoutInput, currentUser: CurrentUser) {\n    return currentUser.id;\n  }",
+      );
+    files[CONTROLLER] = files[CONTROLLER]!.replace(
+      "  async checkout(",
+      "  @ForUser()\n  async checkout(",
+    )
+      .replace(
+        "typeof checkoutInput>)",
+        "typeof checkoutInput>, @Caller() currentUser: CurrentUser)",
+      )
+      .replace("Workflow, body)", "Workflow, body, currentUser)");
+    files[USER_GUARD] = "export const ForUser = 1;\n";
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("tab", { name: "Réglages" }).click();
+    const access = screen.getByRole("combobox", { name: "Accès" });
+    await expect.element(access, SOON).toHaveValue("user");
+
+    await access.selectOptions("public");
+
+    await expect.element(screen.getByRole("alert").first(), SOON).toBeVisible();
+    await expect.element(access).toHaveValue("user");
+    expect(drafts.size).toBe(0);
+  });
+
+  it("creates a workflow that takes its caller", async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await newWorkflow(screen);
+    const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
+    await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
+    const access = dialog.getByRole("combobox", { name: "Accès" });
+    await expect.element(access, SOON).toHaveValue("key");
+    await expect
+      .element(access.getByRole("option", { name: "Utilisateur connecté" }), SOON)
+      .toBeInTheDocument();
+    await access.selectOptions("user");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    await expect.element(dialog, SOON).not.toBeInTheDocument();
+    expect(pieces).toEqual([{ branch: "main", piece: "users" }]);
+    const batch = batches.at(-1)!;
+    expect(batch.find((draft) => draft.path === CONTROLLER)!.content).toContain("@ForUser()");
+    expect(
+      batch.find((draft) => draft.path.endsWith("prevenir-le-transporteur.workflow.ts"))!.content,
+    ).toMatch(/WorkflowRun<\w+, unknown, CurrentUser>/);
+  });
+
+  it("is offered to the first workflow of a project, which brings its engine", async () => {
+    delete files["packages/workflow/package.json"];
+    delete files[ENGINE_MODULE];
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await newWorkflow(screen);
+    const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
+    await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
+    await dialog.getByRole("combobox", { name: "Accès" }).selectOptions("user");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    await expect.element(dialog, SOON).not.toBeInTheDocument();
+    // The engine first: the guard of the users comes over it.
+    expect(pieces).toEqual([
+      { branch: "main", piece: "engine" },
+      { branch: "main", piece: "users" },
+    ]);
+  });
+
+  it("is not offered while the code of the tool gives a workflow no caller", async () => {
+    files[ENGINE_MODULE] = files[ENGINE_MODULE]!.replace("CallerOf", "Other");
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("tab", { name: "Réglages" }).click();
+    const access = screen.getByRole("combobox", { name: "Accès" });
+    await expect.element(access, SOON).toHaveValue("public");
+    expect(access.getByRole("option").elements()).toHaveLength(2);
+  });
+
+  it("names the roles of a route, and makes one by typing it", async () => {
+    const { screen, access } = await settings();
+    expect(screen.getByRole("combobox", { name: "Rôles" }).elements()).toHaveLength(0);
+    await access.selectOptions("user");
+    const roles = screen.getByRole("combobox", { name: "Rôles" });
+    await expect.element(roles, SOON).toHaveAttribute("placeholder", "Tous");
+
+    await roles.fill(" Gérante ");
+    await screen.getByRole("option", { name: "Créer le rôle « Gérante »" }).click();
+
+    await expect.poll(controllerDraft, SOON).toContain('@ForUser({ roles: ["Gérante"] })');
+    // In one save, so that the route never names a role the project does not have.
+    expect(batches.at(-1)!.map((draft) => draft.path)).toEqual([CONTROLLER, ROLES]);
+    expect(drafts.get(ROLES)!.content).toBe(rolesFile('["Gérante"]'));
+
+    // The same one in other capitals is that one: nothing to make, and it is there already.
+    await expect
+      .element(screen.getByRole("button", { name: "Retirer Gérante" }), SOON)
+      .toBeVisible();
+    await expect.element(roles).toBeEnabled();
+    await roles.fill("gérante");
+    await expect.element(screen.getByRole("option", { name: "Gérante" })).toBeVisible();
+    await expect.element(screen.getByRole("option", { name: /^Créer/ })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+
+    await screen.getByRole("button", { name: "Retirer Gérante" }).click();
+    await expect.poll(controllerDraft, SOON).toContain("@ForUser()");
+    // Taken off the route, not off the project.
+    expect(drafts.get(ROLES)!.content).toBe(rolesFile('["Gérante"]'));
+  });
+
+  it("says when the roles of the project could not be read, and does not take them for none", async () => {
+    files[USER_GUARD] = "export const ForUser = 1;\n";
+    files[ROLES] = rolesFile('["Gérante"]');
+    worker.use(
+      http.get("*/projects/:projectId/repository/file", ({ request }) =>
+        new URL(request.url).searchParams.get("path") === ROLES
+          ? new HttpResponse(null, { status: 500 })
+          : undefined,
+      ),
+    );
+    const { screen, access } = await settings();
+    await access.selectOptions("user");
+    await expect
+      .element(screen.getByText("Les rôles du projet n'ont pas pu être lus."), SOON)
+      .toBeVisible();
+  });
+
+  it("leaves the roles written in code to the Code view", async () => {
+    files[CONTROLLER] = files[CONTROLLER]!.replace(
+      "  async checkout(",
+      "  @ForUser({ roles: MANAGERS })\n  async checkout(",
+    );
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("tab", { name: "Réglages" }).click();
+    await expect.element(screen.getByRole("combobox", { name: "Accès" }), SOON).toHaveValue("user");
+    expect(screen.getByRole("combobox", { name: "Rôles" }).elements()).toHaveLength(0);
+  });
+
+  it("creates a workflow with its roles, those of the project offered", async () => {
+    files[USER_GUARD] = "export const ForUser = 1;\n";
+    files[ROLES] = rolesFile('["Gérante"]');
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await newWorkflow(screen);
+    const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
+    await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
+    const access = dialog.getByRole("combobox", { name: "Accès" });
+    await expect
+      .element(access.getByRole("option", { name: "Utilisateur connecté" }), SOON)
+      .toBeInTheDocument();
+    await access.selectOptions("user");
+    const roles = dialog.getByRole("combobox", { name: "Rôles" });
+    await roles.click();
+    await screen.getByRole("option", { name: "Gérante" }).click();
+    await roles.fill("Livreur");
+    await screen.getByRole("option", { name: "Créer le rôle « Livreur »" }).click();
+    await dialog.getByRole("button", { name: "Créer", exact: true }).click();
+
+    await expect.element(dialog, SOON).not.toBeInTheDocument();
+    expect(drafts.get(CONTROLLER)!.content).toContain(
+      '@ForUser({ roles: ["Gérante", "Livreur"] })',
+    );
+    expect(drafts.get(ROLES)!.content).toBe(rolesFile('["Gérante", "Livreur"]'));
+    expect(pieces).toEqual([]);
   });
 });

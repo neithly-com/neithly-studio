@@ -11,6 +11,56 @@ import {
 
 const SYSTEMS = Object.keys(INSTALLERS) as InstallerSystem[];
 
+/** The installers a release has, by system, under the name it gives them. */
+type Found = Partial<Record<InstallerSystem, string>>;
+
+/** What GitHub answered, kept in the tab: `systems` is null when it did not say. */
+interface Kept {
+  at: number;
+  systems: Found | null;
+}
+
+const KEPT_MS = 60 * 60 * 1000;
+const keyOf = (channel: string) => `neithly-studio.desktop-installers.${channel}`;
+
+/**
+ * The query cache ends with the page, and the header asks on every one: each reload asked GitHub
+ * again, which refuses an address past 60 requests an hour, with an error in the console each time.
+ */
+function keptAnswer(channel: string): Kept | undefined {
+  try {
+    const kept = JSON.parse(window.sessionStorage.getItem(keyOf(channel)) ?? "null") as Kept | null;
+    return kept && Date.now() - kept.at < KEPT_MS ? kept : undefined;
+  } catch {
+    // Storage closed or unreadable: GitHub is asked.
+    return undefined;
+  }
+}
+
+function keep(channel: string, systems: Found | null) {
+  try {
+    const kept: Kept = { at: Date.now(), systems };
+    window.sessionStorage.setItem(keyOf(channel), JSON.stringify(kept));
+  } catch {
+    // Nothing to keep it in: the next page asks again.
+  }
+}
+
+async function askGitHub(channel: string, signal: AbortSignal): Promise<Found | null> {
+  const response = await fetch(releaseApiUrl(channel), { signal });
+  if (response.status === 404) return {};
+  if (!response.ok) return null;
+  const { assets } = (await response.json()) as { assets: { name: string }[] };
+  // A release made before the rename holds the installers under their old names.
+  const found: Found = {};
+  for (const system of SYSTEMS) {
+    const { file, OLD_file } = INSTALLERS[system];
+    const name = [file, OLD_file].find((each) => assets.some((asset) => asset.name === each));
+    if (name !== undefined) found[system] = name;
+  }
+  return found;
+}
+
 /** The channel the instance follows; undefined until the tool says. */
 function useChannel() {
   const version = useToolVersion();
@@ -35,19 +85,12 @@ export function useInstallers() {
     enabled: channel !== undefined,
     retry: false,
     staleTime: 10 * 60 * 1000,
-    queryFn: async ({ signal }): Promise<Partial<Record<InstallerSystem, string>>> => {
-      const response = await fetch(releaseApiUrl(channel), { signal });
-      if (response.status === 404) return {};
-      if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
-      const { assets } = (await response.json()) as { assets: { name: string }[] };
-      // A release made before the rename holds the installers under their old names.
-      const found: Partial<Record<InstallerSystem, string>> = {};
-      for (const system of SYSTEMS) {
-        const { file, OLD_file } = INSTALLERS[system];
-        const name = [file, OLD_file].find((each) => assets.some((asset) => asset.name === each));
-        if (name !== undefined) found[system] = name;
-      }
-      return found;
+    queryFn: async ({ signal }) => {
+      const kept = keptAnswer(channel!);
+      if (kept) return kept.systems;
+      const systems = await askGitHub(channel!, signal);
+      keep(channel!, systems);
+      return systems;
     },
   });
   return {
@@ -55,6 +98,6 @@ export function useInstallers() {
     releasesUrl: releaseUrl(channel),
     urlOf: (system: InstallerSystem) => installerUrl(system, channel, release.data?.[system]),
     /** The systems with an installer; undefined while unknown. */
-    systems: release.data && SYSTEMS.filter((system) => release.data[system] !== undefined),
+    systems: release.data ? SYSTEMS.filter((system) => release.data?.[system]) : undefined,
   };
 }

@@ -34,6 +34,8 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 2. Pick the branch, the applications and the settings. The dialog shows what it would write: files, tables, routes, variables. You can rename its tables and columns now: only the names in the database change, and an update keeps yours.
 3. The tool writes it on a new branch, `ext/<owner>--<name>`. Review and merge it in the editor like any branch.
 
+A module is refused, before anything is written, when it plugs into something the application does not have, or when another module of the same application already answers one of its routes. The dialog names the route and the module: give that route another path from **Routes** of the module already there, merge that branch, then add the other.
+
 The code goes to `packages/`. Once merged, its tables and routes wear a tag with its name.
 
 The nodes a module brings are called from the code of a workflow as typed functions, by the name of the module: `BasicAuth.hashPassword({ password })`, with `import { BasicAuth } from "#src/extensions"`. The tool writes that file and `packages/extension-sdk` again on each change of an extension: do not edit them. Steps that still call `runExtensionNode(…)`, the older form, are turned into these functions in the same branch when the tool can tell they mean the same; the others keep working as they are.
@@ -41,8 +43,8 @@ The nodes a module brings are called from the code of a workflow as typed functi
 ## Change or remove a module
 
 - **Update or new settings**: open the module again, on the branch that has it. A file you changed keeps your change; where both changed the same lines, it is written with conflict markers for you to settle before merging.
-- **Routes**: change the path, who may call (anyone, the key of the API, a signed-in user) and the rate limit, on a branch `ext/<owner>--<name>-routes`. A blank field keeps what the module says. These changes live in `neithly-studio.extensions.json`, and an update keeps them, but for a route the new version no longer has.
-- **Remove from** the project: a branch `ext/<owner>--<name>-removal` takes its package away. Its tables stay with their rows; to delete them too, tick the box and type its name.
+- **Routes**: change the path, who may call (anyone, the key of the API, a signed-in user) and the rate limit, on a branch `ext/<owner>--<name>-routes`. A path that another module has is refused. A blank field keeps what the module says. These changes live in `neithly-studio.extensions.json`, and an update keeps them, but for a route the new version no longer has.
+- **Remove from** the project: a branch `ext/<owner>--<name>-removal` takes its package away. Its tables stay with their rows; to delete them too, tick the box and type its name. Before that, the box lists the steps that still call it, with their files: change them, or the branch no longer passes its checks.
 
 ## Update or uninstall an extension
 
@@ -58,4 +60,4 @@ pnpm neithly-studio extension build
 pnpm neithly-studio extension check
 ```
 
-`build` writes its plans from `extension.ts`; `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon, plans out of date, a permission not declared.
+`build` writes its plans from `extension.ts`; `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon, plans out of date, a permission not declared, something it plugs into that its applications do not have.

@@ -1,16 +1,13 @@
 {
   "summary": {
-    "noApi": "Aucune API déployée",
     "quiet": "Rien en cours, rien en échec"
   },
   "overall": {
     "notChecked": "Non vérifié",
     "checkingNow": "Vérification…",
     "checking": "Vérification",
-    "noAnswer": "Aucune application ne répond",
     "up": "Répond",
     "some": "{{up}} sur {{total}} répondent",
-    "noApi": "Aucune API",
     "withFailures_one": "{{state}}, {{count, number}} échec en {{hours}} h",
     "withFailures_many": "{{state}}, {{count, number}} échecs en {{hours}} h",
     "withFailures_other": "{{state}}, {{count, number}} échecs en {{hours}} h"
@@ -119,7 +116,7 @@
     "branchNone": "Aucune branche",
     "branchMissing": "{{branch}} (absente du dépôt)",
     "protected": "Protégé",
-    "protectedHint": "Sa branche s'ouvre en lecture seule dans l'éditeur, et l'outil n'y commite pas. Une action sur ses runs ou ses workflows, ou une fusion dans sa branche, demande de taper son nom. Pour Staging et Production.",
+    "protectedHint": "Lecture seule dans l'éditeur ; une action sensible demande de taper le nom.",
     "addressesLocal": "adresse de chacune sur votre machine",
     "addressesIn": "adresse de chacune dans {{where}}",
     "notDeployedByTool": "pas encore déployée par l'outil",
@@ -176,9 +173,9 @@
   },
   "dev": {
     "status": {
-      "running": "en marche",
-      "restarting": "redémarre",
-      "stopped": "arrêtée"
+      "running": "En marche",
+      "restarting": "Redémarre",
+      "stopped": "Arrêtée"
     },
     "logs": {
       "of": "Journaux de {{name}}",
@@ -256,6 +253,43 @@
       "hint": "Local est le projet sur votre ordinateur. Il n'est disponible que dans l'application de bureau, qui le démarre et le relie pour vous.",
       "action": "Obtenir l'app de bureau",
       "switch": "Local est disponible dans l'app de bureau"
+    }
+  },
+  "state": {
+    "deploying": "En déploiement",
+    "offline": "Hors ligne",
+    "unreadable": "Illisible",
+    "none": "Sans application"
+  },
+  "stateDetail": {
+    "deploying": "Le code du dernier commit démarre",
+    "offline": "L'application ne répond pas",
+    "refused": "Clé refusée par l'application",
+    "none": "Aucune application connectée"
+  },
+  "outage": {
+    "deploying": {
+      "heading": "{{name}} se déploie",
+      "body": "Les pages se rempliront dès que l'application répond."
+    },
+    "offline": {
+      "heading": "{{name}} ne répond pas",
+      "body": "L'outil n'arrive pas à joindre l'application."
+    },
+    "unreadable": {
+      "heading": "{{name}} répond, mais l'outil ne peut pas lire l'application",
+      "refused": "La clé d'administration est refusée."
+    },
+    "none": {
+      "heading": "Aucune application dans {{name}}",
+      "body": "Ses workflows et ses runs apparaîtront ici une fois une application déployée."
+    },
+    "seeDeployment": "Voir le déploiement",
+    "settings": "Réglages de l'environnement",
+    "openEditor": "Ouvrir l'éditeur",
+    "noApi": {
+      "heading": "Aucune API dans {{name}}",
+      "body": "Cette page lit les API, et un site web n'en a pas."
     }
   }
 }

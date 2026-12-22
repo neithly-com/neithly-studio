@@ -49,6 +49,11 @@ export const preferencesSchema = z.object({
   shortcuts: z.boolean().catch(true),
   pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]).catch(50),
   sidebar: z.enum(["open", "closed"]).catch("open"),
+  /**
+   * Whether the measures and the log of an API show what the console itself asked of it: hidden by
+   * default, since they are not the traffic of the application.
+   */
+  consoleCalls: z.boolean().catch(false),
   /** The projects of the home page as cards or as a list (PRJ-1): the choice stays. */
   projectsView: z.enum(["cards", "list"]).catch("cards"),
   /**

@@ -6,6 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { useReadApplicationMetrics } from "#src/api/generated/api";
 import type { AdminMetrics } from "#src/api/generated/api.schemas";
+import { ConsoleCallsToggle } from "#src/components/calls/console-calls";
 import { bucketAxes, useBucketLabels } from "#src/components/charts/buckets";
 import { baseOption, Chart, type ChartOption, useChartTheme } from "#src/components/charts/chart";
 import { Sparkline } from "#src/components/charts/sparkline";
@@ -19,6 +20,8 @@ import { i18n } from "#src/i18n/i18n";
 import { formatCount, formatMs, formatTenths, shortId } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { usePreference } from "#src/lib/preferences";
+import { isConsolePath } from "#src/lib/runs/console-calls";
 import { cn } from "#src/lib/utils";
 
 /** The revision of the admin API that measures the app and keeps the end of its log (ADR 0027). */
@@ -221,7 +224,12 @@ function Measures({ data }: { data: AdminMetrics }) {
           />
         )}
       </div>
-      <Panel level={3} title={t("performance.routes")} icon={Waypoints}>
+      <Panel
+        level={3}
+        title={t("performance.routes")}
+        icon={Waypoints}
+        action={<ConsoleCallsToggle />}
+      >
         <Routes data={data} />
       </Panel>
     </div>
@@ -337,19 +345,27 @@ const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
 function Routes({ data }: { data: AdminMetrics }) {
   const { t } = useTranslation("monitoring");
   const { window } = data;
-  const rows = data.routes.map((route) => ({
+  const consoleCalls = usePreference((preferences) => preferences.consoleCalls);
+  const shown = consoleCalls
+    ? data.routes
+    : data.routes.filter((route) => !isConsolePath(route.route));
+  const rows = shown.map((route) => ({
     ...route,
     total: sum(route.requests),
     client: sum(route.clientErrors),
     server: sum(route.serverErrors),
   }));
   // One scale for the whole table: a quiet route does not rise as high as the busiest.
-  const top = Math.max(0, ...data.routes.flatMap((route) => route.requests));
+  const top = Math.max(0, ...shown.flatMap((route) => route.requests));
   const unmatched = sum(data.unmatched);
   return (
     <>
       {rows.length === 0 ? (
-        <p className="p-4 text-sm text-muted-foreground">{t(`performance.noRequest.${window}`)}</p>
+        <p className="p-4 text-sm text-muted-foreground">
+          {data.routes.length > 0
+            ? t(`performance.onlyConsole.${window}`)
+            : t(`performance.noRequest.${window}`)}
+        </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

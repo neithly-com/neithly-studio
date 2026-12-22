@@ -73,6 +73,10 @@ function completionsAt({ line, character }: Position) {
       ],
     };
   }
+  // A name of another file, not imported yet: its import comes when the item is asked about.
+  if (before.endsWith("computeTot")) {
+    return { items: [{ label: "computeTotal", kind: 6, data: { source: "./total" } }] };
+  }
   return {
     items: [
       { label: "list", kind: 6, detail: "const list: number[]" },
@@ -183,6 +187,17 @@ const server = lsp.addEventListener("connection", ({ client }) => {
         }
         break;
       }
+      case "completionItem/resolve":
+        answer({
+          ...message.params,
+          additionalTextEdits: [
+            {
+              range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+              newText: 'import { computeTotal } from "./total";\n\n',
+            },
+          ],
+        });
+        break;
       case "textDocument/hover":
         answer({
           contents: { kind: "markdown", value: "```typescript\nconst list: number[]\n```" },
@@ -516,8 +531,20 @@ describe("the language server in the editor", () => {
       .element(dialog.getByRole("button", { name: "Commiter 1 fichier quand même" }))
       .toBeVisible();
     // Left out of the commit, the file is no longer named.
+    const message = dialog.getByRole("textbox", { name: /Message/ });
+    const top = message.element().getBoundingClientRect().top;
     await dialog.getByRole("checkbox", { name: `Commiter ${PATH}` }).click();
     await expect.element(named).not.toBeInTheDocument();
+    // The row stays, one line tall: the message does not move when the errors come or go (point 52).
+    await expect
+      .element(dialog.getByText("Aucune erreur TypeScript dans les fichiers ouverts de l'éditeur."))
+      .toBeVisible();
+    expect(message.element().getBoundingClientRect().top).toBe(top);
+    // Its one line fits the row: nothing is cut or scrolled when there is no error.
+    const row = dialog
+      .getByText("Aucune erreur TypeScript dans les fichiers ouverts de l'éditeur.")
+      .element().parentElement!;
+    expect(row.scrollHeight).toBeLessThanOrEqual(row.clientHeight);
   });
 
   // The errors came raw, in English (test of 2026-12-13): the common ones are said in French,
@@ -730,6 +757,19 @@ describe("the language server in the editor", () => {
 
     const view = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
     await expect.poll(() => view.state.doc.toString()).toBe(`${TEXT}import "./file-pane`);
+  });
+
+  it("writes the import of a name picked from another file", async () => {
+    const screen = await renderApp(page);
+    await expect.element(screen.getByText("TypeScript prêt")).toBeVisible();
+    await typeAtEnd("computeTot");
+    await expect.poll(shown).toEqual(["computeTotal"]);
+    await userEvent.click(document.querySelector(".cm-tooltip-autocomplete li")!);
+
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
+    await expect
+      .poll(() => view.state.doc.toString())
+      .toBe(`import { computeTotal } from "./total";\n\n${TEXT}computeTotal`);
   });
 
   // A completion picked in the locked code, and its save after the merge, are the unit test's

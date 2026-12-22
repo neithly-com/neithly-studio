@@ -160,6 +160,26 @@ describe("the desktop application, in the header of a browser (R10)", () => {
     expect(localStorage.getItem("neithly-studio.desktop-downloaded")).toBe("1");
   });
 
+  it("does not ask GitHub again when the page is reloaded, refused or not", async () => {
+    delete (window as { desktop?: unknown }).desktop;
+    let asked = 0;
+    worker.use(
+      http.get("https://api.github.com/repos/neithly-com/nocode-platform/releases/*", () => {
+        asked += 1;
+        return HttpResponse.json({ message: "rate limit" }, { status: 403 });
+      }),
+    );
+    const first = await renderApp("/settings");
+    await expect.element(header(first)).toBeVisible();
+    await expect.poll(() => asked).toBe(1);
+    await first.unmount();
+
+    const again = await renderApp("/settings", { keepPreferences: true });
+    await expect.element(header(again)).toBeVisible();
+    await expect.element(again.getByRole("link", { name: "Windows" })).toBeVisible();
+    expect(asked).toBe(1);
+  });
+
   it("is not there in the application, which is the one downloaded", async () => {
     const screen = await renderApp("/settings");
     await expect.element(screen.getByRole("heading", { name: "Version de l'outil" })).toBeVisible();

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { renameApplication } from "#src/api/generated/api";
 import type { Application, Project } from "#src/api/generated/api.schemas";
 import { ApplicationRemoval, FolderState, removalOf } from "#src/components/application-removal";
-import { pageColumn } from "#src/components/page-frame";
+import { formContent } from "#src/components/page-frame";
 import { refusalOf, useWriteProject } from "#src/components/project-writes";
 import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
@@ -100,7 +100,7 @@ export function ApplicationSettings({
   };
 
   return (
-    <section aria-labelledby={`${id}-title`} className={cn(pageColumn.form, "flex flex-col gap-4")}>
+    <section aria-labelledby={`${id}-title`} className={cn(formContent, "flex flex-col gap-4")}>
       <h2 id={`${id}-title`} className="text-base font-semibold">
         {t("settings.title")}
       </h2>

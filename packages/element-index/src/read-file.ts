@@ -1,6 +1,8 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { checkClass, checkDefinedRun } from "./checks";
+import { usersWritten } from "./caller-checks";
+import { takesCaller } from "./caller-type";
+import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
 import { CONTROLLER_FILE, readRouteFlows, readRoutes } from "./routes";
@@ -267,6 +269,7 @@ function workflowFrom(
     settingsAt: SyntaxNode;
     declaredAs?: string;
     run?: SyntaxNode;
+    takesCaller?: boolean;
     klass?: ClassInfo;
   },
   path: string,
@@ -310,6 +313,15 @@ function workflowFrom(
   const oneAtATime = typeof turns === "number" ? undefined : turns;
   const writes =
     found.run && found.klass ? decidedWrites(found.run, outline, found.klass, source) : [];
+  const blocked =
+    found.run && found.klass
+      ? blockCalls(found.run, {
+          path,
+          source,
+          imports: importsOf(source),
+          klass: found.klass,
+        })
+      : [];
   // A whole property: neither the reader nor the writer reads it after a colon.
   const inCodeOnly = (Object.keys(nodes) as WorkflowCodeSetting[]).filter(
     (key) => nodes[key]?.name === "Property",
@@ -366,10 +378,12 @@ function workflowFrom(
     version: typeof version === "number" ? version : 1,
     trigger,
     ...(emptyAnswer ? { emptyAnswer } : {}),
+    ...(found.takesCaller ? { takesCaller: true as const } : {}),
     ...(description === undefined ? {} : { description }),
     ...(rollbackOnFailure === undefined ? {} : { rollbackOnFailure }),
     ...(oneAtATime === undefined ? {} : { oneAtATime }),
     ...(writes.length > 0 ? { decidedWrites: writes } : {}),
+    ...(blocked.length > 0 ? { blockCalls: blocked } : {}),
     // What is there, but not as the literal the reader reads.
     ...asCodeOf<WorkflowCodeSetting>(source, {
       name: name === undefined ? nodes.name : undefined,
@@ -478,6 +492,7 @@ export function workflowsIn(
         ...(declared.name ? { declaredAs: declared.name } : {}),
         ...(run ? { run } : {}),
         klass,
+        takesCaller: takesCaller(declared.node, source),
       },
       path,
       source,
@@ -663,6 +678,7 @@ function readNodes(path: string, source: Source): IndexedNode[] {
       ...(category === undefined ? {} : { category }),
       ...(icon === undefined ? {} : { icon }),
       ...(schema ? { schema } : {}),
+      ...(callsHttp(source.top, source) ? { http: true as const } : {}),
       ...(fieldLabels.length === 0 ? {} : { fieldLabels: Object.fromEntries(fieldLabels) }),
     },
   ];
@@ -824,6 +840,14 @@ function readTables(path: string, source: Source, problems: Problem[]) {
       const constraints = constraintsOfColumn(checks.read, column.name);
       if (Object.keys(constraints).length > 0) column.constraints = constraints;
     }
+    // A column unique whatever its letter case says it itself, as `.unique()` does; its index
+    // stays listed, where the list says that case is ignored.
+    const overOne = indexes.filter((index) => index.ignoreCase && index.columns.length === 1);
+    for (const index of overOne) {
+      const column = columns.find((each) => each.name === index.columns[0])!;
+      column.unique = true;
+      column.ignoreCase = true;
+    }
     tables.push({
       kind: "table",
       path,
@@ -869,10 +893,15 @@ function readFunctions(
     const name = source.string(decorator.settings.get("name"));
     const steps = [...klass.steps.values()].map((step): FunctionStep => {
       const parameters = parametersOf(step.node, source);
+      const attempts = step.settings.get("attempts");
+      const nodes = step.body ? nodeCallsIn(step.body, source, imports) : [];
       return {
         method: step.name,
         at: source.at(step.node),
         ...(parameters ? { parameters } : {}),
+        ...(step.body && callsHttp(step.body, source) ? { http: true as const } : {}),
+        ...(attempts && source.literal(attempts) !== 1 ? { retried: true as const } : {}),
+        ...(nodes.length > 0 ? { nodes } : {}),
       };
     });
     return [
@@ -940,6 +969,7 @@ export function readFile(path: string, text: string): IndexedFile {
   if (kind === undefined && CONTROLLER_FILE.test(path)) {
     // Its routes only: the order of its methods is what Express matches in (step 9).
     const source = sourceOf(text);
+    problems.push(...usersWritten(path, source));
     return {
       path,
       elements: [],
@@ -958,6 +988,7 @@ export function readFile(path: string, text: string): IndexedFile {
   if (kind === undefined) return { path, elements: [], modules: [], imports: {}, problems };
   const source = sourceOf(text);
   const imports = importsOf(source);
+  problems.push(...usersWritten(path, source));
   let elements: IndexedElement[] = [];
   switch (kind) {
     case "workflow":

@@ -123,7 +123,8 @@
     "hostUnknown": "Hébergeur : non lue",
     "hostProtected": "Protégée chez l'hébergeur",
     "hostUnprotected": "Non protégée chez l'hébergeur",
-    "hostOpen": "L'hébergeur ne la protège pas : un push n'y est pas refusé."
+    "hostOpen": "L'hébergeur ne la protège pas : un push n'y est pas refusé.",
+    "main": "Branche principale : {{branch}}"
   },
   "conflicts": {
     "open": "Régler les conflits",

@@ -47,7 +47,7 @@ it needs the variable.
 - Added on 22 December 2026 (test of the demo apps): the file alone missed what blocks an
   application, since a secret has an empty line, and asked for a default a module wrote there. The
   tool now also reads `nocode.extensions.json` (the secrets of the modules and their variables with
-  an empty line are expected; those written with their default are not) and the controllers of the
+  an empty line are expected; those whose line still holds the default the lock records are not) and the controllers of the
   application (`API_KEY` is expected once a route asks the key).
 - Rejected: storing the values in the tool, hidden, and applying them at deploy (the original wording
   of the item). The tool does not deploy Staging and Production (ADR 0019), and a store of secrets

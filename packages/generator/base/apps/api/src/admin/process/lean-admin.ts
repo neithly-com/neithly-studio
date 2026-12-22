@@ -5,7 +5,7 @@ import { INSTANCE } from "#src/instance";
  * tool, ADMIN_FEATURES). It lists the features it serves, `explicit` among them (ADR 0032), so the
  * console shows nothing of the runs and the workflows an API with no engine has not.
  */
-const REVISION = 24;
+const REVISION = 26;
 
 /** What an API with no workflow engine serves of its admin API. */
 const FEATURES = [
@@ -23,6 +23,9 @@ const FEATURES = [
 
 /** `tables`, `tables.values` and `tables.private` come with the database. */
 const TABLE_FEATURES = ["tables", "tables.values", "tables.private", "rows.groups"] as const;
+
+/** Revision 26: the route that changes the access of a person, with the people who sign in. */
+const PEOPLE_FEATURES = ["people"] as const;
 
 /** What `GET /admin/v1/meta` answers, as the engine's admin API shapes it. */
 export interface LeanAdmin {
@@ -51,11 +54,14 @@ export function createLeanAdmin({
   branch,
   commit,
   tables,
+  people = false,
 }: {
   app: { id: string };
   branch: string | null;
   commit: string | null;
   tables: boolean;
+  /** Whether people sign in to the APIs of the project (ADR 0069). */
+  people?: boolean;
 }): LeanAdmin {
   return {
     async meta() {
@@ -63,7 +69,11 @@ export function createLeanAdmin({
         api: "admin",
         version: 1,
         revision: REVISION,
-        features: [...FEATURES, ...(tables ? TABLE_FEATURES : [])],
+        features: [
+          ...FEATURES,
+          ...(tables ? TABLE_FEATURES : []),
+          ...(people ? PEOPLE_FEATURES : []),
+        ],
         limits: { runs: 0, steps: 0 },
         now: new Date().toISOString(),
         app: { id: app.id },

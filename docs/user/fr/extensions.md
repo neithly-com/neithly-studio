@@ -34,6 +34,8 @@ Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des 
 2. Choisissez la branche, les applications et les réglages. La fenêtre montre ce qu'elle écrirait : fichiers, tables, routes, variables. Vous pouvez renommer ses tables et colonnes à ce moment : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
 3. L'outil l'écrit sur une nouvelle branche, `ext/<owner>--<name>`. Relisez-la et fusionnez-la dans l'éditeur comme toute branche.
 
+Un module est refusé, avant toute écriture, quand il se branche sur quelque chose que l'application n'a pas, ou quand un autre module de la même application répond déjà à l'une de ses routes. La fenêtre nomme la route et le module : donnez un autre chemin à cette route depuis **Routes** du module déjà là, fusionnez cette branche, puis ajoutez l'autre.
+
 Le code va dans `packages/`. Une fois fusionné, ses tables et ses routes portent une étiquette à son nom.
 
 Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme des fonctions typées, par le nom du module : `BasicAuth.hashPassword({ password })`, avec `import { BasicAuth } from "#src/extensions"`. L'outil réécrit ce fichier et `packages/extension-sdk` à chaque changement d'une extension : ne les modifiez pas. Les étapes qui appellent encore `runExtensionNode(…)`, l'ancienne forme, sont converties en ces fonctions dans la même branche quand l'outil est sûr qu'elles disent la même chose ; les autres marchent toujours telles quelles.
@@ -41,8 +43,8 @@ Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme d
 ## Modifier ou retirer un module
 
 - **Mettre à jour ou changer les réglages** : rouvrez le module, sur la branche qui l'a. Un fichier que vous avez changé garde votre changement ; là où les deux ont changé les mêmes lignes, il est écrit avec des marques de conflit à régler avant la fusion.
-- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un champ vide garde ce que dit le module. Ces changements sont dans `neithly-studio.extensions.json`, et une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
-- **Retirer du** projet : une branche `ext/<owner>--<name>-removal` enlève son paquet. Ses tables restent avec leurs lignes ; pour les supprimer aussi, cochez la case et tapez son nom.
+- **Routes** : changez le chemin, qui peut appeler (tout le monde, la clé de l'API, un utilisateur connecté) et la limite de débit, sur une branche `ext/<owner>--<name>-routes`. Un chemin qu'un autre module a déjà est refusé. Un champ vide garde ce que dit le module. Ces changements sont dans `neithly-studio.extensions.json`, et une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
+- **Retirer du** projet : une branche `ext/<owner>--<name>-removal` enlève son paquet. Ses tables restent avec leurs lignes ; pour les supprimer aussi, cochez la case et tapez son nom. Avant cela, la fenêtre liste les étapes qui l’appellent encore, avec leurs fichiers : changez-les, sinon la branche ne passe plus ses vérifications.
 
 ## Mettre à jour ou désinstaller une extension
 
@@ -58,4 +60,4 @@ pnpm neithly-studio extension build
 pnpm neithly-studio extension check
 ```
 
-`build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256, des plans périmés, une permission non déclarée.
+`build` écrit ses plans depuis `extension.ts` ; `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256, des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas.

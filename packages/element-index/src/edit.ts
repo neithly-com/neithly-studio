@@ -101,6 +101,8 @@ export type NewPart =
   | { kind: "emit"; event: Imported }
   /** A direct launch of another workflow of the application, by its slug: `launch("ship", {})`. */
   | { kind: "launch"; workflow: string }
+  /** `lock("items", input.item_id)`, in a transaction: `value` is an expression of the code. */
+  | { kind: "lock"; scope: string; value: string }
   | { kind: "fail"; status: number; message: string }
   /** A bare `return {};`: its drawer gives what it returns. */
   | { kind: "return"; value?: string }
@@ -171,6 +173,8 @@ export type Edit =
    * written: the fields the new workflow does not take are the code view's to take off.
    */
   | ({ kind: "launch-workflow"; workflow: string } & PartAt)
+  /** What a « Wait for its turn » locks is of: `lock("items", …)`, a name the code shares (ADR 0078). */
+  | ({ kind: "lock-scope"; scope: string } & PartAt)
   /**
    * The status and the message of a failure: only what is given is written, the other stays as
    * the code has it (a template, a variable, or nothing). Refused when neither is given.
@@ -222,7 +226,15 @@ export type Edit =
 export type MoveEdit =
   | { kind: "move"; at: number; last?: number; place: PartPlace }
   /** `key` is numbered when the block has it already; a try has none. */
-  | { kind: "wrap"; at: number; last?: number; in: "group" | "transaction"; key: string }
+  | {
+      kind: "wrap";
+      at: number;
+      last?: number;
+      in: "group" | "transaction";
+      key: string;
+      /** A transaction that starts by waiting for its turn on a value (ADR 0078). */
+      lock?: { scope: string; value: string };
+    }
   | { kind: "wrap"; at: number; last?: number; in: "try" }
   | { kind: "unwrap"; at: number };
 
@@ -241,6 +253,8 @@ export type WorkflowEdit =
   | { kind: "workflow-name"; workflow: number; name: string }
   | { kind: "workflow-description"; workflow: number; description: string }
   | { kind: "workflow-rollback"; workflow: number; rollbackOnFailure: boolean }
+  /** Whether it takes the signed-in user of its route (ADR 0069). */
+  | { kind: "workflow-caller"; workflow: number; takes: boolean }
   /**
    * Whether its runs go one at a time (ADR 0031): all of them (`true`), by a field of its input, by
    * its path, or together (`false`, which says nothing in the code).
@@ -282,6 +296,8 @@ export type ValueEdit =
   | ({ kind: "condition"; value: ValueInput } & PartAt)
   /** The list a « Pour chaque » goes over, written after the `of` of its `for`. */
   | ({ kind: "over"; value: ValueInput } & PartAt)
+  /** The value a « Wait for its turn » locks: written as the second argument of its `lock`. */
+  | ({ kind: "lock-value"; value: ValueInput } & PartAt)
   /**
    * A field of what an emission sends, of what a wait matches, of the headers or the body of an
    * HTTP step: set, added when it is not there (with its object), or taken off (`value`
@@ -494,6 +510,7 @@ function make(writer: Writer, edit: Edit) {
       break;
     case "condition":
     case "over":
+    case "lock-value":
     case "whole":
     case "request":
     case "argument":
@@ -523,6 +540,7 @@ function make(writer: Writer, edit: Edit) {
     case "workflow-name":
     case "workflow-description":
     case "workflow-rollback":
+    case "workflow-caller":
     case "workflow-one-at-a-time":
     case "workflow-event":
     case "workflow-route":
@@ -579,6 +597,8 @@ const CHANGES_STEPS = new Set<Edit["kind"]>([
   "emit-event",
   "wait-event",
   "launch-workflow",
+  "lock-scope",
+  "lock-value",
 ]);
 
 /**

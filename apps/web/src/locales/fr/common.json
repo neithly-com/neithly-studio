@@ -59,7 +59,8 @@
     "projectHint": "Ce projet n'existe pas, ou plus.",
     "environmentHint": "Cet environnement n'existe pas, ou plus.",
     "page": "Page introuvable",
-    "pageHint": "Il n'y a pas de page ici : le lien est peut-être ancien, ou l'adresse mal recopiée."
+    "pageHint": "Il n'y a pas de page ici : le lien est peut-être ancien, ou l'adresse mal recopiée.",
+    "workflow": "Workflow introuvable"
   },
   "words": {
     "project": "Projet",
@@ -138,7 +139,10 @@
     "environment_other": "{{count, number}} environnements",
     "run_one": "{{count, number}} run",
     "run_many": "{{count, number}} runs",
-    "run_other": "{{count, number}} runs"
+    "run_other": "{{count, number}} runs",
+    "call_one": "{{count, number}} appel",
+    "call_many": "{{count, number}} appels",
+    "call_other": "{{count, number}} appels"
   },
   "yes": "oui",
   "no": "non",
@@ -169,7 +173,10 @@
     "cancelled_other": "{{count, number}} annulés",
     "unfinished_one": "{{count, number}} en cours",
     "unfinished_many": "{{count, number}} en cours",
-    "unfinished_other": "{{count, number}} en cours"
+    "unfinished_other": "{{count, number}} en cours",
+    "refused_one": "{{count, number}} refusé",
+    "refused_many": "{{count, number}} refusés",
+    "refused_other": "{{count, number}} refusés"
   },
   "live": {
     "stop": "Relue toutes les {{seconds}} s : cliquer pour arrêter",
@@ -190,23 +197,6 @@
     "notATime": "« {{value}} » : une durée (30m, 24h, 7j) ou une date (2026-11-01).",
     "notADuration": "« {{value}} » : une durée comme >5s, <1m ou 2s..10s.",
     "notAnOrder": "« {{value}} » : un tri parmi {{orders}}."
-  },
-  "noApiState": {
-    "create": "Ouvrir l'éditeur",
-    "noneBody": "Créez une application dans l'éditeur, puis déployez-la pour la lire ici.",
-    "noneHeading": "Ce projet n'a pas encore d'application",
-    "heading": "Aucune application n'est reliée dans {{name}}",
-    "action": "Relier une application",
-    "setup": "Ajoutez l'adresse d'une application dans les réglages de l'environnement pour la lire ici.",
-    "byTool": "L'outil déploie cet environnement : déployez le projet pour y voir ses applications.",
-    "needs": {
-      "dashboard": "Le tableau de bord montre la santé et l'activité des applications déployées ici.",
-      "workflows": "Les workflows se lisent dans les API déployées dans l'environnement.",
-      "flow": "Le flux suit les workflows et les événements des API déployées dans l'environnement.",
-      "events": "Les événements se lisent dans les API déployées dans l'environnement.",
-      "database": "La base de données se lit à travers les API déployées dans l'environnement.",
-      "monitoring": "Les mesures, les logs et les runs se lisent dans les API déployées dans l'environnement."
-    }
   },
   "noApiIn": "Aucune API n'est déployée dans {{name}}.",
   "table": {
@@ -236,5 +226,6 @@
   "combobox": {
     "noMatch": "Rien ne correspond à « {{query}} ».",
     "remove": "Retirer {{name}}"
-  }
+  },
+  "runsAndCalls": "{{runs}} · {{calls}}"
 }

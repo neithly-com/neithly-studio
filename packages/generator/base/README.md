@@ -70,6 +70,18 @@ following days, `pnpm infra:up` starts Postgres and Valkey again before `pnpm de
 5432 and 6379: run one project at a time, after `pnpm infra:down` in the other.
 
 <!-- end piece:database -->
+
+A route that is not public asks the key of its API in the `x-api-key` header: `API_KEY` in
+`apps/<app>/.env`, which `pnpm bootstrap` writes. A key of your own takes 32 to 512 visible ASCII
+characters, no space, or the API does not start. So does `ADMIN_API_KEY`, the key of the admin API
+(`/admin/v1`), given as a bearer token.
+
+<!-- piece:database -->
+
+`pnpm db:seed` writes the sample data of `packages/db/src/seed.ts` in the database, while its
+tables are empty; `pnpm db:seed --reset` empties every table first.
+
+<!-- end piece:database -->
 <!-- end piece:api -->
 
 <!-- piece:!api -->
@@ -160,7 +172,8 @@ The package of a submodule joins its path with hyphens (`orders/shipping` →
 
 To add a table: a file in `packages/db/src/tables`, exported by `schema.ts`, then
 `pnpm --filter @repo/db db:generate`. The sample data is in `packages/db/src/seed.ts`: the test mode
-of Neithly Studio writes it to the development database, or to that of Dev, when it resets it.
+of Neithly Studio writes it to the development database, or to that of Dev, when it resets it, and
+`pnpm db:seed` writes it to the database of `packages/db/.env`.
 
 <!-- end piece:api -->
 

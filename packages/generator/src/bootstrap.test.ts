@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -60,5 +60,29 @@ describe("pnpm bootstrap of a generated project", () => {
     bootstrap();
     expect([valueOf("api", "API_KEY"), valueOf("billing", "API_KEY")]).toEqual(keys);
     expect(valueOf("api", "BASIC_AUTH_SECRET")).toBe(secret);
+  });
+
+  it("says to start Docker, without a stack trace, when it does not answer", async () => {
+    const withDatabase = await projectFiles("Boutique", {
+      pieces: ["database"],
+      apps: [{ id: "api", port: 3000 }],
+    });
+    const folder = join(root, "no-docker");
+    for (const file of withDatabase) {
+      mkdirSync(dirname(join(folder, file.path)), { recursive: true });
+      writeFileSync(join(folder, file.path), file.content);
+    }
+
+    // No PATH, so no `docker` to run.
+    const { status, stderr } = spawnSync(process.execPath, ["scripts/bootstrap.ts"], {
+      cwd: folder,
+      env: { PATH: "" },
+      encoding: "utf8",
+    });
+
+    expect(status).toBe(1);
+    expect(stderr).toBe(
+      "Docker does not answer. Start Docker, then run pnpm bootstrap again: it keeps the .env files it wrote.\n",
+    );
   });
 });

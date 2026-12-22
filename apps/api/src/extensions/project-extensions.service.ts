@@ -1,11 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
-import { withTypedNodeCalls } from "@repo/element-index";
+import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
 import {
   type InstallResult,
   type LockedExtension,
@@ -35,77 +33,11 @@ import type {
 } from "@repo/schemas";
 
 import { GitHub } from "#src/extensions/github";
+import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { PLATFORM_AUTHOR, RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
-
-/**
- * The runtime of the extensions, which the bundled API ships next to itself (rspack.config.ts).
- * From the sources, as in the tests, the package itself.
- */
-const BUNDLED_SDK = join(import.meta.dirname, "extension-sdk");
-const sdkRoot = () =>
-  existsSync(BUNDLED_SDK)
-    ? BUNDLED_SDK
-    : fileURLToPath(new URL("..", import.meta.resolve("@repo/extension-sdk")));
-
-/** The files a project receives of the runtime: its sources without their tests, and a manifest. */
-export function sdkFiles(root = sdkRoot()): { path: string; content: string }[] {
-  const files: { path: string; content: string }[] = [];
-  const walk = (folder: string) => {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      const full = join(folder, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
-        files.push({
-          path: relative(root, full).replaceAll("\\", "/"),
-          content: readFileSync(full, "utf8"),
-        });
-      }
-    }
-  };
-  walk(join(root, "src"));
-  const own = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
-    exports: Record<string, string>;
-  };
-  files.push(
-    {
-      path: "package.json",
-      content: `${JSON.stringify(
-        {
-          name: "@repo/extension-sdk",
-          private: true,
-          type: "module",
-          exports: own.exports,
-          scripts: { lint: "oxlint", typecheck: "tsc --noEmit" },
-          dependencies: { zod: "catalog:" },
-          devDependencies: {
-            "@nestjs/common": "catalog:",
-            "@nestjs/core": "catalog:",
-            "@repo/tsconfig": "workspace:*",
-            "@types/node": "catalog:",
-          },
-        },
-        null,
-        2,
-      )}\n`,
-    },
-    {
-      path: "tsconfig.json",
-      content: `${JSON.stringify(
-        {
-          extends: "@repo/tsconfig/library.json",
-          compilerOptions: { types: ["node"] },
-          include: ["src"],
-        },
-        null,
-        2,
-      )}\n`,
-    },
-  );
-  return files.sort((a, b) => (a.path < b.path ? -1 : 1));
-}
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
@@ -165,6 +97,7 @@ export class ProjectExtensionsService {
         settings: locked.settings,
         tables: locked.tables.map((table) => table.name),
         routes: locked.routes.map(({ method, path }) => ({ method, path })),
+        providers: locked.providers.map(({ kind, name }) => ({ kind, name })),
         overrides: locked.overrides,
       })),
     };
@@ -255,7 +188,7 @@ export class ProjectExtensionsService {
       })),
       tables: result.tables,
       problems: result.problems,
-      warnings: result.warnings,
+      warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
     };
   }
 
@@ -310,6 +243,58 @@ export class ProjectExtensionsService {
       changes: await this.formatted(projectId, body.branch, result.changes),
     });
     return { branch: committed.branch, commit: committed.commit };
+  }
+
+  /**
+   * The code of the applications that still calls the module of `slug`: it stays after the
+   * removal, and the branch no longer type checks.
+   */
+  private async callsLeft(projectId: string, branch: string, slug: string) {
+    const lock = await this.lockOf(projectId, branch);
+    const apps = lock.extensions[slug]?.apps ?? [];
+    const lists = await Promise.all(
+      apps.map(async (app) => {
+        const path = `apps/${app}/src/extensions.ts`;
+        return { path, text: (await this.read(projectId, branch, path)) ?? "" };
+      }),
+    );
+    // What names its nodes: each object the list of an app gives it, and the calls by their name.
+    const objects = lists.flatMap(({ path, text }) =>
+      (readElements(path, text).nodeFunctions ?? [])
+        .filter((each) => each.extension === slug)
+        .map((each) => `${each.object}.`),
+    );
+    const searches = await Promise.all(
+      [...new Set([...objects, "runExtensionNode("])].map((query) =>
+        this.executor.search(projectId, {
+          branch,
+          query,
+          caseSensitive: true,
+          wholeWord: false,
+          regex: false,
+          drafts: [],
+        }),
+      ),
+    );
+    const callers = new Set(
+      searches
+        .flatMap(({ files }) => files.map((file) => file.path))
+        .filter((path) => apps.some((app) => path.startsWith(`apps/${app}/src/`)))
+        .filter((path) => path.endsWith(".ts") && !path.endsWith("/src/extensions.ts")),
+    );
+    const files = await Promise.all(
+      [...callers].toSorted().map(async (path) => ({
+        path,
+        text: (await this.read(projectId, branch, path)) ?? "",
+      })),
+    );
+    const left = extensionCalls([...lists, ...files], slug).map(
+      ({ path, method, call }) =>
+        `${path}${method === undefined ? "" : `, step ${method},`} still calls ${call}: it fails without the extension`,
+    );
+    return searches.some((search) => search.timedOut || search.truncated)
+      ? [...left, "some calls may not be listed: the search of the project was cut short"]
+      : left;
   }
 
   private async removal(projectId: string, slug: string, body: RemoveProjectExtension) {

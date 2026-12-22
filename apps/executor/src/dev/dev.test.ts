@@ -514,6 +514,88 @@ describe("the bases of Dev", () => {
   });
 });
 
+describe("the bases made for the tests of a project", () => {
+  let backends: DevBackends;
+  let executor: { role: string; url: string };
+
+  beforeAll(async () => {
+    needServices();
+    executor = await executorRole();
+    backends = new DevBackends(executor.url, VALKEY_URL);
+  });
+
+  afterAll(async () => {
+    await dropRole(executor.role);
+  });
+
+  it("gives an empty database of the tests, a role that only reads it and a queue, then removes them", async () => {
+    const given = await backends.testing(60_000, async (env) => {
+      const owner = new pg.Client({ connectionString: env.DATABASE_URL });
+      const reader = new pg.Client({ connectionString: env.DATABASE_URL_RO });
+      const queue = new Redis(env.VALKEY_URL!, {
+        maxRetriesPerRequest: 0,
+        enableReadyCheck: false,
+      });
+      try {
+        await owner.connect();
+        await reader.connect();
+        await owner.query("CREATE TABLE notes (body text)");
+        await owner.query("INSERT INTO notes VALUES ('hello')");
+        const read = await reader.query("SELECT body FROM notes");
+        expect(read.rows).toEqual([{ body: "hello" }]);
+        await expect(reader.query("INSERT INTO notes VALUES ('no')")).rejects.toThrow(/read-only/);
+        await queue.set(`${env.VALKEY_PREFIX}:probe`, "1");
+        await expect(queue.set("another:probe", "1")).rejects.toThrow(/NOPERM/);
+      } finally {
+        queue.disconnect();
+        await owner.end();
+        await reader.end();
+      }
+      return env;
+    });
+
+    const name = new URL(given.DATABASE_URL!).pathname.slice(1);
+    expect(name).toMatch(/_test$/);
+    const client = new pg.Client({ connectionString: executor.url });
+    await client.connect();
+    try {
+      const { rows } = await client.query(
+        "SELECT datname AS name FROM pg_database WHERE datname = $1 UNION SELECT rolname FROM pg_roles WHERE rolname IN ($1, $2)",
+        [name, `${name}_ro`],
+      );
+      expect(rows).toEqual([]);
+    } finally {
+      await client.end();
+    }
+    const left = new Redis(VALKEY_URL!);
+    try {
+      expect(await left.keys(`${name}:*`)).toEqual([]);
+      expect(await left.call("ACL", "GETUSER", name)).toBeNull();
+    } finally {
+      left.disconnect();
+    }
+  });
+
+  it("removes them when the tests throw", async () => {
+    let name = "";
+    await expect(
+      backends.testing(60_000, async (env) => {
+        name = env.VALKEY_PREFIX!;
+        throw new Error("stopped");
+      }),
+    ).rejects.toThrow("stopped");
+
+    const client = new pg.Client({ connectionString: executor.url });
+    await client.connect();
+    try {
+      const { rows } = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [name]);
+      expect(rows).toEqual([]);
+    } finally {
+      await client.end();
+    }
+  });
+});
+
 describe("the Dev of a project", { timeout: 60_000 }, () => {
   let app: INestApplication;
   const call = (method: "get" | "post" | "put" | "delete", path: string) =>
@@ -919,6 +1001,61 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
     }
   });
 
+  // The jobs are in memory: an update of the tool between a commit and the end of its deploy left
+  // Dev on the commit before, with nothing running and nothing said (#1263).
+  describe("when the executor restarts before a deploy of Dev ends", () => {
+    const deploys = async (id: string) =>
+      (await call("get", `/v1/projects/${id}/jobs`).query({ kind: "dev" }).expect(200)).body
+        .jobs as { id: string; status: string; commit: string | null }[];
+    const restart = async () => {
+      await app.close();
+      await start();
+    };
+
+    /** Dev runs v1, and the build of v2 is under way. */
+    async function building(state: string) {
+      const { id, head } = await project();
+      const { body } = await deploy(id);
+      expect((await ended(id, body.job.id)).status).toBe("passed");
+      const second = await commit(id, "dev", head, files("v2", state));
+      const next = await deploy(id);
+      await running(id, next.body.job.id, 2);
+      return { id, second, port: body.apps[0].port as number };
+    }
+
+    it("deploys it once it is back", async () => {
+      const { id, second, port } = await building("slow");
+      try {
+        await restart();
+
+        const [job] = await deploys(id);
+        expect(await ended(id, job!.id)).toMatchObject({ status: "passed", commit: second });
+        expect((await answer(port)).version).toBe("v2");
+        // Made: the next restart has nothing to deploy.
+        await restart();
+        expect(await deploys(id)).toEqual([]);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    // A build that takes the tool down would otherwise do it at each start.
+    it("tries it again once only", async () => {
+      const { id } = await building("stuck");
+      try {
+        await restart();
+        const [job] = await deploys(id);
+        await running(id, job!.id, 2);
+
+        await restart();
+
+        expect(await deploys(id)).toEqual([]);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+  });
+
   describe("with a migration that does not apply (test of 2026-12-15, L6)", () => {
     const ORIGIN = "00000000-0000-0000-0000-000000000000";
     const folder = (name: string) => `packages/db/migrations/${name}`;
@@ -1185,6 +1322,138 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }
+    });
+
+    // Its deploy waited behind it: made again at the start, it would run without the migration.
+    it("holds it when a restart loses the job that was to write it", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const first = await commit(id, "dev", null, {
+        ...withDb("v1", "first"),
+        "packages/db/migrations/first/migration.sql": "-- first\n",
+      });
+      const before = await redeploy(id);
+      expect(before.job.status).toBe("passed");
+      try {
+        const second = await commit(id, "dev", first, {
+          ...withDb("v2", "second"),
+          "state.txt": "stuck\n",
+        });
+        // A build that does not end, and the job that writes the migration waiting behind it.
+        const { body: stuck } = await deploy(id);
+        await running(id, stuck.job.id, 2);
+        const { body: writing } = await request(app.getHttpServer())
+          .post(`/v1/projects/${id}/jobs`)
+          .set("Authorization", `Bearer ${SECRET}`)
+          .send({ kind: "migrations", branch: "dev", message: "chore: migration", author })
+          .expect(202);
+        expect(writing).toMatchObject({ status: "queued" });
+        await deploy(id);
+
+        await app.close();
+        await start();
+
+        await vi.waitFor(
+          async () => {
+            const { body } = await call("get", `/v1/projects/${id}/jobs`)
+              .query({ kind: "dev" })
+              .expect(200);
+            expect(body.jobs[0]).toMatchObject({ held: "migration", commit: second });
+          },
+          { timeout: 30_000, interval: 100 },
+        );
+        expect((await dev(id)).commit).toBe(first);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    it("holds it too when an earlier job of the branch ended meanwhile", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const base = withDb("v1", "first");
+      const first = await commit(id, "dev", null, {
+        ...base,
+        // Slow enough for the next commit and its jobs to be asked while it runs.
+        "packages/db/generate.cjs": `setTimeout(() => {\n${base["packages/db/generate.cjs"]}}, 3_000);\n`,
+        "packages/db/migrations/first/migration.sql": "-- first\n",
+      });
+      const before = await redeploy(id);
+      expect(before.job.status).toBe("passed");
+      const ask = async () =>
+        (
+          await request(app.getHttpServer())
+            .post(`/v1/projects/${id}/jobs`)
+            .set("Authorization", `Bearer ${SECRET}`)
+            .send({ kind: "migrations", branch: "dev", message: "chore: migration", author })
+            .expect(202)
+        ).body as { id: string };
+      try {
+        const earlier = await ask();
+        await running(id, earlier.id, 2);
+        const second = await commit(id, "dev", first, {
+          ...withDb("v2", "second"),
+          "state.txt": "stuck\n",
+        });
+        // Behind the earlier job: a build that does not end, then the job of this commit.
+        const { body: stuck } = await deploy(id);
+        await ask();
+        await deploy(id);
+        expect((await ended(id, earlier.id)).status).toBe("passed");
+        await running(id, stuck.job.id, 2);
+
+        await app.close();
+        await start();
+
+        await vi.waitFor(
+          async () => {
+            const { body } = await call("get", `/v1/projects/${id}/jobs`)
+              .query({ kind: "dev" })
+              .expect(200);
+            expect(body.jobs[0]).toMatchObject({ held: "migration", commit: second });
+          },
+          { timeout: 30_000, interval: 100 },
+        );
+        expect((await dev(id)).commit).toBe(first);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    it("shows after a restart why a job failed before it read its branch", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const base = withDb("v1", "first");
+      const head = await commit(id, "dev", null, {
+        ...base,
+        "packages/db/generate.cjs": `setTimeout(() => {\n${base["packages/db/generate.cjs"]}}, 3_000);\n`,
+      });
+      await call("post", `/v1/projects/${id}/branches`)
+        .send({ name: "other", from: "dev" })
+        .expect(201);
+      const ask = async (branch: string) =>
+        (
+          await request(app.getHttpServer())
+            .post(`/v1/projects/${id}/jobs`)
+            .set("Authorization", `Bearer ${SECRET}`)
+            .send({ kind: "migrations", branch, message: "chore: migration", author })
+            .expect(202)
+        ).body as { id: string };
+      // Waits behind the job of dev, and its branch is gone when its turn comes.
+      await ask("dev");
+      const waiting = await ask("other");
+      await call("post", `/v1/projects/${id}/branch-deletions`)
+        .send({ name: "other", expected: head })
+        .expect(200);
+      expect((await ended(id, waiting.id)).status).toBe("failed");
+
+      await app.close();
+      await start();
+
+      const { body } = await call("get", `/v1/projects/${id}/jobs`)
+        .query({ branch: "other", kind: "migrations" })
+        .expect(200);
+      expect(body.jobs[0].steps[0].output).toContain("No branch other");
     });
 
     // Each update of the platform is one: the jobs went, and Dev took the next commit (M4).

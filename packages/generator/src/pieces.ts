@@ -50,6 +50,8 @@ const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][]
   ["apps/api/src/admin/data/data.test.ts", ["engine"]],
   ["apps/api/src/admin/data/data.controller.ts", ["database"]],
   ["apps/api/src/admin/data/private-columns.test.ts", ["database"]],
+  ["apps/api/src/admin/data/people.controller.ts", ["users"]],
+  ["apps/api/src/admin/data/people.test.ts", ["users"]],
   ["apps/api/src/admin/process/lean-admin.ts", ["!engine"]],
   ["apps/api/src/admin/process/lean-admin.test.ts", ["!engine"]],
   ["apps/api/src/telemetry.test.ts", ["engine"]],
@@ -161,7 +163,7 @@ const JSON_SHARES: Record<string, (content: Json, pieces: ReadonlySet<Piece>) =>
         ...without(scripts, [
           ...(bootstrap ? [] : ["bootstrap"]),
           ...(pieces.has("api") ? [] : ["dev"]),
-          ...(pieces.has("database") ? [] : ["infra:down", "infra:up"]),
+          ...(pieces.has("database") ? [] : ["db:seed", "infra:down", "infra:up"]),
         ]),
         // oxlint fails on a folder that is not there.
         ...(bootstrap ? {} : { lint: scripts.lint!.replace(/ scripts$/, "") }),

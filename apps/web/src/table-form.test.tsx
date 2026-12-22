@@ -24,6 +24,16 @@ const repository: Repository = {
 };
 const SOON = { timeout: 5000 };
 
+/** Turns an option of a column on, from the « + » of its tags. */
+async function addOption(within: Pick<typeof page, "getByRole">, column: string, option: string) {
+  await within.getByRole("button", { name: `Ajouter une option à ${column}` }).click(SOON);
+  await page.getByRole("menuitem", { name: option }).click(SOON);
+}
+
+/** The cross of an option that is on. */
+const cross = (within: Pick<typeof page, "getByRole">, column: string, option: string) =>
+  within.getByRole("button", { name: `Retirer ${option} de ${column}` });
+
 /** The colour of what deletes, as the page computes it. */
 function destructive() {
   const probe = document.body.appendChild(document.createElement("span"));
@@ -376,7 +386,7 @@ const rowsOf = (table: Element) =>
     return [
       row.querySelector<HTMLInputElement>("th input")?.value,
       type?.textContent,
-      optional?.querySelector<HTMLInputElement>("input")?.checked,
+      optional?.querySelector('[aria-label^="Retirer Facultatif"]') !== null,
       fill?.textContent,
     ];
   });
@@ -403,7 +413,9 @@ describe("the form of a table", () => {
     await expect
       .element(columns.getByRole("textbox", { name: "Nom de la colonne id" }))
       .toBeDisabled();
-    await expect.element(columns.getByRole("checkbox", { name: "Facultatif : id" })).toBeDisabled();
+    // The key has its own tag, that nothing takes off, and no option to add.
+    await expect.element(columns.getByText("Clé primaire")).toBeVisible();
+    expect(columns.getByRole("button", { name: "Ajouter une option à id" }).query()).toBeNull();
     expect(columns.getByRole("button", { name: "Retirer la colonne id" }).query()).toBeNull();
     await expect
       .element(
@@ -417,13 +429,11 @@ describe("the form of a table", () => {
   it("makes a column optional or required, and takes one off", async () => {
     const screen = await renderApp(editor);
     const columns = screen.getByRole("table", { name: "Colonnes de chantiers" });
-    await columns.getByRole("checkbox", { name: "Facultatif : nom" }).click(SOON);
+    await addOption(columns, "nom", "Facultatif");
     await expect.poll(() => formats.at(-1), SOON).toContain("  nom: text(),\n");
-    await expect
-      .element(columns.getByRole("checkbox", { name: "Facultatif : nom" }), SOON)
-      .toBeChecked();
+    await expect.element(cross(columns, "nom", "Facultatif"), SOON).toBeEnabled();
 
-    await columns.getByRole("checkbox", { name: "Facultatif : adresse" }).click();
+    await cross(columns, "adresse", "Facultatif").click();
     await expect.poll(() => formats.at(-1), SOON).toContain("  adresse: text().notNull(),\n");
 
     const remove = columns.getByRole("button", { name: "Retirer la colonne urgent" });
@@ -521,6 +531,23 @@ describe("the form of a table", () => {
     expect(formats.at(-1)).toMatch(/import \{[^}]*\bunique\b[^}]*\} from "drizzle-orm\/pg-core";/);
   });
 
+  it("(#1173) adds a uniqueness over two columns that ignores letter case", async () => {
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Ajouter une unicité ou un index" }).click(SOON);
+    await screen.getByRole("combobox", { name: "Colonnes" }).click();
+    await screen.getByRole("option", { name: "nom", exact: true }).click();
+    await screen.getByRole("option", { name: "adresse", exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await screen.getByRole("checkbox", { name: "Ignorer la casse" }).click();
+    await screen.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect
+      .poll(() => formats.at(-1), SOON)
+      .toContain(
+        'uniqueIndex("chantiers_nom_adresse_lower_unique").on(sql`lower(${table.nom})`, sql`lower(${table.adresse})`),',
+      );
+    await expect.element(screen.getByText("· sans tenir compte de la casse")).toBeVisible();
+  });
+
   it("(#533) adds a column at once, under a name nobody has, optional text", async () => {
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Ajouter une colonne", exact: true }).click(SOON);
@@ -607,7 +634,7 @@ describe("the form of a table", () => {
     expect(renames).toEqual([{ table: "chantiers", from: "nom", to: "intitule" }]);
 
     // Not again by the next save: the draft keeps it.
-    await screen.getByRole("checkbox", { name: "Facultatif : intitule" }).click();
+    await addOption(screen, "intitule", "Facultatif");
     await expect.poll(() => drafts.get(CHANTIERS), SOON).toContain("  intitule: text(),");
     expect(renames).toHaveLength(1);
   });
@@ -855,7 +882,10 @@ describe("the constraints of a column", () => {
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('check("heures_multiple_of", sql`${table.heures} % 0.25 = 0`)');
-    await popover.getByRole("checkbox", { name: "Sans doublon" }).click();
+    // The first Escape is the field's, the second closes the popover.
+    await userEvent.keyboard("{Escape}{Escape}");
+    await expect.poll(() => popover.query(), SOON).toBeNull();
+    await addOption(columns, "heures", "Unique");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('heures: numeric({ mode: "number" }).notNull().unique(),');
@@ -864,19 +894,19 @@ describe("the constraints of a column", () => {
     expect(formats.at(-1)).toContain('check("heures_min"');
     await expect
       .poll(() => chipsOf(columns.element(), "heures"), SOON)
-      .toEqual(["≥ 0", "multiple de 0,25", "sans doublon"]);
+      .toEqual(["≥ 0", "multiple de 0,25"]);
+    await expect.element(cross(columns, "heures", "Unique")).toBeVisible();
   });
 
   it("hides a column from the console by default, written as privateColumn(…) around it (R52)", async () => {
     const screen = await renderApp(heuresEditor);
     const columns = screen.getByRole("table", { name: "Colonnes de heures" });
-    await columns.getByRole("button", { name: "Contraintes de heures" }).click(SOON);
-    const popover = screen.getByRole("dialog", { name: "Contraintes · heures" });
-    await popover.getByRole("checkbox", { name: "Colonne privée" }).click();
+    await addOption(columns, "heures", "Privée");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('heures: privateColumn(numeric({ mode: "number" }).notNull()),');
-    await expect.poll(() => chipsOf(columns.element(), "heures"), SOON).toEqual(["privée"]);
+    await expect.poll(() => chipsOf(columns.element(), "heures"), SOON).toEqual([]);
+    await expect.element(cross(columns, "heures", "Privée"), SOON).toBeVisible();
   });
 
   // The first one still on its way when the second is typed: composed from the column before the
@@ -944,11 +974,14 @@ describe("the constraints of a column", () => {
     await expect.element(jour.getByRole("textbox", { name: "Avant" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
 
-    // A list counts its elements, and is not « Sans doublon », which a field's list means.
+    // A list counts its elements, and is not « Unique », which a field's list means.
     await columns.getByRole("button", { name: "Contraintes de tags" }).click();
     const tags = screen.getByRole("dialog", { name: "Contraintes · tags" });
     await expect.element(tags.getByRole("textbox", { name: "Éléments min." })).toBeVisible();
-    expect(tags.getByRole("checkbox", { name: "Sans doublon" }).query()).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await columns.getByRole("button", { name: "Ajouter une option à tags" }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Privée" })).toBeVisible();
+    expect(page.getByRole("menuitem", { name: "Unique" }).query()).toBeNull();
     await userEvent.keyboard("{Escape}");
 
     // The key stays to the code.

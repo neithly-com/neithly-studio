@@ -200,7 +200,7 @@ describe("the page of an application", () => {
     );
     const screen = await renderApp(api);
     await expect.element(screen.getByText("Appelable depuis l'outil seulement")).toBeVisible();
-    await expect.element(screen.getByRole("main").getByText("Injoignable").first()).toBeVisible();
+    await expect.element(screen.getByRole("main").getByText("Hors ligne").first()).toBeVisible();
     await expect
       .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
       .not.toBeInTheDocument();
@@ -774,6 +774,7 @@ describe("the page of an application", () => {
               tables: [],
               // Written `:id`, as the code does; the page of the API says `{id}`.
               routes: [{ method: "POST", path: "/orders/:id/pay" }],
+              providers: [],
               overrides: {},
             },
           ],

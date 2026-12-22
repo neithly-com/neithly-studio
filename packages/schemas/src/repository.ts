@@ -578,10 +578,10 @@ export const saveDraftSchema = z
  */
 export const MAX_DRAFTS_TOGETHER = 50;
 
-/** A piece of a project (ADR 0025) to add to a branch: the database, or the workflow engine. */
+/** A piece of a project (ADR 0025) to add to a branch: the database, the workflow engine, or the signed-in users (ADR 0069). */
 export const addPieceSchema = z.object({
   branch: branchNameSchema,
-  piece: z.enum(["database", "engine"]),
+  piece: z.enum(["database", "engine", "users"]),
 });
 
 /** The files whose drafts add it; none where the branch has it. */

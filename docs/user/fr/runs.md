@@ -22,6 +22,32 @@ workflow, ou agir dessus.
 | **Échoué**                   | Fini sur une erreur                                     |
 | **Annulé**                   | Arrêté par quelqu'un                                    |
 
+## Appels de routes
+
+Une route répond tout de suite : elle ne crée pas de run. **Runs › Appels de routes** compte les
+appels des dernières 24 heures par workflow : réussis, refusés, échoués, et le dernier problème.
+
+| Résultat   | Signification                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| **Réussi** | L'appelant a eu sa réponse                                                                              |
+| **Refusé** | Le workflow a dit non, avec un 4xx : un créneau déjà pris, un mauvais mot de passe. Rien n'est en panne |
+| **Échoué** | Quelque chose a cassé, avec un 5xx : une variable absente, une base qui ne répond pas                   |
+
+Un refus n'est jamais compté comme un échec : il a son propre compte, en ambre, sur le tableau de
+bord, dans les graphes et dans **Monitoring**, et il est laissé hors du taux d'échec. Les échecs que
+vous lisez partout sont ceux des runs et des appels ensemble : « 0 run · 2 appels » sous le compte dit
+lesquels.
+
+Choisissez un workflow pour lire, dans son onglet **Runs**, ses 20 derniers appels refusés ou échoués,
+avec leur cause. **Voir les logs** ouvre le journal de l'API sur les lignes de cette requête. Ce que
+l'appel a envoyé n'est pas gardé, car il peut contenir des données personnelles. Une requête arrêtée
+avant que le workflow commence (une clé absente, un corps que son schéma refuse) n'est pas comptée
+ici : lisez-la dans **Monitoring**.
+
+Ces comptes demandent une API de révision 25 :
+[mettez à jour le code de l'outil](branches.md#updating-the-code-of-the-tool). Avant elle, les refus
+sont comptés avec les échecs, dans les graphes seulement.
+
 ## Lire un run
 
 Sa page donne une chronologie des étapes, ce sur quoi chacune a travaillé, son résultat, ses essais
@@ -66,10 +92,13 @@ les plus fréquentes. Pour chaque API, il ajoute les requêtes, les temps de ré
 derniers journaux ; la page d'une API a les mêmes deux blocs dans son onglet **Monitoring**. Ces mesures sont gardées en mémoire par l'application et repartent de zéro avec
 elle. Pour un historique plus long, [envoyez-les à un collecteur OpenTelemetry](code-reference.md#logs-and-traces).
 
+La console appelle aussi chaque API, pour la lire. Ses propres appels sont masqués des routes et des
+journaux ; **Afficher les appels de la console** les montre à nouveau.
+
 ## La base de données
 
-**Base de données** s'ouvre sur une carte par table sous une recherche, qui montre sa ligne comme un objet : chaque colonne avec son type, `?` quand elle peut être vide, sa clé et la table vers laquelle elle pointe ; une carte ouvre les lignes de la table, et « Toutes les tables » ramène au choix d'une autre : la table ne se choisit pas dans une liste au-dessus de ses lignes. Une table qu'une extension a apportée porte une étiquette au nom de cette extension, sur sa carte, au-dessus de ses lignes et dans l'onglet MCD ; les autres sont celles du projet. Une colonne que le code marque privée (`privateColumn(…)`, voir Votre code) démarre masquée ; le panneau Colonnes la montre. Les valeurs d'une énumération sont des puces. Choisir une valeur liée (une clé qui pointe vers une ligne) ouvre cette ligne dans un tiroir, en lecture seule, où ses propres valeurs liées ouvrent la suivante ; la flèche revient d'une ligne, et « Ouvrir la table » mène aux lignes de sa table. **Filtrer** fonctionne comme la condition d'un Si : les filtres (une colonne, une comparaison, une valeur) sont des blocs qu'on ajoute, glisse et retire, reliés par « et » ou « ou », dans des groupes qui s'imbriquent ; un filtre sans valeur ne demande rien aux lignes. Un projet plus ancien que la révision 24 doit être régénéré pour les groupes. Un tri et des filtres peuvent être gardés en **vue** de la table, sous un nom, et réappliqués d'un clic (gardée dans ce navigateur). Son onglet **Schéma** les dessine sur un canevas, qu'on peut agrandir et déplacer, et qui allume les relations de la table ou de la colonne sous le pointeur. Les lignes peuvent être ajoutées, changées et
+**Base de données** s'ouvre sur une carte par table sous une recherche, qui montre sa ligne comme un objet : chaque colonne avec son type, `?` quand elle peut être vide, sa clé et la table vers laquelle elle pointe ; une carte ouvre les lignes de la table, et « Toutes les tables » ramène au choix d'une autre : la table ne se choisit pas dans une liste au-dessus de ses lignes. Une table qu'une extension a apportée porte une étiquette au nom de cette extension, sur sa carte, au-dessus de ses lignes et dans l'onglet MCD ; les autres sont celles du projet. Une colonne que le code marque privée (`privateColumn(…)`, voir Votre code) démarre masquée ; le panneau Colonnes la montre. Une date avec un fuseau horaire est affichée à l'heure des autres pages, et en UTC au survol. Les valeurs d'une énumération sont des puces. Choisir une valeur liée (une clé qui pointe vers une ligne) ouvre cette ligne dans un tiroir, en lecture seule, où ses propres valeurs liées ouvrent la suivante ; la flèche revient d'une ligne, et « Ouvrir la table » mène aux lignes de sa table. **Filtrer** fonctionne comme la condition d'un Si : les filtres (une colonne, une comparaison, une valeur) sont des blocs qu'on ajoute, glisse et retire, reliés par « et » ou « ou », dans des groupes qui s'imbriquent ; un filtre sans valeur ne demande rien aux lignes. Un projet plus ancien que la révision 24 doit être régénéré pour les groupes. Un tri et des filtres peuvent être gardés en **vue** de la table, sous un nom, et réappliqués d'un clic (gardée dans ce navigateur). Son onglet **Schéma** les dessine sur un canevas, qu'on peut agrandir et déplacer, et qui allume les relations de la table ou de la colonne sous le pointeur. Les lignes peuvent être ajoutées, changées et
 supprimées, une par une, ou importées ensemble depuis un fichier (CSV, TXT, JSON ou les `INSERT` d'un fichier SQL) ou depuis des cellules collées. Une ligne s'ouvre dans un panneau, en formulaire ou en JSON. Il n'y a pas d'annulation.
 
-Un environnement protégé est ici en lecture seule. Ailleurs, une API qui tourne en production
+Un environnement protégé est ici en lecture seule, sauf pour [l'accès d'une personne](access.md#give-a-role-or-block-someone). Ailleurs, une API qui tourne en production
 n'accepte les écritures qu'avec `ADMIN_DATA_WRITES=on` dans son environnement.

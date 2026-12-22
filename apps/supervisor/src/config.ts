@@ -44,7 +44,7 @@ export const DATABASE = { name: "neithly_studio", role: "app_rw" };
 /** The Valkey user of the API. */
 export const VALKEY_USER = "neithly_studio";
 
-/** The names an instance made before the rename to Neithly Studio holds (ADR 0074). */
+/** The names an instance made before the rename to Neithly Studio holds (ADR 0079). */
 export const OLD_DATABASE_NAME = "nocode";
 export const OLD_VALKEY_USER = "nocode";
 export const OLD_EXECUTOR_ROLE = "nocode_executor";
@@ -91,7 +91,7 @@ export function bootstrapSql(secrets: Secrets) {
   return `\\set ON_ERROR_STOP on
 \\set password '${secrets.appRwPassword}'
 \\set executor_password '${secrets.executorDatabasePassword}'
--- Before the rename (ADR 0074): the database and the executor's role take their new name with
+-- Before the rename (ADR 0079): the database and the executor's role take their new name with
 -- all they hold. Nothing is connected yet.
 SELECT 'ALTER DATABASE ${OLD_DATABASE_NAME} RENAME TO ${name}' WHERE EXISTS (SELECT FROM pg_database WHERE datname = '${OLD_DATABASE_NAME}') AND NOT EXISTS (SELECT FROM pg_database WHERE datname = '${name}')\\gexec
 SELECT 'ALTER ROLE ${OLD_EXECUTOR_ROLE} RENAME TO ${executor}' WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = '${OLD_EXECUTOR_ROLE}') AND NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${executor}')\\gexec

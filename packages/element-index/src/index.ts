@@ -67,6 +67,7 @@ export {
   controllerOf,
   type Creation,
   createWorkflow,
+  ENGINE_REGISTRY_PATH,
   decoratorPathOf,
   defaultStatusOf,
   guardPathOf,
@@ -81,16 +82,27 @@ export {
   type NewWorkflow,
   namesOf,
   servesKey,
+  servesSchedules,
   servesOperations,
+  servesCaller,
   pathParametersOf,
   slugOf,
+  userGuardPathOf,
   workflowPathOf,
+  workflowsModulePathOf,
   type WrittenFile,
 } from "./create-workflow";
 export { isEngineModule } from "./edit-module";
 export { editRoute } from "./edit-route";
 export type { WorkflowRoute } from "./edit-route-setting";
-export { type RouteAccess, routeAccessOf, withRouteAccess } from "./route-access";
+export {
+  type RouteAccess,
+  routeAccessOf,
+  routeRolesOf,
+  withRouteAccess,
+  withRouteRoles,
+} from "./route-access";
+export { cleanRole, ROLES_PATH, rolesOf, sameRole, withRoles } from "./roles";
 export { stepDocOf } from "./edit-doc";
 export {
   applyChanges,
@@ -122,6 +134,7 @@ export {
   type ColumnConstraints,
   type ConstraintKind,
   constraintKeysOf,
+  canIgnoreCase,
   constraintKindOf,
   type TableCheck,
 } from "./table-checks";
@@ -178,7 +191,7 @@ export {
   namesFile,
   readsImports,
 } from "./move-imports";
-export { withTypedNodeCalls } from "./node-calls";
+export { extensionCalls, type ExtensionCall, withTypedNodeCalls } from "./node-calls";
 export { kindOfPath, readFile } from "./read-file";
 export {
   keyBefore,

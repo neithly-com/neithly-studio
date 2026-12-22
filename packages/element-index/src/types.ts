@@ -54,13 +54,14 @@ export interface MissingRow {
 }
 
 /**
- * A name a value can refer to at a place: the input of `run`, a parameter of the function the
+ * A name a value can refer to at a place: the input of `run`, the signed-in user of its route
+ * (`user`, ADR 0069), a parameter of the function the
  * place is in, the result of a step, an event waited for, the item of a loop, or another variable.
  */
 export interface ScopeName {
   name: string;
   /** `module`: a name the file imports or declares at its top level, known to all of it. */
-  origin: "input" | "parameter" | "step" | "wait" | "loop" | "variable" | "module";
+  origin: "input" | "user" | "parameter" | "step" | "wait" | "loop" | "variable" | "module";
   /** Its type, when the code writes it: `Input`, `string`. */
   type?: string;
   /**
@@ -279,6 +280,8 @@ export type StepAction = {
     | { kind: "emit"; event?: string; reference?: Reference }
     /** What the step returns, when the value only reads names. */
     | { kind: "return"; value: string }
+    /** A refusal: `throw new ConflictException("…")`, alone or behind an `if`. */
+    | { kind: "fail"; status?: number; message?: string; when?: string }
     /** Statements one after the other that the reader does not know. */
     | { kind: "code" }
   );
@@ -304,6 +307,11 @@ export type OutlineNode =
    * directly. `payload` is the input it is given.
    */
   | { kind: "launch"; at: Location; workflow?: string; payload?: Fields }
+  /**
+   * `await lock("items", input.item_id)`: waits for its turn on a value, in a transaction block
+   * (ADR 0078). `scope` says what the value is of; the lock is held until the block ends.
+   */
+  | { kind: "lock"; at: Location; scope?: string; value?: Value }
   | { kind: "rollback"; at: Location; scope: "block" | "run" }
   /**
    * An ordinary `try` has no key: the keys of its steps are those of the place it is in, and a
@@ -481,6 +489,8 @@ export interface EmptyAnswer {
 }
 
 export interface IndexedWorkflow {
+  /** The steps its blocks call whose code is in another file. */
+  blockCalls?: BlockCall[];
   kind: "workflow";
   path: string;
   at: Location;
@@ -496,6 +506,8 @@ export interface IndexedWorkflow {
   version: number;
   emptyAnswer?: EmptyAnswer;
   trigger: Trigger;
+  /** Whether its class says it takes the signed-in user of its route (ADR 0069). */
+  takesCaller?: true;
   /** In Markdown: a string, or a template with no `${}` (on several lines). */
   description?: string;
   /** Whether a run that fails undoes what its steps did; absent, the engine's default: yes. */
@@ -579,6 +591,20 @@ export interface FunctionStep {
    * none when one is a rest parameter, which takes any number of arguments.
    */
   parameters?: StepParameter[];
+  /** What a block that runs it is told: it calls a service itself, or has several `attempts`. */
+  http?: true;
+  retried?: true;
+  /** The nodes of extensions it runs. */
+  nodes?: NodeCall[];
+}
+
+/** A step a `transaction(…)` block calls, whose code is in part in another file (ADR 0062). */
+export interface BlockCall {
+  at: Location;
+  /** As the sentences name it: `charge`, or `invoices.send` for a step of a function. */
+  step: string;
+  function?: { reference: Reference; method: string };
+  node?: NodeCall;
 }
 
 export interface StepParameter {
@@ -719,6 +745,8 @@ export interface IndexedTable {
 /** `unique("name").on(table.a, table.b)` or `index("name").on(table.a)`, over columns of its table. */
 export interface TableIndex {
   kind: "unique" | "index";
+  /** Its text columns compared whatever their letter case. */
+  ignoreCase?: true;
   columns: string[];
   name?: string;
   at: Location;
@@ -765,8 +793,10 @@ export interface TableColumn {
   defaultNow?: true;
   /** What `.references(() => clientsTable.id)` points at: the variable of the table, its column. */
   references?: { table: string; column: string; onDelete?: string };
-  /** `.unique()` written on it: no two rows hold the same value. */
+  /** No two rows hold the same value: `.unique()` on it, or a uniqueness over it alone. */
   unique?: true;
+  /** That uniqueness takes `Ann` and `ann` for the same value. */
+  ignoreCase?: true;
   /** What the checks of its table the form writes say of it (J23): its bounds, its pattern… */
   constraints?: ColumnConstraints;
 }
@@ -797,6 +827,8 @@ export interface IndexedNode {
   fieldLabels?: Record<string, { en: string; fr: string }>;
   /** The function each application calls it by; none in one written before ADR 0068. */
   calledAs?: { app: string; object: string; function: string }[];
+  /** Its file calls a service over HTTP itself. */
+  http?: true;
 }
 
 /** A function an application calls a node by, as its `src/extensions.ts` exports it. */
@@ -837,6 +869,11 @@ export interface Problem extends Said {
   since?: string;
   /** `breaking-without-version`: what changed, each to say in the language shown. */
   reasons?: Said[];
+  /**
+   * `read-then-write`: the edit that mends it, a `wrap` of the parts from `at` to `last` in a
+   * Transaction block that waits for its turn on `value` (ADR 0078).
+   */
+  protect?: { at: number; last: number; scope: string; value: string };
 }
 
 /** What one file holds. */

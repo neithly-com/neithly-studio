@@ -2,8 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { SecurityLogEventsItem as SecurityEvent } from "#src/api/generated/api.schemas";
 import { Avatar } from "#src/components/accounts/avatar";
-import { usePreference } from "#src/lib/preferences";
-import { absolute } from "#src/lib/time";
+import { Time } from "#src/components/time";
 import { deviceOf } from "#src/lib/user-agent";
 
 /**
@@ -19,7 +18,6 @@ export function SecurityLog({
   showWho?: boolean;
 }) {
   const { t } = useTranslation("accounts");
-  const timeZone = usePreference((preferences) => preferences.timeZone);
   if (events.length === 0) {
     return <p className="px-4 py-3 text-sm text-muted-foreground">{t("activity.none")}</p>;
   }
@@ -48,14 +46,11 @@ export function SecurityLog({
                   </span>
                 )}
               </span>
+              {/* Each part after the first one says its own separator. */}
               <span className="text-xs break-words text-muted-foreground">
-                {[
-                  showWho ? (event.accountName ?? event.email) : undefined,
-                  absolute(event.createdAt, timeZone),
-                  device ? [device.browser, device.system].filter(Boolean).join(" · ") : undefined,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {showWho && <>{event.accountName ?? event.email} · </>}
+                <Time value={event.createdAt} className="whitespace-normal" />
+                {device && <> · {[device.browser, device.system].filter(Boolean).join(" · ")}</>}
               </span>
             </div>
           </li>

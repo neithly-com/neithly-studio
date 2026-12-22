@@ -62,7 +62,8 @@ export function defineJob<Schema extends z.ZodType>(name: string, schema: Schema
 
     createWorker(
       connection: Redis,
-      handle: (data: Data) => Promise<unknown>,
+      // `id`: the same across the attempts of one job, and of no other job.
+      handle: (data: Data, job: { id: string }) => Promise<unknown>,
       options: { concurrency?: number } = {},
     ) {
       return new Worker<Payload>(
@@ -73,7 +74,7 @@ export function defineJob<Schema extends z.ZodType>(name: string, schema: Schema
             // No attempt would read it better.
             throw new UnrecoverableError(parsed.error.message);
           }
-          await handle(parsed.data);
+          await handle(parsed.data, { id: job.id! });
         },
         { connection, ...prefixed(), ...options },
       );

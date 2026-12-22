@@ -1,6 +1,6 @@
 import { type IndexedWorkflow, type OutlineNode, readFile } from "@repo/element-index";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Ban, CodeXml, FlaskConical, Hourglass } from "lucide-react";
+import { Ban, CodeXml, FlaskConical, Hourglass, Workflow } from "lucide-react";
 import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -19,16 +19,18 @@ import type {
   Project,
   VersionHistory,
 } from "#src/api/generated/api.schemas";
+import { CallProblems } from "#src/components/calls/call-problems";
 import { useBucketLabels } from "#src/components/charts/buckets";
 import { MiniBars } from "#src/components/charts/mini-bars";
 import { CodeTokens } from "#src/components/code-text";
 import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import { type FluxRow, fluxGraph } from "#src/components/flux/graph";
-import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
+import { LoadError, Loading, PageState, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
 import { Organigram } from "#src/components/organigram/organigram";
 import { Pile } from "#src/components/organigram/pile";
 import { REQUESTS_REVISION } from "#src/components/overview/run-charts";
+import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeading } from "#src/components/page-heading";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { RouteDoc, routeOf } from "#src/components/routes";
@@ -67,9 +69,11 @@ import {
   projectEditorLink,
   runsLink,
   workflowLink,
+  workflowsLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
 import { useCanWrite } from "#src/lib/rights";
+import { CALLS_REVISION, recentOf, useCalls } from "#src/lib/runs/calls";
 import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import { useHiddenStats, useToggleHiddenStats } from "#src/lib/runs/hidden-stats";
 import { problemOf } from "#src/lib/runs/runs";
@@ -128,7 +132,7 @@ function Heard({
 }
 
 /** The parts of the page of a workflow. */
-export const WORKFLOW_TABS = ["overview", "documentation", "versions", "options"] as const;
+export const WORKFLOW_TABS = ["overview", "runs", "documentation", "versions", "options"] as const;
 export type WorkflowTab = (typeof WORKFLOW_TABS)[number];
 
 /** The check of the environment, as the page reads it. */
@@ -201,6 +205,7 @@ function RequestActivity({
   const up = lastUpOf(health.data);
   const counted = up !== undefined && up.revision >= REQUESTS_REVISION;
   const { day } = useRunsOfTheDay(place, counted);
+  const calls = useCalls(place, up?.revision);
   const labels = useBucketLabels(day.data);
   let body: ReactNode;
   if (!up) {
@@ -223,27 +228,46 @@ function RequestActivity({
     const completed = series?.completed ?? zeros;
     const failed = series?.failed ?? zeros;
     const ended = completed.reduce((sum, n) => sum + n, 0);
+    const refused = series?.refused;
+    const turned = refused?.reduce((sum, n) => sum + n, 0) ?? 0;
     const lost = failed.reduce((sum, n) => sum + n, 0);
+    // The figures every other screen gives once the app counts its calls apart; the bars start on
+    // the hour, so their sum may hold a few more.
+    const recent = recentOf(slug, null, calls.data, true)?.calls;
     body = (
       <>
         <StaleNotice query={day}>{t("activity.stale")}</StaleNotice>
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md">
+        <dl
+          className={cn(
+            "grid grid-cols-2 gap-3 text-sm",
+            recent ? "sm:max-w-2xl sm:grid-cols-3" : "sm:max-w-md",
+          )}
+        >
           <Kpi term={t("activity.calledIn", { hours: 24 })}>
-            <span className="font-mono">{formatCount(ended + lost)}</span>
+            <span className="font-mono">{formatCount(recent?.total ?? ended + turned + lost)}</span>
           </Kpi>
           <Kpi term={t("dashboard:tiles.failedIn", { hours: 24 })}>
-            <span className={cn("font-mono", lost > 0 && STATUS_TEXT.failed)}>
-              {formatCount(lost)}
+            <span className={cn("font-mono", (recent?.failed ?? lost) > 0 && STATUS_TEXT.failed)}>
+              {formatCount(recent?.failed ?? lost)}
             </span>
           </Kpi>
+          {recent && (
+            <Kpi term={t("dashboard:tiles.refusedIn", { hours: 24 })}>
+              <span className={cn("font-mono", recent.refused > 0 && STATUS_TEXT.waiting)}>
+                {formatCount(recent.refused)}
+              </span>
+            </Kpi>
+          )}
         </dl>
         <div className="rounded-lg border bg-card px-3 py-2">
           <MiniBars
             completed={completed}
+            refused={refused}
             failed={failed}
             buckets={labels}
-            label={t("activity.callsByHour", {
+            label={t(refused ? "activity.callsByHourWithRefusals" : "activity.callsByHour", {
               workflow: slug,
+              refused: t("common:runCounts.refused", { count: turned }),
               completed: t("activity.endedCalls", { count: ended }),
               failed: t("common:runCounts.failed", { count: lost }),
             })}
@@ -321,6 +345,7 @@ export function WorkflowView({
   });
   // What the page draws: the last check that answered, kept when the next one fails.
   const up = lastUpOf(health.data);
+  const calls = useCalls(place, up?.revision);
   const graph = fluxGraph({
     applications: project.applications,
     environment,
@@ -335,6 +360,7 @@ export function WorkflowView({
   const operator = useOperatorActions({ ids: place, project, environment });
   const canWrite = useCanWrite();
   const history = useVersionHistory(project, environment, slug, durable);
+  const title = <PageTitle parts={[slug, environment.name, project.name]} />;
   const stale = (
     <StaleNotice query={health} why={unverified()}>
       {staleHealth()}
@@ -342,11 +368,40 @@ export function WorkflowView({
   );
 
   if (!row && !read) {
+    // Said not there only once the check, the descriptions and the workflows of the database were
+    // read; else what could not be read, under its slug.
+    const unknown =
+      !plan.isPending &&
+      !(plan.isError && !plan.data) &&
+      health.data?.environment.state === "up" &&
+      workflows.data !== undefined;
+    if (unknown) {
+      return (
+        <>
+          <PageTitle parts={[t("common:missing.workflow"), environment.name, project.name]} />
+          <PageState
+            icon={Workflow}
+            heading={<PageHeading>{t("common:missing.workflow")}</PageHeading>}
+            actions={
+              <Link {...workflowsLink(place)} className={buttonVariants()}>
+                {t("seeAll")}
+              </Link>
+            }
+          >
+            <p>{t("unknown", { environment: environment.name, workflow: slug })}</p>
+            {stale}
+          </PageState>
+        </>
+      );
+    }
     return (
       <>
-        <PageHeading className="font-mono">{slug}</PageHeading>
-        {stale}
-        <NotFound health={health} plan={plan} workflows={workflows} environment={environment} />
+        {title}
+        <PageBody className="gap-6">
+          <PageHeading className="font-mono">{slug}</PageHeading>
+          {stale}
+          <NotFound health={health} plan={plan} workflows={workflows} environment={environment} />
+        </PageBody>
       </>
     );
   }
@@ -509,6 +564,25 @@ export function WorkflowView({
       ),
     },
   ];
+  // One that runs in the request leaves no run: its tab says why its last calls went wrong, once
+  // the app keeps it.
+  if (!durable && up !== undefined && up.revision >= CALLS_REVISION) {
+    const route = described && httpTriggerOf(currentVersionOf(described));
+    tabs.push({
+      value: "runs",
+      label: t("common:nav.runs"),
+      content: (
+        <CallProblems
+          place={place}
+          slug={slug}
+          name={name}
+          route={route && `${route.method} ${route.path}`}
+          recent={recentOf(slug, null, calls.data, true)}
+          application={row?.application.slug}
+        />
+      ),
+    });
+  }
   // Only a workflow that has some: a written description, or a route to call.
   const documented =
     described?.description || httpTriggerOf(described && currentVersionOf(described));
@@ -576,11 +650,20 @@ export function WorkflowView({
   const shown = tabs.some((item) => item.value === tab) ? tab : "overview";
 
   return (
-    <>
+    <PageBody className="gap-6">
+      {title}
       <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-          <PageHeading className="font-mono">{slug}</PageHeading>
-          {name !== slug && <p className="text-muted-foreground">{name}</p>}
+          {name === slug ? (
+            <PageHeading className="font-mono">{slug}</PageHeading>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <PageHeading className="min-w-0 wrap-anywhere">{name}</PageHeading>
+              <code className="rounded border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                {slug}
+              </code>
+            </div>
+          )}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             {durable && current !== undefined && (
               // The commit that created the version (ADR 0022): its id, unique where the number
@@ -662,13 +745,13 @@ export function WorkflowView({
       {stale}
       <StaleNotice query={plan}>{t("descriptionsStale")}</StaleNotice>
       <PageTabs label={t("parts", { workflow: slug })} value={shown} onChange={onTab} tabs={tabs} />
-    </>
+    </PageBody>
   );
 }
 
 /**
- * A slug that neither a description nor the database gives: said so only once the check, the
- * descriptions and the workflows of the database were read; else what could not be read.
+ * Why a slug that neither a description nor the database gives cannot yet be said not to be
+ * there: what is still read, or could not be.
  */
 function NotFound({
   health,
@@ -702,17 +785,15 @@ function NotFound({
       </LoadError>
     );
   }
-  if (!workflows.data) {
-    return workflows.isError ? (
-      <LoadError onRetry={workflows.refetch}>{t("databaseUnread")}</LoadError>
-    ) : health.isError ? (
-      // Not read while the check fails: the check is what to try again.
-      <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
-    ) : (
-      <Loading>{t("loading")}</Loading>
-    );
-  }
-  return <p className="text-sm">{t("unknown", { environment: environment.name })}</p>;
+  // What is left: the workflows of the database, not read yet or not at all.
+  return workflows.isError ? (
+    <LoadError onRetry={workflows.refetch}>{t("databaseUnread")}</LoadError>
+  ) : health.isError ? (
+    // Not read while the check fails: the check is what to try again.
+    <LoadError onRetry={health.refetch}>{unverified()}.</LoadError>
+  ) : (
+    <Loading>{t("loading")}</Loading>
+  );
 }
 
 /**

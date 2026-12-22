@@ -21,7 +21,7 @@ import type {
   Project,
 } from "#src/api/generated/api.schemas";
 import { unverified } from "#src/lib/environment";
-import { PREFERENCES_KEY } from "#src/lib/preferences";
+import { getPreferences, PREFERENCES_KEY } from "#src/lib/preferences";
 import {
   health,
   LOCAL,
@@ -265,7 +265,7 @@ describe("the monitoring of an environment", () => {
     expect(cellsOf(table)).toEqual([
       [
         "API principale",
-        "Clé refusée",
+        "Illisible",
         "https://api.boutique.fr",
         "Clé refusée : vérifiez la clé ADMIN_API_KEY\nThe admin API refuses this key (HTTP 401)",
       ],
@@ -296,7 +296,7 @@ describe("the monitoring of an environment", () => {
     ).toEqual(["Application", "Détail"]);
     expect(cellsOf(table)).toEqual([
       [
-        "API principale\nClé refusée\nhttps://api.boutique.fr",
+        "API principale\nIllisible\nhttps://api.boutique.fr",
         "Clé refusée : vérifiez la clé ADMIN_API_KEY\nThe admin API refuses this key (HTTP 401)",
       ],
       ["Site\nRépond\nhttps://boutique.fr", "HTTP 200"],
@@ -519,8 +519,19 @@ describe("the monitoring of an environment", () => {
       .toBeVisible();
   });
 
+  it("shows the card of the outage alone when no API of the environment answers", async () => {
+    asked.length = 0;
+    const screen = await renderApp(pageOf("staging"));
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Staging ne répond pas" }))
+      .toBeVisible();
+    expect(screen.getByRole("region", { name: "Applications" }).elements()).toEqual([]);
+    expect(screen.getByRole("region", { name: "Runs par heure, 24 h" }).elements()).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
   it.each([
-    ["staging", "Aucune API ne répond : les runs ne se lisent pas."],
     [
       "local",
       "Le projet ne compte pas ses runs dans le temps : il sert la révision 7 de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision 8.",
@@ -549,10 +560,12 @@ describe("the monitoring of an environment", () => {
     const screen = await renderApp(pageOf("dev"));
 
     await expect
-      .element(screen.getByRole("heading", { name: "Aucune application n'est reliée dans Dev" }))
+      .element(screen.getByRole("heading", { name: "Aucune application dans Dev" }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("link", { name: "Relier une application" }))
+      .element(
+        screen.getByRole("main").getByRole("link", { name: "Réglages de l'environnement" }).last(),
+      )
       .toHaveAttribute("href", "/projects/boutique/environments/dev/settings");
     expect(screen.getByRole("region", { name: "Runs par heure, 24 h" }).elements()).toEqual([]);
   });
@@ -982,6 +995,80 @@ describe("what an API of the environment says of itself", () => {
     expect(logsRead().map((search) => search.get("limit"))).toEqual(["200"]);
   });
 
+  // The console read its own pages of an API, and counted among its traffic (tests of 2026-12-21).
+  it("hides what the console asked of the API, its routes and its lines, until asked", async () => {
+    measuring();
+    const line = (seq: number, url: string) =>
+      lineOf(seq, "info", "request completed", {
+        text: JSON.stringify({ req: { method: "GET", url }, res: { statusCode: 200 } }),
+      });
+    const route = metrics.routes[0]!;
+    worker.use(
+      getReadApplicationMetricsMockHandler({
+        ...metrics,
+        routes: [
+          route,
+          { ...route, route: "/docs-json" },
+          { ...route, route: "/admin/v1/logs" },
+          // A route of the project, which only looks like one of the tool.
+          { ...route, route: "/admin/users" },
+        ],
+      }),
+      getReadApplicationLogsMockHandler({
+        ...logs,
+        lines: [line(1, "/docs-json"), line(2, "/orders"), line(3, "/admin/v1/test/clock")],
+      }),
+    );
+    const screen = await renderApp(pageOf("local"));
+    const routes = panelOf(screen, "Routes").getByRole("table");
+    const journal = panelOf(screen, "Journaux");
+    const listed = () => cellsOf(routes).map(([name]) => name);
+
+    await expect.element(journal.getByText("GET /orders · 200")).toBeVisible();
+    expect(journal.getByText(/docs-json|admin/).elements()).toEqual([]);
+    expect(listed()).toEqual(["GET /orders/:id", "GET /admin/users"]);
+
+    // One choice for both, which stays.
+    const toggle = panelOf(screen, "Routes").getByRole("button", {
+      name: "Afficher les appels de la console",
+    });
+    await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect.element(journal.getByText("GET /docs-json · 200")).toBeVisible();
+    await expect.element(journal.getByText("GET /admin/v1/test/clock · 200")).toBeVisible();
+    expect(listed()).toHaveLength(4);
+    expect(getPreferences().consoleCalls).toBe(true);
+  });
+
+  it("asks for more lines when those of the console took the place of others", async () => {
+    measuring();
+    const limits: (string | null)[] = [];
+    worker.use(
+      getReadApplicationLogsMockHandler(({ request }) => {
+        limits.push(new URL(request.url).searchParams.get("limit"));
+        return onlyConsole;
+      }),
+    );
+    const onlyConsole: AdminLogs = {
+      ...logs,
+      lines: Array.from({ length: 200 }, (_, index) =>
+        lineOf(index + 1, "info", "request completed", {
+          text: JSON.stringify({ req: { method: "GET", url: "/admin/v1/meta" } }),
+        }),
+      ),
+    };
+    const screen = await renderApp(pageOf("local"));
+
+    await expect
+      .element(
+        panelOf(screen, "Journaux").getByText(
+          "Les 200 dernières lignes sont des appels de la console, masqués ici.",
+        ),
+      )
+      .toBeVisible();
+    await expect.poll(() => limits).toEqual(["200", "500"]);
+  });
+
   // Each line read « request completed », and had to be opened to know which (test of 2026-12-13).
   it("says beside a line of the access log its request, its status and its time", async () => {
     measuring();
@@ -1124,19 +1211,9 @@ describe("what an API of the environment says of itself", () => {
     listen();
     const staging = await renderApp(pageOf("staging"));
     await expect
-      .element(
-        panelOf(staging, "Performances").getByText(
-          "API principale ne répond pas : ses mesures ne se lisent pas.",
-        ),
-      )
+      .element(staging.getByRole("heading", { name: "Staging ne répond pas" }))
       .toBeVisible();
-    await expect
-      .element(
-        panelOf(staging, "Journaux").getByText(
-          "API principale ne répond pas : ses journaux ne se lisent pas.",
-        ),
-      )
-      .toBeVisible();
+    await expect.element(panelOf(staging, "Performances")).not.toBeInTheDocument();
     await staging.unmount();
 
     // The panels say it for as long as the health of the environment is not read: once it is, the
@@ -1160,7 +1237,7 @@ describe("what an API of the environment says of itself", () => {
     fail = false;
     await dev.queryClient.invalidateQueries();
     await expect
-      .element(dev.getByRole("heading", { name: "Aucune application n'est reliée dans Dev" }))
+      .element(dev.getByRole("heading", { name: "Aucune application dans Dev" }))
       .toBeVisible();
     await expect.element(panelOf(dev, "Performances")).not.toBeInTheDocument();
     expect(read).toEqual([]);

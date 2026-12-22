@@ -83,6 +83,7 @@ import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
+import { useHiddenEffects } from "#src/components/hidden-effects";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { InstallFailure } from "#src/components/install-failure";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
@@ -100,6 +101,9 @@ import {
   useExpressionDocument,
   valueStart,
 } from "#src/components/organigram/expression-completion";
+import { MovableParts } from "#src/components/organigram/moving/movable-parts";
+import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
+import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
 import { NodeMenu, type OpenFor } from "#src/components/organigram/node-menu";
 import { Organigram } from "#src/components/organigram/organigram";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
@@ -419,6 +423,13 @@ export function FilePane({
     [read, index.data],
   );
   const workflow = elementFile?.elements.find((element) => element.kind === "workflow");
+  const hidden = useHiddenEffects(
+    project.id,
+    branch,
+    path,
+    elementFile?.text,
+    index.drafts?.drafts.map((each) => each.path) ?? [],
+  );
   // What only the project can say of this file: before, the home of the editor alone said it, with
   // no file open (test of 2026-12-15, K21). Read again from the text shown for what it declares;
   // the rest as the branch has it, so not while drafts may have mended it.
@@ -566,6 +577,8 @@ export function FilePane({
   // the menu of the code (R49): its text says which, in a toast.
   const router = useRouter();
   const [linkCopied, setLinkCopied] = useState<string>();
+  // Why the fix of a warning could not be made, said beside its button.
+  const [protectRefused, setProtectRefused] = useState<string>();
   const copyLineLink = async ({ from, to }: { from: number; to: number }) => {
     const link = router.buildLocation(
       projectEditorLink(project.slug, {
@@ -607,6 +620,19 @@ export function FilePane({
     commands.notice === undefined
       ? undefined
       : { text: commands.notice, closeLabel: closeNotice, onClose: commands.clearNotice },
+  );
+  const moves = useChosenParts({
+    outline: outline?.nodes,
+    chosen,
+    onClose: visual.close,
+    onEdit: visual.edit,
+    onCheck: visual.check,
+    closeNotice,
+  });
+  useUndoKeys(
+    codeHidden && !stepsHidden && workflow !== undefined && readOnly === undefined && !mergeLocked,
+    () => handle.current?.undo(),
+    () => handle.current?.redo(),
   );
   // The copy of the file the drawer asks TypeScript about as an expression is typed (ADR 0019):
   // closed with the drawer, on another part, and on the Code view.
@@ -991,6 +1017,9 @@ export function FilePane({
           : [];
       }),
     );
+    // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
+    const text = wordsOf("text");
+    const userFields = { id: text, name: text, role: "Role" };
     const tools = toolNames(outline.text);
     // An event, a table or a function the file imports has no type written: the selector said
     // nothing of it (TB-10, #462). It says what it is.
@@ -1031,7 +1060,13 @@ export function FilePane({
       namesAt: (offset, call) =>
         namesAt(outline.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) => (name.whole ? { ...name, fieldTypes } : withColumns(name))),
+          .map((name) =>
+            name.origin === "user"
+              ? { ...name, fieldTypes: userFields }
+              : name.whole
+                ? { ...name, fieldTypes }
+                : withColumns(name),
+          ),
       inputFields: started ? started.fields : input.map((field) => field.name),
       eventFields: (node) =>
         node.kind === "launch"
@@ -1077,7 +1112,18 @@ export function FilePane({
           ? Object.fromEntries(
               table.columns.map((column) => [
                 column.name,
-                { required: column.required, filled: column.filled },
+                {
+                  required: column.required,
+                  filled: column.filled,
+                  // No two rows share it: what an insert that updates can find the row by.
+                  key:
+                    column.unique === true ||
+                    column.primaryKey === true ||
+                    (table.indexes ?? []).some(
+                      ({ kind, columns }) =>
+                        kind === "unique" && columns.length === 1 && columns[0] === column.name,
+                    ),
+                },
               ]),
             )
           : {};
@@ -1844,6 +1890,7 @@ export function FilePane({
     inputFields: triggerFields,
     drawerOpen: chosen !== undefined,
     selected: chosen ? nodeId(chosen) : undefined,
+    together: moves.ids,
     selectedAction: visual.action,
     onSelect: visual.choose,
   };
@@ -1928,6 +1975,7 @@ export function FilePane({
                     outline={chart.workflow.outline}
                     writes={readOnly === undefined}
                     locked={mergeLocked}
+                    moves={moves}
                     isUndo={(node) => undoesStep(chart.workflow.outline, node)}
                     onOpen={(node, why) => {
                       const serial = visual.open(node);
@@ -1936,27 +1984,33 @@ export function FilePane({
                     onShowCode={showCode}
                   >
                     <div className="h-full">
-                      {organigram ? (
-                        <Organigram
-                          {...chart}
-                          {...(visual.addInRun && {
-                            adds: { near: visual.add, inRun: visual.addInRun },
-                            onGiveBack: giveBack,
-                          })}
-                          locked={mergeLocked}
-                        />
-                      ) : (
-                        <Pile
-                          {...chart}
-                          {...(visual.addInRun && {
-                            adds: { near: visual.add, inRun: visual.addInRun },
-                            onGiveBack: giveBack,
-                            onRename: (node: OutlineNode, name: string) =>
-                              visual.edit({ kind: "rename", at: node.at.from, name }),
-                          })}
-                          locked={mergeLocked}
-                        />
-                      )}
+                      <MovableParts
+                        outline={chart.workflow.outline}
+                        moves={moves}
+                        disabled={readOnly !== undefined || mergeLocked}
+                      >
+                        {organigram ? (
+                          <Organigram
+                            {...chart}
+                            {...(visual.addInRun && {
+                              adds: { near: visual.add, inRun: visual.addInRun },
+                              onGiveBack: giveBack,
+                            })}
+                            locked={mergeLocked}
+                          />
+                        ) : (
+                          <Pile
+                            {...chart}
+                            {...(visual.addInRun && {
+                              adds: { near: visual.add, inRun: visual.addInRun },
+                              onGiveBack: giveBack,
+                              onRename: (node: OutlineNode, name: string) =>
+                                visual.edit({ kind: "rename", at: node.at.from, name }),
+                            })}
+                            locked={mergeLocked}
+                          />
+                        )}
+                      </MovableParts>
                     </div>
                   </NodeMenu>
                 </ConstantsContext>
@@ -2154,7 +2208,7 @@ export function FilePane({
       ) : (
         conflicted && <Notice key="conflicts">{t("file.conflicts")}</Notice>
       )}
-      {elementFile?.problems.map((problem) => (
+      {[...(elementFile?.problems ?? []), ...hidden].map((problem) => (
         <Notice key={`${problem.code}:${problem.at?.from ?? 0}`}>{saidText(problem)}</Notice>
       ))}
       {gaps.map(({ problem, missing }) => (
@@ -2179,6 +2233,32 @@ export function FilePane({
         <Notice key={problem.message}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{saidText(problem)}</span>
+            {/* The parts from the read to the write in a block that waits for its turn (ADR 0078). */}
+            {problem.protect && (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={locked}
+                onClick={() => {
+                  const { at, last, scope, value } = problem.protect!;
+                  void visual
+                    .edit({
+                      kind: "wrap",
+                      at,
+                      last,
+                      in: "transaction",
+                      key: "save",
+                      lock: { scope, value },
+                    })
+                    .then(setProtectRefused);
+                }}
+              >
+                {t("file.protectBy", { value: problem.protect.value.replace(/^input\./, "") })}
+              </Button>
+            )}
+            {problem.protect && protectRefused && (
+              <span className="text-destructive">{protectRefused}</span>
+            )}
             {/* Only for a setting that names no field: the others are mended in the code. */}
             {tab !== "settings" && problem.code === "one-at-a-time-unknown-field" && (
               <Button variant="outline" size="xs" onClick={() => showTab("settings")}>
@@ -2269,11 +2349,12 @@ export function FilePane({
                 routeAccess={
                   index.drafts && (
                     <RouteAccess
-                      projectId={project.id}
+                      project={project}
                       branch={branch}
                       drafts={index.drafts}
                       workflow={workflow}
                       locked={locked}
+                      onEdit={onWorkflowEdit}
                     />
                   )
                 }

@@ -23,7 +23,13 @@ If the branch changed under a draft, merge it in the editor first. A new version
 
 ## Run the tests
 
-The tests badge, next to the checks badge, runs the tests of the branch and shows their output under "See the details". They run on what is committed, not on drafts.
+At the top of the editor, **Activity** gathers what runs or has passed on the branch: checks, tests, packages, database migration, deployment of Dev. It counts what is running. Click it, then a line to unfold its details and buttons. What fails or waits for you keeps a badge of its own.
+
+The line of the tests in **Activity** (their badge once they failed) runs the tests of the branch and shows their output under "See the details". They run on what is committed, not on drafts, on an empty database made for the run and removed after it.
+
+When the checks, the tests or a deployment fail, "See the details" opens on the step that failed: the end of its output, where the tool says why it stopped, comes first, and the whole log is one click below. The steps that passed are one line each, their log one click away.
+
+Where the tool has no database to give them, tests that need one say "Tests without database": this does not mean your code is wrong.
 
 ## Manage branches
 
@@ -35,9 +41,9 @@ In the branch menu above the files:
 
 ## Merge branches
 
-1. In the branch menu, choose **Merge into another branch…** and pick the target.
+1. In the branch menu, choose **Merge into another branch…** and pick the target. The dialog proposes Dev's branch; from that branch, Staging's; otherwise the default branch.
 2. The dialog says what it will do (fast-forward, merge commit, nothing) and how many commits it brings.
 3. If both branches changed the same files, **Settle the conflicts**: keep one side or write the text. It is saved as one commit.
-4. Merge. For the protected branch of an environment, type the name of the environment.
+4. Merge. For the protected branch of an environment, type the name of the environment. A notice says once the merge is done.
 
 With a remote, the tool fetches first and pushes the result. If a branch moved meanwhile, the merge is refused and you check again.

@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import {
+  argumentsOf,
   awaited,
   boundBy,
   children,
@@ -307,6 +308,84 @@ function stepsOf(outline: readonly OutlineNode[]): Extract<OutlineNode, { kind: 
   });
 }
 
+/** The steps `run` calls inside a `transaction(…)` block. */
+function stepsOfBlocks(outline: readonly OutlineNode[]): ReturnType<typeof stepsOf> {
+  return outline.flatMap((node) => {
+    switch (node.kind) {
+      case "transaction":
+        return stepsOf(node.body);
+      case "try":
+        return stepsOfBlocks([...node.try, ...node.catch, ...node.finally]);
+      case "if":
+        return stepsOfBlocks([...node.whenTrue, ...node.whenFalse]);
+      case "for":
+      case "group":
+        return stepsOfBlocks(node.body);
+      case "switch":
+        return stepsOfBlocks(node.cases.flatMap((one) => one.body));
+      default:
+        return [];
+    }
+  });
+}
+
+/** The row locks that make a second run wait: those a same lock cannot be taken beside. */
+const ROW_LOCKS = new Set(["update", "no key update"]);
+
+/**
+ * Whether the step of a write takes a row lock, then decides again on what it reads of the written
+ * table under it, before it writes: the second run waits at the lock and decides on what the first
+ * wrote. A lock alone would not do: what was read before it stays decided. Nor would a lock that
+ * skips the rows held, nor, for an insert, a lock on the table it adds to: the row that is not
+ * there yet cannot be locked.
+ */
+function underLock(body: SyntaxNode, write: DbOperation, source: Source) {
+  const calls = (node: SyntaxNode) => findAll(node, ({ name }) => name === "CallExpression");
+  const methodOf = (call: SyntaxNode) => {
+    const property = call.firstChild?.lastChild;
+    return property?.name === "PropertyName" ? source.of(property) : undefined;
+  };
+  const reads = (node: SyntaxNode, table: string) =>
+    calls(node).some((call) => {
+      const given = argumentsOf(call)[0];
+      return methodOf(call) === "from" && given !== undefined && source.of(given) === table;
+    });
+  return calls(body).some((lock) => {
+    if (lock.to > write.at.from || methodOf(lock) !== "for") return false;
+    const [strength, options] = argumentsOf(lock);
+    const held = source.string(strength);
+    if (held === undefined || !ROW_LOCKS.has(held)) return false;
+    if (options && source.of(options).includes("skipLocked")) return false;
+    if (write.operation === "insert" && reads(lock, write.table.local)) return false;
+    // The names that hold what was read of the written table once the lock was taken.
+    const fresh = new Set<string>();
+    const isFresh = (node: SyntaxNode) =>
+      findAll(node, readsName).some((name) => fresh.has(source.of(name)));
+    // And of what was read of it before: a decision on those stays as it was taken.
+    const stale = new Set<string>();
+    const reading = (node: SyntaxNode, names: ReadonlySet<string>) =>
+      findAll(node, readsName).some((name) => names.has(source.of(name)));
+    for (const declared of findAll(body, ({ name }) => name === "VariableDeclaration")) {
+      const value = initializerOf(declared);
+      if (!value || declared.from >= write.at.from) continue;
+      const [names, after] = declared.to < lock.to ? [stale, false] : [fresh, true];
+      if (reads(value, write.table.local) || (after ? isFresh(value) : reading(value, stale))) {
+        for (const name of boundBy(declared)) names.add(source.of(name));
+      }
+    }
+    // The conditions that keep the write from happening, or hold it.
+    const guards = findAll(body, ({ name }) => name === "IfStatement").flatMap((node) => {
+      const { test, thenBranch, elseBranch } = ifBranches(node);
+      const guards = node.to > write.at.from || Boolean(leaves(thenBranch) ?? leaves(elseBranch));
+      return test && node.from < write.at.from && guards ? [{ test, from: node.from }] : [];
+    });
+    return (
+      guards.some(({ test, from }) => from >= lock.to && isFresh(test)) &&
+      !guards.some(({ test }) => reading(test, stale))
+    );
+  });
+}
+
 /**
  * The writes of a workflow that depend on what it read of the same table before, in one of its
  * steps or across them: two runs at the same time would both make them. Each place once.
@@ -322,6 +401,9 @@ export function decidedWrites(
   /** What a step decides by itself, and fails on: known where it is called. */
   const failed: Decision[] = [];
   const computed: Span[] = [];
+  const inBlock = new Set(stepsOfBlocks(outline).map((step) => step.at.from));
+  /** The writes made under a row lock, by the place of their query. */
+  const locked = new Set<number>();
   for (const step of stepsOf(outline)) {
     const queries = step.database
       ? [step.database]
@@ -335,6 +417,17 @@ export function decidedWrites(
     const { from } = step.method;
     const method = [...klass.steps.values()].find(({ node }) => node.from === from);
     if (!method?.body) continue;
+    // A lock holds until the transaction ends: without one, until its own query does.
+    if (
+      source.literal(method.settings.get("transactional")) === true ||
+      inBlock.has(step.at.from)
+    ) {
+      for (const database of queries) {
+        if (isWrite(database) && underLock(method.body, database, source)) {
+          locked.add(database.at.from);
+        }
+      }
+    }
     const own = queries.map((database) => ({ at: database.at, database }));
     const { decisions, holdsRows } = read(method.body, own, source);
     for (const query of own) {
@@ -364,6 +457,8 @@ export function decidedWrites(
     if (isWrite(query.database)) found.push(...racing(query, decisions));
   }
   return found.filter(
-    (write, index) => found.findIndex((same) => same.at.from === write.at.from) === index,
+    (write, index) =>
+      !locked.has(write.at.from) &&
+      found.findIndex((same) => same.at.from === write.at.from) === index,
   );
 }

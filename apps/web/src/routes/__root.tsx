@@ -14,8 +14,11 @@ import { Toasts } from "#src/components/ui/toasts";
 import { showLanguage } from "#src/i18n/i18n";
 import {
   type EnvironmentSlugs,
+  databaseLink,
+  eventsLink,
   fluxLink,
   homeLink,
+  monitoringLink,
   overviewLink,
   runsLink,
   accountLink,
@@ -214,6 +217,11 @@ function Layout() {
   useShortcut(KEYMAP.account, () => navigate(accountLink()));
   useEnvironmentShortcut(KEYMAP.overview, environment, (place) => navigate(overviewLink(place)));
   useEnvironmentShortcut(KEYMAP.flux, environment, (place) => navigate(fluxLink(place)));
+  useEnvironmentShortcut(KEYMAP.monitoring, environment, (place) =>
+    navigate(monitoringLink(place)),
+  );
+  useEnvironmentShortcut(KEYMAP.database, environment, (place) => navigate(databaseLink(place)));
+  useEnvironmentShortcut(KEYMAP.events, environment, (place) => navigate(eventsLink(place)));
   useEnvironmentShortcut(KEYMAP.workflows, environment, (place) => navigate(workflowsLink(place)));
   useEnvironmentShortcut(KEYMAP.runs, environment, (place) => navigate(runsLink(place)));
 

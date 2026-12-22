@@ -39,7 +39,7 @@ services:
       SITE_ADDRESS: tool.example.com
       UPDATER_URL: http://updater:3300
       UPDATER_SECRET: ${UPDATER_SECRET}
-  # Remplace l'outil par son image plus récente quand un admin le demande (voir « Mettre à jour »).
+  # Remplace l'outil par son image plus récente quand un administrateur le demande (voir « Mettre à jour »).
   # Il tient le socket Docker, pas l'outil : ne publiez jamais son port.
   updater:
     image: ghcr.io/neithly-com/nocode-platform:latest

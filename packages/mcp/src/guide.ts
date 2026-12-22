@@ -225,7 +225,7 @@ ${fence(made.table.path, made.table.text)}
 
 Column types of \`create_table\`: ${NEW_COLUMN_TYPES.join(", ")}.
 Field types of an event: ${Object.keys(NEW_FIELD_TYPES).join(", ")}.
-HTTP methods of a workflow route: ${NEW_ROUTE_METHODS.join(", ")}; access: ${NEW_ROUTE_ACCESSES.join(", ")} (\`key\` asks the API key of the application).
+HTTP methods of a workflow route: ${NEW_ROUTE_METHODS.join(", ")}; access: ${NEW_ROUTE_ACCESSES.join(", ")} (\`key\` asks the API key of the application, \`user\` a signed-in user, whom the workflow reads as \`currentUser\`).
 
 ## Writing a workflow
 
