@@ -1,9 +1,20 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { type DynamicModule, type InjectionToken, Logger, type OnModuleInit } from "@nestjs/common";
+import {
+  type DynamicModule,
+  Inject,
+  type InjectionToken,
+  Logger,
+  type MiddlewareConsumer,
+  type NestModule,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
+import type { RouteResult } from "./index";
 import {
+  answerBefore,
+  HookError,
   hooksAt,
   type InstalledExtension,
   lendToNodes,
@@ -38,6 +49,7 @@ type Request = IncomingMessage & {
   params?: unknown;
   ip?: string;
   path?: string;
+  originalUrl?: string;
 };
 
 function headersOf(request: IncomingMessage) {
@@ -60,6 +72,16 @@ function rawOf(request: Request): RawRequest {
     params: request.params ?? {},
   };
 }
+
+/**
+ * The path of a request in a middleware, whose `path` starts where Nest mounted it: from the whole
+ * address, which a client may also send with its host.
+ */
+const wholePath = (request: Request) =>
+  (request.originalUrl ?? request.url ?? "/")
+    .replace(/^https?:\/\/[^/?]*/i, "")
+    .split("?")[0]!
+    .replace(/^(?!\/)/, "/");
 
 /**
  * The error as the log keeps it. That of a query carries the statement and its values (an email, a
@@ -115,10 +137,7 @@ class ExtensionRoutes implements OnModuleInit {
             process.env,
             this.check,
           );
-          for (const [name, value] of Object.entries(result.headers ?? {})) {
-            adapter.setHeader(response, name, value);
-          }
-          adapter.reply(response, result.body ?? "", result.status);
+          this.reply(response, result);
         } catch (error) {
           // A handler that throws answers a 500 that says nothing of its inside, as Nest does.
           // Through the logger of the app, so that the cause is in its log and at its level:
@@ -132,6 +151,36 @@ class ExtensionRoutes implements OnModuleInit {
         }
       });
     }
+  }
+
+  private reply(response: ServerResponse, result: RouteResult) {
+    const adapter = this.host.httpAdapter;
+    for (const [name, value] of Object.entries(result.headers ?? {})) {
+      adapter.setHeader(response, name, value);
+    }
+    adapter.reply(response, result.body ?? "", result.status);
+  }
+
+  /** What runs before each request: the hooks at `api.request@1`, none when no extension has one. */
+  beforeRequests() {
+    if (hooksAt(this.extensions, "api.request@1").length === 0) return undefined;
+    let services: Record<string, unknown> | undefined;
+    return async (request: Request, response: ServerResponse, next: () => void) => {
+      let result: RouteResult | undefined;
+      try {
+        services ??= this.services();
+        const seen = { ...rawOf(request), path: wholePath(request) };
+        result = await answerBefore(seen, this.extensions, services);
+      } catch (error) {
+        // That request fails, and the log names the extension: the route is not left unguarded.
+        const extension = error instanceof HookError ? error.extension : undefined;
+        const cause = loggable(error instanceof HookError ? error.cause : error);
+        this.logger.error({ err: cause, extension }, (error as Error).message);
+        result = { status: 500, body: { message: "Internal server error" } };
+      }
+      if (result) this.reply(response, result);
+      else next();
+    };
   }
 
   /**
@@ -162,7 +211,18 @@ class ExtensionRoutes implements OnModuleInit {
  */
 export const EXTENSION_USERS = Symbol.for("nocode.extension-users");
 
-export class ExtensionsModule {
+export class ExtensionsModule implements NestModule {
+  constructor(private readonly routes: ExtensionRoutes) {}
+
+  /**
+   * Nest registers the middleware of the modules before it mounts any route, those of the
+   * extensions included (`onModuleInit`): one that answers stands before them all.
+   */
+  configure(consumer: MiddlewareConsumer) {
+    const before = this.routes.beforeRequests();
+    if (before) consumer.apply(before).forRoutes("{*path}");
+  }
+
   static forRoot(
     extensions: readonly InstalledExtension[],
     options: { services?: Record<string, InjectionToken> } = {},
@@ -170,7 +230,7 @@ export class ExtensionsModule {
     return {
       module: ExtensionsModule,
       global: true,
-      imports: hooksAt(extensions, "nestjs.imports@1").map((hook) => hook.module),
+      imports: hooksAt(extensions, "nestjs.imports@1").map(({ hook }) => hook.module),
       providers: [
         {
           provide: EXTENSION_USERS,
@@ -183,3 +243,6 @@ export class ExtensionsModule {
     };
   }
 }
+
+// As a decorator would: this package compiles without them.
+Inject(EXTENSION_USERS)(ExtensionsModule, undefined, 0);

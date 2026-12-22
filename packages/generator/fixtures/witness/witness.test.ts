@@ -15,3 +15,11 @@ it("sees the requests of the application through the module of an extension", as
   const { headers } = await request(app.getHttpServer()).get("/health").expect(200);
   expect(headers["x-witness"]).toBe("seen");
 });
+
+it("lets an extension answer in place of a route, never of the health nor of the admin API", async () => {
+  const stopped = (path: string) => request(app.getHttpServer()).get(path).set("x-stop", "1");
+  await stopped("/orders").expect(418, { by: "witness" });
+  await stopped("/health").expect(200);
+  // Its own refusal, for want of the key.
+  await stopped("/admin/v1/logs").expect(401);
+});

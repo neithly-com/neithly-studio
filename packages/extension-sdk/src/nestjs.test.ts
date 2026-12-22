@@ -1,4 +1,7 @@
 import "reflect-metadata";
+import { get } from "node:http";
+import type { AddressInfo } from "node:net";
+
 import {
   Controller,
   type ExecutionContext,
@@ -447,5 +450,126 @@ describe("the modules of the hooks at nestjs.imports@1 (ADR 0076)", () => {
     ]);
     for (const each of imports) new (each as new () => OnModuleInit)().onModuleInit();
     expect(started).toEqual(["c", "b", "d", "a"]);
+  });
+});
+
+describe("the hooks at api.request@1 (ADR 0076)", () => {
+  /** Answers 418 to a request with `x-stop: <name>`, and says what it saw. */
+  const stopping = (name: string, seen: string[], order?: "first" | "last") =>
+    demo({
+      slug: name,
+      env: ["DEMO_SUFFIX"],
+      hooks: [
+        defineHook({
+          at: "api.request@1",
+          ...(order && { order }),
+          run: ({ method, path, headers }, { env, settings }) => {
+            seen.push(`${name} ${method} ${path}`);
+            if (headers["x-throw"] === name) throw new Error("secret detail");
+            if (headers["x-stop"] !== name) return;
+            const body = { by: name, suffix: env.DEMO_SUFFIX, settings };
+            return { status: 418, headers: { "x-by": name }, body };
+          },
+        }),
+      ],
+    });
+
+  /** An application with routes of its own, beside those of the extensions. */
+  async function withRoutes(extensions: InstalledExtension[]) {
+    class Own {}
+    for (const path of ["orders", "health", "health/visits", "admin/v1/runs"]) {
+      const name = `own ${path}`;
+      const own = { value: () => "own", writable: true, configurable: true };
+      Object.defineProperty(Own.prototype, name, own);
+      Get(path)(Own.prototype, name, own);
+    }
+    Controller()(Own);
+    const moduleRef = await Test.createTestingModule({
+      imports: [ExtensionsModule.forRoot(extensions)],
+      controllers: [Own],
+    }).compile();
+    const nest = moduleRef.createNestApplication({ logger: false });
+    await nest.init();
+    onTestFinished(() => nest.close());
+    return nest.getHttpServer();
+  }
+
+  it("let a request go on or answer in its place, on the routes of the app and of the extensions", async () => {
+    process.env.DEMO_SUFFIX = "!";
+    onTestFinished(() => void delete process.env.DEMO_SUFFIX);
+    const seen: string[] = [];
+    const server = await withRoutes([stopping("one", seen)]);
+    await request(server).get("/orders?page=2").expect(200, "own");
+    await request(server).post("/hello").send({ name: "Ada" }).expect(200, { text: "Hello Ada!" });
+    expect(seen).toEqual(["one GET /orders", "one POST /hello"]);
+    const answer = { by: "one", suffix: "!", settings: { registration: false } };
+    for (const path of ["/orders", "/guarded", "/nowhere"]) {
+      const { body } = await request(server).get(path).set("x-stop", "one").expect(418);
+      expect(body).toEqual(answer);
+    }
+    await request(server).get("/orders").set("x-stop", "one").expect("x-by", "one");
+  });
+
+  it("never see the admin API nor the health of the application, however they are written", async () => {
+    const seen: string[] = [];
+    const server = await withRoutes([stopping("one", seen)]);
+    for (const path of [
+      "/health",
+      "/HEALTH/",
+      "/health?x=/orders",
+      "/admin/v1/runs",
+      "/Admin/V1/runs",
+    ]) {
+      await request(server).get(path).set("x-stop", "one").expect(200, "own");
+    }
+    expect(seen).toEqual([]);
+    // Another route of the project, though its path starts the same.
+    await request(server).get("/health/visits").set("x-stop", "one").expect(418);
+  });
+
+  it("see the path the application answers when the client sends the whole address", async () => {
+    const seen: string[] = [];
+    const server = await withRoutes([stopping("one", seen)]);
+    const { port } = server.listen(0).address() as AddressInfo;
+    const status = await new Promise((resolve, reject) => {
+      get({ port, path: "http://elsewhere/orders", headers: { "x-stop": "one" } }, (response) => {
+        response.resume();
+        resolve(response.statusCode);
+      }).on("error", reject);
+    });
+    expect(status).toBe(418);
+    expect(seen).toEqual(["one GET /orders"]);
+  });
+
+  it("run in the order they ask, and stop at the first that answers", async () => {
+    const seen: string[] = [];
+    const server = await withRoutes([
+      stopping("a", seen, "last"),
+      stopping("b", seen),
+      stopping("c", seen, "first"),
+    ]);
+    await request(server).get("/orders").expect(200);
+    expect(seen).toEqual(["c GET /orders", "b GET /orders", "a GET /orders"]);
+    seen.length = 0;
+    await request(server).get("/orders").set("x-stop", "b").expect(418);
+    expect(seen).toEqual(["c GET /orders", "b GET /orders"]);
+  });
+
+  it("answer a 500 when one throws, and the log names its extension", async () => {
+    const logged = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    onTestFinished(() => logged.mockRestore());
+    const seen: string[] = [];
+    const server = await withRoutes([stopping("one", seen), stopping("two", seen)]);
+    await request(server)
+      .get("/orders")
+      .set("x-throw", "one")
+      .expect(500, { message: "Internal server error" });
+    // The route is not reached, nor the next extension.
+    expect(seen).toEqual(["one GET /orders"]);
+    expect(logged).toHaveBeenCalledWith(
+      { err: expect.objectContaining({ message: "secret detail" }), extension: "one" },
+      "The hook api.request@1 of one failed",
+    );
+    await request(server).get("/orders").expect(200, "own");
   });
 });

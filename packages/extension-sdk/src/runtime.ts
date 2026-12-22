@@ -61,7 +61,7 @@ export type MountedRoute = {
 const RANK = { first: 0, last: 2 };
 
 /**
- * The hooks of the extensions at a point, in the order they run: those that ask to be first, those
+ * The hooks of the extensions at a point, each with its extension, in the order they run: those that ask to be first, those
  * that ask nothing, those that ask to be last, and among them the order of the list.
  */
 export function hooksAt<At extends ExtensionHook["at"]>(
@@ -70,9 +70,48 @@ export function hooksAt<At extends ExtensionHook["at"]>(
 ) {
   const rank = (hook: ExtensionHook) => (hook.order ? RANK[hook.order] : 1);
   return extensions
-    .flatMap((extension) => extension.hooks ?? [])
-    .filter((hook): hook is Extract<ExtensionHook, { at: At }> => hook.at === at)
-    .sort((a, b) => rank(a) - rank(b));
+    .flatMap((extension) =>
+      (extension.hooks ?? [])
+        .filter((hook): hook is Extract<ExtensionHook, { at: At }> => hook.at === at)
+        .map((hook) => ({ extension, hook })),
+    )
+    .sort((a, b) => rank(a.hook) - rank(b.hook));
+}
+
+/**
+ * What no extension sees at `api.request@1`: one that answers everything would cut the application
+ * off from the tool (its admin API), or have it restarted (its health). As Express matches them,
+ * whatever the case and a slash at the end; a route of the project such as `/health/visits` is seen.
+ */
+const UNHOOKED = /^\/(health\/?|admin\/v1(\/.*)?)$/i;
+
+/** A hook that threw, and the extension it is from. */
+export class HookError extends Error {
+  readonly extension: string;
+
+  constructor(extension: string, cause: unknown) {
+    super(`The hook api.request@1 of ${extension} failed`, { cause });
+    this.extension = extension;
+  }
+}
+
+/** The answer an extension gives in place of the route of a request, none when all let it go on. */
+export async function answerBefore(
+  request: ExtensionRequest,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<RouteResult | undefined> {
+  if (UNHOOKED.test(request.path)) return undefined;
+  for (const { extension, hook } of hooksAt(extensions, "api.request@1")) {
+    try {
+      const result = await hook.run(request, contextOf(extension, services, environment));
+      if (result) return result;
+    } catch (error) {
+      throw new HookError(extension.slug, error);
+    }
+  }
+  return undefined;
 }
 
 /** The routes to mount: those enabled by the settings, with the overrides of the person. */

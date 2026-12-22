@@ -1,8 +1,8 @@
 # 0076. Hook points: where an extension plugs into an application
 
-Date: 22 December 2026. Status: accepted, built in part (#1204): the points have a name, the
+Date: 22 December 2026. Status: accepted, built (#1204): the points have a name, the
 wiring of NestJS is behind its kind, an operation without a point is refused, and `hook` works with
-`nestjs.imports@1`; `api.request@1` is not there yet (#1207). It replaces in ADR 0051 the shape of the `hook` operation and the way
+`nestjs.imports@1` and `api.request@1`. It replaces in ADR 0051 the shape of the `hook` operation and the way
 an application is linked to its extensions, and completes ADR 0032 (a kind says what it can do).
 
 ## Context
@@ -58,6 +58,8 @@ itself, `db.*` and `workflow.*` belong to the project.
   and of the extensions. It lets the request go on, or answers in its place. It never sees
   `/admin/v1` nor `/health`: an extension must not cut the application off from the tool, nor have it
   restarted. If it throws, that request gets a 500 and the log names the extension.
+  Only the address `/health` itself is kept from it: `/health/visits` may be a route of the project.
+  It is not given the body, which a route validates.
 
 **An operation is applied or refused, never ignored.** Each operation that links something needs a
 point the application has; otherwise the preview says which is missing and nothing is written.
@@ -187,7 +189,7 @@ the raw body of its call, and `api.routes@1` gives only the parsed one.
 2. **Make `hook` work, with `nestjs.imports@1`** (#1206, built). `defineHook`, `build`, `check`, permissions, lock
    file, install, update, removal, and one line in the preview (mockup first). Tested with a witness
    extension in a generated project.
-3. **`api.request@1`** (#1207). The first point that changes a behavior without knowing the framework.
+3. **`api.request@1`** (#1207, built). The first point that changes a behavior without knowing the framework.
 
 Steps 1 and 2 are the smallest useful part. Not included: opening the list of the types of extension, a socket brought by an
 extension, `workflow.events@1`, points for Vite.

@@ -155,6 +155,12 @@ const nestjs: AppKind = {
       dependencies: ["@nestjs/common", "@nestjs/core"],
       tsconfig: "@repo/tsconfig/nest.json",
     },
+    {
+      id: "api.request@1",
+      operation: "hook",
+      label: { en: "every request of the API", fr: "chaque requête de l'API" },
+      since: "2026.12.23",
+    },
   ],
 };
 

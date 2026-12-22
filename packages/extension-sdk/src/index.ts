@@ -232,12 +232,27 @@ export type NestImport =
  * `at` and `order` are written as strings: the tool reads them without running the file.
  */
 export type HookDefinition = {
-  /** A NestJS module the application imports: its guards, interceptors and start-up code come with it. */
-  at: "nestjs.imports@1";
-  module: NestImport;
   /** Among the extensions at the same point: before or after the others, else by their keys. */
   order?: "first" | "last";
-};
+} & (
+  | {
+      /** A NestJS module the application imports: its guards, interceptors and start-up code come with it. */
+      at: "nestjs.imports@1";
+      module: NestImport;
+    }
+  | {
+      /**
+       * Called before each request, to a route of the application or of an extension: what it gives
+       * answers in place of the route, nothing lets the request go on. The admin API and `/health`
+       * never go through it.
+       */
+      at: "api.request@1";
+      run: (
+        request: ExtensionRequest,
+        context: ExtensionContext,
+      ) => Promise<RouteResult | void> | RouteResult | void;
+    }
+);
 export type ExtensionHook = HookDefinition & { kind: "hook" };
 
 export function defineHook(definition: HookDefinition): ExtensionHook {

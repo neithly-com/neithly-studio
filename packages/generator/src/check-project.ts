@@ -417,7 +417,7 @@ const witnessFile = (path: string) =>
 
 /**
  * An extension that hooks into the API of the small project (ADR 0076), added then removed by what
- * the tool uses for it: the code it writes passes the check of the project, and the hook runs.
+ * the tool uses for it: the code it writes passes the check of the project, and its hooks run.
  */
 function checkExtension() {
   console.log("\nThe same API, with an extension that hooks into it.");
@@ -445,7 +445,7 @@ function checkExtension() {
     version: "1.0.0",
     targets: ["nestjs"],
   });
-  const paths = ["src/witness.hook.ts", "src/witness.module.ts"];
+  const paths = ["src/stop.hook.ts", "src/witness.hook.ts", "src/witness.module.ts"];
   const built = buildPlans(
     { id: extension.id, targets: ["nestjs"] },
     Object.fromEntries(paths.map((path) => [path, witnessFile(path)])),
