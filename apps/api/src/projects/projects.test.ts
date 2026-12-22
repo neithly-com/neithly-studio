@@ -620,6 +620,12 @@ function shortenTheTimeout() {
 }
 
 /** The API the projects of the tests declare. */
+/** `name` for the first project of a test, numbered for the next: a name is taken once. */
+async function numbered(db: Db, name: string) {
+  const { length } = await db.select().from(projectsTable);
+  return length === 0 ? name : `${name} ${length + 1}`;
+}
+
 const MAIN_API = { slug: "api", name: "API principale", type: "api" } as const;
 
 /** The package.json of an API of the tool, and of a site, as the platform reads their folder. */
@@ -715,7 +721,8 @@ describe("the projects of the platform and their environments", () => {
   /** How many environments of each project `environment` saved. */
   const saved = new Map<string, number>();
 
-  async function project(name = "Boutique") {
+  async function project(given?: string) {
+    const name = given ?? (await numbered(db, "Boutique"));
     const { body } = await api()
       .post("/projects")
       .send({ name, applications: [MAIN_API] })
@@ -1954,9 +1961,44 @@ describe("the projects of the platform and their environments", () => {
     }
   });
 
+  it("refuses a name another project has, whatever its case, and makes nothing", async () => {
+    await project("Boutique");
+
+    const { body } = await api().post("/projects").send({ name: " boutique " }).expect(409);
+
+    expect(body).toMatchObject({
+      problem: "project_name_taken",
+      values: { name: "Boutique", slug: "boutique" },
+    });
+    expect(await db.select().from(projectsTable)).toHaveLength(1);
+  });
+
+  it("makes one project when two ask one name at once", async () => {
+    const made = await Promise.all(
+      [1, 2].map(() => api().post("/projects").send({ name: "Boutique" })),
+    );
+
+    expect(made.map((response) => response.status).toSorted((a, b) => a - b)).toEqual([201, 409]);
+    expect(await db.select().from(projectsTable)).toHaveLength(1);
+  });
+
+  it("refuses to rename a project to the name of another, and lets one keep its own", async () => {
+    await project("Boutique");
+    const second = await project("Entrepôt");
+    // Two of one name, as made before the rule.
+    const [third] = await db
+      .insert(projectsTable)
+      .values({ slug: "boutique-2", name: "Boutique" })
+      .returning({ id: projectsTable.id });
+
+    await api().patch(`/projects/${second}`).send({ name: "BOUTIQUE" }).expect(409);
+    await api().patch(`/projects/${second}`).send({ name: "entrepôt" }).expect(200);
+    await api().patch(`/projects/${third!.id}`).send({ name: "Boutique" }).expect(200);
+  });
+
   it("gives two projects made at once identifiers of their own", async () => {
     const ids = await Promise.all(
-      ["Boutique", "Boutique", "Boutique"].map((name) => project(name)),
+      ["Boutique", "Boutique!", "Boutique?"].map((name) => project(name)),
     );
 
     const slugs = await Promise.all(
@@ -2665,7 +2707,7 @@ describe("the projects of the platform and their environments", () => {
       const { body } = await api()
         .post("/projects")
         .send({
-          name: "Boutique",
+          name: await numbered(db, "Boutique"),
           applications: applications.map(({ slug, type = "api" }) => ({ slug, name: slug, type })),
         })
         .expect(201);
@@ -3601,7 +3643,7 @@ describe("the addresses of environments the platform connects to", () => {
     const api = () => request(app.getHttpServer());
     const { body: project } = await api()
       .post("/projects")
-      .send({ name: "Boutique", applications: [MAIN_API] })
+      .send({ name: await numbered(app.get<Db>(DB), "Boutique"), applications: [MAIN_API] })
       .expect(201);
     const environment = project.environments.find(
       (item: { slug: string }) => item.slug === "staging",
@@ -3702,7 +3744,7 @@ describe("the repository of a project", () => {
   ) {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Ma Boutique", applications })
+      .send({ name: await numbered(db, "Ma Boutique"), applications })
       .expect(201);
     return body.id as string;
   }
@@ -6035,7 +6077,7 @@ describe("the drafts of a project", () => {
   async function started() {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Brouillons", applications: [] })
+      .send({ name: await numbered(db, "Brouillons"), applications: [] })
       .expect(201);
     const id = body.id as string;
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
@@ -10367,7 +10409,10 @@ describe("the host of the remote of a project (ADR 0029)", () => {
   async function linked(url: string, token: string | null = HOST_TOKEN) {
     const { body } = await api()
       .post("/projects")
-      .send({ name: "Boutique", applications: [{ slug: "shop", name: "Boutique", type: "api" }] })
+      .send({
+        name: await numbered(db, "Boutique"),
+        applications: [{ slug: "shop", name: "Boutique", type: "api" }],
+      })
       .expect(201);
     const id = body.id as string;
     await api()

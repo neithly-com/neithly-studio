@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment } from "#src/components/load-state";
+import { MissingEnvironment, missingPlace } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
-import { PageBody, PageTitle } from "#src/components/page-frame";
+import { PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, HeaderAction, PageHeader } from "#src/components/page-header";
 import { WORKFLOW_TABS, WorkflowView } from "#src/components/workflow-view";
 import { type EnvironmentPlace, runsLink, workflowsLink } from "#src/lib/links";
@@ -47,7 +47,7 @@ function WorkflowPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:words.workflow");
+    const title = missing ? missingPlace(project) : t("common:words.workflow");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />
@@ -59,7 +59,6 @@ function WorkflowPage() {
 
   return (
     <>
-      <PageTitle parts={[params.workflow, environment.name, project.name]} />
       <PageHeader
         crumbs={crumbs}
         environment={environment}
@@ -71,20 +70,18 @@ function WorkflowPage() {
           />
         }
       />
-      <PageBody className="gap-6">
-        <WorkflowView
-          project={project}
-          environment={environment}
-          slug={params.workflow}
-          place={place}
-          tab={tab}
-          onTab={(next) =>
-            void navigate({
-              search: (previous) => ({ ...previous, tab: next === "overview" ? undefined : next }),
-            })
-          }
-        />
-      </PageBody>
+      <WorkflowView
+        project={project}
+        environment={environment}
+        slug={params.workflow}
+        place={place}
+        tab={tab}
+        onTab={(next) =>
+          void navigate({
+            search: (previous) => ({ ...previous, tab: next === "overview" ? undefined : next }),
+          })
+        }
+      />
     </>
   );
 }

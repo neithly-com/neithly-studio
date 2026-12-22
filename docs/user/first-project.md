@@ -8,7 +8,7 @@ This page makes a project, adds a workflow to it and runs it. The tool must be
 Only an admin creates a project; the others see those an admin gives them.
 
 1. On the home page, choose **New project**, right of the search (or the last card, **Create a
-   project**), and give it a name.
+   project**), and give it a name that no other project has.
 2. Keep **Start from scratch**. The tool writes a starter repository on its own server. You can link
    it to GitHub or another host now, or later in the project settings.
 3. Choose **Create the project**.

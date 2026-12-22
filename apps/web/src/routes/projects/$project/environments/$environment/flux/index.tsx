@@ -14,7 +14,13 @@ import { FluxChainsView } from "#src/components/flux/chains-view";
 import { choiceOf, eventKey, fluxGraph } from "#src/components/flux/graph";
 import { FluxGraphView } from "#src/components/flux/graph-view";
 import { ListHead } from "#src/components/list-head";
-import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
+import {
+  LoadError,
+  Loading,
+  MissingEnvironment,
+  StaleNotice,
+  missingPlace,
+} from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
@@ -59,7 +65,7 @@ function FluxPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:nav.flow");
+    const title = missing ? missingPlace(project) : t("common:nav.flow");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />

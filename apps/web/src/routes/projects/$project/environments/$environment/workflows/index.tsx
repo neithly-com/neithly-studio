@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { usePlace } from "#src/components/environment-state";
-import { MissingEnvironment } from "#src/components/load-state";
+import { MissingEnvironment, missingPlace } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { environmentCrumbs, PageHeader } from "#src/components/page-header";
@@ -43,7 +43,7 @@ function WorkflowsPage() {
   );
 
   if (!project || !environment || !place) {
-    const title = missing ? t("common:missing.environment") : t("common:nav.workflows");
+    const title = missing ? missingPlace(project) : t("common:nav.workflows");
     return (
       <>
         <PageTitle parts={[title, project?.name]} />

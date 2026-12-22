@@ -8,7 +8,7 @@ Cette page crée un projet, lui ajoute un workflow et le lance. L'outil doit êt
 Seul un administrateur crée un projet ; les autres voient ceux qu'un administrateur leur donne.
 
 1. Sur la page d'accueil, choisissez **Nouveau projet**, à droite de la recherche (ou la dernière
-   carte, **Créer un projet**), et donnez-lui un nom.
+   carte, **Créer un projet**), et donnez-lui un nom qu'aucun autre projet ne porte.
 2. Gardez **Partir de zéro**. L'outil écrit un dépôt de départ sur son propre serveur. Vous pouvez le
    relier à GitHub ou à un autre hébergeur maintenant, ou plus tard dans les réglages du projet.
 3. Choisissez **Créer le projet**.

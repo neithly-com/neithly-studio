@@ -1,17 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { List, SearchX } from "lucide-react";
+import { List, ListX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { LongValue } from "#src/components/copy-button";
 import { usePlace } from "#src/components/environment-state";
 import {
-  BackLink,
   Loading,
   MissingEnvironment,
   PageLoadError,
   PageState,
   StaleNotice,
+  missingPlace,
 } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
@@ -38,6 +38,7 @@ import { RunValues } from "#src/components/run/run-values";
 import { PLACEHOLDER, StepDetail } from "#src/components/run/step-detail";
 import { useRunVersion } from "#src/components/run/use-run-version";
 import { RunStatusPill } from "#src/components/status";
+import { buttonVariants } from "#src/components/ui/button";
 import { Segmented } from "#src/components/ui/segmented";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
@@ -95,7 +96,7 @@ function RunPage() {
       <>
         <PageTitle
           parts={[
-            missing ? t("common:missing.environment") : t("page.title", { id: shortId(runId) }),
+            missing ? missingPlace(project) : t("page.title", { id: shortId(runId) }),
             project?.name,
           ]}
         />
@@ -179,6 +180,7 @@ function RunView({
   // The heading comes before what loads: it takes the focus after a navigation. The data is tested
   // first: a read that fails later keeps the run as it was, and says so.
   if (!run.data) {
+    const unknown = statusOf(run.error) === 404;
     // In the font of the heading to come: nothing jumps when the run arrives.
     const heading = (
       <PageHeading className="font-mono">
@@ -196,11 +198,22 @@ function RunView({
         {header}
         {missing ? (
           <PageState
-            icon={SearchX}
+            icon={ListX}
             heading={<PageHeading>{t("page.missing")}</PageHeading>}
-            actions={<BackLink {...runsLink(ids)}>{t("page.back")}</BackLink>}
+            actions={
+              <Link {...runsLink(ids)} className={buttonVariants()}>
+                {t("page.seeRuns")}
+              </Link>
+            }
           >
-            <p>{missing}</p>
+            {unknown ? (
+              <>
+                <p>{t("page.missingHint", { environment: environment.name })}</p>
+                <p className="font-mono text-xs wrap-anywhere">{runId}</p>
+              </>
+            ) : (
+              <p>{missing}</p>
+            )}
           </PageState>
         ) : run.isPending ? (
           <PageBody>

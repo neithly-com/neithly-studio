@@ -732,7 +732,7 @@ describe("a page with nothing to show but why", () => {
         expect(icon.bottom, where).toBeLessThanOrEqual(title.top);
         expect(icon.height, where).toBeGreaterThanOrEqual(24);
         // The way back, a button of its own under the words.
-        const back = screen.getByRole("main").getByRole("link", { name: /^Revenir/ });
+        const back = screen.getByRole("main").getByRole("link", { name: /^(Revenir|Voir les)/ });
         expect(back.element().getBoundingClientRect().top, where).toBeGreaterThan(title.bottom);
         await screen.unmount();
       }

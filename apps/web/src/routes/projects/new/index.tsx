@@ -29,6 +29,7 @@ import {
   hostOfAddress,
   TokenField,
 } from "#src/components/repository-settings";
+import { useTakenName } from "#src/components/taken-name";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
@@ -107,6 +108,8 @@ function NewProjectPage() {
     }
   }, [refusals]);
 
+  // Once the project is saved, its name is its own.
+  const taken = useTakenName(name);
   const empty = repository.start === "empty";
   const sending = phase === "project" || phase === "repository" || phase === "started";
   const set = (change: Partial<RepositoryStart>) => setRepository({ ...repository, ...change });
@@ -151,6 +154,10 @@ function NewProjectPage() {
         setSaving(performance.now() - asked);
       } catch (error) {
         setPhase("idle");
+        if (taken.refused(error)) {
+          setRefusals((count) => count + 1);
+          return;
+        }
         setFailure(errorMessage(error as Error));
         return;
       }
@@ -227,6 +234,9 @@ function NewProjectPage() {
       ...(started ? { duration: formatMs(started.took) } : {}),
     },
   ];
+
+  const nameTaken = created === undefined && !sending ? taken.message : undefined;
+  const nameError = nameTaken ?? errors.name;
 
   const urlField = (
     <Field data-invalid={errors.url !== undefined}>
@@ -324,7 +334,7 @@ function NewProjectPage() {
                 {created === undefined ? t("new.projectAndRepository") : t("new.projectRepository")}
               </h2>
               {created === undefined && (
-                <Field data-invalid={errors.name !== undefined}>
+                <Field data-invalid={nameError !== undefined}>
                   <RequiredLabel htmlFor={`${id}-name`}>{t("new.name")}</RequiredLabel>
                   <Input
                     id={`${id}-name`}
@@ -332,10 +342,12 @@ function NewProjectPage() {
                     required
                     placeholder={t("new.namePlaceholder")}
                     autoComplete="off"
-                    aria-invalid={errors.name !== undefined}
-                    onChange={(event) => setName(event.target.value)}
+                    aria-invalid={nameError !== undefined}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                    }}
                   />
-                  {errors.name !== undefined && <FieldError errors={[{ message: errors.name }]} />}
+                  {nameError !== undefined && <FieldError errors={[{ message: nameError }]} />}
                 </Field>
               )}
               {empty ? (
@@ -442,7 +454,7 @@ function NewProjectPage() {
               <Link {...homeLink()} className={buttonVariants({ variant: "ghost" })}>
                 {t("common:actions.cancel")}
               </Link>
-              <Button type="submit" disabled={sending}>
+              <Button type="submit" disabled={sending || nameTaken !== undefined}>
                 {!empty
                   ? t("new.linkAction")
                   : created
