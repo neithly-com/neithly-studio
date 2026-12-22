@@ -58,6 +58,21 @@ function refusal(error: unknown) {
   }
 }
 
+/**
+ * The branch proposed to merge into: that of Dev, where work goes back to; from Dev, that of
+ * Staging; else the default one. The first of the list was another work branch, merged into
+ * without being seen (tried on test-nocode).
+ */
+function proposedTarget(project: Project, defaultBranch: string, targets: string[]) {
+  const of = (slug: string) =>
+    project.environments.find((environment) => environment.slug === slug)?.branch;
+  return (
+    [of("dev"), of("staging"), defaultBranch].find(
+      (name) => name != null && targets.includes(name),
+    ) ?? targets[0]
+  );
+}
+
 function typeHint(name: string) {
   const capitals = name.match(/\p{Lu}/gu)?.length ?? 0;
   return capitals === 0
@@ -75,6 +90,7 @@ export function BranchMergeDialog({
   project,
   source,
   branches,
+  defaultBranch,
   open,
   onOpenChange,
   finalFocus,
@@ -83,6 +99,7 @@ export function BranchMergeDialog({
   source: string;
   /** The branches of the repository. */
   branches: string[];
+  defaultBranch: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   finalFocus?: RefObject<HTMLElement | null>;
@@ -94,7 +111,7 @@ export function BranchMergeDialog({
   const settledFocus = useRef<HTMLButtonElement>(null);
   const targets = branches.filter((name) => name !== source);
   const [chosen, setChosen] = useState<string>();
-  const target = chosen ?? targets[0];
+  const target = chosen ?? proposedTarget(project, defaultBranch, targets);
   const [typed, setTyped] = useState("");
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
