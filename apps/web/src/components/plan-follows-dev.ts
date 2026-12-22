@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 
 import {
   getListEnvironmentWorkflowsQueryKey,
+  getReadApplicationRoutesQueryKey,
   getReadEnvironmentPlanQueryKey,
   useReadDev,
 } from "#src/api/generated/api";
@@ -13,7 +14,7 @@ import type { EnvironmentPlace } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
 
 /**
- * The descriptions of the APIs of Dev, and its workflows, read again as soon as Dev runs another
+ * The descriptions of the APIs of Dev, their routes and its workflows, read again as soon as Dev runs another
  * commit, and again when its deploy ends. They are kept a minute, so a workflow committed and
  * deployed stayed missing from the page until it was reloaded (test of 2026-12-13). Dev writes the
  * commit it runs as it starts its applications, before they answer: read then alone, they were
@@ -41,6 +42,11 @@ export function usePlanFollowsDev(
   const deploy = state && `${state.commit ?? ""} ${state.job?.endedAt ?? ""}`;
   // The deploy the page was read with: the first one read changes nothing.
   const seen = useRef(deploy);
+  // The applications of Dev, kept out of the dependencies of the effect: a new list at each read.
+  const applications = useRef<readonly string[]>([]);
+  useEffect(() => {
+    applications.current = state?.applications.map((item) => item.applicationId) ?? [];
+  });
   useEffect(() => {
     if (deploy === undefined) {
       return;
@@ -52,6 +58,11 @@ export function usePlanFollowsDev(
       void queryClient.invalidateQueries({
         queryKey: getListEnvironmentWorkflowsQueryKey(projectId, environmentId),
       });
+      for (const applicationId of applications.current) {
+        void queryClient.invalidateQueries({
+          queryKey: getReadApplicationRoutesQueryKey(projectId, environmentId, applicationId),
+        });
+      }
     }
     seen.current = deploy;
   }, [deploy, queryClient, projectId, environmentId]);

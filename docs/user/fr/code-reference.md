@@ -63,10 +63,23 @@ Le secret voyage dans l'en-tête `x-apps-secret`, qui n'est jamais journalisé.
 
 Une route qu'un workflow sert est publique tant que vous ne la protégez pas : écrivez
 `access: "key"` dans sa route. Une route protégée ne répond qu'à un appelant qui envoie la clé de
-l'API dans l'en-tête `x-api-key`, et refuse les autres par un 401. La clé est `API_KEY`, dans le
-`.env` de l'application : donnez-la à ceux qui appellent, et gardez-la à part de `ADMIN_API_KEY`, que
-seul l'outil utilise. Sans `API_KEY`, une route protégée refuse tous les appels. L'OpenAPI de
-l'API dit quelles routes demandent la clé.
+l'API dans l'en-tête `x-api-key`, et refuse les autres par un 401. La clé est `API_KEY` : donnez-la
+à ceux qui appellent, et gardez-la à part de `ADMIN_API_KEY`, que seul l'outil utilise. Sans
+`API_KEY`, une route protégée refuse tous les appels. L'OpenAPI de l'API dit quelles routes
+demandent la clé.
+
+| Où                    | Qui règle `API_KEY` et les secrets qu'un module génère                                      |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| Local                 | `pnpm bootstrap`, dans le `.env` de chaque application                                      |
+| Dev                   | L'outil, à chaque déploiement                                                               |
+| Staging et Production | Vous, là où l'application est hébergée : `openssl rand -hex 32` pour chacun, puis gardez-le |
+
+Un module peut demander un secret que personne n'a à choisir, comme `BASIC_AUTH_SECRET`, qui signe
+les jetons de Basic Auth. Il garde la même valeur d'un démarrage à l'autre : les personnes restent
+connectées.
+
+**Envoyer la requête**, dans le mode test, donne à une route protégée la clé de l'application : vous
+n'avez rien à copier.
 
 ## Les tests d'un workflow
 

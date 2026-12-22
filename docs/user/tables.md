@@ -19,7 +19,7 @@ The pencil beside the type changes it. The default stays when it still means the
 
 The key of a table is changed in the Code view.
 
-> If a column may have been renamed rather than deleted and created, the tool asks you. It does not ask about a column you renamed with the tool: its values are kept.
+> If a column may have been renamed rather than deleted and created, the tool asks you. It does not ask about a column you renamed with the tool: its values are kept. When TypeScript does not answer (the branch is not installed yet, or it is not responding), a column renamed in the form is renamed in its file only, and the form says so: the code that reads it is not followed.
 
 ## Uniqueness, indexes and rules
 

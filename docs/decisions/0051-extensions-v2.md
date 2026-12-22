@@ -2,7 +2,8 @@
 
 Date: 20 December 2026. Status: accepted (#764, epic #762). Builds on ADR 0036 (extensions) and
 ADR 0032 (kinds of application); supersedes the idea of #659. How a workflow calls a node, and
-how the runtime of the extensions reaches a project, are replaced by ADR 0068 (built in part).
+how the runtime of the extensions reaches a project, are replaced by ADR 0068 (built in part). ADR 0069
+checks the user and the role of a route against the table of the people of the project.
 
 ## Context
 
@@ -177,3 +178,14 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   existing app the first time a module is added to it.
 - The plan settings bound the number of plans: a setting that would need more becomes a variable.
 - The design and its steps are in epic #762.
+
+## Who generates a secret (2026-12-22)
+
+A repository never holds a secret, so `generate` is applied where the application runs, not at the
+install: the lock file records the length, Dev derives the value from the admin key of the
+environment (stable from one start to the next, and the same in every application), and
+`pnpm bootstrap` makes it for Local. Staging and Production are set by the person. For a project
+whose lock predates the length, Dev reads it from the imported manifest; Local needs the module
+installed or updated again, or the value written by hand. That is final: `pnpm bootstrap` runs in the
+project, without the tool or its manifests, and writing the length into old locks would take a commit
+in every project for a value one line of `.env` gives.

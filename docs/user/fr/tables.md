@@ -19,7 +19,7 @@ Le crayon à côté du type le change. La valeur par défaut reste quand elle ve
 
 La clé d'une table se change dans la vue Code.
 
-> Si une colonne a pu être renommée plutôt que supprimée puis créée, l'outil vous le demande. Il ne le demande pas pour une colonne renommée avec l'outil : ses valeurs sont gardées.
+> Si une colonne a pu être renommée plutôt que supprimée puis créée, l'outil vous le demande. Il ne le demande pas pour une colonne renommée avec l'outil : ses valeurs sont gardées. Quand TypeScript ne répond pas (la branche n'est pas encore installée, ou il ne répond plus), une colonne renommée dans le formulaire l'est dans son fichier seulement, et le formulaire le dit : le code qui la lit n'est pas suivi.
 
 ## Unicité, index et règles
 
