@@ -920,7 +920,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
   });
 
   // The jobs are in memory: an update of the tool between a commit and the end of its deploy left
-  // Dev on the commit before, with nothing running and nothing said (RéseauPrêt, point 40).
+  // Dev on the commit before, with nothing running and nothing said (#1263).
   describe("when the executor restarts before a deploy of Dev ends", () => {
     const deploys = async (id: string) =>
       (await call("get", `/v1/projects/${id}/jobs`).query({ kind: "dev" }).expect(200)).body
@@ -1267,6 +1267,58 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
           .expect(202);
         expect(writing).toMatchObject({ status: "queued" });
         await deploy(id);
+
+        await app.close();
+        await start();
+
+        await vi.waitFor(
+          async () => {
+            const { body } = await call("get", `/v1/projects/${id}/jobs`)
+              .query({ kind: "dev" })
+              .expect(200);
+            expect(body.jobs[0]).toMatchObject({ held: "migration", commit: second });
+          },
+          { timeout: 30_000, interval: 100 },
+        );
+        expect((await dev(id)).commit).toBe(first);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+
+    it("holds it too when an earlier job of the branch ended meanwhile", async () => {
+      const id = randomUUID();
+      await call("put", `/v1/projects/${id}/workspace`).send({ defaultBranch: "dev" }).expect(201);
+      const base = withDb("v1", "first");
+      const first = await commit(id, "dev", null, {
+        ...base,
+        // Slow enough for the next commit and its jobs to be asked while it runs.
+        "packages/db/generate.cjs": `setTimeout(() => {\n${base["packages/db/generate.cjs"]}}, 3_000);\n`,
+        "packages/db/migrations/first/migration.sql": "-- first\n",
+      });
+      const before = await redeploy(id);
+      expect(before.job.status).toBe("passed");
+      const ask = async () =>
+        (
+          await request(app.getHttpServer())
+            .post(`/v1/projects/${id}/jobs`)
+            .set("Authorization", `Bearer ${SECRET}`)
+            .send({ kind: "migrations", branch: "dev", message: "chore: migration", author })
+            .expect(202)
+        ).body as { id: string };
+      try {
+        const earlier = await ask();
+        await running(id, earlier.id, 2);
+        const second = await commit(id, "dev", first, {
+          ...withDb("v2", "second"),
+          "state.txt": "stuck\n",
+        });
+        // Behind the earlier job: a build that does not end, then the job of this commit.
+        const { body: stuck } = await deploy(id);
+        await ask();
+        await deploy(id);
+        expect((await ended(id, earlier.id)).status).toBe("passed");
+        await running(id, stuck.job.id, 2);
 
         await app.close();
         await start();

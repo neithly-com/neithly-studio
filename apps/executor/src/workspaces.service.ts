@@ -1022,12 +1022,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     if (input.repair) await this.repairMigrations(projectId, { ...input, ...input.repair });
     const job = newJob(branch, "migrations");
     if (input.hints && input.hints.length > 0) job.hints = input.hints;
+    // On the board first: the end of an earlier job, seeing it, leaves its record alone.
+    this.board.add(projectId, job);
     // Kept as not written until it ends: a restart forgets it, and the deploy of Dev it makes
     // again would run the code without its migration.
     await this.devStore.update(() =>
       this.devStore.keepUnwritten(projectId, interrupted(job, head)),
     );
-    this.board.add(projectId, job);
     const work = this.workFolder(projectId, branch);
     void this.locks.run(`${projectId}#work`, async () => {
       await this.runJob(projectId, job, {
@@ -1061,6 +1062,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         },
         commit: () => this.commitMigrations(projectId, job, work, input),
       });
+      // One that failed before it read the branch is kept all the same, in place of the
+      // placeholder, which would say at the next start that a restart interrupted it.
+      if (!this.stopping && !this.closing.has(projectId) && job.status === "failed") {
+        job.commit ??= head;
+      }
       await this.keepUnwritten(projectId, job);
     });
     return job;
@@ -1070,7 +1076,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private async keepUnwritten(projectId: string, job: Job) {
     if (job.commit === null) return;
     try {
-      await this.devStore.update(() => this.devStore.keepUnwritten(projectId, job));
+      await this.devStore.update(async () => {
+        // A later job of the branch has its own record there: the end of this one keeps it.
+        const later = this.board
+          .list(projectId, job.branch, "migrations")
+          .some(({ id, status }) => id !== job.id && (status === "queued" || status === "running"));
+        if (!later) await this.devStore.keepUnwritten(projectId, job);
+      });
     } catch (error) {
       this.logger.warn(`Migrations of ${projectId} not kept: ${(error as Error).message}`);
     }
