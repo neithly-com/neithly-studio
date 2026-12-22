@@ -63,4 +63,12 @@ describe("a foreign key refused, said by its columns", () => {
       "Une valeur renvoie à une ligne qui n'existe pas dans la table liée (works_client_id_clients_id_fk).",
     );
   });
+
+  it("says a row others keep with `on delete restrict` as it says any row others point to", () => {
+    const refused = (setting: string) =>
+      `update or delete on table "clients" violates ${setting}foreign key constraint "works_client_id_clients_id_fk" on table "works"`;
+    const said = postgresRefusal(refused(""));
+    expect(said).toBeDefined();
+    expect(postgresRefusal(refused("RESTRICT setting of "))).toBe(said);
+  });
 });

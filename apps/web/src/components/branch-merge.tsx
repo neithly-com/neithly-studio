@@ -15,15 +15,17 @@ import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
 import { ConfirmHeading } from "#src/components/confirmation";
 import { LoadError } from "#src/components/load-state";
+import { readDevAgain } from "#src/components/plan-follows-dev";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { readApplicationsAgain } from "#src/lib/applications-read";
+import { hideToast, showToast } from "#src/lib/toasts";
 
 /** What merging does, by the state of the two branches (the words of the requests of ADR 0029). */
 const EFFECT = wordsOf<BranchComparison["state"]>(
@@ -85,7 +87,7 @@ export function BranchMergeDialog({
   onOpenChange: (open: boolean) => void;
   finalFocus?: RefObject<HTMLElement | null>;
 }) {
-  const { t } = useTranslation(["requests", "editor"]);
+  const { t } = useTranslation(["requests", "editor", "common"]);
   const id = useId();
   const queryClient = useQueryClient();
   const field = useRef<HTMLInputElement>(null);
@@ -148,6 +150,13 @@ export function BranchMergeDialog({
             void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(project.id) });
             void queryClient.invalidateQueries({ queryKey: getListJobsQueryKey(project.id) });
             void readApplicationsAgain(queryClient, project.id);
+            // A Dev of the target deploys: its badge shows now, not at its next read.
+            readDevAgain(queryClient, project);
+            showToast("branch-merge", {
+              text: t("merge.done", { source, target }),
+              closeLabel: t("common:actions.close"),
+              onClose: () => hideToast("branch-merge"),
+            });
             setTyped("");
             onOpenChange(false);
           } catch (error) {
@@ -158,7 +167,12 @@ export function BranchMergeDialog({
           }
         }}
       >
-        <ConfirmHeading title={t("branchMerge.title", { source })} target={source} risk="warning" />
+        <ConfirmHeading
+          title={t("branchMerge.title", { source })}
+          target={source}
+          // Nothing to watch for when the target only moves forward: no warning then.
+          risk={compared?.state === "fast_forward" ? "merge" : "warning"}
+        />
         <Field>
           <FieldLabel htmlFor={`${id}-target`}>{t("branchMerge.target")}</FieldLabel>
           <BranchSelect
@@ -241,14 +255,14 @@ export function BranchMergeDialog({
           </Field>
         )}
         {failure !== undefined && <Said>{failure}</Said>}
-        <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+        <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("back")}
           </Dialog.Close>
           <Button ref={settledFocus} type="submit" disabled={!exact || !able || busy}>
             <GitMerge aria-hidden /> {busy ? t("merge.merging") : t("merge.action")}
           </Button>
-        </div>
+        </DialogActions>
         {environment !== undefined && <TypeAllHint done={exact}>{t("merge.typeAll")}</TypeAllHint>}
       </form>
     </DialogShell>

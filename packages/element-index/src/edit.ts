@@ -18,7 +18,7 @@ import { Refusal, Writer } from "./edit-writer";
 import type { KnownElement } from "./resolve";
 import { say } from "./say";
 import { parseErrors, sourceOf } from "./syntax";
-import type { DbConnective, DbOperator, FieldType, Reference } from "./types";
+import type { DbConnective, DbOperator, Reference, SchemaField } from "./types";
 
 // What the editor changes in a workflow, written as small changes of its text where the index
 // says each part is (ADR 0019, revised 2026-11-25): the rest of the file stays as it is written.
@@ -73,8 +73,9 @@ export type NewPart =
   | { kind: "step"; name: string; does: "count"; table: Imported }
   /**
    * A step that runs the node `node` of the module `extension` (ADR 0051), through what
-   * `src/extensions.ts` of the app exports, its input given each field with an empty value of its
-   * type: its drawer gives the rest. What it gives is kept under the step's name.
+   * `src/extensions.ts` of the app exports: the function `call` when it has it (ADR 0068), else
+   * `runExtensionNode`. Its input is given each required field with an empty value where its type
+   * has one: its drawer gives the rest. What it gives is kept under the step's name.
    */
   | {
       kind: "step";
@@ -82,7 +83,8 @@ export type NewPart =
       does: "node";
       extension: string;
       node: string;
-      fields: readonly { name: string; type: FieldType }[];
+      call?: { object: string; function: string };
+      fields: readonly Pick<SchemaField, "name" | "type" | "array" | "optional">[];
     }
   | { kind: "step"; name: string; does: "sum"; table: Imported; column: string }
   /**
@@ -101,6 +103,7 @@ export type NewPart =
   /** A bare `return {};`: its drawer gives what it returns. */
   | { kind: "return" }
   | { kind: "group"; key: string }
+  | { kind: "transaction"; key: string }
   /** `condition` is code: one expression, refused otherwise. */
   | { kind: "if"; condition: string }
   | { kind: "try" }
@@ -251,9 +254,9 @@ export type ValueInput =
 
 /**
  * What a field belongs to: what an emission sends, what a wait matches, an HTTP request, the
- * columns a database step writes.
+ * columns a database step writes, what a node of an extension is given.
  */
-export type FieldsIn = "payload" | "match" | "headers" | "body" | "values";
+export type FieldsIn = "payload" | "match" | "headers" | "body" | "values" | "input";
 
 /** An edit of the values of a part, made in edit-values.ts. */
 export type ValueEdit =
@@ -265,6 +268,7 @@ export type ValueEdit =
    * undefined; the object goes with its last field, but what an emission sends stays `{}`).
    * Or a column an insert or an update writes (`values`, made in edit-database.ts): an insert's
    * last one taken off leaves `{}`, every column with its default; an update keeps its last one.
+   * Or a field of the input of a node (`input`), which stays `{}` without its last one.
    */
   | ({ kind: "field"; in: FieldsIn; name: string; value: ValueInput | undefined } & PartAt)
   /**
@@ -516,6 +520,7 @@ function make(writer: Writer, edit: Edit) {
     case "column-add":
     case "column-optional":
     case "column-remove":
+    case "column-name":
     case "documentation":
     case "column-constraints":
     case "column-unique":
@@ -619,6 +624,7 @@ function nameOf(part: NewPart): string | undefined {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return part.key;
     case "for":
       return part.item;
@@ -636,6 +642,7 @@ function named(part: NewPart, name: string): NewPart {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return { ...part, key: name };
     case "for":
       return { ...part, item: name };

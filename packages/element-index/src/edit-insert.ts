@@ -2,7 +2,13 @@ import type { SyntaxNode } from "@lezer/common";
 
 import type { Imported, NewPart, PartPlace } from "./edit";
 import { ensureImport, importsFor, LINE_WIDTH, syncImports } from "./edit-imports";
-import { checkMethodName, checkSiblings, checkVariable, prefixAt } from "./edit-names";
+import {
+  checkMethodName,
+  checkSiblings,
+  checkVariable,
+  prefixAt,
+  transactionAt,
+} from "./edit-names";
 import {
   checkDuration,
   checkExpression,
@@ -19,22 +25,31 @@ import {
   statementOf,
   type Writer,
 } from "./edit-writer";
-import type { WorkflowIn } from "./read-file";
+import { importsOf, type WorkflowIn } from "./read-file";
 import { say } from "./say";
 import { argumentsOf, children, ifBranches, importedBy, switchCases } from "./syntax";
 import type { FieldType, OutlineNode } from "./types";
-import { functionParts } from "./workflow";
+import { EXTENSIONS_MODULE, functionParts } from "./workflow";
 
 // Adding a part: its statement, written at the indentation of where it goes, the method of a new
 // step, and what it imports.
 
-/** The branches each part that holds others has: none for a group or a loop, whose block is one. */
+/** The branches each part that holds others has: none for a group, a transaction or a loop, whose block is one. */
 const BRANCHES: Partial<Record<OutlineNode["kind"], readonly string[]>> = {
   group: [],
+  transaction: [],
   for: [],
   try: ["try", "catch", "finally"],
   if: ["then", "else"],
 };
+
+/** Why each part a transaction does not take is refused in one. */
+const IN_TRANSACTION = {
+  sleep: "part.transactionSleep",
+  wait: "part.transactionWait",
+  launch: "part.transactionLaunch",
+  transaction: "part.transactionNested",
+} as const;
 
 export function insertPart(writer: Writer, place: PartPlace, part: NewPart) {
   let workflow: WorkflowIn;
@@ -110,11 +125,12 @@ const keepsWhatItGives = (part: NewPart) =>
     part.does === "sum" ||
     part.does === "node");
 
-/** An empty value of a field of a node's input, for its drawer to change: none for code. */
+/**
+ * An empty value of a field of a node's input, for its drawer to change. None for a choice, a date
+ * or code: the call does not type check until the field is given (ADR 0068).
+ */
 const EMPTY: Partial<Record<FieldType, string>> = {
   text: '""',
-  enum: '""',
-  date: '""',
   number: "0",
   boolean: "false",
   object: "{}",
@@ -208,11 +224,29 @@ function checkPart(
   if ((part.kind === "sleep" || part.kind === "wait") && workflow.indexed.trigger.type === "http") {
     refuse(part.kind === "sleep" ? say("part.httpSleep") : say("part.httpWait"));
   }
+  // Nor in a transaction, which stays open while its block runs (ADR 0062).
+  if (
+    (part.kind === "sleep" ||
+      part.kind === "wait" ||
+      part.kind === "launch" ||
+      part.kind === "transaction") &&
+    transactionAt(workflow, at) !== undefined
+  ) {
+    refuse(say(IN_TRANSACTION[part.kind]));
+  }
   switch (part.kind) {
     case "step":
       if (workflow.body) checkMethodName(writer, workflow, part.name);
       siblings(part.name);
       if (part.does === "http") checkMethod(part.method);
+      // Another file of the project may export that name: ensureImport would take it for this one.
+      if (part.does === "node" && part.call) {
+        const { object } = part.call;
+        const from = importsOf(writer.source)[object];
+        if (from !== undefined && from !== EXTENSIONS_MODULE) {
+          refuse(say("file.importsName", { name: object }));
+        }
+      }
       if (isDatabaseStep(part)) {
         if (!IDENTIFIER.test(part.table.local)) {
           refuse(say("database.notTable", { name: part.table.local }));
@@ -239,6 +273,7 @@ function checkPart(
       checkDuration(part.duration, "duration");
       break;
     case "group":
+    case "transaction":
       checkKey(part.key);
       siblings(part.key);
       break;
@@ -307,7 +342,8 @@ function statementLines(part: NewPart, workflow: WorkflowIn): string[] {
     case "fail":
       return [`throw new WorkflowError(${part.status}, ${quoted(part.message)});`];
     case "group":
-      return [`await group(${quoted(part.key)}, async () => {});`];
+    case "transaction":
+      return [`await ${part.kind}(${quoted(part.key)}, async () => {});`];
     case "if":
       return [`if (${part.condition}) {`, "}"];
     case "try":
@@ -409,7 +445,8 @@ function blockFor(
     refuse(say("part.noBranch", { branch }));
   }
   switch (node.kind) {
-    case "group": {
+    case "group":
+    case "transaction": {
       const call = writer.syntaxAt(at, "CallExpression");
       const body = functionParts(argumentsOf(call)[1], writer.source)?.body;
       if (body?.name !== "Block") {
@@ -600,12 +637,16 @@ function addStepMethod(
       lines = body(`await ${db}.update(${part.table.local}).set({});`);
       break;
     case "node": {
-      const given = part.fields.flatMap((field) =>
-        EMPTY[field.type] === undefined ? [] : [`${field.name}: ${EMPTY[field.type]}`],
-      );
+      const given = part.fields.flatMap((field) => {
+        const empty = field.array ? "[]" : EMPTY[field.type];
+        if (field.optional || empty === undefined) return [];
+        return [`${IDENTIFIER.test(field.name) ? field.name : quoted(field.name)}: ${empty}`];
+      });
       const input = given.length === 0 ? "{}" : `{ ${given.join(", ")} }`;
       lines = body(
-        `return runExtensionNode(${quoted(part.extension)}, ${quoted(part.node)}, ${input});`,
+        part.call
+          ? `return ${part.call.object}.${part.call.function}(${input});`
+          : `return runExtensionNode(${quoted(part.extension)}, ${quoted(part.node)}, ${input});`,
       );
       break;
     }

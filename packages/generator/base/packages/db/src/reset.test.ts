@@ -42,6 +42,9 @@ describe("« Réinitialiser la base » of the test mode", () => {
       await tx.execute(
         sql`insert into wf.event_occurrences (event_id, payload) select id, '{}'::jsonb from wf.events where name = ${event}`,
       );
+      await tx.execute(
+        sql`insert into wf.idempotency_keys (slug, key, request_hash, state, holder, expires_at) values (${name}, 'k-1', 'h', 'done', gen_random_uuid(), now() + interval '1 day')`,
+      );
       // end piece:engine
 
       await resetDatabase(tx);
@@ -50,6 +53,7 @@ describe("« Réinitialiser la base » of the test mode", () => {
       // piece:engine
       expect(await count(tx, sql`select count(*) from wf.event_occurrences`)).toBe(0);
       expect(await count(tx, sql`select count(*) from wf.runs`)).toBe(0);
+      expect(await count(tx, sql`select count(*) from wf.idempotency_keys`)).toBe(0);
       // What the code declares stays: the engine of each app synced it at its start.
       expect(await count(tx, sql`select count(*) from wf.events where name = ${event}`)).toBe(1);
       // end piece:engine

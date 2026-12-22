@@ -98,6 +98,22 @@ export interface HttpRequest {
   body?: Fields | { value: Value };
 }
 
+/**
+ * What a step that runs a node of an extension calls (ADR 0068): the function of the node,
+ * `BasicAuth.hashPassword({ password })`, or `runExtensionNode("…", "…", { password })`.
+ */
+export interface NodeCall {
+  /** Where the call is: its values read the names there ({@link ScopeName}). */
+  at: Location;
+  /** The names of the function: the project says which node it is (`src/extensions.ts`). */
+  calls?: { object: string; function: string };
+  /** The package of its extension and the name of the node; none until the project names them. */
+  extension?: string;
+  node?: string;
+  /** What it is given; its code when it is no object of plain properties. */
+  input?: Fields;
+}
+
 /** An argument of a call to a step written as a method, under the parameter it fills. */
 export interface StepInput {
   /**
@@ -338,8 +354,16 @@ export type OutlineNode =
       cases: SwitchCase[];
     }
   | { kind: "fail"; at: Location; status?: number; message?: string; asCode?: AsCode }
-  /** `leaves`: the key of the group a return in its function leaves; the run goes on after it. */
-  | { kind: "return"; at: Location; value: string; payload?: Fields; leaves?: string }
+  /** `leaves`: the key of the group or transaction a return in its function leaves; the run goes on after it. */
+  | {
+      kind: "return";
+      at: Location;
+      value: string;
+      payload?: Fields;
+      leaves?: string;
+      /** What it leaves is a transaction, which then commits; not a group. */
+      leavesTransaction?: true;
+    }
   | { kind: "code"; at: Location };
 
 /** A case of a `switch`: its labels as written (`"a"`), `default` among them or not. */
@@ -377,6 +401,8 @@ export type KeyedNode = {
       skipWith?: string;
       /** What an HTTP step sends. */
       request?: HttpRequest;
+      /** The node of an extension it runs, and what it gives it. */
+      node?: NodeCall;
       /**
        * What the call of a step written as a method gives it (`this.label(input.order_id)`); none
        * when it takes nothing, and for a step that undoes, which the engine calls.
@@ -409,6 +435,8 @@ export type KeyedNode = {
     }
   /** `group(name, …)`: its name prefixes the keys of what it holds, and bounds `rollback()`. */
   | { kind: "group"; body: OutlineNode[] }
+  /** `transaction(name, …)`: a group whose steps commit together, or not at all (ADR 0062). */
+  | { kind: "transaction"; body: OutlineNode[] }
 );
 
 /** A setting of a workflow the reader reads as a literal. */
@@ -742,6 +770,17 @@ export interface IndexedNode {
   icon?: string;
   /** The fields of its input, read as an event's schema. */
   schema?: SchemaShape;
+  /** The function each application calls it by; none in one written before ADR 0068. */
+  calledAs?: { app: string; object: string; function: string }[];
+}
+
+/** A function an application calls a node by, as its `src/extensions.ts` exports it. */
+export interface NodeFunction {
+  app: string;
+  object: string;
+  function: string;
+  extension: string;
+  node: string;
 }
 
 export type IndexedElement =
@@ -794,6 +833,8 @@ export interface IndexedFile {
   flows?: CodeFlow[];
   /** A controller's routes, in the order Nest registers them; none in another file. */
   routes?: IndexedRoute[];
+  /** What the `src/extensions.ts` of an application exports for the nodes; none in another file. */
+  nodeFunctions?: NodeFunction[];
   modules: IndexedModule[];
   /** The names this file imports, and where from. */
   imports: Record<string, string>;

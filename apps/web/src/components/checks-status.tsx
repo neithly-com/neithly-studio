@@ -50,7 +50,7 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
@@ -204,9 +204,9 @@ export function JobDialog({
           </li>
         ))}
       </ol>
-      <div className="flex justify-end">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("common:actions.close")}</Dialog.Close>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }
@@ -1160,12 +1160,15 @@ function MigrationWarnings({
 export function MigrationsStatus({
   projectId,
   branch,
+  dev,
   asked = false,
   onAsked,
   onOpen,
 }: {
   projectId: string;
   branch: string;
+  /** The Dev that runs this branch, if one does. */
+  dev?: { id: string } | undefined;
   /** A link of the console leads to it: it opens as soon as it is read. */
   asked?: boolean;
   /** Told once it took that in: the address need not ask again. */
@@ -1194,6 +1197,8 @@ export function MigrationsStatus({
   const [starting, setStarting] = useState(false);
   const [failure, setFailure] = useState<string>();
   const latest = latestMigration(jobs.data);
+  // A Dev deployed since, on this branch, has applied it: nothing is left to check.
+  const deployedSince = useReadDev(projectId, dev?.id ?? "", { query: { enabled: !!dev } }).data;
   // Nothing before the first one. A read that fails says nothing either: the checks beside read
   // the same route of the executor, and say it.
   if (latest === undefined) return null;
@@ -1222,6 +1227,10 @@ export function MigrationsStatus({
     latest.steps.find((step) => step.name === "commit")?.output ?? "",
   )?.[1];
   const warnings = latest.status === "passed" ? (latest.warnings ?? []) : [];
+  const applied =
+    deployedSince?.job?.status === "passed" &&
+    deployedSince.branch === branch &&
+    Date.parse(deployedSince.deployedAt ?? "") > Date.parse(latest.endedAt ?? "");
   const badge: { tone: Tone; icon: ReactNode; word?: string; message: string } = running(latest)
     ? {
         tone: "neutral",
@@ -1229,7 +1238,7 @@ export function MigrationsStatus({
         word: t("migration.running"),
         message: t("migration.runningAt", { step: stepAt(latest) }),
       }
-    : latest.status === "passed" && warnings.length > 0
+    : latest.status === "passed" && warnings.length > 0 && !applied
       ? {
           tone: "warning",
           icon: <TriangleAlert aria-hidden />,

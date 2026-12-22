@@ -27,6 +27,7 @@ import { useTranslation, Trans } from "react-i18next";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { pieceRefusal, useMissingPieces } from "#src/components/missing-pieces";
 import {
   readShown,
   saveCreation,
@@ -39,7 +40,7 @@ import {
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { Segmented } from "#src/components/ui/segmented";
@@ -121,6 +122,7 @@ export function NewWorkflowDialog({
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
 
   const slug = typedSlug ?? slugOf(name);
   const routePath = typedPath ?? `/${slug}`;
@@ -235,6 +237,13 @@ export function NewWorkflowDialog({
     if (placeProblem !== undefined || problem !== undefined || modulePath === undefined) return;
     setSending(true);
     try {
+      // First: the files of the element are written over what the piece brings.
+      try {
+        await pieces.add();
+      } catch (error) {
+        setFailure(t("failed", { reason: pieceRefusal(error) }));
+        return;
+      }
       // Read again as they are now, once what their panes save is saved: the module may have
       // changed since the window opened, and a save landing after would write over the new list.
       const moduleSettled = await settledFile(projectId, branch, modulePath);
@@ -539,15 +548,16 @@ export function NewWorkflowDialog({
             </p>
           </div>
         )}
+        {pieces.note}
         <FormError message={shown} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending || placeProblem !== undefined || !module.data}>
             {sending ? t("common:creating") : t("create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

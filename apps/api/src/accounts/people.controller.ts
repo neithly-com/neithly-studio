@@ -67,18 +67,19 @@ export class PeopleController {
     return { people: await this.people.list() };
   }
 
-  /** Their role, at once: the next request of that person is read with the new one. */
+  /** Their role and their projects, at once: the next request of that person is read with them. */
   @Patch("people/:accountId")
   @AdminOnly()
   @SerializeOptions({ schema: personSchema })
   @ApiOkResponse({ standardSchema: personSchema.meta({ id: "Person" }) })
   @ApiConflictResponse({ description: "It would leave the tool with no admin" })
+  @ApiNotFoundResponse({ description: "No such person, or a project that is gone" })
   setPersonRole(
     @Param({ schema: personParams }) { accountId }: z.output<typeof personParams>,
-    @Body({ schema: newRoleSchema }) { role }: z.output<typeof newRoleSchema>,
+    @Body({ schema: newRoleSchema }) body: z.output<typeof newRoleSchema>,
     @Req() request: SignedInRequest,
   ) {
-    return this.people.setRole(accountId, role, request.account);
+    return this.people.setRole(accountId, body, request.account);
   }
 
   @Post("people/:accountId/disable")
@@ -190,17 +191,17 @@ export class PeopleController {
     return { invitations: await this.people.pending() };
   }
 
-  /** The link is in the answer, once: only its hash is kept. */
   @Post("invitations")
   @AdminOnly()
   @SerializeOptions({ schema: createdInvitationSchema })
   @ApiCreatedResponse({ standardSchema: createdInvitationSchema.meta({ id: "CreatedInvitation" }) })
+  @ApiNotFoundResponse({ description: "A project that is gone" })
   createInvitation(
-    @Body({ schema: newInvitationSchema }) { role }: z.output<typeof newInvitationSchema>,
+    @Body({ schema: newInvitationSchema }) body: z.output<typeof newInvitationSchema>,
     @Req() request: SignedInRequest,
   ) {
     // The guard let an admin through: the account is there.
-    return this.people.invite(request.account!, role);
+    return this.people.invite(request.account!, body);
   }
 
   @Delete("invitations/:invitationId")

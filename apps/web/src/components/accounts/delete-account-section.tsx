@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
+import { UserX } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +9,12 @@ import {
   useDeleteOwnAccount,
   useReadSession,
 } from "#src/api/generated/api";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { errorMessage, FormError } from "#src/components/form";
 import { Section } from "#src/components/settings-rows";
 import { Button } from "#src/components/ui/button";
@@ -19,9 +26,10 @@ import { Input } from "#src/components/ui/input";
  * asked again. The last admin cannot leave: the API says so, in words the dialog shows.
  */
 export function DeleteAccountSection() {
-  const { t } = useTranslation(["accounts", "common"]);
+  const { t } = useTranslation(["accounts", "common", "shell"]);
   const queryClient = useQueryClient();
-  const hasPassword = useReadSession().data?.account?.hasPassword;
+  const account = useReadSession().data?.account;
+  const hasPassword = account?.hasPassword;
   const remove = useDeleteOwnAccount();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
@@ -49,12 +57,16 @@ export function DeleteAccountSection() {
         }}
         className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
       >
-        <Dialog.Title className="text-base font-semibold">
-          {t("accounts:danger.dialogTitle")}
-        </Dialog.Title>
-        <Dialog.Description className="text-sm text-muted-foreground">
-          {t("accounts:danger.dialogBody")}
-        </Dialog.Description>
+        <ConfirmHeading title={t("accounts:danger.dialogTitle")} target={account?.email} />
+        <Consequences>
+          <Consequence tone="lost" alert title={t("shell:confirmation.lost")}>
+            {[t("accounts:danger.lostSignedOut"), t("accounts:danger.lostAccount")]}
+          </Consequence>
+          <Consequence tone="kept" title={t("shell:confirmation.kept")}>
+            {t("accounts:danger.kept")}
+          </Consequence>
+          <Consequence tone="note">{t("accounts:danger.final")}</Consequence>
+        </Consequences>
         {hasPassword && (
           <Input
             type="password"
@@ -66,7 +78,7 @@ export function DeleteAccountSection() {
           />
         )}
         <FormError message={problem} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <ConfirmActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={remove.isPending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
@@ -90,9 +102,10 @@ export function DeleteAccountSection() {
               )
             }
           >
+            <UserX aria-hidden />
             {t("accounts:danger.confirm")}
           </Button>
-        </div>
+        </ConfirmActions>
       </DialogShell>
     </Section>
   );

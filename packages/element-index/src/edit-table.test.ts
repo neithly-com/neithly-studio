@@ -497,3 +497,30 @@ describe("a private column (#953, R52)", () => {
     );
   });
 });
+
+// A column renamed where TypeScript does not answer (not installed, not responding): the key of
+// its property alone, which is all a column added a moment ago has to rename.
+describe("a column renamed in its file only", () => {
+  it("changes the key of its property and nothing else", () => {
+    const withNew = edited(chantiers, {
+      kind: "column-add",
+      table: 0,
+      column: { name: "column_1", type: "string" },
+    });
+    expect(
+      edited(withNew, { kind: "column-name", at: at(withNew, "column_1"), name: "location" }),
+    ).toBe(withNew.replace("column_1:", "location:"));
+  });
+
+  it("refuses a name another column has, a name SQL cannot take, and the key", () => {
+    expect(
+      refusal(chantiers, { kind: "column-name", at: at(chantiers, "adresse"), name: "nom" }),
+    ).toBe("The table already has its column nom.");
+    expect(
+      refusal(chantiers, { kind: "column-name", at: at(chantiers, "adresse"), name: "a b" }),
+    ).toContain("a b");
+    expect(refusal(chantiers, { kind: "column-name", at: at(chantiers, "id"), name: "uid" })).toBe(
+      "The key of the table is changed in the Code view.",
+    );
+  });
+});

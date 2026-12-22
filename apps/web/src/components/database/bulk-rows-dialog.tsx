@@ -8,7 +8,7 @@ import { readBulkRows, ROWS_PER_REQUEST, rowsLeft } from "#src/components/databa
 import { sqlToCsv } from "#src/components/database/import-sql";
 import { RELATIONS_REVISION } from "#src/components/database/relations";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Textarea } from "#src/components/ui/textarea";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { cn } from "#src/lib/utils";
@@ -285,7 +285,7 @@ export function BulkRowsDialog({
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+      <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
         {byPackets ? (
           <Button
             variant="ghost"
@@ -312,7 +312,7 @@ export function BulkRowsDialog({
                 : t("bulk.addRows")}
           </Button>
         )}
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }

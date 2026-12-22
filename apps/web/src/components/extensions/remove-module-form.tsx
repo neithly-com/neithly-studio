@@ -5,6 +5,12 @@ import { useTranslation } from "react-i18next";
 
 import { previewProjectExtensionRemoval, removeProjectExtension } from "#src/api/generated/api";
 import type { AddedExtension, ExtensionItem, Project } from "#src/api/generated/api.schemas";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { errorMessage } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
@@ -65,6 +71,7 @@ export function RemoveModuleForm({
     }
   };
 
+  const tables = shown?.tables.map((table) => table.name).join(", ") ?? "";
   return (
     <form
       className="flex min-h-0 flex-col gap-4"
@@ -73,77 +80,83 @@ export function RemoveModuleForm({
         if (ready) void remove();
       }}
     >
-      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto text-sm" data-scroll="">
+      <ConfirmHeading
+        risk="warning"
+        title={t("remove.question", { name: extension.name, project: project.name })}
+        target={extension.id}
+      />
+      <Consequences>
         {shown === undefined ? (
-          <p className="text-muted-foreground" role={preview.isError ? "alert" : undefined}>
+          <p
+            className="px-1 text-sm text-muted-foreground"
+            role={preview.isError ? "alert" : undefined}
+          >
             {preview.isError
               ? t("add.previewFailed", { reason: errorMessage(preview.error as Error) })
               : t("add.previewing")}
           </p>
         ) : shown.problems.length > 0 ? (
-          <ul role="alert" className="flex flex-col gap-1 text-destructive">
-            {shown.problems.map((problem) => (
-              <li key={problem}>{problem}</li>
-            ))}
-          </ul>
+          <Consequence tone="lost" alert label={t("remove.problems")}>
+            {shown.problems}
+          </Consequence>
         ) : (
           <>
-            <p>{t("remove.files", { count: removed, branch })}</p>
-            {shown.tables.length > 0 && (
-              <p>
-                {deleteTables
-                  ? t("remove.tablesDropped", {
-                      tables: shown.tables.map((table) => table.name).join(", "),
-                    })
-                  : t("remove.tablesKept", {
-                      tables: shown.tables.map((table) => table.name).join(", "),
-                    })}
-              </p>
+            <Consequence tone="lost" title={t("remove.leaves")}>
+              {[
+                t("remove.files", { count: removed, branch }),
+                ...(deleteTables && shown.tables.length > 0
+                  ? [t("remove.tablesDropped", { tables })]
+                  : []),
+              ]}
+            </Consequence>
+            {shown.tables.length > 0 && !deleteTables && (
+              <Consequence tone="kept" title={t("remove.stays")}>
+                {t("remove.tablesKept", { tables })}
+              </Consequence>
             )}
             {shown.warnings.length > 0 && (
-              <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-                {shown.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
+              <Consequence tone="note" label={t("remove.warnings")}>
+                {shown.warnings}
+              </Consequence>
             )}
           </>
         )}
-        {(shown?.tables.length ?? 0) > 0 && (
-          <label className="flex items-center gap-2">
-            <Checkbox
-              checked={deleteTables}
-              disabled={busy}
-              onChange={(event) => {
-                setDeleteTables(event.target.checked);
-                setConfirm("");
-              }}
-            />
-            {t("remove.deleteTables")}
+      </Consequences>
+      {(shown?.tables.length ?? 0) > 0 && (
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={deleteTables}
+            disabled={busy}
+            onChange={(event) => {
+              setDeleteTables(event.target.checked);
+              setConfirm("");
+            }}
+          />
+          {t("remove.deleteTables")}
+        </label>
+      )}
+      {deleteTables && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={typed} className="sr-only">
+            {t("remove.typeName", { name: extension.id })}
           </label>
-        )}
-        {deleteTables && (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={typed} className="text-sm">
-              {t("remove.typeName", { name: extension.id })}
-            </label>
-            <Input
-              id={typed}
-              value={confirm}
-              autoComplete="off"
-              spellCheck={false}
-              disabled={busy}
-              onChange={(event) => setConfirm(event.target.value)}
-            />
-          </div>
-        )}
-      </div>
+          <Input
+            id={typed}
+            value={confirm}
+            placeholder={t("remove.typeName", { name: extension.id })}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={busy}
+            onChange={(event) => setConfirm(event.target.value)}
+          />
+        </div>
+      )}
       {failure !== undefined && (
         <p role="alert" className="text-sm text-destructive">
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
+      <ConfirmActions>
         <Button type="button" variant="ghost" disabled={busy} onClick={onBack}>
           {t("remove.back")}
         </Button>
@@ -153,7 +166,7 @@ export function RemoveModuleForm({
         <Button type="submit" variant="destructive" disabled={!ready || busy}>
           {busy ? t("remove.busy") : t("remove.confirm")}
         </Button>
-      </div>
+      </ConfirmActions>
     </form>
   );
 }

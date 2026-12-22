@@ -8,7 +8,6 @@ import { ApiKeysSection } from "#src/components/accounts/api-keys-section";
 import { DeleteAccountSection } from "#src/components/accounts/delete-account-section";
 import { GithubSection } from "#src/components/accounts/github-section";
 import { PasskeysSection } from "#src/components/accounts/passkeys-section";
-import { PasswordSection } from "#src/components/accounts/password-section";
 import { ProfileSection } from "#src/components/accounts/profile-section";
 import { SessionsSection } from "#src/components/accounts/sessions-section";
 import { useSignOut } from "#src/components/accounts/use-sign-out";
@@ -59,7 +58,6 @@ function AccountPage() {
         </div>
 
         <ProfileSection />
-        <PasswordSection />
         <PasskeysSection />
         <GithubSection />
         <SessionsSection />

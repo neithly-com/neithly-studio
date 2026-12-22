@@ -40,6 +40,7 @@ import { z } from "zod";
 
 import { ADMIN } from "#src/admin/admin.controller";
 import { AdminKeyGuard } from "#src/admin/admin.guard";
+import { API_KEY_HEADER } from "#src/apps/api-key.guard";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV, testModeOpen } from "#src/env";
 import { ENGINE, WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/workflows.module";
@@ -103,7 +104,8 @@ const startBody = z.object({ workflow: z.string().min(1), input: z.unknown() });
 const startedResponse = z.object({ id: z.uuid() }).meta({ id: "AdminTestStarted" });
 /** No body at all: to its end. */
 const resumeBody = z
-  .object({
+  // Strict here: the pipe of the app does not see through the default.
+  .strictObject({
     /** Until the next step only. */
     step: z.boolean().optional(),
   })
@@ -211,6 +213,7 @@ export class AdminTestController {
     @Inject(DB) private readonly db: Db,
     @Inject(WORKFLOW_CATALOG) private readonly catalog: WorkflowCatalog,
     @Inject(HttpAdapterHost) private readonly adapter: HttpAdapterHost,
+    @Inject(ENV) private readonly env: ApiEnv,
   ) {}
 
   private get tools() {
@@ -347,6 +350,12 @@ export class AdminTestController {
         ([name]) => !OWN_HEADERS.has(name.toLowerCase()),
       ),
     );
+    // The console has no field for the key of the app: a route marked `access: key` would refuse
+    // every try. Whoever holds ADMIN_API_KEY, the test mode open, runs its workflows already.
+    const own = Object.keys(headers).some((name) => name.toLowerCase() === API_KEY_HEADER);
+    if (this.env.API_KEY !== undefined && !own) {
+      headers[API_KEY_HEADER] = this.env.API_KEY;
+    }
     const hasBody = request.body !== undefined && request.method !== "GET";
     const started = performance.now();
     let response: Response;
@@ -399,7 +408,11 @@ export class AdminTestController {
 /** A refusal of the engine as an answer: an input or a payload its schema refuses is a 400. */
 function refusalOf(error: unknown) {
   if (error instanceof z.ZodError) {
-    return new BadRequestException(error.issues.map((issue) => issue.message).join("; "));
+    // Each with its field: « Obligatoire; Obligatoire » said nothing of which (demo apps).
+    const said = error.issues.map((issue) =>
+      issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message,
+    );
+    return new BadRequestException(said.join("; "));
   }
   return error;
 }

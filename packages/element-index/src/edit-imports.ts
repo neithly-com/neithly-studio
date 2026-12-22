@@ -5,7 +5,7 @@ import { declaredNames } from "./edit-names";
 import { quoted, refuse, type Writer } from "./edit-writer";
 import { say } from "./say";
 import { findAll, importedBy, inlineType, readsName, within } from "./syntax";
-import { ENGINE_MODULE } from "./workflow";
+import { ENGINE_MODULE, EXTENSIONS_MODULE } from "./workflow";
 
 // The imports of a workflow file, as an edit changes them: a new part imports what it uses, and a
 // removal takes out the names nothing reads any more. Each import is written as the formatter
@@ -15,8 +15,6 @@ import { ENGINE_MODULE } from "./workflow";
 export const LINE_WIDTH = 100;
 /** Where `httpRequest` comes from. */
 const RUNTIME_MODULE = "@repo/workflow/runtime";
-/** The nodes of the modules of an app, as the tool lists them in it. */
-const EXTENSIONS_MODULE = "#src/extensions";
 /** Where the operators of a `where` come from (database.ts says it too; it imports this file). */
 const DRIZZLE_MODULE = "drizzle-orm";
 
@@ -34,7 +32,7 @@ export function importsFor(part: NewPart): [string, string][] {
         ...(part.does === "http" ? [["httpRequest", RUNTIME_MODULE] as [string, string]] : []),
         // What the tool writes in each app that has a module (ADR 0051).
         ...(part.does === "node"
-          ? [["runExtensionNode", EXTENSIONS_MODULE] as [string, string]]
+          ? [[part.call?.object ?? "runExtensionNode", EXTENSIONS_MODULE] as [string, string]]
           : []),
         ...("table" in part ? [[part.table.local, part.table.from] as [string, string]] : []),
         // The condition a delete starts with, which holds no row.
@@ -63,6 +61,8 @@ export function importsFor(part: NewPart): [string, string][] {
       return [["WorkflowError", ENGINE_MODULE]];
     case "group":
       return [["group", ENGINE_MODULE]];
+    case "transaction":
+      return [["transaction", ENGINE_MODULE]];
     // A value: Nest reads the class of a constructor parameter when the code runs.
     case "call":
       return [[part.function.local, part.function.from]];

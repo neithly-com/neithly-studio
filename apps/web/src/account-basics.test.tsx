@@ -48,6 +48,7 @@ describe("the profile and the password", () => {
   it("changes the name", async () => {
     const sent = account();
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Modifier Nom" }).click();
     await screen.getByLabelText("Nom", { exact: true }).fill("Ada L.");
     await screen.getByRole("button", { name: "Enregistrer le nom" }).click();
     await expect
@@ -58,6 +59,7 @@ describe("the profile and the password", () => {
   it("changes the address with the current password", async () => {
     const sent = account();
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Modifier Adresse e-mail" }).click();
     await screen.getByLabelText("Adresse e-mail").fill("ada@new.example");
     await screen
       .getByLabelText("Mot de passe actuel, pour confirmer le changement")
@@ -77,6 +79,7 @@ describe("the profile and the password", () => {
   it("changes the password with the current one, and says why a weak one is refused", async () => {
     const sent = account();
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Modifier Mot de passe" }).click();
     await screen.getByLabelText("Mot de passe actuel", { exact: true }).fill("correct horse");
     await screen.getByLabelText("Nouveau mot de passe").fill("short");
     await screen.getByRole("button", { name: "Changer le mot de passe" }).click();
@@ -101,6 +104,7 @@ describe("the profile and the password", () => {
   it("sends the new password and the current one", async () => {
     const sent = account();
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Modifier Mot de passe" }).click();
     await screen.getByLabelText("Mot de passe actuel", { exact: true }).fill("correct horse");
     await screen.getByLabelText("Nouveau mot de passe").fill("a brand new secret");
     await screen.getByRole("button", { name: "Changer le mot de passe" }).click();
@@ -115,9 +119,26 @@ describe("the profile and the password", () => {
       ]);
   });
 
+  it("shows the lines as text, opens a form on Edit and closes it on Cancel", async () => {
+    account();
+    const screen = await renderApp("/account");
+    await expect.element(screen.getByText("ada@example.com").first()).toBeVisible();
+    await expect.element(screen.getByLabelText("Adresse e-mail")).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Modifier Adresse e-mail" }).click();
+    await expect.element(screen.getByLabelText("Adresse e-mail")).toBeVisible();
+    // The keyboard follows: into the form it opens, back to the button when it closes.
+    await expect.element(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
+    await screen.getByRole("button", { name: "Annuler" }).click();
+    await expect.element(screen.getByLabelText("Adresse e-mail")).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Modifier Adresse e-mail" }))
+      .toHaveFocus();
+  });
+
   it("asks no current password of an account that has none, and offers to set one", async () => {
     const sent = account({ ...signedIn, account: { ...ADA, hasPassword: false } });
     const screen = await renderApp("/account");
+    await screen.getByRole("button", { name: "Définir un mot de passe" }).click();
     await expect.element(screen.getByText(/Ce compte n'a pas de mot de passe/)).toBeVisible();
     await expect
       .element(screen.getByLabelText("Mot de passe actuel", { exact: true }))
@@ -227,6 +248,8 @@ describe("the sessions, the activity and leaving", () => {
     const sent = account();
     const screen = await renderApp("/account");
     await screen.getByRole("button", { name: "Supprimer mon compte" }).click();
+    await expect.element(screen.getByText("Ce qui est perdu")).toBeVisible();
+    await expect.element(screen.getByText("Ce qui reste")).toBeVisible();
     await screen.getByLabelText("Votre mot de passe").fill("correct horse");
     await screen.getByRole("button", { name: "Supprimer le compte" }).click();
     await expect
@@ -305,6 +328,7 @@ describe("what an admin does to a person", () => {
     avatarUrl: null,
     createdAt: at,
     disabled: false,
+    projectIds: [],
   };
 
   function people(disabled = false) {
@@ -313,7 +337,9 @@ describe("what an admin does to a person", () => {
     worker.use(
       http.get("*/session", () => HttpResponse.json(signedIn)),
       http.get("*/people", () =>
-        HttpResponse.json({ people: [{ ...ADA, createdAt: at, disabled: false }, grace] }),
+        HttpResponse.json({
+          people: [{ ...ADA, createdAt: at, disabled: false, projectIds: [] }, grace],
+        }),
       ),
       http.post("*/people/:id/password-reset", async ({ request, params }) => {
         sent.push({
@@ -341,12 +367,16 @@ describe("what an admin does to a person", () => {
     return sent;
   }
 
+  /** Picks an action in the « … » of Grace. */
+  async function act(screen: Awaited<ReturnType<typeof renderApp>>, action: string) {
+    await screen.getByRole("button", { name: "Actions pour Grace Hopper" }).click();
+    await screen.getByRole("menuitem", { name: action }).click();
+  }
+
   it("makes a reset link, shows it once, and can force the reset", async () => {
     const sent = people();
     const screen = await renderApp("/people");
-    await screen
-      .getByRole("button", { name: "Réinitialiser le mot de passe de Grace Hopper" })
-      .click();
+    await act(screen, "Réinitialiser le mot de passe");
     await screen.getByLabelText(/Arrêter le mot de passe actuel/).click();
     await screen.getByRole("button", { name: "Faire un lien" }).click();
     await expect
@@ -360,10 +390,10 @@ describe("what an admin does to a person", () => {
   it("disables a person after a confirmation, and enables them again", async () => {
     const sent = people();
     const screen = await renderApp("/people");
-    await screen.getByRole("button", { name: "Désactiver Grace Hopper" }).click();
+    await act(screen, "Désactiver le compte");
     await screen.getByRole("button", { name: "Désactiver", exact: true }).click();
     await expect.element(screen.getByText("Désactivé", { exact: true })).toBeVisible();
-    await screen.getByRole("button", { name: "Réactiver Grace Hopper" }).click();
+    await act(screen, "Réactiver le compte");
     await expect
       .poll(() => sent.map(({ path }) => path.split("/").at(-1)))
       .toEqual(["disable", "enable"]);
@@ -374,13 +404,25 @@ describe("what an admin does to a person", () => {
     const sent = people();
     const screen = await renderApp("/people");
     await expect
-      .element(screen.getByRole("button", { name: "Passer le rôle d'admin à Ada Lovelace" }))
+      .element(screen.getByRole("button", { name: "Actions pour Ada Lovelace" }))
       .not.toBeInTheDocument();
-    await screen.getByRole("button", { name: "Passer le rôle d'admin à Grace Hopper" }).click();
-    await screen.getByRole("button", { name: "Passer le rôle", exact: true }).click();
+    await act(screen, "Transmettre le rôle d'admin");
+    await screen.getByRole("button", { name: "Transmettre le rôle", exact: true }).click();
     await expect
       .poll(() => sent)
       .toEqual([{ method: "POST", path: `${GRACE.id}/hand-over`, body: null }]);
+  });
+
+  it("does not offer the admin role to a disabled account, which the API refuses", async () => {
+    people(true);
+    const screen = await renderApp("/people");
+    await screen.getByRole("button", { name: "Actions pour Grace Hopper" }).click();
+    await expect
+      .element(screen.getByRole("menuitem", { name: "Réactiver le compte" }))
+      .toBeVisible();
+    expect(
+      screen.getByRole("menuitem", { name: "Transmettre le rôle d'admin" }).elements(),
+    ).toHaveLength(0);
   });
 
   it("shows the activity of everyone, with who it is about", async () => {

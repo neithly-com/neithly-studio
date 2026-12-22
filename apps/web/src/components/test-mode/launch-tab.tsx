@@ -1,5 +1,5 @@
 import { pathParametersOf, type SchemaField } from "@repo/element-index";
-import { Ban } from "lucide-react";
+import { Ban, Plus, X } from "lucide-react";
 import { type ReactNode, type SetStateAction, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -18,6 +18,7 @@ import { useTestAction } from "#src/components/test-mode/use-test-action";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
+import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
@@ -326,6 +327,76 @@ function PathParameter({
   );
 }
 
+interface Header {
+  id: number;
+  name: string;
+  value: string;
+}
+
+/** As the tool takes them (`testRequestSchema`). */
+const HEADER_NAME = /^[A-Za-z0-9-]+$/;
+
+/** The headers of a request: a link until one is added, then a row each. */
+function RequestHeaders({
+  headers,
+  onChange,
+  badName,
+}: {
+  headers: Header[];
+  onChange: (headers: Header[]) => void;
+  badName: boolean;
+}) {
+  const { t } = useTranslation("testMode");
+  const change = (id: number, part: Partial<Header>) =>
+    onChange(headers.map((header) => (header.id === id ? { ...header, ...part } : header)));
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      {headers.length > 0 && <span className="text-sm font-medium">{t("headers.title")}</span>}
+      {headers.map((header, at) => (
+        <div
+          key={header.id}
+          className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2"
+        >
+          <Input
+            aria-label={t("headers.name", { number: at + 1 })}
+            aria-invalid={header.name !== "" && !HEADER_NAME.test(header.name)}
+            value={header.name}
+            spellCheck={false}
+            autoComplete="off"
+            className="font-mono"
+            onChange={(event) => change(header.id, { name: event.target.value })}
+          />
+          <Input
+            aria-label={t("headers.value", { number: at + 1 })}
+            value={header.value}
+            spellCheck={false}
+            autoComplete="off"
+            className="font-mono"
+            onChange={(event) => change(header.id, { value: event.target.value })}
+          />
+          <IconButton
+            label={t("headers.remove", { number: at + 1 })}
+            onClick={() => onChange(headers.filter((other) => other.id !== header.id))}
+          >
+            <X aria-hidden />
+          </IconButton>
+        </div>
+      ))}
+      {badName && <FieldError errors={[{ message: t("headers.badName") }]} />}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-ml-2 text-muted-foreground"
+        onClick={() =>
+          onChange([...headers, { id: (headers.at(-1)?.id ?? 0) + 1, name: "", value: "" }])
+        }
+      >
+        <Plus aria-hidden /> {t("headers.add")}
+      </Button>
+    </div>
+  );
+}
+
 /** Sends a request to the route of the workflow, through the admin API of its app. */
 function RequestLaunch({
   tested,
@@ -370,6 +441,11 @@ function RequestLaunch({
       return name === undefined ? segment : encodeURIComponent(values[name] ?? "");
     })
     .join("/");
+  const [headers, setHeaders] = useKept<Header[]>(kept, `${keep}:headers`, () => []);
+  // A row left without a name is not sent.
+  const named = headers.filter((header) => header.name !== "");
+  const badName = named.some((header) => !HEADER_NAME.test(header.name));
+  const sentHeaders = Object.fromEntries(named.map((header) => [header.name, header.value]));
   const example = route?.body?.schema ? exampleOf(route.body.schema as JsonSchema) : undefined;
   // Typed, the body stays; until then, the example of the route as it comes.
   const [typed, setTyped] = useKept<string | undefined>(kept, `${keep}:body`, () => undefined);
@@ -378,10 +454,10 @@ function RequestLaunch({
   const json = parsed(text);
   const withBody = method !== "GET" && method !== "DELETE";
   // What the request is now, to tell whether the answer shown is its own.
-  const asked = `${method} ${sentPath}${withBody ? ` ${text}` : ""}`;
+  const asked = `${method} ${sentPath} ${JSON.stringify(sentHeaders)}${withBody ? ` ${text}` : ""}`;
   const [answer, setAnswer] = useState<{ asked: string; is: TestAnswer }>();
   const send = () => {
-    if (withBody && !json.ok) return;
+    if ((withBody && !json.ok) || badName) return;
     if (empty.length > 0) {
       setAskedValues(true);
       return;
@@ -395,6 +471,7 @@ function RequestLaunch({
         {
           method,
           path: sentPath,
+          ...(named.length > 0 && { headers: sentHeaders }),
           ...(withBody && json.ok && json.value !== undefined ? { body: json.value } : {}),
         },
       );
@@ -465,6 +542,7 @@ function RequestLaunch({
           ))}
         </div>
       )}
+      <RequestHeaders headers={headers} onChange={setHeaders} badName={badName} />
       {withBody && (
         <JsonField
           label={t("request.body")}
@@ -475,7 +553,7 @@ function RequestLaunch({
         />
       )}
       <div>
-        <Button disabled={request.busy || (withBody && !json.ok)} onClick={send}>
+        <Button disabled={request.busy || (withBody && !json.ok) || badName} onClick={send}>
           {t("request.send")}
         </Button>
       </div>
@@ -554,7 +632,10 @@ export function LaunchTab({
   pending = 0,
   kept,
   eventFields,
+  running,
 }: {
+  /** The code the environment runs, above the workflow. */
+  running?: ReactNode;
   tested: TestedEnvironment;
   workflows: TestWorkflow[];
   /** What was typed to launch each workflow: kept by the test mode while another is chosen. */
@@ -586,6 +667,7 @@ export function LaunchTab({
   if (!workflow) {
     return (
       <div className="flex flex-col gap-3">
+        {running}
         <p className="text-sm text-muted-foreground">
           {t("launch.none", { environment: tested.name })}
         </p>
@@ -599,6 +681,7 @@ export function LaunchTab({
   const keep = `${tested.environmentId}\u0000${workflow.slug}`;
   return (
     <div className="flex flex-col gap-4">
+      {running}
       {uncommitted}
       <Field>
         <FieldLabel htmlFor={id}>{t("common:words.workflow")}</FieldLabel>

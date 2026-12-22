@@ -6,40 +6,59 @@
     "reader": "Reader"
   },
   "roleHints": {
-    "admin": "Does everything, and manages the people.",
-    "developer": "Builds: edits the code, deploys, acts on the runs.",
-    "reader": "Reads everything and changes nothing."
+    "admin": "Sees every project, creates them and manages the people.",
+    "developer": "Edits the code, deploys and acts on the runs of their projects.",
+    "reader": "Reads their projects and changes nothing."
   },
-  "role": "Role of {{name}}",
   "you": "you",
   "loading": "Loading the people…",
   "failed": "The people could not be read.",
   "list": "Members",
-  "since": "Since {{date}}",
   "remove": {
-    "label": "Remove {{name}}",
+    "label": "Remove from the tool",
     "title": "Remove {{name}}?",
     "body": "{{name}} is signed out at once and can no longer sign in. What they made in the projects stays.",
     "confirm": "Remove",
     "failed": "{{name}} could not be removed: {{reason}}"
   },
-  "roleFailed": "The role of {{name}} could not be changed: {{reason}}",
+  "access": {
+    "edit": "Change the access of {{name}}",
+    "title": "Access of {{name}}",
+    "role": "Role",
+    "projects": "Projects",
+    "chosen_one": "{{count, number}} chosen",
+    "chosen_other": "{{count, number}} chosen",
+    "adminSeesAll": "An admin sees every project, those to come included.",
+    "search": "Search for a project",
+    "noMatch": "No project has this name.",
+    "noneYet": "The tool has no project yet.",
+    "everyProject": "Every project",
+    "noProject": "No project",
+    "failed": "The access of {{name}} could not be changed: {{reason}}"
+  },
   "invite": {
     "title": "Invite someone",
-    "hint": "Make a link for a role and give it to the person, as you like: no email is sent. It works once, for {{days}} days.",
-    "role": "Role of the person",
-    "create": "Make a link",
-    "failed": "The link could not be made: {{reason}}",
-    "link": "The link, shown this once",
+    "hint": "The person will see these projects only. No email is sent: you give the link yourself.",
+    "hintNoProject": "With no project chosen, the person will see none. No email is sent: you give the link yourself.",
+    "hintAdmin": "No email is sent: you give the link yourself.",
+    "create": "Create the link",
+    "failed": "The link could not be created: {{reason}}",
+    "ready": "The link is ready",
     "copy": "Copy the link",
-    "shownOnce": "The link is shown only now: copy it, the tool keeps no copy of it. Closing this box hides it for good."
+    "until": "It works once, until {{date}}. You will find it again in “Invitations waiting”."
   },
   "pending": {
-    "title": "Links waiting",
-    "none": "No link is waiting.",
-    "entry": "{{role}}, until {{date}}",
-    "revoke": "Revoke the link for {{role}}, until {{date}}",
-    "failed": "The link could not be revoked: {{reason}}"
+    "title": "Invitations waiting",
+    "hint": "A link works once, for {{days}} days. Only admins see this page.",
+    "loading": "Loading the invitations…",
+    "unread": "The invitations could not be read.",
+    "none": "No invitation is waiting.",
+    "entry": "{{role}} invitation",
+    "made": "Created by {{name}} on {{date}} · expires {{when}}",
+    "copy": "Copy the link of the {{role}} invitation of {{date}}",
+    "unreadable": "This link is from before the update: it still works, but can no longer be shown.",
+    "revoke": "Revoke the {{role}} invitation of {{date}}",
+    "failed": "The invitation could not be revoked: {{reason}}"
   },
   "accept": {
     "title": "Join the tool",
@@ -87,7 +106,10 @@
       "save": "Change the address",
       "saved": "Address changed.",
       "same": "This is already your address."
-    }
+    },
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "editField": "Edit {{field}}"
   },
   "password": {
     "title": "Password",
@@ -99,7 +121,8 @@
     "save": "Change the password",
     "saveNew": "Set a password",
     "saved": "Password changed. The other devices are signed out.",
-    "savedNew": "Password set."
+    "savedNew": "Password set.",
+    "none": "None set"
   },
   "sessions": {
     "title": "Open sessions",
@@ -155,10 +178,13 @@
     "hint": "Deletes your account, its sessions, passkeys and API keys. What you made in the projects stays. The last admin cannot leave: hand the role over first.",
     "button": "Delete my account",
     "dialogTitle": "Delete your account?",
-    "dialogBody": "This cannot be undone. You are signed out at once.",
     "password": "Your password",
     "confirm": "Delete the account",
-    "failed": "The account could not be deleted: {{reason}}"
+    "failed": "The account could not be deleted: {{reason}}",
+    "lostSignedOut": "You are signed out at once.",
+    "lostAccount": "Your account, its sessions, passkeys and API keys.",
+    "kept": "What you did in the projects.",
+    "final": "This cannot be undone. The last admin cannot leave: pass the role to someone first."
   },
   "reset": {
     "title": "Choose a new password",
@@ -173,7 +199,7 @@
     "disabled": "Disabled",
     "actions": "Actions for {{name}}",
     "reset": {
-      "label": "Reset the password of {{name}}",
+      "label": "Reset the password",
       "title": "Reset the password of {{name}}",
       "body": "Make a link that lets {{name}} choose a new password. It works once, for {{minutes}} minutes. No email is sent: give it as you like.",
       "make": "Make a link",
@@ -186,18 +212,18 @@
       "failed": "The link could not be made: {{reason}}"
     },
     "disable": {
-      "label": "Disable {{name}}",
+      "label": "Disable the account",
       "title": "Disable {{name}}?",
       "body": "{{name}} is signed out at once and cannot sign in, by password, passkey, GitHub or API key, until you enable the account again. Nothing they made is lost.",
       "confirm": "Disable",
       "failed": "{{name}} could not be disabled: {{reason}}"
     },
     "enable": {
-      "label": "Enable {{name}}",
+      "label": "Enable the account",
       "failed": "{{name}} could not be enabled: {{reason}}"
     },
     "handOver": {
-      "label": "Hand the admin role over to {{name}}",
+      "label": "Hand the admin role over",
       "title": "Hand the admin role over to {{name}}?",
       "body": "{{name}} becomes an admin and you become a developer, at once. You cannot undo it yourself.",
       "confirm": "Hand over",

@@ -76,7 +76,7 @@ const MIGRATION_MESSAGE = "chore: first database migration";
 
 type Row = typeof repositoriesTable.$inferSelect;
 
-const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
+export const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
   ["api", "tooling/rspack-config/package.json"],
   ["database", "packages/db/package.json"],
   ["engine", "packages/workflow/package.json"],
@@ -334,6 +334,29 @@ export class RepositoryService {
       written.push({ path: file.path, content: file.content, baseSha });
     }
     return written;
+  }
+
+  /**
+   * The files of a monorepo with these applications and these pieces, by path: each application
+   * as `applicationFiles` writes it, its tests after those of the ones before.
+   */
+  async filesOf(
+    title: string,
+    apps: readonly { id: string; port: number }[],
+    pieces: readonly Piece[],
+  ) {
+    const options = { base: this.base };
+    const [first, ...others] = apps;
+    const files = await toolFiles(title, first ? [first] : [], options, pieces);
+    const all = new Map(files.map((file) => [file.path, file.content]));
+    const before = first ? [first.id] : [];
+    for (const app of others) {
+      for (const file of await applicationFiles(title, app, before, options, pieces)) {
+        all.set(file.path, file.content);
+      }
+      before.push(app.id);
+    }
+    return all;
   }
 
   /**

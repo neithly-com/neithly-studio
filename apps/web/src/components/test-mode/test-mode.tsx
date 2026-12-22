@@ -1,8 +1,8 @@
 import type { SchemaField } from "@repo/element-index";
 import { Link } from "@tanstack/react-router";
-import { FlaskConical, Unplug } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { FlaskConical, LoaderCircle, Unplug } from "lucide-react";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   advanceTestRun,
@@ -12,12 +12,15 @@ import {
   useListEnvironmentRuns,
   useListEnvironmentWorkflows,
   useListTestEmissions,
+  useReadDev,
   useReadEnvironmentPlan,
 } from "#src/api/generated/api";
 import type { AdminRun, Project, ProjectEnvironmentsItem } from "#src/api/generated/api.schemas";
+import { running } from "#src/components/checks-status";
 import { FormError } from "#src/components/form";
 import { StateBlock } from "#src/components/load-state";
 import { useLocalKey } from "#src/components/local-link";
+import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
 import { RunTimeline } from "#src/components/run-timeline";
 import { Diagnosis } from "#src/components/run/diagnosis";
 import { RunFacts } from "#src/components/run/run-facts";
@@ -33,6 +36,7 @@ import {
 } from "#src/components/test-mode/launch-tab";
 import { TestDock } from "#src/components/test-mode/test-dock";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
+import { Time } from "#src/components/time";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { PageTabs } from "#src/components/ui/page-tabs";
@@ -42,7 +46,7 @@ import { POLL_MS } from "#src/lib/polling";
 import { usePreference } from "#src/lib/preferences";
 import { actionsOf } from "#src/lib/runs/run-actions";
 import { useRun, useStep } from "#src/lib/runs/run-queries";
-import { isFinal, problemOf } from "#src/lib/runs/runs";
+import { failureIn, isFinal, problemOf } from "#src/lib/runs/runs";
 import {
   closedText,
   type TestedApi,
@@ -56,6 +60,7 @@ import {
   untestable,
 } from "#src/lib/runs/test-mode";
 import { useEngineNow } from "#src/lib/time";
+import { cn } from "#src/lib/utils";
 
 /** The runs the test mode lists: the last ones, the newest first. */
 const RECENT_RUNS = 20;
@@ -216,6 +221,8 @@ function Tested({
   const { t } = useTranslation(["testMode", "common"]);
   const { projectId, environmentId } = tested;
   const plan = useReadEnvironmentPlan(projectId, environmentId, { query: { staleTime: 30_000 } });
+  // A commit or a merge deploys Dev again: what was read of the code before is read again.
+  usePlanFollowsDev(tested, { deployedByTool: !tested.local });
   // A launch: read at the pace of a run for a while, the timer started again by each launch.
   const panel = useDrawerWidth("test");
   const [launches, setLaunches] = useState(0);
@@ -304,6 +311,10 @@ function Tested({
   const [choice, setChoice] = useState<{ slug: string; file: string | undefined }>();
   const chosenWorkflow =
     choice !== undefined && choice.file === source.file ? choice.slug : source.opened;
+  // Once a workflow is chosen, the run shown is one of its own, or none: that of another stayed
+  // (demo apps, 2026-12-22). A launch or a run chosen in the list shows any.
+  const [onlyChosen, setOnly] = useState<{ slug: string; file: typeof source.file }>();
+  const only = onlyChosen && onlyChosen.file === source.file ? onlyChosen.slug : undefined;
   // What was typed to launch each workflow, kept while another is chosen (J40).
   const [kept] = useState(() => new Map<string, unknown>());
   // Counts the workflows enabled again: the refusals said while one was disabled go with it, the
@@ -345,10 +356,11 @@ function Tested({
   const showNewest = () => {
     setChosenRun(undefined);
     setChosenStep(undefined);
+    setOnly(undefined);
     readEagerly();
   };
   const inRequest = workflows.some((workflow) => workflow.inRequest);
-  const runId = chosenRun ?? listed[0]?.id;
+  const runId = chosenRun ?? listed.find((run) => !only || run.workflow === only)?.id;
   const lastPayloadOf = (event: string) =>
     emissions.data?.emissions.findLast((emission) => emission.event === event)?.payload;
 
@@ -381,6 +393,19 @@ function Tested({
               }}
               onLaunched={showNewest}
             />
+          ) : only !== undefined && runs.data !== undefined ? (
+            <p className={PLACEHOLDER}>
+              <Trans
+                t={t}
+                i18nKey={
+                  workflows.find((workflow) => workflow.slug === only)?.inRequest
+                    ? "runs.noneOfInRequest"
+                    : "runs.noneOf"
+                }
+                values={{ workflow: only }}
+                components={{ code: <code className="font-mono" /> }}
+              />
+            </p>
           ) : (
             <p className={PLACEHOLDER}>
               {t("runs.shownHere")}
@@ -405,10 +430,16 @@ function Tested({
                 content: (
                   <LaunchTab
                     key={enabledAgain}
+                    running={tested.local ? null : <RunningCode tested={tested} />}
                     tested={tested}
                     workflows={workflows}
                     chosen={chosenWorkflow}
-                    onChoose={(slug) => setChoice({ slug, file: source.file })}
+                    onChoose={(slug) => {
+                      setChoice({ slug, file: source.file });
+                      setOnly({ slug, file: source.file });
+                      setChosenRun(undefined);
+                      setChosenStep(undefined);
+                    }}
                     kept={kept}
                     eventFields={source.eventFields}
                     lastPayloadOf={lastPayloadOf}
@@ -454,6 +485,7 @@ function Tested({
         runs={runs}
         chosenRun={runId}
         onChooseRun={(id) => {
+          setOnly(undefined);
           setChosenRun(id);
           setChosenStep(undefined);
         }}
@@ -468,6 +500,46 @@ function Tested({
         }
       />
     </div>
+  );
+}
+
+/**
+ * Which code the test mode drives on Dev: the commit it runs, or the one it is deploying. Dev takes
+ * a minute or two after a commit, during which nothing said the workflows were the old ones.
+ */
+function RunningCode({ tested }: { tested: TestedEnvironment }) {
+  const { t } = useTranslation("testMode");
+  // The read `usePlanFollowsDev` keeps fresh.
+  const dev = useReadDev(tested.projectId, tested.environmentId, { query: { retry: false } });
+  const job = dev.data?.job;
+  const deploying = running(job);
+  // A deploy that waits its turn has no commit yet: the head of the branch is what it takes.
+  const commit = deploying ? (job?.commit ?? dev.data?.head) : dev.data?.commit;
+  if (!dev.data || !commit) return null;
+  const values = {
+    environment: tested.name,
+    branch: deploying ? job?.branch : dev.data.branch,
+    commit: commit.slice(0, 7),
+  };
+  return (
+    <p role="status" className="flex items-baseline gap-2 text-xs text-muted-foreground">
+      {deploying ? (
+        <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin self-center" />
+      ) : (
+        <span aria-hidden className="size-2 shrink-0 rounded-full bg-status-completed" />
+      )}
+      <span>
+        <Trans
+          t={t}
+          i18nKey={deploying ? "running.deploying" : "running.code"}
+          values={values}
+          components={{
+            code: <code className="font-mono text-foreground" />,
+            when: <Time value={dev.data.deployedAt} />,
+          }}
+        />
+      </span>
+    </p>
   );
 }
 
@@ -566,9 +638,55 @@ function TestRun({
       </div>
       <FormError message={action.failure} />
       {absent && <Diagnosis run={data} absentIn={tested.name} />}
+      <RunOutcome run={data} />
       <RunFacts run={data} now={now} />
       <RunTimeline run={data} now={now} selected={step} onSelect={onStep} />
     </div>
+  );
+}
+
+/** What a run was given, and what it gave or why it failed: read here, not only in the console. */
+function RunOutcome({ run }: { run: AdminRun }) {
+  const { t } = useTranslation("testMode");
+  const failure = run.status === "failed" ? failureIn(run) : undefined;
+  const failed = failure && (failure.cause ?? failure.message);
+  const given = run.output !== undefined && run.output !== null;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-3">
+      <OutcomeBlock title={t("runs.input")} value={run.input} />
+      {failed !== undefined ? (
+        <OutcomeBlock title={t("runs.error")} value={failed} failed />
+      ) : (
+        given && <OutcomeBlock title={t("runs.output")} value={run.output} />
+      )}
+    </div>
+  );
+}
+
+function OutcomeBlock({
+  title,
+  value,
+  failed = false,
+}: {
+  title: string;
+  value: unknown;
+  failed?: boolean;
+}) {
+  const heading = useId();
+  return (
+    <section aria-labelledby={heading} className="min-w-0 rounded-lg border bg-card">
+      <h3 id={heading} className="border-b px-3 py-1.5 text-xs font-medium">
+        {title}
+      </h3>
+      <pre
+        className={cn(
+          "max-h-34 overflow-auto px-3 py-2 font-mono text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap",
+          failed && "text-destructive",
+        )}
+      >
+        {typeof value === "string" && failed ? value : (JSON.stringify(value, null, 2) ?? "")}
+      </pre>
+    </section>
   );
 }
 
