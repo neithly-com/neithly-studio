@@ -563,6 +563,13 @@ function exportTable(writer: Writer, name: string) {
   if (exports.some((node) => fromOf(node) === own))
     refuse(say("create.schemaExports", { file: own }));
   const line = `export * from ${quoted(own)};`;
+  // What the schema of a database with no table holds to stay a module: the table takes its place,
+  // and the lint refuses it beside an export.
+  const empty = exports.find((node) => /^export\s*\{\s*\};?$/.test(source.of(node)));
+  if (empty) {
+    writer.change(empty.from, empty.to, line);
+    return;
+  }
   const last = exports.filter((node) => fromOf(node)?.startsWith("./tables/")).at(-1);
   if (last) {
     const end = writer.lineAt(last.to).to;
