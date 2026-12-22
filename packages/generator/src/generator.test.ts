@@ -1812,6 +1812,12 @@ describe("generateMonorepo", () => {
     ]);
   });
 
+  it("runs the tests of the engine after those of the database: both empty its tables", () => {
+    const turbo = JSON.parse(contentOf(checked(), "packages/workflow/turbo.json"));
+
+    expect(turbo.tasks.test.dependsOn).toEqual(migrated);
+  });
+
   it("keeps through the formatter the comments that say why the tests wait", async () => {
     const generated = checked();
 
