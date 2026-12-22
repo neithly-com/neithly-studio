@@ -11,9 +11,12 @@ const ROOT = /\/src\/app\.module\.ts$/;
  * Nest never loads them, so their workflows and routes do not run, and nothing else says so.
  */
 export async function unloadedModules(api: Api, project: string, branch: string) {
-  const { paths } = (await api.get(`${repository(project)}/files`, { branch })) as {
+  const { paths, truncated } = (await api.get(`${repository(project)}/files`, { branch })) as {
     paths: string[];
+    truncated?: boolean;
   };
+  // A list cut short may miss the module that imports another.
+  if (truncated) return [];
   const modules = paths.filter((path) => APP_MODULE.test(path));
   const importers = [
     ...modules,

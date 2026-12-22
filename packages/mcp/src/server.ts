@@ -159,7 +159,8 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
         const steps = await Promise.all(
           answer.steps.map((step, index) =>
             index < STEPS_READ
-              ? api.get(`${path}/steps/${encodeURIComponent(step.key)}`)
+              ? // A step that cannot be read stays as the run lists it: the others are still wanted.
+                api.get(`${path}/steps/${encodeURIComponent(step.key)}`).catch(() => step)
               : Promise.resolve(step),
           ),
         );
