@@ -600,8 +600,8 @@ describe("a new table", () => {
       .toBeVisible();
     // Its key and its date, there from the start; the columns typed go between them.
     const columns = dialog.getByRole("group", { name: "Colonnes" });
-    await expect.element(columns).toMatchTextContent(/id\s*uuid\s*clé/);
-    await expect.element(columns).toMatchTextContent(/created_at\s*date et heure\s*à la création/);
+    await expect.element(columns).toMatchTextContent(/id\s*uuid · clé/);
+    await expect.element(columns).toMatchTextContent(/created_at\s*date et heure/);
     await columns.getByRole("button", { name: "Ajouter une colonne" }).click();
     await expect
       .element(columns.getByRole("textbox", { name: "Nom de la colonne 1" }))
@@ -717,7 +717,6 @@ describe("a new table", () => {
 
     await add("commande_id", "relation");
     await pick(columns.getByRole("combobox", { name: "Vers la table pour commande_id" }), "orders");
-    await expect.element(columns.getByText("par sa clé id")).toBeVisible();
 
     await add("statut", "liste de choix");
     const values = columns.getByRole("group", { name: "Valeurs de statut" });
@@ -755,6 +754,15 @@ describe("a new table", () => {
       .element(columns.getByRole("checkbox", { name: "Facultatif : urgent" }))
       .not.toBeChecked();
     await columns.getByRole("combobox", { name: "Par défaut pour urgent" }).selectOptions("Non");
+    // One column is edited at a time, chosen in the list, which says each in short.
+    await columns.getByRole("button", { name: /^commande_id/ }).click();
+    await columns.getByRole("checkbox", { name: "Unique : commande_id" }).click();
+    await columns
+      .getByRole("combobox", { name: "À la suppression pour commande_id" })
+      .selectOptions("Supprimer aussi ces lignes");
+    await expect
+      .element(columns.getByRole("button", { name: /^commande_id/ }))
+      .toHaveTextContent("commande_id→ orders · unique");
     expect(batches).toEqual([]);
     await dialog.getByRole("textbox", { name: "Nom" }).click();
 
@@ -769,7 +777,7 @@ describe("a new table", () => {
       'export const chantiersStatutEnum = pgEnum("chantiers_statut", ["prévu", "en cours"]);',
     );
     for (const column of [
-      "commande_id: uuid().notNull().references(() => ordersTable.id),",
+      'commande_id: uuid().notNull().unique().references(() => ordersTable.id, { onDelete: "cascade" }),',
       'statut: chantiersStatutEnum().notNull().default("prévu"),',
       "debut: date().notNull(),",
       "montant: numeric({ precision: 12, scale: 2 }).notNull(),",

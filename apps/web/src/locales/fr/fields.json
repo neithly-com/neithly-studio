@@ -135,21 +135,30 @@
     "open": "Documentation de {{name}}"
   },
   "column": {
-    "array": "Une liste de valeurs : {{name}}",
     "add": "Ajouter une colonne",
     "key": "La clé de la table se change dans la vue Code.",
     "name": "Nom de la colonne {{name}}",
     "optional": "Facultatif : {{name}}",
     "remove": "Retirer la colonne {{name}}",
     "title": "Colonnes",
-    "type": "Type de la colonne {{name}}",
     "noTarget": "Aucune table du projet n'a de clé id vers laquelle pointer.",
     "chooseTable": "Choisir une table",
-    "byKey": "par sa clé id",
     "optionalOf": "Facultatif<hidden> : {{name}}</hidden>",
     "toTable": "Vers la table<hidden> pour {{name}}</hidden>",
     "example": "commande_id",
-    "baseName": "colonne"
+    "baseName": "colonne",
+    "nameLabel": "Nom de la colonne<hidden> {{name}}</hidden>",
+    "typeLabel": "Type<hidden> de la colonne {{name}}</hidden>",
+    "uniqueOf": "Unique<hidden> : {{name}}</hidden>",
+    "uniqueWord": "unique",
+    "unnamed": "Colonne {{position}}",
+    "onDelete": "À la suppression<hidden> pour {{name}}</hidden>",
+    "onDeletes": {
+      "refuse": "Refuser",
+      "cascade": "Supprimer aussi ces lignes",
+      "empty": "Vider le champ"
+    },
+    "arrayOf": "Une liste de valeurs<hidden> : {{name}}</hidden>"
   },
   "values": {
     "of": "Valeurs de {{name}}",

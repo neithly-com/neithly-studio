@@ -134,21 +134,30 @@
     "open": "Documentation of {{name}}"
   },
   "column": {
-    "array": "A list of values: {{name}}",
     "add": "Add a column",
     "key": "The key of the table is changed in the Code view.",
     "name": "Name of the column {{name}}",
     "optional": "Optional: {{name}}",
     "remove": "Remove the column {{name}}",
     "title": "Columns",
-    "type": "Type of the column {{name}}",
     "noTarget": "No table of the project has an id key to point at.",
     "chooseTable": "Choose a table",
-    "byKey": "by its id key",
     "optionalOf": "Optional<hidden>: {{name}}</hidden>",
     "toTable": "To the table<hidden> for {{name}}</hidden>",
     "example": "order_id",
-    "baseName": "column"
+    "baseName": "column",
+    "nameLabel": "Column name<hidden> {{name}}</hidden>",
+    "typeLabel": "Type<hidden> of the column {{name}}</hidden>",
+    "uniqueOf": "Unique<hidden>: {{name}}</hidden>",
+    "uniqueWord": "unique",
+    "unnamed": "Column {{position}}",
+    "onDelete": "On delete<hidden> for {{name}}</hidden>",
+    "onDeletes": {
+      "refuse": "Refuse",
+      "cascade": "Delete these rows too",
+      "empty": "Empty the field"
+    },
+    "arrayOf": "A list of values<hidden>: {{name}}</hidden>"
   },
   "values": {
     "of": "Values of {{name}}",

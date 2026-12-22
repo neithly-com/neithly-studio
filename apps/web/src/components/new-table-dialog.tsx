@@ -19,35 +19,18 @@ import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { readShown, saveCreation, settledFile } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
-import {
-  COLUMN_GRID,
-  type ColumnRow,
-  ColumnRows,
-  columnOfRow,
-} from "#src/components/table-columns";
+import { ColumnItem, type ColumnRow, ColumnRows, columnOfRow } from "#src/components/table-columns";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { wordsOf } from "#src/lib/data/type-words";
 import { fileName } from "#src/lib/editor/files";
-import { cn } from "#src/lib/utils";
 
 // « Nouvelle table » (mockup V3-nouvel-element, lot 8 of the big test): its file where the
 // generator writes the tables of a project, whatever the folder chosen, its columns between its
 // key and its date, and its export in the schema drizzle-kit reads. Saved as drafts, all or none.
 // Its migration is written by the tool after the commit, as after any commit that changes tables.
-
-/** A column every new table has, shown where it goes, not typed. */
-function OwnColumn({ name, type, role }: { name: string; type: string; role: string }) {
-  return (
-    <div className={cn(COLUMN_GRID, "px-3 text-sm")}>
-      <code className="font-mono">{name}</code>
-      <span className="text-muted-foreground">{type}</span>
-      <span className="col-span-2 text-xs text-muted-foreground">{role}</span>
-    </div>
-  );
-}
 
 export function NewTableDialog({
   projectId,
@@ -181,7 +164,7 @@ export function NewTableDialog({
       }}
       placement="top"
       // As high as the screen leaves it under its place: its columns scroll, its buttons stay.
-      className="flex max-h-[calc(88svh-1rem)] w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5"
+      className="flex max-h-[calc(88svh-1rem)] w-[min(calc(100vw-2rem),40rem)] max-w-none flex-col gap-4 p-5"
     >
       <div className="flex items-start gap-3">
         <Table aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
@@ -250,14 +233,9 @@ export function NewTableDialog({
             onRowsChange={setRows}
             // A column just added has no name yet: said at the next « Créer », not at once.
             onAdd={() => setTried(false)}
-            before={<OwnColumn name="id" type={wordsOf("uuid")} role={t("table.key")} />}
-            after={
-              <OwnColumn
-                name="created_at"
-                type={wordsOf("datetime")}
-                role={t("table.onCreation")}
-              />
-            }
+            before={<ColumnItem name="id" summary={`${wordsOf("uuid")} · ${t("table.key")}`} />}
+            // Made when the row is: `defaultNow`.
+            after={<ColumnItem name="created_at" summary={wordsOf("datetime")} />}
           />
           {/* Its file once it has a name: « tables/.table.ts » said nothing (J6). */}
           {schema.data && nameValid && (
