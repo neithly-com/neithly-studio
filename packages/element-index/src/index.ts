@@ -184,7 +184,7 @@ export {
 export { inputOf, turnFields, turnProblems } from "./one-at-a-time";
 export { type KnownElement, resolveWorkflow, tableOf } from "./resolve";
 export { UNIQUE_TYPES } from "./schema-fields";
-export { namesAt, toolNames } from "./scope";
+export { namesAt, startingName, toolNames } from "./scope";
 export type * from "./types";
 export { flatConditions, MAX_GROUP_DEPTH } from "./types";
 export { walkOutline } from "./workflow";
