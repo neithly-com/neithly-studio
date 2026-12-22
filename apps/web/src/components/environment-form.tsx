@@ -490,7 +490,7 @@ export function EnvironmentForm({
               </Field>
               <label
                 htmlFor={`${id}-protected`}
-                className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border p-3"
+                className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3"
               >
                 <span className="flex min-w-0 flex-col gap-1">
                   <span id={`${id}-protected-label`} className="text-sm font-medium">
