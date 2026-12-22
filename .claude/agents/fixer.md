@@ -24,7 +24,7 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 6. Update the case status in the test plan (**profile: test plan**) if there is one, and the docs if the visible behaviour changes.
 7. Commits: one per logical change, Conventional Commits (`fix(<scope>): …`).
 8. Open the PR to the integration branch (or to the parent feature branch, per the profile) with the required description sections and `Closes #<n>` (plus `Part of #<n>` for its parent feature, if any).
-9. If the fix needs a design decision with major impact (as defined by the `architect` agent), stop before coding and ask the owner.
+9. If the fix needs a design decision with major impact (as defined by the `architect` agent), stop before coding and ask the owner. **Same for a fix that changes anything the user sees**, however small: unless your prompt says the owner approved a mockup of this change, follow `<second-brain>/resources/dev/maquettes-ui.md`, build the mockup outside the repo, write no UI code, and stop. Return the mockup's path and what changes. Once approved, state "UI mockup approved by the owner" and what it showed in the PR, with no private link.
 10. Once the PR is merged into the integration branch, close the issue (`gh issue close <n> --reason completed`) unless the project closes it automatically (**profile: issue closing**).
 11. Report: PR link, root cause in one sentence, test added. Next step for the main session: run `reviewer` on the PR.
 
