@@ -100,6 +100,23 @@ export const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 
 /** The most files a migrations job commits at once: drizzle-kit writes two per migration. */
 const MAX_MIGRATION_FILES = 1000;
+
+/**
+ * The program that prints where the binary of the project's TypeScript is. TypeScript 7.1 takes
+ * the Node modules it needs as an argument (`getExePath({ fs, module, path, url })`), where 7.0
+ * took none and ignores one: both work given the modules. Called with none, 7.1 threw, the
+ * language server did not start and the console said « not responding ».
+ */
+export const exePathScript = (locate: string) =>
+  [
+    'import fs from "node:fs";',
+    'import module from "node:module";',
+    'import path from "node:path";',
+    'import url from "node:url";',
+    `import exe from ${JSON.stringify(locate)};`,
+    "console.log(exe({ fs, module, path, url }));",
+  ].join(" ");
+
 /** What the element index reads of a branch: its element files and modules, each this small. */
 const INDEX_LIMITS = { files: 2000, bytes: 512 * 1024 };
 /** The most paths the list of a branch's files gives: the palette's, not a copy of the repository. */
@@ -1342,9 +1359,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       return { server, folder };
     } catch (error) {
       done();
-      throw error instanceof LanguageServerRefusal
-        ? error
-        : new LanguageServerRefusal(CLOSE.failed, "failed");
+      if (error instanceof LanguageServerRefusal) throw error;
+      // The console only gets « failed »: the cause is said here, or nobody can find it.
+      this.logger.error(
+        `The language server of ${id} (${name}) did not start: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw new LanguageServerRefusal(CLOSE.failed, "failed");
     }
   }
 
@@ -1443,11 +1463,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         // The binary of TypeScript 7 for this machine, as its own `tsc` finds it.
         const { stdout } = await runCommand(
           process.execPath,
-          [
-            "--input-type=module",
-            "-e",
-            `import exe from ${JSON.stringify(pathToFileURL(locate).href)}; console.log(exe());`,
-          ],
+          ["--input-type=module", "-e", exePathScript(pathToFileURL(locate).href)],
           { cwd: folder, timeoutMs: 30_000, account },
         );
         return {

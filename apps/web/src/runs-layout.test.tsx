@@ -298,11 +298,18 @@ describe("the motion of the list", () => {
     // the icon would turn for it for ever.
     const held: Array<() => void> = [];
     const release = () => held.splice(0).forEach((resolve) => resolve());
+    // The icon turns from the click, before the read it asks for reaches the API: once `holding`
+    // is false, a read that comes after the release is answered too.
+    let holding = true;
+    const releaseAll = () => {
+      holding = false;
+      release();
+    };
     let reads = 0;
     worker.use(
       getListEnvironmentRunsMockHandler(async () => {
         reads += 1;
-        if (reads > 1) {
+        if (reads > 1 && holding) {
           await new Promise<void>((resolve) => {
             held.push(resolve);
           });
@@ -310,7 +317,7 @@ describe("the motion of the list", () => {
         return runs;
       }),
     );
-    onTestFinished(release);
+    onTestFinished(releaseAll);
     const clock = pollingClock();
     const screen = await renderApp(page);
     delete document.documentElement.dataset.motionOff;
@@ -326,7 +333,7 @@ describe("the motion of the list", () => {
     setPreferences({ live: 0 });
     await screen.getByRole("button", { name: "Relire maintenant" }).click();
     await expect.poll(() => moving()).toContain("spin");
-    release();
+    releaseAll();
     // It ends its turn, then stops.
     await expect.poll(() => moving(), { timeout: 2000 }).toEqual([]);
   });
