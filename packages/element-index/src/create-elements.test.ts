@@ -338,20 +338,6 @@ export * from "@repo/workflow/tables";
     columns,
   });
 
-  // The schema of a project with no table keeps `export {};`; left beside the first export it
-  // fails the project's lint (`no-useless-empty-export`), and its checks stay red (live, 2026-12-22).
-  it("replaces the empty export of a schema with no table by the first one", () => {
-    const files = written(
-      createTable(shipments(), {
-        path: SCHEMA_PATH,
-        text: "// Written by the tool: the tables of the project.\nexport {};\n",
-      }),
-    );
-    expect(files.get(SCHEMA_PATH)?.text).toBe(
-      '// Written by the tool: the tables of the project.\nexport * from "./tables/shipments.table";\n',
-    );
-  });
-
   it("goes in the tables of the project with its key, its columns and its date, exported after the other tables", () => {
     const table = shipments([
       { name: "order_id", type: "uuid" },

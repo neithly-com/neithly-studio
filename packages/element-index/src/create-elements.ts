@@ -607,15 +607,6 @@ function exportTable(writer: Writer, name: string) {
     writer.change(end, end, `\n${line}`);
     return;
   }
-  // The `export {};` a schema with no table keeps to stay a module: the first export now makes it
-  // one, and left there it fails the lint (`no-useless-empty-export`) of the project.
-  const empty = exports.find((node) =>
-    /^export\s*\{\s*\};?$/.test(writer.text.slice(node.from, node.to)),
-  );
-  if (empty) {
-    writer.change(empty.from, empty.to, line);
-    return;
-  }
   const first = exports[0];
   if (!first) {
     const end = writer.text.length;
