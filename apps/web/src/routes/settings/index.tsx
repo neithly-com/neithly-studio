@@ -11,6 +11,7 @@ import { VersionSection } from "#src/components/tool-version/version-section";
 import { Button } from "#src/components/ui/button";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
+import { Switch } from "#src/components/ui/switch";
 import { type Language, LANGUAGE_CODES, LANGUAGES } from "#src/i18n/languages";
 import {
   type Preferences,
@@ -71,6 +72,13 @@ const VIEWS = [
   },
 ] as const;
 
+/** The options of the code editor that are on or off: their preference and their words. */
+const TOGGLES = [
+  ["formatOnSave", "formatOnSave"],
+  ["codeLint", "lint"],
+  ["codeWrap", "wrap"],
+] as const;
+
 export const Route = createFileRoute("/settings/")({
   component: SettingsPage,
 });
@@ -91,11 +99,11 @@ function SettingsPage() {
       <PageTitle parts={[title]} />
       <PageHeader crumbs={[{ label: title }]} />
       <PageBody width="form" className="gap-6">
-        {/* The button at the end of the line of the title; at the start of its own when it goes
-            under it: the note grows to push it, which no margin does once it has wrapped. */}
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-          <PageHeading>{title}</PageHeading>
-          <span className="grow text-sm text-muted-foreground">{t("keptHere")}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="min-w-0 grow basis-56">
+            <PageHeading>{title}</PageHeading>
+            <p className="text-sm text-muted-foreground">{t("keptHere")}</p>
+          </div>
           <Button variant="outline" size="sm" onClick={() => resetPreferences()}>
             <RotateCcw aria-hidden /> {t("resetAll")}
           </Button>
@@ -245,6 +253,41 @@ function SettingsPage() {
               />
             </Setting>
           ))}
+          {TOGGLES.map(([key, words]) => (
+            <Setting
+              key={key}
+              label={t(`editor.options.${words}`)}
+              hint={t(`editor.options.${words}Hint`)}
+            >
+              <Switch
+                aria-label={t(`editor.options.${words}`)}
+                checked={preferences[key]}
+                onCheckedChange={set(key)}
+              />
+            </Setting>
+          ))}
+          <Setting label={t("editor.options.size")} hint={t("editor.options.sizeHint")}>
+            <Segmented
+              label={t("editor.options.size")}
+              value={preferences.codeSize}
+              onChange={set("codeSize")}
+              options={(["small", "medium", "large"] as const).map((value) => ({
+                value,
+                label: t(`editor.options.sizes.${value}`),
+              }))}
+            />
+          </Setting>
+          <Setting label={t("editor.options.colors")} hint={t("editor.options.colorsHint")}>
+            <Segmented
+              label={t("editor.options.colors")}
+              value={preferences.codeColors}
+              onChange={set("codeColors")}
+              options={(["console", "dark"] as const).map((value) => ({
+                value,
+                label: t(`editor.options.colorChoices.${value}`),
+              }))}
+            />
+          </Setting>
         </Section>
 
         <VersionSection />

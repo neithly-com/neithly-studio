@@ -21,6 +21,7 @@ import {
   runsLink,
   workflowLink,
 } from "#src/lib/links";
+import { startedOf } from "#src/lib/runs/calls";
 import { cn } from "#src/lib/utils";
 
 import { type FluxChains, startText } from "./chains";
@@ -87,6 +88,7 @@ export function ChainDrawer({
   );
   const heard = row.listens === undefined ? undefined : eventOf(row.listens);
   const origin = row.origin;
+  const recent = row.recent;
   const active = read ? ACTIVE.reduce((sum, status) => sum + (read.runs[status] ?? 0), 0) : 0;
 
   return (
@@ -274,38 +276,46 @@ export function ChainDrawer({
               {row.late && <span className="text-status-waiting">{t("workflows:state.late")}</span>}
             </Fact>
           )}
-          <Fact
-            term={
-              read?.recent ? t("drawer.runsOf", { hours: read.recent.hours }) : t("common:nav.runs")
-            }
-          >
-            {read ? (
+          <Fact term={recent ? t("drawer.runsOf", { hours: recent.hours }) : t("common:nav.runs")}>
+            {read || recent ? (
               <span className="flex flex-wrap gap-1.5">
-                {read.recent && (
+                {recent && (
                   <span className="rounded-full border px-2 py-0.5 text-xs">
-                    {t("drawer.started", { count: read.recent.runs })}
+                    {t("drawer.started", { count: startedOf(recent) })}
                   </span>
                 )}
-                <span className="rounded-full border px-2 py-0.5 text-xs">
-                  {t("drawer.active", { count: active })}
-                </span>
-                {read.recent && (
+                {read && (
+                  <span className="rounded-full border px-2 py-0.5 text-xs">
+                    {t("drawer.active", { count: active })}
+                  </span>
+                )}
+                {recent?.calls && (
                   <span
                     className={cn(
                       "rounded-full border px-2 py-0.5 text-xs",
-                      read.recent.failed > 0 && STATUS_TEXT.failed,
+                      recent.calls.refused > 0 && STATUS_TEXT.waiting,
                     )}
                   >
-                    {t("drawer.failures", { count: read.recent.failed })}
+                    {t("drawer.refusals", { count: recent.calls.refused })}
+                  </span>
+                )}
+                {recent && (
+                  <span
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-xs",
+                      row.failed > 0 && STATUS_TEXT.failed,
+                    )}
+                  >
+                    {t("drawer.failures", { count: row.failed })}
                   </span>
                 )}
               </span>
             ) : (
               <span className="text-muted-foreground">{t("drawer.unread")}</span>
             )}
-            {read?.lastFailedAt && (
+            {row.lastFailedAt && (
               <span className="text-xs text-muted-foreground">
-                {t("drawer.lastFailure")} <Time value={read.lastFailedAt} />
+                {t("drawer.lastFailure")} <Time value={row.lastFailedAt} />
               </span>
             )}
           </Fact>

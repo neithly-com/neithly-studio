@@ -17,6 +17,7 @@ import type { z } from "zod";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
 import { type FolderRead, readFolder } from "#src/projects/repository/application-folders";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
@@ -307,7 +308,10 @@ export class ApplicationsService {
       projectId,
       { id: body.slug, port: body.port, kind: body.kind },
       folders.flatMap((folder) => ("type" in folder ? [folder.folder] : [])),
-      body.branch,
+      {
+        branch: body.branch,
+        read: await shownFiles(this.db, this.executor, { projectId, branch: body.branch, head }),
+      },
     );
     const row = await this.db.transaction(async (tx) => {
       await lockProject(tx, projectId);
@@ -361,12 +365,7 @@ export class ApplicationsService {
     try {
       await this.drafts.saveMany(projectId, {
         branch: body.branch,
-        drafts: files.map((file) => ({
-          path: file.path,
-          content: file.content,
-          base: head,
-          baseSha: file.baseSha,
-        })),
+        drafts: files.map((file) => ({ base: head, ...file })),
       });
     } catch (error) {
       // Its files refused (a protected branch, a draft there already): no row either.

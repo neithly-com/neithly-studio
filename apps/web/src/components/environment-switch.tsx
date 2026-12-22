@@ -13,6 +13,7 @@ import { i18n } from "#src/i18n/i18n";
 import { inDesktop } from "#src/lib/desktop";
 import { type EnvironmentSlugs, overviewLink, placeOf, runsLink } from "#src/lib/links";
 import { POLL_MS } from "#src/lib/polling";
+import { failuresOf } from "#src/lib/runs/calls";
 import { PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { accentOf, PLACE_ICON } from "#src/lib/ui/appearance";
 import { ROOMY, useMediaQuery } from "#src/lib/ui/media";
@@ -180,7 +181,7 @@ function Segment({
     !health.isError && health.data?.environment.state === "up"
       ? health.data.environment.recent
       : null;
-  const failing = recent && recent.failed > 0 ? recent : null;
+  const failing = recent && failuresOf(recent) > 0 ? recent : null;
   const params = useParams({ strict: false }) as { runId?: string };
   const accent = accentOf(environment);
   const Icon = environment.icon ? PLACE_ICON[environment.icon] : Layers;
@@ -189,7 +190,7 @@ function Segment({
     text: failing
       ? t("overall.withFailures", {
           state: look.words,
-          count: failing.failed,
+          count: failuresOf(failing),
           hours: failing.hours,
         })
       : look.words,
@@ -213,7 +214,7 @@ function Segment({
       <CutText title={environment.name} className="truncate">
         {environment.name}
       </CutText>
-      {!current && failing && <FailureCount failed={failing.failed} hours={failing.hours} />}
+      {!current && failing && <FailureCount failed={failuresOf(failing)} hours={failing.hours} />}
       <span className="sr-only">: {look.words}</span>
     </>
   );

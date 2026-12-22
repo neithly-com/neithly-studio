@@ -56,7 +56,8 @@
   "unreadable": "Checks unreadable",
   "unchecked": {
     "word": "Not checked",
-    "message": "Not checked: no checks on this branch."
+    "message": "Not checked: no checks on this branch.",
+    "title": "Branch not checked"
   },
   "ofBranch": "Checks of the branch {{branch}}",
   "loadFailed": "The checks could not be read.",
@@ -190,7 +191,8 @@
     "unreadable": "Tests unreadable",
     "unrun": {
       "word": "Not run",
-      "message": "Tests not run: none on this branch."
+      "message": "Tests not run: none on this branch.",
+      "title": "Tests not run"
     },
     "running": {
       "word": "Tests running",
@@ -211,5 +213,10 @@
       "word": "Tests without database",
       "message": "Not run: the tool gives the tests no database."
     }
+  },
+  "activity": {
+    "name": "Activity",
+    "count": "Activity · {{running, number}}",
+    "header": "What the tool is doing on this branch"
   }
 }

@@ -624,6 +624,16 @@ export * from "./tables/shipments.table";
 `);
   });
 
+  // The lint of the project refuses `export {}` beside an export: the first Check was red.
+  it("takes the place of the empty export of a database with no table", () => {
+    const table = { name: "notes", columns: [] };
+    const header = "// The tables of the project, exported here for drizzle-kit.";
+    const files = written(
+      createTable(table, { path: SCHEMA_PATH, text: `${header}\nexport {};\n` }),
+    );
+    expect(files.get(SCHEMA_PATH)?.text).toBe(`${header}\nexport * from "./tables/notes.table";\n`);
+  });
+
   it("says what stops it, and writes nothing", () => {
     const refusals: [NewTable, string][] = [
       [{ name: " ", columns: [] }, "The name is empty."],
