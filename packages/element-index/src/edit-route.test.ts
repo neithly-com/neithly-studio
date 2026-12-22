@@ -136,12 +136,17 @@ describe("editRoute", () => {
       (text) => text.replace("  constructor", '  @Post("/taken")\n  other() {}\n\n  constructor'),
       "already serves",
     ],
-  ])("refuses %s", (_, change, message) => {
+    [
+      "a route that differs only by the name of its parameter",
+      (text) => text.replace("  constructor", '  @Post("/:other")\n  other() {}\n\n  constructor'),
+      "already serves",
+    ],
+  ])("refuses %s", (name, change, message) => {
     const files = created("POST", "/finish");
     files.controller.text = change(files.controller.text);
     const result = editRoute(files.workflow, files.controller, "FinishWorkflow", {
       method: "POST",
-      path: "/taken",
+      path: name.includes("parameter") ? "/:id" : "/taken",
     });
     expect(result).toEqual({ refused: expect.stringContaining(message) });
   });

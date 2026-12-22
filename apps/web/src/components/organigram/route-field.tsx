@@ -9,7 +9,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
-import { saveCreation, settledFile } from "#src/components/new-element";
+import { saveCreation, settledFile, type Shown } from "#src/components/new-element";
 import { ChoiceSelect, SettingField } from "#src/components/organigram/part-settings";
 import { useRouteController } from "#src/components/organigram/route-access";
 import { type MakeWorkflowEdit, RouteOf } from "#src/components/organigram/workflow-settings";
@@ -56,6 +56,18 @@ export function RouteField({
     return <RouteOf trigger={trigger} />;
   }
 
+  const save = async (files: Parameters<typeof saveCreation>[0]["files"], read: Shown) => {
+    await saveCreation({
+      projectId,
+      branch,
+      drafts,
+      files,
+      read: new Map([[controllerPath, read]]),
+      queryClient,
+    });
+    await queryClient.invalidateQueries({ queryKey: key });
+  };
+
   // Why it is not written, said under the field that was changed.
   const change = async (route: WorkflowRoute) => {
     setSending(true);
@@ -77,16 +89,19 @@ export function RouteField({
       const files = changed.files.filter((file) => file.path === controllerPath);
       if (files.length === 0) return undefined;
       // The controller first: should it not be saved, nothing has changed.
-      await saveCreation({
-        projectId,
-        branch,
-        drafts,
-        files,
-        read: new Map([[controllerPath, served.shown]]),
-        queryClient,
-      });
-      await queryClient.invalidateQueries({ queryKey: key });
-      return await onEdit({ kind: "workflow-route", route });
+      await save(files, served.shown);
+      const refused = await onEdit({ kind: "workflow-route", route });
+      if (refused !== undefined) {
+        // The workflow keeps its route: the controller is given its own back.
+        const written = await settledFile(projectId, branch, controllerPath);
+        if (!("failure" in written) && written.shown) {
+          await save(
+            [{ path: controllerPath, text: served.shown.text, added: false }],
+            written.shown,
+          );
+        }
+      }
+      return refused;
     } catch (error) {
       return creating("failed", { reason: repositoryRefusal(error) });
     } finally {

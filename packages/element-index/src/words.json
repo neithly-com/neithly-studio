@@ -364,6 +364,7 @@
     "messageInCode": "Its message is written in code: it is changed in the Code view."
   },
   "table": {
+    "emptiedOnDelete": "The column {{name}} is emptied when the row it points at is deleted: it stays optional. Change what a delete does first.",
     "columnMoved": "This column is no longer where the index read it: read the file again.",
     "keyInCode": "The key of the table is changed in the Code view.",
     "columnGone": "The column {{name}} is no longer in this table: read the file again.",

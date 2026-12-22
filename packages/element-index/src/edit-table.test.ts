@@ -557,6 +557,26 @@ describe("a relation and what a delete does", () => {
     });
   });
 
+  it("keeps an optional column that a delete empties from being required", () => {
+    const text = added({ onDelete: "set null", optional: true });
+    expect(
+      refusal(text, { kind: "column-optional", at: at(text, "client_id"), optional: false }),
+    ).toContain("it stays optional");
+  });
+
+  it("keeps what the code says of a relation beside what a delete does", () => {
+    const text = added({}).replace(
+      "clientsTable.id)",
+      'clientsTable.id, { onUpdate: "cascade", onDelete: "restrict" })',
+    );
+    const change = { kind: "column-type" as const, table: 0, column: "client_id" };
+    const relation = { ...change, type: "relation" as const, references: clients };
+    expect(edited(text, relation)).toContain('{ onUpdate: "cascade", onDelete: "restrict" })');
+    expect(edited(text, { ...relation, onDelete: "cascade" })).toContain(
+      '{ onDelete: "cascade", onUpdate: "cascade" })',
+    );
+  });
+
   it("refuses to empty a column that is required, when it is added or changed", () => {
     const column = { name: "client_id", type: "relation" as const, references: clients };
     expect(

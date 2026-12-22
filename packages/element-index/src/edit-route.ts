@@ -35,6 +35,9 @@ const nestNames = ({ method, path }: WorkflowRoute) => [
 
 const bare = (path: string) => path.replace(/^\/+|\/+$/g, "");
 
+/** A path as the router matches it: a parameter whatever its name. */
+const matched = (path: string) => bare(path).replaceAll(/:\w+/g, ":");
+
 /** A method as written, its layout aside: what the formatter may change does not count. */
 const compact = (code: string) => code.replaceAll(/\s+/g, "").replaceAll(",)", ")");
 
@@ -62,7 +65,10 @@ function rewriteController(
     if (other.name !== "MethodDeclaration" || other.from === member.from) continue;
     for (const one of other.getChildren("Decorator")) {
       const [, otherVerb, a, b] = ROUTE.exec(source.of(one)) ?? [];
-      if (otherVerb === decoratorOf(route.method) && bare(a ?? b ?? "") === bare(route.path)) {
+      if (
+        otherVerb === decoratorOf(route.method) &&
+        matched(a ?? b ?? "") === matched(route.path)
+      ) {
         refuse(say("route.taken", { method: route.method, path: route.path }));
       }
     }

@@ -360,6 +360,7 @@
     "messageInCode": "Son message est écrit en code : il se change dans la vue Code."
   },
   "table": {
+    "emptiedOnDelete": "La colonne {{name}} est vidée quand la ligne qu’elle vise est supprimée : elle reste facultative. Changez d’abord ce que fait la suppression.",
     "checkName": "Le nom d'une contrainte est fait de lettres, de chiffres et de tirets bas : {{name}}.",
     "checkExpression": "Une contrainte s'écrit sur value (value.prix >= 0), avec des nombres, du texte, + - * / %, des comparaisons, && || et ! : « {{text}} » n'est pas lu.",
     "indexNoColumn": "Une unicité ou un index couvre au moins une colonne.",
