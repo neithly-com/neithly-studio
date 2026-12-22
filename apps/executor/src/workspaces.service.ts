@@ -435,6 +435,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
             const folder = join(home, area, name);
             const used = await stat(join(folder, "node_modules")).catch(() => undefined);
             if (used === undefined || used.mtimeMs >= limit) continue;
+            // An editor that opened the project while the lock was awaited: its branch is in
+            // use, whatever the age of its folder (`touchUse` only marks a start).
+            if ((this.languageServers.get(id)?.size ?? 0) > 0) {
+              if (swept > 0) await this.pruneStore(id);
+              return;
+            }
             await rm(folder, { recursive: true, force: true });
             await rm(indexFile(folder), { force: true });
             removed.push(`${id}/${area}/${name}`);
@@ -1370,15 +1376,22 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     if (jobs.some((job) => job.status === "queued" || job.status === "running")) {
       return refusal(CLOSE.installing, "installing");
     }
-    const installed = jobs.find((job) =>
-      job.steps.some(
-        (step) => step.name === "install" && step.status !== "pending" && step.status !== "skipped",
-      ),
+    // The latest job that tried an install: an install job, whichever step it failed at (a
+    // checkout that fails skips the install, and would otherwise be started again at each
+    // connection), or a job of another kind that got to its install.
+    const installed = jobs.find(
+      (job) =>
+        job.kind === "install" ||
+        job.steps.some(
+          (step) =>
+            step.name === "install" && step.status !== "pending" && step.status !== "skipped",
+        ),
     );
     if (installed) {
-      const failed = installed.steps.some(
-        (step) => step.name === "install" && step.status === "failed",
-      );
+      const failed =
+        installed.status === "failed" &&
+        (installed.kind === "install" ||
+          installed.steps.some((step) => step.name === "install" && step.status === "failed"));
       let head: string | null = null;
       try {
         head = await this.locks.read(projectId, async () => {
@@ -1389,7 +1402,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         return refusal(CLOSE.notFound, "no_workspace");
       }
       if (head === null) return refusal(CLOSE.notFound, "no_workspace");
-      if (installed.commit === head) {
+      // A commit not read (the checkout failed first) is the head it was started on.
+      if (installed.commit === head || (failed && installed.commit === null)) {
         // Installed and still no TypeScript (the project has none): another install would not
         // change that. Failed: the person decides.
         // Unless the folder was swept since (`sweepInactive`): it has no dependencies again.
