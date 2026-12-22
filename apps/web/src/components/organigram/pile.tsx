@@ -15,6 +15,7 @@ import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState }
 import { useTranslation, Trans } from "react-i18next";
 
 import { CodeChip } from "#src/components/code-text";
+import { useDescribed } from "#src/components/extension-nodes/known-nodes";
 import {
   type AddPlace,
   type Adds,
@@ -27,7 +28,6 @@ import {
   attemptsOf,
   caseName,
   conditionSaid,
-  describe,
   endOf,
   firstLine,
   keyOfCondition,
@@ -193,7 +193,7 @@ function HttpDetail({ detail, more }: { detail: string; more: ReactNode[] }) {
 /** What a part says after its type, on its row. */
 function NodeDetail({ node, place }: { node: OutlineNode; place: Place }) {
   const { t } = useTranslation("parts");
-  const { detail } = describe(node);
+  const { detail } = useDescribed(node);
   switch (node.kind) {
     case "step": {
       const more: ReactNode[] = [
@@ -316,7 +316,7 @@ function After({ children }: { children: ReactNode }) {
  */
 function Name({ node }: { node: OutlineNode }) {
   const { t } = useTranslation("parts");
-  const { type, title } = describe(node);
+  const { type, title } = useDescribed(node);
   const key = (text: string) => (
     <CutText className="max-w-[40%] flex-none truncate font-mono font-semibold" title={text}>
       {text}
@@ -484,7 +484,7 @@ function Row({
   lead: ReactNode;
 }) {
   const { t } = useTranslation("parts");
-  const { icon: Icon, title, type } = describe(node);
+  const { icon: Icon, title, type } = useDescribed(node);
   const id = nodeId(node);
   const chosen = context.selected === id;
   const failing = node.kind === "fail";
