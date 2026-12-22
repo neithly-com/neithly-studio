@@ -750,8 +750,7 @@ describe("a page with nothing to show but why", () => {
 describe("the frame of a page", () => {
   /**
    * Each page, its heading, its frame (the narrow column of a page to read, or the one column of
-   * every page of the console, at most 100rem), and whether it has crumbs: a page with nothing
-   * above it has none, its heading names it.
+   * every page of the console, at most 100rem).
    */
   const PAGES: { path: string; heading: RegExp; column: "narrow" | "console" }[] = [
     { path: "/", heading: /^Projets$/, column: "console" },

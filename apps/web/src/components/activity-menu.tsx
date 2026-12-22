@@ -28,6 +28,8 @@ interface Item {
 interface Group {
   register: (id: string, item: Item) => () => void;
   close: () => void;
+  /** Keeps the menu open by itself, whatever its rows do. */
+  keep: () => void;
   /** Where the rows go: none while the list is closed. */
   list: HTMLElement | null;
   trigger: RefObject<HTMLButtonElement | null>;
@@ -75,7 +77,9 @@ export function ActivityMenu({ children }: { children: ReactNode }) {
   };
   const name = running > 0 ? t("activity.count", { running }) : t("activity.name");
   return (
-    <ActivityContext.Provider value={{ register, close, list, trigger }}>
+    <ActivityContext.Provider
+      value={{ register, close, keep: () => setShown(true), list, trigger }}
+    >
       {children}
       {items.size > 0 && (
         <PopoverRoot open={open} onOpenChange={(next) => (next ? setShown(true) : close())}>
@@ -167,6 +171,8 @@ export function ActivityRow({
           className="flex items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted pointer-coarse:py-2.5 [&>svg]:mt-0.5 [&>svg]:size-3.5 [&>svg]:shrink-0"
           onClick={() => {
             folded.current = open;
+            // A menu opened by its row (run again from a red badge, a link) stays once folded.
+            group.keep();
             onOpenChange(!open);
           }}
         >

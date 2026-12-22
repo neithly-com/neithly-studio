@@ -2732,6 +2732,29 @@ describe("the activity of the branch", () => {
       .toBeVisible();
   });
 
+  it("keeps the menu open when the row that a red badge became is folded", async () => {
+    resetDrafts();
+    let status = "failed";
+    worker.use(
+      http.get("*/projects/:projectId/repository/jobs", ({ request }) => {
+        const kind = new URL(request.url).searchParams.get("kind") ?? "checks";
+        return HttpResponse.json({ jobs: kind === "checks" ? [ended(kind, status)] : [] });
+      }),
+      http.post("*/projects/:projectId/repository/checks", () => {
+        status = "running";
+        return HttpResponse.json(ended("checks", status), { status: 202 });
+      }),
+    );
+    const screen = await renderApp(editor);
+    const failed = await openBadge(screen, /^Vérifications en échec/, CHECKS);
+    await failed.getByRole("button", { name: "Relancer" }).click();
+    const row = screen.getByRole("group", { name: CHECKS });
+    const header = row.getByRole("button").first();
+    await expect.element(header, SOON).toHaveAttribute("aria-expanded", "true");
+    await header.click();
+    await expect.element(header).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("keeps each failure apart, as an icon once two would push the breadcrumb out", async () => {
     await browser.viewport(1024, 768);
     onTestFinished(() => browser.viewport(1280, 720));
@@ -2743,6 +2766,10 @@ describe("the activity of the branch", () => {
     await expect.element(checks, SOON).toBeVisible();
     await expect.element(tests, SOON).toBeVisible();
     await expect.poll(() => checks.element().getBoundingClientRect().width).toBeLessThan(40);
+    // The breadcrumb keeps its page whole, not squeezed to nothing.
+    const crumb = document.querySelector<HTMLElement>('header [aria-current="page"]')!;
+    expect(crumb.clientWidth).toBeGreaterThan(0);
+    expect(crumb.scrollWidth).toBeLessThanOrEqual(crumb.clientWidth);
     const header = document.querySelector("header")!;
     expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
   });

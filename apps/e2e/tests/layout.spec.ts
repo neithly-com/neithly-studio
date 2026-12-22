@@ -101,8 +101,8 @@ for (const { project: owner, width, height } of WIDTHS) {
 // than it: from page to page, nothing moves sideways. The pages to read (the settings, a page not
 // found) and the guided pages (a new project, its settings, the settings of an environment) are a
 // narrower column, centred too. The bar above spans the page, however wide: its crumbs at its left
-// edge, what acts at its right edge, both 1.5rem in; a page with nothing above it shows its own
-// name as its one crumb.
+// edge, what acts at its right edge, both 1.5rem in; a page with nothing above it shows its own name
+// as its one crumb.
 const NARROW: PageName[] = [
   "settings",
   "account",
