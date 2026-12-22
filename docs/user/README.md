@@ -30,5 +30,11 @@ This guide is also in the tool: **Guide**, at the bottom of the sidebar, and the
 a page, which opens the section about it.
 
 The language, the theme, the density and the dates are in **Preferences**, and stay in your browser.
-Your passkeys, your API keys and your GitHub account are in **Account**.
+Your account is in **Account**: your image, name, email address and password, your passkeys, your
+GitHub account, the devices signed in (sign one out if you do not know it), your API keys, what
+happened to the account, and a way to delete it. Changing the password, the address or deleting the
+account asks your current password again.
+
+If you forget your password, ask an admin: in **People** they make a link for you, which works once for
+an hour. Open it and choose a new password.
 Press `Ctrl K` to go anywhere, and `?` to see the keyboard shortcuts.

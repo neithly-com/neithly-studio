@@ -56,12 +56,14 @@ export const Route = createRootRoute({
 });
 
 /**
- * The page of an invitation is for someone with no account yet: it shows alone, outside the gate
- * and the layout (ADR 0039).
+ * The page of an invitation is for someone with no account yet, and that of a reset link for
+ * someone who cannot sign in: each shows alone, outside the gate and the layout (ADR 0039, 0061).
  */
 function Root() {
   const invitation = useRouterState({
-    select: (state) => state.location.pathname.startsWith("/invitations/"),
+    select: (state) =>
+      state.location.pathname.startsWith("/invitations/") ||
+      state.location.pathname.startsWith("/password-resets/"),
   });
   if (invitation) {
     return (

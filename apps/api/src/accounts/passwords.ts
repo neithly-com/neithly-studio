@@ -52,3 +52,9 @@ export function noAccountHashOf() {
   noAccountHash ??= hashPassword(randomBytes(16).toString("hex"));
   return noAccountHash;
 }
+
+/**
+ * What an account made by GitHub keeps in place of a hash: no password matches it, so that the
+ * account signs in by GitHub or a passkey until its owner sets a password (ADR 0039, 0061).
+ */
+export const NO_PASSWORD = "none";
