@@ -141,8 +141,8 @@ export class UserGuard implements CanActivate {
 }
 
 /**
- * On a route, or on a controller for all of its routes: only a signed-in user gets an answer, whatever the sign-in module. With `roles`, only
- * one who has any of them.
+ * On a route, or on a controller for all of its routes: only a signed-in user gets an answer,
+ * whatever the sign-in module. With `roles`, only one who has any of them.
  */
 export const ForUser = ({ roles }: { roles?: readonly [Role, ...Role[]] } = {}) =>
   applyDecorators(SetMetadata(ACCEPTED_ROLES, roles), UseGuards(UserGuard), ApiBearerAuth());
