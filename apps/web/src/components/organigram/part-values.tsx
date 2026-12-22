@@ -18,7 +18,7 @@ import type {
   ValueInput,
 } from "@repo/element-index";
 import { codeOf, flatConditions, MAX_GROUP_DEPTH, Refusal, valueOfCode } from "@repo/element-index";
-import { Braces, GripVertical, List, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Braces, ChevronDown, GripVertical, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
   type DragEvent,
@@ -65,6 +65,7 @@ import {
   fitsType,
   parameterValueType,
   type ValueType,
+  hasOwnFields,
 } from "#src/components/organigram/value-types";
 import {
   type BuilderMode,
@@ -84,9 +85,11 @@ import { FieldDescription, FieldError } from "#src/components/ui/field";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { menuItem } from "#src/components/ui/menu";
+import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { Textarea } from "#src/components/ui/textarea";
+import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { usePressToDrag } from "#src/lib/ui/press-to-drag";
@@ -365,6 +368,10 @@ interface Suggestion {
   dimmed?: true;
   /** A field of the name above it (`input.customer_id`): drawn in a sub-list under it. */
   nested?: true;
+  /** The name it is a field of, that opens or shuts the sub-list. */
+  parent?: string;
+  /** Has fields under it: a chevron at the end of its row opens them. */
+  expandable?: true;
 }
 
 /** Suggestions under a label; an empty label, a list of one group. */
@@ -387,19 +394,21 @@ function referenceGroups(
   for (const name of names) {
     const group = ORIGINS[name.origin];
     const items = groups.get(group) ?? [];
-    items.push({ value: name.name, hint: name.type });
+    const head: Suggestion = { value: name.name, hint: name.type };
+    items.push(head);
     const listed = new Set<string>();
     const indexed = name.origin === "input" && name.whole ? inputFields : [];
-    for (const reference of [
-      ...indexed.map((field) => `${name.name}.${field}`),
-      ...(fields.get(name.name) ?? []),
-    ]) {
+    // A text, a number or a list has no field of its own: `id.length` is no data of the run.
+    const known = hasOwnFields(name.type) ? (fields.get(name.name) ?? []) : [];
+    for (const reference of [...indexed.map((field) => `${name.name}.${field}`), ...known]) {
       if (listed.has(reference)) continue;
       listed.add(reference);
+      head.expandable = true;
       items.push({
         value: reference,
         hint: name.fieldTypes?.[reference.slice(name.name.length + 1)],
         nested: true,
+        parent: name.name,
       });
     }
     groups.set(group, items);
@@ -627,21 +636,34 @@ function NamesField({
   onBlur?: () => void;
   inputRef?: React.Ref<HTMLInputElement>;
 } & Omit<React.ComponentProps<"input">, "value" | "onChange" | "onKeyDown" | "onBlur" | "ref">) {
+  const { t } = useTranslation("parts");
   const filter = Autocomplete.useFilter();
   const [open, setOpen] = useState(startOpen);
   const highlighted = useRef<Suggestion | undefined>(undefined);
   // Opened over a name already there, the list shows them all: they are looked for, not that one.
   const [typing, setTyping] = useState(false);
   const query = typing ? value.trim() : "";
+  // The names whose fields are open: shut at first, the list is of names; typing looks in them too.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (name: string) =>
+    setOpened((now) => {
+      const next = new Set(now);
+      if (!next.delete(name)) next.add(name);
+      return next;
+    });
   const shown = useMemo(
     () =>
       groups
         .map((group) => ({
           ...group,
-          items: group.items.filter((item) => filter.contains(item, query, (one) => one.value)),
+          items: group.items.filter(
+            (item) =>
+              (query !== "" || item.parent === undefined || opened.has(item.parent)) &&
+              filter.contains(item, query, (one) => one.value),
+          ),
         }))
         .filter((group) => group.items.length > 0),
-    [groups, query, filter],
+    [groups, query, filter, opened],
   );
   if (!groups.some((group) => group.items.length > 0)) {
     return (
@@ -717,12 +739,40 @@ function NamesField({
                           menuItem,
                           "mx-1 flex justify-between gap-3 px-2 font-mono text-xs",
                           item.dimmed && "opacity-50",
-                          item.nested && "ml-4 border-l pl-2",
+                          item.nested && "ml-4 pl-4",
                         )}
                       >
                         <span className="truncate">{item.value}</span>
-                        {item.hint && (
-                          <span className="truncate text-muted-foreground">{item.hint}</span>
+                        {(item.hint || item.expandable) && (
+                          <span className="ml-auto flex min-w-0 items-center gap-1.5">
+                            {item.hint && <TypeBadge type={item.hint} className="max-w-40" />}
+                            {item.expandable && (
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                aria-expanded={opened.has(item.value)}
+                                aria-label={t(
+                                  opened.has(item.value) ? "references.hide" : "references.show",
+                                  { name: item.value },
+                                )}
+                                // The field keeps the focus, and the name is not picked.
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  toggle(item.value);
+                                }}
+                                className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent-foreground/10 hover:text-foreground"
+                              >
+                                <ChevronDown
+                                  aria-hidden
+                                  className={cn(
+                                    "size-3.5 transition-transform",
+                                    opened.has(item.value) ? "rotate-180" : "-rotate-90",
+                                  )}
+                                />
+                              </button>
+                            )}
+                          </span>
                         )}
                       </Autocomplete.Item>
                     )}
@@ -881,11 +931,10 @@ export function ValueEditor({
     }
   };
   /** Written at once; a value still to give waits for its button, to be given with the others. */
-  const check = (choice: string, on: boolean) => {
+  const pick = (picked: readonly string[]) => {
     if (typeof list !== "object") return;
-    const choices = list.values.filter((one) =>
-      one === choice ? on : drafts.choices.includes(one),
-    );
+    // Written in the order of the list, whatever the order they were picked in.
+    const choices = list.values.filter((one) => picked.includes(one));
     const next = { ...drafts, choices };
     setDrafts(next);
     setError(undefined);
@@ -972,21 +1021,19 @@ export function ValueEditor({
       )}
       {mode === "fixed" && typeof list === "object" && (
         <div className="flex flex-col items-start gap-2">
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-            {list.values.map((choice) => (
-              <label key={choice} className="flex items-center gap-2 font-mono text-xs">
-                <Checkbox
-                  checked={drafts.choices.includes(choice)}
-                  disabled={disabled}
-                  aria-invalid={field["aria-invalid"]}
-                  aria-describedby={field["aria-describedby"]}
-                  onChange={(event) => check(choice, event.target.checked)}
-                  onKeyDown={keys}
-                />
-                {choice}
-              </label>
-            ))}
-          </div>
+          <MultiCombobox
+            mono
+            className="w-full"
+            disabled={disabled}
+            aria-label={label}
+            aria-invalid={field["aria-invalid"]}
+            aria-describedby={field["aria-describedby"]}
+            placeholder={t("value.chooseSome")}
+            options={list.values.map((choice) => ({ value: choice }))}
+            value={drafts.choices}
+            onValueChange={pick}
+            onKeyDown={keys}
+          />
           {value === undefined && (
             <Button
               variant="outline"
@@ -1290,27 +1337,21 @@ function ConflictForm({
         {written.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("conflict.noColumn")}</p>
         ) : (
-          <ul className="flex flex-col">
-            {written.map((column) => (
-              <li key={column}>
-                <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-sm has-disabled:cursor-default">
-                  <Checkbox
-                    checked={updated.includes(column)}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      void send(
-                        key,
-                        written.filter((one) =>
-                          one === column ? event.target.checked : updated.includes(one),
-                        ),
-                      )
-                    }
-                  />
-                  {column}
-                </label>
-              </li>
-            ))}
-          </ul>
+          <MultiCombobox
+            mono
+            disabled={disabled}
+            aria-label={t("conflict.columns")}
+            placeholder={t("conflict.pickColumns")}
+            options={written.map((column) => ({ value: column }))}
+            value={updated}
+            onValueChange={(next) =>
+              // In the order of the step's columns, whatever the order they were picked in.
+              void send(
+                key,
+                written.filter((one) => next.includes(one)),
+              )
+            }
+          />
         )}
       </fieldset>
       {error && <p className="text-xs text-destructive">{error}</p>}
@@ -1910,6 +1951,9 @@ const WHOLE_WORDS = {
   match: wordsOf(["sides", "notFields", "takes", "empty"], (word) =>
     i18n.t(`parts:whole.match.${word}`),
   ),
+  returned: wordsOf(["sides", "notFields", "takes", "empty"], (word) =>
+    i18n.t(`parts:whole.returned.${word}`),
+  ),
 } satisfies Record<string, WholeWords>;
 
 /** A group of fields as the reader gives it: field by field, in code, or as one value. */
@@ -2101,8 +2145,7 @@ function inputHint(input: StepInput): ReactNode {
     <Trans
       ns="parts"
       i18nKey="inputs.type"
-      values={{ type: input.type }}
-      components={{ code: <code className="font-mono" /> }}
+      components={{ type: <TypeBadge type={input.type} /> }}
     />
   );
 }
@@ -3856,6 +3899,7 @@ export const hasValues = (node: OutlineNode) =>
   (node.kind === "switch" && node.test !== undefined && !node.calls) ||
   node.kind === "emit" ||
   node.kind === "launch" ||
+  (node.kind === "return" && node.payload !== undefined) ||
   node.kind === "wait" ||
   (node.kind === "step" &&
     ((node.request !== undefined && !node.calls) ||
@@ -4042,31 +4086,74 @@ export function PartValues({
           />
         </div>
       );
-    case "wait":
-      return (
+    case "return":
+      return node.payload ? (
         <FieldsOrJson
-          label={t("match.label")}
-          written={node.match}
-          words={WHOLE_WORDS.match}
+          label={t("returned")}
+          written={node.payload}
+          words={WHOLE_WORDS.returned}
           editor={{
-            known: context.eventFields(node),
-            fieldOf: (name) => context.eventField?.(node, name),
+            known: [],
             names,
             inputFields,
-            hint: t("match.hint"),
             readOnly,
             disabled,
-            ...fieldsPlaced(context, part, "match"),
-            onSet: (name, value) => onEdit({ kind: "field", ...part, in: "match", name, value }),
+            ...fieldsPlaced(context, part, "payload"),
+            onSet: (name, value) => onEdit({ kind: "field", ...part, in: "payload", name, value }),
           }}
           complete={context.completeAt?.((value) => ({
             kind: "whole",
             ...part,
-            in: "match",
+            in: "payload",
             value,
           }))}
-          onWrite={(value) => onEdit({ kind: "whole", ...part, in: "match", value })}
+          onWrite={(value) => onEdit({ kind: "whole", ...part, in: "payload", value })}
         />
+      ) : null;
+    case "wait":
+      return (
+        <div className="flex flex-col gap-4">
+          {/* Its event, among those of the application, as an emission's; one the code gives
+              otherwise stays as the code has it. */}
+          {node.event !== undefined && context.events && context.events.length > 0 && (
+            <EmittedChoice
+              event={node.event}
+              events={context.events}
+              disabled={disabled || readOnly}
+              onChoose={(event) =>
+                onEdit({
+                  kind: "wait-event",
+                  ...part,
+                  event: { local: event.local, from: event.from },
+                  name: event.name,
+                })
+              }
+            />
+          )}
+          <FieldsOrJson
+            label={t("match.label")}
+            written={node.match}
+            words={WHOLE_WORDS.match}
+            editor={{
+              known: context.eventFields(node),
+              fieldOf: (name) => context.eventField?.(node, name),
+              names,
+              inputFields,
+              hint: t("match.hint"),
+              readOnly,
+              disabled,
+              ...fieldsPlaced(context, part, "match"),
+              onSet: (name, value) => onEdit({ kind: "field", ...part, in: "match", name, value }),
+            }}
+            complete={context.completeAt?.((value) => ({
+              kind: "whole",
+              ...part,
+              in: "match",
+              value,
+            }))}
+            onWrite={(value) => onEdit({ kind: "whole", ...part, in: "match", value })}
+          />
+        </div>
       );
     case "step":
       return (

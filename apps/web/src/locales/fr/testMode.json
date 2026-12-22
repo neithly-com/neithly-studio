@@ -79,7 +79,7 @@
   "path": {
     "missing": "Donnez une valeur : elle va dans le chemin à la place de :{{name}}.",
     "hint": "Va dans le chemin à la place de :{{name}}.",
-    "hintTyped": "Va dans le chemin à la place de :{{name}} ({{type}})."
+    "hintTyped": "Va dans le chemin à la place de :{{name}} (<type/>)."
   },
   "request": {
     "method": "Méthode",

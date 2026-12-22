@@ -405,6 +405,7 @@
   "fold": "Collapse {{part}}",
   "unfold": "Expand {{part}}",
   "value": {
+    "chooseSome": "Pick the values",
     "hints": {
       "listName": "A name that holds a list.",
       "list": "A list, such as [\"a\", \"b\"].",
@@ -481,6 +482,12 @@
       "takes": "An object of the fields of the event, with references.",
       "empty": "the Emit sends an empty object"
     },
+    "returned": {
+      "sides": "Editing what is returned",
+      "notFields": "What is returned is not written field by field: change it in JSON.",
+      "takes": "An object of fields, with references to the names of the workflow.",
+      "empty": "the Return gives back an empty object"
+    },
     "match": {
       "sides": "Editing the match",
       "notFields": "This match is not written field by field: change it in JSON.",
@@ -493,7 +500,7 @@
     "title": "Inputs",
     "byPlace": "By their place: the names of the parameters are in the file of the function.",
     "parameter": "Parameter <code>{{written}}</code>",
-    "type": "Type <code>{{type}}</code>"
+    "type": "Type <type/>"
   },
   "filter": {
     "linkHint": "And: all the conditions hold; or: one of them is enough.",
@@ -575,9 +582,14 @@
   "givesTotal": "It returns the result of the calculation over the column: 0 when no row meets its conditions.",
   "payload": "Data sent",
   "launchInput": "Input given",
+  "returned": "Returned",
   "match": {
     "label": "Match",
     "hint": "The run resumes with the event whose fields have these values; without a field, the first one that comes."
+  },
+  "references": {
+    "show": "Show the fields of {{name}}",
+    "hide": "Hide the fields of {{name}}"
   },
   "origins": {
     "input": "Input",
@@ -712,6 +724,7 @@
     "source": "Source",
     "example": "# What this workflow does",
     "preview": "Preview",
+    "previewWidth": "Width of the preview",
     "none": "No documentation yet.",
     "notInDefine": "A workflow written with <code>defineWorkflow(…)</code> takes no documentation: its type has no <code>description</code>. To document it, write it as a class <code>@Workflow(…)</code> in the Code view.",
     "inCode": "Written in code: <code>{{code}}</code>. The preview does not show it: change it in the Code view.",
@@ -809,6 +822,7 @@
     "addHint": "The value it matches, as code: \"paid\", 2. It goes before the default case, when there is one."
   },
   "conflict": {
+    "pickColumns": "Pick the columns to update",
     "label": "When the row exists",
     "hint": "Code: the column that finds the row (target) and what to set (set), as { target: t.id, set: { total: 0 } }. This clause is not in the form's shape.",
     "key": "Column that finds the row",

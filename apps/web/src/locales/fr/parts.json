@@ -410,6 +410,7 @@
   "fold": "Replier {{part}}",
   "unfold": "Déplier {{part}}",
   "value": {
+    "chooseSome": "Choisir les valeurs",
     "hints": {
       "listName": "Un nom qui tient une liste.",
       "list": "Une liste, comme [\"a\", \"b\"].",
@@ -487,6 +488,12 @@
       "takes": "Un objet des champs de l'événement, avec des références.",
       "empty": "l'Émettre envoie un objet vide"
     },
+    "returned": {
+      "sides": "Édition de ce qui est rendu",
+      "notFields": "Ce qui est rendu n'est pas écrit champ par champ : modifiez-le en JSON.",
+      "takes": "Un objet de champs, avec des références aux noms du workflow.",
+      "empty": "le Rendre donne un objet vide"
+    },
     "match": {
       "sides": "Édition de la correspondance",
       "notFields": "Cette correspondance n'est pas écrite champ par champ : modifiez-la en JSON.",
@@ -499,7 +506,7 @@
     "title": "Entrées",
     "byPlace": "Par leur place : les noms des paramètres sont dans le fichier de la fonction.",
     "parameter": "Paramètre <code>{{written}}</code>",
-    "type": "Type <code>{{type}}</code>"
+    "type": "Type <type/>"
   },
   "filter": {
     "linkHint": "Et : toutes les conditions ; ou : l'une d'elles suffit.",
@@ -582,9 +589,14 @@
   "givesTotal": "Elle rend le résultat du calcul sur la colonne : 0 quand aucune ligne ne remplit ses conditions.",
   "payload": "Données envoyées",
   "launchInput": "Entrée donnée",
+  "returned": "Rendu",
   "match": {
     "label": "Correspondance",
     "hint": "Le run reprend avec l'événement dont ces champs ont ces valeurs ; sans champ, le premier qui vient."
+  },
+  "references": {
+    "show": "Afficher les champs de {{name}}",
+    "hide": "Masquer les champs de {{name}}"
   },
   "origins": {
     "input": "Entrée",
@@ -720,6 +732,7 @@
     "source": "Source",
     "example": "# Ce que fait ce workflow",
     "preview": "Aperçu",
+    "previewWidth": "Largeur de l'aperçu",
     "none": "Pas encore de documentation.",
     "notInDefine": "Un workflow écrit avec <code>defineWorkflow(…)</code> ne prend pas de documentation : son type n'a pas de <code>description</code>. Pour le documenter, écrivez-le en classe <code>@Workflow(…)</code> dans la vue Code.",
     "inCode": "Écrite en code : <code>{{code}}</code>. L'aperçu ne la montre pas : modifiez-la dans la vue Code.",
@@ -817,6 +830,7 @@
     "addHint": "La valeur qu'il reconnaît, en code : \"paid\", 2. Il passe avant le cas par défaut, s'il y en a un."
   },
   "conflict": {
+    "pickColumns": "Choisir les colonnes à mettre à jour",
     "label": "Quand la ligne existe",
     "hint": "Du code : la colonne qui retrouve la ligne (target) et ce qu'on y écrit (set), comme { target: t.id, set: { total: 0 } }. Cette clause n'a pas la forme du formulaire.",
     "key": "Colonne qui retrouve la ligne",

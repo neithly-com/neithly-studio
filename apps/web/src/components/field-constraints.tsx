@@ -21,6 +21,7 @@ import { FieldError } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
+import { membersOfType } from "#src/components/value-completion";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 
@@ -431,14 +432,15 @@ function ConstraintsForm({
         rules={field.rules}
         disabled={disabled}
         onRule={onRule}
+        members={membersOfType(field.type, field.array)}
         onAdd={
           onRule &&
-          ((check) =>
+          ((check, message) =>
             onRule({
               kind: "rule-add",
               on: { at: field.at.from, code: field.code },
               check,
-              message: "",
+              message,
             }))
         }
       />

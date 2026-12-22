@@ -132,7 +132,9 @@ export interface FileEditorHandle {
    * Puts the caret on a line, at a character of it (its start by default), in the middle of the
    * view.
    */
-  goTo: (line: number, character?: number) => void;
+  goTo: (line: number, character?: number, endLine?: number) => void;
+  /** The first and last line, from 1, of the selection, or of the line the caret is on. */
+  selectedLines: () => { from: number; to: number };
   /** Puts the caret on the first error TypeScript found, in the middle of the view. */
   goToError: () => void;
   /** Measures the editor again: it was hidden, and draws only the lines it thought it showed. */
@@ -207,6 +209,7 @@ export default function FileEditor({
   onErrors,
   onReady,
   onCommand,
+  onLineLink,
 }: {
   text: string;
   language: FileLanguage;
@@ -222,6 +225,8 @@ export default function FileEditor({
   onReady: (handle: FileEditorHandle) => void;
   /** A command asked by its key, or by Ctrl and a click on a name (its definition). */
   onCommand?: ((command: CodeCommand) => void) | undefined;
+  /** A click on a line number (shift: up to it from the line before): the lines to link to. */
+  onLineLink?: ((lines: { from: number; to: number }) => void) | undefined;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -255,6 +260,7 @@ export default function FileEditor({
     onErrors,
     onReady,
     onCommand,
+    onLineLink,
   });
   useEffect(() => {
     latest.current = {
@@ -269,6 +275,7 @@ export default function FileEditor({
       onErrors,
       onReady,
       onCommand,
+      onLineLink,
     };
   });
 
@@ -280,7 +287,24 @@ export default function FileEditor({
         lock.current.of(lockOf(options.readOnly)),
         wrapping.current.of(options.wrap ? EditorView.lineWrapping : []),
         editorWords(),
-        lineNumbers(),
+        lineNumbers({
+          domEventHandlers: {
+            // A click on a number selects its line and gives its link, shift up to it from the
+            // line the caret was on: a link to a line, or to several (R49).
+            click: (editor, block, event) => {
+              const { doc, selection } = editor.state;
+              const line = doc.lineAt(block.from).number;
+              const before = doc.lineAt(selection.main.anchor).number;
+              const first = (event as MouseEvent).shiftKey ? Math.min(before, line) : line;
+              const last = (event as MouseEvent).shiftKey ? Math.max(before, line) : line;
+              editor.dispatch({
+                selection: { anchor: doc.line(first).from, head: doc.line(last).to },
+              });
+              latest.current.onLineLink?.({ from: first, to: last });
+              return true;
+            },
+          },
+        }),
         foldGutter({
           markerDOM: (open) => {
             const marker = document.createElement("span");
@@ -394,15 +418,27 @@ export default function FileEditor({
         });
       },
       measure: () => editor.requestMeasure(),
-      goTo: (line, character = 0) => {
+      goTo: (line, character = 0, endLine) => {
         const { doc } = editor.state;
         const target = doc.line(Math.min(Math.max(1, line), doc.lines));
         const at = Math.min(target.from + Math.max(0, character), target.to);
+        // A link to several lines selects them whole.
+        const last =
+          endLine !== undefined && endLine > line
+            ? doc.line(Math.min(endLine, doc.lines))
+            : undefined;
         editor.dispatch({
-          selection: { anchor: at },
+          selection: last ? { anchor: target.from, head: last.to } : { anchor: at },
           effects: EditorView.scrollIntoView(at, { y: "center" }),
         });
         editor.focus();
+      },
+      selectedLines: () => {
+        const { doc, selection } = editor.state;
+        const { from, to, empty } = selection.main;
+        // A selection that ends at the start of a line does not take that line.
+        const end = !empty && to > from && to === doc.lineAt(to).from ? to - 1 : to;
+        return { from: doc.lineAt(from).number, to: doc.lineAt(end).number };
       },
       goToError: () => {
         const [first] = errorsIn(editor.state);

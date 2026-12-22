@@ -26,6 +26,7 @@ import { Combobox } from "#src/components/ui/combobox";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
+import { TypeIcon } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf as wordsByKey } from "#src/i18n/words";
 import { wordsOf } from "#src/lib/data/type-words";
@@ -226,6 +227,7 @@ export function ColumnRowFields({
         >
           {NEW_COLUMN_TYPES.map((type) => (
             <option key={type} value={type}>
+              <TypeIcon type={type} />
               {wordsOf(type)}
             </option>
           ))}

@@ -55,7 +55,7 @@ const nameOf = (event: EventRef) => (typeof event === "string" ? event : event.n
 
 /**
  * Waits for an event: its payload, or `null` once the timeout has passed. Its key is
- * `wait:<event>`, unless one is given.
+ * `wait:<event>` with the dots of the event name written `_`, unless one is given.
  */
 export function waitFor<Event extends EventRef>(
   event: Event,
@@ -63,7 +63,11 @@ export function waitFor<Event extends EventRef>(
 ): Promise<PayloadOf<Event> | null> {
   const place = here("waitFor");
   const name = nameOf(event);
-  return place.ctx.waitFor<PayloadOf<Event>>(numbered(place, key ?? `wait:${name}`), name, options);
+  return place.ctx.waitFor<PayloadOf<Event>>(
+    numbered(place, key ?? `wait:${name.replaceAll(".", "_")}`),
+    name,
+    options,
+  );
 }
 
 /** Emits an event: with the step it is in, or on its own, once. */

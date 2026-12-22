@@ -20,7 +20,7 @@ import {
 } from "@repo/element-index";
 import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import {
   CircleX,
   CloudCheck,
@@ -125,6 +125,7 @@ import { IconButton } from "#src/components/ui/icon-button";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { TabList } from "#src/components/ui/page-tabs";
 import { Segmented } from "#src/components/ui/segmented";
+import { SplitPane } from "#src/components/ui/split-pane";
 import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
@@ -155,10 +156,12 @@ import {
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { partAtLine } from "#src/lib/editor/part-at";
+import { projectEditorLink } from "#src/lib/links";
 import { versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useNow } from "#src/lib/time";
 import { useToast } from "#src/lib/toasts";
+import { copyText } from "#src/lib/ui/clipboard";
 import { handOffFocus } from "#src/lib/ui/focus";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
 import { saidText } from "#src/lib/ui/said";
@@ -477,6 +480,14 @@ export function FilePane({
   const pile = workflow !== undefined && view === "pile";
   // The methods of a function or of a controller are drawn as a workflow is, read only (#510).
   const flows = workflow || event ? [] : (elementFile?.flows ?? []);
+  // What documents a route of a controller: the workflow it runs.
+  const allWorkflows = useMemo(
+    () =>
+      (index.data?.elements ?? []).filter(
+        (element): element is IndexedWorkflow => element.kind === "workflow",
+      ),
+    [index.data],
+  );
   const flowView =
     flows.length > 0 && (view === "organigram" || view === "pile") ? view : undefined;
   const eventView = usePreference((preferences) => preferences.eventView);
@@ -544,6 +555,29 @@ export function FilePane({
   // region is in the page before any of them. What the formatter said of an edit stays above the
   // tabs: it is a state of the code (written as written), not the end of an action.
   const closeNotice = t("explorer.closeNotice");
+  // The link to a line of this file, or to several, copied from a click on a line number or from
+  // the menu of the code (R49): its text says which, in a toast.
+  const router = useRouter();
+  const [linkCopied, setLinkCopied] = useState<string>();
+  const copyLineLink = async ({ from, to }: { from: number; to: number }) => {
+    const link = router.buildLocation(
+      projectEditorLink(project.slug, {
+        branch,
+        path,
+        line: from,
+        ...(to > from ? { lineTo: to } : {}),
+      }),
+    );
+    const copied = await copyText(`${window.location.origin}${link.href}`);
+    const said = from === to ? "code.linkToLine" : "code.linkToLines";
+    setLinkCopied(copied ? t(said, { from, to }) : t("code.linkFailed"));
+  };
+  useToast(
+    "file-line-link",
+    linkCopied === undefined
+      ? undefined
+      : { text: linkCopied, closeLabel: closeNotice, onClose: () => setLinkCopied(undefined) },
+  );
   useToast(
     "file-merge-failed",
     mergeFailure === undefined
@@ -640,12 +674,12 @@ export function FilePane({
   // A rule in code of that schema changed or taken off, a field's or one on all its fields, or one
   // added on all of them: a field's own is added from its popover, by where its zod is.
   const onRule: EditRule = (edit) => visual.edit(edit);
-  const onAddRule: AddRule = (check) =>
+  const onAddRule: AddRule = (check, message) =>
     visual.edit({
       kind: "rule-add",
       on: workflow ? { workflow: 0 } : { event: 0 },
       check,
-      message: "",
+      message,
     });
   // Where the code of its application is: `apps/api/src/`.
   const appSource = /^(apps\/[^/]+\/src\/)/.exec(path)?.[1];
@@ -697,7 +731,7 @@ export function FilePane({
   );
   // Opened at a place (a definition, a reference): the code shows, its caret there. Once the text
   // is in the editor, as the file and its draft are read; once per place asked.
-  const arriveAt = useEffectEvent(({ line, character }: CodeTarget) => {
+  const arriveAt = useEffectEvent(({ line, character, endLine }: CodeTarget) => {
     // After the frame the editor was drawn in, as « Voir dans le code » does.
     requestAnimationFrame(() => {
       if (!workflow) {
@@ -705,22 +739,28 @@ export function FilePane({
         // the arrival does not wait for the file to be read to know.
         if (kindOfPath(path) === "event") setPreferences({ eventView: "code" });
         if (kindOfPath(path) === "table") setPreferences({ tableView: "code" });
-        handle.current?.goTo(line, character);
+        handle.current?.goTo(line, character, endLine);
         return;
       }
       setTab("steps");
       showCode(line, character);
+      if (endLine !== undefined) handle.current?.goTo(line, character, endLine);
     });
     onArrived?.();
   });
   const shownToo = shown !== undefined && shown !== null && editorReady;
   const arriveLine = shownToo ? at?.line : undefined;
+  const arriveEnd = shownToo ? at?.endLine : undefined;
   const arriveCharacter = shownToo ? (at?.character ?? 0) : undefined;
   useEffect(() => {
     if (arriveLine !== undefined && arriveCharacter !== undefined) {
-      arriveAt({ line: arriveLine, character: arriveCharacter });
+      arriveAt({
+        line: arriveLine,
+        character: arriveCharacter,
+        ...(arriveEnd === undefined ? {} : { endLine: arriveEnd }),
+      });
     }
-  }, [arriveLine, arriveCharacter]);
+  }, [arriveLine, arriveCharacter, arriveEnd]);
   /** The part of the workflow the caret is in: what « Ouvrir dans le tiroir » opens. */
   const partAtCaret = () =>
     workflow && handle.current
@@ -1824,7 +1864,9 @@ export function FilePane({
             text={elementFile.text}
             flows={flows}
             view={flowView}
+            workflows={allWorkflows}
             onShowCode={showCode}
+            onOpen={(other) => onOpen?.(other)}
           />
         </div>
       )}
@@ -1926,57 +1968,68 @@ export function FilePane({
       >
         {/* The preview of a Markdown file beside its source, under it in a narrow pane. The code
             keeps its place in the tree whatever the view: it is never mounted again. */}
-        <div className="flex h-full flex-col @2xl:flex-row">
-          <div className="min-h-0 min-w-0 flex-1">
-            <Suspense fallback={<Loading>{t("repository:conflicts.editorLoading")}</Loading>}>
-              <CodeContextMenu
-                editor={handle}
-                readOnly={locked}
-                named={languageId !== undefined}
-                formats={language === "typescript" && path.endsWith(".ts")}
-                partAtCaret={() => partAtCaret() !== undefined}
-                onCommand={commands.run}
-                onOpenPart={openPart}
-                onNotice={commands.say}
-              >
-                <FileEditor
-                  text={text}
-                  language={language}
+        <SplitPane
+          id="markdown"
+          label={t("views.previewWidth")}
+          className="h-full"
+          start={
+            <div className="min-h-0 min-w-0 flex-1">
+              <Suspense fallback={<Loading>{t("repository:conflicts.editorLoading")}</Loading>}>
+                <CodeContextMenu
+                  editor={handle}
                   readOnly={locked}
-                  labelledBy={titleId}
-                  languageServer={
-                    languageId && languageServer?.client
-                      ? {
-                          client: languageServer.client,
-                          path,
-                          languageId,
-                          lint: languageServer.lint ?? undefined,
-                        }
-                      : undefined
-                  }
-                  onChange={onChange}
-                  onCursor={setCursor}
-                  onErrors={(count) => {
-                    setErrors(count);
-                    onErrors?.(path, count);
-                  }}
-                  onReady={(ready) => {
-                    handle.current = ready;
-                    setEditorReady(true);
-                  }}
+                  named={languageId !== undefined}
+                  formats={language === "typescript" && path.endsWith(".ts")}
+                  partAtCaret={() => partAtCaret() !== undefined}
                   onCommand={commands.run}
-                />
-              </CodeContextMenu>
-            </Suspense>
-          </div>
-          {markdownBeside && (
-            <MarkdownPreview
-              text={text}
-              className="flex-1 border-t @2xl:border-t-0 @2xl:border-l"
-              links={pageLinks(project.slug, branch, path)}
-            />
-          )}
-        </div>
+                  onOpenPart={openPart}
+                  onNotice={commands.say}
+                  onCopyLink={() => {
+                    if (handle.current) void copyLineLink(handle.current.selectedLines());
+                  }}
+                >
+                  <FileEditor
+                    text={text}
+                    language={language}
+                    readOnly={locked}
+                    labelledBy={titleId}
+                    languageServer={
+                      languageId && languageServer?.client
+                        ? {
+                            client: languageServer.client,
+                            path,
+                            languageId,
+                            lint: languageServer.lint ?? undefined,
+                          }
+                        : undefined
+                    }
+                    onChange={onChange}
+                    onCursor={setCursor}
+                    onErrors={(count) => {
+                      setErrors(count);
+                      onErrors?.(path, count);
+                    }}
+                    onReady={(ready) => {
+                      handle.current = ready;
+                      setEditorReady(true);
+                    }}
+                    onCommand={commands.run}
+                    onLineLink={(lines) => void copyLineLink(lines)}
+                  />
+                </CodeContextMenu>
+              </Suspense>
+            </div>
+          }
+          end={
+            markdownBeside && (
+              <MarkdownPreview
+                text={text}
+                className="flex-1"
+                links={pageLinks(project.slug, branch, path)}
+              />
+            )
+          }
+        />
       </div>
       {!codeHidden && commands.references && (
         <ReferencesPanel

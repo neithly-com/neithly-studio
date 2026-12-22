@@ -339,7 +339,7 @@ export type OutlineNode =
     }
   | { kind: "fail"; at: Location; status?: number; message?: string; asCode?: AsCode }
   /** `leaves`: the key of the group a return in its function leaves; the run goes on after it. */
-  | { kind: "return"; at: Location; value: string; leaves?: string }
+  | { kind: "return"; at: Location; value: string; payload?: Fields; leaves?: string }
   | { kind: "code"; at: Location };
 
 /** A case of a `switch`: its labels as written (`"a"`), `default` among them or not. */

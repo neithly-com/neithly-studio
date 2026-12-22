@@ -15,6 +15,7 @@ import { FieldError } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
+import { TypeIcon } from "#src/components/ui/type-badge";
 import { wordsOf } from "#src/lib/data/type-words";
 
 // The popover « Type · <colonne> » of a table's form (#455): the type of a column, picked as
@@ -176,6 +177,7 @@ function TypeForm({
         >
           {NEW_COLUMN_TYPES.map((each) => (
             <option key={each} value={each}>
+              <TypeIcon type={each} />
               {wordsOf(each)}
             </option>
           ))}

@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 
 import { Body, Controller, Inject, type INestApplication, Module, Post } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
 import { WorkflowError } from "@repo/workflow";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { AppModule } from "#src/app.module";
 import { createOpenApiDocument } from "#src/app.setup";
 import { apiClient, startApp } from "#src/testing";
 import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
@@ -146,5 +148,20 @@ describe("the Idempotency-Key header of a route that runs a workflow", () => {
       .flatMap(([, operations]) => Object.values(operations ?? {}))
       .flatMap((operation) => (operation as { parameters?: { name: string }[] }).parameters ?? []);
     expect(others.some((parameter) => parameter.name === "Idempotency-Key")).toBe(false);
+  });
+
+  it("declares it in the document made in preview, as `pnpm dev` does, where nothing is instantiated", async () => {
+    @Module({ imports: [AppModule, ProbeModule] })
+    class PreviewModule {}
+    const preview = await NestFactory.create(PreviewModule, { preview: true, logger: false });
+    try {
+      expect(
+        createOpenApiDocument(preview).paths["/idempotency-probe/invoices"]?.post?.parameters,
+      ).toContainEqual(
+        expect.objectContaining({ name: "Idempotency-Key", in: "header", required: false }),
+      );
+    } finally {
+      await preview.close();
+    }
   });
 });

@@ -220,6 +220,67 @@ const ITEM = "En faire un module…";
 const NOTE = /^Crée /;
 
 describe("« En faire un module »", () => {
+  it("takes the workflow of the folder and its route from the module and the controller above", async () => {
+    const CONTROLLER = "apps/api/src/app.controller.ts";
+    files[APP] = `import { Module } from "@nestjs/common";
+
+import { AppController } from "#src/app.controller";
+import { BillingWorkflow } from "#src/billing/billing.workflow";
+import { OrdersModule } from "#src/orders/orders.module";
+
+@Module({
+  imports: [OrdersModule],
+  controllers: [AppController],
+  providers: [BillingWorkflow],
+})
+export class AppModule {}
+`;
+    files[CONTROLLER] = `import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { z } from "zod";
+
+import { billingInput, BillingWorkflow } from "#src/billing/billing.workflow";
+import { Workflows } from "#src/workflows/workflows.module";
+
+@Controller()
+export class AppController {
+  constructor(@Inject(Workflows) private readonly workflows: Workflows) {}
+
+  @Post("/billing")
+  async billing(@Body({ schema: billingInput }) body: z.output<typeof billingInput>) {
+    return this.workflows.run(BillingWorkflow, body);
+  }
+}
+`;
+    try {
+      const screen = await renderApp(editor);
+      const menu = await menuOf(screen, ["api", "src"], "billing");
+      await menu.getByRole("menuitem", { name: ITEM }).click();
+
+      const dialog = screen.getByRole("dialog", { name: "En faire un module" });
+      const touched = dialog.getByRole("list", { name: "Fichiers touchés" }).getByRole("listitem");
+      await expect.element(touched.nth(3), SOON).toBeVisible();
+      await expect
+        .element(touched.nth(3))
+        .toMatchTextContent(/^A\s*Ajouté : apps\/api\/src\/billing\/billing\.controller\.ts$/);
+      await dialog.getByRole("button", { name: "Créer le module" }).click();
+
+      await expect
+        .element(screen.getByRole("heading", { level: 1, name: "billing.module.ts" }), SOON)
+        .toBeVisible();
+      const saved = new Map(batches[0]!.map((draft) => [draft.path, draft.content]));
+      expect(saved.get("apps/api/src/billing/billing.module.ts")).toContain(
+        "providers: [BillingWorkflow]",
+      );
+      expect(saved.get(APP)).not.toContain("BillingWorkflow");
+      expect(saved.get(CONTROLLER)).not.toContain("billing");
+      expect(saved.get("apps/api/src/billing/billing.controller.ts")).toContain(
+        "this.workflows.run(BillingWorkflow, body)",
+      );
+    } finally {
+      delete files[CONTROLLER];
+    }
+  });
+
   it("writes the module of a folder, empty, imported by the module above it, then opens it", async () => {
     const screen = await renderApp(editor);
     const menu = await menuOf(screen, ["api", "src"], "billing");

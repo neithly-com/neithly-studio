@@ -39,6 +39,8 @@ export const Route = createFileRoute("/projects/$project/editor/")({
     /** Where the caret goes in the file opened: a line, and a column of it, from 1. */
     line: z.number().int().positive().optional().catch(undefined),
     column: z.number().int().positive().optional().catch(undefined),
+    /** The last line of the range that starts at `line`, a link to several lines. */
+    lineTo: z.number().int().positive().optional().catch(undefined),
     /** The latest migration of the branch, to open under its badge: the question it waits for. */
     migration: z.boolean().optional().catch(undefined),
   }),
@@ -130,7 +132,13 @@ function EditorPage() {
             at={
               search.line === undefined
                 ? undefined
-                : { line: search.line, character: (search.column ?? 1) - 1 }
+                : {
+                    line: search.line,
+                    character: (search.column ?? 1) - 1,
+                    ...(search.lineTo !== undefined && search.lineTo > search.line
+                      ? { endLine: search.lineTo }
+                      : {}),
+                  }
             }
             asked={askedOf(search)}
             test={search.test === true}
@@ -297,7 +305,7 @@ function RepositoryGate({
               table: undefined,
               tableColumn: undefined,
               path: file,
-              ...(line !== undefined && { line, column: undefined }),
+              ...(line !== undefined && { line, column: undefined, lineTo: undefined }),
             }),
           })
         }
@@ -321,6 +329,7 @@ function RepositoryGate({
             path: file,
             line: place?.line,
             column: place === undefined ? undefined : place.character + 1,
+            lineTo: undefined,
           }),
         })
       }
@@ -331,6 +340,7 @@ function RepositoryGate({
             path: undefined,
             line: undefined,
             column: undefined,
+            lineTo: undefined,
           }),
         })
       }
@@ -338,7 +348,12 @@ function RepositoryGate({
       // again.
       onArrived={() =>
         void navigate({
-          search: (previous) => ({ ...previous, line: undefined, column: undefined }),
+          search: (previous) => ({
+            ...previous,
+            line: undefined,
+            column: undefined,
+            lineTo: undefined,
+          }),
           replace: true,
         })
       }

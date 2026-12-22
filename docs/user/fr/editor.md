@@ -109,13 +109,31 @@ Pyright, que l'extension FastAPI apporte. Pyright lit les bibliothèques que l'a
 installées : il attend donc que la branche soit installée, comme la barre d'état le dit. Il lit les
 autres fichiers Python tels qu'ils sont commités.
 
+**Lien vers une ligne.** Un clic sur un numéro de ligne sélectionne la ligne et copie le lien vers
+elle ; Maj et un clic sur un autre numéro prend toutes les lignes entre les deux. **Copier le lien
+vers cette ligne**, dans le menu du clic droit, fait de même depuis le curseur ou la sélection. Le
+lien ouvre l'éditeur sur cette branche et ce fichier, ces lignes sélectionnées.
+
+**Routes d'un contrôleur.** Un fichier de contrôleur dessine une route à la fois. Les routes sont
+listées dans une colonne à gauche (chacune avec sa méthode en couleur ; glissez sa bordure pour la
+dimensionner), et au-dessus du schéma viennent la méthode et le chemin de la route montrée, avec le
+nom et la documentation du workflow qu'elle lance.
+
+**En faire un module.** Dans le menu d'un dossier d'une application, **En faire un module** écrit son
+module NestJS et l'ajoute au module au-dessus. Ce que ce module liste des fichiers du dossier (ses
+workflows, fonctions, événements, contrôleurs) passe au nouveau, ainsi que les routes que ses
+contrôleurs servent pour ces workflows, dans un contrôleur du dossier créé s'il n'en a pas. Une route
+qui utilise autre chose que les workflows reste où elle est.
+
 ## Documentation
 
 La documentation du projet, c'est son `README.md` et les fichiers Markdown de `docs/`, tels que GitHub
 les montre. L'accueil de l'éditeur liste ses pages ; **Nouvelle page** en crée une dans `docs/` à
 partir de son titre. Un fichier Markdown s'ouvre avec sa source et son aperçu côte à côte. Dans
 l'aperçu, un lien vers une autre page (`[Installer](setup.md)`, depuis le dossier de la page) l'ouvre
-dans l'éditeur.
+dans l'éditeur. Glissez la barre entre la source et l'aperçu vers la gauche ou la droite (ou
+déplacez-la avec les flèches ; un double clic partage de nouveau la largeur) : l'éditeur garde la
+largeur choisie, pour la documentation d'un workflow aussi.
 
 Dans la liste des noms qu'une valeur peut désigner, ceux d'un autre type que celui du champ (un nombre pour un texte, par exemple) viennent en dernier et sont grisés ; vous pouvez quand même les choisir.
 
@@ -127,15 +145,15 @@ Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous
 demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
 Code : l'outil garde ses valeurs.
 
-**Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un en cochant ses colonnes ; retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
+**Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un avec son bouton : le bloc montre son genre et une liste des colonnes avec une recherche, dont les choix deviennent des puces ; leur ordre est celui de l'index (glissez une puce, ou déplacez-la avec Alt et les flèches). Retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
 
-**Une contrainte sur la ligne** compare des colonnes de la même ligne, comme un maximum qui doit rester au-dessus d'un minimum. Tapez son nom et une expression sur `value` (`value.maximum >= value.minimum * 2`), avec des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!` ; le champ propose les colonnes après `value.`. Elle est écrite comme un `check` nommé de la table, et listée sous _Règles écrites dans le code_, où sa corbeille la retire.
+**Une contrainte sur la ligne** compare des colonnes de la même ligne, comme un maximum qui doit rester au-dessus d'un minimum. Son bouton ouvre le bloc avec son nom et son expression, un bloc de code sur `value` (`value.maximum >= value.minimum * 2`) qui propose `value`, puis les colonnes après `value.` ; elle accepte des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!`. Elle est écrite comme un `check` nommé de la table, et listée sous _Règles écrites dans le code_, où sa corbeille la retire.
 
 Dans les contraintes d'un champ texte, **Format** propose les formats usuels (email, URL, UUID, date, IP…) et **Personnalisé** : seul Personnalisé montre le champ **Motif**, une expression régulière. Un format et un motif ne vont pas ensemble : en choisir un retire l'autre.
 Une table, et chaque colonne (avec son bouton livre), a un nom affiché et une documentation. Ils sont gardés dans le code en lignes de commentaire au-dessus d'elle (`// @name Factures` pour le nom), pour que la vue Code et le formulaire s'accordent.
 Une nouvelle colonne peut être une liste de valeurs de son type : cochez **Une liste de valeurs**. Une liste n'a pas de valeur par défaut, et une relation ne peut pas être une liste.
 
-**Ajouter une colonne** en écrit une aussitôt : un texte facultatif nommé `colonne_1` (puis `colonne_2`…), que vous renommez, retypez et contraignez dans sa ligne. **Détailler une nouvelle colonne** ouvre le formulaire pour une colonne dont vous voulez d'abord choisir le type, la valeur par défaut et les contraintes. Le crayon à côté d'une valeur par défaut transforme son texte en champ dans la cellule : tapez ou choisissez la valeur, Entrée, et la cellule la redit.
+**Ajouter une colonne** en écrit une aussitôt : un texte facultatif nommé `colonne_1` (puis `colonne_2`…), que vous renommez, retypez et contraignez dans sa ligne. Le crayon à côté d'une valeur par défaut transforme son texte en champ dans la cellule : tapez ou choisissez la valeur, Entrée, et la cellule la redit.
 
 Renommer une colonne, ou un champ d'un événement, le renomme aussi dans le code qui le lit, dans
 chaque application : chaque fichier changé devient un brouillon. Quand quelque chose doit s'écrire à

@@ -454,6 +454,8 @@ class OutlineReader {
             kind: "return",
             at,
             value: given ? this.source.of(given) : "",
+            // What it gives back, field by field when it is written as an object.
+            ...(given ? { payload: fieldsOrCode(given, this.source) } : {}),
             // In the function of a group, what the group gives: the run goes on after it.
             ...(place.group === undefined ? {} : { leaves: place.group }),
           },
@@ -548,7 +550,7 @@ class OutlineReader {
         const event = this.eventOf(first);
         const key =
           this.source.string(options.get("key")) ??
-          `wait:${event.event ?? event.reference?.local ?? "?"}`;
+          waitKey(event.event ?? event.reference?.local ?? "?");
         const timeout = this.source.string(options.get("timeout"));
         // A shorthand `{ match }`, or options that are not an object, are code.
         const match =
@@ -1038,4 +1040,13 @@ export function triggerOf(
   }
   if (type === "manual") return { type: "manual" };
   return type === undefined ? { type: "unknown" } : { type: "unknown", kind: type };
+}
+
+/**
+ * The key a wait has when none is written: `wait:<event>`, the dots of the event name as `_`.
+ * Keys take no dot (the engine joins a group's keys with one), so the key a wait gets by itself
+ * must pass the same rule as one typed in the drawer.
+ */
+export function waitKey(event: string) {
+  return `wait:${event.replaceAll(".", "_")}`;
 }

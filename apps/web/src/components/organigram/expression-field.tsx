@@ -163,7 +163,17 @@ function boxIn(text: Text, offset: number) {
   const range = document.createRange();
   range.setStart(text, offset);
   range.collapse(true);
-  return range.getBoundingClientRect();
+  const caret = range.getBoundingClientRect();
+  if (caret.height > 0) return caret;
+  // A caret at the end of a line (before a line break) has no box of its own in some engines: the
+  // character beside it gives the line, and the caret stands at its edge.
+  const before = offset > 0;
+  const beside = document.createRange();
+  beside.setStart(text, before ? offset - 1 : offset);
+  beside.setEnd(text, before ? offset : Math.min(offset + 1, text.length));
+  const box = beside.getBoundingClientRect();
+  if (box.height === 0) return caret;
+  return new DOMRect(before ? box.right : box.left, box.top, 0, box.height);
 }
 
 /**
@@ -218,7 +228,7 @@ export function ExpressionField({
   const [closed, setClosed] = useState(false);
   // Where the caret was at the last change: the word filters the propositions up to it.
   const [caret, setCaret] = useState(value.length);
-  const [placement, setPlacement] = useState({ up: false, maxHeight: MAX_HEIGHT });
+  const [placement, setPlacement] = useState({ up: false, maxHeight: MAX_HEIGHT, edge: 0 });
   // The last value given to `onValue`: another one is the value put back, or read again.
   const [reported, setReported] = useState(value);
   const [wasReadOnly, setWasReadOnly] = useState(readOnly);
@@ -528,28 +538,34 @@ export function ExpressionField({
     caretAfter.current = undefined;
     field.current?.setSelectionRange(at, at);
   });
-  // Where it opens: below, unless the room there is short and there is more above.
-  useLayoutEffect(() => {
-    if (!open || !wrapper.current) return;
-    const box = wrapper.current.getBoundingClientRect();
-    const area = areaOf(wrapper.current);
-    const below = area.bottom - box.bottom;
-    const above = box.top - area.top;
-    const up = below < ROOM_BELOW && above > below;
-    const maxHeight = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, (up ? above : below) - 8));
-    setPlacement((now) => (now.up === up && now.maxHeight === maxHeight ? now : { up, maxHeight }));
-  }, [open, shown.length]);
   // Under the word being completed, as it stands on its line, not at the start of the field: the
-  // list follows the typing.
+  // list follows the typing, down the lines of a long value too (as the Code view's does). It opens
+  // below that line, unless the room there is short and there is more above it.
   const listbox = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(0);
   const wordFrom = offer?.start;
   useLayoutEffect(() => {
     const box = wrapper.current;
-    if (!open || wordFrom === undefined || !box || !colours.current || !listbox.current) return;
+    if (!open || wordFrom === undefined || !box || !colours.current) return;
+    const outer = box.getBoundingClientRect();
     const word = caretBox(colours.current, wordFrom);
-    const from = word ? word.left - box.getBoundingClientRect().left : 0;
-    setLeft(placeUnder(from, listbox.current.offsetWidth, box.offsetWidth));
+    const area = areaOf(box);
+    const lineTop = word && word.height > 0 ? word.top : outer.top;
+    const lineBottom = word && word.height > 0 ? word.bottom : outer.bottom;
+    const below = area.bottom - lineBottom;
+    const above = lineTop - area.top;
+    const up = below < ROOM_BELOW && above > below;
+    const maxHeight = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, (up ? above : below) - 8));
+    // From the top of the field when it opens down, from its bottom when it opens up.
+    const edge = up ? outer.bottom - lineTop + 4 : lineBottom - outer.top + 4;
+    setPlacement((now) =>
+      now.up === up && now.maxHeight === maxHeight && now.edge === edge
+        ? now
+        : { up, maxHeight, edge },
+    );
+    if (word && listbox.current) {
+      setLeft(placeUnder(word.left - outer.left, listbox.current.offsetWidth, box.offsetWidth));
+    }
   }, [open, wordFrom, held, shown.length]);
   useLayoutEffect(() => {
     if (!open || active < 0) return;
@@ -631,11 +647,12 @@ export function ExpressionField({
           aria-label={t("expression.suggestions", { label })}
           // The focus stays in the field: a click takes a proposition, and nothing more.
           onMouseDown={(event) => event.preventDefault()}
-          style={{ maxHeight: placement.maxHeight, left }}
-          className={cn(
-            "absolute z-50 w-max max-w-full min-w-48 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
-            placement.up ? "bottom-full mb-1" : "top-full mt-1",
-          )}
+          style={{
+            maxHeight: placement.maxHeight,
+            left,
+            ...(placement.up ? { bottom: placement.edge } : { top: placement.edge }),
+          }}
+          className="absolute z-50 w-max max-w-full min-w-48 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {shown.map((item, index) => (
             <div

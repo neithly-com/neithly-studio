@@ -202,6 +202,12 @@ type Input = z.output<typeof chargeInput>;
         .getByRole("option")
         .elements()
         .map((option) => [...option.children].map((part) => part.textContent).join(" "));
+    // The names alone: the fields of `input` are under its chevron, shut (R2).
+    await expect.poll(options).toEqual(["orderId string", "input Input", "order", "LIMIT"]);
+    await screen
+      .getByRole("option", { name: /^input/ })
+      .getByRole("button", { name: "Afficher les champs de input" })
+      .click();
     await expect
       .poll(options)
       .toEqual([
@@ -1031,15 +1037,21 @@ type Input = z.output<typeof chargeInput>;
       await where.getByRole("combobox", { name: "Comparaison" }).last().selectOptions("est dans");
       return where.getByRole("group", { name: `${name} est dans`, exact: true });
     };
-    const box = (group: Locator, name: string) =>
-      group.getByRole("checkbox", { name, exact: true });
+    // A value is picked, or taken off again, in the list of the field; its chip says it is picked.
+    const toggle = async (group: Locator, name: string) => {
+      await group.getByRole("combobox").click();
+      await screen.getByRole("option", { name, exact: true }).click();
+      await userEvent.keyboard("{Escape}");
+    };
+    const chip = (group: Locator, name: string) =>
+      group.getByRole("button", { name: `Retirer ${name}`, exact: true });
 
     // A new condition waits for all its values; none is said, and nothing is written.
     const status = await add("status");
     await status.getByRole("button", { name: "Valider" }).click();
     await expect.element(status.getByText("Cochez au moins une valeur.")).toBeVisible();
-    await box(status, "shipped").click();
-    await box(status, "new").click();
+    await toggle(status, "shipped");
+    await toggle(status, "new");
     expect(formats).toEqual([]);
     await status.getByRole("button", { name: "Valider" }).click();
     // In the order of the column, whatever the order they were checked in.
@@ -1048,27 +1060,27 @@ type Input = z.output<typeof chargeInput>;
       .toContain('inArray(ordersTable.status, ["new", "shipped"])');
 
     // Read back, checked: another is written as it is checked, the next one meanwhile with it.
-    await expect.element(box(status, "new"), SOON).toBeChecked();
-    await expect.element(box(status, "paid")).not.toBeChecked();
-    await box(status, "new").click();
-    await box(status, "paid").click();
+    await expect.element(chip(status, "new"), SOON).toBeVisible();
+    await expect.element(chip(status, "paid")).not.toBeInTheDocument();
+    await toggle(status, "new");
+    await toggle(status, "paid");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('inArray(ordersTable.status, ["paid", "shipped"])');
-    await expect.element(box(status, "new")).not.toBeChecked();
-    await expect.element(box(status, "paid")).toBeChecked();
+    await expect.element(chip(status, "new")).not.toBeInTheDocument();
+    await expect.element(chip(status, "paid")).toBeVisible();
 
     // The last one off would find no row: it is said, and the code keeps its list.
     const written = formats.length;
-    await box(status, "paid").click();
+    await toggle(status, "paid");
     await expect
       .poll(() => formats.at(-1), SOON)
       .toContain('inArray(ordersTable.status, ["shipped"])');
-    await box(status, "shipped").click();
+    await toggle(status, "shipped");
     await expect.element(status.getByText("Cochez au moins une valeur.")).toBeVisible();
     expect(formats).toHaveLength(written + 1);
     await userEvent.keyboard("{Escape}");
-    await expect.element(box(status, "shipped")).toBeChecked();
+    await expect.element(chip(status, "shipped")).toBeVisible();
 
     // A text and a number have no list to check: one per line.
     const client = await add("client");
@@ -1550,7 +1562,9 @@ return orderRow;`);
     await field.getByRole("textbox").fill("x");
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => formats.at(-1), SOON).toContain(`.values({ ${column}: "x" })`);
-    await drawer.getByRole("checkbox", { name: column, exact: true }).click();
+    await drawer.getByRole("combobox", { name: "Colonnes à mettre à jour" }).click();
+    await screen.getByRole("option", { name: column, exact: true }).click();
+    await userEvent.keyboard("{Escape}");
     await expect.poll(() => formats.at(-1), SOON).toContain(`set: { ${column}: "x" } })`);
   });
 

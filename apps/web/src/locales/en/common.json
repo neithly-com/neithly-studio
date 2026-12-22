@@ -203,6 +203,7 @@
     "removed": "removed"
   },
   "combobox": {
-    "noMatch": "Nothing matches “{{query}}”."
+    "noMatch": "Nothing matches “{{query}}”.",
+    "remove": "Remove {{name}}"
   }
 }
