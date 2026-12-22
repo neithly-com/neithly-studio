@@ -566,6 +566,8 @@ export function FilePane({
   // the menu of the code (R49): its text says which, in a toast.
   const router = useRouter();
   const [linkCopied, setLinkCopied] = useState<string>();
+  // Why the fix of a warning could not be made, said beside its button.
+  const [protectRefused, setProtectRefused] = useState<string>();
   const copyLineLink = async ({ from, to }: { from: number; to: number }) => {
     const link = router.buildLocation(
       projectEditorLink(project.slug, {
@@ -991,6 +993,9 @@ export function FilePane({
           : [];
       }),
     );
+    // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
+    const text = wordsOf("text");
+    const userFields = { id: text, name: text, role: "Role" };
     const tools = toolNames(outline.text);
     // An event, a table or a function the file imports has no type written: the selector said
     // nothing of it (TB-10, #462). It says what it is.
@@ -1031,7 +1036,13 @@ export function FilePane({
       namesAt: (offset, call) =>
         namesAt(outline.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) => (name.whole ? { ...name, fieldTypes } : withColumns(name))),
+          .map((name) =>
+            name.origin === "user"
+              ? { ...name, fieldTypes: userFields }
+              : name.whole
+                ? { ...name, fieldTypes }
+                : withColumns(name),
+          ),
       inputFields: started ? started.fields : input.map((field) => field.name),
       eventFields: (node) =>
         node.kind === "launch"
@@ -2179,6 +2190,32 @@ export function FilePane({
         <Notice key={problem.message}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{saidText(problem)}</span>
+            {/* The parts from the read to the write in a block that waits for its turn (ADR 0078). */}
+            {problem.protect && (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={locked}
+                onClick={() => {
+                  const { at, last, scope, value } = problem.protect!;
+                  void visual
+                    .edit({
+                      kind: "wrap",
+                      at,
+                      last,
+                      in: "transaction",
+                      key: "save",
+                      lock: { scope, value },
+                    })
+                    .then(setProtectRefused);
+                }}
+              >
+                {t("file.protectBy", { value: problem.protect.value.replace(/^input\./, "") })}
+              </Button>
+            )}
+            {problem.protect && protectRefused && (
+              <span className="text-destructive">{protectRefused}</span>
+            )}
             {/* Only for a setting that names no field: the others are mended in the code. */}
             {tab !== "settings" && problem.code === "one-at-a-time-unknown-field" && (
               <Button variant="outline" size="xs" onClick={() => showTab("settings")}>
@@ -2269,11 +2306,12 @@ export function FilePane({
                 routeAccess={
                   index.drafts && (
                     <RouteAccess
-                      projectId={project.id}
+                      project={project}
                       branch={branch}
                       drafts={index.drafts}
                       workflow={workflow}
                       locked={locked}
+                      onEdit={onWorkflowEdit}
                     />
                   )
                 }

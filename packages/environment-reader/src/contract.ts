@@ -1,6 +1,7 @@
 import {
   type AdminFeature,
   adminAppSchema,
+  adminCallsSchema,
   adminEngineSchema,
   adminInstancesSchema,
   adminLogsSchema,
@@ -26,6 +27,7 @@ export const ADMIN_READ_ROUTES: readonly {
   { feature: "app", path: "app", schema: adminAppSchema },
   { feature: "workflows", path: "workflows", schema: adminWorkflowsSchema },
   { feature: "runs", path: "runs", schema: adminRunsSchema },
+  { feature: "calls", path: "calls", schema: adminCallsSchema },
   { feature: "engine", path: "engine", schema: adminEngineSchema },
   { feature: "instances", path: "instances", schema: adminInstancesSchema },
   { feature: "tables", path: "tables", schema: adminTablesSchema },

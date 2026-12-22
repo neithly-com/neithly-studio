@@ -147,7 +147,10 @@
     "filtered": "Aucun run avec ces filtres.",
     "clear": "Retirer les filtres",
     "older": "Plus aucun run plus ancien.",
-    "none": "Aucun run pour l'instant : ils apparaîtront ici dès que l'application en lancera."
+    "none": "Aucun run pour l'instant : ils apparaîtront ici dès que l'application en lancera.",
+    "calls_one": "<name>{{workflow}}</name> répond dans la requête, il ne crée pas de run : <calls>voir son appel</calls>.",
+    "calls_many": "<name>{{workflow}}</name> répond dans la requête, il ne crée pas de run : <calls>voir ses {{count, number}} appels</calls>.",
+    "calls_other": "<name>{{workflow}}</name> répond dans la requête, il ne crée pas de run : <calls>voir ses {{count, number}} appels</calls>."
   },
   "newRuns_one": "{{count, number}} nouveau run : l'afficher",
   "newRuns_many": "{{count, number}} nouveaux runs : les afficher",
@@ -198,5 +201,24 @@
   "stale": "La relecture a échoué : la liste est montrée telle qu'elle était.",
   "liveFirstPage": "Le direct ne relit que la première page.",
   "paneWidth": "Largeur du panneau du run",
-  "copiedId": "Identifiant copié"
+  "copiedId": "Identifiant copié",
+  "parts": {
+    "label": "Runs ou appels de routes",
+    "runs": "Runs · {{total}}",
+    "calls": "Appels de routes · {{total}}"
+  },
+  "calls": {
+    "title": "Appels de routes par workflow",
+    "why": "Une route répond tout de suite : elle ne crée pas de run. Ses appels sont comptés ici sur {{hours}} h, et les derniers refus et échecs sont gardés avec leur cause.",
+    "loading": "Chargement des appels…",
+    "stale": "Les appels n'ont pas pu être actualisés : ils sont affichés tels qu'ils étaient.",
+    "none": "Aucune route appelée en {{hours}} h.",
+    "columns": {
+      "total": "Appels",
+      "completed": "Réussis",
+      "refused": "Refusés (4xx)",
+      "failed": "Échoués (5xx)",
+      "lastProblem": "Dernier problème"
+    }
+  }
 }

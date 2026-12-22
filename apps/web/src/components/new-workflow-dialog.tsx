@@ -5,7 +5,6 @@ import {
   createWorkflow,
   defaultStatusOf,
   decoratorPathOf,
-  NEW_ROUTE_ACCESSES,
   NEW_ROUTE_METHODS,
   NEW_ROUTE_STATUSES,
   type NewRouteAccess,
@@ -36,6 +35,7 @@ import {
   sourceOf,
 } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { addSignedInUsers, useRouteAccesses } from "#src/components/signed-in-users";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -166,6 +166,13 @@ export function NewWorkflowDialog({
     folder: workflow.folder,
     enabled: open && trigger === "http",
   });
+  const accesses = useRouteAccesses({
+    projectId,
+    branch,
+    folder: workflow.folder,
+    enabled: open && keyed,
+    bringsEngine: pieces.missing !== undefined,
+  });
   const file = workflowPathOf(workflow);
   const takenBy = workflows.find((known) => known.slug === slug);
   const routeTakenBy =
@@ -229,6 +236,14 @@ export function NewWorkflowDialog({
         setFailure(t("failed", { reason: pieceRefusal(error) }));
         return;
       }
+      const forUser = trigger === "http" && keyed && access === "user";
+      const failed = forUser
+        ? await addSignedInUsers({ projectId, branch, folder: workflow.folder }, queryClient)
+        : undefined;
+      if (failed !== undefined) {
+        setFailure(failed);
+        return;
+      }
       // Read again as they are now, once what their panes save is saved: the module may have
       // changed since the window opened, and a save landing after would write over the new list.
       const moduleSettled = await settledFile(projectId, branch, modulePath);
@@ -265,7 +280,7 @@ export function NewWorkflowDialog({
         workflow,
         { path: modulePath, text: moduleNow.text },
         place && { ...place, text: controllerNow?.text },
-        { documented, keyed },
+        { documented, keyed, users: forUser },
       );
       if ("refused" in created) {
         setFailure(created.refused);
@@ -424,7 +439,7 @@ export function NewWorkflowDialog({
                   value={access}
                   onChange={(changed) => setAccess(changed.target.value as NewRouteAccess)}
                 >
-                  {NEW_ROUTE_ACCESSES.map((one) => (
+                  {accesses.map((one) => (
                     <option key={one} value={one}>
                       {t(`workflow.accesses.${one}`)}
                     </option>

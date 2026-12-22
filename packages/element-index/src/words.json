@@ -12,6 +12,8 @@
     "transactionSleep": "A transaction cannot pause: the database would stay blocked meanwhile. Add the pause before or after it.",
     "transactionWait": "A transaction cannot wait for an event: the database would stay blocked meanwhile. Wait before or after it.",
     "transactionLaunch": "A transaction launches no workflow: it would run even if the transaction is undone. Emit an event, or launch it after.",
+    "lockOutsideTransaction": "A lock is let go as soon as it is taken, outside of a transaction. Add it inside a Transaction block.",
+    "lockScope": "{{name}} is not a name for what the value is of: use letters and digits, as items or members.",
     "transactionNested": "A transaction holds no other: add the steps to this one.",
     "notWorkflow": "“{{name}}” is not the slug of a workflow.",
     "notFunctionStep": "“{{function}}.{{method}}” is not a step of a function.",
@@ -25,6 +27,20 @@
     "otherwiseIsIf": "Its Otherwise is another If: add the node to that one.",
     "removeUndo": "This step undoes another one: remove it in the Code view.",
     "usedLater": "{{name}} is used further on: first remove what uses it."
+  },
+  "move": {
+    "usedBy": "Not possible: {{reader}} uses the result of {{part}}. Move them together.",
+    "usedAfter": "Not possible: what follows uses the result of {{part}}. Move them together.",
+    "notKnown": "Not possible: {{name}} is not known at this place.",
+    "inItself": "A block does not go inside itself.",
+    "endsBlock": "Nothing runs after a return, a failure, a break or a continue: it stays last in its block.",
+    "hidesError": "Not possible: a return or a failure that always runs hides the error of its Try.",
+    "leaves": "Not possible: a return, a break or a continue in it would no longer leave the same thing.",
+    "apart": "These nodes do not follow each other in the same block.",
+    "notBlock": "Only a Transaction, a Try or a Group is taken off its nodes.",
+    "comment": "A comment beside this block would be lost: take the block off in the Code view.",
+    "resultUsed": "The result of this block is used: change it in the Code view.",
+    "hasCatch": "This Try has nodes for when it fails, or always: take them out first."
   },
   "undo": {
     "none": "No step undoes this one.",
@@ -173,9 +189,12 @@
     "taken": "The controller already serves {{method}} {{path}}."
   },
   "access": {
-    "noRoute": "No method of the controller runs the workflow {{workflow}}: change its access in the Code view."
+    "noRoute": "No method of the controller runs the workflow {{workflow}}: change its access in the Code view.",
+    "callerRead": "{{name}} is read in the code: remove what reads the signed-in user before the route stops asking for one.",
+    "noContract": "The class {{workflow}} does not say that it implements WorkflowRun: give it the signed-in user in the Code view."
   },
   "create": {
+    "noUsers": "This application has no signed-in users yet: choose this access in the editor, which adds them.",
     "modulePlace": "A module is created in a folder under the src of an application (apps/<application>/src/…).",
     "moduleName": "The name of the module comes from the folders under src, which are then written in lowercase letters, digits and hyphens: orders/shipping.",
     "eventPlace": "An event is created in the src folder of an application (apps/<application>/src).",
@@ -236,6 +255,7 @@
     "list": "The list",
     "condition": "The condition",
     "subject": "What the switch looks at",
+    "lockValue": "The value to wait for",
     "conflict": "What to do when the row exists",
     "caseLabel": "The value of the case",
     "ofColumn": "The value of {{column}}",
@@ -251,6 +271,11 @@
   "sleep": {
     "durationOf": "A duration is that of a Sleep.",
     "noDuration": "This Sleep has no duration to change."
+  },
+  "lock": {
+    "settingOf": "A scope and a value to lock are those of a Wait for its turn.",
+    "noScope": "This lock has no scope to change.",
+    "noValue": "This lock has no value to change."
   },
   "wait": {
     "timeoutOf": "A timeout is that of a Wait.",
@@ -373,6 +398,10 @@
     "checkExpression": "A constraint is written over value (value.price >= 0), with numbers, text, + - * / %, comparisons, && || and !: « {{text}} » is not read.",
     "indexNoColumn": "A uniqueness or an index covers at least one column.",
     "indexColumn": "The column {{name}} is not in this table.",
+    "indexExists": "The table already has {{name}}.",
+    "ignoreCaseColumn": "Only a text column can ignore letter case: {{name}} is not one.",
+    "ignoreCaseNoText": "Ignoring letter case takes at least one text column.",
+    "ignoreCaseKept": "A uniqueness over {{name}} ignores letter case: remove it before changing its type.",
     "indexName": "{{name}} is not a name an index can have: letters, digits and underscores.",
     "defaultInCode": "The default value of {{name}} is changed in the Code view.",
     "gone": "This table is no longer in the file: read it again.",
@@ -443,6 +472,9 @@
     "itemsMinOverMax": "The minimum number of items is greater than the maximum."
   },
   "problem": {
+    "callerNoRoute": "{{name}} takes the signed-in user, and only a route has one: started otherwise, it fails. Give it the id of the person in its input.",
+    "callerLaunched": "{{name}} takes the signed-in user of its route, which a workflow that launches it does not have: give it the id of the person in its input.",
+    "usersWritten": "Only the tool writes the signed-in users and their role: a role is given from the Database page.",
     "newDate": "In run, new Date() gives another date at each resumption: put it in a step, step(\"now\", () => new Date()).",
     "databaseInRun": "In run, {{name}} reads or writes the database at each resumption: do it in a step.",
     "effectInRun": "In run, {{name}} is done again at each resumption, with another result: put it in a step.",
@@ -459,6 +491,7 @@
     "httpInTransaction": "{{step}} makes an HTTP call in its transaction, which stays open during the call.",
     "pauseInTransaction": "A transaction cannot pause: the database would stay blocked meanwhile. Move the pause out of the block.",
     "waitInTransaction": "A transaction cannot wait for an event: the database would stay blocked meanwhile. Move the wait out of the block.",
+    "lockOutsideTransaction": "A lock lasts until the end of its transaction: outside of one it is let go at once. Put the lock in a Transaction block.",
     "launchInTransaction": "A transaction launches no workflow: it would run even if the transaction is undone. Emit an event, or launch it after the block.",
     "rollbackInTransaction": "No rollback() in a transaction: a step that fails already undoes the whole block.",
     "nestedTransaction": "A transaction holds no other: put its steps directly in the first one.",
@@ -493,7 +526,7 @@
     "routeMaybeCaptured": "The route {{route}} may never receive a request: {{other}}, in {{file}}, takes them all if its module is declared before. Give them paths that do not overlap.",
     "turnField": "{{name}} runs one at a time by {{field}}, which is not a field of its input: they all wait behind one another. Choose a field in its settings.",
     "readThenWrite": {
-      "insert": "If {{name}} is started twice at the same time, both can add a row to {{table}}. In the step that adds it, read again with a lock on the row the decision depends on (`select … for update`), so that the second one waits and decides on what the first wrote.",
+      "insert": "If {{name}} is started twice at the same time, both can add a row to {{table}}. Put its steps in a Transaction block and add “Wait for its turn” on the value the decision depends on (an item, a member) first, so that the second one waits and decides on what the first wrote.",
       "update": "If {{name}} is started twice at the same time, both can change {{table}}. Add to the write the condition it was decided on, such as the status it was read in, so that the second one changes nothing.",
       "delete": "If {{name}} is started twice at the same time, both can delete a row of {{table}}. Add to the write the condition it was decided on, such as the status it was read in, so that the second one changes nothing."
     },
@@ -551,6 +584,13 @@
       "addedBefore": "launch of {{name}} added before the end",
       "addedInBlock": "launch of {{name}} added in a block",
       "changed": "workflow launched changed ({{name}})"
+    },
+    "lock": {
+      "removed": "wait for a turn on {{name}} removed",
+      "moved": "wait for a turn on {{name}} moved to another block",
+      "addedBefore": "wait for a turn on {{name}} added before the end",
+      "addedInBlock": "wait for a turn on {{name}} added in a block",
+      "changed": "value of the wait for a turn on {{name}} changed"
     },
     "if": {
       "removed": "an If removed",

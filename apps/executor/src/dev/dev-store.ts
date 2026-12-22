@@ -24,6 +24,12 @@ export type DevConfig = {
   commit: string | null;
   /** When that commit started to run; none before a deploy (an older file has none either). */
   deployedAt?: string | null;
+  /**
+   * The job of the last deploy asked, until it ends: a restart of the executor forgets the jobs,
+   * and makes that deploy again, once only (`resumed`), or a build that takes the tool down would
+   * do it at each start.
+   */
+  owed?: { job: string; resumed?: boolean } | undefined;
 };
 
 /** The ports of Dev, 4100 to 4999 by default: none of the tool's own. */

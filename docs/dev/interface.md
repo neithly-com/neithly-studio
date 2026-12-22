@@ -10,6 +10,9 @@ forms; this guide says how they look and respond.
 
 ## Pages
 
+- The user guide is read as a documentation site: its contents and search at the left (a drawer on a
+  phone), the page in the 720 px column, its sections at the right, previous and next under it
+  (`components/guide/`).
 - A list page has three rows, each aligned on one grid: the title, the search (it takes the free
   width) and the views; then the filters, as chips, as on the runs page; then the data (table,
   cards or anything else). The runs page is the model, and `ListHead` and `SearchField`
@@ -113,10 +116,21 @@ forms; this guide says how they look and respond.
   closing the toast, by hand or after 8 s (15 s for a failure), calls its `onClose`. Its region
   (`Toasts`) is a polite live region that is always in the page, so what is said in it is read as it
   comes: a notice that must be heard goes there, not in a region made with its text.
+- A refusal (4xx) is amber and has its own count, never red nor in a count of failures. A screen that
+  counts failures or starts adds the runs and the calls of the routes with `failuresOf` and `startedOf`
+  (`lib/runs/calls.ts`, ADR 0074), never `recent.failed` alone.
+- What acts on a whole panel is the `action` of its `Panel`, at the end of the line of its heading.
 - A button says what it does: "Open test mode", not "Test".
 - The « ? » of the header opens the section of the user guide about the page (`HELP_OF` in
   `components/guide/help-button.tsx`). A new page adds its line there. It sits at the right of the
-  last crumb, never among the badges (a page with no crumb has it at the end of the bar).
+  last crumb, never among the badges.
+- The bar is never empty: a page with no parent (Projects, People, Account) shows its name alone,
+  as the last crumb.
+- In the editor, the jobs of the branch that ask nothing (running, passed, never run) are one badge,
+  "Activity · n", that counts what runs and keeps one width; pressed, it lists them, and a row
+  unfolds what acts on it (`ActivityMenu`, `components/activity-menu.tsx`). A job that failed or
+  waits for the user keeps a badge of its own; from two of them on a bar narrower than 80rem, those
+  badges show their icon alone.
 - The header holds the state badges, then what acts, then the discreet download of the desktop
   application (`DesktopDownloadButton`), which only a browser shows. Local has no badge in a
   browser (it is greyed in the switch); the application says when it is not linked.

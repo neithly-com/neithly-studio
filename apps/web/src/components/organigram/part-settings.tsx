@@ -998,6 +998,17 @@ function Settings({
         </ParameterGroup>
       );
     }
+    case "lock":
+      return (
+        <SettingField
+          label={t("lock.scope")}
+          value={node.scope}
+          mono
+          hint={t("lock.scopeHint")}
+          disabled={disabled}
+          onCommit={(next) => onEdit({ kind: "lock-scope", ...part, scope: next })}
+        />
+      );
     case "sleep":
       return (
         <DurationField

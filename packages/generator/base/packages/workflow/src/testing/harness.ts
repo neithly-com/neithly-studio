@@ -147,7 +147,7 @@ export async function emptyEngine(db: Pick<NodePgDatabase, "execute">) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       await db.execute(
-        sql`truncate wf.steps, wf.runs, wf.turns, wf.idempotency_keys, wf.sync_counts, wf.event_occurrences, wf.workflow_versions, wf.workflows, wf.events, wf.instances, wf_robustness.effects, wf_robustness.clock restart identity cascade`,
+        sql`truncate wf.steps, wf.runs, wf.turns, wf.idempotency_keys, wf.sync_counts, wf.sync_failures, wf.event_occurrences, wf.workflow_versions, wf.workflows, wf.events, wf.instances, wf_robustness.effects, wf_robustness.clock restart identity cascade`,
       );
       return;
     } catch (error) {

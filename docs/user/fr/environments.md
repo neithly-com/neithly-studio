@@ -28,6 +28,9 @@ L'outil construit la branche `dev` et fait tourner chaque API avec une base de d
 page donne le commit déployé, l'état de chaque application et ses journaux. Quand un build échoue, le
 code précédent continue de tourner.
 
+Quand un déploiement de Dev échoue, sa carte montre sous le message la ligne d'erreur de l'étape en
+échec, quand le journal en a une. **Voir le détail** ouvre le journal entier.
+
 Une API de Dev peut prendre 1 Go de mémoire au plus. Au-delà, l'outil arrête l'API et la relance, et
 la page le dit. Une étape qui remplit la mémoire trois fois de suite échoue.
 
@@ -90,104 +93,6 @@ la clé de l'environnement.
 
 Dev est déployé par l'outil, sur son propre serveur : ses applications sont toujours connectées.
 
-## Événements
-
-**Événements** liste les événements d'un environnement : ce qui émet chacun, ce qu'il lance et ce qui
-l'attend. Cherchez par nom, ne gardez que les événements qui ne lancent rien, que rien n'émet ou que
-quelque chose attend, et cliquez un nom pour le lire dans un panneau à côté de la liste, chaque
-workflow étant un lien vers sa page. La page **Flux** ouvre le même panneau quand vous cliquez un
-événement.
-
-## Le flux
-
-**Flux** dessine comment les workflows d'un environnement s'enchaînent, tels que chaque API se
-décrit. **Graphe**, la vue qui s'ouvre, les pose sur un canevas de gauche à droite : ce qui lance
-chaque workflow (une route, une planification, un événement de l'extérieur), le workflow, les
-événements qu'il émet, et les workflows qu'ils lancent. Une ligne en pointillés va d'un événement à
-un workflow qui l'attend, et dit « débloque l'attente » quand vous pointez l'un des deux. Glissez le
-fond pour vous déplacer, zoomez avec − et + (ou les touches `-`, `+` et `0` quand le canevas a le
-focus), et **Ajuster** montre toute la largeur. Cliquez un workflow ou un événement pour le lire dans
-un panneau à côté ; un départ ouvre son workflow. Le filtre entoure ce qu'il trouve et grise le
-reste ; une application choisie grise les autres. **Chaînes** montre la même chose en une ligne par
-chaîne, groupées par l'API où elles commencent, chaque chaîne repliable.
-
-## Variables qui manquent à l’environnement
-
-Chaque API liste les variables qu’elle attend dans son `.env.example`. Une ligne avec une valeur
-(`STRIPE_KEY=sk_test_…`) est une variable que l’environnement doit définir ; une ligne sans valeur
-(`ADMIN_API_KEY=`) est facultative.
-
-Certaines sont attendues alors que leur ligne n'a pas de valeur : les secrets d'un module
-(`BASIC_AUTH_SECRET`), les variables d'un module qui n'ont pas de valeur par défaut, et `API_KEY` dès
-qu'une route de l'application demande la clé. Une variable d'un module écrite avec sa valeur par défaut
-est facultative.
-
-Quand une API d’un environnement n’a pas de valeur pour certaines, son tableau de bord dit lesquelles, par
-leur nom, dans une section **Variables**. L’outil lit le `.env.example` de la branche que l’environnement
-fait tourner, et chaque API répond avec les noms qui lui manquent. **L’outil ne lit, ne garde ni n’affiche
-jamais une valeur** : à renseigner là où l’environnement est hébergé. La section disparaît dès que rien ne
-manque.
-
-Elle ne dit rien quand l’environnement ne peut pas répondre : une API d’une ancienne version (voir le
-tableau ci-dessous), ou qui ne répond pas.
-
-## Vérifier votre code
-
-`nocode check` lit le code de votre copie de travail comme le fait l’éditeur et liste ses problèmes, un
-par ligne avec son fichier et sa ligne. Il n’a besoin ni du réseau ni d’une clé, et ne change rien.
-
-```bash
-pnpm nocode check
-```
-
-Une erreur (un workflow déclaré deux fois, par exemple) le fait sortir avec le code 1 ; les
-avertissements sont affichés et ne le font pas échouer. Il sort avec 2 si le dossier ne peut pas être
-lu. `--json` donne la même chose en JSON, pour une CI, et `--root <dossier>` lit un autre dossier que
-le dossier courant.
-
-## Vérifier un environnement avant de déployer
-
-`nocode check --env <environnement>` compare le code que vous allez déployer avec ce qui tourne là.
-Il lit votre arbre de travail et l’API d’administration de l’environnement, et ne change rien.
-
-Dites où tourne l’environnement dans `nocode.json`, à la racine du dépôt : l’adresse de chaque
-application de `apps/`. Il ne contient aucune clé.
-
-```json
-{
-  "environments": {
-    "staging": {
-      "applications": {
-        "api": "https://api.staging.example.com",
-        "billing": "https://billing.staging.example.com"
-      }
-    }
-  }
-}
-```
-
-La clé d’administration de l’environnement (`ADMIN_API_KEY`) va dans la variable
-`NOCODE_KEY_<NOM>`, ici `NOCODE_KEY_STAGING`. Puis, depuis le dépôt de l’outil :
-
-```bash
-NOCODE_KEY_STAGING=… pnpm nocode check --env staging
-```
-
-Il dit, pour chaque application, les variables que son `.env.example` attend et pour lesquelles
-l’environnement n’a pas de valeur (leur nom seulement, comme sur le tableau de bord), et les runs non
-terminés qu’un déploiement laisserait **bloqués · version manquante** : des runs d’une version de
-workflow dont le code n’est plus dans `apps/`. Gardez cette version à côté de la nouvelle, comme le
-fait l’éditeur, ou annulez d’abord ces runs. Les runs déjà bloqués sont listés aussi, et ne font pas
-échouer la vérification.
-
-| Code de sortie | Veut dire                                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------------------------- |
-| 0              | Rien ne gêne un déploiement                                                                                   |
-| 1              | Un déploiement casserait quelque chose : variables manquantes, ou runs privés de leur code                    |
-| 2              | Quelque chose n’a pas pu être vérifié (une application ne répond pas, ou est trop ancienne), ou mauvais appel |
-
-`--json` écrit la même chose en JSON, pour une CI. `--root <dossier>` lit un autre dossier que le dossier courant.
-
 ## Quand un environnement ne répond pas
 
 | L'outil dit       | Regardez                                                                                     |
@@ -197,7 +102,7 @@ fait l’éditeur, ou annulez d’abord ces runs. Les runs déjà bloqués sont 
 | Admin fermée      | L'application n'a pas d'`ADMIN_API_KEY`                                                      |
 | Adresse bloquée   | `ENVIRONMENT_ADDRESSES` de l'outil l'interdit                                                |
 | Autre application | Deux adresses sont inversées                                                                 |
-| Version ancienne  | [Mettez à jour le code de l'outil](projects.md#updating-the-code-of-the-tool) dans le projet |
+| Version ancienne  | [Mettez à jour le code de l'outil](branches.md#updating-the-code-of-the-tool) dans le projet |
 
 ## Un environnement sans application reliée
 

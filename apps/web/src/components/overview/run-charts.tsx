@@ -2,7 +2,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChartColumn, CircleX, Timer, Turtle } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   useListEnvironmentWorkflows,
@@ -56,6 +56,8 @@ const ROWS = 10;
 /** The statuses of the bars, in the order they stack from the axis. */
 const LAUNCHES = [
   { key: "completed", color: "completed" },
+  // Between the two: a call the code refused (4xx) is neither. Counted from revision 25.
+  { key: "refused", color: "waiting" },
   { key: "failed", color: "failed" },
   { key: "cancelled", color: "cancelled" },
   { key: "unfinished", color: "running" },
@@ -156,7 +158,7 @@ export function RunCharts({ ids, up }: { ids: EnvironmentPlace; up: UpState }) {
           <Launches scope={scope} className="lg:col-span-2" />
           <Durations scope={scope} />
           <SlowSteps scope={scope} />
-          <Errors scope={scope} className="lg:col-span-2" />
+          <Errors scope={scope} up={up} className="lg:col-span-2" />
         </div>
       ) : (
         <NotCounted revision={up.revision} />
@@ -272,6 +274,10 @@ function Launches({ scope, className }: { scope: StatWindow; className?: string 
   );
 }
 
+/** Whether the app counts apart the calls its routes refused (revision 25). */
+export const countsRefusals = (data: AdminRunStats) =>
+  data.workflows.some((workflow) => workflow.refused !== undefined);
+
 /** The launches of a window, with their totals: on the dashboard and on the Monitoring page. */
 export function LaunchesChart({ data, period }: { data: AdminRunStats; period: StatPeriod }) {
   const { t } = useTranslation(["dashboard", "common"]);
@@ -283,7 +289,7 @@ export function LaunchesChart({ data, period }: { data: AdminRunStats; period: S
       LAUNCHES.map((status) => ({
         ...status,
         values: sumPerBucket(
-          data.workflows.map((workflow) => workflow[status.key]),
+          data.workflows.map((workflow) => workflow[status.key] ?? []),
           length,
         ),
       })),
@@ -332,7 +338,7 @@ export function LaunchesChart({ data, period }: { data: AdminRunStats; period: S
     length,
   );
   const busiest = labels[launched.indexOf(Math.max(...launched))];
-  const summary = t("launches.summary", {
+  const summary = t(countsRefusals(data) ? "launches.summaryWithCalls" : "launches.summary", {
     count: total,
     period: t(`over.${period}`),
     statuses: series
@@ -346,7 +352,8 @@ export function LaunchesChart({ data, period }: { data: AdminRunStats; period: S
     <div className="flex flex-col gap-2 p-4">
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {series.map((status, index) =>
-          status.key === "cancelled" && totals[index] === 0 ? null : (
+          (status.key === "cancelled" && totals[index] === 0) ||
+          (status.key === "refused" && !countsRefusals(data)) ? null : (
             <Key key={status.key} color={theme[status.color]}>
               <span>{t(`launches.legend.${status.key}`)}</span>
               <span className="text-foreground tabular-nums">{formatCount(totals[index]!)}</span>
@@ -611,7 +618,7 @@ function peakOf(series: number[], labels: string[], bucket: StatWindow["params"]
  * count, its curve over the buckets and its last failure (P5 A of the big test). From revision 8 it
  * takes the place of the last failed runs, which listed the same failure ten times.
  */
-function Errors({ scope, className }: { scope: StatWindow; className?: string }) {
+function Errors({ scope, up, className }: { scope: StatWindow; up: UpState; className?: string }) {
   const { t } = useTranslation(["dashboard", "common"]);
   const stats = useReadEnvironmentErrorStats(
     scope.ids.projectId,
@@ -621,6 +628,7 @@ function Errors({ scope, className }: { scope: StatWindow; className?: string })
   );
   const labels = useBucketLabels(stats.data);
   const { bucket } = PERIODS[scope.period];
+  const failedCalls = up.recent?.calls?.failed ?? 0;
   // One scale for every curve of the table: the groups compare by their height.
   const top = Math.max(0, ...(stats.data?.errors.flatMap((error) => error.series) ?? []));
   return (
@@ -732,6 +740,26 @@ function Errors({ scope, className }: { scope: StatWindow; className?: string })
           )
         }
       </PanelQuery>
+      {/* The project groups the errors of its runs: a call that failed leaves none, so the panel
+          says where it is, rather than that nothing failed. */}
+      {failedCalls > 0 && up.recent && (
+        <p className="border-t px-4 py-3 text-sm text-muted-foreground">
+          <Trans
+            t={t}
+            i18nKey="errors.calls"
+            count={failedCalls}
+            values={{ hours: up.recent.hours }}
+            components={{
+              calls: (
+                <Link
+                  {...runsLink(scope.ids, { tab: "calls" })}
+                  className={cn("hit-area", sentenceLink)}
+                />
+              ),
+            }}
+          />
+        </p>
+      )}
     </Panel>
   );
 }

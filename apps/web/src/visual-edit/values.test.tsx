@@ -185,6 +185,36 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .toBeVisible();
   });
 
+  it("explains under the comparison that equal to nothing is « est vide », until the right side is given", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Si$/ });
+    const hint = "Égal à rien revient à « est vide » : le titre le dit.";
+    // `=== ""` is a value given: no help. A condition added compares with nothing.
+    expect(drawer.getByText(/revient à/).elements()).toHaveLength(0);
+    await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
+    await expect.element(drawer.getByText(hint)).toBeVisible();
+    // The comparison the help is under, found from its text: the first row is a value given.
+    const added = drawer.getByText(hint).element().closest("div")?.querySelector("select");
+    await userEvent.selectOptions(added!, "!==");
+    await expect
+      .element(
+        drawer.getByText("Différent de rien revient à « n'est pas vide » : le titre le dit."),
+      )
+      .toBeVisible();
+    // The right side given a value: no help.
+    const right = () =>
+      drawer.getByRole("group", { name: "Droite", exact: true }).elements().at(-1)!;
+    await userEvent.selectOptions(right().querySelector("select")!, "Texte");
+    await userEvent.fill(right().querySelector("input")!, "A-12");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain('!== "A-12"');
+    await expect.poll(() => drawer.getByText(/revient à/).elements().length, SOON).toBe(0);
+    // Only the two comparisons that read as « est vide » have the help.
+    await userEvent.selectOptions(added!, ">");
+    expect(drawer.getByText(/revient à/).elements()).toHaveLength(0);
+  });
+
   it("(#518) shows the form first, says a name tested false, and leaves true once it is empty", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: /^input\.order_id est vide Si/ }).click();
@@ -1473,5 +1503,31 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await screen.getByRole("button", { name: /^label Appel HTTP/ }).click();
     const drawer = screen.getByRole("complementary", { name: "label · Appel HTTP" });
     await expect.element(drawer.getByRole("combobox", { name: "Méthode" })).toHaveValue("post");
+  });
+
+  it("offers the signed-in user to a workflow that takes it, and gives it to its run (ADR 0069)", async () => {
+    served.watchOrder = WATCH.replace(
+      "export class WatchOrderWorkflow {",
+      "export class WatchOrderWorkflow implements WorkflowRun<Input, unknown, CurrentUser> {",
+    ).replace(
+      "import { emit,",
+      `import { type CurrentUser } from "#src/apps/user.guard";\nimport { emit,`,
+    );
+    const screen = await open(WATCH_ORDER);
+    await screen.getByRole("button", { name: /Émettre/ }).click();
+    const drawer = screen.getByRole("complementary", { name: /· Émettre$/ });
+    const orderId = drawer
+      .getByRole("region", { name: "Données envoyées" })
+      .getByRole("group", { name: "order_id", exact: true });
+
+    await orderId.getByRole("combobox").fill("currentUser");
+
+    const group = screen.getByRole("group", { name: "Utilisateur connecté" });
+    await expect.element(group.getByRole("option", { name: /^currentUser\.id / })).toBeVisible();
+    await expect.element(group.getByRole("option", { name: /^currentUser\.name / })).toBeVisible();
+    await expect.element(group.getByRole("option", { name: /^currentUser\.role / })).toBeVisible();
+    await group.getByRole("option", { name: /^currentUser\.id / }).click();
+    await expect.poll(() => formats.at(-1), SOON).toContain("{ order_id: currentUser.id }");
+    expect(formats.at(-1)).toContain("run(input: { order_id: string }, currentUser: CurrentUser)");
   });
 });

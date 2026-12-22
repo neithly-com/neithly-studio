@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -30,6 +31,8 @@ import {
   type AdminRows,
   type AdminRun,
   type AdminRuns,
+  type AdminCallProblems,
+  type AdminCalls,
   type AdminRunStats,
   type AdminStep,
   type AdminStepStats,
@@ -144,6 +147,31 @@ const window = {
   to: "2026-11-10T11:00:00.000Z",
   bucket: "1h" as const,
   buckets: ["2026-11-10T09:00:00.000Z", "2026-11-10T10:00:00.000Z"],
+};
+const calls: AdminCalls = {
+  hours: 24,
+  since: "2026-11-09T10:00:00.000Z",
+  workflows: [
+    {
+      slug: "create-order",
+      completed: 2,
+      refused: 10,
+      failed: 1,
+      lastProblem: { at: "2026-11-10T09:30:00.000Z", status: 409 },
+      lastFailedAt: "2026-11-10T09:10:00.000Z",
+    },
+  ],
+};
+const callProblems: AdminCallProblems = {
+  problems: [
+    {
+      id: "0198f0b2-0000-7000-8000-0000000000c1",
+      at: "2026-11-10T09:30:00.000Z",
+      status: 409,
+      message: "Already ordered",
+      traceId: "0af7651916cd43dd8448eb211c80319c",
+    },
+  ],
 };
 const runStats: AdminRunStats = {
   ...window,
@@ -323,7 +351,9 @@ let mode:
   | "not-openapi"
   | "writes-closed"
   | "refuses-values"
-  | "before-15" = "ok";
+  | "before-15"
+  // Its workflows run in the request were called.
+  | "called" = "ok";
 const received: { path: string; query: string; authorization: string | undefined }[] = [];
 /** The writes the admin API was sent, with their body as it came. */
 const written: {
@@ -505,6 +535,8 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
     "/admin/v1/meta": meta,
     "/admin/v1/engine": engine,
     "/admin/v1/workflows": active ? activeWorkflows : workflows,
+    ...(mode === "called" && { "/admin/v1/calls": calls }),
+    "/admin/v1/calls/problems": callProblems,
     "/admin/v1/runs": runs,
     "/admin/v1/runs/facets": {
       status: { failed: 1 },
@@ -2949,6 +2981,38 @@ describe("the projects of the platform and their environments", () => {
       expect(asked("errors")).toEqual({ ...query, bucket: "5m", limit: "50" });
     });
 
+    it("relays the calls run in the request, and why the last ones did not succeed", async () => {
+      mode = "called";
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const base = `/projects/${projectId}/environments/${environmentId}/calls`;
+
+      expect((await api().get(base).expect(200)).body).toEqual(calls);
+      const { body } = await api().get(`${base}/problems?workflow=create-order`).expect(200);
+      expect(body).toEqual(callProblems);
+
+      const health = await api()
+        .get(`/projects/${projectId}/environments/${environmentId}/health`)
+        .expect(200);
+      expect(health.body.environment.recent.calls).toEqual({ total: 13, refused: 10, failed: 1 });
+
+      const asked = received.filter((call) => call.path.endsWith("/calls/problems"));
+      expect(asked.map((call) => call.query)).toEqual(["?workflow=create-order"]);
+      await api().get(`${base}/problems`).expect(400);
+    });
+
+    it("says to regenerate a project older than revision 25 asked its calls", async () => {
+      const { projectId, environmentId } = await deployedAt([{ slug: "api", url: adminUrl }]);
+      const base = `/projects/${projectId}/environments/${environmentId}/calls`;
+
+      for (const path of [base, `${base}/problems?workflow=create-order`]) {
+        const { body } = await api().get(path).expect(424);
+        expect(body.problem).toBe("outdated");
+      }
+      expect(received.filter((call) => call.path.includes("/calls"))).toEqual([]);
+    });
+
     it("says to regenerate a project older than revision 8 asked its statistics", async () => {
       const { projectId, environmentId } = await deployedAt([{ slug: "api", url: adminUrl }]);
       const base = `/projects/${projectId}/environments/${environmentId}/stats`;
@@ -5246,9 +5310,91 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(await draftsOf(id, "main")).toEqual([]);
     });
 
-    it("refuses the engine to a project with no API, and writes no draft", async () => {
+    /** As git merges them: the executor of the tests gives a conflict for any two changes. */
+    function mergedByGit(texts: { ours: string; ancestor: string; theirs: string }) {
+      const folder = mkdtempSync(join(tmpdir(), "merge-"));
+      onTestFinished(() => rmSync(folder, { recursive: true }));
+      const names = ["ours", "ancestor", "theirs"] as const;
+      for (const name of names) writeFileSync(join(folder, name), texts[name]);
+      // Its status is the number of conflicts.
+      const { stdout, status } = spawnSync("git", ["merge-file", "-p", ...names], { cwd: folder });
+      return Promise.resolve({ content: stdout.toString(), conflicts: status ?? 1 });
+    }
+
+    it("adds the signed-in users to files the project changed, and the runtime they ask (ADR 0069)", async () => {
+      const id = await withAnApi();
+      await addPiece(id, "engine").expect(201);
+      await commitDrafts(id);
+      const fileOf = async (path: string) =>
+        (await executor.file(id, "main", path)).content as string;
+      const [module, schema] = await Promise.all(
+        ["apps/billing/src/app.module.ts", "packages/db/src/schema.ts"].map(fileOf),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: notes",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [
+          {
+            path: "apps/billing/src/app.module.ts",
+            content: module!.replace(
+              "    TelemetryModule,\n",
+              "    TelemetryModule,\n    NotesModule,\n",
+            ),
+          },
+          {
+            path: "packages/db/src/schema.ts",
+            content: `export * from "./tables/notes.table";\n${schema}`,
+          },
+          { path: "packages/extension-sdk/package.json", content: "{}\n" },
+          { path: "packages/extension-sdk/src/runtime.ts", content: "export const old = true;\n" },
+        ],
+      });
+
+      const merges = vi
+        .spyOn(executor, "mergeTexts")
+        .mockImplementation((_project, texts) => mergedByGit(texts));
+      onTestFinished(() => merges.mockRestore());
+      const { body } = await addPiece(id, "users").expect(201);
+      const drafts = await draftsOf(id, "main");
+      const textOf = (path: string) => drafts.find((draft) => draft.path === path)?.content;
+
+      expect(body.files).toEqual(
+        expect.arrayContaining([
+          "apps/billing/src/apps/user.guard.ts",
+          "packages/db/src/roles.ts",
+          "packages/db/src/tables/auth-users.table.ts",
+        ]),
+      );
+      const added = textOf("apps/billing/src/app.module.ts");
+      expect(added).toContain("    DatabaseModule,\n    UserAccessModule,\n");
+      expect(added).toContain("    TelemetryModule,\n    NotesModule,\n");
+      expect(added).toContain('import { UserAccessModule } from "#src/apps/user.guard";');
+      const tables = textOf("packages/db/src/schema.ts");
+      expect(tables).toContain('export * from "./tables/notes.table";');
+      expect(tables).toContain('export * from "./tables/auth-users.table";');
+      expect(textOf("packages/extension-sdk/src/nestjs.ts")).toContain("nocode.extension-users");
+      expect(textOf("packages/extension-sdk/src/runtime.ts")).not.toContain("old = true");
+
+      await commitDrafts(id);
+      expect((await addPiece(id, "users").expect(201)).body).toEqual({ files: [] });
+    });
+
+    it("brings no runtime of the extensions to a project that has none", async () => {
+      const id = await withAnApi();
+      const { body } = await addPiece(id, "users").expect(201);
+
+      // The database it needs comes with them.
+      expect(body.files).toContain("packages/db/package.json");
+      const runtime = (body.files as string[]).filter((path) => path.includes("extension-sdk"));
+      expect(runtime).toEqual([]);
+    });
+
+    it("refuses the engine and the signed-in users to a project with no API, and writes no draft", async () => {
       const id = await started([]);
       await addPiece(id, "engine").expect(409);
+      await addPiece(id, "users").expect(409);
       expect(await draftsOf(id, "main")).toEqual([]);
     });
 

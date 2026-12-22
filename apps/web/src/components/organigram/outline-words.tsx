@@ -22,6 +22,7 @@ import {
   Group,
   Hourglass,
   Layers,
+  Lock,
   type LucideIcon,
   Moon,
   OctagonX,
@@ -357,6 +358,13 @@ export function describe(node: OutlineNode): {
         type: i18n.t("parts:kinds.launch"),
         title: i18n.t("parts:kinds.launch"),
         ...(node.workflow ? { detail: node.workflow } : {}),
+      };
+    case "lock":
+      return {
+        icon: Lock,
+        type: i18n.t("parts:kinds.lock"),
+        title: i18n.t("parts:kinds.lock"),
+        ...(node.scope ? { detail: node.scope } : {}),
       };
     case "rollback":
       return {
