@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import type { DynamicModule, InjectionToken, OnModuleInit } from "@nestjs/common";
+import { type DynamicModule, type InjectionToken, Logger, type OnModuleInit } from "@nestjs/common";
 import { HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
 import {
@@ -60,6 +60,7 @@ function rawOf(request: Request): RawRequest {
 /** Mounts the routes as the module starts, before the app answers anything. */
 class ExtensionRoutes implements OnModuleInit {
   private readonly limiter = new RateLimiter();
+  private readonly logger = new Logger("Extensions");
 
   constructor(
     private readonly extensions: readonly InstalledExtension[],
@@ -104,9 +105,12 @@ class ExtensionRoutes implements OnModuleInit {
           adapter.reply(response, result.body ?? "", result.status);
         } catch (error) {
           // A handler that throws answers a 500 that says nothing of its inside, as Nest does.
-          console.error(
-            `The route ${mounted.route.method} ${mounted.path} of ${mounted.extension.slug} failed`,
-            error,
+          // Through the logger of the app, so that the cause is in its log and at its level:
+          // under the message of the error, which says why.
+          const route = `${mounted.route.method} ${mounted.path} of ${mounted.extension.slug}`;
+          this.logger.error(
+            { err: error, route },
+            error instanceof Error ? error.message : `The route ${route} failed`,
           );
           adapter.reply(response, { message: "Internal server error" }, 500);
         }
