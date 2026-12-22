@@ -41,7 +41,12 @@ import { type DraftMark, FileExplorer, type MoveOutcome } from "#src/components/
 import { FilePane } from "#src/components/file-pane";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { QueryState } from "#src/components/load-state";
-import { importRewrites, importersOf, ownRewrite } from "#src/components/move-imports";
+import {
+  importersOf,
+  importRewrites,
+  ownRewrite,
+  registrationRewrites,
+} from "#src/components/move-imports";
 import { NewEventDialog } from "#src/components/new-event-dialog";
 import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewModuleDialog } from "#src/components/new-module-dialog";
@@ -421,7 +426,17 @@ export function EditorWorkspace({
     let imports = 0;
     let files = 0;
     try {
-      const theirs = await importRewrites(project.id, branch, importers.paths, move);
+      const imported = await importRewrites(project.id, branch, importers.paths, move);
+      const theirs = {
+        imports: imported.imports,
+        rewrites: await registrationRewrites(
+          project.id,
+          branch,
+          move,
+          importers.paths,
+          imported.rewrites,
+        ),
+      };
       const ran = await draftQueue(project.id, branch, from).move(async () => {
         const own = await ownRewrite(project.id, branch, move);
         const moved = await moveDraft(project.id, {

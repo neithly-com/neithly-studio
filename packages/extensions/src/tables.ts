@@ -17,8 +17,11 @@ export type TableColumn = { key: string; name: string };
 const SQL_NAME = /^[a-z][a-z0-9_]*$/;
 const snake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
-/** The `key: type(` lines of the columns, in the order the file has them. */
-const COLUMN = /^(\s{2,})(\w+):\s*(\w+)\(([^)]*)/gm;
+/**
+ * The `key: type(` lines of the columns, in the order the file has them. A column may be wrapped
+ * in `privateColumn(…)` (R52): the type is the call inside it.
+ */
+const COLUMN = /^(\s{2,})(\w+):\s*(?:privateColumn\(\s*)?(\w+)\(([^)]*)/gm;
 
 /**
  * The span of the object that lists the columns, the first `{ … }` after `.table(name,`: what
@@ -84,7 +87,7 @@ export function renameTable(
     }
     // The name goes first among the arguments, replacing one already there.
     const line = new RegExp(
-      `^(\\s{2,}${key}:\\s*\\w+\\()(\\s*["'\`][A-Za-z0-9_]+["'\`]\\s*,?\\s*)?`,
+      `^(\\s{2,}${key}:\\s*(?:privateColumn\\(\\s*)?\\w+\\()(\\s*["'\`][A-Za-z0-9_]+["'\`]\\s*,?\\s*)?`,
       "m",
     );
     if (!line.test(next)) {

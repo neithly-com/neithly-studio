@@ -116,7 +116,8 @@ runs.
 NestJS module and lists it in the module above. What that module lists of the files of the folder (its
 workflows, functions, events, controllers) moves to the new one, and so do the routes its controllers
 serve for those workflows, in a controller of the folder that is made when it has none. A route that
-uses more than the workflows stays where it is.
+uses more than the workflows stays where it is. The same goes when you move a file to a folder of
+another module: the module of its new folder lists it, and the module that listed it does not.
 
 ## Documentation
 

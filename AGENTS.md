@@ -175,6 +175,10 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   Moving files is a refactor: a commit of its own, with no other change.
 - The console follows `docs/dev/interface.md`. A pattern it does not cover is asked before it is
   built, then added there.
+- Before any change to what a user sees (screen, component, layout, style, text, state), however
+  small, fixes included: show the owner a visual mockup, and write no UI code until they approve
+  it. No reply is not approval. The pull request then says "UI mockup approved by the owner" and
+  what the mockup showed. A change with no visible effect needs none.
 
 ## Communication
 
