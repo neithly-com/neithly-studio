@@ -52,7 +52,7 @@ export function SessionsSection() {
                   className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
                 >
                   <div className="flex min-w-0 grow basis-56 flex-col">
-                    <span className="truncate text-sm font-medium">
+                    <span className="text-sm font-medium break-words">
                       {device}
                       {session.current && (
                         <span className="ms-2 text-xs font-normal text-muted-foreground">
@@ -60,7 +60,7 @@ export function SessionsSection() {
                         </span>
                       )}
                     </span>
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span className="text-xs break-words text-muted-foreground">
                       {t("sessions.opened", { date: absolute(session.createdAt, timeZone) })}
                       {session.lastUsedAt &&
                         ` · ${t("sessions.used", { date: absolute(session.lastUsedAt, timeZone) })}`}
