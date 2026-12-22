@@ -7,6 +7,8 @@ name: Desktop
 # installer before a release. A push to dev or staging replaces the installers of the rolling
 # pre-release `desktop-<branch>`, which the console links for an instance that follows that branch
 # (a pre-release is never `releases/latest`, which stays the last stable version).
+# The CI of dev starts it by name on staging, as its own push there starts nothing
+# (scripts/promote.ts): a run by name on staging publishes as a push does.
 on:
   push:
     branches: [dev, staging]
@@ -85,7 +87,7 @@ jobs:
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7
-        if: inputs.tag == '' && github.event_name != 'push'
+        if: inputs.tag == '' && github.event_name != 'push' && github.ref != 'refs/heads/staging'
         with:
           name: installers-${{ matrix.os }}
           path: |
@@ -97,7 +99,7 @@ jobs:
       # A push to dev or staging: the installers go to the next job, which publishes them once all
       # three systems have built.
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.ref == 'refs/heads/staging'
         with:
           name: branch-installers-${{ matrix.os }}
           path: |
@@ -121,7 +123,7 @@ jobs:
   # a system failed to build: the previous installers stay.
   branch:
     needs: installers
-    if: github.event_name == 'push' && github.repository == 'neithly-com/nocode-platform'
+    if: (github.event_name == 'push' || github.ref == 'refs/heads/staging') && github.repository == 'neithly-com/nocode-platform'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
