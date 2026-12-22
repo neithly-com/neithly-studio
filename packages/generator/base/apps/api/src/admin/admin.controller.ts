@@ -343,6 +343,7 @@ const stepResponse = stepSummary
     event: z.string().nullable(),
     match: value,
     matchedOccurrenceId: z.uuid().nullable(),
+    plannedWakeAt: instant,
   })
   .meta({ id: "AdminStep" });
 

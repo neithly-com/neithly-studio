@@ -137,7 +137,10 @@ describe("« Avancer le temps »", () => {
     expect(await engine.test!.advance(runId)).toBe(true);
     const run = await t.waitForRun(runId, "completed");
     expect(run.output).toBe("woke");
-    expect((await t.stepOf(runId, "cool_down")).status).toBe("completed");
+    const step = await t.stepOf(runId, "cool_down");
+    expect(step.status).toBe("completed");
+    // The time it was to wake stays, for the console to say it was cut short.
+    expect(step.plannedWakeAt!.getTime() - step.startedAt!.getTime()).toBeGreaterThan(3_500_000);
   });
 
   it("ends a wait as it times out", async () => {

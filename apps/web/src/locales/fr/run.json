@@ -157,7 +157,10 @@
     "timedOut": "aucune : délai dépassé",
     "match": "Ce que l'événement doit contenir",
     "itsError": "Son erreur",
-    "nothingElse": "Le journal n'a rien gardé d'autre de cette étape."
+    "nothingElse": "Le journal n'a rien gardé d'autre de cette étape.",
+    "plannedDuration": "Durée prévue",
+    "end": "Fin",
+    "cutByTestMode": "Écourtée par le mode test"
   },
   "values": {
     "input": "Entrée",

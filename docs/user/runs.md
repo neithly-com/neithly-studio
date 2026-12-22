@@ -21,6 +21,8 @@ menu: open it, copy its id or link, show only its workflow, or act on it.
 | **Failed**                    | Ended on an error                                  |
 | **Cancelled**                 | Stopped by someone                                 |
 
+A sleep or a wait that the test mode ended early says so in its step: **Planned duration** and **End: Cut short by the test mode** (an app whose code of the tool is up to date).
+
 ## Route calls
 
 A route answers at once, so it creates no run. **Runs › Route calls** counts the calls of the last 24

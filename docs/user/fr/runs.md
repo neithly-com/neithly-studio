@@ -22,6 +22,8 @@ workflow, ou agir dessus.
 | **Échoué**                   | Fini sur une erreur                                     |
 | **Annulé**                   | Arrêté par quelqu'un                                    |
 
+Un sommeil ou une attente que le mode test a terminé plus tôt le dit dans son étape : **Durée prévue** et **Fin : Écourtée par le mode test** (une application dont le code de l'outil est à jour).
+
 ## Appels de routes
 
 Une route répond tout de suite : elle ne crée pas de run. **Runs › Appels de routes** compte les

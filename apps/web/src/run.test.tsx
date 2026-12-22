@@ -985,6 +985,29 @@ describe("the page of a run", () => {
       .toBeVisible();
   });
 
+  it("says a sleep the test mode cut short, and how long it was planned for", async () => {
+    worker.use(
+      getReadEnvironmentStepMockHandler({
+        ...step,
+        kind: "sleep",
+        input: null,
+        output: null,
+        error: null,
+        startedAt: "2026-11-10T10:00:00.000Z",
+        plannedWakeAt: "2026-11-10T10:30:00.000Z",
+      }),
+    );
+    const screen = await renderApp(`${page}?step=label`);
+
+    await expect.element(screen.getByText("Écourtée par le mode test")).toBeVisible();
+    await expect
+      .element(screen.getByText("Durée prévue").element().nextElementSibling as HTMLElement)
+      .toMatchTextContent(/^30 min/);
+    await expect
+      .element(screen.getByText("Le journal n'a rien gardé d'autre de cette étape."))
+      .not.toBeInTheDocument();
+  });
+
   it("reads a run again while it is not finished", async () => {
     let reads = 0;
     worker.use(
