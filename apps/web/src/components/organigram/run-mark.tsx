@@ -28,6 +28,8 @@ export function PartMark({
   const { t } = useTranslation("parts");
   const run = marks && journaled(node) ? marks.get(nodeId(node)) : undefined;
   const marked = marks && journaled(node);
+  // A transaction that failed kept none of the writes of its steps (ADR 0062): the word says so.
+  const rolledBack = node.kind === "transaction" && run?.status === "failed";
   return (
     <>
       <ProblemMark node={node} className={marked ? undefined : className} />
@@ -37,6 +39,11 @@ export function PartMark({
           aria-label={t("run.unreached")}
           className={cn("size-4 flex-none text-muted-foreground", className)}
         />
+      ) : rolledBack ? (
+        <span className={cn("flex flex-none items-center gap-2", className)}>
+          <span className="text-[11.5px] text-destructive">{t("run.rolledBack")}</span>
+          <StepStatusIcon status={run.status} className="flex-none" />
+        </span>
       ) : (
         <StepStatusIcon
           status={run.status}

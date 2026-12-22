@@ -1824,6 +1824,54 @@ export class FulfillOrderWorkflowV1 {
       .toHaveAttribute("aria-pressed", "true");
   });
 
+  it("says on a transaction block that failed that it was rolled back, in both views", async () => {
+    const block = `import { Step, transaction } from "@repo/workflow";
+import { Workflow } from "#src/workflows/workflow.decorator";
+
+@Workflow({ slug: "fulfill-order", version: 1, trigger: { type: "event", event: "order.created" } })
+export class FulfillOrderWorkflowV1 {
+  async run() {
+    await transaction("bill", async () => {
+      await this.invoice();
+    });
+  }
+
+  @Step()
+  async invoice() {}
+}
+`;
+    const failed = { ...run.steps[1]!, key: "bill", kind: "transaction" as const };
+    worker.use(
+      getReadEnvironmentRunMockHandler({
+        ...run,
+        steps: [failed, { ...run.steps[1]!, key: "bill.invoice" }],
+      }),
+      http.get("*/projects/:projectId/repository/version-source", () =>
+        HttpResponse.json({
+          branch: "main",
+          inHead: false,
+          path: keptPath,
+          commit: OLD,
+          content: block,
+        }),
+      ),
+      ...sourceOf("commit"),
+    );
+    for (const [view, role, name] of [
+      ["pile", "list", "Pile de fulfill-order v1"],
+      ["organigram", "group", "Organigramme de fulfill-order"],
+    ] as const) {
+      const screen = await renderApp(`${page}?view=${view}`);
+      const root = screen.getByRole(role, { name });
+      await expect.element(root).toBeVisible();
+      // The block itself, not the button that folds it, which is named after it too.
+      const header = browser.elementLocator(root.element().querySelector('[data-node="bill"]')!);
+      await expect.element(header.getByText("Annulée")).toBeVisible();
+      await expect.element(header.getByRole("img", { name: "Échoué" })).toBeVisible();
+      await screen.unmount();
+    }
+  });
+
   it("chooses a step from the flowchart, as a row of the timeline does", async () => {
     worker.use(...sourceOf("commit"));
     const screen = await renderApp(`${page}?view=organigram`);

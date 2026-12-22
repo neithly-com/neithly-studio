@@ -56,7 +56,8 @@ answer of an API has them. The name of the workflow, at the top of the page, ope
 
 **Flowchart** and **Stack**, beside **Timeline**, lay the run on the code of its own version, as
 the branch of the environment has it (or the last commit that had it, for an old version): each
-step says whether it is done, in progress, failed or not reached yet. A click on a step the run
+step says whether it is done, in progress, failed or not reached yet. A **Transaction** block says
+it too, and **Rolled back** when it failed: none of the writes of its steps was kept. A click on a step the run
 went through opens its detail, as in the timeline. Without a repository in the tool, only the
 timeline reads the run.
 

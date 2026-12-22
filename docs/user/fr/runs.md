@@ -60,7 +60,9 @@ comme la réponse d'une API. Le nom du workflow, en haut de la page, ouvre sa pa
 
 **Organigramme** et **Pile**, à côté de **Chronologie**, posent le run sur le code de sa propre
 version, tel que la branche de l'environnement l'a (ou le dernier commit qui l'avait, pour une
-ancienne version) : chaque étape dit si elle est faite, en cours, échouée ou pas encore atteinte. Un
+ancienne version) : chaque étape dit si elle est faite, en cours, échouée ou pas encore atteinte.
+Un bloc **Transaction** le dit aussi, et **Annulée** s'il a échoué : aucune écriture de ses étapes
+n'est gardée. Un
 clic sur une étape que le run a traversée ouvre son détail, comme dans la chronologie. Sans dépôt
 dans l'outil, seule la chronologie lit le run.
 

@@ -1022,7 +1022,7 @@ function Piece({
               <span className="ml-auto flex-none text-[11.5px] text-muted-foreground">
                 {t("stepCount", { count })}
               </span>
-              <ProblemMark node={node} />
+              <PartMark node={node} marks={selection.marks} className="" />
             </button>
           }
         >
