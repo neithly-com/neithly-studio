@@ -1,4 +1,4 @@
-import type { FieldType, Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
+import type { Imported, NewPart, OutlineNode, SchemaShape } from "@repo/element-index";
 import {
   Code,
   Database,
@@ -105,7 +105,9 @@ export interface KnownNode {
   does: string;
   category: string;
   icon?: string;
-  fields: readonly { name: string; type: FieldType }[];
+  /** The function the application calls it by, when it has it (ADR 0068). */
+  call?: { object: string; function: string };
+  fields: Extract<NewPart, { does: "node" }>["fields"];
 }
 
 /** The icons a node may name, as Lucide names them: another shows a piece of puzzle. */
@@ -413,6 +415,7 @@ function partOf(
             does: "node",
             extension: node.extension,
             node: node.slug,
+            ...(node.call ? { call: node.call } : {}),
             fields: node.fields,
           }
         : i18n.t("parts:add.no.node");
