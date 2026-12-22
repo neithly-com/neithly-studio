@@ -127,7 +127,8 @@ function DocumentationField({
     current: plain(current),
     disabled,
     onCommit: onDescribe,
-    onSync: () => setDraft(current),
+    onSync: (reading, typedSince) =>
+      setDraft((now) => (reading && typedSince(plain(now)) ? now : current)),
   });
   const write = () => commit(plain(draft), plain(draft));
   return (

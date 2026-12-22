@@ -52,6 +52,21 @@ describe("a value of the drawer", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it("keeps what is typed after a write when the code is read again with that write", async () => {
+    const onCommit = vi.fn(async () => undefined);
+    const screen = await render(editor(fixed("late"), onCommit));
+    const field = screen.getByRole("textbox");
+    await field.fill("soon");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(field).not.toHaveAttribute("readonly");
+    await userEvent.keyboard("er");
+    await screen.rerender(editor(fixed("soon"), onCommit));
+    await expect.element(field).toHaveValue("sooner");
+    // Read once: what the code says after that, from elsewhere, is shown.
+    await screen.rerender(editor(fixed("early"), onCommit));
+    await expect.element(field).toHaveValue("early");
+  });
+
   it("leaves the focus where it is when the code changes after a write it refused", async () => {
     const onCommit = vi.fn(async () => "Refusé.");
     const screen = await render(editor(fixed("late"), onCommit));

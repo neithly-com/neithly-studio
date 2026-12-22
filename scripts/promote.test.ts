@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   type Checklist,
   checkProject,
   checklistText,
   gatePassed,
+  pushOrTakeBack,
   STAGING_WORKFLOWS,
   statementsToRead,
   titleOfMerge,
@@ -98,6 +99,65 @@ describe("statementsToRead", () => {
       ALTER TABLE "a" ADD COLUMN "c" text DEFAULT 'x' NOT NULL;
       ALTER TABLE "a" ADD CONSTRAINT "f" FOREIGN KEY ("b") REFERENCES "z"("id") ON DELETE cascade ON UPDATE no action;`;
     expect(statementsToRead(sql)).toEqual([]);
+  });
+});
+
+describe("statementsToRead, on what looks like an addition", () => {
+  it("shows a statement with several actions", () => {
+    const sql = `ALTER TABLE "a" ADD COLUMN "b" text, DROP COLUMN "c";`;
+    expect(statementsToRead(sql)).toHaveLength(1);
+  });
+
+  it("shows a foreign key on a column the migration did not add", () => {
+    const sql = `
+      ALTER TABLE "a" ADD COLUMN "b" text;
+      ALTER TABLE "a" ADD CONSTRAINT "f" FOREIGN KEY ("b","old") REFERENCES "z"("id","x");
+      ALTER TABLE "old" ADD CONSTRAINT "g" FOREIGN KEY ("b") REFERENCES "z"("id");`;
+    expect(statementsToRead(sql)).toHaveLength(2);
+  });
+
+  it("shows a foreign key on a new column whose default fills the rows there", () => {
+    const sql = `
+      ALTER TABLE "a" ADD COLUMN "b" text DEFAULT 'x';
+      ALTER TABLE "a" ADD CONSTRAINT "f" FOREIGN KEY ("b") REFERENCES "z"("id");`;
+    expect(statementsToRead(sql)).toHaveLength(1);
+  });
+
+  it("leaves out the foreign keys of a table the migration creates", () => {
+    const sql = `
+      CREATE TABLE "wf"."a" ("x" text, "y" numeric(10, 2) DEFAULT 1, CONSTRAINT "u" UNIQUE("x","y"));
+      ALTER TABLE "wf"."a" ADD CONSTRAINT "f" FOREIGN KEY ("x","y") REFERENCES "z"("id","n");
+      ALTER TABLE "wf"."a" ADD COLUMN "d" numeric(10, 2) DEFAULT 'a,b';`;
+    expect(statementsToRead(sql)).toEqual([]);
+  });
+});
+
+describe("pushOrTakeBack", () => {
+  const link = "https://ci/comment/1";
+  const refused = () => {
+    throw new Error("push refused");
+  };
+
+  it("keeps the checklist of a push that passed", () => {
+    const takeBack = vi.fn();
+    pushOrTakeBack(() => {}, takeBack, link);
+    expect(takeBack).not.toHaveBeenCalled();
+  });
+
+  it("takes the checklist back when the push fails", () => {
+    const takeBack = vi.fn();
+    expect(() => pushOrTakeBack(refused, takeBack, link)).toThrow("push refused");
+    expect(takeBack).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the error of the push, and says which comment to delete, when that fails too", () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => said.mockRestore());
+    const takeBack = () => {
+      throw new Error("delete refused");
+    };
+    expect(() => pushOrTakeBack(refused, takeBack, link)).toThrow("push refused");
+    expect(said).toHaveBeenCalledWith(expect.stringContaining(link));
   });
 });
 
