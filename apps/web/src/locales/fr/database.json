@@ -163,6 +163,8 @@
     "schema": "MCD"
   },
   "bulk": {
+    "notWhole": "Ligne {{row, number}}, colonne <code>{{column}}</code> : « {{value}} » n'est pas un nombre entier. Corrigez-la pour ajouter les lignes.",
+    "notNumber": "Ligne {{row, number}}, colonne <code>{{column}}</code> : « {{value}} » n'est pas un nombre. Corrigez-la pour ajouter les lignes.",
     "left_one": "L'autre y reste.",
     "left_many": "Les {{count, number}} autres y restent.",
     "left_other": "Les {{count, number}} autres y restent.",

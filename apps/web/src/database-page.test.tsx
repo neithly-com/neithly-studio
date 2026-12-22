@@ -1942,6 +1942,31 @@ describe("rows added together, pasted in JSON or from a spreadsheet", () => {
     await expect.poll(() => asked.filter((call) => call.table === "orders").length).toBe(2);
   });
 
+  it("shows the value that is no number in the preview, and imports nothing", async () => {
+    const { dialog, field } = await openBulk();
+
+    await field.fill(`product_id\tquantity\n${PRODUCT}\t2\n${BENCH}\tabc\n`);
+    await expect
+      .element(
+        dialog.getByText(
+          /« abc » n'est pas un nombre entier\. Corrigez-la pour ajouter les lignes\./,
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("cell", { name: "abc" }))
+      .toHaveAttribute("data-invalid", "true");
+    await expect
+      .element(dialog.getByRole("button", { name: "Importer les 2 lignes" }))
+      .toBeDisabled();
+    expect(sent).toEqual([]);
+
+    await field.fill(`product_id\tquantity\n${PRODUCT}\t2\n${BENCH}\t1\n`);
+    await expect
+      .element(dialog.getByRole("button", { name: "Importer les 2 lignes" }))
+      .toBeEnabled();
+  });
+
   it("imports the inserts of a SQL file for the table, read as rows", async () => {
     const { dialog, field } = await openBulk();
 

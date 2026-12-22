@@ -150,6 +150,8 @@
     "schema": "Schema"
   },
   "bulk": {
+    "notWhole": "Row {{row, number}}, column <code>{{column}}</code>: “{{value}}” is not a whole number. Correct it to add the rows.",
+    "notNumber": "Row {{row, number}}, column <code>{{column}}</code>: “{{value}}” is not a number. Correct it to add the rows.",
     "left_one": "The other one is still there.",
     "left_other": "The other {{count, number}} are still there.",
     "partly_one": "{{count, number}} row was added and is no longer in the field.",
