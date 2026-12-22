@@ -481,6 +481,8 @@ export interface EmptyAnswer {
 }
 
 export interface IndexedWorkflow {
+  /** The steps its blocks call whose code is in another file. */
+  blockCalls?: BlockCall[];
   kind: "workflow";
   path: string;
   at: Location;
@@ -579,6 +581,20 @@ export interface FunctionStep {
    * none when one is a rest parameter, which takes any number of arguments.
    */
   parameters?: StepParameter[];
+  /** What a block that runs it is told: it calls a service itself, or has several `attempts`. */
+  http?: true;
+  retried?: true;
+  /** The nodes of extensions it runs. */
+  nodes?: NodeCall[];
+}
+
+/** A step a `transaction(…)` block calls, whose code is in part in another file (ADR 0062). */
+export interface BlockCall {
+  at: Location;
+  /** As the sentences name it: `charge`, or `invoices.send` for a step of a function. */
+  step: string;
+  function?: { reference: Reference; method: string };
+  node?: NodeCall;
 }
 
 export interface StepParameter {
@@ -797,6 +813,8 @@ export interface IndexedNode {
   fieldLabels?: Record<string, { en: string; fr: string }>;
   /** The function each application calls it by; none in one written before ADR 0068. */
   calledAs?: { app: string; object: string; function: string }[];
+  /** Its file calls a service over HTTP itself. */
+  http?: true;
 }
 
 /** A function an application calls a node by, as its `src/extensions.ts` exports it. */

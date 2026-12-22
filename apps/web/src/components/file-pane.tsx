@@ -83,6 +83,7 @@ import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
+import { useHiddenEffects } from "#src/components/hidden-effects";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { InstallFailure } from "#src/components/install-failure";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
@@ -419,6 +420,13 @@ export function FilePane({
     [read, index.data],
   );
   const workflow = elementFile?.elements.find((element) => element.kind === "workflow");
+  const hidden = useHiddenEffects(
+    project.id,
+    branch,
+    path,
+    elementFile?.text,
+    index.drafts?.drafts.map((each) => each.path) ?? [],
+  );
   // What only the project can say of this file: before, the home of the editor alone said it, with
   // no file open (test of 2026-12-15, K21). Read again from the text shown for what it declares;
   // the rest as the branch has it, so not while drafts may have mended it.
@@ -1077,7 +1085,18 @@ export function FilePane({
           ? Object.fromEntries(
               table.columns.map((column) => [
                 column.name,
-                { required: column.required, filled: column.filled },
+                {
+                  required: column.required,
+                  filled: column.filled,
+                  // No two rows share it: what an insert that updates can find the row by.
+                  key:
+                    column.unique === true ||
+                    column.primaryKey === true ||
+                    (table.indexes ?? []).some(
+                      ({ kind, columns }) =>
+                        kind === "unique" && columns.length === 1 && columns[0] === column.name,
+                    ),
+                },
               ]),
             )
           : {};
@@ -2154,7 +2173,7 @@ export function FilePane({
       ) : (
         conflicted && <Notice key="conflicts">{t("file.conflicts")}</Notice>
       )}
-      {elementFile?.problems.map((problem) => (
+      {[...(elementFile?.problems ?? []), ...hidden].map((problem) => (
         <Notice key={`${problem.code}:${problem.at?.from ?? 0}`}>{saidText(problem)}</Notice>
       ))}
       {gaps.map(({ problem, missing }) => (

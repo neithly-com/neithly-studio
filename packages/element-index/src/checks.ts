@@ -2,12 +2,13 @@ import type { SyntaxNode } from "@lezer/common";
 
 import { said, type Said, type SayKey } from "./say";
 import { argumentsOf, children, findAll, type Source } from "./syntax";
-import type { Problem } from "./types";
+import type { BlockCall, Problem } from "./types";
 import {
   calleeOf,
   type ClassInfo,
   functionParts,
   isFunctionField,
+  nodeCallOf,
   pathOf,
   primitiveCall,
   stepCall,
@@ -227,7 +228,7 @@ function checkRun(run: SyntaxNode, checked: Checked) {
     }
   }
 
-  checkTransactions(body, checked);
+  checkTransactions(run, body, checked);
 }
 
 /** What the engine refuses in a transaction, each with the sentence that says why (ADR 0062). */
@@ -240,7 +241,7 @@ const REFUSED_IN_TRANSACTION = new Map<string, { code: string; key: SayKey }>([
 ]);
 
 /** Whether some code calls a service over HTTP itself. */
-const callsHttp = (node: SyntaxNode, source: Source) =>
+export const callsHttp = (node: SyntaxNode, source: Source) =>
   findAll(node, (candidate) => candidate.name === "CallExpression").some((call) => {
     const path = pathOf(calleeOf(call), source);
     return path?.length === 1 && ["httpRequest", "fetch"].includes(path[0] as string);
@@ -330,19 +331,58 @@ function scopeOf(definition: SyntaxNode) {
   return scope;
 }
 
-/** The blocks `transaction(…)` of `run`: what cannot be in one, and what has no effect there. */
-function checkTransactions(body: SyntaxNode, checked: Checked) {
-  const { source } = checked;
-  const calls = findAll(body, (node) => node.name === "CallExpression");
-  const blocks = calls.flatMap((call) => {
-    if (primitiveCall(call, source, checked.imports) !== "transaction") return [];
+/** The functions given to the `transaction(…)` calls of a `run`: what each block holds. */
+function blocksOf(calls: readonly SyntaxNode[], { source, imports }: Omit<Checked, "problems">) {
+  return calls.flatMap((call) => {
+    if (primitiveCall(call, source, imports) !== "transaction") return [];
     const fn = argumentsOf(call)[1];
     return fn && functionParts(fn, source) ? [fn] : [];
   });
+}
+
+/** The calls of a node of an extension in some code, `BasicAuth.hashPassword({ … })`. */
+export function nodeCallsIn(node: SyntaxNode, source: Source, imports: Record<string, string>) {
+  return findAll(node, (candidate) => candidate.name === "CallExpression").flatMap((call) => {
+    const found = nodeCallOf(call, source, imports);
+    return found ? [found] : [];
+  });
+}
+
+/**
+ * The steps the blocks of a `run` call whose code is, in part or whole, in another file: a step of
+ * a function, or one that runs a node. The project says what they do (`project.ts`).
+ */
+export function blockCalls(run: SyntaxNode, checked: Omit<Checked, "problems">): BlockCall[] {
+  const { source, klass, imports } = checked;
+  const calls = findAll(run, (node) => node.name === "CallExpression");
+  const blocks = blocksOf(calls, checked);
+  return calls
+    .filter((call) => blocks.some((block) => within(call, block)))
+    .flatMap((call): BlockCall[] => {
+      const at = source.at(call);
+      const called = stepCall(call, source, klass);
+      if (called && "field" in called) {
+        const { field, method, reference } = called;
+        return [{ at, step: `${field}.${method}`, function: { reference, method } }];
+      }
+      const step = stepHere(call, { ...checked, problems: [] });
+      // What calls a service itself is told where it is read, once.
+      if (!step?.body || callsHttp(step.body, source)) return [];
+      return nodeCallsIn(step.body, source, imports).map((node) => ({ at, step: step.name, node }));
+    });
+}
+
+/** The blocks `transaction(…)` of `run`: what cannot be in one, and what has no effect there. */
+function checkTransactions(run: SyntaxNode, body: SyntaxNode, checked: Checked) {
+  const { source } = checked;
+  const calls = findAll(body, (node) => node.name === "CallExpression");
+  const blocks = blocksOf(calls, checked);
+  // Its parameters too: `run({ ids })` then `ids.push(…)` in a block loses it just the same.
+  const parameters = run.getChild("ParamList");
   const ofRun = new Set(
-    definitionsIn(body)
-      .filter(declares)
-      .map((node) => source.of(node)),
+    [...(parameters ? definitionsIn(parameters) : []), ...definitionsIn(body).filter(declares)].map(
+      (node) => source.of(node),
+    ),
   );
   for (const block of blocks) {
     // A block in a block is refused itself: what it holds is said once, of the inner one.

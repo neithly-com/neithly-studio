@@ -5,7 +5,7 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
-import { withTypedNodeCalls } from "@repo/element-index";
+import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
 import {
   type InstallResult,
   type LockedExtension,
@@ -254,7 +254,7 @@ export class ProjectExtensionsService {
       })),
       tables: result.tables,
       problems: result.problems,
-      warnings: result.warnings,
+      warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
     };
   }
 
@@ -309,6 +309,58 @@ export class ProjectExtensionsService {
       changes: await this.formatted(projectId, body.branch, result.changes),
     });
     return { branch: committed.branch, commit: committed.commit };
+  }
+
+  /**
+   * The code of the applications that still calls the module of `slug`: it stays after the
+   * removal, and the branch no longer type checks.
+   */
+  private async callsLeft(projectId: string, branch: string, slug: string) {
+    const lock = readLock(await this.read(projectId, branch, LOCK_FILE));
+    const apps = lock.extensions[slug]?.apps ?? [];
+    const lists = await Promise.all(
+      apps.map(async (app) => {
+        const path = `apps/${app}/src/extensions.ts`;
+        return { path, text: (await this.read(projectId, branch, path)) ?? "" };
+      }),
+    );
+    // What names its nodes: each object the list of an app gives it, and the calls by their name.
+    const objects = lists.flatMap(({ path, text }) =>
+      (readElements(path, text).nodeFunctions ?? [])
+        .filter((each) => each.extension === slug)
+        .map((each) => `${each.object}.`),
+    );
+    const searches = await Promise.all(
+      [...new Set([...objects, "runExtensionNode("])].map((query) =>
+        this.executor.search(projectId, {
+          branch,
+          query,
+          caseSensitive: true,
+          wholeWord: false,
+          regex: false,
+          drafts: [],
+        }),
+      ),
+    );
+    const callers = new Set(
+      searches
+        .flatMap(({ files }) => files.map((file) => file.path))
+        .filter((path) => apps.some((app) => path.startsWith(`apps/${app}/src/`)))
+        .filter((path) => path.endsWith(".ts") && !path.endsWith("/src/extensions.ts")),
+    );
+    const files = await Promise.all(
+      [...callers].toSorted().map(async (path) => ({
+        path,
+        text: (await this.read(projectId, branch, path)) ?? "",
+      })),
+    );
+    const left = extensionCalls([...lists, ...files], slug).map(
+      ({ path, method, call }) =>
+        `${path}${method === undefined ? "" : `, step ${method},`} still calls ${call}: it fails without the extension`,
+    );
+    return searches.some((search) => search.timedOut || search.truncated)
+      ? [...left, "some calls may not be listed: the search of the project was cut short"]
+      : left;
   }
 
   private async removal(projectId: string, slug: string, body: RemoveProjectExtension) {

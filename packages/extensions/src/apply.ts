@@ -49,8 +49,19 @@ const lockedExtension = z.object({
   /** The files of its package, as the plan copied them: what a removal takes away. */
   files: z.array(z.string()),
   tables: z.array(z.object({ name: z.string(), file: z.string() })),
-  /** `generate`: the random bytes of a secret the project generates where the tool runs it. */
-  env: z.array(z.object({ name: z.string(), secret: z.boolean(), generate: z.int().optional() })),
+  /**
+   * `generate`: the random bytes of a secret the project generates where the tool runs it.
+   * `default`: that of a variable which is no secret, null when it has none; a lock written before
+   * it was recorded says nothing.
+   */
+  env: z.array(
+    z.object({
+      name: z.string(),
+      secret: z.boolean(),
+      generate: z.int().optional(),
+      default: z.string().nullable().optional(),
+    }),
+  ),
   routes: z.array(z.object({ method: z.string(), path: z.string(), file: z.string() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string(), file: z.string() })),
   nodes: z.array(z.object({ file: z.string(), category: z.string() })),
@@ -654,6 +665,7 @@ export function planInstall(input: InstallInput): InstallResult {
       return {
         name: variable.name,
         secret: variable.secret ?? false,
+        ...(variable.secret ? {} : { default: variable.default ?? null }),
         ...(generate === undefined ? {} : { generate }),
       };
     }),

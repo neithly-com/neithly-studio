@@ -496,6 +496,42 @@ describe("removing a module from a project", () => {
     });
   });
 
+  it("warns, before a removal, of the steps that still call its nodes (#1226)", async () => {
+    const workflow = `import { Step } from "@repo/workflow";
+
+import { Hash, runExtensionNode } from "#src/extensions";
+
+export class AWorkflow {
+  @Step()
+  async hash() {
+    return Hash.hashText({ text: "a" });
+  }
+
+  @Step()
+  async dynamic(name: string) {
+    return runExtensionNode("alice--hash", name, {});
+  }
+}
+`;
+    const { extensions, commits } = service();
+    await extensions.add("p", "alice--hash", { branch: "main", apps: ["api"], settings: {} });
+    const project: Record<string, string> = { ...PROJECT };
+    for (const change of commits[0]!.changes) {
+      if (change.content === null) delete project[change.path];
+      else project[change.path] = change.content;
+    }
+    const body = { branch: "main", deleteTables: false };
+    const before = await service(project).extensions.previewRemoval("p", "alice--hash", body);
+    expect(before.warnings).toEqual([]);
+
+    project["apps/api/src/a.workflow.ts"] = workflow;
+    const preview = await service(project).extensions.previewRemoval("p", "alice--hash", body);
+    expect(preview.warnings).toEqual([
+      "apps/api/src/a.workflow.ts, step hash, still calls Hash.hashText: it fails without the extension",
+      "apps/api/src/a.workflow.ts, step dynamic, still calls runExtensionNode: it fails without the extension",
+    ]);
+  });
+
   it("deletes the tables only with the name typed again, and refuses a module the branch lacks", async () => {
     const { extensions, commits } = service(await withHello());
     await expect(

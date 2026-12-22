@@ -204,7 +204,7 @@ describe("installing a module", () => {
       .extensions["neithly-com--basic-auth"]!;
     expect(env).toEqual([
       { name: "BASIC_AUTH_SECRET", secret: true, generate: 32 },
-      { name: "BASIC_AUTH_TOKEN_TTL", secret: false },
+      { name: "BASIC_AUTH_TOKEN_TTL", secret: false, default: "3600" },
     ]);
   });
 

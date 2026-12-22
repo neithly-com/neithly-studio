@@ -156,6 +156,8 @@ export interface ValuesContext {
 export interface ColumnFacts {
   required?: true | undefined;
   filled?: true | undefined;
+  /** No two rows share it: its primary key, or unique by itself. */
+  key?: boolean | undefined;
 }
 
 /** A table of the project, as a file imports it: `ordersTable` from `@repo/db`. */
@@ -1346,6 +1348,7 @@ function ConflictForm({
   updated,
   written,
   known,
+  keys,
   part,
   disabled,
   onEdit,
@@ -1356,12 +1359,16 @@ function ConflictForm({
   written: readonly string[];
   /** The columns of the table, when the index knows them. */
   known: readonly string[];
+  /** Those no two rows share: Postgres refuses `ON CONFLICT` on any other. */
+  keys: readonly string[];
   part: PartAt;
   disabled: boolean;
   onEdit: MakeEdit;
 }) {
   const { t } = useTranslation("parts");
-  const choices = known.length > 0 ? known : [key];
+  // The one written stays in the list, whatever it is: the field says what the code says.
+  const choices =
+    known.length > 0 ? known.filter((column) => column === key || keys.includes(column)) : [key];
   const [error, setError] = useState<string>();
   const send = async (nextKey: string, columns: string[]) => {
     const refusal = await onEdit({
@@ -3850,6 +3857,7 @@ function DatabaseValues({
           updated={database.conflict.columns}
           written={written}
           known={columns}
+          keys={columns.filter((column) => facts[column]?.key === true)}
           part={part}
           disabled={disabled || readOnly}
           onEdit={onEdit}

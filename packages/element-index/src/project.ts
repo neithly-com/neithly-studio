@@ -10,7 +10,9 @@ import type {
   IndexedElement,
   IndexedEvent,
   IndexedFile,
+  IndexedFunction,
   IndexedWorkflow,
+  NodeCall,
   Problem,
   ProjectIndex,
 } from "./types";
@@ -78,6 +80,48 @@ export function declarationGaps(workflow: IndexedWorkflow): DeclarationGap[] {
           ),
           missing: { field, event },
         })),
+    ];
+  });
+}
+
+/**
+ * What a block is told of the steps whose code is in another file, as `checks.ts` tells it of those
+ * written in the workflow: an HTTP call or `attempts` in a function, an HTTP call in a node.
+ */
+function blockProblems(workflow: IndexedWorkflow, elements: readonly IndexedElement[]) {
+  const callsService = (call: NodeCall, path: string) =>
+    elements.some(
+      (element) =>
+        element.kind === "node" &&
+        element.http === true &&
+        ((element.extension === call.extension && element.slug === call.node) ||
+          element.calledAs?.some(
+            (each) =>
+              each.app === appOf(path) &&
+              each.object === call.calls?.object &&
+              each.function === call.calls?.function,
+          )),
+    );
+  return (workflow.blockCalls ?? []).flatMap((call): Problem[] => {
+    const problem = (code: string, key: "problem.httpInBlock" | "problem.attemptsInBlock") => ({
+      severity: "warning" as const,
+      code,
+      ...said(key, { step: call.step }),
+      path: workflow.path,
+      at: call.at,
+    });
+    const place = call.function && placeOf(workflow.path, call.function.reference);
+    const owner = elements.find(
+      (element): element is IndexedFunction =>
+        element.kind === "function" && place !== undefined && placeOfElement(element) === place,
+    );
+    const step = owner?.steps.find(({ method }) => method === call.function?.method);
+    const http = call.node
+      ? callsService(call.node, workflow.path)
+      : step?.http === true || step?.nodes?.some((node) => callsService(node, owner!.path));
+    return [
+      ...(http ? [problem("http-in-transaction", "problem.httpInBlock")] : []),
+      ...(step?.retried ? [problem("attempts-in-transaction", "problem.attemptsInBlock")] : []),
     ];
   });
 }
@@ -219,6 +263,7 @@ export function combine(read: IndexedFile[]): ProjectIndex {
       .flatMap((workflow) => turnProblems(workflow, elements)),
   );
 
+  problems.push(...workflows.flatMap((workflow) => blockProblems(workflow, elements)));
   problems.push(...columnsGoneForOldVersions(elements));
   problems.push(...capturedRoutes(read.flatMap((file) => file.routes ?? [])));
   return { elements, problems };

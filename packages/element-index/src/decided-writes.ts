@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import {
+  argumentsOf,
   awaited,
   boundBy,
   children,
@@ -295,6 +296,59 @@ function stepsOf(outline: readonly OutlineNode[]): Extract<OutlineNode, { kind: 
   });
 }
 
+/** The steps `run` calls inside a `transaction(…)` block. */
+function stepsOfBlocks(outline: readonly OutlineNode[]): ReturnType<typeof stepsOf> {
+  return outline.flatMap((node) => {
+    switch (node.kind) {
+      case "transaction":
+        return stepsOf(node.body);
+      case "try":
+        return stepsOfBlocks([...node.try, ...node.catch, ...node.finally]);
+      case "if":
+        return stepsOfBlocks([...node.whenTrue, ...node.whenFalse]);
+      case "for":
+      case "group":
+        return stepsOfBlocks(node.body);
+      case "switch":
+        return stepsOfBlocks(node.cases.flatMap((one) => one.body));
+      default:
+        return [];
+    }
+  });
+}
+
+/** The row locks that make a second run wait: those a same lock cannot be taken beside. */
+const ROW_LOCKS = new Set(["update", "no key update"]);
+
+/**
+ * Whether the step of a write reads a row again with a lock, then decides, before it writes: the
+ * second run waits there and decides on what the first wrote. A lock alone would not do: what was
+ * decided before it stays decided. Nor would, for an insert, a lock on the table it adds to: the
+ * row that is not there yet cannot be locked.
+ */
+function underLock(body: SyntaxNode, write: DbOperation, source: Source) {
+  const calls = findAll(body, ({ name }) => name === "CallExpression");
+  const methodOf = (call: SyntaxNode) => {
+    const property = call.firstChild?.lastChild;
+    return property?.name === "PropertyName" ? source.of(property) : undefined;
+  };
+  return calls.some((lock) => {
+    if (lock.to > write.at.from || methodOf(lock) !== "for") return false;
+    const strength = source.string(argumentsOf(lock)[0]);
+    if (strength === undefined || !ROW_LOCKS.has(strength)) return false;
+    const from = findAll(lock, ({ name }) => name === "CallExpression").find(
+      (call) => methodOf(call) === "from",
+    );
+    const table = from && argumentsOf(from)[0];
+    if (!table || (write.operation === "insert" && source.of(table) === write.table.local)) {
+      return false;
+    }
+    return findAll(body, ({ name }) => name === "IfStatement").some(
+      (decision) => decision.from >= lock.to && decision.from < write.at.from,
+    );
+  });
+}
+
 /**
  * The writes of a workflow that depend on what it read of the same table before, in one of its
  * steps or across them: two runs at the same time would both make them. Each place once.
@@ -310,6 +364,9 @@ export function decidedWrites(
   /** What a step decides by itself, and fails on: known where it is called. */
   const failed: Decision[] = [];
   const computed: Span[] = [];
+  const inBlock = new Set(stepsOfBlocks(outline).map((step) => step.at.from));
+  /** The writes made under a row lock, by the place of their query. */
+  const locked = new Set<number>();
   for (const step of stepsOf(outline)) {
     const queries = step.database
       ? [step.database]
@@ -323,6 +380,17 @@ export function decidedWrites(
     const { from } = step.method;
     const method = [...klass.steps.values()].find(({ node }) => node.from === from);
     if (!method?.body) continue;
+    // A lock holds until the transaction ends: without one, until its own query does.
+    if (
+      source.literal(method.settings.get("transactional")) === true ||
+      inBlock.has(step.at.from)
+    ) {
+      for (const database of queries) {
+        if (isWrite(database) && underLock(method.body, database, source)) {
+          locked.add(database.at.from);
+        }
+      }
+    }
     const own = queries.map((database) => ({ at: database.at, database }));
     const { decisions, holdsRows } = read(method.body, own, source);
     for (const query of own) {
@@ -352,6 +420,8 @@ export function decidedWrites(
     if (isWrite(query.database)) found.push(...racing(query, decisions));
   }
   return found.filter(
-    (write, index) => found.findIndex((same) => same.at.from === write.at.from) === index,
+    (write, index) =>
+      !locked.has(write.at.from) &&
+      found.findIndex((same) => same.at.from === write.at.from) === index,
   );
 }

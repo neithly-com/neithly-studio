@@ -178,7 +178,7 @@ export {
   namesFile,
   readsImports,
 } from "./move-imports";
-export { withTypedNodeCalls } from "./node-calls";
+export { extensionCalls, type ExtensionCall, withTypedNodeCalls } from "./node-calls";
 export { kindOfPath, readFile } from "./read-file";
 export {
   keyBefore,

@@ -334,6 +334,32 @@ export class AWorkflow {
     expect(answer.checks.error).toContain("executor");
   });
 
+  it("keeps the saved draft when a file the workflow imports cannot be read (#1219)", async () => {
+    const { client } = await connect({
+      [`POST ${REPO}/format`]: (call) =>
+        json({ content: (call.body as { content: string }).content }),
+      [`GET ${REPO}`]: repository,
+      [`GET ${REPO}/file`]: (call) =>
+        call.query.path === "apps/api/src/time.ts"
+          ? json({ message: "The executor is not answering" }, 503)
+          : json({ message: "No such file" }, 404),
+      [`PUT ${REPO}/drafts`]: () => json({}),
+    });
+    const result = await client.callTool({
+      name: "write_file",
+      arguments: {
+        projectId: P,
+        branch: "feature/x",
+        path: "apps/api/src/a.workflow.ts",
+        content: 'import { today } from "#src/time";\n\nexport const a = today;\n',
+      },
+    });
+    expect(JSON.parse(textOf(result))).toMatchObject({
+      saved: true,
+      importsNotChecked: expect.stringContaining("executor"),
+    });
+  });
+
   it("gives the job to follow when the checks outlast the call", async () => {
     const seen: string[] = [];
     const api = {
