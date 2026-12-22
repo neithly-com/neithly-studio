@@ -361,21 +361,28 @@ function underLock(body: SyntaxNode, write: DbOperation, source: Source) {
     const fresh = new Set<string>();
     const isFresh = (node: SyntaxNode) =>
       findAll(node, readsName).some((name) => fresh.has(source.of(name)));
+    // And of what was read of it before: a decision on those stays as it was taken.
+    const stale = new Set<string>();
+    const reading = (node: SyntaxNode, names: ReadonlySet<string>) =>
+      findAll(node, readsName).some((name) => names.has(source.of(name)));
     for (const declared of findAll(body, ({ name }) => name === "VariableDeclaration")) {
       const value = initializerOf(declared);
-      if (!value || declared.to < lock.to || declared.from >= write.at.from) continue;
-      if (reads(value, write.table.local) || isFresh(value)) {
-        for (const name of boundBy(declared)) fresh.add(source.of(name));
+      if (!value || declared.from >= write.at.from) continue;
+      const [names, after] = declared.to < lock.to ? [stale, false] : [fresh, true];
+      if (reads(value, write.table.local) || (after ? isFresh(value) : reading(value, stale))) {
+        for (const name of boundBy(declared)) names.add(source.of(name));
       }
     }
-    return findAll(body, ({ name }) => name === "IfStatement").some((node) => {
+    // The conditions that keep the write from happening, or hold it.
+    const guards = findAll(body, ({ name }) => name === "IfStatement").flatMap((node) => {
       const { test, thenBranch, elseBranch } = ifBranches(node);
-      if (node.from < lock.to || node.from >= write.at.from || !test || !isFresh(test)) {
-        return false;
-      }
-      // It keeps the write from happening, or holds it.
-      return node.to > write.at.from || Boolean(leaves(thenBranch) ?? leaves(elseBranch));
+      const guards = node.to > write.at.from || Boolean(leaves(thenBranch) ?? leaves(elseBranch));
+      return test && node.from < write.at.from && guards ? [{ test, from: node.from }] : [];
     });
+    return (
+      guards.some(({ test, from }) => from >= lock.to && isFresh(test)) &&
+      !guards.some(({ test }) => reading(test, stale))
+    );
   });
 }
 

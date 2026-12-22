@@ -221,6 +221,11 @@ describe("installing a module", () => {
       applied(project, install(project, { plan: next }).changes)["apps/api/.env.example"];
 
     expect(example(first)).toContain("\nBASIC_AUTH_TOKEN_TTL=60\n");
+    // Whatever ends the line.
+    const windows = first["apps/api/.env.example"]!.trimEnd().replaceAll("\n", "\r\n");
+    expect(example({ ...first, "apps/api/.env.example": windows })).toMatch(
+      /TOKEN_TTL=60(\r|\n|$)/,
+    );
     const typed = {
       ...first,
       "apps/api/.env.example": first["apps/api/.env.example"]!.replace("=3600", "=120"),

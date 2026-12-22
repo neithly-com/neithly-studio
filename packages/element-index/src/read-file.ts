@@ -1,5 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { usersWritten } from "./caller-checks";
+import { takesCaller } from "./caller-type";
 import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
@@ -267,6 +269,7 @@ function workflowFrom(
     settingsAt: SyntaxNode;
     declaredAs?: string;
     run?: SyntaxNode;
+    takesCaller?: boolean;
     klass?: ClassInfo;
   },
   path: string,
@@ -375,6 +378,7 @@ function workflowFrom(
     version: typeof version === "number" ? version : 1,
     trigger,
     ...(emptyAnswer ? { emptyAnswer } : {}),
+    ...(found.takesCaller ? { takesCaller: true as const } : {}),
     ...(description === undefined ? {} : { description }),
     ...(rollbackOnFailure === undefined ? {} : { rollbackOnFailure }),
     ...(oneAtATime === undefined ? {} : { oneAtATime }),
@@ -488,6 +492,7 @@ export function workflowsIn(
         ...(declared.name ? { declaredAs: declared.name } : {}),
         ...(run ? { run } : {}),
         klass,
+        takesCaller: takesCaller(declared.node, source),
       },
       path,
       source,
@@ -956,6 +961,7 @@ export function readFile(path: string, text: string): IndexedFile {
   if (kind === undefined && CONTROLLER_FILE.test(path)) {
     // Its routes only: the order of its methods is what Express matches in (step 9).
     const source = sourceOf(text);
+    problems.push(...usersWritten(path, source));
     return {
       path,
       elements: [],
@@ -974,6 +980,7 @@ export function readFile(path: string, text: string): IndexedFile {
   if (kind === undefined) return { path, elements: [], modules: [], imports: {}, problems };
   const source = sourceOf(text);
   const imports = importsOf(source);
+  problems.push(...usersWritten(path, source));
   let elements: IndexedElement[] = [];
   switch (kind) {
     case "workflow":

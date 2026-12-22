@@ -7,7 +7,8 @@ import { ExtensionStore } from "@repo/extensions/store";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import type { GitHub } from "#src/extensions/github";
-import { ProjectExtensionsService, sdkFiles } from "#src/extensions/project-extensions.service";
+import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
+import { sdkFiles } from "#src/extensions/sdk-files";
 import type { ApplicationsService } from "#src/projects/applications.service";
 import { type ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import type { RepositoryService } from "#src/projects/repository/repository.service";

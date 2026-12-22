@@ -599,12 +599,10 @@ export function planInstall(input: InstallInput): InstallResult {
     const example = variables.reduce(
       (text, variable) => {
         const was = previous?.env.find((each) => each.name === variable.name)?.default;
-        return typeof was === "string" && typeof variable.default === "string"
-          ? text.replace(
-              `\n${variable.name}=${was}\n`,
-              () => `\n${variable.name}=${variable.default}\n`,
-            )
-          : text;
+        if (typeof was !== "string" || typeof variable.default !== "string") return text;
+        // Whatever ends the line: CRLF, or nothing on the last one.
+        const line = new RegExp(`^${variable.name}=${RegExp.escape(was)}(?=\\r?$)`, "m");
+        return text.replace(line, () => `${variable.name}=${variable.default}`);
       },
       changes.get(examplePath) ?? "",
     );

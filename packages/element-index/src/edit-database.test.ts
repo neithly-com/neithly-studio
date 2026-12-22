@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { WhereLayout } from "./edit";
-import { applyChanges, type Edit, editWorkflow, methodCode, type NewPart, readFile } from "./index";
+import {
+  applyChanges,
+  type Edit,
+  editWorkflow,
+  methodCode,
+  namesAt,
+  type NewPart,
+  readFile,
+} from "./index";
 import type { IndexedWorkflow, OutlineNode } from "./types";
 import { walkOutline } from "./workflow";
 
@@ -1218,6 +1226,32 @@ export class SaisirDesHeuresWorkflow implements WorkflowRun<Input> {
       value: { expression: "new Date()" },
     }));
     expect(global).toContain("  async heures() {\n");
+  });
+
+  it("offers the signed-in user its class can take, and gives it to run after the input", () => {
+    const taking = HOURS.replace("WorkflowRun<Input>", "WorkflowRun<Input, unknown, CurrentUser>");
+    const heures = at(taking, "heures");
+    const call = taking.indexOf("this.heures(");
+
+    expect(namesAt(HOURS, heures, call).map(({ name }) => name)).not.toContain("currentUser");
+    expect(namesAt(taking, heures, call)).toContainEqual({
+      name: "currentUser",
+      origin: "user",
+      type: "CurrentUser",
+      passed: true,
+    });
+
+    const read = edited("heures", column("saisi_par", { reference: "currentUser.id" }), taking);
+    // The input comes first, though nothing reads it yet.
+    expect(read).toContain("  async run(input: Input, currentUser: CurrentUser) {\n");
+    expect(read).toContain("    await this.heures(currentUser);\n");
+    expect(read).toContain("  async heures(currentUser: CurrentUser) {\n");
+    expect(namesAt(read, read.indexOf("const jardinier"))).toContainEqual({
+      name: "currentUser",
+      origin: "user",
+      type: "CurrentUser",
+    });
+    expect(namesAt(read, read.indexOf("const jardinier")).filter((one) => one.passed)).toEqual([]);
   });
 
   it("refuses a name it cannot pass: untyped, one the method declares, a step called twice", () => {

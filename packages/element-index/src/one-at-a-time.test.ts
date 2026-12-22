@@ -391,6 +391,10 @@ ${body}
     const unrelated = `    if (!item) { throw new WorkflowError(404, "Matériel inconnu"); }`;
     expect(codesWith(lines(COUNT, LOCK, DECIDE, ADD))).toEqual(told);
     expect(codesWith(lines(COUNT, DECIDE, LOCK, unrelated, ADD))).toEqual(told);
+    // A second read under the lock does not take back what was decided on the first.
+    const again = `    const same = await this.db.select().from(bookingsTable).where(eq(bookingsTable.id, id));`;
+    const twice = `    if (same.length > 0) { throw new WorkflowError(409, "Déjà réservé"); }`;
+    expect(codesWith(lines(COUNT, DECIDE, LOCK, again, twice, ADD))).toEqual(told);
     const skipping = LOCK.replace('.for("update")', '.for("update", { skipLocked: true })');
     expect(codesWith(lines(skipping, COUNT, DECIDE, ADD))).toEqual(told);
     // A value worked out of what is read under the lock is decided on just the same.

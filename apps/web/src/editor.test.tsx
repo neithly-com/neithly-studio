@@ -1823,6 +1823,10 @@ describe("the drafts of the editor", () => {
 
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+    // No TypeScript has looked (a JSON file): the row never says there is no error.
+    await expect
+      .element(dialog.getByText("TypeScript ne vérifie pas les fichiers ouverts de l'éditeur."))
+      .toBeVisible();
     await dialog.getByRole("button", { name: "Abandonner ce changement" }).click();
     // Asked once, as beside the tabs: nothing brings the change back.
     expect(discards).toEqual([]);

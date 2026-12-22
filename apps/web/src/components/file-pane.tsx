@@ -999,6 +999,9 @@ export function FilePane({
           : [];
       }),
     );
+    // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
+    const text = wordsOf("text");
+    const userFields = { id: text, name: text, role: "Role" };
     const tools = toolNames(outline.text);
     // An event, a table or a function the file imports has no type written: the selector said
     // nothing of it (TB-10, #462). It says what it is.
@@ -1039,7 +1042,13 @@ export function FilePane({
       namesAt: (offset, call) =>
         namesAt(outline.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) => (name.whole ? { ...name, fieldTypes } : withColumns(name))),
+          .map((name) =>
+            name.origin === "user"
+              ? { ...name, fieldTypes: userFields }
+              : name.whole
+                ? { ...name, fieldTypes }
+                : withColumns(name),
+          ),
       inputFields: started ? started.fields : input.map((field) => field.name),
       eventFields: (node) =>
         node.kind === "launch"
@@ -2288,11 +2297,12 @@ export function FilePane({
                 routeAccess={
                   index.drafts && (
                     <RouteAccess
-                      projectId={project.id}
+                      project={project}
                       branch={branch}
                       drafts={index.drafts}
                       workflow={workflow}
                       locked={locked}
+                      onEdit={onWorkflowEdit}
                     />
                   )
                 }
