@@ -9,6 +9,7 @@ import { DesktopDownloadButton } from "#src/components/desktop-download";
 import { EnvironmentSwitch } from "#src/components/environment-switch";
 import { HelpButton } from "#src/components/guide/help-button";
 import { PageProjectStatus } from "#src/components/project-status";
+import { ReadOnlyMark } from "#src/components/read-only-mark";
 import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -231,6 +232,7 @@ export function PageHeader({
           </Tooltip>
         )}
         <PageProjectStatus local={local} />
+        <ReadOnlyMark />
         {/* On a touch screen, the targets of 44 px of two buttons of 32 px do not overlap. */}
         {actions && (
           <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">{actions}</div>
