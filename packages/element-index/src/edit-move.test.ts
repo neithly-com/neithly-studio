@@ -300,6 +300,7 @@ ${READS}`);
     switch (input.order_id) {
       case "a":
         const x = 1;
+        await emit("told", { x });
         break;
     }`);
     const place = { first: at(text, "switch"), branch: "case:0" } as const;
