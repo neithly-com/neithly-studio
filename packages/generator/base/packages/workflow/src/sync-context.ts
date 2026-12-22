@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 
 import { CallsInFlight } from "./calls-in-flight";
 import { encode } from "./codec";
+import { replayingConflicts } from "./conflicts";
 import type {
   Duration,
   RollbackOptions,
@@ -202,15 +203,28 @@ class SynchronousContext implements EngineContext {
       );
     }
     // In a block, a savepoint of its transaction: the step that fails is undone alone.
-    const db = enclosingBlock.getStore()?.tx ?? this.store.db;
-    return db.transaction(async (tx) => {
-      const output = await runningStep.run({ key, tx }, () =>
-        currentStep.run({ info, tx }, () => fn(info)),
-      );
-      await this.assertNotAborted(tx);
-      // Thrown before the commit, what the step wrote is undone with it.
-      this.assertItsTurn(key);
-      return output;
+    const inBlock = enclosingBlock.getStore()?.tx;
+    const db = inBlock ?? this.store.db;
+    // Rolled back, its emissions are gone: another attempt makes them again.
+    const emitted = new Set(this.call.emitted);
+    const forget = () => {
+      this.call.emitted = new Set(emitted);
+    };
+    const run = () =>
+      db.transaction(async (tx) => {
+        const output = await runningStep.run({ key, tx }, () =>
+          currentStep.run({ info, tx }, () => fn(info)),
+        );
+        await this.assertNotAborted(tx);
+        // Thrown before the commit, what the step wrote is undone with it.
+        this.assertItsTurn(key);
+        return output;
+      });
+    // In a block, the whole block runs again, not this step alone.
+    const done = inBlock ? run() : replayingConflicts(this.call.deps.logger, key, run, forget);
+    return done.catch((error: unknown) => {
+      forget();
+      throw error;
     });
   }
 
@@ -268,8 +282,10 @@ class SynchronousContext implements EngineContext {
     const block: TransactionBlock = { key, calls: new CallsInFlight() };
     // Open before anything is awaited: what starts beside it meanwhile is refused.
     this.call.transaction = block;
-    try {
-      return await this.store.transaction(async (tx) => {
+    const seen = new Set(this.call.seen);
+    const emitted = new Set(this.call.emitted);
+    const run = () =>
+      this.store.transaction(async (tx) => {
         block.tx = tx;
         try {
           const output = await enclosingBlock.run(block, () =>
@@ -283,6 +299,14 @@ class SynchronousContext implements EngineContext {
           await this.leaveNothingRunning(block);
           throw error;
         }
+      });
+    try {
+      return await replayingConflicts(this.call.deps.logger, key, run, () => {
+        // As if the block had not run: its keys are free again, what it emitted was rolled back.
+        this.call.seen = new Set(seen);
+        this.call.emitted = new Set(emitted);
+        this.call.undos.splice(undosFrom);
+        this.scopes.delete(id);
       });
     } catch (error) {
       // Rolled back, its steps did nothing: there is nothing to undo.
