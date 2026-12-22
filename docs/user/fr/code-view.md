@@ -33,4 +33,4 @@ Un contrôleur dessine une route à la fois. Choisissez-la dans la colonne de ga
 
 ## Faire d'un dossier un module
 
-Dans le menu d'un dossier, **En faire un module** écrit son module NestJS et l'ajoute au module au-dessus. Ses workflows, fonctions, événements et contrôleurs y passent. Une route qui utilise autre chose que les workflows reste où elle est.
+Dans le menu d'un dossier, **En faire un module** écrit son module NestJS et l'ajoute au module au-dessus. Ses workflows, fonctions, événements et contrôleurs y passent. Une route qui utilise autre chose que les workflows reste où elle est. Il en va de même quand vous déplacez un fichier vers le dossier d'un autre module : le module de son nouveau dossier le liste, et celui qui le listait ne le liste plus.

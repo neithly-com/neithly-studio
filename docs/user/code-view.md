@@ -33,4 +33,4 @@ A controller draws one route at a time. Pick it in the column on the left; above
 
 ## Make a folder a module
 
-In the menu of a folder, **Make it a module** writes its NestJS module and lists it in the module above. Its workflows, functions, events and controllers move to it. A route that uses more than the workflows stays where it is.
+In the menu of a folder, **Make it a module** writes its NestJS module and lists it in the module above. Its workflows, functions, events and controllers move to it. A route that uses more than the workflows stays where it is. The same goes when you move a file to a folder of another module: the module of its new folder lists it, and the module that listed it does not.

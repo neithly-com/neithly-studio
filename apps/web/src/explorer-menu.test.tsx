@@ -5,7 +5,7 @@
 // undoes it. The imports that name it are named again at its new place.
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
@@ -1842,6 +1842,42 @@ describe("« Renommer » and « Déplacer vers… » in the explorer", () => {
       });
       await expect.poll(() => drafts.size, SOON).toBe(0);
       await expect.element(row(screen, "app.module.ts"), SOON).toBeVisible();
+    });
+
+    it("lists it in the module of its new folder when another module listed it (R20)", async () => {
+      const PDF_MODULE = "apps/api/src/billing/pdf/pdf.module.ts";
+      texts.set(
+        MODULE,
+        [
+          'import { Module } from "@nestjs/common";',
+          'import { LabelOrder } from "./billing/label-order";',
+          "",
+          "@Module({ providers: [LabelOrder] })",
+          "export class AppModule {}",
+          "",
+        ].join("\n"),
+      );
+      texts.set(
+        PDF_MODULE,
+        'import { Module } from "@nestjs/common";\n\n@Module({})\nexport class PdfModule {}\n',
+      );
+      texts.set(ORDER, imports.order);
+      // A module the branch has in the folder it goes to; the tree is put back by the test.
+      onTestFinished(() => {
+        trees["apps/api/src/billing/pdf"] = [];
+      });
+      trees["apps/api/src/billing/pdf"] = [file(PDF_MODULE)];
+      const screen = await renderApp(editor);
+      await openBilling(screen);
+      await userEvent.dragAndDrop(row(screen, "label-order.ts"), row(screen, "pdf"));
+
+      await expect.poll(() => moves, SOON).toHaveLength(1);
+      const saved = new Map(moves[0]!.rewrites!.map((rewrite) => [rewrite.path, rewrite.content]));
+      expect(saved.get(MODULE)).not.toContain("LabelOrder");
+      expect(saved.get(PDF_MODULE)).toContain("providers: [LabelOrder]");
+      expect(saved.get(PDF_MODULE)).toContain(
+        'import { LabelOrder } from "#src/billing/pdf/label-order";',
+      );
     });
 
     it("closes the file open that imports it, what was typed in it named again, and opens it again", async () => {

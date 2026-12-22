@@ -3,6 +3,7 @@
 // the copies, and the scroll kept on the way back.
 import "./styles.css";
 import { Menu } from "@base-ui/react/menu";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -31,6 +32,7 @@ import {
   setPreferences,
   usePreference,
 } from "#src/lib/preferences";
+import { createQueryClient } from "#src/query-client";
 import { LOCAL, manyRuns, PROJECT, project, RUN, run, step, workflows } from "#src/test-fixtures";
 import { resetTestPreferences } from "#src/test-language";
 import { mockApi, renderApp } from "#src/testing";
@@ -180,10 +182,12 @@ describe("a long word", () => {
 describe("production", () => {
   it("is marked in a colour of its own, never in the red of a failure", async () => {
     const screen = await render(
-      <>
+      // The header holds the download button of the desktop application, which asks the tool for
+      // its channel: it needs the client of the query.
+      <QueryClientProvider client={createQueryClient()}>
         <PageHeader crumbs={[{ label: "Production" }]} environment={{ name: "Production" }} />
         <span className="text-status-failed">Échoué</span>
-      </>,
+      </QueryClientProvider>,
     );
 
     // The mark of the header: PROD, in Production only.
