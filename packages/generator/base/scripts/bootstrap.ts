@@ -161,7 +161,8 @@ function withSecrets(folder: string, example: string, env: string) {
   for (const extension of Object.values(lock.extensions ?? {})) {
     if (!folder.startsWith("apps/") || !extension.apps.includes(app)) continue;
     for (const { name, generate } of extension.env) {
-      if (generate === undefined) continue;
+      // The lengths a manifest may ask: the lock is a file anyone may write.
+      if (generate === undefined || generate < 16 || generate > 128) continue;
       wanted.push([
         name,
         () => {

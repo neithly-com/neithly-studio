@@ -790,6 +790,8 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
             "neithly-com--signed-auth": locked("neithly-com/signed-auth", [
               { name: "SIGNED_AUTH_SECRET", secret: true, generate: 48 },
               { name: "SIGNED_AUTH_CLIENT_SECRET", secret: true },
+              // A length no manifest may ask: left out, and Dev still starts.
+              { name: "SIGNED_AUTH_BROKEN_SECRET", secret: true, generate: -1 },
             ]),
           },
         }),

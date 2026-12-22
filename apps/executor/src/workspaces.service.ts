@@ -1832,8 +1832,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       const manifest = extensions.find(({ extension }) => extension.id === locked.id)?.extension;
       return locked.env.flatMap(({ name, secret, generate }) => {
         const bytes = generate ?? (manifest && generatedBytes(manifest, name));
-        // Bounded: the lock is a file of the project.
-        return secret && bytes && bytes <= 128 ? [{ name, bytes, apps: locked.apps }] : [];
+        // The lengths a manifest may ask: the lock is a file of the project, and any other
+        // would fail the start, the applications already stopped.
+        return secret && bytes && bytes >= 16 && bytes <= 128
+          ? [{ name, bytes, apps: locked.apps }]
+          : [];
       });
     });
   }

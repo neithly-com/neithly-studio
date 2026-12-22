@@ -184,4 +184,6 @@ install: the lock file records the length, Dev derives the value from the admin 
 environment (stable from one start to the next, and the same in every application), and
 `pnpm bootstrap` makes it for Local. Staging and Production are set by the person. For a project
 whose lock predates the length, Dev reads it from the imported manifest; Local needs the module
-installed or updated again, or the value written by hand.
+installed or updated again, or the value written by hand. That is final: `pnpm bootstrap` runs in the
+project, without the tool or its manifests, and writing the length into old locks would take a commit
+in every project for a value one line of `.env` gives.
