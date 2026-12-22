@@ -235,16 +235,16 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   when the owner decides.
 - An epic has no branch: it stays an issue with its sub-issues, since a branch that lives for
   weeks gathers conflicts. A small feature is one branch and one pull request to `dev`, with no
-  tasks. A large feature has its branch `feature/<n>-<slug>` from `dev`; its tasks open their pull requests to
-  that branch, and the feature branch opens its own to `dev`. Unfinished code that must reach
-  `dev` stays behind a feature flag rather than on a long branch.
+  tasks. A large feature has its branch `feature/<n>-<slug>` from `dev`; its tasks open their
+  pull requests to that branch, and the feature branch opens its own to `dev`. Unfinished code
+  that must reach `dev` stays behind a feature flag rather than on a long branch.
 - One branch per issue, named by the type of the issue: `task/212-python-api`,
   `feature/198-guest-kinds`, `bug/230-menu-fade`. A fix of a few lines with no issue takes
   `task/<short-topic>`.
 - Work comes as issues: an epic (a goal, several features), a feature (something a user can do,
   one pull request or several tasks), a task (one pull request). A pull request closes its issue
-  (`Closes #n`) and names the parent (`Part of #n`). Work with no issue gets one first, unless it is a fix of a
-  few lines.
+  (`Closes #n`) and names the parent (`Part of #n`). Work with no issue gets one first, unless
+  it is a fix of a few lines.
 - A pull request past about 400 changed lines, tests, docs and generated files aside, is split,
   and the split is said in the issue. If it cannot be, its description says why.
 - The kind is the issue type (Epic, Feature, Task, Bug), and a feature or task is a sub-issue of
