@@ -147,6 +147,56 @@ async function openDialog(screen: Screen) {
 }
 
 describe("merging the branch worked on from its menu", () => {
+  // From "bug/other": "bug/another", another work branch, is listed before the default "dev".
+  it.each([
+    { wanted: "the default branch", environments: [], proposed: "dev" },
+    { wanted: "Staging's branch", environments: [["staging", "main"]], proposed: "main" },
+    {
+      wanted: "Dev's branch",
+      environments: [
+        ["staging", "main"],
+        ["dev", "release"],
+      ],
+      proposed: "release",
+    },
+  ])("proposes $wanted, not another work branch listed before it", async (given) => {
+    reset("fast_forward");
+    const environments = given.environments.map(([slug, branch]) => ({
+      ...local!,
+      id: `0198f0b2-0000-7000-8000-${slug!.length.toString().padStart(12, "0")}`,
+      slug: slug!,
+      name: slug!,
+      branch: branch!,
+    }));
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [{ ...project, environments: [local!, ...environments] }],
+      }),
+      http.get("*/projects/:projectId/repository", () =>
+        HttpResponse.json({
+          ...linkedRepository,
+          workspace: {
+            defaultBranch: "dev",
+            branches: ["bug/another", "bug/other", "dev", "main", "release"].map((name) => ({
+              name,
+              head: HEAD,
+            })),
+          },
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/editor?branch=bug%2Fother");
+    await screen.getByRole("button", { name: "Branche : bug/other" }).click();
+    await screen
+      .getByRole("listbox", { name: "Branches" })
+      .getByRole("option", { name: "Fusionner dans une autre branche…" })
+      .click();
+
+    await expect
+      .element(screen.getByRole("button", { name: "Dans la branche" }))
+      .toHaveTextContent(given.proposed);
+  });
+
   it("compares the two branches, asks the name of a protected environment, and merges on the heads read", async () => {
     reset("fast_forward");
     const screen = await renderApp("/projects/boutique/editor");
