@@ -195,16 +195,24 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
     await expect.element(drawer.getByText(hint)).toBeVisible();
     // The comparison the help is under, found from its text: the first row is a value given.
-    const added = drawer.getByText(hint).element().closest("label")?.querySelector("select");
+    const added = drawer.getByText(hint).element().closest("div")?.querySelector("select");
     await userEvent.selectOptions(added!, "!==");
     await expect
       .element(
         drawer.getByText("Différent de rien revient à « n'est pas vide » : le titre le dit."),
       )
       .toBeVisible();
+    // The right side given a value: no help.
+    const right = () =>
+      drawer.getByRole("group", { name: "Droite", exact: true }).elements().at(-1)!;
+    await userEvent.selectOptions(right().querySelector("select")!, "Texte");
+    await userEvent.fill(right().querySelector("input")!, "A-12");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain('!== "A-12"');
+    await expect.poll(() => drawer.getByText(/revient à/).elements().length, SOON).toBe(0);
     // Only the two comparisons that read as « est vide » have the help.
     await userEvent.selectOptions(added!, ">");
-    await expect.poll(() => drawer.getByText(/revient à/).elements().length, SOON).toBe(0);
+    expect(drawer.getByText(/revient à/).elements()).toHaveLength(0);
   });
 
   it("(#518) shows the form first, says a name tested false, and leaves true once it is empty", async () => {
