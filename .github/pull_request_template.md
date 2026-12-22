@@ -18,6 +18,11 @@ and why, with a screenshot of the running app for each screen. -->
 reason was given, the variant not kept. For a minor change: "Minor UI change, no mockup" and what
 changes. Remove the section if nothing changes on screen. -->
 
+## Decision diagram
+
+<!-- For a major technical decision: "Decision diagram approved by the owner on <date> (ADR <n>).",
+then the diagram as a Mermaid block. Remove the section otherwise. -->
+
 ## What changed
 
 <!-- By workspace: `apps/web`, `apps/api`, `packages/...`. -->

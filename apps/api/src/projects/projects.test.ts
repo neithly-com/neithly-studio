@@ -47,6 +47,7 @@ import { WebSocket, WebSocketServer } from "ws";
 
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
+import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
 import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
@@ -8249,6 +8250,27 @@ describe("the Dev of a project", () => {
     // Saved again on the same branch: nothing to deploy.
     await api().put(path).send({ name: "Dev", branch: "main", deployments: [] }).expect(200);
     expect(deploys(id)).toBe(2);
+  });
+
+  it("deploys once more when the addresses cannot be written, then stops", async () => {
+    const { id } = await project();
+    await devOf(id);
+    const before = deploys(id);
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+    const write = vi
+      .spyOn(app.get(DevService) as unknown as { write: () => Promise<void> }, "write")
+      .mockRejectedValue(new Error("cannot write"));
+    onTestFinished(() => {
+      write.mockRestore();
+      warn.mockRestore();
+    });
+
+    await commit(id, "dev");
+
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    // Long enough for a loop to show: it asked the executor again at once.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(deploys(id)).toBe(before + 2);
   });
 
   it("answers everything else while the executor takes its time over a deploy", async () => {

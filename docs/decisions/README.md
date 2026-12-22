@@ -8,6 +8,9 @@ request of its own when nothing is built yet.
 
 - **A new decision** gets the next number: `NNNN-short-topic.md`, with a date and a status, then the
   context, the decision, what was rejected and the consequences.
+- **A major decision** (data model, API contract, structural dependency, infrastructure or
+  deployment, hard to undo, or a new system) holds the diagram the owner approved, as a Mermaid
+  block: before / after when it changes what exists, process when it creates a system.
 - **A decision that changes** revises its record, with a dated section, or gets a new record that
   says which points of the old one it replaces. The old one says, in its status, which record
   changes it. A record is never deleted while what it decided still stands in part.

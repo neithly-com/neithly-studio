@@ -118,6 +118,51 @@ describe("the tools", () => {
     expect(calls.every((call) => call.method === "GET")).toBe(true);
   });
 
+  it("reads each step of a run by its key, with what it returned", async () => {
+    const { client } = await connect((url) =>
+      url.pathname.endsWith("/steps/label%231")
+        ? json({ key: "label#1", output: { id: 7 } })
+        : json({ status: "completed", steps: [{ key: "label#1" }] }),
+    );
+    const result = await client.callTool({
+      name: "get_run",
+      arguments: { projectId: PROJECT, environmentId: ENV, runId: RUN },
+    });
+    expect(JSON.parse(textOf(result))).toEqual({
+      status: "completed",
+      steps: [{ key: "label#1", output: { id: 7 } }],
+    });
+  });
+
+  it("keeps a run whose step cannot be read, the step as the run lists it", async () => {
+    const run = { status: "failed", steps: [{ key: "label#1" }] };
+    const { client } = await connect((url) =>
+      url.pathname.includes("/steps/") ? json({ message: "Gone" }, 404) : json(run),
+    );
+    const result = await client.callTool({
+      name: "get_run",
+      arguments: { projectId: PROJECT, environmentId: ENV, runId: RUN },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(textOf(result))).toEqual(run);
+  });
+
+  it("lists the routes of the application, the system ones only when asked", async () => {
+    const routes = [
+      { path: "/orders", system: false },
+      { path: "/admin/v1/runs", system: true },
+    ];
+    const { client } = await connect(() => json({ routes }));
+    const ids = { projectId: PROJECT, environmentId: ENV, applicationId: APP };
+    const own = await client.callTool({ name: "list_routes", arguments: ids });
+    expect(JSON.parse(textOf(own))).toEqual({ routes: [routes[0]] });
+    const all = await client.callTool({
+      name: "list_routes",
+      arguments: { ...ids, system: true },
+    });
+    expect(JSON.parse(textOf(all))).toEqual({ routes });
+  });
+
   it("refuses an id that is not one, before any call", async () => {
     const { client, calls } = await connect(() => json({}));
     const result = await client.callTool({
