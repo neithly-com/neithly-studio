@@ -141,7 +141,9 @@
     "filtered": "No run matches these filters.",
     "clear": "Remove the filters",
     "older": "No older runs.",
-    "none": "No runs yet: they will appear here as soon as the application starts some."
+    "none": "No runs yet: they will appear here as soon as the application starts some.",
+    "calls_one": "<name>{{workflow}}</name> answers in the request, so it leaves no run: <calls>see its {{count, number}} call</calls>.",
+    "calls_other": "<name>{{workflow}}</name> answers in the request, so it leaves no run: <calls>see its {{count, number}} calls</calls>."
   },
   "newRuns_one": "{{count, number}} new run: show it",
   "newRuns_other": "{{count, number}} new runs: show them",
@@ -191,5 +193,24 @@
   "stale": "The runs could not be refreshed: the list is shown as it was.",
   "liveFirstPage": "Live only refreshes the first page.",
   "paneWidth": "Width of the pane of the run",
-  "copiedId": "Identifier copied"
+  "copiedId": "Identifier copied",
+  "parts": {
+    "label": "Runs or route calls",
+    "runs": "Runs · {{total}}",
+    "calls": "Route calls · {{total}}"
+  },
+  "calls": {
+    "title": "Route calls by workflow",
+    "why": "A route answers at once: it creates no run. Its calls are counted here over {{hours}} h, and the last refusals and failures are kept with their cause.",
+    "loading": "Loading the calls…",
+    "stale": "The calls could not be refreshed: they are shown as they were.",
+    "none": "No route was called in {{hours}} h.",
+    "columns": {
+      "total": "Calls",
+      "completed": "Succeeded",
+      "refused": "Refused (4xx)",
+      "failed": "Failed (5xx)",
+      "lastProblem": "Last problem"
+    }
+  }
 }

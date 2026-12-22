@@ -52,6 +52,11 @@ export interface EngineOptions {
   /** The largest output of a step, encoded, in bytes. 256 KiB by default. */
   maxOutputBytes?: number;
   logger?: EngineLogger;
+  /**
+   * The trace of the request under way, as its telemetry names it: kept with a call that was
+   * refused or that failed, so that its lines of the log are found. None by default.
+   */
+  traceId?: () => string | undefined;
   /** Interruptions injected by the tests. */
   faults?: Faults;
   /** The tools of the test mode: where it is open, in development by default. */
@@ -543,7 +548,12 @@ export function createEngine(options: EngineOptions): Engine {
 
     execute: (runId) => executeRun(runnerDeps, runId),
     runSync: (workflow, input, { idempotencyKey, scope, onReplay } = {}) => {
-      const run = () => runSync({ store, registry, logger, requestTurns }, workflow, input);
+      const run = () =>
+        runSync(
+          { store, registry, logger, requestTurns, traceId: options.traceId },
+          workflow,
+          input,
+        );
       return idempotencyKey === undefined
         ? run()
         : idempotency.run(workflow.slug, idempotencyKey, input, run, {
