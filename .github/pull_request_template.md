@@ -16,7 +16,8 @@ and why, with a screenshot of the running app for each screen. -->
 
 <!-- "UI mockup approved by the owner on <date>.", its image, what it shows, why this one if a
 reason was given, the variant not kept. For a minor change: "Minor UI change, no mockup" and what
-changes. Remove the section if nothing changes on screen. -->
+changes. For one like those already there: "Follows an approved pattern, no mockup", the pattern and
+a screenshot. Remove the section if nothing changes on screen. -->
 
 ## Decision diagram
 
