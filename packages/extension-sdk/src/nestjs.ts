@@ -6,14 +6,16 @@ import { HttpAdapterHost, ModuleRef } from "@nestjs/core";
 import {
   type InstalledExtension,
   lendToNodes,
+  type PersonCheck,
   type RawRequest,
   RateLimiter,
   routesToMount,
   runRoute,
+  signedInOf,
   userOf,
 } from "./runtime";
 
-export type { InstalledExtension, RouteOverride } from "./runtime";
+export type { InstalledExtension, PersonCheck, RouteOverride, SignedIn } from "./runtime";
 export { NodeError, nodeCalls, nodeRunner } from "./runtime";
 
 /**
@@ -60,6 +62,7 @@ function rawOf(request: Request): RawRequest {
 /** Mounts the routes as the module starts, before the app answers anything. */
 class ExtensionRoutes implements OnModuleInit {
   private readonly limiter = new RateLimiter();
+  private check: PersonCheck | undefined;
 
   constructor(
     private readonly extensions: readonly InstalledExtension[],
@@ -97,6 +100,8 @@ class ExtensionRoutes implements OnModuleInit {
             this.extensions,
             services,
             this.limiter,
+            process.env,
+            this.check,
           );
           for (const [name, value] of Object.entries(result.headers ?? {})) {
             adapter.setHeader(response, name, value);
@@ -118,10 +123,24 @@ class ExtensionRoutes implements OnModuleInit {
   userOf(request: IncomingMessage) {
     return userOf(rawOf(request as Request), this.extensions, this.services());
   }
+
+  /** That user, with the extension that recognised them. */
+  signedInOf(request: IncomingMessage) {
+    return signedInOf(rawOf(request as Request), this.extensions, this.services());
+  }
+
+  /** From now on, the routes that ask for a user ask `check` too: the app gives it as it starts. */
+  checkPeople(check: PersonCheck) {
+    this.check = check;
+  }
 }
 
-/** The token of the service that tells the user of a request: `EXTENSION_USERS.userOf(request)`. */
-export const EXTENSION_USERS = Symbol("EXTENSION_USERS");
+/**
+ * The token of the service that tells the user of a request: `EXTENSION_USERS.userOf(request)`. A
+ * symbol of the process, not of this file: the guard of the app (`user.guard.ts`) finds the service
+ * by it without importing this package, which a project with no extension does not have.
+ */
+export const EXTENSION_USERS = Symbol.for("nocode.extension-users");
 
 export class ExtensionsModule {
   static forRoot(

@@ -12,6 +12,7 @@ import {
   NodeError,
   nodeCalls,
   nodeRunner,
+  type SignedIn,
 } from "./nestjs";
 
 const STORE = Symbol("STORE");
@@ -150,6 +151,27 @@ describe("the routes of an extension in a NestJS app", () => {
     expect(
       (await request(server).get("/admin").set("authorization", "Bearer bob:admin")).status,
     ).toBe(204);
+  });
+
+  it("follows what the app knows of the person once it gives a check: its role, its refusal", async () => {
+    const nest = await app([demo()]);
+    const seen: unknown[] = [];
+    nest.get(EXTENSION_USERS).checkPeople(async (signedIn: SignedIn) => {
+      seen.push(signedIn);
+      return signedIn.user.id === "eve"
+        ? { refused: { status: 403, message: "This account is blocked" } }
+        : { role: signedIn.user.id === "ada" ? "admin" : null };
+    });
+    const get = (path: string, bearer: string) =>
+      request(nest.getHttpServer()).get(path).set("authorization", `Bearer ${bearer}`);
+
+    // The role is that of the app, whatever the module says of itself.
+    expect((await get("/admin", "ada:user")).status).toBe(204);
+    expect((await get("/admin", "bob:admin")).status).toBe(403);
+    expect((await get("/me", "bob:admin")).status).toBe(200);
+    expect((await get("/me", "eve:admin")).status).toBe(403);
+    expect((await request(nest.getHttpServer()).get("/me")).status).toBe(401);
+    expect(seen[0]).toEqual({ user: { id: "ada", roles: ["user"] }, extension: "demo" });
   });
 
   it("asks the key of the app, lends the services, and limits the rate", async () => {
