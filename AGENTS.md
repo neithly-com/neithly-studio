@@ -175,10 +175,13 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   Moving files is a refactor: a commit of its own, with no other change.
 - The console follows `docs/dev/interface.md`. A pattern it does not cover is asked before it is
   built, then added there.
-- Before any change to what a user sees (screen, component, layout, style, text, state), however
-  small, fixes included: show the owner a visual mockup, and write no UI code until they approve
-  it. No reply is not approval. The pull request then says "UI mockup approved by the owner" and
-  what the mockup showed. A change with no visible effect needs none.
+- Before a change to what a user sees (screen, component, layout, style, text, state), fixes
+  included: show the owner a visual mockup, and write no UI code until they approve it. No reply
+  is not approval. The pull request then says "UI mockup approved by the owner" and what the
+  mockup showed. A minor change needs none: a touch-up of an existing element that changes neither
+  the layout, the journey nor what the user can do (a reworded text, a color, a spacing, a display
+  bug put back to the intended look). The pull request then says "Minor UI change, no mockup" and
+  what changes. In doubt, make the mockup.
 
 ## Communication
 
