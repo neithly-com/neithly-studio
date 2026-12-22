@@ -9,7 +9,7 @@ import {
 } from "#scripts/review-gate";
 
 const HEAD = "c0ffee";
-const TRUSTED = new Set(["owner", "eunbi[bot]"]);
+const TRUSTED = new Set(["owner", "eunbi-the-ferret[bot]"]);
 const APPROVED = "Approved by reviewer: no blocking issue.";
 const BLOCKED = "Blocked by reviewer: 1 blocking issue.";
 
@@ -38,7 +38,7 @@ describe("verdictOf", () => {
 describe("verdictOn", () => {
   it("accepts the approval of the last commit", () => {
     expect(verdictOn(HEAD, [review(APPROVED)], TRUSTED)).toBe("approved");
-    const bot = review("", { user: { login: "eunbi[bot]" }, state: "APPROVED" });
+    const bot = review("", { user: { login: "eunbi-the-ferret[bot]" }, state: "APPROVED" });
     expect(verdictOn(HEAD, [bot], TRUSTED)).toBe("approved");
   });
 
