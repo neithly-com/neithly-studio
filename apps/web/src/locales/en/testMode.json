@@ -126,6 +126,7 @@
     "refused": "{{workflow}} is disabled in {{environment}}: enable it again for it to take new runs."
   },
   "running": {
+    "behind": "{{environment}} still runs <code>{{commit}}</code>. <code>{{branch}}</code> has moved on since: <code>{{head}}</code> is not deployed.",
     "code": "Code of {{environment}}: <code>{{branch}} · {{commit}}</code> · <when/>",
     "deploying": "{{environment}} is deploying: <code>{{branch}} · {{commit}}</code>. The list updates when it ends."
   },

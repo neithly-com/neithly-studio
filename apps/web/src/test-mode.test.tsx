@@ -1464,7 +1464,7 @@ describe("the test mode of Dev, through the tool", () => {
       http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
         HttpResponse.json({
           branch: "dev",
-          head: "c".repeat(40),
+          head: (deploying ? "c" : "a").repeat(40),
           commit: "a".repeat(40),
           deployedAt: "2026-12-09T10:00:00.000Z",
           job: deploying
@@ -1495,6 +1495,39 @@ describe("the test mode of Dev, through the tool", () => {
     queued = false;
     await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
     await expect.element(screen.getByText(/^Dev se déploie : dev · ccccccc/)).toBeVisible();
+  });
+
+  // The old code was run without a word once Dev had not deployed a commit (demo apps).
+  it("says Dev is behind its branch, and deploys it again", async () => {
+    let asked: unknown;
+    let head = "c";
+    worker.use(
+      http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
+        HttpResponse.json({
+          branch: "dev",
+          head: head.repeat(40),
+          commit: "a".repeat(40),
+          deployedAt: "2026-12-09T10:00:00.000Z",
+          job: null,
+          applications: [],
+        }),
+      ),
+      http.post(`*/projects/:projectId/environments/${DEV}/dev/deploy`, async ({ request }) => {
+        asked = await request.json();
+        head = "a";
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByText(/^Dev exécute encore aaaaaaa\. dev a avancé depuis : ccccccc/))
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Redéployer" }).click();
+
+    await expect.element(screen.getByText(/^Code de Dev : dev · aaaaaaa/)).toBeVisible();
+    expect(asked).toEqual({ anyway: false });
+    expect(screen.getByRole("button", { name: "Redéployer" }).query()).toBeNull();
   });
 
   // « Aucun workflow à lancer » for a workflow still in drafts (test of 2026-12-13).

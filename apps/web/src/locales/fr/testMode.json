@@ -127,6 +127,7 @@
     "refused": "{{workflow}} est suspendu dans {{environment}} : réactivez-le pour qu'il prenne de nouveaux runs."
   },
   "running": {
+    "behind": "{{environment}} exécute encore <code>{{commit}}</code>. <code>{{branch}}</code> a avancé depuis : <code>{{head}}</code> n'est pas déployé.",
     "code": "Code de {{environment}} : <code>{{branch}} · {{commit}}</code> · <when/>",
     "deploying": "{{environment}} se déploie : <code>{{branch}} · {{commit}}</code>. La liste se met à jour à la fin."
   },
