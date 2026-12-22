@@ -111,9 +111,9 @@
     "choose": "Choisir une image",
     "replace": "Remplacer l'image",
     "remove": "Retirer l'image",
-    "bannerHint": "PNG, JPEG, WebP ou GIF, {{max}} Mo au plus. Affichée en haut de la page du projet ; une image large rend mieux.",
+    "bannerHint": "PNG, JPEG, WebP ou GIF. Au-delà de {{max}} Mo, l'image est réduite, sauf un GIF. Affichée en haut de la page du projet ; une image large rend mieux.",
     "iconTitle": "Image d'icône",
-    "iconHint": "PNG, JPEG, WebP ou GIF, {{max}} Ko au plus, carrée. Elle prend la place de l'icône du jeu sur la carte, la page et la barre latérale.",
+    "iconHint": "PNG, JPEG, WebP ou GIF, carrée. Au-delà de {{max}} Ko, l'image est réduite, sauf un GIF. Elle prend la place de l'icône du jeu sur la carte, la page et la barre latérale.",
     "iconAlt": "Image d'icône du projet",
     "refusedType": "Seule une image PNG, JPEG, WebP ou GIF est prise.",
     "refusedSize": "Cette image est trop grande : {{max}} au plus."

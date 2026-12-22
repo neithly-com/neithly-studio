@@ -12,16 +12,59 @@ export function projectImageUrl(
 /** Why a file is not taken, before it is sent: the same limits as the server's. */
 export type ImageRefusal = "type" | "size";
 
-/** The file as the API takes it, or why it does not. The server checks the bytes again. */
+/**
+ * The longest side an image keeps when it has to be reduced: a banner spans a wide page, an icon
+ * is drawn at 64 px at most, doubled or more on a dense screen.
+ */
+const REDUCED_SIDE: Record<ProjectImageKind, number> = { banner: 2400, icon: 256 };
+
+/**
+ * A smaller copy of an image over the limit, under it; undefined when the file cannot be decoded.
+ * A GIF is left as it is: a canvas keeps its first frame only, and would still its animation.
+ */
+async function reduced(file: File, kind: ProjectImageKind) {
+  if (file.type === "image/gif") return undefined;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    return undefined;
+  }
+  try {
+    let side = Math.min(REDUCED_SIDE[kind], Math.max(bitmap.width, bitmap.height));
+    // WebP keeps transparency and weighs little; a browser that cannot write it gives a PNG.
+    while (side >= 1) {
+      const scale = side / Math.max(bitmap.width, bitmap.height);
+      const canvas = new OffscreenCanvas(
+        Math.max(1, Math.round(bitmap.width * scale)),
+        Math.max(1, Math.round(bitmap.height * scale)),
+      );
+      canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
+      if (blob.size <= PROJECT_IMAGE_MAX_BYTES[kind]) return blob;
+      side = Math.floor(side * 0.75);
+    }
+    return undefined;
+  } finally {
+    bitmap.close();
+  }
+}
+
+/**
+ * The file as the API takes it, reduced when it is over the limit, or why it does not. The server
+ * checks the bytes again.
+ */
 export async function readImageFile(file: File, kind: ProjectImageKind) {
-  const contentType = PROJECT_IMAGE_TYPES.find((type) => type === file.type);
-  if (contentType === undefined) {
+  if (!PROJECT_IMAGE_TYPES.some((type) => type === file.type)) {
     return { refused: "type" as const };
   }
-  if (file.size > PROJECT_IMAGE_MAX_BYTES[kind]) {
+  const blob = file.size > PROJECT_IMAGE_MAX_BYTES[kind] ? await reduced(file, kind) : file;
+  if (blob === undefined) {
     return { refused: "size" as const };
   }
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  // The type of the bytes sent: a reduced copy may not be of the type of the file.
+  const contentType = PROJECT_IMAGE_TYPES.find((type) => type === blob.type)!;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
   // In slices: String.fromCharCode(...bytes) overflows the stack on a large file.
   let binary = "";
   for (let at = 0; at < bytes.length; at += 0x8000) {
