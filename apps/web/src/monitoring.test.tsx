@@ -1127,6 +1127,16 @@ describe("what an API of the environment says of itself", () => {
       .toBeVisible();
     await staging.unmount();
 
+    // The panels say it for as long as the health of the environment is not read: once it is, the
+    // page says it in their place. A health that fails keeps them, one that answers takes them away.
+    let fail = true;
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/health", ({ params }) =>
+        fail
+          ? HttpResponse.json({ message: "down" }, { status: 500 })
+          : HttpResponse.json(healths[params.environmentId as string]!),
+      ),
+    );
     const dev = await renderApp(pageOf("dev"));
     await expect
       .element(panelOf(dev, "Performances").getByText("Aucune API déployée : rien à mesurer."))
@@ -1134,6 +1144,13 @@ describe("what an API of the environment says of itself", () => {
     await expect
       .element(panelOf(dev, "Journaux").getByText("Aucune API déployée : pas de journaux à lire."))
       .toBeVisible();
+
+    fail = false;
+    await dev.queryClient.invalidateQueries();
+    await expect
+      .element(dev.getByRole("heading", { name: "Aucune application n'est reliée dans Dev" }))
+      .toBeVisible();
+    await expect.element(panelOf(dev, "Performances")).not.toBeInTheDocument();
     expect(read).toEqual([]);
   });
 });

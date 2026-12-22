@@ -26,7 +26,7 @@ import {
   columnOfRow,
 } from "#src/components/table-columns";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { wordsOf } from "#src/lib/data/type-words";
@@ -281,14 +281,14 @@ export function NewTableDialog({
           )}
         </div>
         <FormError message={shown} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending || placeProblem !== undefined || !schema.data}>
             {sending ? t("common:creating") : t("create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

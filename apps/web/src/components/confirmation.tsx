@@ -2,6 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Info, ShieldCheck, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { DialogActions } from "#src/components/ui/dialog";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { cn } from "#src/lib/utils";
 
@@ -159,8 +160,8 @@ export function Consequences({ children }: { children: ReactNode }) {
 /** The buttons of a confirmation: the way back first (left), the action at the end. */
 export function ConfirmActions({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+    <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
       {children}
-    </div>
+    </DialogActions>
   );
 }

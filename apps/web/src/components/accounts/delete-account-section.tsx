@@ -11,7 +11,7 @@ import {
 import { errorMessage, FormError } from "#src/components/form";
 import { Section } from "#src/components/settings-rows";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Input } from "#src/components/ui/input";
 
 /**
@@ -66,7 +66,7 @@ export function DeleteAccountSection() {
           />
         )}
         <FormError message={problem} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={remove.isPending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
@@ -92,7 +92,7 @@ export function DeleteAccountSection() {
           >
             {t("accounts:danger.confirm")}
           </Button>
-        </div>
+        </DialogActions>
       </DialogShell>
     </Section>
   );

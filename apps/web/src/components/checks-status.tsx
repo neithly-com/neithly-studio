@@ -50,7 +50,7 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Select } from "#src/components/ui/select";
@@ -204,9 +204,9 @@ export function JobDialog({
           </li>
         ))}
       </ol>
-      <div className="flex justify-end">
+      <DialogActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("common:actions.close")}</Dialog.Close>
-      </div>
+      </DialogActions>
     </DialogShell>
   );
 }

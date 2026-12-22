@@ -19,7 +19,7 @@ import { BranchSelect } from "#src/components/branch-select";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
@@ -320,14 +320,14 @@ function NewBranchDialog({
           {t("branch.switch")}
         </label>
         <FormError message={failure} />
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <DialogActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button type="submit" disabled={sending}>
             <GitBranchPlus aria-hidden /> {sending ? t("common:creating") : t("branch.create")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogShell>
   );

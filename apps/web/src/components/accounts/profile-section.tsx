@@ -13,6 +13,8 @@ import {
   useUpdateProfile,
 } from "#src/api/generated/api";
 import { Avatar } from "#src/components/accounts/avatar";
+import { EditableRow, RowActions } from "#src/components/accounts/editable-row";
+import { PasswordForm } from "#src/components/accounts/password-form";
 import { useAppForm } from "#src/components/app-form";
 import { errorMessage } from "#src/components/form";
 import { Section } from "#src/components/settings-rows";
@@ -32,8 +34,21 @@ export function ProfileSection() {
     <Section title={t("profile.title")}>
       <p className="px-4 py-3 text-sm text-muted-foreground">{t("profile.hint")}</p>
       <AvatarRow />
-      <NameForm name={account.name} />
-      <EmailForm email={account.email} hasPassword={account.hasPassword} />
+      <EditableRow label={t("profile.name.label")} value={account.name}>
+        {(close) => <NameForm name={account.name} close={close} />}
+      </EditableRow>
+      <EditableRow label={t("profile.email.label")} value={account.email}>
+        {(close) => (
+          <EmailForm email={account.email} hasPassword={account.hasPassword} close={close} />
+        )}
+      </EditableRow>
+      <EditableRow
+        label={t("password.title")}
+        value={account.hasPassword ? "••••••••••" : t("password.none")}
+        action={account.hasPassword ? undefined : t("password.saveNew")}
+      >
+        {(close) => <PasswordForm hasPassword={account.hasPassword} close={close} />}
+      </EditableRow>
     </Section>
   );
 }
@@ -127,7 +142,7 @@ function AvatarRow() {
   );
 }
 
-function NameForm({ name }: { name: string }) {
+function NameForm({ name, close }: { name: string; close: () => void }) {
   const { t } = useTranslation("accounts");
   const queryClient = useQueryClient();
   const update = useUpdateProfile();
@@ -138,23 +153,33 @@ function NameForm({ name }: { name: string }) {
       await update.mutateAsync({ data: value });
       announce(t("profile.name.saved"));
       await queryClient.invalidateQueries({ queryKey: getReadSessionQueryKey() });
+      close();
     },
   });
   return (
-    <div className="px-4 py-3">
-      <form.AppForm>
-        <form.Form>
-          <form.AppField name="name">
-            {(field) => <field.TextField label={t("profile.name.label")} autoComplete="name" />}
-          </form.AppField>
-          <form.SubmitButton>{t("profile.name.save")}</form.SubmitButton>
-        </form.Form>
-      </form.AppForm>
-    </div>
+    <form.AppForm>
+      <form.Form>
+        <form.AppField name="name">
+          {(field) => <field.TextField label={t("profile.name.label")} autoComplete="name" />}
+        </form.AppField>
+        <RowActions
+          close={close}
+          save={<form.SubmitButton>{t("profile.name.save")}</form.SubmitButton>}
+        />
+      </form.Form>
+    </form.AppForm>
   );
 }
 
-function EmailForm({ email, hasPassword }: { email: string; hasPassword: boolean }) {
+function EmailForm({
+  email,
+  hasPassword,
+  close,
+}: {
+  email: string;
+  hasPassword: boolean;
+  close: () => void;
+}) {
   const { t } = useTranslation("accounts");
   const queryClient = useQueryClient();
   const change = useChangeEmail();
@@ -173,13 +198,13 @@ function EmailForm({ email, hasPassword }: { email: string; hasPassword: boolean
           ...(hasPassword ? { currentPassword: value.currentPassword } : {}),
         },
       });
-      form.setFieldValue("currentPassword", "");
       announce(t("profile.email.saved"));
       await queryClient.invalidateQueries({ queryKey: getReadSessionQueryKey() });
+      close();
     },
   });
   return (
-    <div className="px-4 py-3">
+    <>
       <form.AppForm>
         <form.Form>
           <form.AppField name="email">
@@ -199,9 +224,12 @@ function EmailForm({ email, hasPassword }: { email: string; hasPassword: boolean
               )}
             </form.AppField>
           )}
-          <form.SubmitButton>{t("profile.email.save")}</form.SubmitButton>
+          <RowActions
+            close={close}
+            save={<form.SubmitButton>{t("profile.email.save")}</form.SubmitButton>}
+          />
         </form.Form>
       </form.AppForm>
-    </div>
+    </>
   );
 }

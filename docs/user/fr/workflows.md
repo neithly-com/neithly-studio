@@ -38,7 +38,7 @@ modifie.
 | **Émettre**                                                   | Émet un événement, que son tiroir peut changer pour un autre                                                                                                                                                 |
 | **Lancer un workflow**                                        | Démarre un autre workflow de l'application, sans attendre sa fin                                                                                                                                             |
 | **Essayer**, **Échouer**, **Rendre**                          | Gérer un échec, refuser, ou finir avec une valeur (ajouté depuis le menu « + », groupe Fin ; le tiroir d'un Rendre est un formulaire : un champ par entrée de ce qu'il rend)                                 |
-| **Transaction**                                               | Plusieurs écritures dans la base : toutes, ou aucune                                                                                                                                                         |
+| **Transaction**                                               | Un bloc d'étapes qui écrivent dans la base : toutes leurs écritures sont gardées, ou aucune                                                                                                                  |
 | **Groupe**, **Défaire**                                       | Défaire les étapes faites d'un groupe, ou de tout le run                                                                                                                                                     |
 
 ### Lancer un autre workflow
@@ -48,6 +48,25 @@ façon dont celui-ci démarre (un événement, une route, à la main). Son tiroi
 workflows et donne, champ par champ, l'entrée que ce workflow demande. Le run lancé est un run à
 part : celui-ci ne l'attend pas, et son échec ne fait pas échouer celui-ci. Un workflow qui
 reviendrait à celui-ci n'est pas proposé.
+
+### Tout écrire, ou rien
+
+**Transaction** est un bloc, comme **Essayer** : ajoutez-le, puis ajoutez-y des étapes. Si l'une
+échoue, rien de ce que le bloc a écrit ou émis n'est gardé, et l'échec remonte au workflow, ou à
+l'**Essayer** qui entoure le bloc. Pour valider une facture et clore son chantier ensemble, mettez-y les
+deux étapes.
+
+- La base attend pendant que le bloc tourne. Il ne contient donc ni **Dormir**, ni **Attendre**, ni
+  **Lancer un workflow**, ni autre transaction : le menu ne les y propose pas, et l'éditeur signale celui
+  qui est écrit dans le code. Pour démarrer quelque chose une fois les écritures gardées, faites
+  **Émettre** un événement par le bloc.
+- Un appel HTTP y est signalé : défaire le bloc ne défait pas l'appel. Faites-le avant ou après.
+- Il ne contient pas non plus de **Défaire** : une étape qui échoue défait déjà tout le bloc.
+- Une étape y est essayée une seule fois, quel que soit son nombre d'essais.
+- Dans le code, n'y changez pas une variable déclarée dehors : un run qui reprend après l'échec du bloc
+  n'aurait pas sa valeur. L'éditeur le signale ; rendez plutôt la valeur par le bloc.
+
+Une étape écrite avec `transactional: true` marche comme avant.
 
 ## Les règles qui comptent
 

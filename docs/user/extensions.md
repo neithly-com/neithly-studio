@@ -36,6 +36,8 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 
 The code goes to `packages/`. Once merged, its tables and routes wear a tag with its name.
 
+The nodes a module brings are called from the code of a workflow as typed functions, by the name of the module: `BasicAuth.hashPassword({ password })`, with `import { BasicAuth } from "#src/extensions"`. The tool writes that file and `packages/extension-sdk` again on each change of an extension: do not edit them.
+
 ## Change or remove a module
 
 - **Update or new settings**: open the module again, on the branch that has it. A file you changed keeps your change; where both changed the same lines, it is written with conflict markers for you to settle before merging.

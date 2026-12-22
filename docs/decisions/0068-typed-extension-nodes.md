@@ -1,8 +1,8 @@
 # 0068. The nodes of an extension are called as typed functions
 
-Date: 22 December 2026. Status: accepted, not built yet (#1073). Replaces, in ADR 0051, the point
-that a step of a node calls `runExtensionNode`, and the one that the runtime of the extensions is
-copied into a project once.
+Date: 22 December 2026. Status: accepted, built in part (#1073): the typed calls and the runtime
+are, the editor is not. Replaces, in ADR 0051, the point that a step of a node calls
+`runExtensionNode`, and the one that the runtime of the extensions is copied into a project once.
 
 ## Context
 

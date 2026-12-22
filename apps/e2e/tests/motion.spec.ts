@@ -20,6 +20,8 @@ interface Frame {
   width: number;
   height: number;
   opacity: number;
+  /** The longest end (delay + duration, in ms) of the animations and transitions it carries. */
+  declared: number;
 }
 
 /**
@@ -43,6 +45,14 @@ async function recordFrames(page: Page, selector: string, ms = 500) {
               width,
               height,
               opacity: Number(getComputedStyle(element).opacity),
+              // What the stylesheet asks for, which a loaded runner that drops frames cannot change.
+              declared: Math.max(
+                0,
+                ...element.getAnimations().map((animation) => {
+                  const end = animation.effect?.getComputedTiming().endTime;
+                  return typeof end === "number" ? end : 0;
+                }),
+              ),
             });
           }
           if (performance.now() - start < ms) {
@@ -60,7 +70,12 @@ async function recordFrames(page: Page, selector: string, ms = 500) {
     page.evaluate(() => (window as unknown as { e2eFrames: Promise<Frame[]> }).e2eFrames);
 }
 
-/** How the box moved over the frames, and for how long after it first showed. */
+/**
+ * How the box moved over the frames, and how long its entrance lasts (`lasts`): the longest end
+ * of the animations the element carries, as the stylesheet declares it, not the time the frames
+ * took, which a busy CI runner stretches by dropping frames (214 ms for a 150 ms transition)
+ * without the animation being any longer.
+ */
 function motionOf(frames: Frame[]) {
   expect(frames.length, "the element showed").toBeGreaterThan(0);
   const last = frames.at(-1)!;
@@ -82,7 +97,14 @@ function motionOf(frames: Frame[]) {
       Math.abs(frame.width - last.width) > 0.1,
   );
   const lasted = changing.length > 0 ? changing.at(-1)!.at - frames[0]!.at : 0;
-  return { moved, lasted, faded: frames[0]!.opacity < last.opacity };
+  const declared = Math.max(...frames.map((frame) => frame.declared));
+  // An element that carries no animation of its own (a pane whose box changes as its content
+  // comes) has only the frames to tell how long it took.
+  return {
+    moved,
+    lasts: declared > 0 ? declared : lasted,
+    faded: frames[0]!.opacity < last.opacity,
+  };
 }
 
 /** What each opener shows, and where it applies. */
@@ -167,7 +189,7 @@ for (const opener of OPENERS) {
       openConsole,
     }) => {
       await openConsole(opener.path(paths));
-      const { moved, lasted, faded } = await entrance(page, opener);
+      const { moved, lasts, faded } = await entrance(page, opener);
       if (opener.inPlace?.(widthOf(page))) {
         expect(faded, "it fades in").toBe(true);
         expect(moved, "it does not move").toBeLessThanOrEqual(0.5);
@@ -176,7 +198,7 @@ for (const opener of OPENERS) {
       }
       // A hint of direction, never a trip across the screen (the drawer slides its own width).
       expect(moved).toBeLessThanOrEqual(opener.name === "the navigation drawer" ? 400 : 24);
-      expect(lasted).toBeLessThanOrEqual(opener.budget);
+      expect(lasts, "its entrance lasts within the budget").toBeLessThanOrEqual(opener.budget);
     });
   });
 }
@@ -397,9 +419,9 @@ test.describe("with the motion reduced", () => {
         openConsole,
       }) => {
         await openConsole(opener.path(paths));
-        const { moved, lasted } = await entrance(page, opener);
+        const { moved, lasts } = await entrance(page, opener);
         expect(moved, "it does not move").toBeLessThanOrEqual(0.5);
-        expect(lasted).toBeLessThanOrEqual(150 + 50);
+        expect(lasts, "its fade lasts within the budget").toBeLessThanOrEqual(150 + 50);
       });
     });
   }

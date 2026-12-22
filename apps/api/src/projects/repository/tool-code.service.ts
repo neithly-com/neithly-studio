@@ -87,6 +87,7 @@ export class ToolCodeService {
     }
     const title = await this.titleAt(projectId, branch, found.commit);
     const apps = await this.appsOf(projectId, branch, found.apps);
+    const pieces = await this.repositories.piecesOn(projectId, branch);
     const [first] = found.apps;
     // What the tool wrote for an application added since is worked out from one it had then.
     const model =
@@ -94,7 +95,7 @@ export class ToolCodeService {
         ? {
             app: first,
             files: (
-              await this.repositories.toolFiles(title, [{ id: first, port: DEFAULT_PORT }])
+              await this.repositories.toolFiles(title, [{ id: first, port: DEFAULT_PORT }], pieces)
             ).filter((file) => file.path.startsWith(`apps/${first}/`)),
           }
         : undefined;
@@ -102,7 +103,7 @@ export class ToolCodeService {
       branch,
       commit: found.commit,
       apps: apps.map((app) => app.id),
-      files: await this.repositories.toolFiles(title, apps),
+      files: await this.repositories.toolFiles(title, apps, pieces),
       ...(model ? { model } : {}),
       message: TOOL_MESSAGE,
       baseMessage: BEFORE_MESSAGE,

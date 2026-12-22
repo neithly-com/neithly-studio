@@ -1,8 +1,8 @@
 name: Release
 
 # A promotion merged into main becomes a release: a tag named by the day, a GitHub Release with
-# the notes of its Conventional Commits, and the same section on top of CHANGELOG.md, committed
-# to dev (scripts/release.ts).
+# the notes of its Conventional Commits (scripts/release.ts), then the image, the installers and a
+# pull request that brings the notes to CHANGELOG.md, each in a job of its own (ADR 0065).
 on:
   pull_request:
     types: [closed]
@@ -60,3 +60,35 @@ jobs:
     uses: ./.github/workflows/desktop.yml
     with:
       tag: ${{ needs.release.outputs.tag }}
+
+  # The notes in CHANGELOG.md, by a pull request to dev. No other job needs this one, so its failure
+  # holds nothing back. Run it again alone ("Re-run failed jobs"): "Re-run all jobs" would make a
+  # second release.
+  changelog:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The branch of the pull request, the pull request, and its CI.
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # package.json resolves the imports between the scripts.
+          sparse-checkout: |
+            /package.json
+            /scripts/release.ts
+            /scripts/release-changelog.ts
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Open the pull request of the changelog
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release-changelog.ts

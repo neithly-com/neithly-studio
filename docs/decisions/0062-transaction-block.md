@@ -1,8 +1,7 @@
 # 0062. A Transaction block that holds steps
 
-Date: 22 December 2026. Status: accepted; the engine is built, the reader and the editor are not yet
-(#1047). Adds a primitive to those of ADR 0023, and changes how the editor shows a step written
-`transactional: true` (the engine runs it as before).
+Date: 22 December 2026. Status: accepted and built (#1047). Adds a primitive to those of ADR 0023,
+and changes how the editor shows a step written `transactional: true` (the engine runs it as before).
 
 ## Context
 

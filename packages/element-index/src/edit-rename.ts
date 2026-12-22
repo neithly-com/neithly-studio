@@ -7,7 +7,7 @@ import { argumentsOf } from "./syntax";
 import type { KeyedNode } from "./types";
 
 // Renaming a part: the method of a step written as one, with its calls and the undo that names
-// it; or the key of a step written in place, a group, a sleep or a wait.
+// it; or the key of a step written in place, a group, a transaction, a sleep or a wait.
 
 export function renamePart(writer: Writer, at: number, undo: boolean | undefined, name: string) {
   const { node, workflow } = writer.part(at, undo);
@@ -42,7 +42,8 @@ export function renamePart(writer: Writer, at: number, undo: boolean | undefined
   const call = writer.syntaxAt(at, "CallExpression");
   switch (node.kind) {
     case "step":
-    case "group": {
+    case "group":
+    case "transaction": {
       const first = argumentsOf(call)[0];
       if (!first || first.name !== "String") {
         refuse(say("rename.keyInCode"));
