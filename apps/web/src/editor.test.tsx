@@ -3595,6 +3595,62 @@ describe("the migration of the tables", () => {
   });
 
   // The constraints of a column written from its popover (gardening test of 2026-12-13, J23).
+  it("drops « à vérifier » once Dev has applied the migration", async () => {
+    resetDrafts();
+    const path = "packages/db/migrations/20261214120000_reference/migration.sql";
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment, index) =>
+              index === 0
+                ? { ...environment, name: "Dev", slug: "dev", branch: "main", deployedByTool: true }
+                : environment,
+            ),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/environments/:environmentId/dev", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          commit: HEAD,
+          deployedAt: "2026-11-15T10:05:00.000Z",
+          job: {
+            id: "0198f0b2-0000-7000-8000-0000000000bc",
+            kind: "dev",
+            branch: "main",
+            commit: HEAD,
+            status: "passed",
+            createdAt: "2026-11-15T10:02:00.000Z",
+            startedAt: "2026-11-15T10:02:00.000Z",
+            endedAt: "2026-11-15T10:05:00.000Z",
+            steps: [],
+          },
+          applications: [],
+        }),
+      ),
+      ...jobsOf(() => [
+        {
+          ...migration("passed", [step("commit", "passed", `${path}\nCommit 4f5e6d7c8b9a\n`)]),
+          warnings: [{ kind: "drop_table", path, table: "brouillons" }],
+        },
+      ]),
+    );
+    const screen = await renderApp(editor);
+    await expect
+      .element(
+        branchState(screen).getByRole("button", {
+          name: "Migration de la base commitée : 4f5e6d7",
+          exact: true,
+        }),
+        SOON,
+      )
+      .toBeVisible();
+    expect(screen.getByText("Migration à vérifier").query()).toBeNull();
+  });
+
   it("says what a check or a unique column added may do to the rows there (J23)", async () => {
     resetDrafts();
     const path = "packages/db/migrations/20261215090000_heures/migration.sql";

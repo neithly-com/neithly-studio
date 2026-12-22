@@ -28,7 +28,9 @@ const noDatabase = (job: Job) =>
       step.name === "tests" &&
       step.status === "failed" &&
       step.output.includes("Invalid environment variables") &&
-      step.output.includes("DATABASE_URL"),
+      step.output.includes("DATABASE_URL") &&
+      // A test that failed beside them is a fault of the code all the same.
+      !step.output.includes("AssertionError"),
   );
 
 /**

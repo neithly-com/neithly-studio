@@ -81,13 +81,18 @@ export function readDevAgain(
   queryClient: QueryClient,
   project: Pick<Project, "id" | "environments">,
 ) {
-  for (const environment of project.environments) {
-    if (environment.deployedByTool) {
-      void queryClient.invalidateQueries({
-        queryKey: getReadDevQueryKey(project.id, environment.id),
-      });
+  const read = () => {
+    for (const environment of project.environments) {
+      if (environment.deployedByTool) {
+        void queryClient.invalidateQueries({
+          queryKey: getReadDevQueryKey(project.id, environment.id),
+        });
+      }
     }
-  }
+  };
+  read();
+  // Once more: the API starts the deploy in the background, after it has answered.
+  setTimeout(read, 2000);
 }
 
 /**

@@ -15,7 +15,7 @@ const [local] = project.environments;
 const withProduction: Project = {
   ...project,
   environments: [
-    { ...local!, branch: "dev" },
+    { ...local!, branch: "dev", deployedByTool: true },
     {
       ...local!,
       id: "0198f0b2-0000-7000-8000-0000000000b2",
@@ -47,7 +47,20 @@ const comparison = (
   migrations: [],
 });
 
+let devReads = 0;
+
 const worker = mockApi(
+  http.get("*/projects/:projectId/environments/:environmentId/dev", () => {
+    devReads += 1;
+    return HttpResponse.json({
+      branch: "dev",
+      head: HEAD,
+      commit: HEAD,
+      deployedAt: "2026-11-15T10:00:00.000Z",
+      job: null,
+      applications: [],
+    });
+  }),
   getListProjectsMockHandler({ projects: [withProduction] }),
   http.get("*/projects/:projectId/repository", () =>
     HttpResponse.json({
@@ -150,7 +163,10 @@ describe("merging the branch worked on from its menu", () => {
     const merge = dialog.getByRole("button", { name: "Fusionner", exact: true });
     await expect.element(merge).toBeDisabled();
     await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
+    const read = devReads;
     await merge.click();
+    // Dev deploys what the merge brought: read again, not at its next turn.
+    await expect.poll(() => devReads, { timeout: 5000 }).toBeGreaterThan(read);
 
     await expect.element(dialog).not.toBeInTheDocument();
     // Nothing said it was done (demo apps).

@@ -741,6 +741,22 @@ describe("the test mode of the editor", () => {
     expect(screen.getByRole("region", { name: "Entrée" }).query()).toBeNull();
   });
 
+  it.each([
+    ["Sortie", { status: "completed", output: { sent: true } }, '"sent": true'],
+    ["Erreur", { status: "failed" }, "answered 500"],
+  ] as const)("shows the %s of a run", async (title, given, text) => {
+    localStorage.setItem(`nocode.local-key.${PROJECT}.${LOCAL}`, KEY);
+    const shown: AdminRun = { ...run, workflow: "ship-order", ...given };
+    worker.use(
+      http.get(`${ADMIN}/runs`, () => HttpResponse.json({ runs: [shown], next: null })),
+      http.get(`${ADMIN}/runs/:runId`, () => HttpResponse.json(shown)),
+    );
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByRole("region", { name: title, exact: true }))
+      .toMatchTextContent(text);
+  });
+
   // Under a request refused before it was sent, the green « HTTP 201 » of the one before read as its
   // own (test of 2026-12-15, K20).
   it("says an answer is of the request before once the request changes (K20)", async () => {
@@ -1429,6 +1445,7 @@ describe("the test mode of Dev, through the tool", () => {
 
   it("says which commit Dev runs, and which one it is deploying", async () => {
     let deploying = false;
+    let queued = false;
     worker.use(
       http.get(`*/projects/:projectId/environments/${DEV}/dev`, () =>
         HttpResponse.json({
@@ -1441,8 +1458,8 @@ describe("the test mode of Dev, through the tool", () => {
                 id: "0198f0b2-0000-7000-8000-0000000000bc",
                 kind: "dev",
                 branch: "dev",
-                commit: "c".repeat(40),
-                status: "running",
+                commit: queued ? null : "c".repeat(40),
+                status: queued ? "queued" : "running",
                 createdAt: "2026-12-09T10:00:00.000Z",
                 startedAt: "2026-12-09T10:00:00.000Z",
                 endedAt: null,
@@ -1457,6 +1474,11 @@ describe("the test mode of Dev, through the tool", () => {
     await expect.element(screen.getByText(/^Code de Dev : dev · aaaaaaa/)).toBeVisible();
 
     deploying = true;
+    queued = true;
+    await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
+    await expect.element(screen.getByText(/^Dev se déploie : dev · ccccccc/)).toBeVisible();
+
+    queued = false;
     await screen.queryClient.invalidateQueries({ queryKey: getReadDevQueryKey(PROJECT, DEV) });
     await expect.element(screen.getByText(/^Dev se déploie : dev · ccccccc/)).toBeVisible();
   });

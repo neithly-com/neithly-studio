@@ -313,7 +313,8 @@ function Tested({
     choice !== undefined && choice.file === source.file ? choice.slug : source.opened;
   // Once a workflow is chosen, the run shown is one of its own, or none: that of another stayed
   // (demo apps, 2026-12-22). A launch or a run chosen in the list shows any.
-  const [only, setOnly] = useState<string>();
+  const [onlyChosen, setOnly] = useState<{ slug: string; file: typeof source.file }>();
+  const only = onlyChosen && onlyChosen.file === source.file ? onlyChosen.slug : undefined;
   // What was typed to launch each workflow, kept while another is chosen (J40).
   const [kept] = useState(() => new Map<string, unknown>());
   // Counts the workflows enabled again: the refusals said while one was disabled go with it, the
@@ -392,7 +393,7 @@ function Tested({
               }}
               onLaunched={showNewest}
             />
-          ) : only !== undefined ? (
+          ) : only !== undefined && runs.data !== undefined ? (
             <p className={PLACEHOLDER}>
               <Trans
                 t={t}
@@ -435,7 +436,7 @@ function Tested({
                     chosen={chosenWorkflow}
                     onChoose={(slug) => {
                       setChoice({ slug, file: source.file });
-                      setOnly(slug);
+                      setOnly({ slug, file: source.file });
                       setChosenRun(undefined);
                       setChosenStep(undefined);
                     }}
@@ -512,7 +513,8 @@ function RunningCode({ tested }: { tested: TestedEnvironment }) {
   const dev = useReadDev(tested.projectId, tested.environmentId, { query: { retry: false } });
   const job = dev.data?.job;
   const deploying = running(job);
-  const commit = deploying ? job?.commit : dev.data?.commit;
+  // A deploy that waits its turn has no commit yet: the head of the branch is what it takes.
+  const commit = deploying ? (job?.commit ?? dev.data?.head) : dev.data?.commit;
   if (!dev.data || !commit) return null;
   const values = {
     environment: tested.name,
