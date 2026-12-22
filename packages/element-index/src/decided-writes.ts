@@ -79,14 +79,24 @@ function comparisons(database: DbOperation) {
   return flatConditions(where.conditions);
 }
 
+/**
+ * The columns a read was told by, when it was by equality alone: a column no two rows share then
+ * answers it. With a range or another test beside (`lt`, `gt`, `ne`), as an overlap of dates has,
+ * no column does, so none is named and no unique column is advised.
+ */
+function equalityColumns(database: DbOperation) {
+  if (!database.where || !("conditions" in database.where) || database.where.connective !== "and") {
+    return [];
+  }
+  const all = comparisons(database);
+  return all.every((condition) => condition.operator === "eq")
+    ? all.map((condition) => condition.column)
+    : [];
+}
+
 const readOf = (database: DbOperation): Read => ({
   table: database.table,
-  by:
-    database.where && "conditions" in database.where && database.where.connective === "and"
-      ? comparisons(database).flatMap((condition) =>
-          condition.operator === "eq" ? [condition.column] : [],
-        )
-      : [],
+  by: equalityColumns(database),
   rows: database.operation === "read" || database.operation === "list",
 });
 
