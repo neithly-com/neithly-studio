@@ -1,5 +1,3 @@
-import type { SyntaxNode } from "@lezer/common";
-
 import { syncImports } from "./edit-imports";
 import { edited } from "./edit-module";
 import { Refusal, refuse, type Writer } from "./edit-writer";
@@ -16,7 +14,7 @@ export type RouteAccess = "key" | "public";
 const KEY_GUARD = "#src/apps/api-key.guard";
 
 /** The method of a controller that runs `workflow`, with its `@ForKey()` if it has one. */
-function methodOf(writer: Writer, workflow: string) {
+export function methodOf(writer: Writer, workflow: string) {
   const call = new RegExp(String.raw`\.run\(\s*${workflow}\b`);
   for (const declared of classes(writer.source)) {
     for (const member of children(declared.body ?? writer.source.top)) {
@@ -24,10 +22,7 @@ function methodOf(writer: Writer, workflow: string) {
       if (!call.test(writer.source.of(member))) continue;
       const decorators = member.getChildren("Decorator");
       const key = decorators.find((decorator) => /^@ForKey\b/.test(writer.source.of(decorator)));
-      return { decorators, key } satisfies {
-        decorators: SyntaxNode[];
-        key: SyntaxNode | undefined;
-      };
+      return { declared, member, decorators, key };
     }
   }
   return undefined;

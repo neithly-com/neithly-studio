@@ -35,6 +35,8 @@ export {
   isSqlName,
   NEW_COLUMN_TYPES,
   NEW_DEFAULTS,
+  ON_DELETE,
+  type OnDelete,
   NEW_FIELD_TYPES,
   type NewColumn,
   type NewColumnType,
@@ -50,6 +52,7 @@ export {
   TABLES_FOLDER,
   tableVariableOf,
 } from "./create-elements";
+export { hiddenEffects } from "./helper-effects";
 export { controllerFilesOf, reregisterMovedFile } from "./move-registrations";
 export { checkNewModule, createModule, moduleClassOf, modulePathOf } from "./create-module";
 export {
@@ -85,6 +88,8 @@ export {
   type WrittenFile,
 } from "./create-workflow";
 export { isEngineModule } from "./edit-module";
+export { editRoute } from "./edit-route";
+export type { WorkflowRoute } from "./edit-route-setting";
 export { type RouteAccess, routeAccessOf, withRouteAccess } from "./route-access";
 export { stepDocOf } from "./edit-doc";
 export {
@@ -185,6 +190,7 @@ export {
 export { inputOf, turnFields, turnProblems } from "./one-at-a-time";
 export { type KnownElement, resolveWorkflow, tableOf } from "./resolve";
 export { UNIQUE_TYPES } from "./schema-fields";
+export { rowNames } from "./row-names";
 export { namesAt, startingName, toolNames } from "./scope";
 export type * from "./types";
 export { flatConditions, MAX_GROUP_DEPTH } from "./types";

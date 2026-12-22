@@ -40,19 +40,44 @@ export const RECONNECTS: Record<LanguageServerStatus, boolean> = {
   connecting: false,
   ready: false,
   "not-installed": true,
+  // Its own buttons in the status bar: it goes by itself while it installs.
+  installing: false,
+  "install-failed": false,
   busy: true,
   unavailable: true,
   closed: true,
 };
 export const STATUS_TEXT = wordsOf<LanguageServerStatus>(
-  ["connecting", "ready", "not-installed", "busy", "unavailable", "closed"],
+  [
+    "connecting",
+    "ready",
+    "not-installed",
+    "installing",
+    "install-failed",
+    "busy",
+    "unavailable",
+    "closed",
+  ],
   (status) => i18n.t(`editor:languageServer.${status}`),
 );
 
 /** The same, for Pyright, the language server of the Python of a guest. */
 export const PYTHON_STATUS_TEXT = wordsOf<LanguageServerStatus>(
-  ["connecting", "ready", "not-installed", "busy", "unavailable", "closed"],
-  (status) => i18n.t(`editor:pythonServer.${status}`),
+  [
+    "connecting",
+    "ready",
+    "not-installed",
+    "installing",
+    "install-failed",
+    "busy",
+    "unavailable",
+    "closed",
+  ],
+  // Only the type checker of a branch is installed for the editor, never a guest's server.
+  (status) =>
+    i18n.t(
+      `editor:pythonServer.${status === "installing" || status === "install-failed" ? "not-installed" : status}`,
+    ),
 );
 
 type Snapshot = { client: LanguageServerClient | null; status: LanguageServerStatus };
@@ -108,43 +133,78 @@ export function useLanguageServer(
   const [started, setStarted] = useState(wanted);
   if (wanted && !started) setStarted(true);
   const [attempt, setAttempt] = useState(0);
+  // The next connection asks for another install: the person pressed « Réessayer ».
+  const [retry, setRetry] = useState(false);
   const [session] = useState(() => new Session());
   const { client, status } = useSyncExternalStore(session.subscribe, session.read);
 
   useEffect(() => {
     if (!started) return undefined;
     return session.connect(
-      languageServerUrl(projectId, branch, app, tool),
+      languageServerUrl(projectId, branch, app, tool, retry ? "retry" : "auto"),
       app === undefined ? undefined : `${ROOT}apps/${app}/`,
       tool === "lint",
     );
-  }, [session, projectId, branch, app, tool, started, attempt]);
+  }, [session, projectId, branch, app, tool, started, attempt, retry]);
 
-  return { client, status, reconnect: () => setAttempt((count) => count + 1) };
+  return {
+    client,
+    status,
+    /** Connects again; `true` for the install that failed, which is tried once more. */
+    reconnect: (again?: boolean) => {
+      setRetry(again === true);
+      setAttempt((count) => count + 1);
+    },
+  };
 }
 
 /**
- * Connects again the servers that found the branch not installed, once checks have installed it:
- * a client never reconnects by itself (`LanguageServerClient`), so a server that answered « not
- * installed » before the first checks stayed so after them, until « Reconnecter » was pressed, and
- * no expression of the drawer was completed meanwhile.
+ * Connects again the servers that waited for the branch to be installed, once it is: a client
+ * never reconnects by itself (`LanguageServerClient`), so a server that answered « not installed »
+ * before the first checks stayed so after them, until « Reconnecter » was pressed, and no
+ * expression of the drawer was completed meanwhile. The one that answered « installing » (the
+ * editor started the install, C14) connects again when no job of the branch runs any more: it
+ * starts if the install passed, and says so if it failed.
  */
 export function useReconnectWhenInstalled(
   projectId: string,
   branch: string,
   servers: readonly { status: LanguageServerStatus; reconnect: () => void }[],
 ) {
+  const installing = servers.some((server) => server.status === "installing");
+  // While one is, the jobs are read every two seconds: the install may have started after the
+  // last read.
+  const poll = { query: { refetchInterval: installing ? 2000 : (false as const) } };
   // The same read as the checks badge, which keeps it fresh while a job runs.
-  const jobs = useListJobs(projectId, { branch });
-  const installs = (jobs.data?.jobs ?? []).filter((job) =>
+  const jobs = useListJobs(projectId, { branch }, poll);
+  const installs = useListJobs(projectId, { branch, kind: "install" }, poll);
+  const passed = (jobs.data?.jobs ?? []).filter((job) =>
     job.steps.some((step) => step.name === "install" && step.status === "passed"),
   ).length;
   const reconnectWaiting = useEffectEvent(() => {
     for (const server of servers) if (server.status === "not-installed") server.reconnect();
   });
   useEffect(() => {
-    if (installs > 0) reconnectWaiting();
-  }, [installs]);
+    if (passed > 0) reconnectWaiting();
+  }, [passed]);
+
+  const settled =
+    installing &&
+    jobs.isSuccess &&
+    installs.isSuccess &&
+    ![...jobs.data.jobs, ...installs.data.jobs].some(
+      (job) => job.status === "queued" || job.status === "running",
+    );
+  const reconnectInstalling = useEffectEvent(() => {
+    for (const server of servers) if (server.status === "installing") server.reconnect();
+  });
+  useEffect(() => {
+    if (!settled) return undefined;
+    // A pause: what the list says may be one read behind the executor, which then says
+    // « installing » again, and the next read settles it.
+    const timer = setTimeout(reconnectInstalling, 1500);
+    return () => clearTimeout(timer);
+  }, [settled]);
 }
 
 /**

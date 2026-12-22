@@ -59,7 +59,8 @@ A project is what users build in the console, with its environments and runs
 - `tooling/*` shared tsconfig presets, Vitest and Rspack configs, `turbo gen` generators.
 - `scripts/` the bootstrap, the statuses of the Roadmap project (`project-status.ts`), the
   releases (`release.ts`), what the CI runs for a change (`ci-changes.ts`, `turbo-cache.ts`,
-  `docs/dev/tests.md`), and the approval a merge requires (`review-gate.ts`).
+  `docs/dev/tests.md`), the approval a merge requires (`review-gate.ts`), and its signature by
+  the App of the agents (`sign-review.ts`).
 
 The queue: Valkey and BullMQ; `packages/queue` (`defineJob`, connection helpers),
 `apps/api/src/valkey.ts`.
@@ -164,11 +165,12 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   deviation from the plan or a limit, comment on the issue concerned (the task, else its
   feature) as you go, in one short comment each. The pull request keeps the summary; the issue
   keeps the trail, so a later reader finds why without reading the diff.
-- What is left for later has an open issue: a limit, a follow-up, a defect met on the way (type
-  Bug), and each point of a feedback document, those "for later" included. A point of the request
-  not done stays in its own issue, left open. Search for a similar issue first, then link it in
-  the pull request. A comment alone is not enough: nobody reads it again once its issue is closed.
-  A point refused for good needs no issue, only its reason.
+- What is left for later has an open issue, linked in the pull request: a real limit, a follow-up, a
+  defect met on the way (type Bug), and each point of a feedback document, those "for later"
+  included. Search for a similar issue first. A comment alone is not enough: nobody reads it again
+  once its issue is closed. A point of the request not done stays in its own issue, left open. A
+  minor remark (a wording, a layout of the code, a name, a comfort nobody would miss) gets no issue:
+  fix it now or drop it. A point refused for good needs only its reason.
 - One pull request closes one issue: a task, a bug, or a small feature, one that fits in a single
   pull request (see GitHub below). A larger feature is split into tasks, attached as sub-issues,
   before any code. An epic is never worked on directly.
@@ -188,12 +190,18 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   included: show the owner a visual mockup and write no UI code until they approve it. No reply is
   not approval. The `designer` agent makes it for a heavy design (a new screen, a journey across
   several screens, or the redesign of a whole screen); otherwise whoever codes the change does. The
-  approved mockup stays on the pull request as a record of the decision: its "UI mockup" section
-  gives the approval date, the image, what it shows and the reason if one was given. A minor change
-  needs none: a touch-up of an existing element that changes neither the layout, the journey nor
-  what the user can do (a reworded text, a color, an icon, a spacing, a display bug put back to the
-  intended look). The pull request then says "Minor UI change, no mockup" and what changes. In
-  doubt, make the mockup.
+  "UI mockup" section of the pull request keeps the approved one. Two cases need none, and the pull
+  request says which:
+  - "Minor UI change, no mockup", and what changes: a touch-up that changes neither the layout, the
+    journey nor what the user can do (a reworded text, a color, a spacing, a display bug put back to
+    the intended look);
+  - "Follows an approved pattern, no mockup", with the pattern (a part of `docs/dev/interface.md`, or
+    the pull request of its mockup) and a screenshot: one more field, column or action on an existing
+    screen, made as those already there, the journey unchanged. Anything the pattern does not settle
+    needs a mockup.
+
+  In doubt, make the mockup.
+
 - Before a major technical decision (data model, API contract, structural dependency, infrastructure
   or deployment, anything hard to undo, or a new system), show the owner a diagram and write no code
   that depends on it until they approve it: before / after when it changes what exists, process when
@@ -222,6 +230,9 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   ADR 0063): a review whose text starts with `Approved by reviewer`, or an approval of GitHub. Any
   commit pushed after it, a merge of `dev` included, needs a second pass of the reviewer agent.
   Never write that verdict without the review, nor set the status by hand.
+- Merge `dev` into a pull request only to settle a conflict: the merge queue tests each one with the
+  latest `dev` anyway, and a merge costs a run of the CI and a review. The queue leaves out the e2e:
+  they run on `staging`, after each promotion. It merges with a merge commit, whatever `--rebase` asks.
 - A pull request brings, with its code, what the code changes: the record of a decision it
   makes or changes (`docs/decisions`, see its README), the guides (`docs/user`, `docs/dev`) and
   the tests with their row of `docs/test-plan/`. None of them waits for a later pull request.
@@ -242,8 +253,8 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
     contract (routes, schemas, `operationId`s), dependencies, environment variables or features;
   - tests added or changed, and the use cases of `docs/test-plan/` they cover;
   - the checks that ran and their result, and how to try the change by hand.
-- Once CI has finished, one comment on the pull request reports the tests, with a screenshot or a
-  short GIF when the UI changes: `resources/dev/visuels-pr.md` of the second brain (see Shared
+- When the UI changes, once CI has finished, one comment on the pull request reports the tests, with
+  a screenshot or a short GIF: `resources/dev/visuels-pr.md` of the second brain (see Shared
   knowledge) says how. The figures come from the CI logs; no test runs again for them.
 - Then comment your own diff where the reviewer should look: a non-obvious choice, a trade-off,
   a test you changed and why, a part you are unsure of. One comment per point, on the line
@@ -262,7 +273,8 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   that must reach `dev` stays behind a feature flag rather than on a long branch.
 - One branch per issue, named by the type of the issue: `task/212-python-api`,
   `feature/198-guest-kinds`, `bug/230-menu-fade`. A fix of a few lines with no issue takes
-  `task/<short-topic>`.
+  `task/<short-topic>`. A cloud session held to a `claude/…` branch keeps it: the Roadmap project then
+  finds the issue from the `Closes #n` of the pull request.
 - Work comes as issues: an epic (a goal, several features), a feature (something a user can do,
   one pull request or several tasks), a task (one pull request). A pull request closes its issue
   (`Closes #n`) and names the parent (`Part of #n`). Work with no issue gets one first, unless

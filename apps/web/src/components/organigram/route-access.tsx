@@ -25,6 +25,40 @@ import { folderOf } from "#src/lib/editor/files";
 
 const ACCESSES = ["key", "public"] as const;
 
+/** The controller that serves the route of a workflow: the one of its nearest module. */
+export function useRouteController({
+  projectId,
+  branch,
+  drafts,
+  workflow,
+}: {
+  projectId: string;
+  branch: string;
+  drafts: Drafts;
+  workflow: IndexedWorkflow;
+}) {
+  const nearest = useNearestModule({
+    projectId,
+    branch,
+    folder: folderOf(workflow.path),
+    drafts,
+    open: true,
+    nothing: "",
+  });
+  const place =
+    nearest.modulePath && nearest.module.data
+      ? controllerOf({ path: nearest.modulePath, text: nearest.module.data.text })
+      : undefined;
+  const controllerPath = place && !("refused" in place) && place.listed ? place.path : undefined;
+  const key = ["route-access", projectId, branch, controllerPath];
+  const controller = useQuery({
+    queryKey: key,
+    queryFn: () => readShown(projectId, branch, controllerPath!),
+    enabled: controllerPath !== undefined,
+  });
+  return { controllerPath, controller, key };
+}
+
 /**
  * Who may call the route of an HTTP workflow (ADR 0041), as its controller says it: `@ForKey()` on
  * the method that runs it. Changed in the controller, saved as a draft like the files a creation
@@ -48,24 +82,11 @@ export function RouteAccess({
   const queryClient = useQueryClient();
   const id = useId();
   const keyed = useServesKey({ projectId, branch, folder: folderOf(workflow.path), enabled: true });
-  const nearest = useNearestModule({
+  const { controllerPath, controller, key } = useRouteController({
     projectId,
     branch,
-    folder: folderOf(workflow.path),
     drafts,
-    open: true,
-    nothing: "",
-  });
-  const place =
-    nearest.modulePath && nearest.module.data
-      ? controllerOf({ path: nearest.modulePath, text: nearest.module.data.text })
-      : undefined;
-  const controllerPath = place && !("refused" in place) && place.listed ? place.path : undefined;
-  const key = ["route-access", projectId, branch, controllerPath];
-  const controller = useQuery({
-    queryKey: key,
-    queryFn: () => readShown(projectId, branch, controllerPath!),
-    enabled: controllerPath !== undefined,
+    workflow,
   });
   const [failure, setFailure] = useState<string>();
   const [sending, setSending] = useState(false);

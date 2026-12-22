@@ -52,6 +52,18 @@ export function editValue(writer: Writer, edit: ValueEdit) {
       writer.change(test.from + 1, test.to - 1, code);
       break;
     }
+    case "over": {
+      const { node, workflow } = writer.part(edit.at, edit.undo);
+      if (node.kind !== "for" || node.list === undefined) refuse(say("value.listOf"));
+      const list = writer.syntaxAt(edit.at, "ForStatement").getChild("ForOfSpec")?.lastChild;
+      // The last child is the parenthesis that closes the head of the loop.
+      const over = list?.prevSibling;
+      if (!over) refuse(say("value.listOf"));
+      if (callsAPart(writer, workflow, over)) refuse(say("value.listCallsStep"));
+      const code = valuesAt(writer, edit.at).code(edit.value, say("valueName.list"));
+      writer.change(over.from, over.to, code);
+      break;
+    }
     case "field":
       setField(writer, edit);
       break;

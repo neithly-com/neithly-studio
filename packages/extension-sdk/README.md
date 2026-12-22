@@ -61,6 +61,17 @@ The object is the name of the extension, the function that of the file of the no
 (`hash-password.node.ts`). `runExtensionNode(extension, node, input)` runs the same by their names,
 for the code written before.
 
+The step has a form of the fields of `input`. `fields` gives them a name in the language of the reader;
+without it, a field shows its own name. Its keys are those of the input, or it does not compile:
+
+```ts
+input: z.object({ password: z.string().min(10) }),
+fields: { password: { label: { en: "Password", fr: "Mot de passe" } } },
+```
+
+A tool older than `fields` refuses it at the type check of the project: an extension that uses it says in its
+`engines.nocode` the first version of the tool that has it.
+
 ## Testing an extension
 
 `@repo/extension-sdk/testing` calls a route or a provider as an application would, with no server:

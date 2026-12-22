@@ -9,6 +9,7 @@ import { editSetting } from "./edit-options";
 import { writePasses } from "./edit-pass";
 import { removePart } from "./edit-remove";
 import { renamePart } from "./edit-rename";
+import type { WorkflowRoute } from "./edit-route-setting";
 import { editRule, type RuleEdit } from "./edit-rules";
 import { constrainedField, constrainField, type FieldConstraintsEdit } from "./edit-schema";
 import { editTable, type TableEdit } from "./edit-table";
@@ -101,7 +102,7 @@ export type NewPart =
   | { kind: "launch"; workflow: string }
   | { kind: "fail"; status: number; message: string }
   /** A bare `return {};`: its drawer gives what it returns. */
-  | { kind: "return" }
+  | { kind: "return"; value?: string }
   | { kind: "group"; key: string }
   | { kind: "transaction"; key: string }
   /** `condition` is code: one expression, refused otherwise. */
@@ -231,6 +232,8 @@ export type WorkflowEdit =
    */
   | { kind: "workflow-one-at-a-time"; workflow: number; oneAtATime: boolean | string }
   | { kind: "workflow-event"; workflow: number; event: Imported }
+  /** The route of an HTTP workflow, as it says it: its controller changes with `editRoute`. */
+  | { kind: "workflow-route"; workflow: number; route: WorkflowRoute }
   /**
    * The kind of start of a workflow written as `trigger: { type: "…" }`, among those that carry
    * nothing else: its `type` is rewritten. From or to an event is the event's own edit.
@@ -262,6 +265,8 @@ export type FieldsIn = "payload" | "match" | "headers" | "body" | "values" | "in
 export type ValueEdit =
   /** The condition of an if. */
   | ({ kind: "condition"; value: ValueInput } & PartAt)
+  /** The list a « Pour chaque » goes over, written after the `of` of its `for`. */
+  | ({ kind: "over"; value: ValueInput } & PartAt)
   /**
    * A field of what an emission sends, of what a wait matches, of the headers or the body of an
    * HTTP step: set, added when it is not there (with its object), or taken off (`value`
@@ -463,6 +468,7 @@ function make(writer: Writer, edit: Edit) {
       else editValue(writer, edit);
       break;
     case "condition":
+    case "over":
     case "whole":
     case "request":
     case "argument":
@@ -494,6 +500,7 @@ function make(writer: Writer, edit: Edit) {
     case "workflow-rollback":
     case "workflow-one-at-a-time":
     case "workflow-event":
+    case "workflow-route":
     case "workflow-trigger":
     case "workflow-declares":
       editWorkflowSetting(writer, edit);

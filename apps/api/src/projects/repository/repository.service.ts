@@ -73,6 +73,19 @@ const PRODUCTION_BRANCH = FIXED_ENVIRONMENTS.find(
 /** Who commits what the platform writes itself, such as the monorepo a project starts from. */
 export const PLATFORM_AUTHOR = { name: "No-code tool", email: "nocode@localhost" };
 export const STARTER_MESSAGE = "chore: starter monorepo";
+/** The commit of what the tool writes: the next update is known by it in the history. */
+export const TOOL_MESSAGE = "chore: code of the tool";
+
+/**
+ * The subjects that tell the code of the tool in the history of a project: the French ones are
+ * those of the projects made before the tool spoke English.
+ */
+export const TOOL_SUBJECTS = [
+  TOOL_MESSAGE,
+  STARTER_MESSAGE,
+  "chore: code de l'outil",
+  "chore: monorepo de départ",
+];
 const MIGRATION_MESSAGE = "chore: first database migration";
 
 type Row = typeof repositoriesTable.$inferSelect;
@@ -284,7 +297,7 @@ export class RepositoryService {
     projectId: string,
     app: { id: string; port: number; kind: string },
     others: readonly string[],
-    read?: ReadShown,
+    on?: { branch: string; read: ReadShown },
   ) {
     try {
       // As the starter names the monorepo: the project's name, or its identifier when that gives none.
@@ -298,11 +311,21 @@ export class RepositoryService {
         return guestApplicationFiles(title, model, app).map((file) => created(file));
       }
       // As the branch is shown: a piece still in drafts is there.
-      const pieces = read === undefined ? undefined : await piecesShown(read);
-      if (read !== undefined && pieces !== undefined && !pieces.includes("api")) {
-        return await this.apiPieceFiles(read, title, app, pieces);
+      const pieces = on === undefined ? undefined : await piecesShown(on.read);
+      if (on !== undefined && pieces !== undefined && !pieces.includes("api")) {
+        return await this.apiPieceFiles(projectId, on, title, app, pieces);
       }
       const files = await applicationFiles(title, app, others, { base: this.base }, pieces);
+      if (on !== undefined) {
+        // As an update writes them: without the order of the tests, which is the project's.
+        const own = await this.toolFiles(title, [app], pieces);
+        const folder = `apps/${app.id}/`;
+        await this.recordToolAdditions(
+          projectId,
+          on.branch,
+          own.filter((file) => file.path.startsWith(folder)),
+        );
+      }
       return files.map((file) => created(file));
     } catch (error) {
       if (error instanceof DefinitionError) {
@@ -310,6 +333,31 @@ export class RepositoryService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Keeps what the tool adds to a branch, as it wrote it, for the next update of its code (ADR
+   * 0030). Without it the update only asks about more files, so its failure stops nothing.
+   */
+  async recordToolAdditions(
+    projectId: string,
+    branch: string,
+    files: readonly { path: string; content: string; before?: string | undefined }[],
+  ) {
+    if (files.length === 0) return;
+    await bestEffort(this.logger, `Code added to ${projectId} not recorded`, () =>
+      this.executor.recordToolAdditions(projectId, {
+        branch,
+        email: PLATFORM_AUTHOR.email,
+        subjects: TOOL_SUBJECTS,
+        author: PLATFORM_AUTHOR,
+        files: files.map(({ path, content, before }) => ({
+          path,
+          content,
+          ...(before === undefined ? {} : { before }),
+        })),
+      }),
+    );
   }
 
   /** The pieces a branch has (ADR 0025), each known by a file it always brings. */
@@ -334,7 +382,8 @@ export class RepositoryService {
    * changed. One changed by hand is not merged yet: a 409 names it.
    */
   private async apiPieceFiles(
-    read: ReadShown,
+    projectId: string,
+    { branch, read }: { branch: string; read: ReadShown },
     title: string,
     app: { id: string; port: number },
     pieces: readonly Piece[],
@@ -358,6 +407,7 @@ export class RepositoryService {
       }
       written.push({ ...now, path, content });
     }
+    await this.recordToolAdditions(projectId, branch, files);
     return written;
   }
 
@@ -391,7 +441,7 @@ export class RepositoryService {
   toolFiles(
     title: string,
     apps: readonly { id: string; port: number }[],
-    pieces: readonly Piece[],
+    pieces?: readonly Piece[],
   ) {
     return toolFiles(title, apps, { base: this.base }, pieces);
   }

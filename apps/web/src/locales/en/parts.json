@@ -229,7 +229,14 @@
     "http": "HTTP call"
   },
   "ifSentence": "If {{sentence}}",
+  "missingRow": {
+    "text": "<code>{{name}}</code> may be missing.",
+    "fail": "Fail on {{name}} if missing",
+    "mark": "{{name}} may be missing: the condition does not compile."
+  },
   "end": {
+    "httpEmpty": "End · the response is empty",
+    "giveBack": "Return {{name}}",
     "http": "End · the response is sent",
     "httpHint": "Started by HTTP: the response is what the workflow returns.",
     "event": "End · no response (started by an event)",
@@ -314,6 +321,7 @@
     "attempts": "Attempts",
     "emits": "Emits",
     "condition": "Condition",
+    "loopList": "List to go over",
     "forEach": "For each item of",
     "repeatWhile": "Repeat while",
     "switchOn": "Switch on",
@@ -606,6 +614,7 @@
     "hide": "Hide the fields of {{name}}"
   },
   "origins": {
+    "row": "row of {{table}}",
     "input": "Input",
     "parameter": "Parameters",
     "step": "Steps",
@@ -703,6 +712,8 @@
     "ifFails": "If the run fails",
     "identity": "Identity",
     "route": "Route",
+    "routeMethod": "Method",
+    "routePath": "Path",
     "routePartly": "It is not read in full in its settings: it is read in the Code view.",
     "routeHint": "The route is changed in the Code view, in this workflow and in the controller of its module, which serves it: changed on one side only, the one the console shows would respond 404.",
     "eventNotIndexed": "The event that starts it is not in the index of the branch.",

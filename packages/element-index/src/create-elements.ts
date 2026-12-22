@@ -87,6 +87,10 @@ export interface TableReference {
   key: "uuid" | "integer" | "text";
 }
 
+/** `cascade`: those rows are deleted too. `set null`: their column is emptied. */
+export const ON_DELETE = ["cascade", "set null"] as const;
+export type OnDelete = (typeof ON_DELETE)[number];
+
 export interface NewColumn {
   name: string;
   type: NewColumnType;
@@ -101,6 +105,10 @@ export interface NewColumn {
   values?: string[];
   /** The table a relation points at. */
   references?: TableReference;
+  /** What deleting the row a relation points at does to the rows that do: refused without it. */
+  onDelete?: OnDelete;
+  /** No two rows hold the same value. */
+  unique?: boolean;
   /** A list of values of its type (`.array()` of Postgres), not a relation, with no default. */
   array?: boolean;
 }
@@ -341,6 +349,9 @@ export function checkNewColumn(column: NewColumn): string | undefined {
   if (type === "relation" && column.references === undefined) {
     return say("create.relationNoTable", { name });
   }
+  if (type === "relation" && column.onDelete === "set null" && !column.optional) {
+    return say("create.onDeleteNull", { name });
+  }
   if (column.array && type === "relation") return say("create.arrayOfRelation", { name });
   if (column.array && column.default !== undefined) return say("create.arrayDefault", { name });
   if (column.default === undefined) return undefined;
@@ -416,6 +427,12 @@ export interface ColumnCode {
   references?: TableReference;
 }
 
+/** `.references(() => clientsTable.id, { onDelete: "cascade" })`. */
+export function referenceCall({ declaredAs }: TableReference, onDelete?: OnDelete) {
+  const options = onDelete ? `, { onDelete: ${quoted(onDelete)} }` : "";
+  return `.references(() => ${declaredAs}.id${options})`;
+}
+
 /**
  * The code of a column of a table, as « Nouvelle table » writes it: required unless it is said
  * optional, a list of choices a `pgEnum` of the file, which Postgres checks and the index reads, a
@@ -447,7 +464,8 @@ export function columnCode(column: NewColumn, table: string): ColumnCode {
   if (!column.optional) call += ".notNull()";
   const written = column.default === undefined ? undefined : newDefault(column, column.default);
   if (written && "call" in written) call += `.${written.call}`;
-  if (code.references) call += `.references(() => ${code.references.declaredAs}.id)`;
+  if (column.unique) call += ".unique()";
+  if (code.references) call += referenceCall(code.references, column.onDelete);
   return { call, pg, ...code };
 }
 

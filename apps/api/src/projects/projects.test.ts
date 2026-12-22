@@ -40,6 +40,7 @@ import {
   MAX_REWRITES,
   type MigrationCheck,
   type ToolCode,
+  MAX_DRAFTS_TOGETHER,
 } from "@repo/schemas";
 import { and, eq, sql } from "drizzle-orm";
 import request from "supertest";
@@ -2626,14 +2627,6 @@ describe("the projects of the platform and their environments", () => {
   });
 
   describe("the health of each application, the reader of the runs, the kept descriptions", () => {
-    /** An address where nothing listens: a server closed as soon as it had its port. */
-    async function closedUrl() {
-      const server = createServer();
-      const url = await listen(server);
-      await promisify(server.close.bind(server))();
-      return url;
-    }
-
     /** A project whose Staging deploys these applications at these addresses. */
     async function deployedAt(
       applications: { slug: string; type?: "api" | "web"; url: string; connected?: boolean }[],
@@ -2739,7 +2732,7 @@ describe("the projects of the platform and their environments", () => {
 
     it("reads the runs through the next API when one fails, and the state tells it", async () => {
       const { projectId, environmentId, idOf } = await deployedAt([
-        { slug: "api", url: await closedUrl() },
+        { slug: "api", url: `http://${nowhere}` },
         { slug: "shipping", url: adminUrl },
       ]);
       const base = `/projects/${projectId}/environments/${environmentId}`;
@@ -5043,6 +5036,40 @@ export const parcelsTable = snakeCase.table("parcels", {
       ).toEqual([]);
     });
 
+    it("takes none of what the tool added since for a change of the person", async () => {
+      const id = await started([]);
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, branch: "main" })
+        .expect(201);
+      await api()
+        .post(`/projects/${id}/repository/pieces`)
+        .send({ branch: "main", piece: "database" })
+        .expect(201);
+      await commitDrafts(id);
+      // What a new table makes of the schema, and a developer of the module of the app.
+      const paths = ["packages/db/src/schema.ts", "apps/billing/src/app.module.ts"];
+      const changes = await Promise.all(
+        paths.map(async (path) => ({
+          path,
+          content: `${(await executor.file(id, "main", path)).content}// Ada\n`,
+        })),
+      );
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a table",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes,
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
+    });
+
     it("gives a second application nothing of a piece the project lacks", async () => {
       const id = await started([]);
       const post = (body: object) =>
@@ -5127,6 +5154,29 @@ export const parcelsTable = snakeCase.table("parcels", {
         .expect(409);
 
       expect(body).toMatchObject({ problem: "file_exists", said: path });
+    });
+
+    it("takes none of an application added beside another for a change of the person", async () => {
+      const id = await withAnApi();
+      await api()
+        .post(`/projects/${id}/applications`)
+        .send({ ...billing, slug: "shipping", name: "Shipping", port: 3001, branch: "main" })
+        .expect(201);
+      await commitDrafts(id);
+      const path = "apps/shipping/src/app.module.ts";
+      await executor.commit(id, {
+        branch: "main",
+        parent: executor.workspaces.get(id)!.branches.get("main")!,
+        message: "feat: a module",
+        author: { name: "Ada", email: "ada@example.com" },
+        changes: [{ path, content: `${(await executor.file(id, "main", path)).content}// Ada\n` }],
+      });
+
+      const { body } = await api()
+        .get(`/projects/${id}/repository/tool-code`)
+        .query({ branch: "main" })
+        .expect(200);
+      expect(body.conflicts).toEqual([]);
     });
 
     it("adds the database a project lacks, as drafts, and nothing when it has it", async () => {
@@ -6584,12 +6634,25 @@ describe("the drafts of a project", () => {
       ]);
     });
 
-    it("refuses no file, the same file twice, more than three files, or a deletion", async () => {
+    it("saves a whole feature of more than three files at once", async () => {
+      const { id, head } = await started();
+      const many = Array.from({ length: 8 }, (_, at) => ({
+        path: `apps/api/src/many/${at}.ts`,
+        content: "x\n",
+        base: head,
+        baseSha: null,
+      }));
+      await saveAll(id, many).expect(200);
+      expect(await listed(id)).toHaveLength(8);
+    });
+
+    it("refuses no file, the same file twice, too many files, or a deletion", async () => {
       const { id, head } = await started();
       const draft = (path: string) => ({ path, content: "x\n", base: head, baseSha: null });
       await saveAll(id, []).expect(400);
       await saveAll(id, [draft("a.ts"), draft("a.ts")]).expect(400);
-      await saveAll(id, [draft("a.ts"), draft("b.ts"), draft("c.ts"), draft("d.ts")]).expect(400);
+      const many = Array.from({ length: MAX_DRAFTS_TOGETHER + 1 }, (_, at) => draft(`${at}.ts`));
+      await saveAll(id, many).expect(400);
       // Deleting a file is not creating an element.
       await saveAll(id, [{ ...draft("a.ts"), content: null }]).expect(400);
       expect(await listed(id)).toEqual([]);
@@ -9248,6 +9311,23 @@ describe("the language server of the editor", () => {
     expect(seen.map((each) => each.url)).toEqual([`/v1/projects/${id}/lsp?branch=main&app=py`]);
     editor.socket.close();
     await editor.closed;
+  });
+
+  it("tells the executor to install the branch when the editor asks, and drops what it does not know", async () => {
+    const id = await withRepository();
+    for (const value of ["1", "retry", "yes"]) {
+      const editor = open(`/projects/${id}/repository/lsp?branch=main&install=${value}`);
+      await once(editor.socket, "open");
+      editor.socket.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }));
+      await vi.waitFor(() => expect(editor.messages).toHaveLength(1));
+      editor.socket.close();
+      await editor.closed;
+    }
+    expect(seen.map((each) => each.url)).toEqual([
+      `/v1/projects/${id}/lsp?branch=main&install=1`,
+      `/v1/projects/${id}/lsp?branch=main&install=retry`,
+      `/v1/projects/${id}/lsp?branch=main`,
+    ]);
   });
 
   it("passes the closes of the executor on, and says a project without repository", async () => {

@@ -87,6 +87,19 @@ const placed = (graph: FluxGraph, key: string) => {
   return found;
 };
 
+/** The distances between a workflow started by a route and the next one below it. */
+function stepsBetweenFlows(graph: FluxGraph): Set<number> {
+  const layout = layoutOf(graph);
+  const started = new Set(
+    layout.edges.filter((edge) => edge.from.startsWith("start:")).map((edge) => edge.to),
+  );
+  const tops = layout.nodes
+    .filter((item) => started.has(item.node.key))
+    .map((item) => item.y)
+    .toSorted((a, b) => a - b);
+  return new Set(tops.slice(1).map((top, index) => top - tops[index]!));
+}
+
 describe("the layout of the graph of the Flux (#539)", () => {
   const shop = graphOf([api], {
     api: [
@@ -148,5 +161,36 @@ describe("the layout of the graph of the Flux (#539)", () => {
     const boxes = layout.nodes.map((item) => `${item.x}:${item.y}`);
     expect(new Set(boxes).size).toBe(boxes.length);
     expect(placed(loop, "wf:api/pong").x).toBeGreaterThan(placed(loop, "wf:api/ping").x);
+  });
+
+  it("spaces the flows evenly when some of them emit a same event", () => {
+    const emits = ["booking.answered"];
+    const booking = graphOf([api], {
+      api: [
+        workflow("add-vehicle", http("POST", "/vehicles")),
+        workflow("answer-booking", http("POST", "/bookings/{id}/answer"), { emits }),
+        workflow("cancel-booking", http("POST", "/bookings/{id}/cancel"), { emits }),
+        workflow("cancel-trip", http("POST", "/trips/{id}/cancel"), { emits }),
+        workflow("complete-trip", http("POST", "/trips/{id}/complete"), { emits }),
+        workflow("list-bookings", http("GET", "/bookings")),
+      ],
+    });
+
+    expect(stepsBetweenFlows(booking)).toEqual(new Set([72]));
+  });
+
+  it("spaces the flows evenly when one of them fans out to many workflows", () => {
+    const fanOut = graphOf([api], {
+      api: [
+        workflow("first", http("POST", "/first")),
+        workflow("pay-order", http("POST", "/pay"), { emits: ["order.paid", "order.seen"] }),
+        workflow("last", http("POST", "/last")),
+        workflow("ship-order", on("order.paid")),
+        workflow("invoice-order", on("order.paid")),
+        workflow("count-order", on("order.seen")),
+      ],
+    });
+
+    expect(stepsBetweenFlows(fanOut)).toEqual(new Set([72]));
   });
 });

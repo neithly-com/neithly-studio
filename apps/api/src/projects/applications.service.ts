@@ -308,7 +308,10 @@ export class ApplicationsService {
       projectId,
       { id: body.slug, port: body.port, kind: body.kind },
       folders.flatMap((folder) => ("type" in folder ? [folder.folder] : [])),
-      await shownFiles(this.db, this.executor, { projectId, branch: body.branch, head }),
+      {
+        branch: body.branch,
+        read: await shownFiles(this.db, this.executor, { projectId, branch: body.branch, head }),
+      },
     );
     const row = await this.db.transaction(async (tx) => {
       await lockProject(tx, projectId);

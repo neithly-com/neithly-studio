@@ -11,6 +11,7 @@ import {
   keyBefore,
   kindOfPath,
   namesAt,
+  rowNames,
   type OutlineNode,
   type ScopeName,
   tableOf,
@@ -83,6 +84,7 @@ import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { InstallFailure } from "#src/components/install-failure";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
 import { MarkdownPreview, pageLinks } from "#src/components/markdown-preview";
 import {
@@ -105,6 +107,7 @@ import type { KnownTable, ValuesContext } from "#src/components/organigram/part-
 import { Pile } from "#src/components/organigram/pile";
 import { ProblemsContext } from "#src/components/organigram/problem-mark";
 import { RouteAccess } from "#src/components/organigram/route-access";
+import { RouteField } from "#src/components/organigram/route-field";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { columnValueType, summable } from "#src/components/organigram/value-types";
@@ -989,11 +992,35 @@ export function FilePane({
       const kind = name.origin === "module" && !name.type ? kinds.get(name.name) : undefined;
       return kind ? { ...name, type: t(`file.elementOf.${kind}`) } : name;
     };
+    // A row read has the columns of its table, without TypeScript to say so.
+    const rows = rowNames(workflow?.kind === "workflow" ? workflow.outline : [], outline.text);
+    const withColumns = (name: ScopeName) => {
+      // A parameter given that row: its type names the step it comes from.
+      const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
+      // By name among what a step or a loop declares: a variable of a step's method may bear it too.
+      const declared = name.origin === "step" || name.origin === "loop";
+      const row = method
+        ? rows.steps.get(method)
+        : declared
+          ? rows.names.get(name.name)
+          : undefined;
+      if (!row || row.many || name.origin === "module") return typed(name);
+      const table = tableOf(path, row.database.table, elements);
+      if (table?.kind !== "table") return typed(name);
+      return {
+        ...name,
+        row: {
+          table: row.database.tableName ?? table.name,
+          fields: table.columns.map((column) => column.name),
+        },
+        fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
+      };
+    };
     return {
       namesAt: (offset, call) =>
         namesAt(outline.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) => (name.whole ? { ...name, fieldTypes } : typed(name))),
+          .map((name) => (name.whole ? { ...name, fieldTypes } : withColumns(name))),
       inputFields: started ? started.fields : input.map((field) => field.name),
       eventFields: (node) =>
         node.kind === "launch"
@@ -1791,6 +1818,13 @@ export function FilePane({
     readOnlyBranch === undefined;
   const conflicted =
     wantsDraft && summary.conflicted && typed === undefined && merged === undefined;
+  /** Adds the Return of an HTTP workflow that answers nothing, last in `run`. */
+  const giveBack = (name: string) =>
+    void visual.edit({
+      kind: "insert",
+      place: { last: "run" },
+      part: { kind: "return", value: name },
+    });
   const chart = workflow && {
     workflow,
     text: outline?.text,
@@ -1892,6 +1926,7 @@ export function FilePane({
                           {...chart}
                           {...(visual.addInRun && {
                             adds: { near: visual.add, inRun: visual.addInRun },
+                            onGiveBack: giveBack,
                           })}
                           locked={mergeLocked}
                         />
@@ -1900,6 +1935,7 @@ export function FilePane({
                           {...chart}
                           {...(visual.addInRun && {
                             adds: { near: visual.add, inRun: visual.addInRun },
+                            onGiveBack: giveBack,
                             onRename: (node: OutlineNode, name: string) =>
                               visual.edit({ kind: "rename", at: node.at.from, name }),
                           })}
@@ -2046,6 +2082,8 @@ export function FilePane({
       )}
       {(!codeHidden || csvTable) && (
         <FileStatusBar
+          projectId={project.id}
+          branch={branch}
           text={text}
           table={csvTable}
           language={language}
@@ -2198,6 +2236,20 @@ export function FilePane({
                 onRule={onRule}
                 onAddRule={onAddRule}
                 onOpen={onOpen}
+                route={
+                  index.drafts &&
+                  workflow.trigger.type === "http" && (
+                    <RouteField
+                      projectId={project.id}
+                      branch={branch}
+                      drafts={index.drafts}
+                      workflow={workflow}
+                      trigger={workflow.trigger}
+                      locked={locked}
+                      onEdit={onWorkflowEdit}
+                    />
+                  )
+                }
                 routeAccess={
                   index.drafts && (
                     <RouteAccess
@@ -2236,6 +2288,8 @@ export function FilePane({
 
 /** The bar under the editor: the language and its server, the line endings, the caret, the lines. */
 function FileStatusBar({
+  projectId,
+  branch,
   text,
   table = false,
   language,
@@ -2246,6 +2300,8 @@ function FileStatusBar({
   readAt,
   onReread,
 }: {
+  projectId: string;
+  branch: string;
   text: string;
   /** A CSV shown as its table: its rows are counted, and there is no caret to say. */
   table?: boolean;
@@ -2276,15 +2332,28 @@ function FileStatusBar({
       <span>{LANGUAGE_NAMES[language]}</span>
       {languageServer && (
         <span role="status" className="flex items-center gap-1 font-sans">
-          <span>
-            {(language === "python" ? PYTHON_STATUS_TEXT : STATUS_TEXT)[languageServer.status]}
-          </span>
+          {languageServer.status === "install-failed" ? (
+            <InstallFailure
+              projectId={projectId}
+              branch={branch}
+              onRetry={() => languageServer.reconnect(true)}
+            />
+          ) : languageServer.status === "installing" ? (
+            <span className="flex items-center gap-1.5">
+              <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+              {STATUS_TEXT.installing}
+            </span>
+          ) : (
+            <span>
+              {(language === "python" ? PYTHON_STATUS_TEXT : STATUS_TEXT)[languageServer.status]}
+            </span>
+          )}
           {RECONNECTS[languageServer.status] && (
             <Button
               variant="ghost"
               size="sm"
               className="h-6 px-1.5 text-xs"
-              onClick={languageServer.reconnect}
+              onClick={() => languageServer.reconnect()}
             >
               {t("bar.reconnect")}
             </Button>

@@ -45,6 +45,14 @@ export type Value =
   | { kind: "fixed"; code: string; fixed: string | number | boolean | null }
   | { kind: "expression"; code: string };
 
+/** The result of a read that goes on without a row: its name, and where its step is. */
+export interface MissingRow {
+  name: string;
+  read: number;
+  /** The table read, as the database names it, else as the file does. */
+  table: string;
+}
+
 /**
  * A name a value can refer to at a place: the input of `run`, a parameter of the function the
  * place is in, the result of a step, an event waited for, the item of a loop, or another variable.
@@ -320,6 +328,8 @@ export type OutlineNode =
        * away: the editor shows it read only.
        */
       calls?: true;
+      /** A read whose row may be missing, its field read by the condition: it does not compile. */
+      missing?: MissingRow;
       checks: OutlineNode[];
       whenTrue: OutlineNode[];
       whenFalse: OutlineNode[];
@@ -332,7 +342,11 @@ export type OutlineNode =
       kind: "for";
       at: Location;
       over: string;
+      /** The list of a `for…of` as a value, for the editor; not the object of a `for…in`. */
+      list?: Value;
       while?: string;
+      /** A read whose row may be missing, its field read by the condition of a `while`. */
+      missing?: MissingRow;
       /** The condition of a `while` as a value, for the editor; not a `for` with three parts. */
       test?: Value;
       /** Whether that condition calls a step or the engine: the editor shows it read only. */
@@ -352,6 +366,8 @@ export type OutlineNode =
       test?: Value;
       /** Whether the subject calls a step or the engine: the editor shows it read only. */
       calls?: true;
+      /** A read whose row may be missing, its field read by the subject. */
+      missing?: MissingRow;
       cases: SwitchCase[];
     }
   | { kind: "fail"; at: Location; status?: number; message?: string; asCode?: AsCode }
@@ -459,6 +475,11 @@ export interface DecidedWrite {
   absentBy?: string[];
 }
 
+/** An HTTP workflow whose `run` gives nothing back: what it could give, if a step keeps one. */
+export interface EmptyAnswer {
+  give?: string;
+}
+
 export interface IndexedWorkflow {
   kind: "workflow";
   path: string;
@@ -473,6 +494,7 @@ export interface IndexedWorkflow {
   slug?: string;
   name?: string;
   version: number;
+  emptyAnswer?: EmptyAnswer;
   trigger: Trigger;
   /** In Markdown: a string, or a template with no `${}` (on several lines). */
   description?: string;
@@ -742,7 +764,7 @@ export interface TableColumn {
   /** `.defaultNow()` written on it. */
   defaultNow?: true;
   /** What `.references(() => clientsTable.id)` points at: the variable of the table, its column. */
-  references?: { table: string; column: string };
+  references?: { table: string; column: string; onDelete?: string };
   /** `.unique()` written on it: no two rows hold the same value. */
   unique?: true;
   /** What the checks of its table the form writes say of it (J23): its bounds, its pattern… */
@@ -771,6 +793,8 @@ export interface IndexedNode {
   icon?: string;
   /** The fields of its input, read as an event's schema. */
   schema?: SchemaShape;
+  /** What its extension calls these fields, by name: those it labels. */
+  fieldLabels?: Record<string, { en: string; fr: string }>;
   /** The function each application calls it by; none in one written before ADR 0068. */
   calledAs?: { app: string; object: string; function: string }[];
 }

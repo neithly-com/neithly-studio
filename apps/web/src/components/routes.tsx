@@ -191,7 +191,8 @@ function Shape({ schema, label }: { schema: JsonSchema; label: string }) {
 
 /**
  * How to call a route: its documentation, its parameters, the fields of its body, what it answers,
- * and a call with curl at the address of the environment. The workflow it starts, when one does.
+ * and a call with curl at the address of the environment, when it has one. The workflow it starts,
+ * when one does.
  */
 export function RouteDoc({
   route,
@@ -201,8 +202,8 @@ export function RouteDoc({
   described = true,
 }: {
   route: Route;
-  /** The address of the API in the environment. */
-  base: string;
+  /** Where the API is called from outside: none on Dev, and so no example. */
+  base: string | undefined;
   /** The slug of the workflow it starts. */
   workflow?: string | undefined;
   place: EnvironmentPlace;
@@ -212,7 +213,7 @@ export function RouteDoc({
   const { t } = useTranslation("routes");
   const id = `${route.method}-${route.path}`.replace(/[^\w-]/g, "-");
   const called = `${route.method} ${route.path}`;
-  const curl = curlOf(route, base);
+  const curl = base === undefined ? undefined : curlOf(route, base);
   return (
     <div className="flex flex-col gap-4">
       {described && route.description && <Markdown source={route.description} level={4} />}
@@ -294,24 +295,26 @@ export function RouteDoc({
           </ul>
         </section>
       )}
-      <section aria-labelledby={`${id}-example`} className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 id={`${id}-example`} className="text-sm font-semibold">
-            {t("example.title")}
-          </h3>
-          <CopyButton value={curl} label={t("copyCall", { route: called })} />
-        </div>
-        <pre
-          tabIndex={0}
-          aria-label={t("callOf", { route: called })}
-          className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          data-scroll=""
-        >
-          <code>
-            <CodeTokens code={curl} language="shell" />
-          </code>
-        </pre>
-      </section>
+      {curl !== undefined && (
+        <section aria-labelledby={`${id}-example`} className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 id={`${id}-example`} className="text-sm font-semibold">
+              {t("example.title")}
+            </h3>
+            <CopyButton value={curl} label={t("copyCall", { route: called })} />
+          </div>
+          <pre
+            tabIndex={0}
+            aria-label={t("callOf", { route: called })}
+            className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-scroll=""
+          >
+            <code>
+              <CodeTokens code={curl} language="shell" />
+            </code>
+          </pre>
+        </section>
+      )}
     </div>
   );
 }
@@ -336,7 +339,7 @@ export function RoutesSection({
   branch,
 }: {
   routes: RoutesRead;
-  base: string;
+  base: string | undefined;
   /** The branch the environment follows: where the extensions that brought routes are read. */
   branch?: string | null | undefined;
   /** The workflow a route starts, by its method and path. */
@@ -390,7 +393,7 @@ function RouteList({
   fromExtensions,
 }: {
   routes: Route[];
-  base: string;
+  base: string | undefined;
   workflowOf: (route: Route) => string | undefined;
   place: EnvironmentPlace;
   fromExtensions: ReadonlyMap<string, string>;
@@ -445,7 +448,7 @@ function RouteItems({
 }: {
   routes: Route[];
   label?: string | undefined;
-  base: string;
+  base: string | undefined;
   workflowOf: (route: Route) => string | undefined;
   place: EnvironmentPlace;
   fromExtensions: ReadonlyMap<string, string>;

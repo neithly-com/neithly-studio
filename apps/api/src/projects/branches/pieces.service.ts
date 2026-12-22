@@ -99,10 +99,35 @@ export class PiecesService {
       else drafts.push({ ...now, path, content: null });
     }
     await this.drafts.saveMany(projectId, { branch, drafts });
+    await this.record(projectId, branch, title, apps, present, piece);
     for (const path of givenUp) {
       await this.drafts.discard(projectId, branch, path);
     }
     return { files: drafts.map((draft) => draft.path).toSorted() };
+  }
+
+  /** What the piece brought, as an update of the code of the tool writes it. */
+  private async record(
+    projectId: string,
+    branch: string,
+    title: string,
+    apps: readonly { id: string; port: number }[],
+    present: readonly Piece[],
+    piece: Piece,
+  ) {
+    const [then, now] = await Promise.all(
+      [present, [...present, piece]].map((pieces) =>
+        this.repositories.toolFiles(title, apps, pieces),
+      ),
+    );
+    const before = new Map(then!.map((file) => [file.path, file.content]));
+    await this.repositories.recordToolAdditions(
+      projectId,
+      branch,
+      now!.flatMap(({ path, content }) =>
+        before.get(path) === content ? [] : [{ path, content, before: before.get(path) }],
+      ),
+    );
   }
 
   private async merged(

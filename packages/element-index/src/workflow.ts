@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { dbOperationOf, dbQueryOf, dbSyntaxOf, plainReturn } from "./database";
+import { markMissingRows } from "./missing-rows";
 import {
   argumentsOf,
   awaited,
@@ -968,6 +969,17 @@ class OutlineReader {
     };
   }
 
+  /** Whether an expression calls a step or the engine: written over, the call would go with it. */
+  private callsAPart(node: SyntaxNode) {
+    const calls = node.name === "CallExpression" ? [node] : [];
+    calls.push(...findAll(node, (candidate) => candidate.name === "CallExpression"));
+    return calls.some(
+      (call) =>
+        primitiveCall(call, this.source, this.imports) !== undefined ||
+        stepCall(call, this.source, this.klass) !== undefined,
+    );
+  }
+
   private loop(node: SyntaxNode, place: Place): OutlineNode {
     const at = this.source.at(node);
     const body = this.block(node.getChild("Block"), place);
@@ -976,7 +988,17 @@ class OutlineReader {
       const over = children(each)
         .filter((child) => child.name !== "const" && child.name !== "let")
         .at(-1);
-      return { kind: "for", at, over: over ? this.source.of(over) : "", body };
+      // The keys of a `for…in` are no list to choose.
+      const list = over && node.getChild("ForOfSpec") ? valueOf(over, this.source) : undefined;
+      const calls = over ? this.callsAPart(over) : false;
+      return {
+        kind: "for",
+        at,
+        over: over ? this.source.of(over) : "",
+        ...(list ? { list } : {}),
+        ...(calls ? { calls: true as const } : {}),
+        body,
+      };
     }
     // `for (let i = 0; i < n; i++)`, `while (…)`, `do … while (…)`: a loop that repeats while its
     // condition holds, said by it. A `for` with no condition repeats until it is left: `true`.
@@ -984,13 +1006,7 @@ class OutlineReader {
       node.name === "ForStatement" ? forCondition(node.getChild("ForSpec")) : parenthesized(node);
     // The editor writes only the condition of a `while`, whose parentheses hold it whole.
     const written = node.name === "WhileStatement" && condition ? condition : undefined;
-    const calls = written
-      ? findAll(written, (candidate) => candidate.name === "CallExpression").some(
-          (call) =>
-            primitiveCall(call, this.source, this.imports) !== undefined ||
-            stepCall(call, this.source, this.klass) !== undefined,
-        )
-      : false;
+    const calls = written ? this.callsAPart(written) : false;
     return {
       kind: "for",
       at,
@@ -1070,7 +1086,9 @@ export function outlineOf(
   // Its parameters say nothing to the reader: `run(input)`, or `run(_ctx, input)` in defineWorkflow.
   const body = method.getChild("Block");
   if (!body) return [];
-  return new OutlineReader(source, klass, imports).block(body, rootPlace());
+  const outline = new OutlineReader(source, klass, imports).block(body, rootPlace());
+  markMissingRows(outline, source.of(body));
+  return outline;
 }
 
 /**

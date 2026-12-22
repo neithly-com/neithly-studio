@@ -309,6 +309,65 @@ export const ownersTable = pgTable("owners", { id: uuid().primaryKey() });
     );
   });
 
+  it("change a table that exists, all the changes or none", async () => {
+    const { client, puts } = await connect({
+      "packages/db/src/tables/pets.table.ts": `import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const petsTable = snakeCase.table("pets", {
+  id: uuid().primaryKey(),
+  chip: text().notNull(),
+});
+`,
+    });
+    const table = { ...base, table: "pets" };
+    const result = await client.callTool({
+      name: "edit_table",
+      arguments: {
+        ...table,
+        changes: [
+          { kind: "add-column", column: { name: "visits", type: "int", default: 0 } },
+          { kind: "set-unique", column: "chip", unique: true },
+          { kind: "set-optional", column: "chip", optional: true },
+          { kind: "add-index", index: { kind: "index", columns: ["chip", "visits"] } },
+        ],
+      },
+    });
+    expect(textOf(result)).toContain("pets.table.ts");
+    const written = puts[0]!.drafts[0]!.content;
+    expect(written).toContain(".default(0)");
+    expect(written).toContain("chip: text().unique(),");
+    expect(written).toMatch(/index\([^)]*\)\.on\(/);
+    const refused = await client.callTool({
+      name: "edit_table",
+      arguments: { ...table, changes: [{ kind: "set-unique", column: "nope", unique: true }] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(puts).toHaveLength(1);
+  });
+
+  it("create several workflows, saying which were made before one is refused", async () => {
+    const { client, puts } = await connect();
+    const route = (name: string, path: string) => ({
+      folder: "apps/api/src/orders",
+      name,
+      trigger: { type: "http", method: "GET", path },
+    });
+    const made = await client.callTool({
+      name: "create_workflows",
+      arguments: { ...base, workflows: [route("List orders", "/orders")] },
+    });
+    expect(made.isError).toBeFalsy();
+    const refused = await client.callTool({
+      name: "create_workflows",
+      arguments: {
+        ...base,
+        workflows: [route("Find order", "/orders/:id"), route("Bad", "no-slash")],
+      },
+    });
+    expect(textOf(refused)).toContain("Already made: Find order");
+    expect(puts).toHaveLength(2);
+  });
+
   it("refuse a relation to a table that does not exist, naming those that do", async () => {
     const { client, puts } = await connect();
     const result = await client.callTool({
