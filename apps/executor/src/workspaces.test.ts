@@ -1444,7 +1444,7 @@ describe("the checks of a branch", () => {
       await ended(id, first!.id);
       expect(await ask(id, "auto")).not.toMatchObject({ code: CLOSE.installing });
       expect(await installs(id)).toHaveLength(0);
-      await call("post", `/v1/projects/${id}/commits`)
+      const added = await call("post", `/v1/projects/${id}/commits`)
         .send({
           branch: "main",
           parent: head,
@@ -1461,6 +1461,31 @@ describe("the checks of a branch", () => {
       // Installed at the head: nothing more, however often it asks.
       expect(await ask(id, "auto")).not.toMatchObject({ code: CLOSE.installing });
       expect(await installs(id)).toHaveLength(1);
+
+      // A manifest changes again and the checks install, then fail: that install counts, the
+      // editor does not install a third time.
+      const before = (await installs(id)).map((job) => job.id);
+      await call("post", `/v1/projects/${id}/commits`)
+        .send({
+          branch: "main",
+          parent: added.body.commit,
+          message: "Break the check",
+          author,
+          changes: [
+            { path: "packages/db/package.json", content: '{"name":"db","private":true,"x":1}\n' },
+            { path: "state.txt", content: "broken\n" },
+          ],
+        })
+        .expect(201);
+      const run = await call("post", `/v1/projects/${id}/jobs`)
+        .send({ kind: "checks", branch: "main" })
+        .expect(202);
+      expect((await ended(id, run.body.id)).status).toBe("failed");
+      const answer = await ask(id, "auto");
+      // Neither « installing » nor « not installed »: the branch is installed, TypeScript starts.
+      expect(answer).not.toMatchObject({ code: CLOSE.installing });
+      expect(answer).not.toMatchObject({ code: CLOSE.notInstalled });
+      expect((await installs(id)).map((job) => job.id)).toEqual(before);
     }, 120_000);
 
     it("does not install again a branch whose install failed, until the editor retries", async () => {

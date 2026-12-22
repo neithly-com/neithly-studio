@@ -1490,14 +1490,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * installed (the checks of a branch that never got to it), or when the repository cannot say.
    */
   private async dependenciesOutdated(projectId: string, branch: string) {
-    const installed = this.board
-      .list(projectId, branch)
-      .find(
-        (job) =>
-          job.commit !== null &&
-          job.status === "passed" &&
-          job.steps.some((step) => step.name === "install" && step.status === "passed"),
-      );
+    const installed = this.board.list(projectId, branch).find(
+      (job) =>
+        // Its install went through, whatever a later step said (a lint that fails is no reason
+        // to install again).
+        job.commit !== null &&
+        job.steps.some((step) => step.name === "install" && step.status === "passed"),
+    );
     if (!installed?.commit) return false;
     try {
       return await this.locks.read(projectId, async () => {
