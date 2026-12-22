@@ -32,7 +32,14 @@
     "failures_one": "{{count, number}} échec",
     "failures_many": "{{count, number}} échecs",
     "failures_other": "{{count, number}} échecs",
-    "byHour": "Runs de {{workflow}} par heure sur 24 h : {{completed}}, {{failed}}."
+    "byHour": "Runs de {{workflow}} par heure sur 24 h : {{completed}}, {{failed}}.",
+    "byHourWithCalls": "Runs et appels de {{workflow}} par heure sur 24 h : {{completed}}, {{refused}}, {{failed}}.",
+    "refusals_one": "{{count, number}} refusé",
+    "refusals_many": "{{count, number}} refusés",
+    "refusals_other": "{{count, number}} refusés",
+    "refusalsOf_one": "{{count, number}} appel de {{workflow}} refusé en {{hours}} h",
+    "refusalsOf_many": "{{count, number}} appels de {{workflow}} refusés en {{hours}} h",
+    "refusalsOf_other": "{{count, number}} appels de {{workflow}} refusés en {{hours}} h"
   },
   "otherVersions": "Autres versions : {{versions}}",
   "otherVersionsAside": "autres versions : {{versions}}",

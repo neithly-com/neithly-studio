@@ -11,7 +11,6 @@ import {
   getRenameProjectMockHandler,
 } from "#src/api/generated/api.msw";
 import type { ApplicationsRead, Project, Repository } from "#src/api/generated/api.schemas";
-import { getPreferences } from "#src/lib/preferences";
 import { pressToDrag } from "#src/lib/ui/press-to-drag";
 import { linkedRepository, LOCAL, localRepository, project } from "#src/test-fixtures";
 import { mockApi, optionsOf, pick, renderApp } from "#src/testing";
@@ -114,7 +113,7 @@ describe("the banner and the icon of a project, from its settings (R40)", () => 
       },
     ]);
     // An image stands in for the colour: only its own actions remain.
-    expect(card.getByRole("group", { name: "Ou une couleur" }).elements()).toEqual([]);
+    expect(card.getByRole("group", { name: "Couleur de la bannière" }).elements()).toEqual([]);
 
     await card.getByRole("button", { name: "Retirer l'image" }).click();
     await expect.element(card.getByText("Pas de bannière").first()).toBeVisible();
@@ -161,7 +160,7 @@ describe("the banner and the icon of a project, from its settings (R40)", () => 
     const screen = await renderApp(settings);
     const card = screen.getByRole("region", { name: "Apparence" });
     await card
-      .getByRole("group", { name: "Ou une couleur" })
+      .getByRole("group", { name: "Couleur de la bannière" })
       .getByRole("radio", { name: "Bleu" })
       .click({ force: true });
     await expect.element(card.getByRole("img", { name: "Bannière du projet, Bleu" })).toBeVisible();
@@ -179,7 +178,7 @@ describe("the settings of a project", () => {
         .getByRole("tab")
         .elements()
         .map((tab) => tab.textContent),
-    ).toEqual(["Général", "Éditeur", "Dépôt", "Mise à jour"]);
+    ).toEqual(["Général", "Dépôt", "Mise à jour"]);
     await expect
       .element(tabs.getByRole("tab", { name: "Général" }))
       .toHaveAttribute("aria-selected", "true");
@@ -200,73 +199,21 @@ describe("the settings of a project", () => {
     await screen.router.navigate({
       to: "/projects/$project/settings",
       params: { project: "boutique" },
-      search: { tab: "editor" },
+      search: { tab: "update" },
     });
     await expect
-      .element(tabs.getByRole("tab", { name: "Éditeur" }))
+      .element(tabs.getByRole("tab", { name: "Mise à jour" }))
       .toHaveAttribute("aria-selected", "true");
   });
 
-  it("chooses the view a workflow opens in on cards that draw each view", async () => {
+  // The code editor is set in the preferences, for every project: an address kept from the tab it
+  // had here opens the settings all the same.
+  it("opens the general tab for the address of the tab that moved to the preferences", async () => {
     const screen = await renderApp(`${settings}?tab=editor`);
-    const views = screen.getByRole("radiogroup", { name: "Vue par défaut d'un workflow" });
-    await expect.element(views).toBeVisible();
-    expect(
-      views
-        .getByRole("radio")
-        .elements()
-        .map((view) => view.textContent),
-    ).toEqual(["Organigramme", "Pile", "Code"]);
-    // The flowchart, the view of the editor until one is chosen.
-    await expect.element(views.getByRole("radio", { name: "Organigramme" })).toBeChecked();
-
-    await views.getByRole("radio", { name: "Code" }).click();
-
-    await expect.element(views.getByRole("radio", { name: "Code" })).toBeChecked();
-    await expect.element(views.getByRole("radio", { name: "Organigramme" })).not.toBeChecked();
-    expect(getPreferences().editorView).toBe("code");
+    await expect.element(screen.getByRole("form", { name: "Projet" })).toBeVisible();
     await expect
-      .element(views)
-      .toHaveAccessibleDescription(
-        "Gardée dans ce navigateur, pour tous les projets : la vue choisie dans l'éditeur la remplace.",
-      );
-  });
-
-  it("sets the options of the code editor, kept in this browser (formatting, lint, theme)", async () => {
-    const screen = await renderApp(`${settings}?tab=editor`);
-    const options = screen.getByRole("region", { name: "Éditeur de code" });
-    await expect.element(options).toBeVisible();
-    // The defaults: no formatting on save, the linter's errors shown, lines not wrapped.
-    const format = options.getByRole("switch", { name: "Formater en enregistrant" });
-    const lint = options.getByRole("switch", { name: "Afficher les erreurs du linter" });
-    const wrap = options.getByRole("switch", { name: "Couper les lignes longues" });
-    await expect.element(format).not.toBeChecked();
-    await expect.element(lint).toBeChecked();
-    await expect.element(wrap).not.toBeChecked();
-    await expect
-      .element(options.getByRole("button", { name: "Moyenne" }))
-      .toHaveAttribute("aria-pressed", "true");
-    await expect
-      .element(options.getByRole("button", { name: "Comme la console" }))
-      .toHaveAttribute("aria-pressed", "true");
-
-    await format.click();
-    await lint.click();
-    await wrap.click();
-    await options.getByRole("button", { name: "Grande" }).click();
-    await options.getByRole("button", { name: "Toujours sombre" }).click();
-    expect(getPreferences()).toMatchObject({
-      formatOnSave: true,
-      codeLint: false,
-      codeWrap: true,
-      codeSize: "large",
-      codeColors: "dark",
-    });
-    await expect
-      .element(format)
-      .toHaveAccessibleDescription(
-        "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
-      );
+      .element(screen.getByRole("tab", { name: "Général" }))
+      .toHaveAttribute("aria-selected", "true");
   });
 
   it("renames the project, its identifier fixed", async () => {
@@ -624,6 +571,56 @@ describe("the settings of a project", () => {
 
     await expect.poll(() => screen.router.state.location.pathname).not.toBe(settings);
     expect(deleted).toBe(1);
+  });
+
+  describe("the download of its code, where its deletion sends to", () => {
+    const branch = (name: string) => ({ name, head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b" });
+    const open = async (branches: string[]) => {
+      worker.use(
+        getListProjectsMockHandler({
+          projects: [
+            {
+              ...boutique,
+              environments: boutique.environments.map((environment) =>
+                environment.id === LOCAL
+                  ? {
+                      ...environment,
+                      name: "Dev",
+                      slug: "dev",
+                      branch: "dev",
+                      deployedByTool: true,
+                    }
+                  : environment,
+              ),
+            },
+          ],
+        }),
+        http.get("*/projects/:projectId/repository", () =>
+          HttpResponse.json({
+            ...localRepository,
+            workspace: { defaultBranch: "main", branches: branches.map(branch) },
+          }),
+        ),
+      );
+      return renderApp(`${settings}?tab=repository`);
+    };
+
+    it("gives the branch Dev runs, beside the main one", async () => {
+      const screen = await open(["main", "dev"]);
+      await expect.element(screen.getByText("Branche principale : main")).toBeVisible();
+      const link = screen.getByRole("link", { name: "Télécharger le code de dev" });
+      await expect.element(link).toHaveAttribute("download");
+      const url = new URL(link.element().getAttribute("href")!, location.origin);
+      expect(url.pathname).toMatch(/\/repository\/archive$/);
+      expect(url.searchParams.get("branch")).toBe("dev");
+    });
+
+    it("gives the main branch when the repository has not that of Dev", async () => {
+      const screen = await open(["main"]);
+      await expect
+        .element(screen.getByRole("link", { name: "Télécharger le code de main" }))
+        .toBeVisible();
+    });
   });
 
   describe("what its deletion erases (L16)", () => {

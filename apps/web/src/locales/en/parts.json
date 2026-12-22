@@ -107,6 +107,11 @@
         "does": "Gathers steps that write to the database: if one fails, nothing they wrote or emitted is kept.",
         "when": "for writes that only make sense together: an invoice and its site."
       },
+      "lock": {
+        "label": "Wait for its turn",
+        "does": "Waits for its turn on a value: one request at a time for the same value, the others go on. It holds until the end of the transaction.",
+        "when": "when two requests that read the same thing, decide, then write would both succeed: two bookings of one item."
+      },
       "group": {
         "label": "Group",
         "does": "Gathers steps under one key: “Undo this block” undoes together what they did.",
@@ -206,6 +211,7 @@
   "atMost": "{{value}} at most",
   "kinds": {
     "transaction": "Transaction",
+    "lock": "Wait for its turn",
     "code": "Code step",
     "function": "Function",
     "sleep": "Sleep",
@@ -657,6 +663,8 @@
       "truthy": "is true",
       "falsy": "is false"
     },
+    "sameAsEmpty": "Equal to nothing is the same as “is empty”: the title says so.",
+    "sameAsNotEmpty": "Different from nothing is the same as “is not empty”: the title says so.",
     "always": "Always true: add a condition to choose the branch.",
     "comparisons": {
       "eq": "is equal to",
@@ -775,6 +783,12 @@
     "none": "No element matches.",
     "web": "Web address…",
     "text": "text"
+  },
+  "lock": {
+    "scope": "Of",
+    "scopeHint": "What the value is of, as items or members. Workflows that use the same name wait for each other.",
+    "value": "Value",
+    "valueHint": "Requests with the same value go one after the other; other values do not wait. After 10 seconds, a request is answered 409 and asked to try again."
   },
   "group": {
     "fold": "Fold this group",

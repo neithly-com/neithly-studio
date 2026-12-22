@@ -25,6 +25,8 @@ export interface ChartTheme {
   failed: string;
   running: string;
   cancelled: string;
+  /** Amber: what waits, and a call refused, which is not a failure. */
+  waiting: string;
   /**
    * The colours of the lines of a chart that tell series apart, which no status names: neutral
    * hues of the theme (blue, teal, violet, amber), never the green or the red of an outcome.
@@ -72,6 +74,7 @@ function readTheme(): ChartTheme {
     failed: read("--status-failed"),
     running: read("--status-running"),
     cancelled: read("--status-cancelled"),
+    waiting: read("--status-waiting"),
     series: ["--status-running", "--status-sleeping", "--status-paused", "--status-waiting"].map(
       read,
     ),

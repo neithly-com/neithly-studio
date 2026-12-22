@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { sql } from "drizzle-orm";
 
+import { type CallProblem, isRefusal, KEPT_PROBLEMS, problemOf } from "./call-problems";
 import { CallsInFlight } from "./calls-in-flight";
 import { encode } from "./codec";
 import { replayingConflicts } from "./conflicts";
@@ -31,6 +32,8 @@ export interface SyncDeps {
   registry: Registry;
   logger: EngineLogger;
   requestTurns: RequestTurns;
+  /** The trace of the request under way, kept with a call that does not succeed. */
+  traceId?: (() => string | undefined) | undefined;
 }
 
 /** What one call of a workflow shares between its contexts. */
@@ -468,33 +471,65 @@ async function runCall<Output>(
     if (call.fatal) {
       throw call.fatal;
     }
-    await countEnd(deps, workflow.slug, "completed");
+    await countEnd(deps, workflow.slug);
     return output;
   } catch (error) {
     if (workflow.rollbackOnFailure) {
       await context.undoFrom(0);
     }
-    await countEnd(deps, workflow.slug, "failed");
     // An error of the engine the workflow caught is what the call fails on.
-    throw call.fatal ?? error;
+    const thrown = call.fatal ?? error;
+    const problem = problemOf(thrown);
+    await countEnd(deps, workflow.slug, problem);
+    await keepProblem(deps, workflow.slug, problem);
+    throw thrown;
   }
 }
 
 /**
  * A call records nothing, but its end is counted by slug and by 5 minutes, for the statistics
- * (revision 22). Best effort: a counter that cannot be written never fails the call.
+ * (revision 22), a refusal apart from a failure (revision 25). Best effort: a counter that cannot
+ * be written never fails the call.
  */
-async function countEnd(deps: SyncDeps, slug: string, outcome: "completed" | "failed") {
-  const completed = outcome === "completed" ? 1 : 0;
+async function countEnd(deps: SyncDeps, slug: string, problem?: CallProblem) {
+  const refused = problem && isRefusal(problem) ? 1 : 0;
+  const failed = problem && !refused ? 1 : 0;
+  const completed = problem ? 0 : 1;
   try {
     await deps.store.db.execute(sql`
-      insert into wf.sync_counts (slug, at, completed, failed)
-      values (${slug}, to_timestamp(floor(extract(epoch from now()) / 300) * 300), ${completed}, ${1 - completed})
+      insert into wf.sync_counts (slug, at, completed, failed, refused)
+      values (${slug}, to_timestamp(floor(extract(epoch from now()) / 300) * 300), ${completed}, ${failed}, ${refused})
       on conflict (slug, at) do update
         set completed = wf.sync_counts.completed + excluded.completed,
-            failed = wf.sync_counts.failed + excluded.failed
+            failed = wf.sync_counts.failed + excluded.failed,
+            refused = wf.sync_counts.refused + excluded.refused
     `);
   } catch (error) {
     deps.logger.warn({ err: error, slug }, "A workflow run in the request could not be counted");
+  }
+}
+
+/**
+ * Keeps why a call was refused or failed (revision 25), and drops those of its workflow past the
+ * last `KEPT_PROBLEMS`. Best effort, as the counter is.
+ */
+async function keepProblem(deps: SyncDeps, slug: string, { status, message }: CallProblem) {
+  try {
+    // One statement: the deletion does not see the row just written, so it leaves one less.
+    await deps.store.db.execute(sql`
+      with kept as (
+        insert into wf.sync_failures (slug, at, status, message, trace_id)
+        values (${slug}, clock_timestamp(), ${status}, ${message}, ${deps.traceId?.() ?? null})
+      )
+      delete from wf.sync_failures where id in (
+        select id from wf.sync_failures where slug = ${slug}
+        order by at desc, id desc offset ${KEPT_PROBLEMS - 1}
+      )
+    `);
+  } catch (error) {
+    deps.logger.warn(
+      { err: error, slug },
+      "The cause of a workflow run in the request could not be kept",
+    );
   }
 }

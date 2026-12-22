@@ -40,6 +40,11 @@ extension (ADR 0036):
   asked, so that the next migration drops nothing.
   `planOverrides` writes the overrides of its routes, in the lock file and the lists of the apps,
   never in its package.
+  An operation needs a hook point of the application, or of the project, that takes it (ADR 0076):
+  `hookPoints` of its kind and `PROJECT_HOOK_POINTS`; without one the install is refused
+  (`missingHookPoints`), never the operation ignored. What an application gets is written by the
+  socket of its kind (`sockets/`): a kind with points needs one. Two extensions of an application
+  cannot answer the same route.
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
 - `@repo/extensions/build`: the plans of a module (`buildPlans`), one per combination of its
   boolean and choice settings, from what its `extension.ts` gives and its files: copied all but its
