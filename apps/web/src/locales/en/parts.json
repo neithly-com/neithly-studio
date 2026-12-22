@@ -712,6 +712,7 @@
     "source": "Source",
     "example": "# What this workflow does",
     "preview": "Preview",
+    "previewWidth": "Width of the preview",
     "none": "No documentation yet.",
     "notInDefine": "A workflow written with <code>defineWorkflow(…)</code> takes no documentation: its type has no <code>description</code>. To document it, write it as a class <code>@Workflow(…)</code> in the Code view.",
     "inCode": "Written in code: <code>{{code}}</code>. The preview does not show it: change it in the Code view.",

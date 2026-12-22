@@ -109,13 +109,31 @@ Pyright, que l'extension FastAPI apporte. Pyright lit les bibliothèques que l'a
 installées : il attend donc que la branche soit installée, comme la barre d'état le dit. Il lit les
 autres fichiers Python tels qu'ils sont commités.
 
+**Lien vers une ligne.** Un clic sur un numéro de ligne sélectionne la ligne et copie le lien vers
+elle ; Maj et un clic sur un autre numéro prend toutes les lignes entre les deux. **Copier le lien
+vers cette ligne**, dans le menu du clic droit, fait de même depuis le curseur ou la sélection. Le
+lien ouvre l'éditeur sur cette branche et ce fichier, ces lignes sélectionnées.
+
+**Routes d'un contrôleur.** Un fichier de contrôleur dessine une route à la fois. Les routes sont
+listées dans une colonne à gauche (chacune avec sa méthode en couleur ; glissez sa bordure pour la
+dimensionner), et au-dessus du schéma viennent la méthode et le chemin de la route montrée, avec le
+nom et la documentation du workflow qu'elle lance.
+
+**En faire un module.** Dans le menu d'un dossier d'une application, **En faire un module** écrit son
+module NestJS et l'ajoute au module au-dessus. Ce que ce module liste des fichiers du dossier (ses
+workflows, fonctions, événements, contrôleurs) passe au nouveau, ainsi que les routes que ses
+contrôleurs servent pour ces workflows, dans un contrôleur du dossier créé s'il n'en a pas. Une route
+qui utilise autre chose que les workflows reste où elle est.
+
 ## Documentation
 
 La documentation du projet, c'est son `README.md` et les fichiers Markdown de `docs/`, tels que GitHub
 les montre. L'accueil de l'éditeur liste ses pages ; **Nouvelle page** en crée une dans `docs/` à
 partir de son titre. Un fichier Markdown s'ouvre avec sa source et son aperçu côte à côte. Dans
 l'aperçu, un lien vers une autre page (`[Installer](setup.md)`, depuis le dossier de la page) l'ouvre
-dans l'éditeur.
+dans l'éditeur. Glissez la barre entre la source et l'aperçu vers la gauche ou la droite (ou
+déplacez-la avec les flèches ; un double clic partage de nouveau la largeur) : l'éditeur garde la
+largeur choisie, pour la documentation d'un workflow aussi.
 
 Dans la liste des noms qu'une valeur peut désigner, ceux d'un autre type que celui du champ (un nombre pour un texte, par exemple) viennent en dernier et sont grisés ; vous pouvez quand même les choisir.
 
