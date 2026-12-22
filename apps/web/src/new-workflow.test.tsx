@@ -34,6 +34,9 @@ const APP_MODULE = "apps/api/src/app.module.ts";
 const ENGINE_MODULE = "apps/api/src/workflows/workflows.module.ts";
 
 const files: Record<string, string> = {
+  // A project with its database and its engine (ADR 0025): no dialog adds them.
+  "packages/db/package.json": "{}",
+  "packages/workflow/package.json": "{}",
   [MODULE]: `import { Module } from "@nestjs/common";
 
 import { orderPaidEvent } from "#src/orders/events/order-paid.event";
@@ -425,13 +428,13 @@ describe("a new workflow", () => {
     await expect
       .element(path)
       .toHaveAccessibleDescription(
-        ":orderId et :line deviennent des champs texte de l'entrée du workflow, que la route lit dans le chemin.",
+        ":orderId et :line deviennent des champs de l'entrée du workflow, que la route lit dans le chemin.",
       );
     await path.fill("/orders/:id/ship");
     await expect
       .element(path)
       .toHaveAccessibleDescription(
-        ":id devient un champ texte de l'entrée du workflow, que la route lit dans le chemin.",
+        ":id devient un champ de l'entrée du workflow, que la route lit dans le chemin.",
       );
     await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
     await dialog.getByRole("button", { name: "Créer" }).click();
@@ -440,7 +443,7 @@ describe("a new workflow", () => {
       .element(screen.getByRole("heading", { level: 1, name: "expedier.workflow.ts" }), SOON)
       .toBeVisible();
     const [workflow, , controller] = batches[0]!.map((draft) => draft.content);
-    expect(workflow).toContain("export const expedierInput = z.object({ id: z.string() });");
+    expect(workflow).toContain("export const expedierInput = z.object({ id: z.uuid() });");
     expect(workflow).toContain('route: { method: "POST", path: "/orders/:id/ship" },');
     expect(controller).toContain(
       "@Param({ schema: z.object(expedierInput.shape).pick({ id: true }) })",

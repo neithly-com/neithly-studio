@@ -18,7 +18,7 @@ import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
@@ -241,14 +241,14 @@ export function BranchMergeDialog({
           </Field>
         )}
         {failure !== undefined && <Said>{failure}</Said>}
-        <div className="flex flex-wrap justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
+        <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("back")}
           </Dialog.Close>
           <Button ref={settledFocus} type="submit" disabled={!exact || !able || busy}>
             <GitMerge aria-hidden /> {busy ? t("merge.merging") : t("merge.action")}
           </Button>
-        </div>
+        </DialogActions>
         {environment !== undefined && <TypeAllHint done={exact}>{t("merge.typeAll")}</TypeAllHint>}
       </form>
     </DialogShell>

@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { said, type Said } from "./say";
+import { said, type Said, type SayKey } from "./say";
 import { argumentsOf, children, findAll, type Source } from "./syntax";
 import type { Problem } from "./types";
 import {
@@ -64,13 +64,15 @@ function engineCall(node: SyntaxNode, checked: Checked) {
 
 /**
  * The functions defined in `run` whose code is not the code of the workflow as it replays: a step's
- * function, a helper that makes one, a callback kept for later. The body of a `group(…)` is the
- * code of the workflow, run at each replay.
+ * function, a helper that makes one, a callback kept for later. The body of a `group(…)` or of a
+ * `transaction(…)` is the code of the workflow, run at each replay.
  */
 function functionsApart(body: SyntaxNode, checked: Checked) {
   const { source } = checked;
   const replayed = findAll(body, (node) => node.name === "CallExpression").flatMap((call) =>
-    primitiveCall(call, source, checked.imports) === "group" ? argumentsOf(call).slice(1, 2) : [],
+    ["group", "transaction"].includes(primitiveCall(call, source, checked.imports) ?? "")
+      ? argumentsOf(call).slice(1, 2)
+      : [],
   );
   return findAll(body, (node) =>
     ["ArrowFunction", "FunctionExpression", "FunctionDeclaration"].includes(node.name),
@@ -224,11 +226,194 @@ function checkRun(run: SyntaxNode, checked: Checked) {
       );
     }
   }
+
+  checkTransactions(body, checked);
+}
+
+/** What the engine refuses in a transaction, each with the sentence that says why (ADR 0062). */
+const REFUSED_IN_TRANSACTION = new Map<string, { code: string; key: SayKey }>([
+  ["sleep", { code: "pause-in-transaction", key: "problem.pauseInTransaction" }],
+  ["waitFor", { code: "pause-in-transaction", key: "problem.waitInTransaction" }],
+  ["launch", { code: "launch-in-transaction", key: "problem.launchInTransaction" }],
+  ["rollback", { code: "rollback-in-transaction", key: "problem.rollbackInTransaction" }],
+  ["transaction", { code: "transaction-in-transaction", key: "problem.nestedTransaction" }],
+]);
+
+/** Whether some code calls a service over HTTP itself. */
+const callsHttp = (node: SyntaxNode, source: Source) =>
+  findAll(node, (candidate) => candidate.name === "CallExpression").some((call) => {
+    const path = pathOf(calleeOf(call), source);
+    return path?.length === 1 && ["httpRequest", "fetch"].includes(path[0] as string);
+  });
+
+/** The step a call makes, when its code is in this file: a method of the class, or in place. */
+function stepHere(call: SyntaxNode, { source, klass, imports }: Checked) {
+  if (primitiveCall(call, source, imports) === "step") {
+    const [key, fn, options] = argumentsOf(call);
+    return {
+      name: source.string(key) ?? "step",
+      body: functionParts(fn, source)?.body,
+      settings: source.properties(options),
+    };
+  }
+  const called = stepCall(call, source, klass);
+  return called && !("field" in called) ? klass.steps.get(called.method) : undefined;
+}
+
+const CHANGES = new Set([
+  "AssignmentExpression",
+  "PostfixExpression",
+  "UnaryExpression",
+  "CallExpression",
+]);
+
+/** The methods that change a list, a set or a map in place. */
+const CHANGING = new Set([
+  "push",
+  "unshift",
+  "splice",
+  "pop",
+  "shift",
+  "fill",
+  "sort",
+  "reverse",
+  "add",
+  "set",
+  "delete",
+  "clear",
+]);
+
+const PATTERNS = new Set(["ArrayPattern", "ObjectPattern"]);
+
+const definitionsIn = (node: SyntaxNode) =>
+  findAll(node, (candidate) => candidate.name === "VariableDefinition");
+
+/** Whether a definition of the grammar is one: not the target of `[a, b] = …`. */
+function declares(definition: SyntaxNode) {
+  let pattern = definition;
+  while (pattern.parent && /Pattern/.test(pattern.parent.name)) pattern = pattern.parent;
+  return pattern.parent?.name !== "AssignmentExpression";
+}
+
+/**
+ * The variables an expression changes: assigned, destructured into, counted, or a list added to.
+ * `ofRun` are those `run` declares: a method of anything else, `cart.add(…)` of a service that is
+ * imported, says nothing of a variable.
+ */
+function changedBy(node: SyntaxNode, source: Source, ofRun: ReadonlySet<string>): string[] {
+  const nameOf = (target: SyntaxNode | null) => pathOf(target, source)?.slice(0, 1) ?? [];
+  switch (node.name) {
+    case "UnaryExpression":
+      return /^(\+\+|--)/.test(source.of(node)) ? nameOf(node.lastChild) : [];
+    case "CallExpression": {
+      const path = pathOf(calleeOf(node), source) ?? [];
+      const [name = ""] = path;
+      // `db.delete(…)` is a query, whatever `run` calls `db`.
+      const changes = name !== "db" && ofRun.has(name) && CHANGING.has(path.at(-1) ?? "");
+      return changes ? [name] : [];
+    }
+    default: {
+      const target = node.firstChild;
+      // `[a, b] = …`: the grammar names definitions there what are assignments.
+      return target && PATTERNS.has(target.name)
+        ? definitionsIn(target).map((name) => source.of(name))
+        : nameOf(target);
+    }
+  }
+}
+
+/** Where a variable declared there can be read: its block, its loop or its function. */
+function scopeOf(definition: SyntaxNode) {
+  const scopes = ["Block", "ForStatement", "ArrowFunction", "FunctionExpression"];
+  let scope = definition;
+  while (scope.parent && !scopes.includes(scope.name)) scope = scope.parent;
+  return scope;
+}
+
+/** The blocks `transaction(…)` of `run`: what cannot be in one, and what has no effect there. */
+function checkTransactions(body: SyntaxNode, checked: Checked) {
+  const { source } = checked;
+  const calls = findAll(body, (node) => node.name === "CallExpression");
+  const blocks = calls.flatMap((call) => {
+    if (primitiveCall(call, source, checked.imports) !== "transaction") return [];
+    const fn = argumentsOf(call)[1];
+    return fn && functionParts(fn, source) ? [fn] : [];
+  });
+  const ofRun = new Set(
+    definitionsIn(body)
+      .filter(declares)
+      .map((node) => source.of(node)),
+  );
+  for (const block of blocks) {
+    // A block in a block is refused itself: what it holds is said once, of the inner one.
+    const inner = blocks.filter((other) => other !== block && within(other, block));
+    const ofBlock = (node: SyntaxNode) =>
+      within(node, block) && !inner.some((other) => within(node, other));
+
+    for (const call of calls.filter(ofBlock)) {
+      const refused = REFUSED_IN_TRANSACTION.get(
+        primitiveCall(call, source, checked.imports) ?? "",
+      );
+      if (refused) {
+        report(checked, "error", refused.code, said(refused.key), call);
+        continue;
+      }
+      const step = stepHere(call, checked);
+      if (!step) continue;
+      // A step in a transaction of its own is told so where it is written, by checkSteps.
+      const transactional = source.literal(step.settings.get("transactional")) === true;
+      if (!transactional && step.body && callsHttp(step.body, source)) {
+        const words = said("problem.httpInBlock", { step: step.name });
+        report(checked, "warning", "http-in-transaction", words, call);
+      }
+      const attempts = step.settings.get("attempts");
+      if (attempts && source.literal(attempts) !== 1) {
+        const words = said("problem.attemptsInBlock", { step: step.name });
+        report(checked, "warning", "attempts-in-transaction", words, call);
+      }
+    }
+
+    // A replay of a block that failed does not run it again: the variable would have no value.
+    const own = definitionsIn(block)
+      .filter(declares)
+      .map((node) => ({
+        name: source.of(node),
+        scope: scopeOf(node),
+      }));
+    for (const node of findAll(block, (candidate) => CHANGES.has(candidate.name)).filter(ofBlock)) {
+      for (const name of changedBy(node, source, ofRun)) {
+        if (name === "this") continue;
+        if (own.some((one) => one.name === name && within(node, one.scope))) continue;
+        const words = said("problem.assignedInTransaction", { name });
+        report(checked, "warning", "assigned-in-transaction", words, node);
+      }
+    }
+  }
+}
+
+/** The methods called only from a `transaction(…)`, which makes every step in it transactional. */
+function stepsOfTransactions(body: SyntaxNode, { source, klass, imports }: Checked) {
+  const calls = findAll(body, (node) => node.name === "CallExpression");
+  const blocks = calls.filter((call) => primitiveCall(call, source, imports) === "transaction");
+  const inside = new Set<string>();
+  const outside = new Set<string>();
+  for (const call of calls) {
+    const called = stepCall(call, source, klass);
+    if (!called || "field" in called) continue;
+    (blocks.some((block) => within(call, block)) ? inside : outside).add(called.method);
+  }
+  // What undoes a step is called by the engine, out of any block.
+  for (const step of klass.steps.values()) {
+    const undo = source.string(step.settings.get("undo"));
+    if (undo !== undefined) outside.add(undo);
+  }
+  return inside.difference(outside);
 }
 
 /** The steps written as methods: what each one calls, writes, and what undoes it. */
-function checkSteps(className: string, checked: Checked) {
+function checkSteps(className: string, body: SyntaxNode | null, checked: Checked) {
   const { source, klass } = checked;
+  const ofTransactions = body ? stepsOfTransactions(body, checked) : new Set<string>();
   for (const step of klass.steps.values()) {
     const undo = source.string(step.settings.get("undo"));
     if (undo !== undefined && !klass.methods.has(undo)) {
@@ -270,7 +455,12 @@ function checkSteps(className: string, checked: Checked) {
       const method = path?.at(-1);
       const onDb =
         path !== undefined && (path[0] === "db" || (path[0] === "this" && path[1] === "db"));
-      if (!transactional && onDb && ["insert", "update", "delete"].includes(method ?? "")) {
+      if (
+        !transactional &&
+        !ofTransactions.has(step.name) &&
+        onDb &&
+        ["insert", "update", "delete"].includes(method ?? "")
+      ) {
         report(
           checked,
           "warning",
@@ -357,7 +547,7 @@ export function checkClass(
     checkPlacements(body, context);
     checkState(className, body, context);
   }
-  checkSteps(className, context);
+  checkSteps(className, body, context);
   if (run) checkRun(run, context);
 }
 

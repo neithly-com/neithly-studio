@@ -9,7 +9,7 @@ import {
 } from "#src/api/generated/api.msw";
 import type { Project } from "#src/api/generated/api.schemas";
 import { getPreferences, setPreferences } from "#src/lib/preferences";
-import { healthFrom, PROJECT, project, up } from "#src/test-fixtures";
+import { healthFrom, PROJECT, project, signedIn, up } from "#src/test-fixtures";
 import { resetTestPreferences } from "#src/test-language";
 import { mockApi, pickFacet, renderApp } from "#src/testing";
 
@@ -443,5 +443,47 @@ describe("the new project", () => {
     expect(place.querySelector("a")?.textContent).toBe("Créer un projet");
     expect(place.querySelector("a")?.getAttribute("href")).toBe("/projects/new");
     expect(cards()).toEqual(["Boutique", "Atelier", "École"]);
+  });
+
+  describe("for someone who is not an admin", () => {
+    const member = { ...signedIn, account: { ...signedIn.account, role: "developer" } };
+
+    it("is offered nowhere on the home page, in cards or in a list, nor in the sidebar", async () => {
+      worker.use(http.get("*/session", () => HttpResponse.json(member)));
+      const screen = await renderApp("/");
+      await expect.element(screen.getByRole("heading", { name: "Boutique" })).toBeVisible();
+      const offers = () =>
+        [...document.querySelectorAll("a[href='/projects/new']")].map((link) => link.textContent);
+      expect(offers()).toEqual([]);
+      await screen.getByRole("button", { name: /Projet, choisir|Choisir un projet/ }).click();
+      await expect
+        .element(screen.getByRole("menuitem", { name: "Tous les projets" }))
+        .toBeVisible();
+      expect(offers()).toEqual([]);
+      await userEvent.keyboard("{Escape}");
+      await screen.getByText("Liste", { exact: true }).click();
+      await expect.element(screen.getByText("Boutique").first()).toBeVisible();
+      expect(offers()).toEqual([]);
+    });
+
+    it("says who to ask when no project was given", async () => {
+      worker.use(
+        http.get("*/session", () => HttpResponse.json(member)),
+        getListProjectsMockHandler({ projects: [] }),
+      );
+      const screen = await renderApp("/");
+      await expect
+        .element(screen.getByRole("heading", { name: "Aucun projet pour l'instant" }))
+        .toBeVisible();
+      await expect.element(screen.getByText(/^Un admin doit vous donner accès/)).toBeVisible();
+      await expect.element(screen.getByText("Créer un projet")).not.toBeInTheDocument();
+    });
+
+    it("has no form at its address", async () => {
+      worker.use(http.get("*/session", () => HttpResponse.json(member)));
+      const screen = await renderApp("/projects/new");
+      await expect.element(screen.getByText("Seul un admin peut créer un projet.")).toBeVisible();
+      await expect.element(screen.getByRole("textbox")).not.toBeInTheDocument();
+    });
   });
 });

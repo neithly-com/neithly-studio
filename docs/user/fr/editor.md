@@ -145,7 +145,9 @@ Ajoutez une colonne, choisissez son type, sa valeur par défaut et ses contraint
 jamais la migration : après le commit, l'outil la génère avec drizzle-kit et la commite à son tour.
 Si une colonne a pu être renommée plutôt que supprimée puis créée, il vous le demande. Il ne le
 demande pas pour une colonne que vous avez renommée avec l'outil, dans son formulaire ou dans la vue
-Code : l'outil garde ses valeurs.
+Code : l'outil garde ses valeurs. Quand TypeScript ne répond pas (la branche n'est pas encore
+installée, ou il ne répond plus), une colonne renommée dans le formulaire l'est dans son fichier
+seulement, et le formulaire le dit : le code qui la lit n'est pas suivi.
 
 **Unicité et index** liste ce qui couvre plusieurs colonnes : _Unique sur nom, ville_ interdit deux lignes avec le même couple, un index accélère les recherches sur ses colonnes. Ajoutez-en un avec son bouton : le bloc montre son genre et une liste des colonnes avec une recherche, dont les choix deviennent des puces ; leur ordre est celui de l'index (glissez une puce, ou déplacez-la avec Alt et les flèches). Retirez-le avec sa corbeille. Ils sont écrits en troisième argument de la table dans le code.
 

@@ -173,11 +173,11 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('if (input.order_id !== "A-12" && value === null) {');
+      .toContain('if (input.order_id !== "A-12" && input === null) {');
     await drawer.getByRole("combobox", { name: "Reliées par" }).selectOptions("or");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('if (input.order_id !== "A-12" || value === null) {');
+      .toContain('if (input.order_id !== "A-12" || input === null) {');
     // Back to the code.
     await drawer.getByRole("button", { name: "En code" }).click();
     await expect
@@ -210,7 +210,7 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
       .element(drawer.getByText("Toujours vrai : ajoutez une condition pour choisir la branche."))
       .toBeVisible();
     await drawer.getByRole("button", { name: "Ajouter une condition" }).click();
-    await expect.poll(() => formats.at(-1), SOON).toContain("if (value === null) {");
+    await expect.poll(() => formats.at(-1), SOON).toContain("if (input === null) {");
   });
 
   it("(#517) adds a group in the condition, joined the other way, its own switch and border", async () => {
@@ -221,7 +221,7 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await drawer.getByRole("button", { name: "Ajouter un groupe" }).click();
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('if (input.order_id === "" && (value === null || value === null)) {');
+      .toContain('if (input.order_id === "" && (input === null || input === null)) {');
     const group = drawer.getByRole("group", { name: "Groupe" });
     await expect.element(group).toBeVisible();
     expect(group.element().className).toContain("border-sky");
@@ -229,7 +229,7 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await group.getByRole("combobox", { name: "Reliées par" }).selectOptions("and");
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain('if (input.order_id === "" && (value === null && value === null)) {');
+      .toContain('if (input.order_id === "" && (input === null && input === null)) {');
     await group.getByRole("button", { name: "Retirer le groupe" }).click();
     await expect.poll(() => formats.at(-1), SOON).toContain('if (input.order_id === "") {');
   });
@@ -267,7 +267,7 @@ describe("the drawer writes the values of a part (V3-valeur)", () => {
     await expect.poll(() => formats.length, SOON).toBeGreaterThan(before);
     await expect
       .poll(() => formats.at(-1), SOON)
-      .toContain(`if (value === null && input.order_id === "") {`);
+      .toContain(`if (input === null && input.order_id === "") {`);
   });
 
   it("opens the Code view at the condition from « Ouvrir dans le code », and at the value of a field", async () => {

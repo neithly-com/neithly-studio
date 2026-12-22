@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpCircle, Check, FolderOpen, type LucideIcon } from "lucide-react";
+import { ArrowUpCircle, Check, FolderOpen, Trash2, type LucideIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -13,6 +13,12 @@ import {
   useReadExtensionSources,
 } from "#src/api/generated/api";
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
+import {
+  ConfirmActions,
+  ConfirmHeading,
+  Consequence,
+  Consequences,
+} from "#src/components/confirmation";
 import { projectsOf } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { errorMessage } from "#src/components/form";
@@ -217,7 +223,7 @@ export function Uninstall({
   extension: ExtensionItem;
   onRemoved: () => void;
 }) {
-  const { t } = useTranslation(["extensions", "common"]);
+  const { t } = useTranslation(["extensions", "common", "shell"]);
   const changed = useExtensionsChanged();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -270,27 +276,32 @@ export function Uninstall({
         }}
         className="flex max-w-[27.5rem] flex-col gap-4 p-5"
       >
-        <Dialog.Title className="text-base font-semibold">
-          {t("uninstall.title", { name: extension.name })}
-        </Dialog.Title>
-        <Dialog.Description className="text-sm">
-          {t("uninstall.text", {
-            repository: extension.source.repository,
-          })}
-        </Dialog.Description>
+        <ConfirmHeading
+          title={t("uninstall.title", { name: extension.name })}
+          target={extension.source.repository}
+        />
+        <Consequences>
+          <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+            {t("uninstall.lost")}
+          </Consequence>
+          <Consequence tone="kept" title={t("shell:confirmation.kept")}>
+            {t("uninstall.kept", { repository: extension.source.repository })}
+          </Consequence>
+        </Consequences>
         {failure !== undefined && (
           <p role="alert" className="text-sm text-destructive">
             {failure}
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2">
+        <ConfirmActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button variant="destructive" disabled={busy} onClick={() => void remove()}>
+            <Trash2 aria-hidden />
             {busy ? t("uninstall.busy") : t("uninstall.confirm")}
           </Button>
-        </div>
+        </ConfirmActions>
       </DialogShell>
     </div>
   );

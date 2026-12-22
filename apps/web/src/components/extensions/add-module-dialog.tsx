@@ -24,7 +24,7 @@ import { RouteOverridesForm } from "#src/components/extensions/route-overrides-f
 import { errorMessage } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
-import { DialogShell } from "#src/components/ui/dialog";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -83,17 +83,20 @@ export function AddModuleDialog({
       }}
       className="flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        {pane === undefined
-          ? t("add.title", { name: extension.name, project: project.name })
-          : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
-      </Dialog.Title>
+      {/* The removal form draws its own heading, with its risk and what it concerns. */}
+      {(added || pane?.kind !== "remove") && (
+        <Dialog.Title className="text-base font-semibold">
+          {pane === undefined
+            ? t("add.title", { name: extension.name, project: project.name })
+            : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
+        </Dialog.Title>
+      )}
       {added ? (
         <>
           <p role="status" className="text-sm">
             {t(`${added.done}.done`, { name: extension.name, branch: added.branch })}
           </p>
-          <div className="flex flex-wrap justify-end gap-2">
+          <DialogActions>
             <Dialog.Close render={<Button variant="ghost" />}>
               {t("common:actions.close")}
             </Dialog.Close>
@@ -103,7 +106,7 @@ export function AddModuleDialog({
               <GitBranch aria-hidden />
               {t("add.openBranch")}
             </Button>
-          </div>
+          </DialogActions>
         </>
       ) : pane?.kind === "remove" ? (
         <RemoveModuleForm

@@ -53,12 +53,15 @@ import {
   savedDraftsSchema,
   startLockfileSchema,
   startMigrationsSchema,
+  addPieceSchema,
+  addedPieceSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ForReaders } from "#src/accounts/signed-in.guard";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { PiecesService } from "#src/projects/branches/pieces.service";
 import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 
@@ -93,7 +96,10 @@ const OnTheDrafts = () =>
 @UseFilters(ExecutorErrorFilter)
 @Controller("projects/:projectId/repository")
 export class DraftsController {
-  constructor(@Inject(DraftsService) private readonly drafts: DraftsService) {}
+  constructor(
+    @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(PiecesService) private readonly pieces: PiecesService,
+  ) {}
 
   /** The drafts of a branch, without their text: what the explorer marks. */
   @Get("drafts")
@@ -149,6 +155,26 @@ export class DraftsController {
     @Body({ schema: saveDraftsSchema }) body: z.output<typeof saveDraftsSchema>,
   ) {
     return this.drafts.saveMany(projectId, body);
+  }
+
+  /**
+   * Adds the database or the workflow engine a branch lacks, as drafts, all or none: what a new
+   * table or a new workflow asks first (ADR 0025).
+   */
+  @Post("pieces")
+  @OnTheDrafts()
+  @SerializeOptions({ schema: addedPieceSchema })
+  @ApiCreatedResponse({ standardSchema: addedPieceSchema.meta({ id: "AddedPiece" }) })
+  @ApiConflictResponse({
+    description:
+      "The branch is protected (branch_protected), a shared file was changed where the piece writes (file_exists), a draft was saved meanwhile (draft_changed), or the engine has no API to run in (invalid): nothing is saved",
+    standardSchema: error,
+  })
+  addPiece(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Body({ schema: addPieceSchema }) body: z.output<typeof addPieceSchema>,
+  ) {
+    return this.pieces.add(projectId, body);
   }
 
   /**

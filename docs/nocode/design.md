@@ -203,8 +203,8 @@ packages/db/src/tables/orders.table.ts a table: Drizzle, one per file
   it. The API gives it to its route in its OpenAPI and in its admin description. The editor changes
   it, with the source and the preview side by side.
 - **The transaction.** It is a method `@Step({ transactional: true })`. Its writes, made with the
-  injected database `WORKFLOW_DB`, and its emissions go together. A block that holds several steps in one
-  transaction is decided in [ADR 0062](../decisions/0062-transaction-block.md): `transaction(name, fn)`.
+  injected database `WORKFLOW_DB`, and its emissions go together. Several steps share one in
+  a block, `transaction(name, fn)` ([ADR 0062](../decisions/0062-transaction-block.md)).
 - **The database conditions are not expressions.** `gte`, `increment` or `decrement` are executed by
   Postgres in the query: this is what decides between two simultaneous writes.
 - **The outputs are the types.** What a step returns is its TypeScript type. The language server of
@@ -234,7 +234,7 @@ What the editor recognises in the code:
 | Fail                         | `throw new WorkflowError(409, "…")`                                                                                                                                                                          |
 | Return                       | `return …`; in a `group`, what the group returns                                                                                                                                                             |
 | Undo                         | `rollback()` or `rollback({ scope: "run" })`, in a `catch`                                                                                                                                                   |
-| Transaction                  | `@Step({ transactional: true })`                                                                                                                                                                             |
+| Transaction                  | `transaction("name", async () => { … })` (ADR 0062); one step alone, `@Step({ transactional: true })`                                                                                                        |
 | Read, insert, update, delete | in a step, `this.db.select().from(t).where(…).limit(1)`, `this.db.insert(t).values({ … })` `this.db.update(t).set({ … }).where(…)` or `this.db.delete(t).where(…)`; conditions `eq` to `lte` joined by `and` |
 | Any other code               | an opaque code block, editable in the Code view                                                                                                                                                              |
 

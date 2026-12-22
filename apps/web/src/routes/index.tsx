@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FolderPlus, LayoutGrid, List, Plus, Rocket, Workflow } from "lucide-react";
+import { FolderLock, FolderPlus, LayoutGrid, List, Plus, Rocket, Workflow } from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -21,6 +21,7 @@ import { shownLanguage } from "#src/i18n/i18n";
 import { formatCount } from "#src/lib/format";
 import { newProjectLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
+import { useCanCreateProjects } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 /** The filters of the home page, in its address: a link or a reload keeps them. */
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/")({
 function ProjectsPage() {
   const { t } = useTranslation(["projects", "common"]);
   const projects = useListProjects();
+  const canCreate = useCanCreateProjects();
   return (
     <>
       <PageTitle parts={[t("common:nav.projects")]} />
@@ -58,7 +60,11 @@ function ProjectsPage() {
           >
             {(data) =>
               data.projects.length === 0 ? (
-                <FirstLaunch />
+                canCreate ? (
+                  <FirstLaunch />
+                ) : (
+                  <NoneGiven />
+                )
               ) : (
                 <ProjectList projects={data.projects} />
               )
@@ -114,6 +120,24 @@ function FirstLaunch() {
   );
 }
 
+/** Someone no admin gave a project to yet (ADR 0066): who to ask, and nothing they cannot do. */
+function NoneGiven() {
+  const { t } = useTranslation("projects");
+  const heading = useId();
+  return (
+    <section
+      aria-labelledby={heading}
+      className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-5 py-14 text-center text-balance"
+    >
+      <FolderLock aria-hidden className="size-7 text-muted-foreground" />
+      <h2 id={heading} className="text-base font-semibold">
+        {t("home.noneGiven")}
+      </h2>
+      <p className="max-w-sm text-sm text-muted-foreground">{t("home.noneGivenHint")}</p>
+    </section>
+  );
+}
+
 /** Without its accents and its case: « Église » is found by « eglise ». */
 function plain(text: string) {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -150,6 +174,7 @@ const sameTag = (a: string, b: string) => plain(a) === plain(b);
  */
 function ProjectList({ projects }: { projects: Project[] }) {
   const { t } = useTranslation(["projects", "common"]);
+  const canCreate = useCanCreateProjects();
   const filters = Route.useSearch();
   const navigate = Route.useNavigate();
   // What is typed, at once: the address follows it.
@@ -211,9 +236,11 @@ function ProjectList({ projects }: { projects: Project[] }) {
               ]}
               onChange={(next) => setPreferences({ projectsView: next })}
             />
-            <Link {...newProjectLink()} className={buttonVariants()}>
-              <Plus aria-hidden /> {t("common:actions.newProject")}
-            </Link>
+            {canCreate && (
+              <Link {...newProjectLink()} className={buttonVariants()}>
+                <Plus aria-hidden /> {t("common:actions.newProject")}
+              </Link>
+            )}
           </>
         }
         filters={
@@ -257,7 +284,7 @@ function ProjectList({ projects }: { projects: Project[] }) {
           sections={sections ?? [{ name: undefined, projects: shown }]}
         />
       ) : sections === undefined ? (
-        <CardGrid projects={shown} heading="h2" create />
+        <CardGrid projects={shown} heading="h2" create={canCreate} />
       ) : (
         sections.map((section, index) => (
           <section
@@ -283,7 +310,7 @@ function ProjectList({ projects }: { projects: Project[] }) {
             <CardGrid
               projects={section.projects}
               heading="h3"
-              create={index === sections.length - 1}
+              create={canCreate && index === sections.length - 1}
             />
           </section>
         ))

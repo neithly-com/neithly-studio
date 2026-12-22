@@ -12,6 +12,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   Res,
   SerializeOptions,
   StreamableFile,
@@ -103,6 +104,8 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
+import { ProjectAccess } from "#src/accounts/project-access";
+import { AdminRole, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { ViewsService } from "#src/projects/branches/views.service";
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
@@ -315,24 +318,27 @@ export class ProjectsController {
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(EnvironmentVariablesService)
     private readonly variables: EnvironmentVariablesService,
+    @Inject(ProjectAccess) private readonly access: ProjectAccess,
   ) {}
 
   @Get()
   @SerializeOptions({ schema: projectsSchema })
   @ApiOkResponse({ standardSchema: projectsSchema.meta({ id: "Projects" }) })
-  async listProjects() {
-    return { projects: await this.projects.list() };
+  async listProjects(@Req() request: SignedInRequest) {
+    return { projects: await this.projects.list(await this.access.reachOf(request.account)) };
   }
 
   /**
    * A project, its applications if the form gives them, and its four environments (Local, Dev,
    * Staging, Production), in one transaction. Without an identifier, the platform computes one from
-   * the name.
+   * the name. For the admins (ADR 0066), with a key too.
    */
   @Post()
+  @AdminRole()
   @SerializeOptions({ schema: projectSchema })
   @ApiCreatedResponse({ standardSchema: projectSchema.meta({ id: "Project" }) })
   @ApiConflictResponse({ description: "The identifier given is taken" })
+  @ApiForbiddenResponse({ description: "Only an admin makes a project" })
   @invalid
   createProject(@Body({ schema: createProjectSchema }) body: z.output<typeof createProjectSchema>) {
     return this.projects.create(body);

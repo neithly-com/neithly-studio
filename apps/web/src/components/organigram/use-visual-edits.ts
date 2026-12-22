@@ -183,6 +183,7 @@ function besideOf(outline: OutlineNode[], target: OutlineNode) {
         break;
       case "for":
       case "group":
+      case "transaction":
         visit(node.body);
         break;
       default:

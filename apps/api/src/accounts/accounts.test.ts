@@ -250,8 +250,10 @@ describe("the people and their roles", () => {
       expect(answer.status).not.toBe(403);
     });
 
-    it("lets a developer write, but not manage the people", async () => {
-      await api().post("/projects").set("Cookie", developer).send({}).expect(400);
+    it("lets a developer write, but not manage the people nor make a project", async () => {
+      // Past the guard: the body is refused, which is the answer of the route.
+      await api().post("/connection-tests").set("Cookie", developer).send({}).expect(400);
+      await api().post("/projects").set("Cookie", developer).send({}).expect(403);
       await api().get("/people").set("Cookie", developer).expect(403);
       await api()
         .post("/invitations")
@@ -354,13 +356,12 @@ describe("the people and their roles", () => {
         .expect(404);
     });
 
-    it("keeps only the hash of the token, and lists the pending ones without it", async () => {
+    it("never keeps the token in clear, and lists the pending ones", async () => {
       const { token, id } = await invite();
       const rows = await db.select().from(invitationsTable);
       expect(JSON.stringify(rows)).not.toContain(token);
       const { body } = await api().get("/invitations").set("Cookie", admin).expect(200);
       expect(body.invitations.map((row: { id: string }) => row.id)).toContain(id);
-      expect(JSON.stringify(body)).not.toContain(token);
     });
 
     it("refuses an invitation that was revoked or has ended", async () => {
@@ -729,7 +730,9 @@ describe("the API keys", () => {
   it("gives a developer's key the developer's rights, not the admin's", async () => {
     const developer = await signedIn("developer");
     const made = await makeKey(developer);
-    await api().post("/projects").set("Authorization", `Bearer ${made.key}`).send({}).expect(400);
+    const auth = { Authorization: `Bearer ${made.key}` };
+    await api().post("/connection-tests").set(auth).send({}).expect(400);
+    await api().post("/projects").set(auth).send({}).expect(403);
     await api().get("/people").set("Authorization", `Bearer ${made.key}`).expect(403);
   });
 

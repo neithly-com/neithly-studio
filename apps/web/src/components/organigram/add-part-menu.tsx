@@ -6,6 +6,7 @@ import {
   Globe,
   Group,
   Hourglass,
+  Layers,
   KeyRound,
   Lock,
   type LucideIcon,
@@ -134,6 +135,7 @@ type Kind =
   | "while"
   | "switch"
   | "try"
+  | "transaction"
   | "group"
   | "sleep"
   | "http"
@@ -249,12 +251,14 @@ const namedOf = (kind: Kind) => {
 
 /**
  * What the menu offers, in the groups of P7: each kind the writer adds, and after « Appels » the
- * workflows and the functions of the project, found by their name. A transaction: not yet, the
- * writer does not add one.
+ * workflows and the functions of the project, found by their name.
  */
 const CATALOGUE: readonly { id: Section; kinds: readonly Kind[] }[] = [
   { id: "data", kinds: ["read", "list", "count", "sum", "insert", "upsert", "update", "delete"] },
-  { id: "control", kinds: ["if", "switch", "for", "while", "try", "group", "sleep"] },
+  {
+    id: "control",
+    kinds: ["if", "switch", "for", "while", "try", "transaction", "group", "sleep"],
+  },
   { id: "calls", kinds: ["http", "code", "launch", "call"] },
   { id: "events", kinds: ["emit", "wait"] },
   { id: "end", kinds: ["return", "fail"] },
@@ -274,6 +278,7 @@ const ICONS: Record<Kind, LucideIcon> = {
   while: RotateCw,
   switch: GitFork,
   try: Shield,
+  transaction: Layers,
   group: Group,
   sleep: Moon,
   http: Globe,
@@ -370,6 +375,8 @@ function partOf(
       return { kind: "switch", subject: "true" };
     case "try":
       return { kind: "try" };
+    case "transaction":
+      return { kind: "transaction", key: "save" };
     case "group":
       return { kind: "group", key: "group" };
     case "sleep":
@@ -424,6 +431,7 @@ function nameOf(part: NewPart) {
     case "sleep":
     case "wait":
     case "group":
+    case "transaction":
       return part.key;
     case "for":
       return part.item;
@@ -895,6 +903,18 @@ export function AddPartMenu({
   }, [words, catalogue, events, tables, event, table, workflow, step, preview]);
   const offerOf = (item: Item) => previews.get(idOf(item)) ?? named.offers.get(idOf(item));
 
+  // How close an item's name is to the words: 0 when it is them, more when only what it does holds
+  // them. The closest comes first, so that Enter adds the node that was typed.
+  const distance = (item: Item) => {
+    if (words === "") return 0;
+    const label = folded(item.label);
+    // An item made for an event or a table is also called by that name.
+    const name = folded(item.event?.name ?? item.table?.name ?? item.label);
+    if (label === words || name === words) return 0;
+    if (label.startsWith(words)) return 1;
+    return label.includes(words) ? 2 : 3;
+  };
+  const closest = (items: readonly Item[]) => Math.min(...items.map(distance));
   // The items that go here, those the field finds.
   const groups = catalogue
     .filter((group) => !group.byName || words !== "")
@@ -909,7 +929,12 @@ export function AddPartMenu({
         return [...(kept ? [item] : []), ...(named.items.get(idOf(item)) ?? [])];
       }),
     }))
-    .filter((group) => group.items.length > 0);
+    .filter((group) => group.items.length > 0)
+    .map((group) => ({
+      ...group,
+      items: group.items.toSorted((a, b) => distance(a) - distance(b)),
+    }))
+    .toSorted((a, b) => closest(a.items) - closest(b.items));
   const shown = groups.flatMap((group) => group.items);
   const current = shown.find((item) => idOf(item) === active) ?? shown[0];
   const currentPreview = current && offerOf(current);
@@ -1082,7 +1107,8 @@ export function AddPartMenu({
           initialFocus={field}
           // Back to what opened it, while it is still in the page.
           finalFocus={() => (anchor?.isConnected ? anchor : true)}
-          className="flex w-[min(42.5rem,calc(100vw-1rem))] flex-col p-0"
+          // No taller than the room left on its side: its list and its preview scroll instead.
+          className="flex max-h-(--available-height) w-[min(42.5rem,calc(100vw-1rem))] flex-col p-0"
         >
           <div className="border-b p-2">
             <label className="flex h-8 items-center gap-2 rounded-lg border border-input px-2.5 text-muted-foreground focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/14 pointer-coarse:h-11">
