@@ -61,6 +61,13 @@ its failure does not fail this one. A workflow that would lead back to this one 
    (`select … for update`) in the step that adds it. A row that must exist only once, such as one
    account per email, takes a unique column. The Problems panel warns you when it recognises the case.
 
+## What a route refuses
+
+A route answers 400 to an input that is not valid, and to a body with a field it does not take: a
+mistyped field is never dropped without a word. A route that receives more than it reads, such as the
+webhook of another service, writes its body with `z.looseObject` in the code. When the database is
+away, or still busy with other requests after several tries, a route answers 503.
+
 ## Undo
 
 A step can have another that undoes it: refund for charge, cancel for book. When a later step fails,

@@ -173,7 +173,7 @@ describe("a transaction refused because of another one", () => {
     expect(runs).toBe(6);
   });
 
-  it("emits again in the next attempt of a step what its rollback took", async () => {
+  it("emits once when a later attempt of a transactional step succeeds", async () => {
     const app = await engine();
     let runs = 0;
     const workflow = testWorkflow("conflict-emit-again", (ctx) =>

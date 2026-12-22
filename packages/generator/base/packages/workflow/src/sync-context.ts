@@ -205,11 +205,6 @@ class SynchronousContext implements EngineContext {
     // In a block, a savepoint of its transaction: the step that fails is undone alone.
     const inBlock = enclosingBlock.getStore()?.tx;
     const db = inBlock ?? this.store.db;
-    // Rolled back, its emissions are gone: another attempt makes them again.
-    const emitted = new Set(this.call.emitted);
-    const forget = () => {
-      this.call.emitted = new Set(emitted);
-    };
     const run = () =>
       db.transaction(async (tx) => {
         const output = await runningStep.run({ key, tx }, () =>
@@ -221,11 +216,7 @@ class SynchronousContext implements EngineContext {
         return output;
       });
     // In a block, the whole block runs again, not this step alone.
-    const done = inBlock ? run() : replayingConflicts(this.call.deps.logger, key, run, forget);
-    return done.catch((error: unknown) => {
-      forget();
-      throw error;
-    });
+    return inBlock ? run() : replayingConflicts(this.call.deps.logger, key, run);
   }
 
   step<T>(
@@ -283,7 +274,6 @@ class SynchronousContext implements EngineContext {
     // Open before anything is awaited: what starts beside it meanwhile is refused.
     this.call.transaction = block;
     const seen = new Set(this.call.seen);
-    const emitted = new Set(this.call.emitted);
     const run = () =>
       this.store.transaction(async (tx) => {
         block.tx = tx;
@@ -302,9 +292,8 @@ class SynchronousContext implements EngineContext {
       });
     try {
       return await replayingConflicts(this.call.deps.logger, key, run, () => {
-        // As if the block had not run: its keys are free again, what it emitted was rolled back.
+        // As if the block had not run: its keys are free again.
         this.call.seen = new Set(seen);
-        this.call.emitted = new Set(emitted);
         this.call.undos.splice(undosFrom);
         this.scopes.delete(id);
       });
