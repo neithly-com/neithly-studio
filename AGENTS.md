@@ -59,7 +59,8 @@ A project is what users build in the console, with its environments and runs
 - `tooling/*` shared tsconfig presets, Vitest and Rspack configs, `turbo gen` generators.
 - `scripts/` the bootstrap, the statuses of the Roadmap project (`project-status.ts`), the
   releases (`release.ts`), what the CI runs for a change (`ci-changes.ts`, `turbo-cache.ts`,
-  `docs/dev/tests.md`), and the approval a merge requires (`review-gate.ts`).
+  `docs/dev/tests.md`), the approval a merge requires (`review-gate.ts`), and its signature by
+  the App of the agents (`sign-review.ts`).
 
 The queue: Valkey and BullMQ; `packages/queue` (`defineJob`, connection helpers),
 `apps/api/src/valkey.ts`.
