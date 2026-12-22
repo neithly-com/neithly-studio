@@ -193,4 +193,4 @@ blocked are listed too, and do not fail the check.
 
 ## An environment with no application connected
 
-When no application is deployed in an environment, its dashboard, workflows, flow, events, database and monitoring pages say so in the middle of the page, with a button that opens the settings of the environment, where you add the address of an application. A project with no application at all sends you to the editor to create one.
+When no application is deployed in an environment, its dashboard, workflows, flow, events, database and monitoring pages say so in the middle of the page, with a button that opens the settings of the environment, where you add the address of an application. On Staging and Production, which you host yourself, they also say to connect the address and the admin key of your application, with a **Guide** button. A project with no application at all sends you to the editor to create one.

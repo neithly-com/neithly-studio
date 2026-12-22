@@ -201,4 +201,4 @@ fait l’éditeur, ou annulez d’abord ces runs. Les runs déjà bloqués sont 
 
 ## Un environnement sans application reliée
 
-Quand aucune application n'est déployée dans un environnement, son tableau de bord, ses workflows, son flux, ses événements, sa base de données et son monitoring le disent au milieu de la page, avec un bouton qui ouvre les réglages de l'environnement, où l'on ajoute l'adresse d'une application. Un projet sans aucune application renvoie vers l'éditeur pour en créer une.
+Quand aucune application n'est déployée dans un environnement, son tableau de bord, ses workflows, son flux, ses événements, sa base de données et son monitoring le disent au milieu de la page, avec un bouton qui ouvre les réglages de l'environnement, où l'on ajoute l'adresse d'une application. En Staging et en Production, que vous hébergez vous-même, ils disent aussi de relier l'adresse et la clé d'admin de votre application, avec un bouton **Guide**. Un projet sans aucune application renvoie vers l'éditeur pour en créer une.

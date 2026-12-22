@@ -935,7 +935,6 @@ function LinkRemote({ project }: { project: Project }) {
         }
       }}
     >
-      {/* That the code has no remote, the state of the project says it in the header. */}
       <p className="text-sm text-muted-foreground">{t("remote.linkHint")}</p>
       <RemoteFields
         url={remote.url}
