@@ -83,11 +83,14 @@ export function AddModuleDialog({
       }}
       className="flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">
-        {pane === undefined
-          ? t("add.title", { name: extension.name, project: project.name })
-          : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
-      </Dialog.Title>
+      {/* The removal form draws its own heading, with its risk and what it concerns. */}
+      {(added || pane?.kind !== "remove") && (
+        <Dialog.Title className="text-base font-semibold">
+          {pane === undefined
+            ? t("add.title", { name: extension.name, project: project.name })
+            : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
+        </Dialog.Title>
+      )}
       {added ? (
         <>
           <p role="status" className="text-sm">

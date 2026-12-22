@@ -9,14 +9,17 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { Account } from "@repo/schemas";
+import { z } from "zod";
 
 import { AccountsService } from "#src/accounts/accounts.service";
 import { ApiKeysService } from "#src/accounts/api-keys.service";
+import { ProjectAccess } from "#src/accounts/project-access";
 import { sessionTokenOf } from "#src/accounts/session-cookie";
 import { refuse } from "#src/refusals";
 
 const OPEN = "accounts:open";
 const ADMIN = "accounts:admin";
+const ADMIN_ROLE = "accounts:admin-role";
 const READERS = "accounts:readers";
 const NO_KEYS = "accounts:no-keys";
 
@@ -25,6 +28,12 @@ export const Open = () => SetMetadata(OPEN, true);
 
 /** A route of the admins alone: the people and their invitations. */
 export const AdminOnly = () => SetMetadata(ADMIN, true);
+
+/**
+ * A route that asks the role of an admin, and nothing more (making a project, ADR 0066): unlike
+ * `@AdminOnly()`, an admin's API key may call it, and so may anyone before the first account.
+ */
+export const AdminRole = () => SetMetadata(ADMIN_ROLE, true);
 
 /**
  * A route that changes how one signs in (password, address, sessions, passkeys, GitHub): not for
@@ -37,6 +46,8 @@ export const NoKeys = () => SetMetadata(NO_KEYS, true);
  * guard lets a reader through the safe methods alone otherwise.
  */
 export const ForReaders = () => SetMetadata(READERS, true);
+
+const projectParams = z.object({ projectId: z.uuid() });
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -85,12 +96,17 @@ export class SessionReader {
  * account, none is asked: its first opening makes one, and an installation of before the accounts
  * keeps working until then. Then the role decides: a reader reads (the safe methods, and the
  * routes marked `@ForReaders()`), a developer does all but `@AdminOnly()`, an admin does all.
+ *
+ * Last, the project: a route whose path holds `:projectId` answers, to an account that does not
+ * reach it, the 404 of a project that does not exist (ADR 0066). It is asked here, from the name of
+ * the parameter, so that no controller has to think of it.
  */
 @Injectable()
 export class SignedInGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(SessionReader) private readonly sessions: SessionReader,
+    @Inject(ProjectAccess) private readonly access: ProjectAccess,
   ) {}
 
   async canActivate(context: ExecutionContext) {
@@ -98,7 +114,9 @@ export class SignedInGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(OPEN, where)) {
       return true;
     }
-    const request = context.switchToHttp().getRequest<SignedInRequest & { method: string }>();
+    const request = context
+      .switchToHttp()
+      .getRequest<SignedInRequest & { method: string; params: Record<string, string> }>();
     const who = await this.sessions.read(request);
     if (who === undefined) {
       throw refuse.unauthorized("sign_in_first", "Sign in first");
@@ -127,6 +145,15 @@ export class SignedInGuard implements CanActivate {
       !this.reflector.getAllAndOverride<boolean>(READERS, where)
     ) {
       throw refuse.forbidden("reader_read_only", "A reader may only read");
+    }
+    // After the reader, who is told the same as for any other write.
+    if (who.role !== "admin" && this.reflector.getAllAndOverride<boolean>(ADMIN_ROLE, where)) {
+      throw refuse.forbidden("admin_only", "Only an admin may do this");
+    }
+    // An id that cannot be one is left to the validation of the route, which answers 400.
+    const project = projectParams.safeParse(request.params);
+    if (project.success && !(await this.access.reaches(who, project.data.projectId))) {
+      throw refuse.notFound("no_such_project", "No such project");
     }
     return true;
   }

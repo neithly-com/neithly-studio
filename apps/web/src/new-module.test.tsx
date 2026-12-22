@@ -33,6 +33,9 @@ export class AppModule {}
 `;
 
 const files: Record<string, string> = {
+  // A project with its database and its engine (ADR 0025): no dialog adds them.
+  "packages/db/package.json": "{}",
+  "packages/workflow/package.json": "{}",
   [APP]: appText,
   [ORDERS]: `import { Module } from "@nestjs/common";
 

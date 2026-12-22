@@ -17,7 +17,14 @@ import type {
   Value,
   ValueInput,
 } from "@repo/element-index";
-import { codeOf, flatConditions, MAX_GROUP_DEPTH, Refusal, valueOfCode } from "@repo/element-index";
+import {
+  codeOf,
+  flatConditions,
+  MAX_GROUP_DEPTH,
+  Refusal,
+  startingName,
+  valueOfCode,
+} from "@repo/element-index";
 import { Braces, ChevronDown, GripVertical, List, Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
@@ -1257,6 +1264,7 @@ function IfCondition({
       <span className="text-xs text-muted-foreground">{t("conditionHint")}</span>
       <ConditionForm
         code={test.code}
+        start={startingName(names)}
         disabled={disabled}
         onWrite={onWrite}
         side={({ label, code, onCode }) => (

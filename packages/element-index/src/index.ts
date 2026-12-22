@@ -173,6 +173,7 @@ export {
   namesFile,
   readsImports,
 } from "./move-imports";
+export { withTypedNodeCalls } from "./node-calls";
 export { kindOfPath, readFile } from "./read-file";
 export {
   keyBefore,
@@ -185,7 +186,7 @@ export { inputOf, turnFields, turnProblems } from "./one-at-a-time";
 export { type KnownElement, resolveWorkflow, tableOf } from "./resolve";
 export { UNIQUE_TYPES } from "./schema-fields";
 export { rowNames } from "./row-names";
-export { namesAt, toolNames } from "./scope";
+export { namesAt, startingName, toolNames } from "./scope";
 export type * from "./types";
 export { flatConditions, MAX_GROUP_DEPTH } from "./types";
 export { walkOutline } from "./workflow";

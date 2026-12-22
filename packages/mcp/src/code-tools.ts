@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { ApiError, type Api } from "#src/api";
 import { type DraftRead, type FileRead, orMissing, problemsOf, repository } from "#src/files";
+import { unloadedModules } from "#src/modules";
 import { respond } from "#src/respond";
 
 const projectId = z.uuid().describe("The id of the project, from list_projects");
@@ -144,10 +145,15 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   read(
     "read_index",
-    "Reads what the code of a branch holds as the editor understands it: its workflows (with their steps), functions, events and tables, its routes, and the problems found in the code (each with the file, the place and the sentence the editor shows). Use it after a commit to check the project. Example: {projectId, branch}.",
+    "Reads what the code of a branch holds as the editor understands it: its workflows (with their steps), functions, events and tables, its routes, and the problems found in the code (each with the file, the place and the sentence the editor shows), and the modules no other module imports. Use it after a commit to check the project. Example: {projectId, branch}.",
     { projectId, branch },
-    ({ projectId: project, branch: name }: { projectId: string; branch: string }) =>
-      api.get(`${repository(project)}/index`, { branch: name }),
+    async ({ projectId: project, branch: name }: { projectId: string; branch: string }) => {
+      const index = (await api.get(`${repository(project)}/index`, { branch: name })) as {
+        problems?: unknown[];
+      };
+      const unloaded = await unloadedModules(api, project, name);
+      return { ...index, problems: [...(index.problems ?? []), ...unloaded] };
+    },
   );
   read(
     "compare_branches",
@@ -166,7 +172,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
 
   write(
     "write_file",
-    'Writes a file on a branch, as a draft (create it, or replace its whole text). TypeScript is formatted by the project\'s formatter first; a file the formatter cannot parse is refused with the formatter\'s exact message and nothing is saved. The editor\'s own checks then read it: the answer lists their problems (errors and warnings, with the place), which you must fix by writing the file again. Nothing is committed: call commit_changes. Example: {projectId, branch: "feature/x", path: "apps/api/src/orders/orders.table.ts", content: "…"}.',
+    'Writes a file on a branch, as a draft (create it, or replace its whole text). TypeScript is formatted by the project\'s formatter first; a file the formatter cannot parse is refused with the formatter\'s exact message and nothing is saved. The editor\'s own checks then read it: the answer lists their problems (errors and warnings, with the place), which you must fix by writing the file again. The answer does not check types nor imports: an unresolved import or a type error shows only when the project is checked. Nothing is committed: call commit_changes. Example: {projectId, branch: "feature/x", path: "apps/api/src/orders/orders.table.ts", content: "…"}.',
     { projectId, branch, path, content: text },
     async ({
       projectId: project,

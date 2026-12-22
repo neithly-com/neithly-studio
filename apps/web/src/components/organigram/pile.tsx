@@ -1281,10 +1281,12 @@ export function Pile({
         bare
       />
       <li className="flex min-h-10 items-center gap-2 pr-2 pl-[30px] text-[13px]">
-        <CutText className="flex items-center gap-2" title={end.title}>
-          <Flag aria-hidden className="size-4 flex-none text-muted-foreground" />
-          {end.text}
-        </CutText>
+        <Tooltip content={end.title}>
+          <span className="flex items-center gap-2">
+            <Flag aria-hidden className="size-4 flex-none text-muted-foreground" />
+            {end.text}
+          </span>
+        </Tooltip>
         <GiveBack workflow={workflow} disabled={locked} onGiveBack={onGiveBack} />
       </li>
     </ol>
