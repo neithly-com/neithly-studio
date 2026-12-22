@@ -82,6 +82,7 @@ import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { InstallFailure } from "#src/components/install-failure";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
 import { MarkdownPreview, pageLinks } from "#src/components/markdown-preview";
 import {
@@ -2054,6 +2055,8 @@ export function FilePane({
       )}
       {(!codeHidden || csvTable) && (
         <FileStatusBar
+          projectId={project.id}
+          branch={branch}
           text={text}
           table={csvTable}
           language={language}
@@ -2244,6 +2247,8 @@ export function FilePane({
 
 /** The bar under the editor: the language and its server, the line endings, the caret, the lines. */
 function FileStatusBar({
+  projectId,
+  branch,
   text,
   table = false,
   language,
@@ -2254,6 +2259,8 @@ function FileStatusBar({
   readAt,
   onReread,
 }: {
+  projectId: string;
+  branch: string;
   text: string;
   /** A CSV shown as its table: its rows are counted, and there is no caret to say. */
   table?: boolean;
@@ -2284,15 +2291,28 @@ function FileStatusBar({
       <span>{LANGUAGE_NAMES[language]}</span>
       {languageServer && (
         <span role="status" className="flex items-center gap-1 font-sans">
-          <span>
-            {(language === "python" ? PYTHON_STATUS_TEXT : STATUS_TEXT)[languageServer.status]}
-          </span>
+          {languageServer.status === "install-failed" ? (
+            <InstallFailure
+              projectId={projectId}
+              branch={branch}
+              onRetry={() => languageServer.reconnect(true)}
+            />
+          ) : languageServer.status === "installing" ? (
+            <span className="flex items-center gap-1.5">
+              <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+              {STATUS_TEXT.installing}
+            </span>
+          ) : (
+            <span>
+              {(language === "python" ? PYTHON_STATUS_TEXT : STATUS_TEXT)[languageServer.status]}
+            </span>
+          )}
           {RECONNECTS[languageServer.status] && (
             <Button
               variant="ghost"
               size="sm"
               className="h-6 px-1.5 text-xs"
-              onClick={languageServer.reconnect}
+              onClick={() => languageServer.reconnect()}
             >
               {t("bar.reconnect")}
             </Button>

@@ -358,6 +358,8 @@
     "connecting": "TypeScript is starting…",
     "ready": "TypeScript ready",
     "not-installed": "TypeScript is waiting for the branch to be installed: start its checks.",
+    "installing": "Installing the branch… TypeScript will start afterwards.",
+    "install-failed": "The branch could not be installed.",
     "busy": "Too many editors open on this project: close one.",
     "unavailable": "TypeScript is not responding.",
     "closed": "TypeScript has stopped."
@@ -651,6 +653,8 @@
     "lines_other": "{{count, number}} lines",
     "readAt": "read at {{commit}}",
     "reconnect": "Reconnect",
+    "installLog": "See the log",
+    "installRetry": "Try again",
     "readAgain": "Read again"
   },
   "elements": {

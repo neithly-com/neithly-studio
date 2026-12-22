@@ -110,6 +110,9 @@
     "runAgain": "Update the packages again",
     "ofCode": "Packages of <code>{{branch}}</code>"
   },
+  "install": {
+    "ofCode": "Installation of <code>{{branch}}</code>"
+  },
   "answers": {
     "missing": "Choose for each one: renamed or added.",
     "notStarted": "Nothing was started: {{why}}",

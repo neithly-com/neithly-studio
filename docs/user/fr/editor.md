@@ -162,6 +162,13 @@ chaque application : chaque fichier changé devient un brouillon. Quand quelque 
 la main, l'outil donne le fichier et la ligne. TypeScript doit être prêt, comme le dit la barre
 d'état.
 
+TypeScript a besoin des paquets de la branche. Quand vous ouvrez une branche qui n'en a pas encore,
+l'éditeur les installe de lui-même : la barre d'état dit « Installation de la branche en cours… », et
+TypeScript démarre dès qu'elle est finie, sans rien presser. Si l'installation échoue, la barre le dit,
+avec **Voir le journal** et **Réessayer** ; elle n'est pas relancée toute seule. Quelqu'un qui ne peut
+que lire ne lance jamais d'installation. Les paquets d'une branche que personne n'a ouverte depuis deux
+semaines sont retirés, et réinstallés quand on l'ouvre.
+
 Le crayon à côté du type d'une colonne le change : choisissez le nouveau type, avec les valeurs d'une
 liste ou la table vers laquelle pointe une relation. Le reste de la colonne reste tel quel ; sa
 valeur par défaut reste quand le nouveau type la comprend de la même façon (un nombre, l'heure de

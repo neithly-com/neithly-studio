@@ -153,6 +153,12 @@ Renaming a column, or a field of an event, also renames it in the code that read
 application: each file changed becomes a draft. When something has to be written by hand, the tool
 gives the file and the line. TypeScript must be ready, as the status bar says.
 
+TypeScript needs the packages of the branch. When you open a branch that has none yet, the editor
+installs them by itself: the status bar says "Installing the branch…", and TypeScript starts as soon
+as it is done, without pressing anything. If the install fails, the bar says so, with **See the log**
+and **Try again**; it is not tried again by itself. Someone who can only read never starts an install.
+The packages of a branch nobody opened for two weeks are removed, and installed again when it is opened.
+
 The pencil beside the type of a column changes it: pick the new type, with the values of a list or
 the table a relation points at. The rest of the column stays as it is; its default stays when the
 new type means the same by it (a number, the time of writing), and goes otherwise. On a list of
