@@ -101,8 +101,8 @@ for (const { project: owner, width, height } of WIDTHS) {
 // than it: from page to page, nothing moves sideways. The pages to read (the settings, a page not
 // found) and the guided pages (a new project, its settings, the settings of an environment) are a
 // narrower column, centred too. The bar above spans the page, however wide: its crumbs at its left
-// edge, what acts at its right edge, both 1.5rem in; a page with nothing above it has no crumbs,
-// its heading names it.
+// edge, what acts at its right edge, both 1.5rem in; a page with nothing above it shows its own name
+// as its one crumb.
 const NARROW: PageName[] = [
   "settings",
   "account",
@@ -115,12 +115,8 @@ const NARROW: PageName[] = [
   "environment settings",
 ];
 
-/** The pages with nothing above them: no crumbs. */
-const LONE: PageName[] = ["home", "settings", "account", "page not found"];
-
 /**
- * The boxes of the frame of the page shown: its column, the sidebar, its first crumb (none on a
- * lone page), its heading and the last item of its bar; and the rem.
+ * The boxes of the frame of the page shown: its column, the sidebar, its first crumb, its heading and the last item of its bar; and the rem.
  */
 const frameOf = (page: Page) =>
   page.evaluate(() => {
@@ -134,7 +130,7 @@ const frameOf = (page: Page) =>
       main: box(main),
       column: box(column),
       sidebar: box(document.querySelector('nav[aria-label="Navigation"]')!),
-      crumb: crumb && box(crumb),
+      crumb: box(crumb!),
       heading: box(h1),
       last: box(main.querySelector("header > div")!.lastElementChild!),
       rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
@@ -173,14 +169,10 @@ for (const width of [1920, 1440]) {
             await openConsole(PAGES[name](paths));
             const frame = await frameOf(page);
             expect(frame.main.left).toBeGreaterThanOrEqual(frame.sidebar.right - 0.5);
-            if (LONE.includes(name)) {
-              expect(frame.crumb, "no crumbs").toBeNull();
-            } else {
-              expect(
-                Math.abs(frame.crumb!.left - frame.main.left - 1.5 * frame.rem),
-                "crumbs at the left edge of the page",
-              ).toBeLessThanOrEqual(0.5);
-            }
+            expect(
+              Math.abs(frame.crumb.left - frame.main.left - 1.5 * frame.rem),
+              "crumbs at the left edge of the page",
+            ).toBeLessThanOrEqual(0.5);
             expect(
               Math.abs(frame.main.right - frame.last.right - 1.5 * frame.rem),
               "what acts at the right edge of the page",

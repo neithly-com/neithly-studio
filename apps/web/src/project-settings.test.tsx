@@ -626,6 +626,56 @@ describe("the settings of a project", () => {
     expect(deleted).toBe(1);
   });
 
+  describe("the download of its code, where its deletion sends to", () => {
+    const branch = (name: string) => ({ name, head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b" });
+    const open = async (branches: string[]) => {
+      worker.use(
+        getListProjectsMockHandler({
+          projects: [
+            {
+              ...boutique,
+              environments: boutique.environments.map((environment) =>
+                environment.id === LOCAL
+                  ? {
+                      ...environment,
+                      name: "Dev",
+                      slug: "dev",
+                      branch: "dev",
+                      deployedByTool: true,
+                    }
+                  : environment,
+              ),
+            },
+          ],
+        }),
+        http.get("*/projects/:projectId/repository", () =>
+          HttpResponse.json({
+            ...localRepository,
+            workspace: { defaultBranch: "main", branches: branches.map(branch) },
+          }),
+        ),
+      );
+      return renderApp(`${settings}?tab=repository`);
+    };
+
+    it("gives the branch Dev runs, beside the main one", async () => {
+      const screen = await open(["main", "dev"]);
+      await expect.element(screen.getByText("Branche principale : main")).toBeVisible();
+      const link = screen.getByRole("link", { name: "Télécharger le code de dev" });
+      await expect.element(link).toHaveAttribute("download");
+      const url = new URL(link.element().getAttribute("href")!, location.origin);
+      expect(url.pathname).toMatch(/\/repository\/archive$/);
+      expect(url.searchParams.get("branch")).toBe("dev");
+    });
+
+    it("gives the main branch when the repository has not that of Dev", async () => {
+      const screen = await open(["main"]);
+      await expect
+        .element(screen.getByRole("link", { name: "Télécharger le code de main" }))
+        .toBeVisible();
+    });
+  });
+
   describe("what its deletion erases (L16)", () => {
     const withDev: Project = {
       ...boutique,
@@ -1111,36 +1161,6 @@ describe("the repository of a project", () => {
         remote: { url: "https://github.com/equipe/boutique.git" },
       },
     ]);
-  });
-
-  it("downloads the code of the branch of Dev while there is no remote", async () => {
-    const head = localRepository.workspace!.branches[0]!.head;
-    const dev = { ...boutique.environments[0]!, id: crypto.randomUUID(), slug: "dev", name: "Dev" };
-    worker.use(
-      http.get("*/projects", () =>
-        HttpResponse.json({
-          projects: [
-            { ...boutique, environments: [...boutique.environments, { ...dev, branch: "dev" }] },
-          ],
-        }),
-      ),
-      repositoryOf({
-        ...localRepository,
-        workspace: {
-          defaultBranch: "main",
-          branches: [
-            { name: "dev", head },
-            { name: "main", head },
-          ],
-        },
-      }),
-    );
-    const screen = await renderApp(repositoryTab);
-    const section = screen.getByRole("region", { name: "Dépôt" });
-
-    await expect
-      .element(section.getByRole("link", { name: "Télécharger le code de dev" }))
-      .toHaveAttribute("href", `/api/projects/${boutique.id}/repository/archive?branch=dev`);
   });
 
   it("links an empty remote, and never shows the token again", async () => {

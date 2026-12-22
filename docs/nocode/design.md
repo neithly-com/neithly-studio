@@ -499,7 +499,8 @@ async step<T>(id: string, fn: () => Promise<T>): Promise<T> {
 **Put off:** parallel branches, sub-workflows, concurrency limits, cancellation, error-handling
 workflow, cron (BullMQ already handles it), versioning tools, purge of finished runs and old
 emissions (section 5). The handling of failures per step and per block is described in section 4.7.
-Done since: one run at a time per value (`oneAtATime`, ADR 0031).
+Done since: one run at a time per value (`oneAtATime`, ADR 0031),
+and starts on a schedule (ADR 0077).
 
 ### 4.6 Robustness tests (written before the engine)
 

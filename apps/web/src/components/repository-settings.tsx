@@ -735,13 +735,11 @@ function RepositoryDetails({
   return (
     <div className="flex flex-col gap-5">
       {repository.remote === null ? (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm">{t("remote.none")}</p>
-            <DownloadCode project={project} workspace={repository.workspace} />
-          </div>
-          {canWrite && <LinkRemote project={project} />}
-        </>
+        canWrite ? (
+          <LinkRemote project={project} />
+        ) : (
+          <p className="text-sm">{t("remote.none")}</p>
+        )
       ) : (
         <RemoteDetails project={project} repository={repository} />
       )}
@@ -752,36 +750,41 @@ function RepositoryDetails({
             <RefreshCw aria-hidden /> {t("common:actions.retry")}
           </Button>
         </div>
-      ) : null}
+      ) : (
+        <DownloadCode project={project} workspace={repository.workspace} />
+      )}
     </div>
   );
 }
 
 /**
- * The code of a project with no remote, which no clone can get: the zip of the branch of Dev, where
- * the work is, or else of the default one. The branch menu of the editor gives any other branch.
+ * The code of the project as a zip, where the texts about deleting a project send its reader: the
+ * branch Dev runs, which holds the latest work, else the main one.
  */
 function DownloadCode({
   project,
   workspace,
 }: {
   project: Project;
-  workspace: Repository["workspace"];
+  workspace: NonNullable<Repository["workspace"]>;
 }) {
-  const { t } = useTranslation("editor");
-  const dev = project.environments.find((environment) => environment.slug === "dev")?.branch;
-  const branch = [dev, workspace?.defaultBranch].find(
-    (name) => name != null && workspace?.branches.some((known) => known.name === name),
-  );
-  if (branch == null) return null;
+  const { t } = useTranslation(["repository", "editor"]);
+  const dev = project.environments.find((environment) => environment.deployedByTool)?.branch;
+  const branch =
+    workspace.branches.find((candidate) => candidate.name === dev)?.name ?? workspace.defaultBranch;
   return (
-    <a
-      href={getReadRepositoryArchiveUrl(project.id, { branch })}
-      download
-      className={buttonVariants({ variant: "outline", size: "sm" })}
-    >
-      <Download aria-hidden /> {t("branch.download", { branch })}
-    </a>
+    <div className="flex flex-col items-start gap-2 text-sm">
+      <p className="text-muted-foreground">
+        {t("branches.main", { branch: workspace.defaultBranch })}
+      </p>
+      <a
+        href={getReadRepositoryArchiveUrl(project.id, { branch })}
+        download=""
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "hit-area")}
+      >
+        <Download aria-hidden /> {t("editor:branch.download", { branch })}
+      </a>
+    </div>
   );
 }
 
@@ -935,6 +938,7 @@ function LinkRemote({ project }: { project: Project }) {
         }
       }}
     >
+      {/* That the code has no remote, the state of the project says it in the header. */}
       <p className="text-sm text-muted-foreground">{t("remote.linkHint")}</p>
       <RemoteFields
         url={remote.url}

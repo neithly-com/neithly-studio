@@ -678,12 +678,6 @@ describe("the dashboard of an environment", () => {
       .toHaveAttribute("href", "/help/environments#staging-and-production");
   });
 
-  it("says that the runs started leave out those that answer in the request", async () => {
-    const screen = await renderApp(page);
-
-    await expect.element(screen.getByText("hors réponses directes")).toBeVisible();
-  });
-
   it("says in the middle of the page that no API is deployed, and where to connect one", async () => {
     worker.use(
       getReadEnvironmentHealthMockHandler({

@@ -22,11 +22,14 @@
       "completed": "Completed",
       "failed": "Failed",
       "cancelled": "Cancelled",
-      "unfinished": "In progress or waiting"
+      "unfinished": "In progress or waiting",
+      "refused": "Refused"
     },
     "title": "Runs started",
     "stale": "The runs started could not be refreshed: they are shown as they were.",
-    "loading": "Reading the runs started…"
+    "loading": "Reading the runs started…",
+    "summaryWithCalls_one": "Runs and calls started {{period}}: {{count, number}}, of which {{statuses}}. Busiest: {{busiest}}.",
+    "summaryWithCalls_other": "Runs and calls started {{period}}: {{count, number}}, of which {{statuses}}. Busiest: {{busiest}}."
   },
   "durations": {
     "noneInBucket": "no completed runs",
@@ -84,7 +87,9 @@
     "last": "Latest",
     "seeRuns": "See these runs",
     "countCut_one": "{{runs}} in {{groups}}: the most frequent one.",
-    "countCut_other": "{{runs}} in {{groups}}: the {{count, number}} most frequent."
+    "countCut_other": "{{runs}} in {{groups}}: the {{count, number}} most frequent.",
+    "calls_one": "<calls>{{count, number}} route call</calls> failed in {{hours}} h: it leaves no run, so it is not grouped here.",
+    "calls_other": "<calls>{{count, number}} route calls</calls> failed in {{hours}} h: they leave no run, so they are not grouped here."
   },
   "application": {
     "runs": "Runs of {{name}}",
@@ -95,7 +100,9 @@
       "started_one": "started",
       "started_other": "started",
       "failed_one": "failure",
-      "failed_other": "failures"
+      "failed_other": "failures",
+      "refused_one": "refused",
+      "refused_other": "refused"
     },
     "links": {
       "active_one": "{{count, number}} in progress, runs of {{name}}",
@@ -103,10 +110,13 @@
       "started_one": "{{count, number}} started in {{hours}} h, runs of {{name}}",
       "started_other": "{{count, number}} started in {{hours}} h, runs of {{name}}",
       "failed_one": "{{count, number}} failure in {{hours}} h of {{name}}",
-      "failed_other": "{{count, number}} failures in {{hours}} h of {{name}}"
+      "failed_other": "{{count, number}} failures in {{hours}} h of {{name}}",
+      "refused_one": "{{count, number}} call refused in {{hours}} h by {{name}}",
+      "refused_other": "{{count, number}} calls refused in {{hours}} h by {{name}}"
     },
     "unread": "Its runs per hour could not be read.",
-    "lastFailure": "Last failure"
+    "lastFailure": "Last failure",
+    "byHourWithCalls": "Runs and calls of {{name}} per hour over 24 h: {{completed}}, {{refused}}, {{failed}}."
   },
   "tiles": {
     "dormantHint": "{{waiting}} waiting, {{sleeping}} sleeping",
@@ -114,14 +124,15 @@
     "blockedHint_other": "{{count, number}} blocked: version missing, {{paused}} paused",
     "failedIn": "Failed in {{hours}} h",
     "startedIn": "Started in {{hours}} h",
-    "startedHint": "excluding direct responses",
     "running": "Running",
     "queued": "Queued",
     "dormant": "Dormant",
     "pausedOrBlocked": "Paused or blocked",
     "paused": "Paused",
     "failed": "Failed, since the start",
-    "completed": "Completed, since the start"
+    "completed": "Completed, since the start",
+    "refusedIn": "Refused in {{hours}} h",
+    "refusedHint": "route calls"
   },
   "recent": {
     "atStep": ", at step",

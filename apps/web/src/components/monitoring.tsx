@@ -5,7 +5,12 @@ import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { useGetRepository } from "#src/api/generated/api";
-import type { AdminRunStats, Environment, Project } from "#src/api/generated/api.schemas";
+import type {
+  AdminCalls,
+  AdminRunStats,
+  Environment,
+  Project,
+} from "#src/api/generated/api.schemas";
 import { Logs } from "#src/components/app-logs";
 import {
   type MeasureWindow,
@@ -17,6 +22,7 @@ import {
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { NoApiState } from "#src/components/no-api-state";
 import {
+  countsRefusals,
   LaunchesChart,
   NO_RUN_STATS,
   NotCounted,
@@ -40,8 +46,10 @@ import {
   type EnvironmentPlace,
   environmentSettingsLink,
   runsLink,
+  workflowLink,
   workflowsLink,
 } from "#src/lib/links";
+import { useCalls } from "#src/lib/runs/calls";
 import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import { hiddenAmong, NONE_HIDDEN, statsWithout, useHiddenStats } from "#src/lib/runs/hidden-stats";
 import { PROBLEM } from "#src/lib/runs/runs";
@@ -373,6 +381,7 @@ function RunsOfTheDay({
   const { t } = useTranslation(["monitoring", "common"]);
   const counted = up !== undefined && up.revision >= STATS_REVISION;
   const { day, from } = useRunsOfTheDay(place, counted);
+  const calls = useCalls(place, up?.revision);
   // Its runs without those of the workflows hidden from the statistics (ADR 0022).
   const hidden = useHiddenStats(place.projectId) ?? NONE_HIDDEN;
   const left = day.data
@@ -425,7 +434,14 @@ function RunsOfTheDay({
               {t("failures.stale")}
             </StaleNotice>
             <PanelQuery query={day} loading={t("failures.loading")} ghost={NO_RUN_STATS}>
-              {(data) => <FailuresByWorkflow place={place} data={data} from={data.from ?? from} />}
+              {(data) => (
+                <FailuresByWorkflow
+                  place={place}
+                  data={data}
+                  calls={calls.data}
+                  from={data.from ?? from}
+                />
+              )}
             </PanelQuery>
           </>
         )}
@@ -436,28 +452,39 @@ function RunsOfTheDay({
 
 /**
  * Each workflow that ran in the last 24 hours: its runs, its failures and their share of the runs
- * that ended, the most failed first; a failure count leads to those runs. Counted by when the
- * runs started, as the list of the runs filters them.
+ * that ended, the most failed first; a failure count leads to those runs, or to the page of the
+ * workflow that says why its calls failed. What a route refused is told apart, and is in neither
+ * side of the share. Counted by when the runs started, as the list of the runs filters them.
  */
 function FailuresByWorkflow({
   place,
   data,
+  calls,
   from,
 }: {
   place: EnvironmentPlace;
   data: AdminRunStats;
+  /** Which workflows are called in the request, from revision 25. */
+  calls: AdminCalls | undefined;
   /** The start of the window the runs were counted in. */
   from: string;
 }) {
   const { t } = useTranslation(["monitoring", "common"]);
   const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
+  const refusals = countsRefusals(data);
+  // Their failures are calls, which the list of the runs does not hold.
+  const called = new Set(
+    calls?.workflows.filter((item) => item.failed > 0).map((item) => item.slug),
+  );
   const rows = data.workflows
     .map((workflow) => {
       const completed = sum(workflow.completed);
       const failed = sum(workflow.failed);
       const cancelled = sum(workflow.cancelled);
-      const launched = completed + failed + cancelled + sum(workflow.unfinished);
-      return { slug: workflow.slug, launched, failed, ended: completed + failed + cancelled };
+      const refused = sum(workflow.refused ?? []);
+      const ended = completed + failed + cancelled;
+      const launched = ended + refused + sum(workflow.unfinished);
+      return { slug: workflow.slug, launched, refused, failed, ended };
     })
     .filter((row) => row.launched > 0)
     .toSorted((a, b) => b.failed - a.failed || b.launched - a.launched);
@@ -475,6 +502,11 @@ function FailuresByWorkflow({
             <th scope="col" className={cn(HEAD, "text-right")}>
               {t("failures.launched")}
             </th>
+            {refusals && (
+              <th scope="col" className={cn(HEAD, "text-right")}>
+                {t("failures.refused")}
+              </th>
+            )}
             <th scope="col" className={cn(HEAD, "text-right")}>
               {t("failures.failed")}
             </th>
@@ -493,12 +525,32 @@ function FailuresByWorkflow({
                 {row.slug}
               </th>
               <td className={cn(CELL, "text-right tabular-nums")}>{formatCount(row.launched)}</td>
+              {refusals && (
+                <td className={cn(CELL, "text-right tabular-nums")}>
+                  {row.refused === 0 ? (
+                    <span className="text-muted-foreground">0</span>
+                  ) : (
+                    <Link
+                      {...workflowLink(place, row.slug, "runs")}
+                      aria-label={t("failures.refusedOf", {
+                        count: row.refused,
+                        workflow: row.slug,
+                      })}
+                      className={cn("hit-area", textLink, "font-medium text-status-waiting")}
+                    >
+                      {formatCount(row.refused)}
+                    </Link>
+                  )}
+                </td>
+              )}
               <td className={cn(CELL, "text-right tabular-nums")}>
                 {row.failed === 0 ? (
                   <span className="text-muted-foreground">0</span>
                 ) : (
                   <Link
-                    {...runsLink(place, { workflow: row.slug, status: "failed", since: from })}
+                    {...(called.has(row.slug)
+                      ? workflowLink(place, row.slug, "runs")
+                      : runsLink(place, { workflow: row.slug, status: "failed", since: from }))}
                     aria-label={t("failures.of", { count: row.failed, workflow: row.slug })}
                     className={cn("hit-area", textLink, "font-medium text-status-failed")}
                   >
