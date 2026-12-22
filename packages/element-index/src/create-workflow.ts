@@ -376,6 +376,51 @@ function httpCodeOf(trigger: NewTrigger) {
 }
 
 /**
+ * The method of a controller that serves the route of a workflow, its decorators aside: what it
+ * takes from the request, by the method and the path, and the run it asks of `Workflows`.
+ */
+export function handlerOf(
+  route: {
+    handler: string;
+    className: string;
+    input: string;
+    method: NewRouteMethod;
+    path: string;
+    /** The field of the controller that holds `Workflows`. */
+    field: string;
+  },
+  unit: string,
+) {
+  const { handler, className, input, method, path, field } = route;
+  const from = WITH_BODY.has(method) ? "Body" : "Query";
+  const value = from === "Body" ? "body" : "query";
+  const parameters = pathParametersOf(path);
+  if (parameters.length === 0) {
+    return [
+      `async ${handler}(@${from}({ schema: ${input} }) ${value}: z.output<typeof ${input}>) {`,
+      `${unit}return this.${field}.run(${className}, ${value});`,
+      "}",
+    ];
+  }
+  // The path gives its parameters, the body or the query the rest of the input: both are
+  // derived from the input, so a field added to it later reaches the route without a change.
+  // From its fields alone, as zod cuts no object that has a rule of its own (« Contrainte sur
+  // l'ensemble »): the app would not start. `Workflows.run` checks the whole, rules included.
+  const fields = `z.object(${input}.shape)`;
+  const picked = `{ ${parameters.map((name) => `${name}: true`).join(", ")} }`;
+  const names = parameters.map((name) => quoted(name)).join(" | ");
+  const output = `z.output<typeof ${input}>`;
+  return [
+    `async ${handler}(`,
+    `${unit}@Param({ schema: ${fields}.pick(${picked}) }) params: Pick<${output}, ${names}>,`,
+    `${unit}@${from}({ schema: ${fields}.omit(${picked}) }) ${value}: Omit<${output}, ${names}>,`,
+    ") {",
+    `${unit}return this.${field}.run(${className}, { ...${value}, ...params });`,
+    "}",
+  ];
+}
+
+/**
  * The route of `workflow` at the end of the class of a controller, which receives `Workflows` in
  * its constructor, one made when it has none: whether it was made. Its imports are not written:
  * the caller writes them.
@@ -426,9 +471,6 @@ function routeIn(
     const open = body.firstChild!;
     writer.change(open.to, open.to, `\n${made}\n`);
   }
-  const from = WITH_BODY.has(method) ? "Body" : "Query";
-  const value = from === "Body" ? "body" : "query";
-  const parameters = pathParametersOf(path);
   const code = httpCodeOf(workflow.trigger);
   const decorators = [
     // Its name and its documentation, read in the decorator of the workflow when the app starts:
@@ -438,33 +480,10 @@ function routeIn(
     ...(code === undefined ? [] : [`@HttpCode(${code})`]),
     ...(guardsRoute(workflow, keyed) ? ["@ForKey()"] : []),
   ];
-  let route: string[];
-  if (parameters.length === 0) {
-    route = [
-      ...decorators,
-      `async ${handler}(@${from}({ schema: ${input} }) ${value}: z.output<typeof ${input}>) {`,
-      `${unit}return this.${field}.run(${className}, ${value});`,
-      "}",
-    ];
-  } else {
-    // The path gives its parameters, the body or the query the rest of the input: both are
-    // derived from the input, so a field added to it later reaches the route without a change.
-    // From its fields alone, as zod cuts no object that has a rule of its own (« Contrainte sur
-    // l'ensemble »): the app would not start. `Workflows.run` checks the whole, rules included.
-    const fields = `z.object(${input}.shape)`;
-    const picked = `{ ${parameters.map((name) => `${name}: true`).join(", ")} }`;
-    const names = parameters.map((name) => quoted(name)).join(" | ");
-    const output = `z.output<typeof ${input}>`;
-    route = [
-      ...decorators,
-      `async ${handler}(`,
-      `${unit}@Param({ schema: ${fields}.pick(${picked}) }) params: Pick<${output}, ${names}>,`,
-      `${unit}@${from}({ schema: ${fields}.omit(${picked}) }) ${value}: Omit<${output}, ${names}>,`,
-      ") {",
-      `${unit}return this.${field}.run(${className}, { ...${value}, ...params });`,
-      "}",
-    ];
-  }
+  let route = [
+    ...decorators,
+    ...handlerOf({ handler, className, input, method, path, field }, unit),
+  ];
   route = route.map((line) => `${unit}${line}`);
   // After the last member, a blank line between; in an empty class, after the constructor made.
   const close = body.lastChild!;
