@@ -34,7 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      code: ${{ steps.plan.outputs.code }}
+      image: ${{ steps.plan.outputs.image }}
+      bootstrap: ${{ steps.plan.outputs.bootstrap }}
       web: ${{ steps.plan.outputs.web }}
       e2e: ${{ steps.plan.outputs.e2e }}
       generator: ${{ steps.plan.outputs.generator }}
@@ -164,8 +165,10 @@ jobs:
 
   # Every page of the console in Chromium, WebKit and Firefox (apps/e2e/README.md): about 32 minutes
   # of tests on one of these machines, so each of several runs its part, in 4 to 7 minutes.
+  # After `ci`: a pull request that does not lint, compile or pass its tests does not take six
+  # runners for this. A red `ci` skips these parts, and `gate` still fails on `ci` itself.
   e2e:
-    needs: changes
+    needs: [changes, ci]
     # Not on dev: what reaches dev passed it in its pull request.
     if: needs.changes.outputs.e2e == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
@@ -210,7 +213,7 @@ jobs:
   # secrets of its own, starts the infrastructure and migrates. Nothing comes from the job.
   bootstrap:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
+    if: needs.changes.outputs.bootstrap == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -242,7 +245,7 @@ jobs:
   # serves the app through Caddy.
   images:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
+    if: needs.changes.outputs.image == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
