@@ -59,8 +59,8 @@ decides from what it read there, in one step or from one to another. It says not
 read: a query written as code, a step of a function in another file. `turnProblems` makes a warning of it
 (`read-then-write`), for an HTTP workflow without `oneAtATime`.
 
-**The outline of a workflow**, in the order of its code: each step, sleep, wait, emit, group, `try` and
-rollback, with the key the journal keeps (`shipping.try.label`, `undo:shipping.try.label.cancel_label`,
+**The outline of a workflow**, in the order of its code: each step, sleep, wait, emit, group, transaction,
+`try` and rollback, with the key the journal keeps (`shipping.try.label`, `undo:shipping.try.label.cancel_label`,
 `survey.*.ask` in a loop); what each step does (an HTTP call, a function, a transaction, code); the
 conditions, the loops, the failures (`WorkflowError`) and the response. The rest is code, with its lines.
 
@@ -128,12 +128,13 @@ the API format the whole file, as its project does.
   wait, `failure` of a Fail, `scope` of a Rollback. An option without a value goes, and the object goes with
   its last option.
 - **`rename`**: the method of a step, its calls and the `undo: "…"` that name it; or the key of a step
-  written in place, a group, a sleep or a wait.
+  written in place, a group, a transaction, a sleep or a wait.
 - **`remove`**: the part, the comments just above it and on its line, the step methods that nothing calls
   any more with what undoes them, and the imported names that nothing reads any more.
 - **`insert`**: a new part (`NewPart`) at a place (`PartPlace`): `{ after }` a part, `{ first: "run" }`,
   `{ first, branch }` at the top of a block of a part, created if missing, or `{ last: "run" }`, before the
-  return or the failure that ends it.
+  return or the failure that ends it. A pause, a wait, a launch and a transaction are refused in a
+  transaction, however deep (ADR 0062).
 - **The settings of the workflow** (`WorkflowEdit`): `workflow-name`, `workflow-description`,
   `workflow-rollback`, and `workflow-event`, which changes the event, its schema wherever this workflow and
   the types of the file read it, and the imports. The slug does not change: the runs in progress and the

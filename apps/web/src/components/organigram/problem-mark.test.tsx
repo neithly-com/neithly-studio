@@ -52,7 +52,12 @@ test("(#509) a part with no problem in it has no mark", async () => {
   await expect.element(page.getByRole("img")).not.toBeInTheDocument();
 });
 
-test("(#509) a block has no mark for what is in its parts", async () => {
-  await shown(group, [problem("error", 20)]);
-  await expect.element(page.getByRole("img")).not.toBeInTheDocument();
-});
+const loop: OutlineNode = { kind: "for", at: group.at, over: "input.lines", body: [code] };
+
+test.each([group, loop])(
+  "(#509) a block has no mark for what is in its parts: $kind",
+  async (block) => {
+    await shown(block, [problem("error", 20)]);
+    await expect.element(page.getByRole("img")).not.toBeInTheDocument();
+  },
+);
