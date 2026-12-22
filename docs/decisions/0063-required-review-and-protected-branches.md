@@ -27,7 +27,8 @@ reviews made on the owner's machine can come from another account, `eunbi[bot]`.
 4. **From whom.** The repository is public and anyone may post a review: only those who can push to it
    count, and `eunbi[bot]`.
 5. **In the merge queue too.** GitHub requires the status on the commit the queue tests, so the workflow
-   reads the verdict of the pull request again and writes it there. Each push to `dev` also reads every
+   reads the verdict of the pull request again and writes it there. A refusal given while the pull
+   request is in the queue is written there too. Each push to `dev` also reads every
    open pull request, which makes up for a missed event and for the forks, whose own token cannot write.
 6. **The promotions are not concerned.** They do not target `dev`: they gather reviewed pull requests.
 7. **`staging`** refuses a forced push and its deletion. It still moves by a direct push, since a
@@ -54,6 +55,11 @@ reviews made on the owner's machine can come from another account, `eunbi[bot]`.
 - A verdict written by an agent that did not review still passes: they share one account. The status
   proves that a verdict was given on this commit, not who gave it.
 - `main` no longer receives fast-forwards: it has a merge commit per promotion that `staging` does not.
+- The workflow runs the script of `dev`, so a pull request that changes the script does not judge itself
+  with it. The workflow file still comes from the pull request, as GitHub does for these events: a
+  change of `review.yml` deserves a careful review.
+- An approved pull request from a fork waits for the next push to `dev` to get its status. Running the
+  last `Review` run of `dev` again gives it at once.
 - The rules live in the settings of GitHub, not in the repository: changing them leaves no commit.
 - `scripts/release.ts` writes the changelog straight to `dev`, which the merge queue already refused
   before this decision. If it goes through a pull request, that one needs an approval as any other.

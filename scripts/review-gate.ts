@@ -125,26 +125,35 @@ async function trustedAmong(repository: string, logins: ReadonlySet<string>) {
   return trusted;
 }
 
-/** Writes the status of a pull request on its last commit, or on the commit the queue tests. */
+/**
+ * Writes the status of a pull request on its last commit, or on the one the queue tests. It reads
+ * again after it writes, until nothing is left to write: a review posted meanwhile has a run of its
+ * own, whose status this one may have replaced with an older verdict.
+ */
 async function report(repository: string, pull: PullRequest, queued?: string) {
-  const reviews = (await all<Review>(`repos/${repository}/pulls/${pull.number}/reviews`)).filter(
-    (review) => review.commit_id === pull.head.sha && verdictOf(review) !== undefined,
-  );
-  const authors = new Set(reviews.flatMap((review) => review.user?.login ?? []));
-  const verdict = verdictOn(pull.head.sha, reviews, await trustedAmong(repository, authors));
-
   const commit = queued ?? pull.head.sha;
-  const { statuses } = await github<{ statuses: { context: string; state: string }[] }>(
-    `repos/${repository}/commits/${commit}/status?per_page=100`,
-  );
-  const current = statuses.find((status) => status.context === CONTEXT)?.state;
-  const status = statusToWrite(verdict, current, queued !== undefined);
-  console.log(`#${pull.number} ${commit}: ${verdict ?? "no verdict"}, ${status?.state ?? "kept"}`);
-  if (!status) return;
-  await github(`repos/${repository}/statuses/${commit}`, {
-    method: "POST",
-    body: JSON.stringify({ ...status, context: CONTEXT }),
-  });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const reviews = (await all<Review>(`repos/${repository}/pulls/${pull.number}/reviews`)).filter(
+      (review) => review.commit_id === pull.head.sha && verdictOf(review) !== undefined,
+    );
+    const authors = new Set(reviews.flatMap((review) => review.user?.login ?? []));
+    const verdict = verdictOn(pull.head.sha, reviews, await trustedAmong(repository, authors));
+
+    const { statuses } = await github<{ statuses: { context: string; state: string }[] }>(
+      `repos/${repository}/commits/${commit}/status?per_page=100`,
+    );
+    const current = statuses.find((status) => status.context === CONTEXT)?.state;
+    const status = statusToWrite(verdict, current, queued !== undefined);
+    console.log(
+      `#${pull.number} ${commit}: ${verdict ?? "no verdict"}, ${status?.state ?? "kept"}`,
+    );
+    if (!status) return;
+    await github(`repos/${repository}/statuses/${commit}`, {
+      method: "POST",
+      body: JSON.stringify({ ...status, context: CONTEXT }),
+    });
+  }
+  throw new Error(`The status of ${commit} does not settle`);
 }
 
 async function main() {
@@ -162,11 +171,23 @@ async function main() {
     await report(repository, await read(number), head_sha);
   } else if (event.pull_request) {
     // Read again: the event may be older than the last push.
-    await report(repository, await read(event.pull_request.number));
+    const pull = await read(event.pull_request.number);
+    await report(repository, pull);
+    // Already in the queue: a refusal must reach the commits that the queue tests.
+    const branches = await github<{ object: { sha: string } }[]>(
+      `repos/${repository}/git/matching-refs/heads/gh-readonly-queue/dev/pr-${pull.number}-`,
+    );
+    for (const { object } of branches) await report(repository, pull, object.sha);
   } else {
     // A push to dev: every open pull request, which makes up for a missed event.
     for (const pull of await all<PullRequest>(`repos/${repository}/pulls?state=open&base=dev`)) {
-      await report(repository, pull);
+      try {
+        await report(repository, pull);
+      } catch (error) {
+        // The others are still read; the run ends in error.
+        console.error(`#${pull.number}: ${String(error)}`);
+        process.exitCode = 1;
+      }
     }
   }
 }

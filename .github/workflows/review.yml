@@ -39,6 +39,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # The script of dev, never that of the pull request, which could approve itself.
+          ref: dev
           sparse-checkout: scripts/review-gate.ts
           sparse-checkout-cone-mode: false
 
