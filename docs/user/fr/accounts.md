@@ -17,7 +17,8 @@ Un admin ouvre **Personnes** dans la barre latérale. Chaque personne a un rôle
 
 - **Admin** voit tous les projets, en crée et gère les personnes. Il en reste toujours un au moins.
 - **Développeur** modifie le code, déploie et agit sur les runs de ses projets.
-- **Lecteur** lit ses projets et ne change rien.
+- **Lecteur** lit ses projets et ne change rien : les pages montrent tout ce qu'elles contiennent, avec la
+  mention **Lecture seule** en haut, sans les boutons qui écrivent.
 
 Un développeur ou un lecteur ne voit que les projets qu'un admin lui donne : les autres ne sont nulle
 part dans sa console. Seul un admin crée un projet.

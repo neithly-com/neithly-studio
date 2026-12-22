@@ -1,4 +1,6 @@
 {
+  "readOnly": "Read only",
+  "readOnlyHint": "Your role, Reader, sees all of this project and changes nothing in it.",
   "productHome": "{{name}}, home page",
   "nav": {
     "label": "Navigation",

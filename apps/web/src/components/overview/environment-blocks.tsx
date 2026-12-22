@@ -19,6 +19,7 @@ import { Time } from "#src/components/time";
 import { CutText } from "#src/components/ui/cut-text";
 import { Summary } from "#src/components/ui/disclosure";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
+import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { awaitsTheTool } from "#src/lib/applications-read";
 import { connectedDeployments, problemSaid, uncountedOf } from "#src/lib/environment";
@@ -31,6 +32,7 @@ import {
   workflowsLink,
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
+import { useCanWrite } from "#src/lib/rights";
 import { isOutboxLate } from "#src/lib/runs/engine";
 import { useNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
@@ -339,6 +341,7 @@ export function ApplicationCards({
   health: EnvironmentHealth;
 }) {
   const { t } = useTranslation(["dashboard", "common"]);
+  const canWrite = useCanWrite();
   const environment = project.environments.find((candidate) => candidate.id === ids.environmentId);
   const dayBefore = useDayBefore(ids, health);
   // From revision 8, the runs of each API by the hour (P6 A); its tiles before (P6 B).
@@ -391,13 +394,15 @@ export function ApplicationCards({
                     {t("cards.notDeployedIn", { environment: environmentName })}
                   </p>
                   {awaited === undefined ? (
-                    <Link
-                      {...environmentSettingsLink(ids)}
-                      hash={application.slug}
-                      className={cn("hit-area self-start text-sm", sentenceLink)}
-                    >
-                      {t("cards.addAddress")}
-                    </Link>
+                    <WritersOnly>
+                      <Link
+                        {...environmentSettingsLink(ids)}
+                        hash={application.slug}
+                        className={cn("hit-area self-start text-sm", sentenceLink)}
+                      >
+                        {t("cards.addAddress")}
+                      </Link>
+                    </WritersOnly>
                   ) : (
                     <p className="text-sm text-muted-foreground">{awaited}</p>
                   )}
@@ -421,15 +426,17 @@ export function ApplicationCards({
                           <span className="block text-xs wrap-anywhere">{state.message}</span>
                         )}
                       </p>
-                      {state.state === "refused" && environment?.deployedByTool !== true && (
-                        <Link
-                          {...environmentSettingsLink(ids)}
-                          hash={application.slug}
-                          className={cn("hit-area self-start", sentenceLink)}
-                        >
-                          {t("cards.replaceKey", { name: application.name })}
-                        </Link>
-                      )}
+                      {state.state === "refused" &&
+                        environment?.deployedByTool !== true &&
+                        canWrite && (
+                          <Link
+                            {...environmentSettingsLink(ids)}
+                            hash={application.slug}
+                            className={cn("hit-area self-start", sentenceLink)}
+                          >
+                            {t("cards.replaceKey", { name: application.name })}
+                          </Link>
+                        )}
                     </div>
                   ) : application.type === "web" ? (
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">

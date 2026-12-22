@@ -193,7 +193,7 @@ export function DeleteFileDialog({
         if (!sending) onOpenChange(next);
       }}
       finalFocus={finalFocus}
-      className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] flex-col gap-3 p-5"
+      className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] flex-col gap-4 p-5"
     >
       <ConfirmHeading
         title={
