@@ -5181,6 +5181,16 @@ export const parcelsTable = snakeCase.table("parcels", {
     const addPiece = (id: string, piece: string) =>
       api().post(`/projects/${id}/repository/pieces`).send({ branch: "main", piece });
 
+    // No workflow nor table: its manifest has no engine, and was read as that of a site.
+    it("reads the first API of a project with no engine as an API once committed", async () => {
+      const id = await withAnApi();
+
+      const { applications, kinds } = await read(id);
+
+      expect(applications).toEqual([expect.objectContaining({ slug: "billing", type: "api" })]);
+      expect(Object.values(kinds)).toEqual(["nestjs"]);
+    });
+
     // « New table » in a project with no application, then « New application » (test-nocode).
     it("takes a first application on a database still in drafts", async () => {
       const id = await started([]);

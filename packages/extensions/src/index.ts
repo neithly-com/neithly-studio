@@ -41,8 +41,13 @@ export type AppKind = {
    * How its folder is recognised without saying it: by the dependencies of its manifest, all of
    * them needed. The kinds are tried in their order in `APP_KINDS`: the more specific first. A
    * kind without it is recognised only when the manifest names it (`kindOfManifest`).
+   * `or`: another set of dependencies, all of them needed too, that tells the kind as well.
    */
-  detect?: { manifest: "package.json"; dependencies: readonly string[] };
+  detect?: {
+    manifest: "package.json";
+    dependencies: readonly string[];
+    or?: readonly string[] | undefined;
+  };
   /**
    * How Dev runs it from its folder, once the project is built: none, Dev does not run it. A
    * command is its program then its arguments; `node` is the executor's own Node.
@@ -114,7 +119,13 @@ const nestjs: AppKind = {
   family: "api",
   language: "typescript",
   capabilities: ["admin"],
-  detect: { manifest: "package.json", dependencies: ["@nestjs/core", "@repo/workflow"] },
+  detect: {
+    manifest: "package.json",
+    dependencies: ["@nestjs/core", "@repo/workflow"],
+    // An API of a project with no engine (ADR 0025): it lists `vite`, for its tests, and would
+    // be read as a site.
+    or: ["@nestjs/core", "@repo/env"],
+  },
   run: {
     built: "dist/main.js",
     start: ["node", "dist/main.js"],
@@ -166,7 +177,9 @@ export function detectKind(
     (kind) =>
       kind.detect !== undefined &&
       kind.detect.manifest === manifest &&
-      kind.detect.dependencies.every((name) => dependencies.has(name)),
+      [kind.detect.dependencies, kind.detect.or].some((names) =>
+        names?.every((name) => dependencies.has(name)),
+      ),
   );
 }
 
