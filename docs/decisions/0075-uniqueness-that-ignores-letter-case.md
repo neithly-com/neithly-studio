@@ -1,4 +1,4 @@
-# 0073. A uniqueness that ignores letter case is an index over lower()
+# 0075. A uniqueness that ignores letter case is an index over lower()
 
 Date: 22 December 2026. Status: accepted.
 
@@ -6,7 +6,7 @@ Date: 22 December 2026. Status: accepted.
 
 A generated API accepted `contact@…` and `Contact@…` as two values of a unique column, and nothing
 in the editor could forbid it (test of the generated apps outside the tool, #1173). The owner
-approved a box « Ignore letter case » under « Unique » for text columns.
+approved offering « Ignore letter case » for text columns.
 
 ## Decision
 
