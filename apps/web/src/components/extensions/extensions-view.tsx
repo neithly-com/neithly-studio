@@ -1,7 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { EXTENSION_TIERS } from "@repo/schemas";
 import { useNavigate } from "@tanstack/react-router";
-import { PackagePlus, Puzzle } from "lucide-react";
+import { PackagePlus } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -12,12 +12,12 @@ import { ExtensionCard } from "#src/components/extensions/extension-card";
 import { ImportExtensionDialog } from "#src/components/extensions/import-extension-dialog";
 import { listingOf } from "#src/components/extensions/listing";
 import { MarketplaceView } from "#src/components/extensions/marketplace";
-import { SearchField } from "#src/components/list-head";
+import { FacetMenu } from "#src/components/facet-menu";
+import { ListHead, SearchField } from "#src/components/list-head";
 import { QueryState, StaleNotice, toolFailed } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
 import { TabList } from "#src/components/ui/page-tabs";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -159,10 +159,6 @@ function Installed({
       (tiers.length === 0 || tiers.includes(extension.tier)) &&
       (filters.type === undefined || extension.type === filters.type),
   );
-  const toggleTier = (tier: ExtensionItem["tier"], pressed: boolean) => {
-    const next = pressed ? [...tiers, tier] : tiers.filter((other) => other !== tier);
-    onFilters({ tier: next.length > 0 ? next : undefined });
-  };
   const filtered = words.length > 0 || tiers.length > 0 || filters.type !== undefined;
   const clear = () => {
     setQuery("");
@@ -190,41 +186,50 @@ function Installed({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <SearchField
-          label={t("search")}
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            onFilters({ q: value === "" ? undefined : value });
-          }}
-        />
-        <Button className="ml-auto" onClick={onImport}>
-          <PackagePlus aria-hidden /> {t("import")}
-        </Button>
-      </div>
-      <div
-        role="group"
-        aria-label={t("filters.label")}
-        className="flex min-w-0 flex-wrap items-center gap-2"
-      >
-        <ToggleChip
-          pressed={filters.type === "app-kind"}
-          onPressedChange={(pressed) => onFilters({ type: pressed ? "app-kind" : undefined })}
-        >
-          <Puzzle aria-hidden className="size-3" />
-          {t("filters.appKinds")}
-        </ToggleChip>
-        {EXTENSION_TIERS.map((tier) => (
-          <ToggleChip
-            key={tier}
-            pressed={tiers.includes(tier)}
-            onPressedChange={(pressed) => toggleTier(tier, pressed)}
-          >
-            {t(`filters.${tier}`)}
-          </ToggleChip>
-        ))}
-      </div>
+      <ListHead
+        search={
+          <SearchField
+            label={t("search")}
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              onFilters({ q: value === "" ? undefined : value });
+            }}
+          />
+        }
+        aside={
+          <Button onClick={onImport}>
+            <PackagePlus aria-hidden /> {t("import")}
+          </Button>
+        }
+        filters={
+          <>
+            <FacetMenu
+              single
+              label={t("filters.type")}
+              values={filters.type === undefined ? [] : [filters.type]}
+              options={[{ value: "app-kind", label: t("filters.appKinds") }]}
+              onChange={([type]) => onFilters({ type: type === "app-kind" ? type : undefined })}
+            />
+            <FacetMenu
+              label={t("filters.tier")}
+              values={tiers}
+              options={EXTENSION_TIERS.map((tier) => ({
+                value: tier,
+                label: t(`filters.${tier}`),
+              }))}
+              onChange={(values) =>
+                onFilters({
+                  tier:
+                    values.length > 0
+                      ? EXTENSION_TIERS.filter((tier) => values.includes(tier))
+                      : undefined,
+                })
+              }
+            />
+          </>
+        }
+      />
       {unread > 0 && (
         <p role="note" className="text-sm text-muted-foreground">
           {t("unread", { count: unread })}

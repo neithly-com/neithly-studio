@@ -21,12 +21,13 @@ Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project pr
 3. Weigh 2 or 3 options: pros, cons, cost to build and to maintain.
 4. Pick one and write the ADR yourself in the repo, following the existing ADR format and the next free number.
 5. **Major impact → stop and ask the owner before going further.** Major means: data model change or non-trivial migration, public API contract change, adding or dropping a structural dependency, infrastructure or deployment change, or a decision that is hard to undo. Present the chosen option and the main alternative in a few lines and wait for his answer.
-6. Otherwise implement right away:
+   **UI change → mockup first.** If anything the user sees changes (screen, component, layout, style, displayed text, state), however small, follow `<second-brain>/resources/dev/maquettes-ui.md`: unless your prompt says the owner approved a mockup of this change, build the mockup outside the repo, write no UI code, and stop. Return the mockup's path and what changes; the main session shows it to the owner.
+6. Otherwise, or once approved, implement:
    - branch from the up-to-date integration branch (**profile: branches**) following **profile: branch naming**; never commit to a long-lived branch directly;
    - stay in scope; one commit per logical change, Conventional Commits;
    - write tests **together with** the code: unit and integration tests for any new or changed logic. Write the e2e test too, unless **profile: e2e owner** says the `e2e` agent owns them;
    - run the full check (**profile: commands → check**).
-7. Open the PR to the integration branch (or to the parent feature branch for a task of a large feature, per the profile) with the required description sections (`<second-brain>/resources/dev/conventions-git.md`), linking the ADR.
+7. Open the PR to the integration branch (or to the parent feature branch for a task of a large feature, per the profile) with the required description sections (`<second-brain>/resources/dev/conventions-git.md`), linking the ADR. If the UI changes, state "UI mockup approved by the owner" and what it showed, with no private link.
 8. If the decision applies to several projects, also add a note in `decisions/` of the second brain (`<second-brain>/decisions`, template `templates/decision.md`, written in French like every note there), and push it there. If the second brain is not reachable, put the note's text in your report instead.
 9. Report: ADR, PR link, and the follow-up agents to run (subagents cannot call each other; the main session runs them), following **profile: agent chain**.
 

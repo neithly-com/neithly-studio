@@ -94,3 +94,7 @@ Dev is deployed by the tool, on its own server: its applications are always conn
 | Address blocked   | `ENVIRONMENT_ADDRESSES` of the tool forbids it                                          |
 | Other application | Two addresses are swapped                                                               |
 | Old version       | [Update the code of the tool](branches.md#updating-the-code-of-the-tool) in the project |
+
+## An environment with no application connected
+
+When no application is deployed in an environment, its dashboard, workflows, flow, events, database and monitoring pages say so in the middle of the page, with a button that opens the settings of the environment, where you add the address of an application. A project with no application at all sends you to the editor to create one.

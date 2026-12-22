@@ -508,7 +508,6 @@ describe("the monitoring of an environment", () => {
   });
 
   it.each([
-    ["dev", "Aucune API déployée : pas de runs à compter."],
     ["staging", "Aucune API ne répond : les runs ne se lisent pas."],
     [
       "local",
@@ -533,6 +532,18 @@ describe("the monitoring of an environment", () => {
       expect(asked).toEqual([]);
     },
   );
+
+  it("says in the middle of the page, with the way to connect one, that no application is deployed", async () => {
+    const screen = await renderApp(pageOf("dev"));
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Aucune application n'est reliée dans Dev" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Relier une application" }))
+      .toHaveAttribute("href", "/projects/boutique/environments/dev/settings");
+    expect(screen.getByRole("region", { name: "Runs par heure, 24 h" }).elements()).toEqual([]);
+  });
 
   it("keeps the applications it checked when a check fails, without the counts", async () => {
     let fail = false;

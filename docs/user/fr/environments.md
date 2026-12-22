@@ -95,3 +95,7 @@ Dev est déployé par l'outil, sur son propre serveur : ses applications sont to
 | Adresse bloquée   | `ENVIRONMENT_ADDRESSES` de l'outil l'interdit                                                |
 | Autre application | Deux adresses sont inversées                                                                 |
 | Version ancienne  | [Mettez à jour le code de l'outil](branches.md#updating-the-code-of-the-tool) dans le projet |
+
+## Un environnement sans application reliée
+
+Quand aucune application n'est déployée dans un environnement, son tableau de bord, ses workflows, son flux, ses événements, sa base de données et son monitoring le disent au milieu de la page, avec un bouton qui ouvre les réglages de l'environnement, où l'on ajoute l'adresse d'une application. Un projet sans aucune application renvoie vers l'éditeur pour en créer une.

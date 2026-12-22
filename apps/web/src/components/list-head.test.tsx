@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { ListHead, SearchField } from "#src/components/list-head";
+import { Button } from "#src/components/ui/button";
+import { Segmented } from "#src/components/ui/segmented";
 
 describe("the head of a list page", () => {
   it("puts the title, the search and the action on one line, the filters under, the note at their end", async () => {
@@ -34,5 +36,36 @@ describe("the head of a list page", () => {
     const screen = await render(<ListHead title="Flow" />);
     await expect.element(screen.getByRole("heading", { name: "Flow" })).toBeVisible();
     expect(screen.container.querySelector("div > div:nth-child(2)")).toBeNull();
+  });
+
+  it("draws the search, the views switch and the action as tall as each other", async () => {
+    const screen = await render(
+      <div style={{ width: 1000 }}>
+        <ListHead
+          title="Projets"
+          search={<SearchField label="Chercher" value="" onChange={() => {}} />}
+          aside={
+            <>
+              <Segmented
+                label="Vue"
+                value="cards"
+                options={[
+                  { value: "cards", label: "Cartes" },
+                  { value: "list", label: "Liste" },
+                ]}
+                onChange={() => {}}
+              />
+              <Button>Nouveau</Button>
+            </>
+          }
+        />
+      </div>,
+    );
+    const height = (element: Element) => element.getBoundingClientRect().height;
+    const search = height(screen.getByRole("searchbox", { name: "Chercher" }).element());
+    const views = height(screen.getByRole("group", { name: "Vue" }).element());
+    const action = height(screen.getByRole("button", { name: "Nouveau" }).element());
+    expect(views).toBeCloseTo(search, 0);
+    expect(action).toBeCloseTo(search, 0);
   });
 });

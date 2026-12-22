@@ -244,7 +244,8 @@ describe("the extensions page", () => {
 
   it("filters the cards by who stands behind them", async () => {
     const screen = await renderApp("/extensions");
-    await screen.getByRole("button", { name: "Communautaires" }).click();
+    await screen.getByRole("button", { name: "Origine tous" }).click();
+    await screen.getByRole("menuitemcheckbox", { name: "Communautaires" }).click();
 
     await expect.element(screen.getByRole("link", { name: "Django" })).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
@@ -1106,7 +1107,8 @@ describe("the marketplace", () => {
     await expect.element(screen.getByRole("link", { name: "Basic Auth" })).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
     await screen.getByRole("searchbox", { name: "Chercher dans la marketplace" }).fill("");
-    await screen.getByRole("button", { name: "Communauté" }).click();
+    await screen.getByRole("button", { name: "Rayon tous" }).click();
+    await screen.getByRole("menuitemcheckbox", { name: "Communauté" }).click();
     await expect
       .element(screen.getByText("Aucune extension de la marketplace ne correspond."))
       .toBeVisible();

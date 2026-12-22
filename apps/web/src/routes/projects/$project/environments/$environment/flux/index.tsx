@@ -15,6 +15,7 @@ import { FluxGraphView } from "#src/components/flux/graph-view";
 import { ListHead } from "#src/components/list-head";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
+import { NoApiState } from "#src/components/no-api-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { type Crumb, environmentCrumbs, PageHeader } from "#src/components/page-header";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
@@ -180,10 +181,15 @@ function FluxBody({
         ) : plan.isPending ? (
           <Loading>{t("events:loading")}</Loading>
         ) : graph.boxes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("noApplication", { name: environment.name })}
-          </p>
+          <NoApiState
+            tab="flow"
+            environment={environment.name}
+            place={place}
+            deployedByTool={environment.deployedByTool}
+            applications={project.applications.length}
+          />
         ) : model.groups.length === 0 ? (
+          // An API is deployed and describes no workflow: nothing to connect, so no state to set up.
           <p className="text-sm text-muted-foreground">{t("noApi", { name: environment.name })}</p>
         ) : query.view === "chains" ? (
           <FluxChainsView

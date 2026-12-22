@@ -7,6 +7,7 @@ import { DevDeployment } from "#src/components/dev-deployment";
 import { usePlace } from "#src/components/environment-state";
 import { LoadError, Loading, MissingEnvironment, StaleNotice } from "#src/components/load-state";
 import { LocalLink, useLocalKey } from "#src/components/local-link";
+import { NoApiState } from "#src/components/no-api-state";
 import {
   ApplicationCards,
   HealthBand,
@@ -206,38 +207,50 @@ function EnvironmentPage() {
                   : t("page.runsUnread")}
               </LoadError>
             )}
-            <HealthBand ids={ids} health={data} />
-            {/* Local is read by the browser: the tool never calls it, nor asks it which variables it lacks. */}
-            {up && !local && <MissingVariables ids={ids} project={project} />}
-            {up && (
-              <section aria-labelledby="runs" className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <div className="flex flex-wrap items-baseline gap-x-3">
-                    <h2 id="runs" className="text-base font-semibold">
-                      {t("common:nav.runs")}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">{t("page.whatIsARun")}</p>
-                  </div>
-                  <Link {...runsLink(ids)} className={cn("hit-area text-sm", sentenceLink)}>
-                    {t("page.allRuns")}
-                  </Link>
-                </div>
-                <Tiles state={up} />
-                <RunsByApplication project={project} health={data} />
-              </section>
+            {data.environment.state === "none" ? (
+              <NoApiState
+                tab="dashboard"
+                environment={environment.name}
+                place={ids}
+                deployedByTool={environment.deployedByTool}
+                applications={project.applications.length}
+              />
+            ) : (
+              <>
+                <HealthBand ids={ids} health={data} />
+                {/* Local is read by the browser: the tool never calls it, nor asks it which variables it lacks. */}
+                {up && !local && <MissingVariables ids={ids} project={project} />}
+                {up && (
+                  <section aria-labelledby="runs" className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <div className="flex flex-wrap items-baseline gap-x-3">
+                        <h2 id="runs" className="text-base font-semibold">
+                          {t("common:nav.runs")}
+                        </h2>
+                        <p className="text-sm text-muted-foreground">{t("page.whatIsARun")}</p>
+                      </div>
+                      <Link {...runsLink(ids)} className={cn("hit-area text-sm", sentenceLink)}>
+                        {t("page.allRuns")}
+                      </Link>
+                    </div>
+                    <Tiles state={up} />
+                    <RunsByApplication project={project} health={data} />
+                  </section>
+                )}
+                {/* Read live: nothing to show of them while Local sleeps. */}
+                {up && !asleep && <RunCharts ids={ids} up={up} />}
+                {/* The failures grouped by the charts from revision 8 (P5 A), the last ones before. */}
+                {up && !asleep && up.revision < STATS_REVISION && (
+                  <RecentFailures ids={ids} state={up} />
+                )}
+                <ApplicationCards
+                  project={project}
+                  ids={ids}
+                  environmentName={environment.name}
+                  health={data}
+                />
+              </>
             )}
-            {/* Read live: nothing to show of them while Local sleeps. */}
-            {up && !asleep && <RunCharts ids={ids} up={up} />}
-            {/* The failures grouped by the charts from revision 8 (P5 A), the last ones before. */}
-            {up && !asleep && up.revision < STATS_REVISION && (
-              <RecentFailures ids={ids} state={up} />
-            )}
-            <ApplicationCards
-              project={project}
-              ids={ids}
-              environmentName={environment.name}
-              health={data}
-            />
           </div>
         )}
       </PageBody>

@@ -167,6 +167,8 @@
     "title": "Code of the tool",
     "hint": "The tool wrote the workflow engine, the admin API and the configuration of the project. When they evolve, a branch brings the new code and keeps your changes.",
     "description": "The tool compares what it had written, what it writes today and what you made of it. The result goes to a branch of its own, for you to review and merge: nothing changes before.",
+    "howItWorks": "How it works",
+    "conflictsTitle": "To settle",
     "branch": "Branch to update",
     "reading": "Comparing with today's code…",
     "unreadable": "The code of the tool could not be compared. {{reason}}",
@@ -193,6 +195,7 @@
     "stakes": {
       "title": "What this update touches",
       "since": "The tool last wrote its code in <code>{{branch}}</code> <when/>.",
+      "riskTitle": "Higher risk",
       "take": "If you take it:",
       "leave": "If you do not:",
       "engine": {
@@ -225,11 +228,11 @@
         "take": "they change as listed below.",
         "leave": "they stay as they are."
       },
-      "riskConflicts_one": "Higher risk: {{count, number}} file was changed by you and by the tool. Settle it below; the branch is made only then.",
-      "riskConflicts_other": "Higher risk: {{count, number}} files were changed by you and by the tool. Settle each below; the branch is made only then.",
-      "riskMigrations": "Higher risk: a database migration comes with it. Review it in the editor before merging.",
-      "riskBoth_one": "Higher risk: {{count, number}} file was changed by you and by the tool, and a database migration comes with it. Settle the file below, and review the migration in the editor before merging.",
-      "riskBoth_other": "Higher risk: {{count, number}} files were changed by you and by the tool, and a database migration comes with it. Settle each below, and review the migration in the editor before merging."
+      "riskConflicts_one": "{{count, number}} file was changed by you and by the tool. Settle it below; the branch is made only then.",
+      "riskConflicts_other": "{{count, number}} files were changed by you and by the tool. Settle each below; the branch is made only then.",
+      "riskMigrations": "A database migration comes with it. Review it in the editor before merging.",
+      "riskBoth_one": "{{count, number}} file was changed by you and by the tool, and a database migration comes with it. Settle the file below, and review the migration in the editor before merging.",
+      "riskBoth_other": "{{count, number}} files were changed by you and by the tool, and a database migration comes with it. Settle each below, and review the migration in the editor before merging."
     },
     "noRepository": "The project has no repository yet: the tool's code is written with it.",
     "noBranch": "The repository has no branch yet.",
