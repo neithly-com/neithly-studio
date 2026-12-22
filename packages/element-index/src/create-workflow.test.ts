@@ -251,7 +251,7 @@ export class NotifyCarrierWorkflow implements WorkflowRun<Input> {
       listed,
     );
     expect(workflow!.text).toContain(
-      "export const notifyCarrierInput = z.object({ id: z.string() });",
+      "export const notifyCarrierInput = z.object({ id: z.uuid() });",
     );
     expect(workflow!.text).toContain('route: { method: "POST", path: "/orders/:id/ship" },');
     expect(controller!.text).toContain(`  @Post("/orders/:id/ship")
@@ -303,7 +303,7 @@ export class NotifyCarrierWorkflow implements WorkflowRun<Input> {
       listed,
     );
     expect(workflow!.text).toContain(
-      "export const notifyCarrierInput = z.object({ orderId: z.string(), line: z.string() });",
+      "export const notifyCarrierInput = z.object({ orderId: z.uuid(), line: z.string() });",
     );
     expect(controller!.text).toContain(`  @Get("/orders/:orderId/lines/:line")
   async notifyCarrier(

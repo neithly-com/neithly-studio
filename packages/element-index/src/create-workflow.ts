@@ -188,9 +188,12 @@ function workflowSource(workflow: NewWorkflow) {
       "",
       `import { Workflow, type WorkflowRun } from ${quoted(DECORATOR)};`,
     );
-    // Exported: the controller validates the request with it. A parameter of the path is a text
-    // field of it, as the path gives it: its type is changed in the fields of the input.
-    const fields = pathParametersOf(path).map((name) => `${name}: z.string()`);
+    // Exported: the controller validates the request with it. A parameter of the path is a field
+    // of it, an uuid when it names a row (`:id`, `:orderId`), as the keys of the tables are: a
+    // malformed one is refused before the database. Its type is changed in the fields of the input.
+    const fields = pathParametersOf(path).map(
+      (name) => `${name}: ${/^id$|Id$/.test(name) ? "z.uuid()" : "z.string()"}`,
+    );
     declarations.push(
       `export const ${input} = z.object(${fields.length > 0 ? `{ ${fields.join(", ")} }` : "{}"});`,
       `type Input = z.output<typeof ${input}>;`,

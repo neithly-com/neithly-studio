@@ -3,6 +3,8 @@
 Date: 22 December 2026. Status: accepted, built in part (#1073): the typed calls and the runtime
 are, the editor is not. Replaces, in ADR 0051, the point that a step of a node calls
 `runExtensionNode`, and the one that the runtime of the extensions is copied into a project once.
+ADR 0069 also writes that runtime again with the code of the signed-in users and with an update of
+the tool.
 
 ## Context
 
