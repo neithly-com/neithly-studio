@@ -4,6 +4,8 @@ export interface Credentials {
   url: string;
   /** An API key of an account (ADR 0051), sent as `Authorization: Bearer`. */
   key?: string;
+  /** Headers sent with every call, for a proxy in front of the tool. Secrets: never shown. */
+  headers?: Record<string, string>;
 }
 
 /** A call the API refused or could not answer, in a sentence for the assistant that asked. */
@@ -54,6 +56,8 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
         method: init.method,
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
         headers: {
+          // First: the headers of the server itself win.
+          ...credentials.headers,
           accept: "application/json",
           ...(init.body === undefined ? {} : { "content-type": "application/json" }),
           ...(credentials.key ? { authorization: `Bearer ${credentials.key}` } : {}),

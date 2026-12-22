@@ -92,6 +92,32 @@ the files together as drafts, and answer with the editor's problems, if any.
 
 Then the assistant fills the steps of a workflow with `write_file` and commits.
 
+## Building, checking and trying a project
+
+With writes allowed, a project can be built without the console. These act with the rights of the
+key, and the test mode runs on Dev alone, never on Staging, Production or a protected environment.
+`call_route` and `send_event` act for real on the data of Dev.
+
+| Tool                       | What it does                                                         |
+| -------------------------- | -------------------------------------------------------------------- |
+| `create_project`           | A project, its applications, its environments and its repository     |
+| `create_application`       | One more API, as drafts of a branch                                  |
+| `create_module`            | A module for a folder, imported by the one above                     |
+| `run_checks`, `run_tests`  | Starts the checks or the tests of a branch                           |
+| `list_jobs`, `get_job`     | The jobs, and one with what each step wrote (also when reading only) |
+| `get_dev`                  | What Dev runs and how its applications are (also when reading only)  |
+| `deploy_dev`               | Deploys Dev again                                                    |
+| `call_route`, `send_event` | Calls a route or emits an event on Dev, with its test mode           |
+| `read_rows`                | Rows of a table (also when reading only)                             |
+
+`create_table` also takes `unique` on a column and `indexes` over several.
+
+## Behind a proxy
+
+When a proxy guards the tool (Cloudflare Access, for one), give the headers it asks for in
+`NOCODE_HEADERS`, a JSON object: `{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}`.
+The server sends them with every call and never prints them. Keep them as secret as the key.
+
 ## The guide
 
 Ask your assistant to read the guide first: the MCP resource `nocode://guide/build-an-app`, or the
