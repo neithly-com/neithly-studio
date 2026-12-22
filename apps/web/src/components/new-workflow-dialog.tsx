@@ -97,13 +97,7 @@ export function NewWorkflowDialog({
     access: useId(),
     event: useId(),
   };
-  const elementFolder = useElementFolder({
-    projectId,
-    branch,
-    folder,
-    drafts,
-    open,
-  });
+  const elementFolder = useElementFolder({ projectId, branch, folder, drafts, open });
   const { place } = elementFolder;
   const [name, setName] = useState("");
   const [typedSlug, setTypedSlug] = useState<string>();
@@ -121,9 +115,7 @@ export function NewWorkflowDialog({
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const nameRef = useRef<HTMLInputElement>(null);
-  const pieces = useMissingPieces(projectId, branch, "engine", {
-    enabled: open,
-  });
+  const pieces = useMissingPieces(projectId, branch, "engine", { enabled: open });
 
   const slug = typedSlug ?? slugOf(name);
   const routePath = typedPath ?? `/${slug}`;
@@ -173,15 +165,8 @@ export function NewWorkflowDialog({
       trigger === "http"
         ? { type: "http", method, path: routePath, status, access }
         : trigger === "cron"
-          ? {
-              type: "cron",
-              schedule: cronOf(schedule),
-              timezone: schedule.timezone,
-            }
-          : {
-              type: "event",
-              event: event ?? { name: "", variable: "", path: "" },
-            },
+          ? { type: "cron", schedule: cronOf(schedule), timezone: schedule.timezone }
+          : { type: "event", event: event ?? { name: "", variable: "", path: "" } },
   };
   // Whether the project serves `ForKey`: one made before it has no key to ask for.
   const keyed = useServesKey({
@@ -414,21 +399,9 @@ export function NewWorkflowDialog({
             label={t("workflow.trigger")}
             value={trigger}
             options={[
-              {
-                value: "http",
-                label: t("workflow.request"),
-                icon: <Globe aria-hidden />,
-              },
-              {
-                value: "event",
-                label: t("workflow.event"),
-                icon: <Zap aria-hidden />,
-              },
-              {
-                value: "cron",
-                label: t("workflow.scheduled"),
-                icon: <Clock aria-hidden />,
-              },
+              { value: "http", label: t("workflow.request"), icon: <Globe aria-hidden /> },
+              { value: "event", label: t("workflow.event"), icon: <Zap aria-hidden /> },
+              { value: "cron", label: t("workflow.scheduled"), icon: <Clock aria-hidden /> },
             ]}
             onChange={setTrigger}
           />

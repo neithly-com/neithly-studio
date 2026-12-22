@@ -180,12 +180,7 @@ const apiPlan: EnvironmentPlan = {
           version: 1,
           inRequest: false,
           versions: [
-            {
-              version: 1,
-              trigger: { type: "event", event: "order.paid" },
-              emits: [],
-              waits: [],
-            },
+            { version: 1, trigger: { type: "event", event: "order.paid" }, emits: [], waits: [] },
           ],
         })),
         events: [{ name: "order.paid", label: null }],
@@ -237,13 +232,7 @@ describe("the dashboard of an environment", () => {
         HttpResponse.json({
           ...health,
           applications: [
-            {
-              applicationId: SITE,
-              self: null,
-              revision: null,
-              figures: null,
-              ...site,
-            },
+            { applicationId: SITE, self: null, revision: null, figures: null, ...site },
           ],
           environment: { state: "none" },
         }),
@@ -286,12 +275,7 @@ describe("the dashboard of an environment", () => {
             declared: 4,
             missing: ["STRIPE_KEY", "SMTP_URL"],
           },
-          {
-            applicationId: SHIPPING,
-            state: "checked",
-            declared: 2,
-            missing: [],
-          },
+          { applicationId: SHIPPING, state: "checked", declared: 2, missing: [] },
         ],
       }),
     );
@@ -316,14 +300,7 @@ describe("the dashboard of an environment", () => {
     worker.use(
       getReadEnvironmentVariablesMockHandler({
         branch: "main",
-        applications: [
-          {
-            applicationId: MAIN_API,
-            state: "checked",
-            declared: 4,
-            missing: [],
-          },
-        ],
+        applications: [{ applicationId: MAIN_API, state: "checked", declared: 4, missing: [] }],
       }),
     );
     const screen = await renderApp(page);
@@ -433,11 +410,7 @@ describe("the dashboard of an environment", () => {
             }
           : {
               status: {},
-              workflow: {
-                "fulfill-order": 7,
-                "ship-order": 2,
-                "label-order": 40,
-              },
+              workflow: { "fulfill-order": 7, "ship-order": 2, "label-order": 40 },
               version: {},
             };
       }),
@@ -645,10 +618,7 @@ describe("the dashboard of an environment", () => {
         ...health,
         environment: {
           ...up,
-          outbox: {
-            pending: 2,
-            oldest: new Date(Date.now() - 20_000).toISOString(),
-          },
+          outbox: { pending: 2, oldest: new Date(Date.now() - 20_000).toISOString() },
         },
       }),
     );
@@ -696,10 +666,7 @@ describe("the dashboard of an environment", () => {
       getReadEnvironmentHealthMockHandler({
         ...health,
         applications: [{ ...health.applications[0]!, revision: 10, figures: null }],
-        environment: {
-          state: "unread",
-          message: "connect ECONNREFUSED 127.0.0.1:3000",
-        },
+        environment: { state: "unread", message: "connect ECONNREFUSED 127.0.0.1:3000" },
       }),
     );
     const screen = await renderApp(page);
