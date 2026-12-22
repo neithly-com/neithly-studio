@@ -14,7 +14,7 @@ import {
 } from "./runtime";
 
 export type { InstalledExtension, RouteOverride } from "./runtime";
-export { NodeError, nodeRunner } from "./runtime";
+export { NodeError, nodeCalls, nodeRunner } from "./runtime";
 
 /**
  * The extensions in a NestJS application (ADR 0051). The tool writes their list in

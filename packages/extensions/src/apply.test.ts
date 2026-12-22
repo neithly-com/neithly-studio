@@ -12,6 +12,7 @@ import {
   withExtensionsModule,
 } from "./apply";
 import { extensionSchema } from "./extension";
+import { nodeFunction, nodesObject } from "./node-names";
 import { planSchema } from "./plan";
 
 const APP_MODULE = `import { Module } from "@nestjs/common";
@@ -85,6 +86,12 @@ const plan = (registration: boolean) =>
     ],
   });
 
+/** The runtime the tool gives. */
+const SDK_FILES = [
+  { path: "package.json", content: "{}\n" },
+  { path: "src/index.ts", content: "export {};\n" },
+];
+
 function install(project: Record<string, string>, more: Partial<InstallInput> = {}) {
   return planInstall({
     extension: basicAuth,
@@ -98,10 +105,7 @@ function install(project: Record<string, string>, more: Partial<InstallInput> = 
     },
     extensionFile: (path) => EXTENSION_FILES[path],
     projectFile: (path) => project[path],
-    sdkFiles: [
-      { path: "package.json", content: "{}\n" },
-      { path: "src/index.ts", content: "export {};\n" },
-    ],
+    sdkFiles: SDK_FILES,
     ...more,
   });
 }
@@ -167,6 +171,13 @@ describe("installing a module", () => {
     );
     expect(after["apps/api/src/extensions.ts"]).toContain(
       "export const runExtensionNode = nodeRunner(EXTENSIONS);",
+    );
+    // Its nodes as typed functions, under the name of the extension (ADR 0068).
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `import { type InstalledExtension, nodeCalls, nodeRunner } from "@repo/extension-sdk/nestjs";`,
+    );
+    expect(after["apps/api/src/extensions.ts"]).toContain(
+      `export const BasicAuth = nodeCalls(EXTENSIONS, "neithly-com--basic-auth", {\n  hashPassword: neithlyComBasicAuth3,\n});\n`,
     );
     expect(after["apps/api/src/app.module.ts"]).toContain(
       "imports: [ExtensionsModule.forRoot(EXTENSIONS, { services: EXTENSION_SERVICES }), EnvModule",
@@ -359,6 +370,90 @@ describe("the files the tool writes for the extensions", () => {
   });
 });
 
+describe("the runtime of the extensions in a project (ADR 0068)", () => {
+  const SDK = "packages/extension-sdk";
+  /** A project an older tool wrote the runtime of, with a file of its own formatting. */
+  const older = (): Record<string, string> => ({
+    ...applied(PROJECT, install(PROJECT).changes),
+    [`${SDK}/src/index.ts`]: "export const old = 1;\n",
+  });
+
+  it("is brought up to date by an update, a removal and a change of a route", () => {
+    const project = older();
+    const projectFile = (path: string) => project[path];
+    const slug = "neithly-com--basic-auth";
+    for (const { changes } of [
+      install(project),
+      planRemove({ slug, deleteTables: false, projectFile, sdkFiles: SDK_FILES }),
+      planOverrides({
+        slug,
+        overrides: { "POST /auth/login": { path: "/login" } },
+        projectFile,
+        sdkFiles: SDK_FILES,
+      }),
+    ]) {
+      expect(changes).toContainEqual({ path: `${SDK}/src/index.ts`, content: "export {};\n" });
+      expect(changes.map((change) => change.path)).not.toContain(`${SDK}/package.json`);
+    }
+  });
+
+  it("leaves a manifest the formatter of the project wrote its own way", () => {
+    const manifest = { name: "@repo/extension-sdk", include: ["src"] };
+    const sdkFiles = [{ path: "package.json", content: JSON.stringify(manifest, null, 2) }];
+    const project = {
+      ...PROJECT,
+      [`${SDK}/package.json`]: `{ "include": ["src"], "name": "@repo/extension-sdk" }\n`,
+    };
+    expect(
+      install(project, { sdkFiles }).changes.filter((change) => change.path.startsWith(SDK)),
+    ).toEqual([]);
+  });
+});
+
+describe("the names of the nodes of an extension (ADR 0068)", () => {
+  it("are those of the extension and of its files, as code can write them", () => {
+    expect(nodesObject("neithly-com--basic-auth")).toBe("BasicAuth");
+    // JavaScript has it: importing it would hide the other.
+    expect(nodesObject("ada--date")).toBe("DateExtension");
+    expect(nodesObject("ada--2fa")).toBe("_2fa");
+    expect(nodeFunction("src/deep/hash-password.node.ts")).toBe("hashPassword");
+    expect(nodeFunction("src/2fa.node.ts")).toBe("_2fa");
+  });
+
+  it("refuses two nodes of one name", () => {
+    const twice = plan(true);
+    const files = { ...EXTENSION_FILES, "src/other/hash_password.node.ts": "export default 5;\n" };
+    twice.operations.push(
+      { op: "files", paths: ["src/other/hash_password.node.ts"] },
+      { op: "node", file: "src/other/hash_password.node.ts", category: "auth" },
+    );
+    expect(
+      install(PROJECT, {
+        plan: twice,
+        extensionFile: (path) => files[path as keyof typeof files],
+      }).problems,
+    ).toEqual([
+      "src/other/hash_password.node.ts and src/hash-password.node.ts would both be called BasicAuth.hashPassword",
+    ]);
+  });
+
+  it("refuses two extensions of an application under one name", () => {
+    const project = applied(PROJECT, install(PROJECT).changes);
+    const other = extensionSchema.parse({ ...basicAuth, id: "ada/basic-auth" });
+    // The rule of the names refuses it first when the two have the same id.
+    expect(install(project, { extension: other }).problems.join()).toContain("has its name");
+
+    const lock = readLock(project[LOCK_FILE]);
+    const installed = lock.extensions["neithly-com--basic-auth"]!;
+    lock.extensions["ada--basic-2"] = { ...installed, tables: [] };
+    project[LOCK_FILE] = JSON.stringify(lock);
+    const same = extensionSchema.parse({ ...basicAuth, id: "ada/basic2" });
+    expect(install(project, { extension: same }).problems).toContain(
+      "The nodes of ada--basic2 and of ada--basic-2 would both be called Basic2",
+    );
+  });
+});
+
 describe("removing a module", () => {
   const installed = () => applied(PROJECT, install(PROJECT).changes);
 
@@ -368,6 +463,7 @@ describe("removing a module", () => {
       slug: "neithly-com--basic-auth",
       deleteTables: false,
       projectFile: (path) => once[path],
+      sdkFiles: SDK_FILES,
     });
     const after = applied(once, result.changes);
 
@@ -408,6 +504,7 @@ describe("removing a module", () => {
         slug: "neithly-com--basic-auth",
         deleteTables: false,
         projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
       }).changes,
     );
     const again = applied(removed, install(removed).changes);
@@ -423,6 +520,7 @@ describe("removing a module", () => {
       slug: "neithly-com--basic-auth",
       deleteTables: true,
       projectFile: (path) => once[path],
+      sdkFiles: SDK_FILES,
     });
     const after = applied(once, result.changes);
 
@@ -438,6 +536,7 @@ describe("removing a module", () => {
         slug: "neithly-com--basic-auth",
         deleteTables: false,
         projectFile: (path) => PROJECT[path],
+        sdkFiles: SDK_FILES,
       }).problems,
     ).toEqual(["The branch has no extension neithly-com--basic-auth"]);
   });
@@ -453,6 +552,7 @@ describe("overriding the routes of a module", () => {
         "POST /auth/register": {},
       },
       projectFile: (path) => once[path],
+      sdkFiles: SDK_FILES,
     });
     const after = applied(once, result.changes);
 
@@ -481,6 +581,7 @@ describe("overriding the routes of a module", () => {
         slug: "neithly-com--basic-auth",
         overrides: { "POST /auth/register": { access: "key" } },
         projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
       }).changes,
     );
     const result = install(after, { plan: plan(false), settings: { registration: false } });
@@ -497,6 +598,7 @@ describe("overriding the routes of a module", () => {
         slug: "neithly-com--basic-auth",
         overrides: value,
         projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
       }).problems;
     expect(overrides({ "GET /nowhere": { path: "/x" } })).toEqual([
       "neithly-com--basic-auth has no route GET /nowhere",

@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
+import type { z } from "zod";
+
 import type {
   Access,
   AuthUser,
@@ -245,4 +247,33 @@ export function lendToNodes(services: Record<string, unknown>) {
 export function nodeRunner(extensions: readonly InstalledExtension[]) {
   return (extension: string, name: string, input: unknown) =>
     runNode(extensions, extension, name, input, lent);
+}
+
+/** The type of a node, from what its `defineNode` says: its input, and `unknown` with no output. */
+export type NodeCall<N> = N extends { input: infer I extends z.ZodType; output?: infer O }
+  ? (
+      input: z.input<I>,
+    ) => Promise<NonNullable<O> extends z.ZodType ? z.output<NonNullable<O>> : unknown>
+  : never;
+
+/**
+ * The nodes of one extension as functions, which `src/extensions.ts` of an app exports under the
+ * name of the extension (ADR 0068): `BasicAuth.hashPassword({ password })`. Each runs as
+ * `runExtensionNode` does; `nodes` is typed by the nodes themselves.
+ */
+export function nodeCalls<const N extends Record<string, ExtensionNode>>(
+  extensions: readonly InstalledExtension[],
+  extension: string,
+  nodes: N,
+): { readonly [K in keyof N]: NodeCall<N[K]> } {
+  const installed = extensions.find((each) => each.slug === extension);
+  const calls = Object.entries(nodes).map(([name, node]) => {
+    const slug = Object.entries(installed?.nodes ?? {}).find(([, each]) => each === node)?.[0];
+    return [
+      name,
+      (input: unknown) => runNode(extensions, extension, slug ?? name, input, lent),
+    ] as const;
+  });
+  // Each entry is the call of the node of its key: what `NodeCall` says of it.
+  return Object.fromEntries(calls) as { readonly [K in keyof N]: NodeCall<N[K]> };
 }
