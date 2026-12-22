@@ -1489,6 +1489,28 @@ describe("the basics of an account", () => {
     });
   });
 
+  describe("the last admin who can sign in", () => {
+    it("stays, though a disabled admin remains, who can still be removed", async () => {
+      const adminId = (
+        await db.select().from(accountsTable).where(eq(accountsTable.email, "admin@example.com"))
+      )[0]!.id;
+      await db
+        .update(accountsTable)
+        .set({ role: "admin", disabledAt: new Date() })
+        .where(eq(accountsTable.id, developerId));
+      // One at a time: each is made as it is sent.
+      for (const attempt of [
+        () => api().patch(`/people/${adminId}`).set("Cookie", admin).send({ role: "developer" }),
+        () => api().delete(`/people/${adminId}`).set("Cookie", admin),
+        () => api().delete("/account").set("Cookie", admin).send({ password: PASSWORD }),
+      ]) {
+        const { body } = await attempt().expect(409);
+        expect(body.problem).toBe("last_admin");
+      }
+      await api().delete(`/people/${developerId}`).set("Cookie", admin).expect(204);
+    });
+  });
+
   describe("the security log", () => {
     it("records the sign-ins and the sensitive changes, for the person and the admins", async () => {
       await api()

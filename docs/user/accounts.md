@@ -15,7 +15,7 @@ as the tool is up, and after updating a tool that had no accounts yet.
 
 An admin opens **People** in the sidebar. Each person has a role:
 
-- **Admin** sees every project, creates them, and manages the people. At least one admin always remains.
+- **Admin** sees every project, creates them, and manages the people. At least one admin who can sign in always remains.
 - **Developer** edits the code, deploys and acts on the runs of their projects.
 - **Reader** reads their projects and changes nothing: the pages show all they hold, marked **Read only** at
   the top, without the buttons that write.

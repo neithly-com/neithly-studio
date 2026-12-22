@@ -15,7 +15,7 @@ que l'outil tourne, et après la mise à jour d'un outil qui n'avait pas encore 
 
 Un admin ouvre **Personnes** dans la barre latérale. Chaque personne a un rôle :
 
-- **Admin** voit tous les projets, en crée et gère les personnes. Il en reste toujours un au moins.
+- **Admin** voit tous les projets, en crée et gère les personnes. Il en reste toujours un au moins qui peut se connecter.
 - **Développeur** modifie le code, déploie et agit sur les runs de ses projets.
 - **Lecteur** lit ses projets et ne change rien : les pages montrent tout ce qu'elles contiennent, avec la
   mention **Lecture seule** en haut, sans les boutons qui écrivent.
