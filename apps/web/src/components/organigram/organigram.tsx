@@ -984,6 +984,7 @@ function Piece({
                   </>
                 )}
               </span>
+              <ProblemMark node={node} className="ml-auto" />
             </>
           }
         >
