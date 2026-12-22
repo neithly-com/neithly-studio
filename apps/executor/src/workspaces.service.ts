@@ -1090,6 +1090,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       files: MAX_MIGRATION_FILES,
       none: "No new migration",
       absent: "No migration: the project has no packages/db",
+      // The tables, their migrations and what writes them are all in `packages/`: a commit that
+      // left it alone would give the same migration, and no job comes to write it again (#1154).
+      readsOnly: "packages",
       committed: (changes) => {
         // Said once it is committed: the console shows them beside the deploy that applies them.
         const warnings = changes
@@ -1098,6 +1101,24 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         if (warnings.length > 0) job.warnings = warnings;
         return warningLines(warnings);
       },
+    });
+  }
+
+  /** The commit what a job wrote goes on: the head, when the move since left `readsOnly` alone. */
+  private async parentOf(projectId: string, job: Job, readsOnly: string | undefined) {
+    const from = job.commit;
+    if (readsOnly === undefined || from === null) return from;
+    return this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      const head = await repository.head(job.branch);
+      if (head === null || head === from) return from;
+      // A history rewritten since keeps the refusal.
+      const same = await ofCommits(
+        async () =>
+          (await repository.isAncestor(from, head)) &&
+          !(await repository.changedBetween(from, head, readsOnly)),
+      );
+      return same ? head : from;
     });
   }
 
@@ -1118,6 +1139,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       /** What the step says when there is nothing to commit, and when `folder` has no file. */
       none: string;
       absent: string;
+      /**
+       * The folder what it wrote comes from, when a branch that moved meanwhile without touching
+       * it may still take the commit; any move refuses it otherwise.
+       */
+      readsOnly?: string;
       /** What it says more of what it committed. */
       committed?: (changes: { path: string; content: string }[]) => string;
     },
@@ -1142,7 +1168,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     // On the commit it was written from: a branch that moved meanwhile refuses it.
     const result = await this.commit(projectId, {
       branch: job.branch,
-      parent: job.commit,
+      parent: await this.parentOf(projectId, job, written.readsOnly),
       message: input.message,
       author: input.author,
       changes,
