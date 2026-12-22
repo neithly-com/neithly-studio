@@ -793,6 +793,7 @@ export function EditorWorkspace({
             if (file === path) setDiscards((count) => count + 1);
           }}
           typeErrors={errors}
+          typeStatus={languageServer.client ? languageServer.status : undefined}
         />
       )}
       {drafts.data &&

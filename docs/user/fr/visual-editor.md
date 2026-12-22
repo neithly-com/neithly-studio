@@ -43,6 +43,7 @@ Une valeur d'un pas est de trois sortes :
 La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.
 
 - Le formulaire liste des comparaisons reliées par _et_ ou _ou_. Un côté est comparé à un autre, ou un nom est testé seul (_est vrai_, _est faux_).
+- _Est égal à_ avec **Rien (null)** à droite se lit _est vide_ dans le titre du nœud, et une ligne sous la comparaison le dit tant que le côté droit n'est pas donné.
 - Un Si neuf n'a pas de condition : il est toujours vrai.
 - **Ajouter un groupe** imbrique des conditions, sur trois niveaux au plus. Glissez la poignée d'une condition ou d'un groupe pour le déplacer.
 - Le reste (un appel, une somme) reste **En code**.

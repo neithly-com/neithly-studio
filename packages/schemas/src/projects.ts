@@ -609,11 +609,23 @@ export const ENVIRONMENT_PROBLEMS = [
 export const environmentProblemSchema = z.enum(ENVIRONMENT_PROBLEMS);
 export type EnvironmentProblem = z.infer<typeof environmentProblemSchema>;
 
+/**
+ * What happened in the last hours: the runs started, and those that failed. From revision 25, the
+ * calls of the workflows run in the request beside them, which make no run: how many ended, and of
+ * them those refused (4xx) and failed (5xx).
+ */
+const recentCountsSchema = z.object({
+  runs: z.int(),
+  failed: z.int(),
+  calls: z.object({ total: z.int(), refused: z.int(), failed: z.int() }).optional(),
+});
+const recentSchema = recentCountsSchema.extend({ hours: z.int() });
+
 /** What runs of the environment its reader counted: by status, lately, the last failure. */
 const figuresSchema = z.object({
   /** Not finished: pending, running, asleep, waiting. */
   active: z.int(),
-  recent: z.object({ hours: z.int(), runs: z.int(), failed: z.int() }).nullable(),
+  recent: recentSchema.nullable(),
   lastFailedAt: z.iso.datetime({ offset: true }).nullable(),
   /** Due for longer than the catch-up allows; null before revision 2. */
   overdue: z.int().nullable(),
@@ -654,7 +666,7 @@ export const environmentHealthSchema = z.object({
       revision: z.int(),
       runs: z.partialRecord(runStatusSchema, z.int()),
       counts: z.enum(["all", "active"]),
-      recent: z.object({ hours: z.int(), runs: z.int(), failed: z.int() }).nullable(),
+      recent: recentSchema.nullable(),
       workflows: z.int(),
       lastFailedAt: z.iso.datetime({ offset: true }).nullable(),
       overdue: z
@@ -677,7 +689,7 @@ export const environmentHealthSchema = z.object({
         .nullable(),
       unattributed: z.object({
         workflows: z.array(z.string()),
-        recent: z.object({ runs: z.int(), failed: z.int() }),
+        recent: recentCountsSchema,
       }),
     }),
     /** Every API of the environment failed: the runs cannot be read. */
@@ -865,7 +877,7 @@ export const environmentStateSchema = z.discriminatedUnion("state", [
     runs: z.partialRecord(runStatusSchema, z.int()),
     counts: z.enum(["all", "active"]),
     /** What happened in the last hours, from revision 1. */
-    recent: z.object({ hours: z.int(), runs: z.int(), failed: z.int() }).nullable(),
+    recent: recentSchema.nullable(),
     workflows: z.int(),
     /** The revision of the admin API v1 the project serves. */
     revision: z.int(),

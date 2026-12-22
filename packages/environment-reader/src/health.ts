@@ -1,4 +1,5 @@
 import type {
+  AdminCalls,
   AdminEngine,
   AdminMeta,
   AdminWorkflows,
@@ -52,6 +53,8 @@ export type RunsReading =
       active: boolean;
       workflows: Workflow[];
       engine: AdminEngine | null;
+      /** The calls run in the request (revision 25); none when the API does not count them. */
+      calls: AdminCalls | null;
     }
   | { state: "unread"; message: string }
   | { state: "none" };
@@ -65,6 +68,22 @@ function latest(instants: (string | null | undefined)[]) {
     }
   }
   return best;
+}
+
+/** What the calls of some workflows sum to; nothing to add when the API does not count them. */
+function callsOf(calls: AdminCalls | null, mine: (slug: string) => boolean) {
+  if (!calls) {
+    return {};
+  }
+  const total = { total: 0, refused: 0, failed: 0 };
+  for (const { slug, completed, refused, failed } of calls.workflows) {
+    if (mine(slug)) {
+      total.total += completed + refused + failed;
+      total.refused += refused;
+      total.failed += failed;
+    }
+  }
+  return { calls: total };
 }
 
 /** What `recent` sums to over workflows, if each of them tells it. */
@@ -125,6 +144,10 @@ export function healthOf(
       item.runs,
     ]),
   );
+  const calls = runs.state === "up" ? runs.calls : null;
+  /** When the calls of some workflows last failed, those that did. */
+  const callsFailedAt = (mine: (slug: string) => boolean) =>
+    (calls?.workflows ?? []).filter(({ slug }) => mine(slug)).map((item) => item.lastFailedAt);
   const healths: ApplicationHealth[] = applications.map((application) => {
     let figures: ApplicationHealth["figures"] = null;
     if (runs.state === "up" && application.claims) {
@@ -132,17 +155,20 @@ export function healthOf(
       if (elsewhere) {
         notices.push({ kind: "notInDatabase", applicationId: application.applicationId });
       } else {
-        const mine = runs.workflows.filter(
-          (workflow) => owner.get(workflow.slug) === application.applicationId,
-        );
+        const isMine = (slug: string) => owner.get(slug) === application.applicationId;
+        const mine = runs.workflows.filter((workflow) => isMine(workflow.slug));
+        const recent = recentOf(mine);
         figures = {
           active: mine.reduce(
             (sum, workflow) =>
               sum + ACTIVE.reduce((count, status) => count + (workflow.runs[status] ?? 0), 0),
             0,
           ),
-          recent: recentOf(mine),
-          lastFailedAt: latest(mine.map((workflow) => workflow.lastFailedAt)),
+          recent: recent && { ...recent, ...callsOf(calls, isMine) },
+          lastFailedAt: latest([
+            ...mine.map((workflow) => workflow.lastFailedAt),
+            ...callsFailedAt(isMine),
+          ]),
           overdue: runs.engine?.overdue.workflows
             ? mine.reduce((sum, workflow) => sum + (overdueOf.get(workflow.slug) ?? 0), 0)
             : null,
@@ -176,10 +202,18 @@ export function healthOf(
       counts: total.state === "up" ? total.counts : "all",
       recent:
         total.state === "up" && total.recent
-          ? { hours: total.recent.hours, runs: total.recent.runs, failed: total.recent.failed }
+          ? {
+              hours: total.recent.hours,
+              runs: total.recent.runs,
+              failed: total.recent.failed,
+              ...callsOf(calls, () => true),
+            }
           : null,
       workflows: runs.workflows.length,
-      lastFailedAt: latest(runs.workflows.map((workflow) => workflow.lastFailedAt)),
+      lastFailedAt: latest([
+        ...runs.workflows.map((workflow) => workflow.lastFailedAt),
+        ...callsFailedAt(() => true),
+      ]),
       overdue: engine
         ? {
             runs: engine.overdue.runs,
@@ -193,6 +227,7 @@ export function healthOf(
         recent: {
           runs: unattributed.reduce((sum, workflow) => sum + (workflow.recent?.runs ?? 0), 0),
           failed: unattributed.reduce((sum, workflow) => sum + (workflow.recent?.failed ?? 0), 0),
+          ...callsOf(calls, (slug) => !owner.has(slug)),
         },
       },
     };

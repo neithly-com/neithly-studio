@@ -87,6 +87,9 @@ those of the engine, which empty the `wf` tables.
 Parallel branches, sub-workflows, concurrency limits, cancellation, an error handler, cron (BullMQ
 already does it), versioning tools and the purge of finished runs.
 
+_On 22 December 2026: the engine of the generated projects starts workflows on a schedule
+([ADR 0077](0077-scheduled-starts.md))._
+
 _On 15 December 2026: the engine of the generated projects runs one run at a time per value when its
 workflow asks for it ([ADR 0031](0031-one-run-at-a-time.md))._
 

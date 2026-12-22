@@ -1,4 +1,4 @@
-import type { AdminWorkflows } from "@repo/schemas";
+import type { AdminCalls, AdminWorkflows } from "@repo/schemas";
 import { describe, expect, it } from "vitest";
 
 import { type ApplicationReading, healthOf, type RunsReading } from "./health";
@@ -52,6 +52,7 @@ const app = (
 const read = (
   workflows: AdminWorkflows["workflows"],
   overdue?: { slug: string; runs: number }[],
+  calls: AdminCalls | null = null,
 ): RunsReading => ({
   state: "up",
   applicationId: A,
@@ -71,6 +72,7 @@ const read = (
     workers: [],
     openWaits: 0,
   },
+  calls,
 });
 
 describe("the health of an environment, from its applications", () => {
@@ -111,6 +113,52 @@ describe("the health of an environment, from its applications", () => {
       overdue: { runs: 3 },
       unattributed: { workflows: ["gone"], recent: { runs: 1, failed: 1 } },
     });
+  });
+
+  it("adds the calls run in the request, refused apart from failed, to who claims them (revision 25)", () => {
+    const called = (slug: string, refused: number, failed: number, lastFailedAt?: string) => ({
+      slug,
+      completed: 2,
+      refused,
+      failed,
+      lastProblem: null,
+      lastFailedAt: lastFailedAt ?? null,
+    });
+    const health = healthOf(
+      AT,
+      [app(A, ["fulfill"], ["login"]), app(B, [], ["quote"])],
+      read([workflow("fulfill", {}, 1, "2026-11-10T08:30:00.000Z")], [], {
+        hours: 24,
+        since: null,
+        workflows: [
+          called("login", 3, 1, "2026-11-11T09:00:00.000Z"),
+          called("quote", 5, 0),
+          called("gone", 0, 4, "2026-11-11T09:30:00.000Z"),
+        ],
+      }),
+    );
+
+    expect(health.applications.map((item) => item.figures?.recent)).toEqual([
+      { hours: 24, runs: 1, failed: 1, calls: { total: 6, refused: 3, failed: 1 } },
+      { hours: 24, runs: 0, failed: 0, calls: { total: 7, refused: 5, failed: 0 } },
+    ]);
+    // A call that failed after the last failed run; a refusal is no failure.
+    expect(health.applications.map((item) => item.figures?.lastFailedAt)).toEqual([
+      "2026-11-11T09:00:00.000Z",
+      null,
+    ]);
+    expect(health.environment).toMatchObject({
+      recent: { runs: 1, failed: 1, calls: { total: 19, refused: 8, failed: 5 } },
+      lastFailedAt: "2026-11-11T09:30:00.000Z",
+      unattributed: { recent: { runs: 0, failed: 0, calls: { total: 6, refused: 0, failed: 4 } } },
+    });
+  });
+
+  it("says nothing of the calls for an API that does not count them", () => {
+    const health = healthOf(AT, [app(A, [], ["login"])], read([]));
+
+    expect(health.applications[0]?.figures?.recent).toEqual({ hours: 24, runs: 0, failed: 0 });
+    expect(health.environment).toMatchObject({ recent: { hours: 24, runs: 0, failed: 0 } });
   });
 
   it("tells no figures for an application with no description, or one that reads another database", () => {

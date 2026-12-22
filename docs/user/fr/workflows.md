@@ -17,7 +17,8 @@ aussitôt.
 Un workflow qui s'exécute dans la requête ne laisse pas de run : la page Workflows compte donc ses
 appels. Ses barres les montrent par heure, avec les échecs, à partir d'une API de révision 22. La page
 d'un tel workflow les dessine aussi, en plus grand, avec ses appels et ses échecs des dernières
-24 heures. Rien n'ouvre un appel.
+24 heures. Son onglet **Runs** liste ses derniers appels refusés ou échoués, avec leur cause
+([Appels de routes](runs.md#route-calls)).
 
 La page d'un workflow montre ses étapes telles que la branche de l'environnement les a, en lecture
 seule : en organigramme, en pile, ou en **Code**, coloré et numéroté. **Ouvrir dans l'éditeur** le
@@ -40,6 +41,13 @@ modifie.
 | **Essayer**, **Échouer**, **Rendre**                          | Gérer un échec, refuser, ou finir avec une valeur (ajouté depuis le menu « + », groupe Fin ; le tiroir d'un Rendre est un formulaire : un champ par entrée de ce qu'il rend)                                 |
 | **Transaction**                                               | Un bloc d'étapes qui écrivent dans la base : toutes leurs écritures sont gardées, ou aucune                                                                                                                  |
 | **Groupe**, **Défaire**                                       | Défaire les étapes faites d'un groupe, ou de tout le run                                                                                                                                                     |
+
+Une étape de code qui fait plusieurs choses les liste sous sa carte, dans l'ordre de son code : ses
+requêtes, ses appels, ses émissions et ses refus, chacun en ligne rouge (« Si `input.endDate <
+input.startDate` · Échouer 400 » ; le message s'affiche quand le pointeur reste sur la ligne). Un refus
+levé avec `WorkflowError` ou avec une exception de Nest (`BadRequestException`, `NotFoundException`,
+`ConflictException`…) est lu de la même façon, ainsi que celui écrit directement dans le `run` du
+workflow. Ce que la console ne reconnaît pas reste une ligne « Code ».
 
 ### Lancer un autre workflow
 

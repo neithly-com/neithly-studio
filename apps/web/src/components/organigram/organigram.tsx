@@ -483,7 +483,7 @@ function ActionBox({
           aria-hidden
           className={cn(
             "size-3.5 flex-none",
-            row.kind === "no-row"
+            row.kind === "no-row" || row.kind === "fail"
               ? "text-destructive"
               : chosen
                 ? "text-primary"

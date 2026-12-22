@@ -8,6 +8,7 @@ export * from "./runs";
 export * from "./schema";
 export * from "./steps";
 export * from "./sync-counts";
+export * from "./sync-failures";
 export * from "./turns";
 export * from "./workflow-versions";
 export * from "./workflows";

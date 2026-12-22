@@ -28,6 +28,9 @@ L'outil construit la branche `dev` et fait tourner chaque API avec une base de d
 page donne le commit déployé, l'état de chaque application et ses journaux. Quand un build échoue, le
 code précédent continue de tourner.
 
+Quand un déploiement de Dev échoue, sa carte montre sous le message la ligne d'erreur de l'étape en
+échec, quand le journal en a une. **Voir le détail** ouvre le journal entier.
+
 Une API de Dev peut prendre 1 Go de mémoire au plus. Au-delà, l'outil arrête l'API et la relance, et
 la page le dit. Une étape qui remplit la mémoire trois fois de suite échoue.
 

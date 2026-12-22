@@ -43,6 +43,7 @@ A value of a step is one of three:
 The condition of an **If** has two sides, **Form** and **As code**.
 
 - The form lists comparisons joined by _and_ or _or_. A side is compared to another, or a name is tested alone (_is true_, _is false_).
+- _Is equal to_ with **Nothing (null)** on the right reads as _is empty_ in the title of the node, and a line under the comparison says so until the right side is given.
 - A new If has no condition: it is always true.
 - **Add a group** nests conditions, three deep at most. Drag the grip of a condition or a group to move it.
 - Anything else (a call, a sum) stays **As code**.
